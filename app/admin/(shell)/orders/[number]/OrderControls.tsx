@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, ChevronDown, Loader2, Mail, MoreHorizontal, Pin, PinOff, Printer, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Loader2, Mail, MapPin, MoreHorizontal, Pencil, Pin, PinOff, Printer, Send, Trash2, X } from "lucide-react";
 import { NOTIFY_ON, ORDER_STATUS, RETURN_ACTION, RETURN_NEXT, type OrderStatus } from "@/lib/orders/model";
-import { addNoteAction, changeStatusAction, deleteNoteAction, erpCheckAction, erpSendAction, pinNoteAction, refundAction, resendConfirmationAction, returnStatusAction } from "../actions";
+import { addNoteAction, changeDestinationAction, changeStatusAction, deleteNoteAction, erpCheckAction, erpSendAction, pinNoteAction, recalcDestinationAction, refundAction, resendConfirmationAction, returnStatusAction } from "../actions";
 
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full font-bold text-[length:var(--fs-13)] px-3 min-h-11 md:min-h-9 disabled:opacity-45";
 const field = "w-full min-w-0 rounded-lg border border-eu-line bg-white px-2.5 min-h-11 md:min-h-9 text-[length:var(--fs-14)] outline-none focus:border-eu-blue";
@@ -213,6 +213,103 @@ export function ErpSend({ orderId, number, total, blocked }: { orderId: string; 
       )}
       {blocked && <p id="erp-send-why" className="m-0 flex items-start gap-1.5 text-eu-ink-2 text-[length:var(--fs-12)]"><AlertTriangle className="size-3.5 mt-0.5 shrink-0 text-eu-amber" aria-hidden />{blocked}</p>}
       <Note m={msg} />
+    </div>
+  );
+}
+
+type DestAddr = { street: string; number: string; floor: string; city: string; zip: string };
+type DestRecalc = { fee: number; carrier: string | null; carrierName: string; storeLabel: string | null; blockers: string[] };
+
+/** Modal: τι αλλάζει πριν εφαρμοστεί η νέα διεύθυνση — πάντα εμφανίζεται, ακόμη κι όταν η χρέωση μένει ίδια. */
+function DestinationConfirm({ onClose, onConfirm, pending, msg, before, after }: {
+  onClose: () => void; onConfirm: () => void; pending: boolean; msg: Msg;
+  before: { feeEur: number; courierName: string }; after: DestRecalc;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const eurFmt = (n: number) => n.toFixed(2).replace(".", ",") + " €";
+  const afterFeeEur = eurFmt(after.fee / 100);
+  const changed = after.fee / 100 !== before.feeEur || after.carrierName !== before.courierName;
+  return (
+    <dialog ref={ref} onClose={onClose} className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl p-0 backdrop:bg-eu-ink/40">
+      <div className="grid gap-3 p-4">
+        <div className="flex items-start gap-2">
+          <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)] grow">Αλλαγή διεύθυνσης παράδοσης</h3>
+          <button type="button" onClick={onClose} aria-label="Κλείσιμο" className="size-11 md:size-9 grid place-items-center rounded-full hover:bg-eu-surface -mt-1 -mr-1"><X className="size-4" aria-hidden /></button>
+        </div>
+        {changed ? (
+          <div className="grid gap-1.5 rounded-lg border-2 border-eu-amber/50 bg-eu-amber/10 p-3">
+            <p className="m-0 inline-flex items-center gap-1.5 font-bold text-eu-ink text-[length:var(--fs-14)]"><AlertTriangle className="size-4 text-eu-amber shrink-0" aria-hidden /> Η χρέωση αλλάζει</p>
+            <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-[length:var(--fs-13)]">
+              <dt className="text-eu-muted">Μεταφορικά</dt><dd className="m-0 text-eu-ink">{eurFmt(before.feeEur)} → <b>{afterFeeEur}</b></dd>
+              <dt className="text-eu-muted">Courier</dt><dd className="m-0 text-eu-ink">{before.courierName} → <b>{after.carrierName}</b></dd>
+              {after.storeLabel && <><dt className="text-eu-muted">Κατάστημα</dt><dd className="m-0 text-eu-ink">{after.storeLabel}</dd></>}
+            </dl>
+          </div>
+        ) : (
+          <p className="m-0 text-eu-ink-2 text-[length:var(--fs-13)]">Η χρέωση παραμένει {afterFeeEur} · {after.carrierName}. Δεν αλλάζει κάτι οικονομικά.</p>
+        )}
+        <p className="m-0 text-eu-ink-3 text-[length:var(--fs-12)]">Αν υπάρχει ενεργό voucher, ακυρώνεται και εκδίδεται νέο με τα νέα στοιχεία.</p>
+        <Note m={msg} />
+        <div className="flex justify-end gap-1.5">
+          <button type="button" onClick={onClose} disabled={pending} className={`${btn} border border-eu-line bg-white hover:border-eu-navy`}>Άκυρο</button>
+          <button type="button" onClick={onConfirm} disabled={pending} className={`${btn} px-4 text-white bg-eu-navy hover:bg-eu-blue`}>{pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} Επιβεβαίωση</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * Αλλαγή διεύθυνσης courier παραγγελίας: ξαναϋπολογίζει μεταφορικά/courier/κατάστημα για τη νέα διεύθυνση και δείχνει
+ * σε Modal τι αλλάζει πριν εφαρμοστεί. Διαθέσιμο μόνο πριν σταλεί στο SoftOne και πριν παραλάβει ο courier — με
+ * `blocked` το κουμπί μένει ορατό αλλά ανενεργό και ο λόγος γράφεται από κάτω (όπως «Αποστολή στο SoftOne»).
+ */
+export function AddressChange({ orderId, number, blocked, addr, currentFeeEur, currentCourierName }: {
+  orderId: string; number: string; blocked: string | null; addr: DestAddr; currentFeeEur: number; currentCourierName: string;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(addr);
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<Msg>(null);
+  const [after, setAfter] = useState<DestRecalc | null>(null);
+  const set = (k: keyof DestAddr, v: string) => setForm((s) => ({ ...s, [k]: v }));
+  const recalc = () => start(async () => {
+    setMsg(null);
+    const r = await recalcDestinationAction(orderId, form);
+    if (r.blockers.length) { setMsg({ ok: false, text: r.blockers.join(" ") }); return; }
+    setAfter(r);
+  });
+  const confirm = () => start(async () => {
+    const r = await changeDestinationAction(orderId, number, form);
+    if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
+    setAfter(null); setOpen(false);
+    router.refresh();
+  });
+  if (!open) return (
+    <div className="grid gap-1 print:hidden">
+      <button type="button" disabled={!!blocked} onClick={() => setOpen(true)} className={`${btn} justify-self-start border border-eu-line bg-white hover:border-eu-navy disabled:cursor-not-allowed`}>
+        <MapPin className="size-4" aria-hidden /> Αλλαγή διεύθυνσης
+      </button>
+      {blocked && <p className="m-0 flex items-start gap-1.5 text-eu-ink-2 text-[length:var(--fs-12)]"><AlertTriangle className="size-3.5 mt-0.5 shrink-0 text-eu-amber" aria-hidden />{blocked}</p>}
+    </div>
+  );
+  return (
+    <div className="grid gap-1.5 rounded-lg bg-eu-surface p-2.5 print:hidden">
+      <div className="grid grid-cols-1 @sm:grid-cols-2 gap-1.5">
+        <label className="grid gap-0.5 @sm:col-span-2"><span className="font-bold text-eu-ink-2 text-[length:var(--fs-12)]">Οδός</span><input value={form.street} onChange={(e) => set("street", e.target.value)} className={field} /></label>
+        <label className="grid gap-0.5"><span className="font-bold text-eu-ink-2 text-[length:var(--fs-12)]">Αριθμός</span><input value={form.number} onChange={(e) => set("number", e.target.value)} className={field} /></label>
+        <label className="grid gap-0.5"><span className="font-bold text-eu-ink-2 text-[length:var(--fs-12)]">Όροφος</span><input value={form.floor} onChange={(e) => set("floor", e.target.value)} className={field} /></label>
+        <label className="grid gap-0.5"><span className="font-bold text-eu-ink-2 text-[length:var(--fs-12)]">Πόλη</span><input value={form.city} onChange={(e) => set("city", e.target.value)} className={field} /></label>
+        <label className="grid gap-0.5"><span className="font-bold text-eu-ink-2 text-[length:var(--fs-12)]">Τ.Κ.</span><input value={form.zip} onChange={(e) => set("zip", e.target.value)} inputMode="numeric" maxLength={5} className={field} /></label>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <Note m={msg} />
+        <button type="button" onClick={() => { setOpen(false); setMsg(null); }} disabled={pending} className={`${btn} ml-auto border border-eu-line bg-white`}>Άκυρο</button>
+        <button type="button" onClick={recalc} disabled={pending || !form.street || !form.city || form.zip.length !== 5} className={`${btn} bg-eu-navy text-white hover:bg-eu-blue`}>{pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Pencil className="size-4" aria-hidden />} Υπολόγισε ξανά</button>
+      </div>
+      {after && <DestinationConfirm onClose={() => setAfter(null)} onConfirm={confirm} pending={pending} msg={msg} before={{ feeEur: currentFeeEur, courierName: currentCourierName }} after={after} />}
     </div>
   );
 }

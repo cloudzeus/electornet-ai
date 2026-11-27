@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Credit
 import type { OrderDetail } from "@/lib/orders/admin";
 import { pickupCode, rmaOf } from "@/lib/orders/ops";
 import { currentStage } from "@/lib/orders/erp-stages-core";
-import { ERP_STATUS, FULFILMENT, NOTIFY_ON, addressOf, nameOf, nextAction, nextStatuses, orderSteps, statusLabel, type Fulfilment, type ShipTo } from "@/lib/orders/model";
+import { ERP_STATUS, FULFILMENT, NOTIFY_ON, addressOf, destinationBlock, nameOf, nextAction, nextStatuses, orderSteps, statusLabel, type Fulfilment, type ShipTo } from "@/lib/orders/model";
 import type { shipmentDraft } from "@/lib/couriers/shipments";
 import { payLabel } from "@/lib/account/labels";
 import { payTimeline, payTrouble, type TimelineRow } from "@/lib/payments/events-core";
@@ -13,7 +13,7 @@ import { ErpDocNo, ErpLog } from "@/components/admin/orders/ErpDoc";
 import { ShipmentTracker } from "@/components/shipping/ShipmentTracker";
 import { Badge, ErpBadge, OrderStatusBadge, PaymentBadge, ReturnBadge, dateTime, eur } from "@/components/admin/orders/ui";
 import { CreateVoucher } from "../../apostoles/vouchers/VoucherControls";
-import { ErpCheck, ErpSend, NotesPanel, OrderHeaderActions, RefundForm, ReturnControls } from "./OrderControls";
+import { AddressChange, ErpCheck, ErpSend, NotesPanel, OrderHeaderActions, RefundForm, ReturnControls } from "./OrderControls";
 
 
 const ACTION: Record<string, string> = {
@@ -264,6 +264,12 @@ export function OrderView({ o, draft, erp, canWrite, canRefund, pay }: { o: Orde
               {s.notes && <p data-private className="m-0 rounded-lg bg-eu-yellow/20 px-2.5 py-1.5 text-[length:var(--fs-13)]"><b>Σχόλιο πελάτη:</b> {s.notes}</p>}
               {s.slots?.length ? <p className="m-0 rounded-lg bg-eu-chip px-2.5 py-1.5 text-[length:var(--fs-13)]"><b>Ώρες επικοινωνίας:</b> {s.slots.join(" · ")}</p> : null}
               {(s.street || s.city) && <a href={`https://maps.google.com/?q=${encodeURIComponent(addressOf(s))}`} target="_blank" rel="noopener noreferrer" className="justify-self-start inline-flex items-center gap-1 text-eu-blue font-bold text-[length:var(--fs-12)] hover:underline print:hidden">Στον χάρτη <ExternalLink className="size-3.5" aria-hidden /></a>}
+              {canWrite && o.fulfilment === "courier" && (
+                <AddressChange orderId={o.id} number={o.number}
+                  blocked={destinationBlock({ fulfilment: o.fulfilment, erpStatus: o.erpSync?.status ?? null, shipment: activeShip ? { carrier: activeShip.carrier, status: activeShip.status } : null })}
+                  addr={{ street: s.street ?? "", number: s.number ?? "", floor: s.floor ?? "", city: s.city ?? "", zip: s.zip ?? "" }}
+                  currentFeeEur={n(o.shippingFee)} currentCourierName={s.carrierName ?? "Γενική Ταχυδρομική"} />
+              )}
             </Card>
           )}
 

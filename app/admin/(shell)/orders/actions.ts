@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/rbac/guard";
 import { isOrderStatus } from "@/lib/orders/model";
 import { addNote, changeStatus, deleteNote, pinNote, recordRefund, resendConfirmation, setReturnStatus } from "@/lib/orders/ops";
+import { applyDestinationChange, recalcDestination, type DestinationAddr } from "@/lib/orders/destination";
 
 const done = (number?: string) => { revalidatePath("/admin/orders"); if (number) revalidatePath(`/admin/orders/${number}`); };
 const staffOf = (u: { id: string; name?: string | null }) => ({ id: u.id, name: u.name ?? null });
@@ -130,6 +131,20 @@ export async function stageMailAction(orderId: string, number: string, findoc: n
   const { sendStageMail } = await import("@/lib/orders/erp-stages");
   const r = await sendStageMail(orderId, Number(findoc)).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "Σφάλμα email." }));
   if (r.ok) { const { audit } = await import("@/lib/rbac/audit"); await audit(u.id, "order.email", "Order", orderId, null, { template: "order-erp-stage", findoc }); }
+  done(number);
+  return r;
+}
+
+/** Νέα διεύθυνση courier: μόνο υπολογισμός (μεταφορικά/courier/κατάστημα) — καμία εγγραφή ακόμη. */
+export async function recalcDestinationAction(orderId: string, addr: DestinationAddr) {
+  await requirePermission("orders.write");
+  return recalcDestination(orderId, addr);
+}
+
+/** Νέα διεύθυνση courier: εφαρμογή — ενημερώνει την παραγγελία, ακυρώνει το παλιό voucher (αν γίνεται) και εκδίδει νέο. */
+export async function changeDestinationAction(orderId: string, number: string, addr: DestinationAddr) {
+  const u = await requirePermission("orders.write");
+  const r = await applyDestinationChange(orderId, addr, u.id);
   done(number);
   return r;
 }

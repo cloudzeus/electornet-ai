@@ -68,6 +68,19 @@ export type NextAction =
   | { kind: "voucher"; label: string; hint: string }
   | { kind: "none"; label: string; hint: string };
 
+/**
+ * Γιατί δεν αλλάζει (πια) η διεύθυνση courier μιας παραγγελίας εδώ — null = επιτρέπεται. Μόνο courier (όχι click
+ * & collect/μεταφορική/ραντεβού), μόνο πριν σταλεί στο SoftOne (αγνοεί σιωπηλά κάθε ενημέρωση μετά) και μόνο όσο ο
+ * courier δεν έχει παραλάβει — η ASAP δεν έχει καθόλου ακύρωση voucher από εδώ.
+ */
+export function destinationBlock(o: { fulfilment: string; erpStatus: string | null; shipment: { carrier: string; status: string } | null }): string | null {
+  if (o.fulfilment !== "courier") return "Η αλλαγή διεύθυνσης αφορά μόνο παραγγελίες με αποστολή courier.";
+  if (o.erpStatus === "sent") return "Το παραστατικό έχει ήδη σταλεί στο SoftOne — δεν ενημερώνεται πια από εδώ, μόνο με χειροκίνητη διόρθωση μέσα στο SoftOne.";
+  if (o.shipment?.carrier === "asap") return "Η ASAP δεν έχει ακύρωση voucher από εδώ — ακύρωσε πρώτα τηλεφωνικά ή στην πλατφόρμα LastMily.";
+  if (o.shipment && o.shipment.status !== "created") return "Ο courier έχει ήδη παραλάβει το δέμα — η αλλαγή διεύθυνσης δεν γίνεται πια από εδώ.";
+  return null;
+}
+
 /** Η μία προτεινόμενη επόμενη ενέργεια (κύριο κουμπί της καρτέλας). */
 export function nextAction(o: { status: string; fulfilment: string; paymentMethod: string | null; hasShipment: boolean }): NextAction {
   const cc = o.fulfilment === "click-collect";

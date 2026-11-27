@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canTransition, nextAction, nextStatuses, orderSteps, searchKind, addressOf, payable, payUntil, streetOnly } from "./model";
+import { canTransition, destinationBlock, nextAction, nextStatuses, orderSteps, searchKind, addressOf, payable, payUntil, streetOnly } from "./model";
 
 test("nextStatuses: ανά τρόπο παράδοσης", () => {
   assert.deepEqual(nextStatuses("processing", "courier"), ["shipped", "cancelled"]);
@@ -11,6 +11,15 @@ test("nextStatuses: ανά τρόπο παράδοσης", () => {
   assert.deepEqual(nextStatuses("cancelled", "courier"), []);
   assert.ok(canTransition("delivered", "returned", "courier"));
   assert.ok(!canTransition("delivered", "cancelled", "courier"));
+});
+
+test("destinationBlock: αλλαγή διεύθυνσης μόνο courier, πριν το SoftOne και πριν παραλάβει ο courier", () => {
+  assert.equal(destinationBlock({ fulfilment: "click-collect", erpStatus: null, shipment: null }), "Η αλλαγή διεύθυνσης αφορά μόνο παραγγελίες με αποστολή courier.");
+  assert.equal(destinationBlock({ fulfilment: "courier", erpStatus: "sent", shipment: null }), "Το παραστατικό έχει ήδη σταλεί στο SoftOne — δεν ενημερώνεται πια από εδώ, μόνο με χειροκίνητη διόρθωση μέσα στο SoftOne.");
+  assert.ok(destinationBlock({ fulfilment: "courier", erpStatus: "queued", shipment: { carrier: "asap", status: "created" } })?.includes("ASAP"));
+  assert.ok(destinationBlock({ fulfilment: "courier", erpStatus: null, shipment: { carrier: "elta", status: "in-transit" } })?.includes("παραλάβει"));
+  assert.equal(destinationBlock({ fulfilment: "courier", erpStatus: "queued", shipment: { carrier: "elta", status: "created" } }), null);
+  assert.equal(destinationBlock({ fulfilment: "courier", erpStatus: null, shipment: null }), null);
 });
 
 test("nextAction: η επόμενη ενέργεια", () => {
