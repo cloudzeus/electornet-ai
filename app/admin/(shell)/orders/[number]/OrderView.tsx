@@ -279,7 +279,7 @@ export function OrderView({ o, draft, erp, canWrite, canRefund, pay }: { o: Orde
           )}
 
           <Card id="softone" title="SoftOne" icon={FileText} data-help="order.erp" right={<ErpBadge status={o.erpSync?.status ?? null} />}>
-            <p className="m-0 text-eu-ink-3 text-[length:var(--fs-12)]">{o.erpSync ? ERP_STATUS[o.erpSync.status]?.help ?? "" : "Δεν δημιουργήθηκε παραστατικό για αυτή την παραγγελία."}</p>
+            <p className="m-0 text-eu-ink-3 text-[length:var(--fs-12)]">{o.erpSync ? ERP_STATUS[o.erpSync.status]?.help ?? "" : "Δεν δημιουργήθηκε παραστατικό για αυτή την παραγγελία."}{o.erpSync?.status === "sent" ? ` (${dateTime(o.erpSync.updatedAt)})` : ""}</p>
             {stage && (
               <div className="rounded-lg bg-eu-chip/60 border border-eu-blue/15 px-3 py-2 grid gap-1">
                 <div className="flex flex-wrap items-baseline gap-x-2">
@@ -292,7 +292,7 @@ export function OrderView({ o, draft, erp, canWrite, canRefund, pay }: { o: Orde
             )}
             {o.erpSync && <dl className="m-0 grid gap-1">
               {o.erpSync.erpDocId && <ErpDocNo docNo={o.erpSync.docNo} findoc={o.erpSync.erpDocId} orderNumber={o.number} />}
-              <Row k="Προσπάθειες">{o.erpSync.attempts}</Row>
+              <Row k="Προσπάθειες">{o.erpSync.attempts}{o.erpSync.attempts > 1 ? " (ξαναδοκιμάστηκε)" : ""}</Row>
               {erp && <Row k="Σύνολο στο SoftOne"><span className={`tabular-nums font-bold ${erp.gross === erp.expected ? "text-eu-green" : "text-eu-amber"}`}>{eur(erp.gross)}{erp.gross === erp.expected ? " ✓" : ` (παραγγελία ${eur(erp.expected)})`}</span></Row>}
               {erp && erp.needs.length > 0 && <div className="grid gap-1 rounded-lg bg-eu-amber/10 border border-eu-amber/30 px-3 py-2 text-[length:var(--fs-12)]"><span className="font-bold text-eu-ink">Λείπουν για να σταλεί ({erp.needs.length})</span><ul className="m-0 pl-4 grid gap-0.5 text-eu-ink-2">{erp.needs.map((x) => <li key={x}>{x}</li>)}</ul></div>}
               {erp && erp.needs.length === 0 && <p className="m-0 inline-flex items-center gap-1 text-eu-green font-bold text-[length:var(--fs-12)]"><Check className="size-3.5" aria-hidden /> Το παραστατικό είναι πλήρες</p>}

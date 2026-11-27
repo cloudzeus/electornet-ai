@@ -8,7 +8,7 @@ import { AlertTriangle, ChevronRight, Download, FileText, Loader2, MessageSquare
 import type { OrderRow } from "@/lib/orders/admin";
 import { ORDER_STATUS, type OrderStatus } from "@/lib/orders/model";
 import { payLabel } from "@/lib/account/labels";
-import { Badge, LegacyBadge, LegacyStatusBadge, OrderStatusBadge, ago, eur } from "@/components/admin/orders/ui";
+import { Badge, LegacyBadge, LegacyStatusBadge, OrderStatusBadge, TONE, ago, eur } from "@/components/admin/orders/ui";
 import { bulkStatusAction } from "./actions";
 
 const BULK: { to: OrderStatus; label: string; notify?: boolean }[] = [
@@ -51,7 +51,20 @@ export function OrdersTable({ rows, canWrite, exportBase, empty }: { rows: Order
         <ul className="m-0 p-0 list-none divide-y divide-eu-line-2">
           {rows.map((r) => {
             const href = r.legacy ? `/admin/orders/legacy/${r.id}` : `/admin/orders/${encodeURIComponent(r.number)}`;
-            const status = r.legacy ? <LegacyStatusBadge status={r.status} /> : <OrderStatusBadge status={r.status} />;
+            const status = (
+              <span className="inline-flex flex-wrap items-center gap-1">
+                {r.legacy ? <LegacyStatusBadge status={r.status} /> : <OrderStatusBadge status={r.status} />}
+                {r.stage && (
+                  // relative z-10: χωρίς αυτό το hover δεν φτάνει ποτέ εδώ — όλη η γραμμή είναι σύνδεσμος (after:absolute
+                  // πάνω από όλα, ίδιο πρόβλημα λύθηκε ήδη στο checkbox παραπάνω) και καταπίνει το tooltip.
+                  // shortcut: text-[10px] σταθερό, κάτω από το --fs-badge (11-12px) — ρητό αίτημα χρήστη για πιο μικρό από
+                  // την υπάρχουσα εξαίρεση· αν χρειαστεί να μεγαλώσει ξανά, πρώτα δοκίμασε --fs-badge
+                  <span title={r.stage.history ? `Προηγούμενα στάδια:\n${r.stage.history}` : undefined} className={`relative z-10 inline-flex items-center rounded-full px-1.5 py-0.5 font-bold text-[10px] whitespace-nowrap ${TONE.good}`}>
+                    {r.stage.title}
+                  </span>
+                )}
+              </span>
+            );
             const alerts = [
               r.paymentStatus === "failed" && "Η πληρωμή απέτυχε",
               r.erp === "failed" && "Αποτυχία αποστολής στο SoftOne",

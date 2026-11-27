@@ -5,6 +5,7 @@ import { shipmentTimeline } from "@/lib/couriers/timeline";
 import { paymentEvents } from "@/lib/payments/events";
 import { searchKind, type ShipTo } from "./model";
 import { legacyRows, legacyWhere } from "./legacy";
+import { currentStage, stageOf } from "./erp-stages-core";
 
 /**
  * Παραγγελίες για τη διαχείριση: λίστα (προβολές με πλήθη, φίλτρα, αναζήτηση), σύνοψη ημέρας και η πλήρης καρτέλα μιας
@@ -115,6 +116,9 @@ export async function listOrders(f: ListFilter) {
         customer: { select: { id: true, firstName: true, lastName: true, email: true, company: true } },
         payment: { select: { status: true, instalments: true } },
         erpSync: { select: { status: true } },
+        // το πιο προχωρημένο παραστατικό που έχει καταγράψει η αυτόματη εργασία — για το σήμα «Εκδόθηκε η απόδειξη» κ.λπ.
+        // στη λίστα, όταν δεν το δείχνει ήδη η βασική κατάσταση (π.χ. παραλαβή από κατάστημα μένει «Σε επεξεργασία»)
+        erpStages: { orderBy: { seenAt: "asc" }, select: { fprms: true, docDate: true, seenAt: true } },
         pickupStore: { select: { name: true, city: true } },
         lines: { orderBy: { id: "asc" }, select: { title: true, qty: true, isGift: true, variant: { select: { product: { select: { media: { where: { kind: "image", hidden: false }, orderBy: { sortNo: "asc" }, take: 1, select: { thumbUrl: true, url: true } } } } } } } },
         shipments: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, take: 1, select: { status: true, voucher: true, carrier: true } },
@@ -123,17 +127,27 @@ export async function listOrders(f: ListFilter) {
     }),
     legacyRows(pageKeys.filter((k) => k.legacy).map((k) => k.id)),
   ]);
+  // σήμα μόνο όταν το SoftOne έχει φτάσει στο τελικό παραστατικό (δελτίο/απόδειξη/τιμολόγιο) αλλά η βασική κατάσταση
+  // δεν το δείχνει ήδη — παραλαβή από κατάστημα και ραντεβού μένουν «Σε επεξεργασία» ακόμη κι όταν εκδόθηκε απόδειξη.
+  // Σύντομη ετικέτα (όχι ο πλήρης τίτλος προς πελάτη), ώστε να χωρά δίπλα στην κατάσταση στη λίστα
+  const STAGE_BADGE: Record<string, string> = { "7141": "Απεστάλη", "7315": "Απόδειξη", "7261": "Τιμολόγιο" };
   const fresh = rows.map((o) => {
       const s = (o.shipping ?? {}) as ShipTo;
       const lines = o.lines.filter((l) => !l.isGift);
       const m = lines[0]?.variant.product.media[0];
+      const top = currentStage(o.erpStages.map((x) => ({ fprms: x.fprms, at: x.docDate ?? "" })));
+      // tooltip: μόνο τα προηγούμενα γνωστά στάδια (όχι το τρέχον, αυτό το λέει ήδη η ετικέτα) με ημερομηνία/ώρα — ό,τι ξέρουμε·
+      // δεν ξέρουμε ποιος/τι το προκάλεσε, η αυτόματη εργασία δεν κρατά χρήστη
+      const known = o.erpStages.flatMap((x) => { const info = stageOf(x.fprms); return info ? [{ info, seenAt: x.seenAt }] : []; });
+      const history = known.slice(0, -1).map((x) => `${x.info.title} — ${x.seenAt.toLocaleString("el-GR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`).join("\n");
+      const stage = top && top.info.step === 3 && !["shipped", "delivered"].includes(o.status) ? { title: STAGE_BADGE[top.fprms ?? ""] ?? top.info.title, history: history || null } : null;
       return {
         id: o.id, number: o.number, createdAt: o.createdAt.toISOString(), status: o.status, fulfilment: o.fulfilment, paymentMethod: o.paymentMethod, paymentStatus: o.payment?.status ?? null, instalments: o.payment?.instalments ?? 1,
         total: Number(o.total), discount: Number(o.discountTotal), coupon: o.couponCode,
         name: `${s.firstName ?? o.customer?.firstName ?? ""} ${s.lastName ?? o.customer?.lastName ?? ""}`.trim() || o.guestEmail || "Επισκέπτης",
         company: (o.invoice as { company?: string } | null)?.company ?? o.customer?.company ?? null,
         email: s.email ?? o.customer?.email ?? o.guestEmail ?? null, city: o.fulfilment === "click-collect" ? o.pickupStore?.city ?? null : s.city ?? null,
-        customerId: o.customer?.id ?? null, invoice: !!o.invoice,
+        customerId: o.customer?.id ?? null, invoice: !!o.invoice, stage,
         items: lines.reduce((a, l) => a + l.qty, 0), firstItem: lines[0]?.title ?? null, more: Math.max(0, lines.length - 1), thumb: m ? m.thumbUrl ?? m.url : null,
         erp: o.erpSync?.status ?? null, shipment: (o.shipments[0] as (typeof o.shipments)[number] | undefined) ?? null, store: o.pickupStore ? `${o.pickupStore.name}` : null,
         returns: o._count.returns, notes: o._count.notes, legacy: false as const, seriesName: null as string | null, docs: 0,

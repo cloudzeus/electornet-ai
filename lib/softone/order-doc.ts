@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings/store";
 import { mailS1Error, setS1Source, withS1Scope } from "./log";
-import { composeSaldoc, erpDocNo, orderDocFilter, pesCode, pickOrderDoc, ORDER_DOC_FIELDS, ORDER_OBJECT, DEFAULT_RETAIL_TRDR, S1_SERVICE_MTRL, type ErpLogEntry, type SaldocDoc, type SaldocLine, type SaldocSettings } from "./order-doc-core";
+import { composeSaldoc, erpDocNo, orderDocFilter, pickOrderDoc, ORDER_DOC_FIELDS, ORDER_OBJECT, DEFAULT_RETAIL_TRDR, S1_SERVICE_MTRL, type ErpLogEntry, type SaldocDoc, type SaldocLine, type SaldocSettings } from "./order-doc-core";
 
 /**
  * Το παραστατικό SoftOne μιας παραγγελίας, από τα στοιχεία της όπως αποθηκεύτηκαν (γραμμές, εκπτώσεις, ΦΠΑ είδους,
@@ -240,15 +240,10 @@ async function sendSaldocRun(orderId: string, staffId?: string | null): Promise<
   // «επιτυχία» ≠ αποθηκεύτηκε: το παραστατικό διαβάζεται πίσω και με τον αριθμό μας, αν το setData δεν επέστρεψε id
   const findoc = Number(r.id) || (await findocOf(o.number, o.createdAt, Number(o.total)).catch(() => 0)) || 0;
   if (!findoc) return fail("Το SoftOne απάντησε «επιτυχία» αλλά το παραστατικό δεν βρίσκεται — έλεγξε στο ERP πριν ξαναστείλεις.");
-  let { docNo, sum, fincode } = await readBack(findoc);
-  // το SoftOne μπορεί να βάλει σκέτο τον κωδικό της σειράς («PES», δοκιμή SALDOC 23/11/2026): ξαναγράφεται μόνο η κεφαλίδα,
-  // χωρίς γραμμές (γραμμές που λείπουν από ενημέρωση θα σβήνονταν). Αποτυχία εδώ δεν ακυρώνει το παραστατικό που γράφτηκε
-  const want = pesCode(o.number);
-  if (want && fincode !== want) {
-    const u = await s1Call("setData", { OBJECT: ORDER_OBJECT, KEY: String(findoc), data: { SALDOC: [{ FINCODE: want }] } }).catch((e: Error) => ({ success: false, error: e.message }));
-    note(`Διόρθωση FINCODE σε «${want}» (setData ${ORDER_OBJECT})`, !!u?.success, u);
-    if (u?.success) ({ docNo, sum, fincode } = await readBack(findoc));
-  }
+  // το SoftOne βάζει σκέτο τον κωδικό της σειράς («PES») + δικό του αύξοντα (SERIESNUM) — ποτέ το FINCODE που στέλνουμε.
+  // Δοκιμάστηκε και η διόρθωσή του με δεύτερο setData: απαντά «success» αλλά ΔΕΝ αλλάζει τίποτα (RETAILDOC, κύκλος
+  // Λιανικής — ίδιο «success ≠ αποθηκεύτηκε» με τις κατηγορίες, βλ. CLAUDE.md). Μένει το πραγματικό: erpDocNo() εδώ.
+  const { docNo, sum } = await readBack(findoc);
   const name = docNo ?? `FINDOC ${findoc}`;
   const eurS = (n: number) => n.toLocaleString("el-GR", { style: "currency", currency: "EUR" });
   if (Number.isFinite(sum) && sum !== doc.totals.expected) return succeed(findoc, docNo, `Στάλθηκε ως παραστατικό ${name}, αλλά το σύνολό του είναι ${eurS(sum)} ενώ η παραγγελία ${eurS(doc.totals.expected)} — έλεγξέ το στο ERP.${cardNote}`);

@@ -26,11 +26,11 @@ export const PAYMENT_STATUS: Record<string, { label: string; tone: Tone }> = {
   refunded: { label: "Επιστράφηκαν", tone: "neutral" }, "partially-refunded": { label: "Μερική επιστροφή", tone: "warn" },
 };
 export const ERP_STATUS: Record<string, { label: string; tone: Tone; help: string }> = {
-  preview: { label: "Προσχέδιο", tone: "neutral", help: "Το παραστατικό έχει ετοιμαστεί αλλά δεν έχει σταλεί ακόμη στο SoftOne." },
-  "awaiting-payment": { label: "Αναμονή πληρωμής", tone: "warn", help: "Θα ετοιμαστεί μόλις ολοκληρωθεί η πληρωμή." },
-  queued: { label: "Σε ουρά", tone: "info", help: "Θα σταλεί στο SoftOne." },
-  sent: { label: "Στάλθηκε", tone: "good", help: "Καταχωρήθηκε στο SoftOne." },
-  failed: { label: "Απέτυχε", tone: "bad", help: "Η αποστολή στο SoftOne απέτυχε — δες το σφάλμα." },
+  preview: { label: "Προσχέδιο", tone: "neutral", help: "Το παραστατικό έχει ετοιμαστεί από τα στοιχεία της παραγγελίας, αλλά δεν έχει σταλεί ακόμη στο SoftOne — δεν υπάρχει τίποτα γραμμένο στο ERP." },
+  "awaiting-payment": { label: "Αναμονή πληρωμής", tone: "warn", help: "Δεν στέλνεται ακόμη: θα ετοιμαστεί και θα σταλεί μόλις ολοκληρωθεί η πληρωμή της παραγγελίας." },
+  queued: { label: "Σε ουρά", tone: "info", help: "Περιμένει τη σειρά του — θα σταλεί στο SoftOne σε λίγο, χωρίς να χρειάζεται νέο κλικ." },
+  sent: { label: "Στάλθηκε", tone: "good", help: "Το παραστατικό γράφτηκε στο SoftOne, στη σειρά παραγγελιών e-shop — βρίσκεται με τον αριθμό παρακάτω." },
+  failed: { label: "Απέτυχε", tone: "bad", help: "Η αποστολή στο SoftOne απέτυχε και δεν γράφτηκε τίποτα στο ERP — δες το σφάλμα και το ιστορικό πιο κάτω." },
 };
 export const RETURN_STATUS: Record<string, { label: string; tone: Tone }> = {
   requested: { label: "Αίτημα", tone: "warn" }, approved: { label: "Εγκρίθηκε", tone: "info" }, received: { label: "Παραλήφθηκε", tone: "info" },

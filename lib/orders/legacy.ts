@@ -51,7 +51,7 @@ export async function legacyRows(ids: string[]) {
       total: Number(p.total ?? 0), discount: 0, coupon: null as string | null,
       name: r.name || `${p.customer?.firstName ?? ""} ${p.customer?.lastName ?? ""}`.trim() || "Πελάτης λιανικής",
       company: r.company ?? p.customer?.company ?? null, email: p.customer?.email ?? null, city: null as string | null,
-      customerId: p.customer?.id ?? null, invoice: false,
+      customerId: p.customer?.id ?? null, invoice: false, stage: null as { title: string; history: string | null } | null,
       items: p.lines.reduce((a, l) => a + Number(l.qty), 0), firstItem: p.lines[0]?.title ?? null, more: Math.max(0, p.lines.length - 1), thumb,
       erp: null as string | null, shipment: null as { status: string; voucher: string | null; carrier: string } | null, store: null as string | null,
       returns: 0, notes: 0, docs: p._count.docs,
