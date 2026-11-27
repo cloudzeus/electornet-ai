@@ -36,6 +36,17 @@ test("ASAP μόνο στην Αττική — με άγνωστο ΤΚ διαθ�
   assert.equal(carrierOffers({ asapOn: true, asapAtticaOnly: false, asapEta: "2 ημέρες" }, "54622")[0].eta, "2 ημέρες");
 });
 
+test("ΕΛΤΑ μόνο εκτός Αττικής — ASAP στην Αττική, ΕΛΤΑ στην υπόλοιπη επικράτεια (27/11/2026)", () => {
+  const data = { asapOn: true, eltaOn: true };
+  const at = (zip: string | null, id: string) => carrierOffers(data, zip).find((x) => x.id === id)!.available;
+  assert.equal(at("11527", "asap"), true); // ASAP: Αττική ✓
+  assert.equal(at("11527", "elta"), false); // ΕΛΤΑ: Αττική ✗
+  assert.equal(at("54622", "asap"), false); // ASAP: εκτός Αττικής ✗
+  assert.equal(at("54622", "elta"), true); // ΕΛΤΑ: εκτός Αττικής ✓
+  assert.equal(at(null, "asap"), true); // άγνωστο ΤΚ: και οι δύο διαθέσιμοι
+  assert.equal(at(null, "elta"), true);
+});
+
 test("επιλογή: ο διαλεγμένος αν είναι διαθέσιμος, αλλιώς ο φθηνότερος για το σπίτι (όχι θυρίδα)", () => {
   const o = carrierOffers({ acsOn: true, eltaOn: true, asapOn: true, boxnowOn: true, boxnowPartnerId: "123" }, "54622");
   assert.equal(pickCarrier(o, "acs")!.id, "acs");

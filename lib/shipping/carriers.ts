@@ -116,17 +116,21 @@ const cents = (n: number) => Math.round(n * 100);
  * Οι ενεργοί couriers, με τη σειρά του μητρώου. Η αξία του καλαθιού δεν μηδενίζει τα μεταφορικά — δεν υπάρχει «δωρεάν από»
  * (απόφαση Euronics 20/11/2026): κάθε αποστολή χρεώνεται με τον τιμοκατάλογο.
  * ASAP: μόνο Αττική (εκτός αν το κλείσει ο διαχειριστής) — με άγνωστο ΤΚ μένει διαθέσιμος.
+ * ΕΛΤΑ: αντίστροφα, μόνο εκτός Αττικής (πολιτική 27/11/2026: ASAP στην Αττική, ΕΛΤΑ στην υπόλοιπη επικράτεια) — με
+ * άγνωστο ΤΚ μένει διαθέσιμη, όπως η ASAP.
  * BOX NOW: μόνο με Partner ID — χωρίς αυτό ο χάρτης θυρίδων δεν ανοίγει.
  */
 export function carrierOffers(data: Data, zip: string | null): CarrierOffer[] {
   return CARRIERS.filter((c) => data[`${c.id}On`] === true && (c.id !== "boxnow" || String(data.boxnowPartnerId ?? "").trim() !== "")).map((c) => {
     const baseFee = num(data[`${c.id}Fee`]) != null ? cents(num(data[`${c.id}Fee`])!) : c.fee;
-    const atticaOnly = c.id === "asap" && data.asapAtticaOnly !== false;
-    const away = /^\d{5}$/.test(zip ?? "") && !isAtticaZip(zip);
-    const outside = atticaOnly && away;
+    const knownZip = /^\d{5}$/.test(zip ?? "");
+    const away = knownZip && !isAtticaZip(zip);
+    const asapAtticaOnly = c.id === "asap" && data.asapAtticaOnly !== false;
+    const outside = (asapAtticaOnly && away) || (c.id === "elta" && knownZip && !away);
     // η ASAP εκτός Αττικής (όταν ανοίξει για όλη τη χώρα) δεν παραδίδει αυθημερόν
     const eta = String(data[`${c.id}Eta`] ?? "").trim() || (c.id === "asap" && away ? "1–3 εργάσιμες" : c.eta);
-    return { id: c.id, name: c.name, kind: c.kind, eta, baseFee, fee: baseFee, available: !outside, reason: outside ? "Μόνο για διευθύνσεις στην Αττική" : null };
+    const reason = outside ? (c.id === "elta" ? "Μόνο για διευθύνσεις εκτός Αττικής" : "Μόνο για διευθύνσεις στην Αττική") : null;
+    return { id: c.id, name: c.name, kind: c.kind, eta, baseFee, fee: baseFee, available: !outside, reason };
   });
 }
 
