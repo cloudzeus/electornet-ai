@@ -7,7 +7,8 @@ import { PickupStorePicker } from "@/components/pdp/PickupStorePicker";
 import { readPickup, savePickup } from "@/lib/geo/pickup-pref";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CreditCard, Landmark, Banknote, Smartphone, Wallet as Wallet2, ExternalLink, Store as StoreIcon, Truck, Container, CalendarClock, ShieldCheck, Lock, RotateCcw, Pencil, Recycle, Check, Tag, Home, Zap, Loader2, Phone, MapPinOff } from "lucide-react";
+import { CreditCard, Landmark, Banknote, Smartphone, Wallet as Wallet2, ExternalLink, Store as StoreIcon, Truck, Container, CalendarClock, ShieldCheck, Lock, RotateCcw, Pencil, Recycle, Check, Tag, Home, Zap, Loader2, Phone, MapPinOff, MapPin } from "lucide-react";
+import { StoreMapClient } from "@/components/admin/stores/StoreMapClient";
 import { instalment, maxInstalments, priceLong } from "@/lib/format";
 import { InstalmentSelect } from "@/components/commerce/InstalmentSelect";
 import { useCart, type Fulfilment } from "@/components/commerce/CartProvider";
@@ -104,6 +105,8 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
   // περιοχή χωρίς συμφωνημένη τιμή αποστολής: παραγγελία χωρίς πληρωμή, τα μεταφορικά τα λέμε στο τηλέφωνο (ο server ξαναελέγχει)
   // …ή μεγάλη συσκευή με διεύθυνση που δεν βρίσκει ο χάρτης: το λέει ο server στον υπολογισμό (κρατιέται εδώ, γιατί αλλάζει και την πληρωμή)
   const [addrOnRequest, setAddrOnRequest] = useState<string | null>(null);
+  // ο πελάτης επιβεβαίωσε ρητά ότι η πόλη είναι σωστή παρότι ο Τ.Κ. δείχνει αλλού· σβήνει αν ξαναλλάξει κάποιο από τα πεδία
+  const [addrConfirmed, setAddrConfirmed] = useState(false);
   const onRequest = noPriceArea(/^\d{5}$/.test(f.zip) ? f.zip : null) ?? addrOnRequest;
   const payUse: Pay = onRequest && fulPick !== "click-collect" ? "later" : pay;
   const { quote, setQuote, loading } = useServerQuote(lines, hydrated, { coupon: couponCode, payment: payUse, delivery: fulPick, storeId: fulPick === "click-collect" ? storeId : null, zip: carrierDef(carrierPick)?.kind === "locker" ? locker?.zip ?? null : /^\d{5}$/.test(f.zip) ? f.zip : null, email: f.email || null, carrier: carrierPick, localStoreId, ...addrQ });
@@ -174,6 +177,8 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
       const next = { ...s, [k]: v };
       // ο νομός βγαίνει από τον Τ.Κ.: χωρίς αυτό η παραγγελία φεύγει στο SoftOne με την προεπιλογή «Αττική»
       if (k === "zip" && typeof v === "string") next.region = districtByZip(v)?.name ?? (/^\d{5}$/.test(v) ? "Άλλη" : s.region);
+      // ξαναρωτάμε αν αλλάξει κάτι από όσα έλεγξε ο πελάτης όταν επιβεβαίωσε την τοποθεσία
+      if (["street", "number", "city", "zip"].includes(k)) setAddrConfirmed(false);
       return next;
     });
   const touch = (k: string) => setTouched((t) => ({ ...t, [k]: true }));
@@ -212,10 +217,16 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
     saveCoupon(c || null);
   };
 
+  // ο Τ.Κ. δεν ανήκει στην πόλη που γράφτηκε (π.χ. Νάξος με Τ.Κ. Αγρινίου): δεν προχωράει μέχρι να διορθωθεί ή να επιβεβαιωθεί ρητά
+  const addrMismatch = ful !== "click-collect" && quote?.addressPoint?.farFromZip === true;
   const next = () => {
     if (!validStep2) {
       setTouched(Object.fromEntries(Object.keys(errors).map((k) => [k, true])));
       document.getElementById(`fld-${Object.keys(errors)[0]}`)?.focus();
+      return;
+    }
+    if (addrMismatch && !addrConfirmed) {
+      document.getElementById("addr-mismatch")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     setStep(3);
@@ -450,6 +461,38 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
                               : `Υπολογίσαμε την απόσταση από την περιοχή του Τ.Κ. ${f.zip}, όχι από την πόρτα σου. Έλεγξε την οδό και τον αριθμό. Αν είναι σωστά, συνέχισε κανονικά.`}
                           </span>
                         </div>
+                      </div>
+                    )}
+
+                    {addrMismatch && (
+                      // ο Τ.Κ. ανήκει σε άλλη περιοχή από την πόλη που γράφτηκε (π.χ. Νάξος με Τ.Κ. Αγρινίου): μπλοκάρει το επόμενο βήμα μέχρι διόρθωση ή ρητή επιβεβαίωση
+                      <div id="addr-mismatch" role="alert" className={`flex flex-col gap-3 rounded-xl border-2 px-4 py-4 ${addrConfirmed ? "border-eu-green/40 bg-eu-green/5" : "border-eu-red/50 bg-eu-red/5"}`}>
+                        <div className="flex items-start gap-3">
+                          {addrConfirmed ? <Check className="size-5 mt-0.5 shrink-0 text-eu-green" aria-hidden /> : <MapPinOff className="size-5 mt-0.5 shrink-0 text-eu-red" aria-hidden />}
+                          <div className="grid gap-1 text-[length:var(--fs-15)]">
+                            <b className="text-eu-ink">{addrConfirmed ? "Επιβεβαίωσες τη διεύθυνση" : "Ο Τ.Κ. δεν ταιριάζει με την πόλη"}</b>
+                            <span className="text-eu-ink-2">
+                              {addrConfirmed
+                                ? `Είπες ότι «${f.city.trim()}», Τ.Κ. ${f.zip} είναι σωστά, παρότι ο Τ.Κ. ανήκει στην περιοχή «${f.region}». Συνεχίζουμε με αυτά τα στοιχεία.`
+                                : <>Έγραψες πόλη «{f.city.trim()}», αλλά ο Τ.Κ. {f.zip} είναι στην περιοχή «{f.region}». Αυτό αλλάζει το κόστος και τον τρόπο αποστολής — έλεγξε τα στοιχεία σου ή επιβεβαίωσε ότι είναι σωστά.</>}
+                            </span>
+                          </div>
+                        </div>
+                        {!addrConfirmed && quote?.addressPoint && (
+                          <div className="h-[150px]">
+                            <StoreMapClient markers={[{ id: "addr", lat: quote.addressPoint.lat, lng: quote.addressPoint.lng, label: f.city.trim() || "Η διεύθυνσή σου", tone: "yellow" }]} height={150} zoom={11} />
+                          </div>
+                        )}
+                        {!addrConfirmed && (
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={() => document.getElementById("fld-zip")?.focus()} className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white font-bold px-4 min-h-10 text-[length:var(--fs-14)]">
+                            <MapPin className="size-4" aria-hidden /> Διόρθωσε τον Τ.Κ. ή την πόλη
+                          </button>
+                          <button type="button" onClick={() => setAddrConfirmed(true)} className="rounded-full border-2 border-eu-line text-eu-ink font-bold px-4 min-h-10 text-[length:var(--fs-14)]">
+                            Όχι, είναι σωστό — συνέχισε
+                          </button>
+                        </div>
+                        )}
                       </div>
                     )}
 

@@ -16,8 +16,8 @@ import { getServiceList } from "@/lib/services/catalog";
 import { evaluate, type EngineResult } from "@/lib/promo/engine";
 import { activePromos, isNewCustomer, linesFor, lowest30, resolveCoupon, usesByPromo, type LineInfo } from "@/lib/promo/server";
 import { getSetting } from "@/lib/settings/store";
-import { zipExists } from "@/lib/stores/geocode";
-import { areaHintFromRequest, getRateTables, localPartnerFor, nearStoresFor, nearStoresFound, type LocalStore } from "@/lib/delivery/server";
+import { distanceKm, zipExists, zipPoint } from "@/lib/stores/geocode";
+import { areaHintFromRequest, getRateTables, localPartnerFor, nearStoresFor, nearStoresFound, nearStoresPoint, type LocalStore } from "@/lib/delivery/server";
 import { homeMode, localRules, type HomeMode } from "@/lib/delivery/routing";
 import { chargeableKg, DEFAULT_RATES, quoteRate } from "@/lib/delivery/rates";
 
@@ -113,6 +113,8 @@ export interface Quote {
   onRequestWhy: "area" | "address" | null;
   /** ο χάρτης δεν βρήκε τον Τ.Κ. («zip»), τη διεύθυνση («none») ή μόνο την περιοχή του Τ.Κ. («area»): το ταμείο ζητά από τον πελάτη να την ελέγξει */
   addressGeo: "zip" | "area" | "none" | null;
+  /** το σημείο της διεύθυνσης κι αν απέχει πολύ (>25 χλμ) από το σημείο του ίδιου του Τ.Κ. — η πόλη που γράφτηκε μάλλον δεν ανήκει σε αυτόν τον Τ.Κ. (π.χ. Νάξος με Τ.Κ. Αγρινίου) */
+  addressPoint: { lat: number; lng: number; farFromZip: boolean } | null;
   /** δωρεάν παράδοση από το κατάστημα: το κατάστημα που διάλεξε ο πελάτης απέχει έως freeKm οδικώς (Euronics 27/11/2026) */
   storeArea: boolean;
   /** παράδοση στο σπίτι για ό,τι πάει με courier: τα καταστήματα έως courierKm οδικώς, αυτό που διάλεξε ο πελάτης (ή το κοντινότερο)
@@ -274,6 +276,10 @@ export async function quoteCart(input: QuoteInput = {}, cart?: Awaited<ReturnTyp
   // ο Τ.Κ. ορίζει μεταφορικά και περιοχή με κατάστημα: αν δεν υπάρχει στον χάρτη, μάλλον γράφτηκε λάθος
   const zipFound = !zipNeeded && input.delivery !== "click-collect" ? await zipExists(input.zip!) : undefined;
   const addressGeo = zipFound === false ? "zip" as const : attica.why === "η διεύθυνση δεν βρέθηκε" || nearFound === "none" ? "none" as const : nearFound === "area" ? "area" as const : null;
+  // η πόλη γράφτηκε με Τ.Κ. που δεν της ανήκει (π.χ. «Νάξος» με Τ.Κ. Αγρινίου): μόνο όταν βρέθηκε η ίδια η οδός, συγκρίνεται με το σημείο του Τ.Κ.
+  const addrPt = nearFound === "ok" ? nearStoresPoint({ street: input.street, number: input.number, city: input.city, zip: input.zip }) : null;
+  const zipPt = addrPt && zipFound !== false ? await zipPoint(input.zip!) : null;
+  const addressPoint = addrPt ? { lat: addrPt.lat, lng: addrPt.lng, farFromZip: !!(zipPt && distanceKm(addrPt, zipPt) > 25) } : null;
   const isExpress = attica.attica && input.delivery === "courier" && input.carrier === "asap" && !!express;
   // courier στο σπίτι χωρίς δημοσιευμένο τιμοκατάλογο: χρεώνεται η τιμή του ASAP price calculator για τον Τ.Κ. και το χρεώσιμο βάρος
   // (εντολή 24/11/2026: τα ΕΛΤΑ δεν δίνουν τιμή από το API τους). Χωρίς απάντηση της ASAP μένει η σταθερή τιμή των ρυθμίσεων.
@@ -343,7 +349,7 @@ export async function quoteCart(input: QuoteInput = {}, cart?: Awaited<ReturnTyp
   ];
   // «σου λείπουν Χ € για δωρεάν μεταφορικά» δεν έχει νόημα όταν τα μεταφορικά είναι ήδη δωρεάν
   const hints = baseShipping === 0 ? engine.hints.filter((h) => !h.includes("δωρεάν μεταφορικά")) : engine.hints;
-  return { lines: out, missing, gifts, hints, freeShipping, shippingWhy, shipPending: asapPrice === "pending" || nearPending, goods: engine.listTotal, addons, discPrice: engine.discPrice, discCoupon: engine.discCoupon, discPayment: engine.discPayment, payment: engine.payment, shipping, codFee, total, vat: Math.round(total - total / 1.24), coupon: { applied: engine.couponApplied, message: engine.couponMessage }, trace: engine.trace, storeArea, home, storeDelivery, zipNeeded, areaHint, pricedArea: priced, carriers: carriers2, carrier: isExpress ? "asap" : attica.attica ? null : carrier?.id ?? null, bulky, freight, attica, onRequest, onRequestWhy, addressGeo, engine };
+  return { lines: out, missing, gifts, hints, freeShipping, shippingWhy, shipPending: asapPrice === "pending" || nearPending, goods: engine.listTotal, addons, discPrice: engine.discPrice, discCoupon: engine.discCoupon, discPayment: engine.discPayment, payment: engine.payment, shipping, codFee, total, vat: Math.round(total - total / 1.24), coupon: { applied: engine.couponApplied, message: engine.couponMessage }, trace: engine.trace, storeArea, home, storeDelivery, zipNeeded, areaHint, pricedArea: priced, carriers: carriers2, carrier: isExpress ? "asap" : attica.attica ? null : carrier?.id ?? null, bulky, freight, attica, onRequest, onRequestWhy, addressGeo, addressPoint, engine };
 }
 
 /** Για το JSON προς τον browser: χωρίς το εσωτερικό αποτέλεσμα της μηχανής. */

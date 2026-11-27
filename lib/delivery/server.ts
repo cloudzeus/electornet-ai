@@ -47,11 +47,13 @@ async function coopStores() {
   coopMem = { at: Date.now(), v: rows.map((r) => ({ ...r, partnerId: r.partnerId! })) };
   return coopMem.v;
 }
-const nearMem = new Map<string, { at: number; p: Promise<LocalStore[] | null>; done?: boolean; ttl?: number; /** «area»: η οδός δεν βρέθηκε, μετρήθηκε από τον Τ.Κ. */ found?: "ok" | "area" | "none" }>();
+const nearMem = new Map<string, { at: number; p: Promise<LocalStore[] | null>; done?: boolean; ttl?: number; /** «area»: η οδός δεν βρέθηκε, μετρήθηκε από τον Τ.Κ. */ found?: "ok" | "area" | "none"; /** το σημείο της πλήρης διεύθυνσης (μόνο όταν found === "ok") */ pt?: { lat: number; lng: number } | null }>();
 const nearKey = (a: { street?: string | null; number?: string | null; city?: string | null; zip?: string | null }) =>
   `${[a.street, a.number].map((x) => (x ?? "").trim()).filter(Boolean).join(" ")}|${(a.zip ?? "").trim()}|${(a.city ?? "").trim()}`.toLowerCase();
 /** Πόσο καλά βρήκε ο χάρτης τη διεύθυνση του τελευταίου nearStoresFor (undefined = δεν έχει τελειώσει / δεν ζητήθηκε). */
 export const nearStoresFound = (a: Parameters<typeof nearKey>[0]) => nearMem.get(nearKey(a))?.found;
+/** Το σημείο της πλήρης διεύθυνσης του τελευταίου nearStoresFor — μόνο όταν βρέθηκε η ίδια η οδός (found === "ok"), αλλιώς null. */
+export const nearStoresPoint = (a: Parameters<typeof nearKey>[0]) => nearMem.get(nearKey(a))?.pt ?? null;
 export async function nearStoresFor(a: { street?: string | null; number?: string | null; city?: string | null; zip?: string | null }, budgetMs = 2500): Promise<LocalStore[] | null | undefined> {
   const zip = (a.zip ?? "").trim(), city = (a.city ?? "").trim(), street = [a.street, a.number].map((x) => (x ?? "").trim()).filter(Boolean).join(" ");
   if (!/^\d{5}$/.test(zip)) return undefined; // χωρίς πόλη: από το σημείο του Τ.Κ.
@@ -64,6 +66,7 @@ export async function nearStoresFor(a: { street?: string | null; number?: string
       // Nominatim: 1 αίτημα το δευτερόλεπτο — πρώτα η οδός, αλλιώς ο οικισμός του Τ.Κ.
       let pt = street && city ? await geocodeAddress(`${street}, ${zip} ${city}, Ελλάδα`, { timeoutMs: 6000, preferPlace: true }).catch(() => null) : null;
       entry.found = pt || !street ? "ok" : "area"; // χωρίς οδό ο Τ.Κ. είναι ό,τι περιμένουμε
+      entry.pt = entry.found === "ok" && pt ? { lat: pt.lat, lng: pt.lng } : null; // το σημείο της ΔΙΕΥΘΥΝΣΗΣ, όχι του Τ.Κ. — για τον έλεγχο αναντιστοιχίας
       // αλλιώς το σημείο του Τ.Κ. (η αναζήτηση «Τ.Κ. πόλη» αποτυγχάνει σε μεγάλες πόλεις)
       if (!pt) { if (street && city) await new Promise((r) => setTimeout(r, 1100)); const z = await zipPoint(zip); pt = z && { ...z, label: zip, score: 0 }; }
       if (!pt) { entry.found = "none"; return null; }
