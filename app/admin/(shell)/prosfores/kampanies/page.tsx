@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Plus, Search, FolderKanban, LayoutTemplate, Megaphone, TicketPercent, Hourglass } from "lucide-react";
+import { Plus, Search, FolderKanban, LayoutTemplate, Megaphone, Package, TicketPercent, Hourglass, Wand2 } from "lucide-react";
 import { requirePermission } from "@/lib/rbac/guard";
 import { PromoTabs } from "@/components/admin/promos/PromoTabs";
+import { BannerWizardButton } from "@/components/admin/promos/BannerWizard";
 import { Badge } from "@/components/admin/orders/ui";
 import { listCampaigns, type CampaignRow } from "@/lib/promo/campaigns";
 import { sx } from "@/components/ui/sx";
@@ -33,7 +34,8 @@ function Contents({ r }: { r: CampaignRow }) {
   const c = r.counts;
   return (
     <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-eu-ink-3 text-[length:var(--fs-12)] tabular-nums">
-      <span className="inline-flex items-center gap-1" title="Προσφορές"><FolderKanban className="size-3.5" aria-hidden />{c.promos} προσφορές</span>
+      <span className="inline-flex items-center gap-1" title="Προσφορές"><FolderKanban className="size-3.5" aria-hidden />{c.promos} {c.promos === 1 ? "προσφορά" : "προσφορές"}</span>
+      {(c.products > 0 || c.groups > 0) && <span data-help="campaigns.products" className="inline-flex items-center gap-1 font-bold text-eu-ink-2" title="Προϊόντα που συμμετέχουν στις προσφορές της καμπάνιας"><Package className="size-3.5" aria-hidden />{c.products > 0 && `${c.products.toLocaleString("el-GR")} ${c.products === 1 ? "προϊόν" : "προϊόντα"}`}{c.groups > 0 && `${c.products > 0 ? " + " : ""}${c.groups} ${c.groups === 1 ? "κατηγορία ή μάρκα" : "κατηγορίες ή μάρκες"}`}</span>}
       {c.coupons > 0 && <span className="inline-flex items-center gap-1" title="Κουπόνια"><TicketPercent className="size-3.5" aria-hidden />{c.coupons}</span>}
       {c.landings > 0 && <span className="inline-flex items-center gap-1" title="Landing pages"><LayoutTemplate className="size-3.5" aria-hidden />{c.landings}</span>}
       {c.ads > 0 && <span className="inline-flex items-center gap-1" title="Banners"><Megaphone className="size-3.5" aria-hidden />{c.ads}</span>}
@@ -41,6 +43,10 @@ function Contents({ r }: { r: CampaignRow }) {
     </span>
   );
 }
+
+/** «Banner Wizard» μιας καμπάνιας: ανοίγει τη σελίδα της με το παράθυρο του wizard (όχι σε όσες έληξαν ή είναι στο αρχείο). */
+const wizardLink = (r: CampaignRow) => (["ended", "archived"].includes(r.status) ? null
+  : <Link href={`/admin/prosfores/kampanies/${r.id}?wizard=1`} data-help="campaigns.wizard" className="inline-flex items-center gap-1.5 min-h-11 md:min-h-9 font-bold text-eu-blue text-[length:var(--fs-13)] whitespace-nowrap hover:underline"><Wand2 className="size-4" aria-hidden /> Banner Wizard</Link>);
 
 /**
  * Καμπάνιες: φάκελοι που ομαδοποιούν προσφορές, landing pages και banners με κοινές ημερομηνίες και budget.
@@ -54,7 +60,10 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   return (
     <div className="@container grid gap-4 min-w-0">
       <PromoTabs active="campaigns" title="Καμπάνιες" lead="Φάκελοι προσφορών: κοινές ημερομηνίες, budget και δημοσίευση για προσφορές, landing pages και banners." actions={
-        <Link href="/admin/prosfores/kampanies/new" data-help="campaigns.new" className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white font-bold text-[length:var(--fs-13)] px-3.5 min-h-11 md:min-h-9 hover:bg-eu-blue"><Plus className="size-4" aria-hidden /> Νέα καμπάνια</Link>
+        <span className="flex flex-wrap gap-2">
+          <BannerWizardButton target={null} />
+          <Link href="/admin/prosfores/kampanies/new" data-help="campaigns.new" className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white font-bold text-[length:var(--fs-13)] px-3.5 min-h-11 md:min-h-9 hover:bg-eu-blue"><Plus className="size-4" aria-hidden /> Νέα καμπάνια</Link>
+        </span>
       } />
 
       <div data-help="campaigns.filters" className="flex flex-wrap items-center gap-1.5">
@@ -84,7 +93,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       ) : (
         <>
           <table data-help="campaigns.table" className="hidden @3xl:table w-full border-collapse rounded-xl overflow-hidden bg-white border border-eu-line text-[length:var(--fs-13)]">
-            <thead><tr className="text-left text-eu-muted text-[length:var(--fs-12)] [&>th]:px-3 [&>th]:py-2 [&>th]:font-bold border-b border-eu-line"><th>Καμπάνια</th><th>Ημερομηνίες</th><th>Κατάσταση</th><th>Περιεχόμενα</th><th className="w-56">Budget</th></tr></thead>
+            <thead><tr className="text-left text-eu-muted text-[length:var(--fs-12)] [&>th]:px-3 [&>th]:py-2 [&>th]:font-bold border-b border-eu-line"><th>Καμπάνια</th><th>Ημερομηνίες</th><th>Κατάσταση</th><th>Περιεχόμενα</th><th className="w-56">Budget</th><th>Ενέργειες</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-eu-line last:border-0 hover:bg-eu-surface/60 [&>td]:px-3 [&>td]:py-2 align-top">
@@ -93,19 +102,21 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   <td><Badge tone={CAMPAIGN_STATUS[r.status].tone}>{CAMPAIGN_STATUS[r.status].label}</Badge></td>
                   <td><Contents r={r} /></td>
                   <td><BudgetBar r={r} /></td>
+                  <td>{wizardLink(r)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <ul className="@3xl:hidden m-0 p-0 list-none grid gap-2">
             {rows.map((r) => (
-              <li key={r.id}>
-                <Link href={`/admin/prosfores/kampanies/${r.id}`} className="grid gap-1.5 rounded-xl border border-eu-line bg-white p-3 hover:border-eu-navy">
+              <li key={r.id} className="grid rounded-xl border border-eu-line bg-white hover:border-eu-navy">
+                <Link href={`/admin/prosfores/kampanies/${r.id}`} className="grid gap-1.5 p-3">
                   <span className="flex items-start justify-between gap-2"><span className="font-bold text-eu-ink text-[length:var(--fs-14)] min-w-0">{r.title}</span><Badge tone={CAMPAIGN_STATUS[r.status].tone}>{CAMPAIGN_STATUS[r.status].label}</Badge></span>
                   <span className="text-eu-muted text-[length:var(--fs-12)]"><span className="font-mono">{r.code}</span> · {day(r.startsAt)} – {day(r.endsAt)}</span>
                   <Contents r={r} />
                   <BudgetBar r={r} />
                 </Link>
+                <span className="border-t border-eu-line px-3">{wizardLink(r)}</span>
               </li>
             ))}
           </ul>

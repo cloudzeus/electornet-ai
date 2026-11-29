@@ -64,7 +64,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const { id } = await params;
   const t = (await searchParams).tab;
   const tab: WorkspaceTab = isTab(t) ? t : "overview";
-  const p = await db.product.findUnique({ where: { id }, select: { id: true, title: true, sku: true, ean: true, erpCode: true, slug: true, active: true, publishReady: true, publishMissing: true, availLabel: true, kind: true, setSpcs: true, soldAlone: true, soldAloneMode: true, summary: true, description: true, source: true, s1SyncedAt: true, price: true, stock: true, brand: { select: { name: true } }, category: { select: { name: true, parent: { select: { name: true, parent: { select: { name: true } } } } } }, energy: { select: { class: true, scale: true, labelUrl: true, ficheUrl: true, source: true, eprelRegistrationNumber: true } }, _count: { select: { specs: true, facetValues: true } } } });
+  const p = await db.product.findUnique({ where: { id }, select: { id: true, title: true, sku: true, ean: true, erpCode: true, slug: true, active: true, publishReady: true, publishMissing: true, availLabel: true, kind: true, setSpcs: true, soldAlone: true, soldAloneMode: true, summary: true, description: true, source: true, s1SyncedAt: true, price: true, stock: true, brand: { select: { name: true } }, category: { select: { name: true, parent: { select: { name: true, parent: { select: { name: true } } } } } }, energy: { select: { class: true, scale: true, labelUrl: true, ficheUrl: true, source: true, eprelRegistrationNumber: true, ceImageUrl: true } }, _count: { select: { specs: true, facetValues: true } } } });
   if (!p) notFound();
   const mtrl = Number(p.erpCode);
   const fromS1 = p.source === "softone" && Number.isInteger(mtrl);
@@ -189,7 +189,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 dims: editor(["dims"]),
                 contentDims: <div className="@container"><ContentDimsPanel productId={p.id} canWrite={canWrite} /></div>,
                 warranty: editor(["basics", "warranty"]),
-                energy: <EnergyLabelPanel productId={p.id} needed={energyNeeded} canWrite={canWrite} label={p.energy ? { cls: p.energy.class, scale: p.energy.scale, labelUrl: p.energy.labelUrl, ficheUrl: p.energy.ficheUrl, source: p.energy.source, registrationNumber: p.energy.eprelRegistrationNumber } : null} />,
+                energy: <EnergyLabelPanel productId={p.id} needed={energyNeeded} canWrite={canWrite} label={p.energy ? { cls: p.energy.class, scale: p.energy.scale, labelUrl: p.energy.labelUrl, ficheUrl: p.energy.ficheUrl, source: p.energy.source, registrationNumber: p.energy.eprelRegistrationNumber, ceImageUrl: p.energy.ceImageUrl } : null} />,
                 ...(canWrite ? { photos: <div className="@container"><PhotoPicker productId={p.id} canWrite /></div> } : {}),
                 stickers: <ProductStickersAdmin productId={p.id} initial={manualStickers} auto={(shop?.stickers ?? []).filter((s) => s.source !== "manual")} canWrite={canWrite} />,
               }} />
@@ -242,7 +242,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           {tab === "dims" && (<>
             <div className="grid gap-2.5 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start">
               <div className="grid gap-2.5 min-w-0">{editor(["dims"])}</div>
-              <EnergyLabelPanel productId={p.id} needed={energyNeeded} canWrite={canWrite} label={p.energy ? { cls: p.energy.class, scale: p.energy.scale, labelUrl: p.energy.labelUrl, ficheUrl: p.energy.ficheUrl, source: p.energy.source, registrationNumber: p.energy.eprelRegistrationNumber } : null} />
+              <EnergyLabelPanel productId={p.id} needed={energyNeeded} canWrite={canWrite} label={p.energy ? { cls: p.energy.class, scale: p.energy.scale, labelUrl: p.energy.labelUrl, ficheUrl: p.energy.ficheUrl, source: p.energy.source, registrationNumber: p.energy.eprelRegistrationNumber, ceImageUrl: p.energy.ceImageUrl } : null} />
             </div>
             {shop && arApplies && (
               <Section title="Δες το στον χώρο σου (AR)" hint="Το στερεό φτιάχνεται από τις διαστάσεις. Η «Όψη AR» (καρτέλα Εικόνες) ντύνει την πρόσοψή του.">

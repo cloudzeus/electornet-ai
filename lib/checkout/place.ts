@@ -9,6 +9,7 @@ import { cartGates } from "@/lib/promo/cart-gate";
 import { gateOf } from "@/lib/promo/campaign-core";
 import { getServiceList } from "@/lib/services/catalog";
 import { cleanSlots } from "./slots";
+import { guestCustomerData, newsletterConsent } from "./customer-core";
 import { saldocForOrder } from "@/lib/softone/order-doc";
 import { setPartsSnapshot, spcsOf } from "@/lib/catalog/set-core";
 import { getSetting } from "@/lib/settings/store";
@@ -49,6 +50,8 @@ export interface PlaceInput {
   payment: string; instalments?: number;
   coupon?: string | null;
   terms: boolean; newsletter?: boolean;
+  /** η διατύπωση του τικ «θέλω προσφορές» όπως την είδε ο πελάτης (αποδεικτικό συγκατάθεσης) */
+  newsletterText?: string;
   /** το σύνολο που είδε ο πελάτης (λεπτά): αν άλλαξε στο μεταξύ, δεν χρεώνουμε σιωπηλά διαφορετικό ποσό */
   expectedTotal?: number;
   dryRun?: boolean;
@@ -170,9 +173,13 @@ export async function placeOrder(input: PlaceInput) {
       }
       if (!number) throw new Abort("Δεν δημιουργήθηκε αριθμός παραγγελίας. Δοκίμασε ξανά.");
       const discountTotal = q.discPrice + q.discCoupon + q.discPayment;
+      // επισκέπτης: το email της παραγγελίας μπαίνει σε καρτέλα πελάτη (χωρίς κωδικό, χωρίς newsletter)· αν υπάρχει ήδη
+      // καρτέλα με αυτό το email η παραγγελία δένεται πάνω της και τα στοιχεία της δεν αλλάζουν. Το guestEmail μένει:
+      // δείχνει ότι η αγορά έγινε χωρίς σύνδεση (όρια προσφορών ανά email, lib/promo/server)
+      const customerId = me?.id ?? (await tx.customer.upsert({ where: { email }, update: {}, create: guestCustomerData(input.contact, email), select: { id: true } })).id;
       const order = await tx.order.create({
         data: {
-          number, customerId: me?.id ?? null, guestEmail: me ? null : email, status: "pending", fulfilment: input.fulfilment, pickupStoreId: input.fulfilment === "click-collect" ? input.storeId : null,
+          number, customerId, guestEmail: me ? null : email, status: "pending", fulfilment: input.fulfilment, pickupStoreId: input.fulfilment === "click-collect" ? input.storeId : null,
           shipping: { ...input.contact, ...input.address, ...carrier, ...(slots.length ? { slots } : {}), calc: q.shippingWhy } as Prisma.InputJsonValue, invoice: input.invoice ? (input.invoice as Prisma.InputJsonValue) : undefined,
           subtotal: eur(q.goods + q.addons), shippingFee: eur(q.shipping + q.codFee), vat: eur(q.vat), total: eur(q.total), discountTotal: eur(discountTotal),
           couponCode: q.coupon.applied, paymentMethod: input.payment,
@@ -234,9 +241,12 @@ export async function placeOrder(input: PlaceInput) {
       if (mode !== "off") await tx.erpSync.create({ data: { orderId: order.id, status: viva || klarna ? "awaiting-payment" : "preview", payload: doc as unknown as Prisma.InputJsonValue } });
       await tx.cartLine.deleteMany({ where: { cartId: cart.id } });
       if (input.dryRun) throw Object.assign(new Abort("dry-run"), { preview: { number, quote: publicQuote(q), erp: doc } });
-      return { orderId: order.id };
+      return { orderId: order.id, customerId };
     }, { timeout: 20000 });
     invalidatePromos(); // οι μετρητές άλλαξαν
+    // newsletter: ΜΟΝΟ με το τικ του ταμείου. Γράφεται η συγκατάθεση με αποδεικτικά και φεύγει email επιβεβαίωσης
+    // (double opt-in)· συνδρομητής γίνεται όταν πατήσει τον σύνδεσμο. Εδώ, πριν την απάντηση, για να γραφτούν IP/συσκευή.
+    if (newsletterConsent(input.newsletter)) await import("@/lib/newsletter").then((m) => m.subscribe({ email, firstName: input.contact.firstName, source: "checkout", customerId: result.customerId, consentText: typeof input.newsletterText === "string" ? input.newsletterText.slice(0, 500) : undefined })).catch(() => null); // ποτέ δεν μπλοκάρει την παραγγελία
     if (klarna) {
       const redirect = await startKlarnaPayment(result.orderId, await publicOrigin()).catch(() => paymentPagePath(number, "&e=start"));
       return { ok: true as const, number, total: q.total, nextCoupon: null, redirect };

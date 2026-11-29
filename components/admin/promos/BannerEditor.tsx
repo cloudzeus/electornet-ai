@@ -25,11 +25,11 @@ const input = "w-full rounded-xl border-2 border-eu-line px-3 min-h-11 text-[len
 const ST: Record<string, string> = { draft: "Πρόχειρο — δεν φαίνεται", active: "Ενεργό", paused: "Σε παύση", archived: "Αρχείο" };
 const localDt = (iso: string | null) => { if (!iso) return ""; const d = new Date(iso); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
-function F({ l, help, children }: { l: string; help?: string; children: ReactNode }) {
+export function F({ l, help, children }: { l: string; help?: string; children: ReactNode }) {
   return <label className="grid gap-1 min-w-0 font-bold text-eu-ink-2 text-[length:var(--fs-14)]"><span>{l}</span>{children}{help && <span className="font-normal text-eu-muted text-[length:var(--fs-13)]">{help}</span>}</label>;
 }
 /** Επιλογή ενός από λίγα: κουμπιά με εξήγηση στο title. */
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { key: T; label: string; help?: string }[]; onChange: (v: T) => void }) {
+export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { key: T; label: string; help?: string }[]; onChange: (v: T) => void }) {
   return (
     <fieldset className="m-0 p-0 border-0 grid gap-1 min-w-0">
       <legend className="font-bold text-eu-ink-2 text-[length:var(--fs-14)] mb-1">{label}</legend>
@@ -38,7 +38,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
     </fieldset>
   );
 }
-function Color({ l, value, onChange }: { l: string; value: string; onChange: (v: string) => void }) {
+export function Color({ l, value, onChange }: { l: string; value: string; onChange: (v: string) => void }) {
   return <label className="flex items-center gap-2 font-bold text-eu-ink-2 text-[length:var(--fs-14)]"><input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="size-11 rounded-lg border-2 border-eu-line bg-white p-0.5 cursor-pointer" />{l}<span className="font-mono font-normal text-eu-muted text-[length:var(--fs-12)]">{value}</span></label>;
 }
 function Check2({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {

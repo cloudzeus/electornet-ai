@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/rbac/audit";
 import { bulkPromotions, draftOf, refreshStorefront, savePromotion } from "./admin";
-import { budgetUse, campaignDay, displayStatus, liveState, nextCampaignCode, takesCampaignDates, validateCampaign, type CampaignDraft, type CampaignGoal, type CampaignStatus, athensDateTime } from "./campaign-core";
+import { budgetUse, campaignDay, campaignProducts, displayStatus, liveState, nextCampaignCode, takesCampaignDates, validateCampaign, type CampaignDraft, type CampaignGoal, type CampaignStatus, athensDateTime } from "./campaign-core";
 
 /**
  * Καμπάνιες: ο φάκελος των προσφορών, landing pages και banners. Η δημοσίευση / παύση / λήξη εφαρμόζεται και στις
@@ -18,7 +18,7 @@ const n = (d: Prisma.Decimal | number | null | undefined) => (d == null ? null :
 export type CampaignRow = {
   id: string; code: string; title: string; goal: CampaignGoal; status: CampaignStatus; startsAt: Date; endsAt: Date;
   budgetEur: number | null; spent: number; budget: ReturnType<typeof budgetUse>;
-  counts: { promos: number; pending: number; landings: number; ads: number; coupons: number };
+  counts: { promos: number; pending: number; landings: number; ads: number; coupons: number; /** προϊόντα που συμμετέχουν (όσα μπήκαν ένα-ένα ή από Excel) και κατηγορίες / μάρκες που συμμετέχουν ολόκληρες */ products: number; groups: number };
 };
 
 /** Η κατάσταση που βλέπει ο χρήστης: οι δημοσιευμένες από τις ημερομηνίες. */
@@ -54,14 +54,14 @@ export async function listCampaigns(f: { status?: string; q?: string } = {}): Pr
   const all = await db.campaign.findMany({
     where: { code: { not: null }, status: { not: "archived" }, ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }] } : {}) },
     orderBy: [{ startsAt: "desc" }],
-    select: { id: true, code: true, title: true, goal: true, status: true, startsAt: true, endsAt: true, budgetEur: true, promotions: { select: { status: true, _count: { select: { coupons: true } } } }, _count: { select: { landings: true, ads: true } } },
+    select: { id: true, code: true, title: true, goal: true, status: true, startsAt: true, endsAt: true, budgetEur: true, promotions: { select: { status: true, reward: true, targets: { where: { exclude: false }, select: { kind: true, refId: true } }, _count: { select: { coupons: true } } } }, _count: { select: { landings: true, ads: true } } },
   });
   const spent = await spentBy(all.map((c) => c.id));
   const rows: CampaignRow[] = all.map((c) => {
     const s = spent.get(c.id) ?? 0, b = n(c.budgetEur);
     return {
       id: c.id, code: c.code!, title: c.title, goal: c.goal as CampaignGoal, status: shownStatus(c), startsAt: c.startsAt, endsAt: c.endsAt, budgetEur: b, spent: s, budget: budgetUse(s, b),
-      counts: { promos: c.promotions.length, pending: c.promotions.filter((p) => p.status === "pending").length, landings: c._count.landings, ads: c._count.ads, coupons: c.promotions.reduce((a, p) => a + p._count.coupons, 0) },
+      counts: { promos: c.promotions.length, pending: c.promotions.filter((p) => p.status === "pending").length, landings: c._count.landings, ads: c._count.ads, coupons: c.promotions.reduce((a, p) => a + p._count.coupons, 0), ...campaignProducts(c.promotions) },
     };
   });
   const counts: Record<string, number> = Object.fromEntries(Object.entries(FILTER).map(([k, v]) => [k, v.length ? rows.filter((r) => v.includes(r.status)).length : rows.length]));

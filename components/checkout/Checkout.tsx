@@ -249,7 +249,7 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
         invoice: f.invoice ? { vatNumber: f.vat, company: f.company, doy: f.doy, activity: f.activity } : null,
         fulfilment: ful, storeId: ful === "click-collect" ? storeId : null, payment: payUse, instalments: inst,
         carrier: expressSel ? "asap" : ful === "courier" ? offer?.id ?? null : null, locker: toLocker ? locker : null, localStoreId: ful === "freight" ? localStoreId : null,
-        coupon: couponCode, terms: f.terms, newsletter: f.newsletter, expectedTotal: quote?.total,
+        coupon: couponCode, terms: f.terms, newsletter: f.newsletter, newsletterText: f.newsletter ? c.thelo_prosfores_me_email : undefined, expectedTotal: quote?.total,
         slots: ful === "appointment" ? slots : [],
       }) });
       const j = (await r.json()) as { ok: boolean; number?: string; error?: string; quote?: ServerQuote; redirect?: string; nextCoupon?: { code: string; value: string; until: string | null } | null };

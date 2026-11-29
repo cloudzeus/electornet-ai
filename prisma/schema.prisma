@@ -393,6 +393,8 @@ model EnergyLabel {
   labelUrl                String?
   ficheUrl                String?
   source                  String? // s1-desc | eprel | manual
+  /// Φωτογραφία της πινακίδας CE/ετικέτας που ανέβασε ο διαχειριστής ως απόδειξη (μόνο source = manual)
+  ceImageUrl              String?
   /// Σύνδεση με την καταχώριση EPREL — από εκεί έρχονται ετικέτα, δελτίο και όλα τα τεχνικά
   eprelRegistrationNumber String?
   eprel                   EprelProduct? @relation(fields: [eprelRegistrationNumber], references: [registrationNumber], onDelete: SetNull)

@@ -159,6 +159,19 @@ export interface RuleInput { id: string; name: string; mechanism: string; reward
  * shortcut: η επικάλυψη μετρά μόνο προϊόντα που μπήκαν ένα-ένα ή από Excel — όχι όσα μπαίνουν μέσω κατηγορίας ή μάρκας·
  * για την πλήρη εικόνα υπάρχει το «Ημερολόγιο & επικαλύψεις».
  */
+/**
+ * Πόσα προϊόντα συμμετέχουν σε μια καμπάνια: όσα έχουν μπει ένα-ένα ή από Excel στους κανόνες της (και όσα έχουν δική
+ * τους τιμή προσφοράς), μία φορά το καθένα. `groups` = κατηγορίες / μάρκες που συμμετέχουν ολόκληρες (δεν μετριούνται εδώ).
+ */
+export function campaignProducts(rules: { reward?: unknown; targets: { kind: string; refId: string; exclude?: boolean }[] }[]): { products: number; groups: number } {
+  const ids = new Set<string>(), groups = new Set<string>();
+  for (const r of rules) {
+    for (const id of Object.keys((r.reward as { price?: Record<string, unknown> } | null)?.price ?? {})) ids.add(id);
+    for (const t of r.targets) { if (t.exclude) continue; if (t.kind === "product") ids.add(t.refId); else groups.add(`${t.kind}|${t.refId}`); }
+  }
+  return { products: ids.size, groups: groups.size };
+}
+
 export function ruleScopes(rules: RuleInput[], names: Record<string, string> = {}): Record<string, { scope: string; overlap: string | null }> {
   const sets = new Map(rules.map((r) => [r.id, new Set([...Object.keys(r.reward?.price ?? {}), ...r.targets.filter((t) => t.kind === "product" && !t.exclude).map((t) => t.refId)])]));
   const many = (n: number) => `${n.toLocaleString("el-GR")} ${n === 1 ? "προϊόν" : "προϊόντα"}`;

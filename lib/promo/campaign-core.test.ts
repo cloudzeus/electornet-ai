@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgetUse, campaignDay, displayStatus, liveState, publishOutcome, takesCampaignDates, nextCampaignCode, validateCampaign, CAMPAIGN_GOALS, CAMPAIGN_STATUS, athensDateTime, gateMessage, gateOf, ruleScopes } from "./campaign-core";
+import { budgetUse, campaignDay, displayStatus, liveState, publishOutcome, takesCampaignDates, nextCampaignCode, validateCampaign, CAMPAIGN_GOALS, CAMPAIGN_STATUS, athensDateTime, gateMessage, gateOf, ruleScopes, campaignProducts } from "./campaign-core";
 
 test("κωδικός: επόμενος της χρονιάς, ξεκινά από 001", () => {
   assert.equal(nextCampaignCode([], 2026), "KAM-2026-001");
@@ -138,4 +138,14 @@ test("κανόνες καμπάνιας: σε τι ισχύουν και ποι�
   assert.deepEqual(r.b, { scope: "Philips στα Μικροσυσκευές · εκτός 1", overlap: null });
   assert.equal(r.c.overlap, "1 προϊόν είναι και στον κανόνα «LG»");
   assert.equal(r.d.overlap, null);
+});
+
+test("προϊόντα καμπάνιας: μία φορά το καθένα, χωρίς τις εξαιρέσεις· κατηγορίες και μάρκες χωριστά", () => {
+  const r = campaignProducts([
+    { reward: { price: { p1: 99, p9: 10 } }, targets: [{ kind: "product", refId: "p1" }, { kind: "product", refId: "p2" }, { kind: "product", refId: "p3", exclude: true }, { kind: "category", refId: "c1" }] },
+    { reward: {}, targets: [{ kind: "product", refId: "p2" }, { kind: "brand", refId: "b1" }, { kind: "category", refId: "c1" }, { kind: "category", refId: "c2", exclude: true }] },
+    { targets: [] },
+  ]);
+  assert.deepEqual(r, { products: 3, groups: 2 });
+  assert.deepEqual(campaignProducts([]), { products: 0, groups: 0 });
 });
