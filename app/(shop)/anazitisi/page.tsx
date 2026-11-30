@@ -30,7 +30,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     <div className="eu-container">
       <Breadcrumbs items={[{ label: "Αναζήτηση" }]} />
       <PageIntro kicker="Αναζήτηση" title={q ? `Αποτελέσματα για «${q}»` : "Αναζήτηση προϊόντων"} lead={`${result.total} προϊόντα${filter.l1 ? " στην επιλεγμένη κατηγορία" : ""}. Ψάξε με όνομα, μάρκα, κωδικό ή EAN.`} />
-      <div className="eu-canvas eu-gutter pb-12 flex gap-6 items-start">
+      <div className="eu-canvas eu-gutter pb-12 flex flex-col @3xl:flex-row gap-5 @3xl:gap-6 items-stretch">
         <Facets result={result} />
         <div className="flex-1 min-w-0 eu-container">
           <SortBar total={result.total} page={result.page} pages={result.pages} fit={result.items.some(fitMattersFor)} />

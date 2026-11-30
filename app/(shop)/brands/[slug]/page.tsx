@@ -74,7 +74,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
     <div className="eu-container">
       <Breadcrumbs items={[{ label: "Μάρκες", href: "/brands" }, { label: brand.name }]} />
       <PageIntro tone="blue" kicker="Επίσημος μεταπωλητής" title={brand.name} lead={`${brand.count} προϊόντα ${brand.name} με εργοστασιακή εγγύηση, service αντιπροσωπείας και άτοκες δόσεις με κάρτα.`} />
-      <div className="eu-canvas eu-gutter py-8 flex gap-6 items-start">
+      <div className="eu-canvas eu-gutter py-8 flex flex-col @3xl:flex-row gap-5 @3xl:gap-6 items-stretch">
         <Facets result={{ ...result, brands: [] }} />
         <div className="flex-1 min-w-0 eu-container">
           <SortBar total={result.total} page={result.page} pages={result.pages} fit={result.items.some(fitMattersFor)} />
