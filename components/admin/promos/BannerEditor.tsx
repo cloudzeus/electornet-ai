@@ -4,19 +4,19 @@ import { SxStyleTag } from "@/components/ui/SxStyleTag";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { CalendarClock, Check, ChevronLeft, Eye, Image as ImageIcon, LayoutTemplate, Loader2, Monitor, MousePointerClick, PaintBucket, Scissors, ShoppingBag, Smartphone, Type, X } from "lucide-react";
-import { ProductCutoutDialog } from "@/components/admin/cms/ProductCutout";
+import { CalendarClock, Check, ChevronLeft, Eye, Image as ImageIcon, LayoutTemplate, Loader2, Monitor, MousePointerClick, PaintBucket, ShoppingBag, Smartphone, Type, X } from "lucide-react";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { BANNER_ANIMS, BANNER_PRESETS, DEFAULT_BANNER_DESIGN, MAX_BANNER_PRODUCTS, BANNER_TEMPLATES, STICKER_POSITIONS, PER_ROW, POST_STYLES, PRICE_SHAPES, TILE_ANIMS, applyLook, bannerDesignIssue, type BannerDesign, type BannerProduct, type BannerTemplate } from "@/lib/promo/banner-design";
 import { savePlacementAction, type PlacementInput } from "@/app/admin/(shell)/prosfores/actions";
 import { BANNER_ELEMENTS, BG_ZOOMS, ELEMENT_ANIMS, type BgZoom } from "@/lib/promo/banner-design";
-import { bannerCutoutsNowAction, bannerPreviewProductsAction, bannerSampleProductsAction, bannerTemplatesAction, deleteBannerTemplateAction, saveBannerTemplateAction } from "@/app/admin/(shell)/prosfores/theseis/actions";
+import { bannerCutoutListAction, bannerCutoutsNowAction, bannerPreviewProductsAction, bannerSampleProductsAction, bannerTemplatesAction, deleteBannerTemplateAction, saveBannerTemplateAction } from "@/app/admin/(shell)/prosfores/theseis/actions";
 import { DesignedBanner } from "@/components/promo/DesignedBanner";
 import { StatusPill } from "@/components/admin/settings/ui";
 import { ImageUrlField } from "./ImageUrlField";
 import { StickerPicker } from "@/components/admin/stickers/StickerPicker";
 import type { StickerParams } from "@/lib/stickers/model";
 import { ProductBrowser, type BrowseProduct } from "./ProductBrowser";
+import { CutoutList } from "@/components/admin/cms/CutoutList";
 
 type Opt = { id: string; label: string };
 type Doc = PlacementInput & { design: BannerDesign | null };
@@ -62,7 +62,6 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
   const [cut, setCut] = useState(0);
   const [cutMsg, setCutMsg] = useState<string | null>(null);
   const [cutting, setCutting] = useState(false);
-  const [cutOf, setCutOf] = useState<string | null>(null);
   const [products, setProducts] = useState<BannerProduct[]>([]);
   // το banner δεν έχει δικά του προϊόντα να δείξει → η προεπισκόπηση παίρνει δείγμα, για να μη μένει άδεια
   const [sample, setSample] = useState(false);
@@ -286,12 +285,10 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
                     <li key={id} className="flex items-center gap-2 rounded-xl border border-eu-line p-1.5">
                       {p?.image ? <img src={p.image} alt="" className="size-10 rounded-md object-contain bg-white shrink-0" /> : <span className="size-10 rounded-md bg-eu-surface shrink-0" />}
                       <span className="min-w-0 flex-1 grid"><span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{p ? p.title : picked[id] ?? "Φόρτωση…"}</span>{p && <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums">{p.price.toLocaleString("el-GR")} € τώρα</span>}
-                        {p?.image && g.products.cutout && <button type="button" data-help="banner.cutout-one" onClick={() => setCutOf(id)} className={`justify-self-start inline-flex items-center gap-1.5 min-h-11 font-bold text-[length:var(--fs-13)] underline-offset-4 hover:underline cursor-pointer ${p.cutout ? "text-eu-green" : "text-eu-blue"}`}>{p.cutout ? <><Check className="size-4" aria-hidden />Χωρίς φόντο · δες ή άλλαξε</> : <><Scissors className="size-4" aria-hidden />Αφαίρεση φόντου</>}</button>}
                       </span>
                       <button type="button" onClick={() => setP({ ids: g.products.ids.filter((x) => x !== id) })} aria-label="Αφαίρεση" className="size-11 md:size-9 grid place-items-center rounded-full hover:bg-eu-surface"><X className="size-4" aria-hidden /></button>
                     </li>
                   ); })}</ul>}
-                  {cutOf && (() => { const p = products.find((x) => x.id === cutOf); return <ProductCutoutDialog id={cutOf} title={p?.title ?? "προϊόν"} photo={p && !p.cutout ? p.image : null} saved={p?.cutout ? p.image : null} onClose={() => setCutOf(null)} onDone={() => { setCutOf(null); setCut((n) => n + 1); }} />; })()}
                   <button type="button" onClick={() => setBrowse((x) => !x)} aria-expanded={browse} className="rounded-xl border border-dashed border-eu-ink-3/50 min-h-11 font-bold text-eu-ink-2 text-[length:var(--fs-13)] hover:border-eu-navy hover:text-eu-navy">{browse ? "Κλείσιμο καταλόγου" : g.products.ids.length >= MAX_BANNER_PRODUCTS ? `Έχεις ${MAX_BANNER_PRODUCTS} — αφαίρεσε ένα για να αλλάξεις` : "+ Προϊόν από τον κατάλογο"}</button>
                 </div>
               )}
@@ -303,6 +300,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
                   {g.layout === "strip" && <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Φαίνονται όσα χωράνε άνετα: σε κινητό και στενές θέσεις μόνο το πρώτο, σε μεσαίο πλάτος δύο, και τρία μόνο σε πολύ φαρδύ banner.</p>}
                   <F l="Λέξη πάνω από την τιμή" help="Κενό = μόνο η τιμή."><input className={input} maxLength={12} value={g.products.priceLabel} onChange={(e) => setP({ priceLabel: e.target.value })} /></F>
                   <div className="grid"><Check2 on={g.products.showBrand} onChange={(v) => setP({ showBrand: v })}>Μάρκα</Check2><Check2 on={g.products.showEnergy} onChange={(v) => setP({ showEnergy: v })}>Ενεργειακή κλάση (όπου υπάρχει)</Check2><span className="text-eu-muted text-[length:var(--fs-13)] min-h-8 inline-flex items-center">Η αρχική τιμή φαίνεται πάντα διαγραμμένη, όπου υπάρχει.</span><Check2 on={g.products.cutout} onChange={(v) => setP({ cutout: v })}>Αφαίρεση φόντου από τη φωτογραφία του προϊόντος</Check2></div>
+                  {g.products.cutout && <CutoutList load={() => bannerCutoutListAction(g, d.promotionId)} cut={bannerCutoutsNowAction} depKey={`${g.products.source}|${g.products.ids.join(",")}|${d.promotionId ?? ""}|${cut}`} onChanged={() => setCut((n) => n + 1)} />}
                   {g.products.max === 1 && <F l={g.layout === "posts" && g.postStyle === "podium" ? "Χαρακτηριστικά (με εικονίδιο)" : "Κουκκίδες δίπλα στο προϊόν"} help={g.layout === "posts" && g.postStyle === "podium" ? "Ένα ανά γραμμή, έως 4, σύντομα. Π.χ. «Wi-Fi», «Σε 5 μεγέθη κούπας»." : "Μία ανά γραμμή, έως 5. Π.χ. «10 κιλών», «1400 στροφών»."}><textarea rows={4} className={`${input} py-2`} value={g.products.bullets.join("\n")} onChange={(e) => setP({ bullets: e.target.value.split("\n").slice(0, 5) })} /></F>}
                   <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Τιμή και φωτογραφία διαβάζονται από τον κατάλογο τη στιγμή που φορτώνει η σελίδα — δεν χρειάζεται να ξαναφτιάξεις το banner όταν αλλάξει η τιμή.</p>
                 </>

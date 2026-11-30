@@ -58,6 +58,34 @@ export async function productCutoutsAction(ids: string[]): Promise<Record<string
   return Object.fromEntries(await bannerCutouts([...new Set(ids)].slice(0, 24)));
 }
 
+/**
+ * Όλα τα προϊόντα που συμμετέχουν σε μια ζώνη με σχέδιο banner, με το αν έχουν φωτογραφία χωρίς φόντο:
+ * όσα τσέκαρε ο διαχειριστής, αλλιώς όλα τα προϊόντα της προσφοράς (η ζώνη τα εναλλάσσει), ή — για τις «Προσφορές της
+ * εβδομάδας» με αυτόματη πηγή ή προσφορά — όσα δείχνει τώρα η ενότητα.
+ */
+export async function zoneCutoutRowsAction(input: { productIds?: string[]; promotionId?: string; deals?: import("@/lib/cms/home-deals").DealsProps }): Promise<{ rows: import("@/lib/promo/cutout-rows").CutRow[]; capped: boolean }> {
+  await requirePermission("cms.zones.read");
+  const { cutoutRows, CUT_LIST_MAX } = await import("@/lib/promo/cutout-rows");
+  if (input.productIds?.length) return cutoutRows(input.productIds);
+  if (input.deals) return cutoutRows((await (await import("@/lib/cms/home-deals")).homeDeals(input.deals)).products.map((p) => p.id));
+  if (!input.promotionId) return { rows: [], capped: false };
+  return cutoutRows(await (await import("@/lib/promo/landing")).promotionProductIds(input.promotionId, CUT_LIST_MAX + 1));
+}
+
+/** Αφαίρεση φόντου σε έως 6 προϊόντα τη φορά (~2″ το καθένα)· όσα δεν βγουν καθαρά μένουν με τη φωτογραφία του καταλόγου. */
+export async function zoneCutoutsNowAction(ids: string[]): Promise<{ made: number; failed: number }> {
+  const user = await cutoutUser();
+  const { ensureBannerCutouts } = await import("@/lib/promo/banner-cutouts");
+  const r = await ensureBannerCutouts([...new Set(ids)].slice(0, 6), user.id);
+  if (r.made) {
+    await audit(user.id, "catalog.product.cutout.batch", "Product", null, null, { made: r.made, failed: r.failed.length });
+    (await import("@/lib/promo/landing")).invalidateAds();
+    (await import("@/lib/promo/banner-products")).resetBannerProducts();
+    revalidatePath("/");
+  }
+  return { made: r.made, failed: r.failed.length };
+}
+
 /** Προεπισκόπηση της φωτογραφίας χωρίς φόντο ενός προϊόντος. Τίποτα δεν αποθηκεύεται. `clean` = false: ίσως σβήστηκε και μέρος του προϊόντος. */
 export async function cutoutPreviewAction(productId: string): Promise<{ ok: true; src: string; clean: boolean; original: string | null } | { ok: false; error: string }> {
   await cutoutUser();

@@ -139,7 +139,8 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem }: { sl
   }, [reducedMotion, i]);
 
   return (
-    <div ref={stage} className="[container-type:size] relative overflow-hidden rounded-lg bg-eu-navy-2 h-[640px] @md:h-[480px] @lg:h-[500px] @xl:h-[540px] isolate" aria-roledescription="carousel" aria-label={c.kampanies}>
+    // overflow-clip, όχι hidden: το «hidden» αφήνει το slide να κυλήσει εσωτερικά (εστίαση με Tab, scrollIntoView) και κόβει τη φωτογραφία
+    <div ref={stage} className="[container-type:size] relative overflow-clip rounded-lg bg-eu-navy-2 h-[640px] @md:h-[480px] @lg:h-[500px] @xl:h-[540px] isolate" aria-roledescription="carousel" aria-label={c.kampanies}>
       {/* backdrop photos of ALL slides, stacked: each loads once and slides crossfade by opacity. (One keyed layer per
           slide used to unmount on every change and reload its photo — a navy flash between slides.) */}
       {slides.map((sl, k) => (

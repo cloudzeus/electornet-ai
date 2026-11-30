@@ -11,6 +11,8 @@ import { ProductList } from "./ProductPicker";
 import { Area, DateTime, LinkField, MediaUrl, StringList, Txt } from "./fields";
 import { CategoryPicker } from "./CategoryPicker";
 import { LookPanel } from "../LookPanel";
+import { CutoutList } from "../CutoutList";
+import { zoneCutoutRowsAction, zoneCutoutsNowAction } from "@/app/admin/(shell)/cms/home/actions";
 import { lookOf, withLook } from "@/lib/cms/look";
 
 type Ctx = { brandId: string | null; brandName: string; info: Record<string, PickProduct>; onInfo: (p: PickProduct[]) => void };
@@ -530,6 +532,7 @@ function PromoProductsFields({ b, set, head }: { b: B<"promo-products">; set: (b
         </Step>
         <Step n={3} title="Προϊόντα σε αυτή τη ζώνη" help="Τσέκαρε ποια προϊόντα της προσφοράς δείχνει αυτή η ζώνη. Αν δεν τσεκάρεις κανένα, τα διαλέγει μόνη της.">
           {b.promotionId ? <OfferProducts promotionId={b.promotionId} ids={picked} onChange={(ids) => set({ ...b, productIds: ids.length ? ids : undefined })} /> : <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">Διάλεξε πρώτα προσφορά στο βήμα 1.</p>}
+          {b.promotionId && b.design && <CutoutList what="αυτή η ζώνη" load={() => zoneCutoutRowsAction(picked.length ? { productIds: picked } : { promotionId: b.promotionId })} cut={zoneCutoutsNowAction} depKey={`${b.promotionId}|${picked.join(",")}`} />}
           <Choice label="Πόσα φαίνονται μαζί" value={String(b.limit) as "4" | "8" | "12"} onChange={(v) => set({ ...b, limit: Number(v) })} options={[{ value: "4", label: "4" }, { value: "8", label: "8" }, { value: "12", label: "12" }]} />
           <Choice label="Όταν είναι περισσότερα απ' όσα χωράνε" value={b.rotate === false ? "top" : "mix"} onChange={(v) => set({ ...b, rotate: v === "top" ? false : undefined })} options={[{ value: "mix", label: "Αλλάζουν σε κάθε άνοιγμα της σελίδας", help: "Ισχύει με σχέδιο banner." }, { value: "top", label: "Πάντα τα ίδια", help: picked.length ? "Τα πρώτα της λίστας σου." : "Η μεγαλύτερη έκπτωση πρώτα." }]} />
         </Step>

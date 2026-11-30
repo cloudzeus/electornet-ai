@@ -3,7 +3,8 @@
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db";
 import { DEFAULT_BANNER_DESIGN, applyLook, lookOf, normalizeBannerDesign, type BannerDesign, type BannerProduct, type BannerTemplate, type BannerTemplateLook } from "@/lib/promo/banner-design";
-import { bannerProductsFresh } from "@/lib/promo/banner-products";
+import { bannerCandidateIds, bannerProductsFresh } from "@/lib/promo/banner-products";
+import type { CutRow } from "@/lib/promo/cutout-rows";
 
 /** Τα προϊόντα ενός σχεδιασμένου banner για την προεπισκόπηση του editor (ίδια λογική με τη βιτρίνα). */
 export async function bannerPreviewProductsAction(design: BannerDesign, promotionId: string | null): Promise<BannerProduct[]> {
@@ -33,6 +34,19 @@ export async function bannerCutoutsNowAction(ids: string[]): Promise<{ made: num
   const { ensureBannerCutouts } = await import("@/lib/promo/banner-cutouts");
   const r = await ensureBannerCutouts([...new Set(ids)].slice(0, 6), user.id);
   return { made: r.made, failed: r.failed.length };
+}
+
+/**
+ * ΟΛΑ τα προϊόντα που μπορεί να δείξει το banner, με το αν έχουν φωτογραφία χωρίς φόντο: όσα διάλεξε ο διαχειριστής ή,
+ * με «Της προσφοράς», τα προϊόντα όλης της καμπάνιας. Η προεπισκόπηση δείχνει μόνο όσα χωράνε («Πόσα φαίνονται»),
+ * ενώ στο site το banner εναλλάσσει και τα υπόλοιπα — γι' αυτό η λίστα δεν βγαίνει από την προεπισκόπηση.
+ */
+export async function bannerCutoutListAction(design: BannerDesign, promotionId: string | null): Promise<{ rows: CutRow[]; capped: boolean }> {
+  await requirePermission("catalog.promos.write");
+  const d = normalizeBannerDesign(design);
+  if (!d || d.products.source === "none") return { rows: [], capped: false };
+  const { cutoutRows, CUT_LIST_MAX } = await import("@/lib/promo/cutout-rows");
+  return cutoutRows(await bannerCandidateIds(d, promotionId, CUT_LIST_MAX + 1));
 }
 
 const TPL = "banner.templates";

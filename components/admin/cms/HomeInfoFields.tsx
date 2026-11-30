@@ -7,7 +7,8 @@ import { useOptions } from "./brand/BlockEditors";
 import { ProductPickerDialog } from "./brand/ProductPicker";
 import { DateTime } from "./brand/fields";
 import { ProductCutoutDialog } from "./ProductCutout";
-import { productCutoutsAction } from "@/app/admin/(shell)/cms/home/actions";
+import { productCutoutsAction, zoneCutoutRowsAction, zoneCutoutsNowAction } from "@/app/admin/(shell)/cms/home/actions";
+import { CutoutList } from "./CutoutList";
 import type { PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import { sx } from "@/components/ui/sx";
 import { BANNER_TEMPLATES } from "@/lib/promo/banner-design";
@@ -155,6 +156,7 @@ export function DealsSourceField({ props, set }: { props: Record<string, unknown
           {picking && <ProductPickerDialog brandId={null} brandName="Euronics" selected={ids} max={12} onClose={() => setPicking(false)} onDone={(sel, list) => { onInfo(list); set({ productIds: sel }); setPicking(false); }} />}
         </div>
       )}
+      {d.design && src !== "products" && (src === "auto" || d.promotionId) && <CutoutList what="αυτή η ενότητα" load={() => zoneCutoutRowsAction({ deals: { source: src, promotionId: d.promotionId, limit: 12 } })} cut={zoneCutoutsNowAction} depKey={`${src}|${d.promotionId ?? ""}`} onChanged={refresh} />}
       <label className="grid gap-1" data-help="home.deals-look">
         <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Εμφάνιση</span>
         <select value={d.design ?? ""} onChange={(e) => set({ design: e.target.value || undefined })} className="w-full rounded-xl border-2 border-eu-line px-3 min-h-12 text-[length:var(--fs-16)] bg-white">
