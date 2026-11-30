@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-29T10:09:29.962Z",
+ "generatedAt": "2026-11-30T05:44:46.377Z",
  "routes": [
   {
    "route": "/admin",
@@ -800,6 +800,11 @@
    ],
    "changes": [
     {
+     "hash": "a4d548c",
+     "date": "2026-11-29T12:17:31+02:00",
+     "text": "Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα"
+    },
+    {
      "hash": "7895a14",
      "date": "2026-11-23T17:10:34+02:00",
      "text": "Τίτλος προϊόντος από την «Περιγραφή για Web» του SoftOne, όπως το παλιό site"
@@ -843,14 +848,9 @@
      "hash": "7384b2a",
      "date": "2026-11-11T17:34:19+02:00",
      "text": "Σύγκριση τιμών: μαζική αλλαγή τιμής web (τιμή Κωτσόβολου − Χ) με δικλείδες, προεπισκόπηση, ιστορικό και αναίρεση"
-    },
-    {
-     "hash": "7820964",
-     "date": "2026-11-11T17:21:29+02:00",
-     "text": "Σύγκριση τιμών: ξαναψάξιμο μετά από «Λάθος ζευγάρι», γράφημα με επίπεδες γραμμές για σταθερές τιμές, badge και στις κάρτες κινητού, μικρές διορθώσεις οδηγών"
     }
    ],
-   "updatedAt": "2026-11-23T17:10:34+02:00",
+   "updatedAt": "2026-11-29T12:17:31+02:00",
    "shots": {}
   },
   {
@@ -2385,6 +2385,11 @@
    ],
    "changes": [
     {
+     "hash": "96e2bff",
+     "date": "2026-11-30T07:29:50+02:00",
+     "text": "Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων"
+    },
+    {
      "hash": "d2c940e",
      "date": "2026-11-23T17:51:57+02:00",
      "text": "Δόσεις: μόνο άτοκες με κάρτα, ο πελάτης διαλέγει πόσες στο ταμείο"
@@ -2428,14 +2433,9 @@
      "hash": "6489cdb",
      "date": "2026-11-13T12:41:51+02:00",
      "text": "Black Friday, διορθώσεις εμφάνισης: hero σε σκούρο θέμα καμπάνιας (χρώματα και προβολέας των banners) με κίτρινο πλακίδιο κουπονιού στη θέση των «Υπηρεσιών»"
-    },
-    {
-     "hash": "896fb20",
-     "date": "2026-11-13T12:33:23+02:00",
-     "text": "Hero: τα προϊόντα των slides χωρίς φόντο (φτιάχνονται μία φορά με τη δημοσίευση, όπως στα banners)"
     }
    ],
-   "updatedAt": "2026-11-23T17:51:57+02:00",
+   "updatedAt": "2026-11-30T07:29:50+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.slides-d.jpg",
     "mobile": "/api/help-shot/cms.slides-m.jpg"
@@ -3295,6 +3295,11 @@
    ],
    "changes": [
     {
+     "hash": "96e2bff",
+     "date": "2026-11-30T07:29:50+02:00",
+     "text": "Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων"
+    },
+    {
      "hash": "1a99185",
      "date": "2026-11-18T13:32:39+02:00",
      "text": "Προσφορές: πιο μαζεμένη σελίδα, banners προσφοράς που έληξε, ρυθμίσεις banner στην αρχική"
@@ -3338,14 +3343,9 @@
      "hash": "0d33c47",
      "date": "2026-11-13T15:17:05+02:00",
      "text": "Διαχείριση: σύνδεσμος «Banners» στο μενού (Προσφορές & υπηρεσίες)"
-    },
-    {
-     "hash": "4d7428e",
-     "date": "2026-11-13T13:44:01+02:00",
-     "text": "Προσφορές: προϊόντα από Excel / CSV / επικόλληση κωδικών (SKU, EAN ή κωδικός SoftOne, έως 2.000) στο βήμα «Προϊόντα», με λίστα όσων δεν βρέθηκαν"
     }
    ],
-   "updatedAt": "2026-11-18T13:32:39+02:00",
+   "updatedAt": "2026-11-30T07:29:50+02:00",
    "shots": {
     "desktop": "/api/help-shot/prosfores-d.jpg",
     "mobile": "/api/help-shot/prosfores-m.jpg"
@@ -3608,6 +3608,11 @@
    ],
    "changes": [
     {
+     "hash": "a4d548c",
+     "date": "2026-11-29T12:17:31+02:00",
+     "text": "Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα"
+    },
+    {
      "hash": "1bd6f64",
      "date": "2026-11-13T19:56:29+02:00",
      "text": "Καμπάνιες: «έναρξη αγορών»"
@@ -3628,7 +3633,7 @@
      "text": "Καμπάνιες (Φ1): λίστα με φίλτρα / αναζήτηση / budget, οδηγός 5 βημάτων (στόχος & ημερομηνίες, budget, περιεχόμενα, προβολή, έλεγχος & δημοσίευση), παύση / λήξη / αρχείο, καρτέλα «Καμπάνιες» στις Προσφορές"
     }
    ],
-   "updatedAt": "2026-11-13T19:56:29+02:00",
+   "updatedAt": "2026-11-29T12:17:31+02:00",
    "shots": {}
   },
   {
@@ -3644,6 +3649,11 @@
     "campaign.newsletter"
    ],
    "changes": [
+    {
+     "hash": "a4d548c",
+     "date": "2026-11-29T12:17:31+02:00",
+     "text": "Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα"
+    },
     {
      "hash": "3b42a15",
      "date": "2026-11-17T18:42:46+02:00",
@@ -3665,7 +3675,7 @@
      "text": "Καμπάνιες (Φ1): λίστα με φίλτρα / αναζήτηση / budget, οδηγός 5 βημάτων (στόχος & ημερομηνίες, budget, περιεχόμενα, προβολή, έλεγχος & δημοσίευση), παύση / λήξη / αρχείο, καρτέλα «Καμπάνιες» στις Προσφορές"
     }
    ],
-   "updatedAt": "2026-11-17T18:42:46+02:00",
+   "updatedAt": "2026-11-29T12:17:31+02:00",
    "shots": {}
   },
   {
@@ -4072,9 +4082,15 @@
    "dynamic": false,
    "helpKeys": [
     "ads.campaigns",
+    "ads.toolbar",
     "promo.slots"
    ],
    "changes": [
+    {
+     "hash": "96e2bff",
+     "date": "2026-11-30T07:29:50+02:00",
+     "text": "Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων"
+    },
     {
      "hash": "13635f7",
      "date": "2026-11-18T13:00:51+02:00",
@@ -4116,7 +4132,7 @@
      "text": "Προσφορές πιο καθαρές: 6 περιοχές αντί για 12 καρτέλες (Προσφορές, Κουπόνια, Στόχευση, Στο site, Αναφορές, Εργαλεία) με συμπαγή κεφαλίδα"
     }
    ],
-   "updatedAt": "2026-11-18T13:00:51+02:00",
+   "updatedAt": "2026-11-30T07:29:50+02:00",
    "shots": {
     "desktop": "/api/help-shot/prosfores.theseis-d.jpg",
     "mobile": "/api/help-shot/prosfores.theseis-m.jpg"
@@ -4138,6 +4154,7 @@
     "banner.naming",
     "banner.form",
     "banner.templates",
+    "banner.bg-zoom",
     "banner.tiles",
     "banner.cutout-one",
     "banner.preview",
@@ -4147,6 +4164,16 @@
     "banner.holder"
    ],
    "changes": [
+    {
+     "hash": "96e2bff",
+     "date": "2026-11-30T07:29:50+02:00",
+     "text": "Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων"
+    },
+    {
+     "hash": "a4d548c",
+     "date": "2026-11-29T12:17:31+02:00",
+     "text": "Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα"
+    },
     {
      "hash": "d5e6465",
      "date": "2026-11-26T10:54:25+02:00",
@@ -4186,19 +4213,77 @@
      "hash": "8dcd8fe",
      "date": "2026-11-13T19:28:27+02:00",
      "text": "Πλατύ banner: πρωταγωνιστής το προϊόν"
-    },
-    {
-     "hash": "515e7db",
-     "date": "2026-11-13T19:24:18+02:00",
-     "text": "Banner: αυστηρή συνάφεια με τη σελίδα"
-    },
-    {
-     "hash": "1ef95d0",
-     "date": "2026-11-13T19:21:32+02:00",
-     "text": "Slider banner: η κίνηση πέρασε στο ίδιο το banner (αποκάλυψη σαν κουρτίνα, λάμψη, και εφέ στη μάρκα, τον τίτλο και την τιμή) αντί για τη φωτογραφία του προϊόντος"
     }
    ],
-   "updatedAt": "2026-11-26T10:54:25+02:00",
+   "updatedAt": "2026-11-30T07:29:50+02:00",
+   "shots": {}
+  },
+  {
+   "route": "/admin/prosfores/theseis/preview",
+   "slug": "prosfores.theseis.preview",
+   "file": "app/admin/(shell)/prosfores/theseis/preview/page.tsx",
+   "title": "Προεπισκόπηση ζωνών",
+   "doc": "",
+   "perm": "catalog.promos.write",
+   "nav": null,
+   "dynamic": false,
+   "helpKeys": [
+    "zones.toolbar",
+    "zones.frame"
+   ],
+   "changes": [
+    {
+     "hash": "96e2bff",
+     "date": "2026-11-30T07:29:50+02:00",
+     "text": "Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων"
+    },
+    {
+     "hash": "39e2740",
+     "date": "2026-11-18T15:07:41+02:00",
+     "text": "Ζώνες: μία φόρμα (banner προσφοράς / εικόνα / μόνο κείμενα), λίστα προϊόντων ανά ζώνη, banner στη λωρίδα με παράθυρο"
+    },
+    {
+     "hash": "1a99185",
+     "date": "2026-11-18T13:32:39+02:00",
+     "text": "Προσφορές: πιο μαζεμένη σελίδα, banners προσφοράς που έληξε, ρυθμίσεις banner στην αρχική"
+    },
+    {
+     "hash": "870c21d",
+     "date": "2026-11-13T18:20:41+02:00",
+     "text": "Banners: slider προϊόντων (ένα τη φορά, αλλάζει μόνο του με κίνηση, βέλη, τελείες, παύση)"
+    },
+    {
+     "hash": "04a1644",
+     "date": "2026-11-13T16:06:03+02:00",
+     "text": "Banner στις λίστες κατηγοριών: δείχνει μόνο προϊόντα της κατηγορίας που βλέπει ο πελάτης (και των υποκατηγοριών της)"
+    },
+    {
+     "hash": "94fce45",
+     "date": "2026-11-13T13:30:28+02:00",
+     "text": "Σελίδα προσφορών: το banner καμπάνιας γίνεται κεφαλίδα από άκρη σε άκρη (χωρίς κενά δεξιά-αριστερά και στρογγυλές γωνίες), πιο ψηλό, με σήμα, τίτλο και προϊόντα χωρίς φόντο"
+    },
+    {
+     "hash": "dddf12c",
+     "date": "2026-11-13T13:06:58+02:00",
+     "text": "Banners: επιλογή sticker (από τα stickers ή τη συλλογή)"
+    },
+    {
+     "hash": "6489cdb",
+     "date": "2026-11-13T12:41:51+02:00",
+     "text": "Black Friday, διορθώσεις εμφάνισης: hero σε σκούρο θέμα καμπάνιας (χρώματα και προβολέας των banners) με κίτρινο πλακίδιο κουπονιού στη θέση των «Υπηρεσιών»"
+    },
+    {
+     "hash": "2208fe3",
+     "date": "2026-11-13T11:45:06+02:00",
+     "text": "Banners: δικός τους editor (όπως τα hero slides) με «Σχεδιασμένο εδώ»"
+    },
+    {
+     "hash": "97a8fe0",
+     "date": "2026-10-19T19:26:53+03:00",
+     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
+    }
+   ],
+   "updatedAt": "2026-11-30T07:29:50+02:00",
    "shots": {}
   },
   {
@@ -4756,11 +4841,6 @@
      "hash": "8e60c8a",
      "date": "2026-10-04T11:53:54+03:00",
      "text": "Πελάτες από το SoftOne: όνομα αγοραστή από COMMENTS1, παραγγελία στον πελάτη του τιμολογίου, σταθερή αντιστοίχιση, τιμές γραμμών με ΦΠΑ, πλήρες ιστορικό ανά έτος"
-    },
-    {
-     "hash": "55460cd",
-     "date": "2026-10-04T11:35:35+03:00",
-     "text": "Πελάτες eshop από το SoftOne: αγορές (παραγγελίες + παραστατικά), συσκευές με εγγύηση και geodata"
     }
    ],
    "updatedAt": "2026-10-04T12:02:48+03:00",
@@ -5334,6 +5414,31 @@
  ],
  "recent": [
   {
+   "hash": "96e2bff",
+   "date": "2026-11-30T07:29:50+02:00",
+   "text": "Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων",
+   "routes": [
+    "/admin",
+    "/admin/cms/slides",
+    "/admin/prosfores",
+    "/admin/prosfores/theseis",
+    "/admin/prosfores/theseis/preview"
+   ]
+  },
+  {
+   "hash": "a4d548c",
+   "date": "2026-11-29T12:17:31+02:00",
+   "text": "Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα",
+   "routes": [
+    "/admin",
+    "/admin/catalog",
+    "/admin/catalog/[id]",
+    "/admin/prosfores",
+    "/admin/prosfores/kampanies",
+    "/admin/prosfores/kampanies/[id]"
+   ]
+  },
+  {
    "hash": "215b796",
    "date": "2026-11-27T19:17:17+02:00",
    "text": "Παραγγελίες: αλλαγή διεύθυνσης courier με επανυπολογισμό και Modal επιβεβαίωσης",
@@ -5603,22 +5708,6 @@
    "hash": "4ad9553",
    "date": "2026-11-24T15:27:33+02:00",
    "text": "Σελίδα 404: μενού, αναζήτηση και footer και στις άγνωστες διευθύνσεις",
-   "routes": []
-  },
-  {
-   "hash": "5bdbf64",
-   "date": "2026-11-24T14:16:40+02:00",
-   "text": "Απλήρωτες online παραγγελίες: πληρωμή της ίδιας παραγγελίας, email και ενημέρωση προσωπικού",
-   "routes": [
-    "/admin",
-    "/admin/orders",
-    "/admin/orders/[number]"
-   ]
-  },
-  {
-   "hash": "004959e",
-   "date": "2026-11-24T14:16:39+02:00",
-   "text": "Κείμενα: χωρίς το «350 καταστήματα» σε κατάστημα, email, SEO και Ερμή",
    "routes": []
   }
  ],
@@ -7131,6 +7220,9 @@
   "banner.templates": [
    "components/admin/promos/BannerEditor.tsx"
   ],
+  "banner.bg-zoom": [
+   "components/admin/promos/BannerEditor.tsx"
+  ],
   "banner.tiles": [
    "components/admin/promos/BannerEditor.tsx"
   ],
@@ -7347,6 +7439,9 @@
   "promo.design-pick": [
    "components/admin/promos/OfferPreview.tsx"
   ],
+  "ads.toolbar": [
+   "components/admin/promos/PlacementsEditor.tsx"
+  ],
   "promo.slots": [
    "components/admin/promos/PlacementsEditor.tsx"
   ],
@@ -7424,6 +7519,12 @@
   ],
   "promo.kot": [
    "components/admin/promos/TargetTools.tsx"
+  ],
+  "zones.toolbar": [
+   "components/admin/promos/ZonePreviewTool.tsx"
+  ],
+  "zones.frame": [
+   "components/admin/promos/ZonePreviewTool.tsx"
   ],
   "editor": [
    "components/admin/service-tickets/TicketEditor.tsx"

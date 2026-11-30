@@ -66,6 +66,10 @@ const Shine = ({ d }: { d: BannerDesign }) => (d.tileAnim === "shine" ? <div ari
 type TileProps = { d: BannerDesign; p: BannerProduct; tall: boolean; /** μόνο του στο banner: σε φαρδύ χώρο γίνεται πλατύ αντί για τεράστιο τετράγωνο */ solo?: boolean; bullets: string[]; sticker?: StickerParams | null };
 // Κάθε τετράγωνο είναι container: μεγέθη γραμμάτων, αποστάσεις και γραφικά ορίζονται σε cqw (ποσοστό του πλάτους του), με κάτω
 // όριο 11px στα γράμματα. Κάτω από 11rem πλάτος ο τίτλος κρύβεται και μένουν μάρκα, προϊόν και τιμή.
+// κλάσεις γραμμένες ολόκληρες, για να τις βρίσκει το Tailwind· το `scale` δεν πειράζει το transform των κινήσεων φόντου
+const BG_ZOOM: Record<number, string> = { 103: "scale-[1.03]", 105: "scale-[1.05]", 108: "scale-[1.08]", 110: "scale-110", 115: "scale-[1.15]", 120: "scale-[1.2]" };
+const bgZoom = (d: BannerDesign) => BG_ZOOM[d.bg.zoom ?? 100] ?? "";
+
 const frame = (tall: boolean, solo?: boolean) => `eu-tile @container relative isolate block overflow-hidden rounded-2xl ${tall ? "aspect-[4/5]" : solo ? "aspect-square @2xl:aspect-[2/1] @5xl:aspect-[5/2]" : "aspect-square"} focus-visible:outline-2 focus-visible:outline-eu-blue`;
 
 /** Τετράγωνο «Λευκή κάρτα»: λευκό, γραμμή καμπάνιας πάνω, προϊόν μεγάλο, μάρκα/τίτλος κάτω αριστερά, τιμή κάτω δεξιά. */
@@ -104,14 +108,14 @@ function BandTile({ d, p, tall, solo, sticker }: TileProps) {
   return (
     <a href={p.href} className={`${frame(tall, solo)} ${light ? "text-white" : "text-eu-navy"} ${v.className}`}>
       {v.node}
-      {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover" />}
+      {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)}`} />}
       <Shine d={d} />
       {d.logo && <TileLogo d={d} className="left-[5%] top-[5%] w-[26%] max-h-[18%]" />}
       <div className="absolute right-[5%] top-[6%] w-[58%] grid gap-[0.8cqw] text-right">
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.75rem,5.6cqw,1.75rem)]">{p.brand}</span>}
         <span data-drag="title" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.4cqw,1rem)]">{p.title}</span>
       </div>
-      {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-[14%] top-[24%] w-[72%] h-[46%] ${p.cutout ? `object-contain object-bottom ${light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow"}` : "object-cover rounded-xl"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
+      {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-[14%] top-[24%] w-[72%] h-[46%] object-contain object-bottom ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-[3%]"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
       {d.products.showEnergy && p.energy && <span data-drag="energy" className="absolute left-[5%] top-[30%]"><EnergyChip cls={p.energy} fiche="" compact /></span>}
       {sticker && <BannerSticker sticker={sticker} id={`bns-${p.id}`} className={`${STICKER_POS[d.stickerPos] ?? "left-[3%] top-[44%]"} w-[24%]`} />}
       <span className="absolute inset-x-0 bottom-0 h-[24%] bg-[var(--pa)] text-[var(--pi)] flex items-center justify-between gap-[2cqw] px-[6%] leading-none">
@@ -165,7 +169,7 @@ function PodiumTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
   return (
     <a href={p.href} className={`${frame(tall, solo)} ${light ? "text-white" : "text-[#122a58]"} ${v.className} focus-visible:outline-2 focus-visible:outline-eu-blue`}>
       {v.node}
-      {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover" />}
+      {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)}`} />}
       {/* σκηνικό: ακτίνες φωτός που ξεκινούν πίσω από το προϊόν και μια λάμψη στο κέντρο — το προϊόν «φωτίζεται» αντί να κάθεται σε επίπεδο χρώμα */}
       <div aria-hidden className="eu-podium-rays absolute left-1/2 top-[52%] w-[150%] aspect-square -translate-x-1/2 -translate-y-1/2 -z-10" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(52%_44%_at_50%_54%,rgba(255,255,255,.85),transparent_70%)]" />
@@ -190,7 +194,7 @@ function PodiumTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
       <span aria-hidden className="absolute left-1/2 -translate-x-1/2 bottom-[1.5%] w-[82%] h-[9%] rounded-[50%] bg-black/25 blur-[3cqw]" />
       <span aria-hidden className="absolute left-1/2 -translate-x-1/2 bottom-[4%] w-[70%] h-[14%] rounded-b-[50%_60%] bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--pb)_74%,#7a5200),color-mix(in_srgb,var(--pb)_52%,#5c3d00))]" />
       <span aria-hidden className="absolute left-1/2 -translate-x-1/2 bottom-[11.5%] w-[70%] h-[12%] rounded-[50%] bg-[radial-gradient(60%_90%_at_50%_35%,#fff,color-mix(in_srgb,var(--pb)_80%,white))] shadow-[inset_0_-0.6cqw_1.4cqw_rgba(0,0,0,.14)]" />
-      {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-1/2 -translate-x-1/2 bottom-[15.5%] w-[52%] h-[50%] ${p.cutout ? "object-contain object-bottom eu-cutout-shadow" : "object-cover rounded-xl"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
+      {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-1/2 -translate-x-1/2 bottom-[15.5%] w-[52%] h-[50%] object-contain object-bottom ${p.cutout ? "eu-cutout-shadow" : "rounded-xl bg-white p-[3%]"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
       {/* τιμή: γεμάτος δίσκος στο χρώμα έμφασης, ελαφρά γερμένος σαν αυτοκόλλητο τιμής, με λευκό περίγραμμα και σκιά — το πιο δυνατό σημείο μετά το προϊόν */}
       {d.priceShape !== "auto" ? <PriceShapeBox d={d} p={p} className="right-[2%] top-[24%] w-[36%]" /> : <span data-drag="price" className={`absolute right-[3%] top-[25%] size-[34%] -rotate-6 grid place-content-center justify-items-center rounded-full bg-[var(--pa)] text-[var(--pi)] ring-[1.2cqw] ring-white shadow-[0_2.5cqw_5cqw_-1cqw_rgba(0,0,0,.45)] leading-none ${PRICE_ANIM[d.tileAnim] ?? ""}`}>
         {d.products.priceLabel && <span className="font-extrabold text-[var(--pb)] tracking-wide text-[length:clamp(0.6875rem,3.2cqw,0.9375rem)]">{d.products.priceLabel}</span>}
@@ -212,7 +216,7 @@ function PostTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
   return (
     <a href={p.href} className={`${frame(tall, solo)} ${light ? "text-white" : "text-eu-navy"} ${bg.className} focus-visible:outline-2 focus-visible:outline-eu-blue`}>
       {bg.node}{accent.node}
-      {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${solo ? "object-left-top @2xl:object-contain @2xl:object-left" : ""}`} />}
+      {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)} ${solo ? "object-left-top @2xl:object-contain @2xl:object-left" : ""}`} />}
       {/* πλατύ: το εικαστικό πιάνει μόνο το αριστερό μέρος — σβήνει ομαλά μέσα στο χρώμα φόντου, χωρίς να φαίνεται ραφή */}
       {solo && d.bg.image && <div aria-hidden className="hidden @2xl:block absolute inset-0 -z-10 bg-[linear-gradient(90deg,transparent_22%,var(--tb)_40%)]" />}
       {d.bg.anim === "spotlight" && <div aria-hidden className="eu-spot -z-10" />}
@@ -221,7 +225,7 @@ function PostTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.8125rem,7cqw,2.25rem)]">{p.brand}</span>}
         <span data-drag="title" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.6cqw,1.125rem)]">{p.title}</span>
       </div>
-      {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-[6%] top-[28%] w-[64%] h-[42%] ${solo ? "@2xl:left-[20%] @2xl:top-[7%] @2xl:w-[43%] @2xl:h-[86%]" : ""} ${p.cutout ? `object-contain object-center ${light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow"}` : "object-cover rounded-xl"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
+      {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-[6%] top-[28%] w-[64%] h-[42%] ${solo ? "@2xl:left-[20%] @2xl:top-[7%] @2xl:w-[43%] @2xl:h-[86%]" : ""} object-contain object-center ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-[3%]"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
       {d.products.showEnergy && p.energy && <span data-drag="energy" className="absolute right-[7%] top-[38%]"><EnergyChip cls={p.energy} fiche="" compact /></span>}
       {sticker && <BannerSticker sticker={sticker} id={`bns-${p.id}`} className={`${STICKER_POS[d.stickerPos] ?? "left-[3%] top-[56%]"} w-[24%]`} />}
       {bullets.length > 0 && <ul className="absolute left-[7%] bottom-[6%] w-[48%] m-0 pl-[1.1em] grid gap-[0.5cqw] font-semibold leading-tight text-[length:clamp(0.6875rem,3.8cqw,1.25rem)]">{bullets.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ul>}
@@ -286,8 +290,8 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
     <div className={`@container relative isolate overflow-hidden ${bleed ? "" : "rounded-2xl"} ${light ? "text-white" : "text-eu-navy"} ${bg.className} ${free.className}`}>
       {free.node}
       {bg.node}{accent.node}{btn.node}
-      {d.bg.image && <img src={d.bg.image} alt="" className={`absolute inset-0 -z-10 size-full object-cover ${d.bg.anim === "zoom" ? "eu-kenburns" : ""}`} />}
-      {d.bg.video && <video src={d.bg.video} autoPlay muted loop playsInline aria-hidden className="absolute inset-0 -z-10 size-full object-cover motion-reduce:hidden" />}
+      {d.bg.image && <img src={d.bg.image} alt="" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)} ${d.bg.anim === "zoom" ? "eu-kenburns" : ""}`} />}
+      {d.bg.video && <video src={d.bg.video} autoPlay muted loop playsInline aria-hidden className={`absolute inset-0 -z-10 size-full object-cover motion-reduce:hidden ${bgZoom(d)}`} />}
       {/* πάνω σε εικόνα/video τα ανοιχτά κείμενα θέλουν σκούρο πέπλο για να διαβάζονται (αντίθεση ≥ 4,5:1) */}
       {light && (d.bg.image || d.bg.video) && <div aria-hidden className="absolute inset-0 -z-10 bg-black/55" />}
       {d.bg.anim === "spotlight" && <div aria-hidden className="eu-spot -z-10" />}
@@ -311,7 +315,7 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
           <ul className={`m-0 p-0 list-none grid gap-3 min-w-0 ${one ? "" : "@xl:grid-flow-col @xl:auto-cols-fr"}`}>
             {list.map((p, i) => (
               <li key={p.id} className={`min-w-0 grid items-center gap-3 ${one ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[7rem_minmax(0,1fr)] @xl:grid-cols-1 @xl:justify-items-center @xl:text-center @xl:content-start"} ${i > 0 ? "hidden @xl:grid" : ""}`}>
-                {p.image && <img src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`w-full ${one ? "max-h-44 @xl:max-h-56" : "max-h-24 @xl:max-h-none @xl:h-28"} ${p.cutout ? `object-contain ${one ? "" : "@xl:object-bottom"} ${light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow"}` : "object-cover rounded-xl"}`} />}
+                {p.image && <img src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`w-full object-contain ${one ? "max-h-44 @xl:max-h-56" : "max-h-24 @xl:max-h-none @xl:h-28 @xl:object-bottom"} ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-2"}`} />}
                 <div className="grid gap-1 min-w-0">
                   {d.products.showBrand && <span className={`font-heading font-extrabold uppercase text-[length:var(--fs-15)] @xl:text-[length:var(--fs-18)] ${one ? "" : "@xl:truncate"}`}>{p.brand}</span>}
                   <span className={`leading-snug line-clamp-2 text-[length:var(--fs-13)] @xl:text-[length:var(--fs-14)] ${one ? "" : "@xl:min-h-[2.75em]"} ${sub}`}>{p.title}</span>
@@ -332,7 +336,7 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
             {list.map((p) => (
               // τίτλος πάντα 2 γραμμών, τιμή και αρχική τιμή στην ίδια γραμμή. Έτσι όλα στοιχίζονται χωρίς κενές «θέσεις» και τα προϊόντα ξεχωρίζουν.
               <div key={p.id} className={`min-w-0 grid grid-cols-[7rem_minmax(0,1fr)] @xl:grid-cols-1 items-center @xl:content-start gap-3 @xl:gap-2.5 @xl:rounded-2xl @xl:p-3 ${light ? "@xl:bg-white/[0.07] @xl:ring-1 @xl:ring-white/15" : "@xl:bg-black/[0.04] @xl:ring-1 @xl:ring-black/10"}`}>
-                {p.image && <img src={p.image} alt={`${p.brand} ${p.title}`} className={`eu-sl-img w-full max-h-24 @xl:max-h-none @xl:h-28 ${p.cutout ? `object-contain ${light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow"}` : "object-cover rounded-xl"}`} />}
+                {p.image && <img src={p.image} alt={`${p.brand} ${p.title}`} className={`eu-sl-img w-full object-contain max-h-24 @xl:max-h-none @xl:h-28 ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-2"}`} />}
                 <div className="grid gap-1 min-w-0">
                   <span className="flex items-center justify-between gap-2 min-h-7">
                     {d.products.showBrand && <span className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase truncate text-[length:var(--fs-15)] @xl:text-[length:var(--fs-17)]">{p.brand}</span>}

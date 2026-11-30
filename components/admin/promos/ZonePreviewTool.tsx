@@ -27,7 +27,7 @@ export function ZonePreviewTool() {
 
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-eu-line p-3">
+      <div data-help="zones.toolbar" className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-eu-line p-3">
         {PRESETS.map((p) => (
           <button key={p.path} type="button" onClick={() => open(p.path)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 min-h-10 font-bold text-[length:var(--fs-13)] ${path === p.path ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line hover:border-eu-navy"}`}><p.Icon className="size-4" aria-hidden />{p.label}</button>
         ))}
@@ -41,7 +41,7 @@ export function ZonePreviewTool() {
           : <button type="button" disabled={pending} onClick={activate} className="shrink-0 rounded-full bg-eu-navy text-white px-3 min-h-10 font-bold text-[length:var(--fs-13)] hover:bg-eu-navy-2 disabled:opacity-50">Ενεργοποίηση</button>}
       </div>
       <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Μπλε διακεκομμένο πλαίσιο = κενή θέση, πάτα για νέο banner. Μπλε ετικέτα <ExternalLink className="inline size-3" aria-hidden /> = υπάρχον banner, πάτα για επεξεργασία. Ανοίγουν σε νέα καρτέλα.</p>
-      <iframe key={reloadKey} src={path} title="Προεπισκόπηση σελίδας" className="w-full h-[75vh] rounded-2xl border border-eu-line bg-white" />
+      <iframe data-help="zones.frame" key={reloadKey} src={path} title="Προεπισκόπηση σελίδας" className="w-full h-[75vh] rounded-2xl border border-eu-line bg-white" />
     </div>
   );
 }

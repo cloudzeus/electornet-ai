@@ -9,7 +9,7 @@ import { ProductCutoutDialog } from "@/components/admin/cms/ProductCutout";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { BANNER_ANIMS, BANNER_PRESETS, DEFAULT_BANNER_DESIGN, MAX_BANNER_PRODUCTS, BANNER_TEMPLATES, STICKER_POSITIONS, PER_ROW, POST_STYLES, PRICE_SHAPES, TILE_ANIMS, applyLook, bannerDesignIssue, type BannerDesign, type BannerProduct, type BannerTemplate } from "@/lib/promo/banner-design";
 import { savePlacementAction, type PlacementInput } from "@/app/admin/(shell)/prosfores/actions";
-import { BANNER_ELEMENTS, ELEMENT_ANIMS } from "@/lib/promo/banner-design";
+import { BANNER_ELEMENTS, BG_ZOOMS, ELEMENT_ANIMS, type BgZoom } from "@/lib/promo/banner-design";
 import { bannerCutoutsNowAction, bannerPreviewProductsAction, bannerSampleProductsAction, bannerTemplatesAction, deleteBannerTemplateAction, saveBannerTemplateAction } from "@/app/admin/(shell)/prosfores/theseis/actions";
 import { DesignedBanner } from "@/components/promo/DesignedBanner";
 import { StatusPill } from "@/components/admin/settings/ui";
@@ -267,6 +267,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
               <Choice label="Κίνηση φόντου" value={g.bg.anim} options={BANNER_ANIMS} onChange={(v) => setBg({ anim: v })} />
               <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Η κίνηση σταματά μόνη της σε όσους έχουν κλείσει τις κινήσεις στη συσκευή τους.</p>
               <ImageUrlField label="Εικόνα φόντου (προαιρετικό)" value={g.bg.image ?? ""} onChange={(v) => setBg({ image: v || null })} help="Π.χ. το κενό φόντο της καμπάνιας. Καλύπτει όλο το banner και κόβεται στις άκρες." />
+              {(g.bg.image || g.bg.video) && <F l="Μεγέθυνση εικόνας φόντου" help="Αν το εικαστικό έχει δικό του περίγραμμα ή αφήνει κενό στις άκρες, μεγάλωσέ το λίγο: ό,τι περισσεύει κόβεται και το φόντο γεμίζει όλο το πλαίσιο."><select data-help="banner.bg-zoom" className={input} value={g.bg.zoom ?? 100} onChange={(e) => setBg({ zoom: Number(e.target.value) as BgZoom })}>{BG_ZOOMS.map((z) => <option key={z} value={z}>{z === 100 ? "100 % — όπως είναι" : `${z} %`}</option>)}</select></F>}
               <F l="Video φόντου (προαιρετικό)" help="Διεύθυνση .mp4 από τη βιβλιοθήκη media. Παίζει χωρίς ήχο, σε επανάληψη, πάνω από την εικόνα."><input className={input} value={g.bg.video ?? ""} onChange={(e) => setBg({ video: e.target.value || null })} placeholder="https://euronics.b-cdn.net/….mp4" /></F>
             </div>
           )}

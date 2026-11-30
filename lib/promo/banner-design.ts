@@ -6,6 +6,10 @@ import type { EnergyClass } from "@/lib/data/types";
  * τη στιγμή της προβολής. Καθαρό αρχείο (χωρίς βάση): τρέχει στον editor, στη βιτρίνα και στα tests.
  */
 export type BannerAnim = "none" | "spotlight" | "ambient" | "rays" | "sweep" | "zoom";
+/** Βήματα μεγέθυνσης του φόντου (%). Σταθερή λίστα, γιατί κάθε βήμα έχει δική του κλάση στο DesignedBanner. */
+export const BG_ZOOMS = [100, 103, 105, 108, 110, 115, 120] as const;
+export type BgZoom = (typeof BG_ZOOMS)[number];
+
 export const BANNER_ANIMS: { key: BannerAnim; label: string; help: string }[] = [
   { key: "none", label: "Χωρίς", help: "Ακίνητο φόντο." },
   { key: "spotlight", label: "Προβολέας", help: "Φωτεινή κηλίδα που ανασαίνει — για σκούρο φόντο." },
@@ -98,7 +102,7 @@ export interface BannerDesign {
   tileAnim: TileAnim;
   /** τετράγωνα post ως slider: ένα προϊόν τη φορά, αλλάζει μόνο του με κίνηση (βέλη, τελείες, παύση όταν το δείχνει ο πελάτης) */
   slider: boolean;
-  bg: { color: string; image: string | null; video: string | null; anim: BannerAnim };
+  bg: { color: string; image: string | null; video: string | null; anim: BannerAnim; /** μεγέθυνση εικόνας/βίντεο φόντου σε % (κενό = 100): κόβει περίγραμμα ή κενό που έχει το ίδιο το εικαστικό στις άκρες */ zoom?: BgZoom };
   /** sticker (κλειδί του /admin/stickers) πάνω στο banner — σε κάθε τετράγωνο post ή στη γωνία της λωρίδας */
   stickerKey: string | null;
   /** πού κάθεται το sticker: «auto» = η θέση του στυλ */
@@ -177,7 +181,7 @@ export function normalizeBannerDesign(x: unknown): BannerDesign | null {
     priceShape: PRICE_SHAPES.some((x) => x.key === d.priceShape) ? d.priceShape! : "auto",
     tileAnim: TILE_ANIMS.some((x) => x.key === d.tileAnim) ? d.tileAnim! : "none",
     slider: d.slider === true,
-    bg: { color: hex(bg.color, D.bg.color), image: url(bg.image), video: url(bg.video), anim: BANNER_ANIMS.some((a) => a.key === bg.anim) ? bg.anim! : "none" },
+    bg: { color: hex(bg.color, D.bg.color), image: url(bg.image), video: url(bg.video), anim: BANNER_ANIMS.some((a) => a.key === bg.anim) ? bg.anim! : "none", ...(bg.zoom !== 100 && BG_ZOOMS.includes(bg.zoom as BgZoom) ? { zoom: bg.zoom } : {}) },
     stickerKey: typeof d.stickerKey === "string" && /^[a-z0-9-]{1,80}$/.test(d.stickerKey) ? d.stickerKey : null,
     stickerPos: STICKER_POSITIONS.some((x) => x.key === d.stickerPos) ? d.stickerPos! : "auto",
     free: bannerFree(d.free), holder: bannerHolder(d.holder),

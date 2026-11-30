@@ -66,7 +66,7 @@ export function PlacementsEditor({ rows }: { rows: Row[] }) {
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-eu-line p-3">
+      <div data-help="ads.toolbar" className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-eu-line p-3">
         <span className="rounded-full bg-eu-green/10 text-eu-green font-bold px-3 py-1.5 text-[length:var(--fs-13)]">{counts.active} ενεργά</span>
         <span className="rounded-full bg-eu-amber/10 text-eu-amber font-bold px-3 py-1.5 text-[length:var(--fs-13)]">{counts.paused} σε παύση</span>
         <span className="rounded-full bg-eu-surface-2 text-eu-muted font-bold px-3 py-1.5 text-[length:var(--fs-13)]">{counts.draft} πρόχειρα</span>
