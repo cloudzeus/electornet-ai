@@ -76,7 +76,7 @@ function validate(i: PlaceInput): string | null {
   return null;
 }
 
-export async function placeOrder(input: PlaceInput) {
+export async function placeOrder(input: PlaceInput, _retry = 0) {
   const bad = validate(input);
   if (bad) return { ok: false as const, error: bad };
   // κατάθεση χωρίς λογαριασμούς (ή κλειστή στις Ρυθμίσεις) = παραγγελία χωρίς τρόπο πληρωμής
@@ -297,6 +297,9 @@ export async function placeOrder(input: PlaceInput) {
   } catch (e) {
     if (e instanceof Abort && e.reason === "dry-run") return { ok: true as const, dryRun: true, ...(e as Abort & { preview: object }).preview };
     if (e instanceof Abort) { invalidatePromos(); return { ok: false as const, error: e.reason, quote: publicQuote(await quoteCart({ coupon: input.coupon, payment: input.payment, delivery: input.fulfilment, storeId: input.storeId ?? null, localStoreId: input.localStoreId ?? null, zip: input.address?.zip ?? null, email, carrier: input.carrier ?? null, street: input.address?.street ?? null, number: input.address?.number ?? null, city: input.address?.city ?? null })) }; }
+    // δύο ταυτόχρονες παραγγελίες διάλεξαν τον ίδιο αριθμό ημέρας (race ανάμεσα στην ανάγνωση του τελευταίου και το create)·
+    // ξαναδοκίμασε από την αρχή (φρέσκο καλάθι/απόθεμα) μέχρι 2 φορές πριν αφήσεις το σφάλμα να ανέβει
+    if (_retry < 2 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && (e.meta?.target as string[] | undefined)?.includes("number")) return placeOrder(input, _retry + 1);
     throw e;
   }
 }

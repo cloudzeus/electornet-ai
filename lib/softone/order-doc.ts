@@ -178,28 +178,34 @@ async function sendSaldocRun(orderId: string, staffId?: string | null): Promise<
     );
     return { ok: false, message };
   };
-  const succeed = async (findoc: number, docNo: string | null, message: string) => {
-    await db.erpSync.update({ where: { orderId }, data: { status: "sent", erpDocId: String(findoc), docNo, lastError: null, log: keepLog() } }).catch(() => null);
+  const succeed = async (findoc: number, docNo: string | null, message: string, doc3?: { series: string | null; fprms: string | null; cmpFincode: string | null }) => {
+    await db.erpSync.update({ where: { orderId }, data: { status: "sent", erpDocId: String(findoc), docNo, lastError: null, log: keepLog(), docSeries: doc3?.series ?? null, docFprms: doc3?.fprms ?? null, docFincode: doc3?.cmpFincode ?? null } }).catch(() => null);
     const { audit } = await import("@/lib/rbac/audit");
     await audit(staffId ?? null, "order.erp-send", "Order", orderId, null, { findoc, docNo, fincode: o.number, total: expected });
     // μόνο σε χειροκίνητη αποστολή (staffId) — η αυτόματη ήδη έστειλε το email «new» μόλις μπήκε η παραγγελία/πληρώθηκε (TKT-2026-0005: μία φορά ανά παραγγελία)
     if (staffId) void import("@/lib/orders/staff-mail").then((m) => m.sendStaffOrderMail(orderId, "erp")).catch(() => null);
     return { ok: true, message, findoc, docNo };
   };
+  // κωδικοί λίστας (SERIES/FPRMS) γυρίζουν «κωδικός|περιγραφή» από το SoftOne — κρατάμε μόνο τον κωδικό, όπως στο lib/softone/category-core.ts
+  const bare = (v: unknown): string | null => { const s = typeof v === "string" ? v : v != null ? String(v) : ""; if (!s) return null; return /^-?\d+\|/.test(s) ? s.split("|")[0] : s; };
   // το παραστατικό όπως αποθηκεύτηκε: ο αριθμός του μέσα στο ERP (κωδικός + αύξων της σειράς) και το σύνολό του
   const readBack = async (findoc: number) => {
     // RETAILDOC: η κεφαλίδα λέγεται κι εδώ SALDOC (ίδιοι πίνακες). Παλιές δικές μας εγγραφές (SALDOC, 22–27/11) διαβάζονται κι από εδώ
-    const back = await s1Call("getData", { object: ORDER_OBJECT, key: String(findoc), locateinfo: "SALDOC:FINCODE,SERIESNUM,SERIES,TRNDATE,NUM01,SUMAMNT" }).catch((e: Error) => ({ success: false, error: e.message }));
+    const back = await s1Call("getData", { object: ORDER_OBJECT, key: String(findoc), locateinfo: "SALDOC:FINCODE,SERIESNUM,SERIES,FPRMS,CMPFINCODE,TRNDATE,NUM01,SUMAMNT" }).catch((e: Error) => ({ success: false, error: e.message }));
     const h = (back?.data?.SALDOC?.[0] ?? {}) as Record<string, unknown>;
     note(`Ανάγνωση του παραστατικού (getData ${ORDER_OBJECT})`, !!back?.success, back?.success ? { FINDOC: findoc, ...h } : back);
-    return { fincode: String(h.FINCODE ?? ""), docNo: erpDocNo(h.FINCODE, h.SERIESNUM), sum: Math.round(Number(h.SUMAMNT ?? NaN) * 100) / 100 };
+    return {
+      fincode: String(h.FINCODE ?? ""), docNo: erpDocNo(h.FINCODE, h.SERIESNUM), sum: Math.round(Number(h.SUMAMNT ?? NaN) * 100) / 100,
+      // SALDOC.SERIES/FPRMS/CMPFINCODE όπως τα κρατά το SoftOne — ο πραγματικός αριθμός του παραστατικού (Ρυθμίσεις → SoftOne → Καρτέλα παραγγελίας)
+      series: bare(h.SERIES), fprms: bare(h.FPRMS), cmpFincode: bare(h.CMPFINCODE),
+    };
   };
 
   // διπλοεγγραφή: αν δεν μπορεί να ελεγχθεί (σφάλμα δικτύου ή αριθμός που δεν μπαίνει σε φίλτρο) δεν στέλνουμε στα τυφλά
   const existing = await findocOf(o.number, o.createdAt, Number(o.total)).catch(() => null);
   note("Έλεγχος διπλοεγγραφής (GetTable FINDOC)", existing != null, existing == null ? "Το SoftOne δεν απάντησε." : existing ? `Υπάρχει ήδη: FINDOC ${existing}.` : "Δεν υπάρχει παραστατικό με αυτόν τον αριθμό παραγγελίας.");
   if (existing == null) return fail("Δεν ήταν δυνατός ο έλεγχος αν η παραγγελία υπάρχει ήδη στο SoftOne — δεν στάλθηκε. Δοκιμάστε ξανά.");
-  if (existing) { const b = await readBack(existing); return succeed(existing, b.docNo, `Υπήρχε ήδη στο SoftOne ως παραστατικό ${b.docNo ?? `FINDOC ${existing}`} — δεν στάλθηκε δεύτερη φορά.`); }
+  if (existing) { const b = await readBack(existing); return succeed(existing, b.docNo, `Υπήρχε ήδη στο SoftOne ως παραστατικό ${b.docNo ?? `FINDOC ${existing}`} — δεν στάλθηκε δεύτερη φορά.`, { series: b.series, fprms: b.fprms, cmpFincode: b.cmpFincode }); }
 
   // τιμολόγιο σε ΑΦΜ χωρίς γνωστή καρτέλα: η καρτέλα που βρέθηκε ή άνοιξε μένει στην παραγγελία, ώστε να μην ξαναψαχτεί
   const keepCard = async (trdr: string): Promise<SaldocDoc> => {
@@ -243,11 +249,12 @@ async function sendSaldocRun(orderId: string, staffId?: string | null): Promise<
   // το SoftOne βάζει σκέτο τον κωδικό της σειράς («PES») + δικό του αύξοντα (SERIESNUM) — ποτέ το FINCODE που στέλνουμε.
   // Δοκιμάστηκε και η διόρθωσή του με δεύτερο setData: απαντά «success» αλλά ΔΕΝ αλλάζει τίποτα (RETAILDOC, κύκλος
   // Λιανικής — ίδιο «success ≠ αποθηκεύτηκε» με τις κατηγορίες, βλ. CLAUDE.md). Μένει το πραγματικό: erpDocNo() εδώ.
-  const { docNo, sum } = await readBack(findoc);
+  const { docNo, sum, series, fprms, cmpFincode } = await readBack(findoc);
   const name = docNo ?? `FINDOC ${findoc}`;
   const eurS = (n: number) => n.toLocaleString("el-GR", { style: "currency", currency: "EUR" });
-  if (Number.isFinite(sum) && sum !== doc.totals.expected) return succeed(findoc, docNo, `Στάλθηκε ως παραστατικό ${name}, αλλά το σύνολό του είναι ${eurS(sum)} ενώ η παραγγελία ${eurS(doc.totals.expected)} — έλεγξέ το στο ERP.${cardNote}`);
-  return succeed(findoc, docNo, `Στάλθηκε στο SoftOne ως παραστατικό ${name}${Number.isFinite(sum) ? ` (${eurS(sum)})` : ""}.${cardNote}`);
+  const doc3 = { series, fprms, cmpFincode };
+  if (Number.isFinite(sum) && sum !== doc.totals.expected) return succeed(findoc, docNo, `Στάλθηκε ως παραστατικό ${name}, αλλά το σύνολό του είναι ${eurS(sum)} ενώ η παραγγελία ${eurS(doc.totals.expected)} — έλεγξέ το στο ERP.${cardNote}`, doc3);
+  return succeed(findoc, docNo, `Στάλθηκε στο SoftOne ως παραστατικό ${name}${Number.isFinite(sum) ? ` (${eurS(sum)})` : ""}.${cardNote}`, doc3);
 }
 
 /** Αυτόματη αποστολή μόλις η παραγγελία είναι πληρωμένη/καταχωρημένη, όταν ο διακόπτης είναι σε «Αποστολή». Σιωπηλή: η αποτυχία μένει στο ErpSync. */

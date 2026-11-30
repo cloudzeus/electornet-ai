@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "@/components/ui/Image";
 import { AlertTriangle, ArrowLeft, Building2, Check, CheckCircle2, Clock, CreditCard, ExternalLink, FileText, Gift, History, LogOut, Mail, MapPin, MessageSquare, Package, Phone, RotateCcw, Store, Tag, Truck, User, XCircle } from "lucide-react";
 import type { OrderDetail } from "@/lib/orders/admin";
+import type { SaldocDoc } from "@/lib/softone/order-doc-core";
 import { pickupCode, rmaOf } from "@/lib/orders/ops";
 import { currentStage } from "@/lib/orders/erp-stages-core";
 import { ERP_STATUS, FULFILMENT, NOTIFY_ON, addressOf, destinationBlock, nameOf, nextAction, nextStatuses, orderSteps, statusLabel, type Fulfilment, type ShipTo } from "@/lib/orders/model";
@@ -41,7 +42,7 @@ const Row = ({ k, children }: { k: string; children: React.ReactNode }) => <div 
  */
 export type Draft = Awaited<ReturnType<typeof shipmentDraft>>;
 /** Η παρουσίαση της καρτέλας (χωριστά από τη φόρτωση — δοκιμάζεται και με ψεύτικα δεδομένα). */
-export function OrderView({ o, draft, erp, canWrite, canRefund, pay }: { o: OrderDetail; /** απλήρωτη online παραγγελία: ο σύνδεσμος πληρωμής του πελάτη και μέχρι πότε ισχύει */ pay?: { url: string; until: string } | null; draft: Draft; erp: { needs: string[]; warnings: string[]; gross: number; expected: number; /** γιατί δεν στέλνεται από αυτόν τον διακομιστή (null = στέλνεται) */ sendBlock?: string | null } | null; canWrite: boolean; canRefund: boolean }) {
+export function OrderView({ o, draft, erp, doc, canWrite, canRefund, pay }: { o: OrderDetail; /** απλήρωτη online παραγγελία: ο σύνδεσμος πληρωμής του πελάτη και μέχρι πότε ισχύει */ pay?: { url: string; until: string } | null; draft: Draft; erp: { needs: string[]; warnings: string[]; gross: number; expected: number; /** γιατί δεν στέλνεται από αυτόν τον διακομιστή (null = στέλνεται) */ sendBlock?: string | null } | null; /** το SALDOC/MTRDOC όπως το χτίσαμε (προεπισκόπηση) ή όπως στάλθηκε — για την πλήρη εκτύπωση του παραστατικού */ doc?: SaldocDoc | null; canWrite: boolean; canRefund: boolean }) {
   const s = (o.shipping ?? {}) as ShipTo;
   // «κατόπιν συνεννόησης» (περιοχή χωρίς τιμή, ή μεγάλη συσκευή με διεύθυνση που δεν βρήκε ο χάρτης): μένει ορατό μέχρι να κλείσει
   const onRequest = o.paymentMethod === "later" && ["pending", "paid", "processing"].includes(o.status);
@@ -298,6 +299,9 @@ export function OrderView({ o, draft, erp, canWrite, canRefund, pay }: { o: Orde
             )}
             {o.erpSync && <dl className="m-0 grid gap-1">
               {o.erpSync.erpDocId && <ErpDocNo docNo={o.erpSync.docNo} findoc={o.erpSync.erpDocId} orderNumber={o.number} />}
+              {o.erpSync.docSeries && <Row k="Σειρά Παραστατικού"><span className="font-mono">{o.erpSync.docSeries}</span></Row>}
+              {o.erpSync.docFprms && <Row k="Τύπος Παραστατικού"><span className="font-mono">{o.erpSync.docFprms}</span></Row>}
+              {o.erpSync.docFincode && <Row k="Παραστατικό"><span className="font-mono select-all">{o.erpSync.docFincode}</span></Row>}
               <Row k="Προσπάθειες">{o.erpSync.attempts}{o.erpSync.attempts > 1 ? " (ξαναδοκιμάστηκε)" : ""}</Row>
               {erp && <Row k="Σύνολο στο SoftOne"><span className={`tabular-nums font-bold ${erp.gross === erp.expected ? "text-eu-green" : "text-eu-amber"}`}>{eur(erp.gross)}{erp.gross === erp.expected ? " ✓" : ` (παραγγελία ${eur(erp.expected)})`}</span></Row>}
               {erp && erp.needs.length > 0 && <div className="grid gap-1 rounded-lg bg-eu-amber/10 border border-eu-amber/30 px-3 py-2 text-[length:var(--fs-12)]"><span className="font-bold text-eu-ink">Λείπουν για να σταλεί ({erp.needs.length})</span><ul className="m-0 pl-4 grid gap-0.5 text-eu-ink-2">{erp.needs.map((x) => <li key={x}>{x}</li>)}</ul></div>}
@@ -313,6 +317,23 @@ export function OrderView({ o, draft, erp, canWrite, canRefund, pay }: { o: Orde
               {o.erpSync.payload ? <Link href={`/admin/prosfores/anafores/paraggelia/${o.id}`} className="text-eu-blue font-bold text-[length:var(--fs-12)] hover:underline print:hidden">Προσχέδιο παραστατικού →</Link> : null}
             </dl>}
           </Card>
+
+          {doc && (
+            <Card title="Στοιχεία παραστατικού" icon={FileText} data-help="order.erp.full">
+              <dl className="m-0 grid gap-1">
+                {typeof doc.data.SALDOC[0]?.FINCODE === "string" && doc.data.SALDOC[0].FINCODE && <Row k="Κωδικός (FINCODE)"><span className="font-mono">{String(doc.data.SALDOC[0].FINCODE)}</span></Row>}
+                {doc.data.SALDOC[0]?.NUM01 != null && <Row k="Αριθμός (NUM01)"><span className="font-mono select-all">{String(doc.data.SALDOC[0].NUM01)}</span></Row>}
+                {typeof doc.data.SALDOC[0]?.COMMENTS === "string" && doc.data.SALDOC[0].COMMENTS && <Row k="Σχόλιο κεφαλίδας">{String(doc.data.SALDOC[0].COMMENTS)}</Row>}
+                {typeof doc.data.MTRDOC[0]?.CCCSHPNAME === "string" && doc.data.MTRDOC[0].CCCSHPNAME && <Row k="Επωνυμία/Παραλήπτης">{String(doc.data.MTRDOC[0].CCCSHPNAME)}</Row>}
+                {doc.data.MTRDOC[0]?.CCCSHPAFM != null && <Row k="ΑΦΜ"><span className="font-mono">{String(doc.data.MTRDOC[0].CCCSHPAFM)}</span></Row>}
+                {typeof doc.data.MTRDOC[0]?.CCCSHPIRSDATA === "string" && doc.data.MTRDOC[0].CCCSHPIRSDATA && <Row k="ΔΟΥ">{String(doc.data.MTRDOC[0].CCCSHPIRSDATA)}</Row>}
+                {typeof doc.data.MTRDOC[0]?.CCCSHPADDRESS === "string" && doc.data.MTRDOC[0].CCCSHPADDRESS && <Row k="Διεύθυνση παραστατικού">{String(doc.data.MTRDOC[0].CCCSHPADDRESS)}</Row>}
+              </dl>
+              {typeof doc.data.SALDOC[0]?.REMARKS === "string" && doc.data.SALDOC[0].REMARKS && (
+                <pre className="m-0 whitespace-pre-wrap break-words rounded-lg bg-eu-surface border border-eu-line px-2.5 py-2 text-[length:var(--fs-12)] text-eu-ink-2 font-sans">{String(doc.data.SALDOC[0].REMARKS)}</pre>
+              )}
+            </Card>
+          )}
 
           <Card title={`Σημειώσεις${o.notes.length ? ` (${o.notes.length})` : ""}`} icon={MessageSquare} data-help="order.notes">
             <NotesPanel orderId={o.id} number={o.number} canWrite={canWrite} notes={o.notes.map((x) => ({ id: x.id, text: x.text, staffName: x.staffName, pinned: x.pinned, createdAt: x.createdAt.toISOString() }))} />

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-30T14:54:27.518Z",
+ "generatedAt": "2026-11-30T14:53:17.903Z",
  "routes": [
   {
    "route": "/admin",
@@ -2986,6 +2986,7 @@
     "order.invoice",
     "order.erp",
     "order.erp.send",
+    "order.erp.full",
     "order.notes",
     "order.history",
     "order.promos",
@@ -3087,6 +3088,7 @@
     "order.invoice",
     "order.erp",
     "order.erp.send",
+    "order.erp.full",
     "order.notes",
     "order.history",
     "order.promos",
@@ -5345,6 +5347,20 @@
    "shots": {}
   },
   {
+   "route": "/admin/tmp-chain",
+   "slug": "tmp-chain",
+   "file": "app/admin/(shell)/tmp-chain/page.tsx",
+   "title": "tmp-chain",
+   "doc": "",
+   "perm": "orders.read",
+   "nav": null,
+   "dynamic": false,
+   "helpKeys": [],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
    "route": "/admin/ypiresies",
    "slug": "ypiresies",
    "file": "app/admin/(shell)/ypiresies/page.tsx",
@@ -6082,6 +6098,9 @@
    "app/admin/(shell)/orders/[number]/OrderView.tsx"
   ],
   "order.erp.send": [
+   "app/admin/(shell)/orders/[number]/OrderView.tsx"
+  ],
+  "order.erp.full": [
    "app/admin/(shell)/orders/[number]/OrderView.tsx"
   ],
   "order.notes": [

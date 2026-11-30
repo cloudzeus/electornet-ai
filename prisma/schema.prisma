@@ -1894,19 +1894,23 @@ model Shipment {
 
 /// Outbox for writing orders to the ERP with retries; the shop never blocks on the ERP.
 model ErpSync {
-  orderId   String   @id
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  status    String   @default("queued") // preview | queued | sent | failed
-  attempts  Int      @default(0)
+  orderId    String   @id
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status     String   @default("queued") // preview | queued | sent | failed
+  attempts   Int      @default(0)
   /// Το παραστατικό όπως θα σταλεί στο SoftOne (SALDOC + ITELINES) — αποθηκεύεται πάντα, ακόμη και σε «μόνο προεπισκόπηση»
-  payload   Json?
-  erpDocId  String?
+  payload    Json?
+  erpDocId   String?
   /// Ο αριθμός με τον οποίο το βρίσκει κανείς μέσα στο SoftOne: κωδικός + αύξων της σειράς («PES 83»). Το erpDocId είναι το εσωτερικό FINDOC
-  docNo     String?
+  docNo      String?
+  /// SALDOC.SERIES/FPRMS/CMPFINCODE όπως τα διάβασε το SoftOne μετά την αποστολή — ο πραγματικός αριθμός του παραστατικού
+  docSeries  String?
+  docFprms   String?
+  docFincode String?
   /// Τι απάντησε το SoftOne σε κάθε βήμα κάθε αποστολής: [{ at, step, ok, text }], τα τελευταία 40
-  log       Json?
-  lastError String?  @db.Text
-  updatedAt DateTime @updatedAt
+  log        Json?
+  lastError  String?  @db.Text
+  updatedAt  DateTime @updatedAt
 }
 
 model Return {
