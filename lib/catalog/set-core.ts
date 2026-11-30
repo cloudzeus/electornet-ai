@@ -97,6 +97,21 @@ export function setLive(s: { active: boolean; fromDate: Date | null; finalDate: 
 }
 
 /**
+ * Τρέχοντα σετ: ζωντανά, έγκυρα και, ανά κύριο είδος, μόνο το νεότερο (FROMDATE, μετά SPCS). Στο SoftOne όταν αλλάζει η
+ * προσφορά ενός είδους φτιάχνεται νέο «Set ειδών» και το παλιό μένει ενεργό χωρίς λήξη (π.χ. LG WS5D7230S: 620 με εστία →
+ * 685 με ταψί + multi, 30/11/2026)· το νεότερο το αντικαθιστά.
+ */
+export function currentSets<S extends { spcs: number; mtrl: number; active: boolean; fromDate: Date | null; finalDate: Date | null; lines: { mtrl: number }[] }>(sets: S[], now: Date): Set<number> {
+  const best = new Map<number, S>();
+  for (const s of sets) {
+    if (!setLive(s, now) || !validSet(s.lines, s.mtrl)) continue;
+    const b = best.get(s.mtrl), t = s.fromDate?.getTime() ?? 0, bt = b?.fromDate?.getTime() ?? 0;
+    if (!b || t > bt || (t === bt && s.spcs > b.spcs)) best.set(s.mtrl, s);
+  }
+  return new Set([...best.values()].map((s) => s.spcs));
+}
+
+/**
  * Στοιχεία αποστολής ενός σετ από τα μέλη του: βάρος = Σ βάρος × ποσότητα (άγνωστο αν λείπει κάποιο — όχι υποεκτίμηση),
  * διαστάσεις = του μεγαλύτερου (σε όγκο) μέλους, γιατί κάθε μέλος ταξιδεύει σε δικό του δέμα.
  */

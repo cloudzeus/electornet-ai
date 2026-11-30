@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { suggestSetLabel } from "./set-labels";
-import { isGiftName, setKind, setLive, validSet } from "./set-core";
+import { currentSets, isGiftName, setKind } from "./set-core";
 import { swr } from "@/lib/cache/swr";
 
 /**
@@ -78,12 +78,13 @@ const indexCache = swr(async (): Promise<SetIndex> => {
   const live = new Set((mtrls.length ? await db.product.findMany({ where: { erpCode: { in: mtrls }, active: true }, select: { erpCode: true } }) : []).map((p) => Number(p.erpCode)));
   const now = new Date();
   const ix: SetIndex = { bySpcs: new Map(), mainOfParts: new Set(), mainSets: new Map() };
+  const current = currentSets(sets, now);
   for (const s of sets) {
     const kind = setKind(s.name, s.lines, s.mtrl, (m) => live.has(m));
     const mainOnSite = live.has(s.mtrl);
     ix.bySpcs.set(s.spcs, { kind, members: new Set(s.lines.map((l) => l.mtrl)).size, mainOnSite });
     ix.mainSets.set(String(s.mtrl), (ix.mainSets.get(String(s.mtrl)) ?? 0) + 1);
-    if (setLive(s, now) && mainOnSite && kind === "parts" && validSet(s.lines, s.mtrl)) ix.mainOfParts.add(String(s.mtrl));
+    if (current.has(s.spcs) && mainOnSite && kind === "parts") ix.mainOfParts.add(String(s.mtrl));
   }
   return ix;
 }, 60_000, { maxStaleMs: 10 * 60_000 });

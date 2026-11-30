@@ -65,11 +65,12 @@ export function syncSets(trigger: Trigger = "manual") {
  * - ένα προϊόν ανά σετ (erpCode SET-<spcs>, πηγή softone-set) με τιμή = Σ τιμών web των μελών, απόθεμα = πλήρη σετ,
  *   μάρκα / κατηγορία / ΦΠΑ από το κύριο είδος, εικόνες του κύριου την πρώτη φορά· ο τίτλος γράφεται μόνο στη δημιουργία
  *   (αλλάζει από τη διαχείριση)
+ * - ανά κύριο είδος ενεργό μόνο το νεότερο σετ (currentSets): τα παλιά μένουν ενεργά στο SoftOne αλλά έχουν αντικατασταθεί
  * - «Πωλείται και μόνο του» των κύριων: auto → όχι όταν είναι κύριο σε ενεργό σετ εξαρτημάτων
  * Γράφει μόνο ό,τι άλλαξε. Ασφαλές για επανάληψη.
  */
 export async function projectSetProducts(): Promise<{ sets: number; created: number; updated: number; deactivated: number; mainsHidden: number }> {
-  const { setErp, setPrice, setStock, setTitle, validSet, setKind, setLive, mainBlocksSet, isGiftName } = await import("@/lib/catalog/set-core");
+  const { setErp, setPrice, setStock, setTitle, validSet, setKind, currentSets, mainBlocksSet, isGiftName } = await import("@/lib/catalog/set-core");
   const { slugify } = await import("@/lib/slug");
   const now = new Date();
   const sets = await db.s1Set.findMany({ include: { lines: { orderBy: { lineNum: "asc" } } } });
@@ -86,13 +87,15 @@ export async function projectSetProducts(): Promise<{ sets: number; created: num
   const taken = { slug: new Set((await db.product.findMany({ select: { slug: true } })).map((x) => x.slug)), sku: new Set((await db.product.findMany({ select: { sku: true } })).map((x) => x.sku)) };
   let created = 0, updated = 0;
   const mainOfParts = new Set<number>();
+  const current = currentSets(sets, now);
   const newMedia: { setId: string; mainId: string }[] = [];
 
   for (const set of sets) {
     const main = prodOf.get(set.mtrl);
     const kind = setKind(set.name, set.lines, set.mtrl, (m) => !!prodOf.get(m)?.active);
-    // Το σετ ζει όσο το κύριο είδος είναι ενεργό στο ERP και ΧΩΡΙΣ «Εξαίρεση Web» (όπως το παλιό site, βλ. mainBlocksSet).
-    const live = setLive(set, now) && !mainBlocksSet(itemOf.get(set.mtrl));
+    // Το σετ ζει όσο είναι το τρέχον του κύριου (όχι παλιό που αντικαταστάθηκε, βλ. currentSets) και το κύριο είδος είναι
+    // ενεργό στο ERP ΧΩΡΙΣ «Εξαίρεση Web» (όπως το παλιό site, βλ. mainBlocksSet).
+    const live = current.has(set.spcs) && !mainBlocksSet(itemOf.get(set.mtrl));
     if (live && kind === "parts" && validSet(set.lines, set.mtrl)) mainOfParts.add(set.mtrl);
     const price = setPrice(set.lines.map((l) => ({ price: priceOf.get(l.mtrl) ?? null, qty: l.qty, isMain: l.mtrl === set.mtrl })), kind);
     const stock = setStock(set.lines.map((l) => ({ stock: l.stockCentral, qty: l.qty, isMain: l.mtrl === set.mtrl })), kind);
