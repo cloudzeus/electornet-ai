@@ -186,8 +186,10 @@ async function sendSaldocRun(orderId: string, staffId?: string | null): Promise<
     if (staffId) void import("@/lib/orders/staff-mail").then((m) => m.sendStaffOrderMail(orderId, "erp")).catch(() => null);
     return { ok: true, message, findoc, docNo };
   };
-  // κωδικοί λίστας (SERIES/FPRMS) γυρίζουν «κωδικός|περιγραφή» από το SoftOne — κρατάμε μόνο τον κωδικό, όπως στο lib/softone/category-core.ts
-  const bare = (v: unknown): string | null => { const s = typeof v === "string" ? v : v != null ? String(v) : ""; if (!s) return null; return /^-?\d+\|/.test(s) ? s.split("|")[0] : s; };
+  // CMPFINCODE: απλή τιμή, όχι λίστα. SERIES/FPRMS γυρίζουν «κωδικός|περιγραφή» (π.χ. «7005|ΠΑΡΑΓΓΕΛΙΑ e-Shop») — εδώ είναι
+  // για εμφάνιση στην καρτέλα, οπότε κρατάμε την περιγραφή (πιο κατανοητή από το γυμνό κωδικό, βλ. lib/softone/category-core.ts)
+  const bare = (v: unknown): string | null => { const s = typeof v === "string" ? v : v != null ? String(v) : ""; return s || null; };
+  const named = (v: unknown): string | null => { const s = typeof v === "string" ? v : v != null ? String(v) : ""; if (!s) return null; const i = s.indexOf("|"); return i === -1 ? s : s.slice(i + 1) || s.slice(0, i); };
   // το παραστατικό όπως αποθηκεύτηκε: ο αριθμός του μέσα στο ERP (κωδικός + αύξων της σειράς) και το σύνολό του
   const readBack = async (findoc: number) => {
     // RETAILDOC: η κεφαλίδα λέγεται κι εδώ SALDOC (ίδιοι πίνακες). Παλιές δικές μας εγγραφές (SALDOC, 22–27/11) διαβάζονται κι από εδώ
@@ -196,8 +198,10 @@ async function sendSaldocRun(orderId: string, staffId?: string | null): Promise<
     note(`Ανάγνωση του παραστατικού (getData ${ORDER_OBJECT})`, !!back?.success, back?.success ? { FINDOC: findoc, ...h } : back);
     return {
       fincode: String(h.FINCODE ?? ""), docNo: erpDocNo(h.FINCODE, h.SERIESNUM), sum: Math.round(Number(h.SUMAMNT ?? NaN) * 100) / 100,
-      // SALDOC.SERIES/FPRMS/CMPFINCODE όπως τα κρατά το SoftOne — ο πραγματικός αριθμός του παραστατικού (Ρυθμίσεις → SoftOne → Καρτέλα παραγγελίας)
-      series: bare(h.SERIES), fprms: bare(h.FPRMS), cmpFincode: bare(h.CMPFINCODE),
+      // SALDOC.SERIES/FPRMS/CMPFINCODE όπως τα κρατά το SoftOne. ΠΡΟΣΟΧΗ: το CMPFINCODE στα Παραστατικά λιανικής (RETAILDOC)
+      // είναι σκέτο «PES» σε ΟΛΑ τα παραστατικά (επαληθεύτηκε 30/11/2026, getData RETAILDOC) — δεν είναι μοναδικό ανά
+      // παραγγελία. Ο πραγματικός αριθμός είναι ήδη το docNo (FINCODE + SERIESNUM, π.χ. «PES 153») ή το NUM01.
+      series: named(h.SERIES), fprms: named(h.FPRMS), cmpFincode: bare(h.CMPFINCODE),
     };
   };
 
