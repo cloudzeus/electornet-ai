@@ -135,6 +135,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const href = (to: WorkspaceTab) => `/admin/catalog/${p.id}?tab=${to}`;
   // σετ: το προϊόν-σετ κάθε σετ (σύνδεσμοι) και αν το είδος είναι κύριο σε ενεργό σετ εξαρτημάτων (για το «Αυτόματα»)
   const isSetProduct = p.kind === "set";
+  const inUse = sets.filter((x) => x.active).length;
   const [setProducts, ix] = sets.length && tab === "set" ? await Promise.all([
     db.product.findMany({ where: { setSpcs: { in: sets.map((x) => x.spcs) } }, select: { id: true, setSpcs: true, active: true, price: true } }),
     setIndex().catch(() => null),
@@ -174,7 +175,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               {p.active && p.publishReady && p.publishMissing.length > 0 && <Link href="/admin/catalog/completeness" className="rounded-full px-2 py-0.5 font-bold bg-eu-amber/15 text-eu-ink hover:underline" data-help="product.publish">Ημιτελές: {p.publishMissing.map((k) => PUBLISH_MISSING[k] ?? k).join(" · ")}</Link>}
               {p.availLabel && <Link href="/admin/catalog/availability" className="rounded-full px-2 py-0.5 font-bold bg-eu-surface text-eu-ink-3 hover:underline">{p.availLabel}</Link>}
               {isSetProduct && sets[0] && <Link href={href("set")} className="rounded-full px-2 py-0.5 font-bold bg-eu-navy text-white hover:bg-eu-blue">{KIND_LABEL[sets[0].kind]} · {((n) => `${n} ${n === 1 ? "μέλος" : "μέλη"}`)(new Set(sets[0].members.map((m) => m.mtrl)).size)}</Link>}
-              {!isSetProduct && sets.length > 0 && <Link href={href("set")} className="rounded-full px-2 py-0.5 font-bold bg-eu-chip text-eu-navy hover:bg-eu-navy hover:text-white">Κύριο σε {sets.length === 1 ? "σετ" : `${sets.length} σετ`}</Link>}
+              {!isSetProduct && inUse > 0 && <Link href={href("set")} className="rounded-full px-2 py-0.5 font-bold bg-eu-chip text-eu-navy hover:bg-eu-navy hover:text-white">Κύριο σε {inUse === 1 ? "σετ" : `${inUse} σετ`}</Link>}
               {!isSetProduct && !p.soldAlone && <Link href={href("set")} className="rounded-full px-2 py-0.5 font-bold bg-eu-amber/15 text-eu-ink hover:bg-eu-amber/25">Μόνο σε σετ</Link>}
               <span className="text-eu-ink-3">{p.brand?.name}</span>
               <span className="text-eu-muted font-mono">{p.sku}{p.ean ? ` · ${p.ean}` : ""}</span>
@@ -277,7 +278,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             const sp = setProductOf.get(set.spcs);
             const main = set.members.find((m) => m.isMain);
             return (
-              <Section key={set.spcs} title={`${isSetProduct ? "Μέλη του σετ" : "Σετ"}: ${set.name}`} hint={`${KIND_LABEL[set.kind]} · SoftOne «Set ειδών» ${set.code}${set.active ? "" : " · ανενεργό στο SoftOne"}. Μέλη και ποσότητες αλλάζουν στο SoftOne· εδώ ορίζεις πώς φαίνεται κάθε μέλος στο «Περιλαμβάνει».`}>
+              <Section key={set.spcs} title={`${isSetProduct ? "Μέλη του σετ" : "Σετ"}: ${set.name}`} hint={`${KIND_LABEL[set.kind]} · SoftOne «Set ειδών» ${set.code}${set.active ? "" : " · εκτός χρήσης: δεν είναι δηλωμένο στις Ιδιότητες του είδους στο SoftOne"}. Μέλη και ποσότητες αλλάζουν στο SoftOne· εδώ ορίζεις πώς φαίνεται κάθε μέλος στο «Περιλαμβάνει».`}>
                 <div data-help="product.set" className="grid gap-1 text-[length:var(--fs-14)]">
                   <p className={`m-0 font-bold ${set.available > 0 ? "text-eu-green" : "text-eu-ink-3"}`}>{set.available > 0 ? `Βγαίνουν ${set.available} πλήρη σετ από το απόθεμα` : "Κάποιο μέλος δεν έχει απόθεμα — ο πελάτης βλέπει «κατόπιν παραγγελίας»."}</p>
                   <p className="m-0 text-eu-ink-3">Τιμή σετ = τιμή web του κύριου είδους{main?.price != null ? ` (${eur(main.price * (main.qty || 1))})` : ""}, όπως στο SoftOne· τα υπόλοιπα μέλη γράφονται στο παραστατικό με 0, όλα με τον κωδικό του σετ.</p>

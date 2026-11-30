@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setErp, spcsOf, setPrice, setStock, soldAloneFor, setTitle, validSet, setPartsSnapshot, setKind, soldAloneChange, setLive, currentSets, setShipFacts, mainBlocksSet } from "./set-core";
+import { setErp, spcsOf, setPrice, setStock, soldAloneFor, setTitle, validSet, setPartsSnapshot, setKind, soldAloneChange, setLive, setShipFacts, mainBlocksSet } from "./set-core";
 
 test("κωδικοί προϊόντος-σετ", () => {
   assert.equal(setErp(594), "SET-594");
@@ -109,19 +109,4 @@ test("mainBlocksSet: ανενεργό, χαμένο ή ανύπαρκτο κύρ
   assert.equal(mainBlocksSet({ active: true, missing: true, webExcluded: false }), true);
   assert.equal(mainBlocksSet(null), true);
   assert.equal(mainBlocksSet(undefined), true);
-});
-
-test("τρέχοντα σετ: ανά κύριο μόνο το νεότερο ζωντανό και έγκυρο (το παλιό μένει ενεργό στο SoftOne)", () => {
-  const now = new Date("2026-11-30T12:00:00Z"), d = (s: string) => new Date(`${s}T00:00:00Z`);
-  const s = (spcs: number, mtrl: number, from: string | null, others: number[], extra: Partial<{ active: boolean; finalDate: Date }> = {}) =>
-    ({ spcs, mtrl, active: true, fromDate: from ? d(from) : null, finalDate: null as Date | null, lines: [{ mtrl }, ...others.map((m) => ({ mtrl: m }))], ...extra });
-  const cur = currentSets([
-    s(620, 143006, "2025-07-22", [146165]), s(629, 143006, "2025-10-09", [146165, 145069]), s(685, 143006, "2026-04-03", [154705, 115158]), // LG WS5D7230S
-    s(277, 1, "2022-11-18", [2]), s(413, 1, "2023-11-15", [2]), // ίδια σύνθεση, νεότερο κρατιέται
-    s(10, 5, "2024-01-01", [6]), s(11, 5, "2024-01-01", [7]), // ίδια ημερομηνία → μεγαλύτερο SPCS
-    s(20, 8, "2024-01-01", [9]), s(21, 8, "2027-01-01", [9]), // μελλοντικό δεν αντικαθιστά ακόμη
-    s(30, 12, "2024-01-01", [13]), s(31, 12, "2025-01-01", []), // νεότερο χωρίς μέλη δεν μετρά
-    s(40, 14, "2024-01-01", [15]), s(41, 14, "2025-01-01", [15], { active: false }), // ανενεργό νεότερο δεν μετρά
-  ], now);
-  assert.deepEqual([...cur].sort((a, b) => a - b), [11, 20, 30, 40, 413, 685]);
 });

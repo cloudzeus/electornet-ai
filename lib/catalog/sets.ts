@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { suggestSetLabel } from "./set-labels";
-import { currentSets, isGiftName, setKind } from "./set-core";
+import { isGiftName, setKind, setLive, validSet } from "./set-core";
 import { swr } from "@/lib/cache/swr";
 
 /**
@@ -17,8 +17,8 @@ export interface SetRow {
   main: { mtrl: number; productId: string | null; title: string | null; slug: string | null; active: boolean; image: string | null; price: number | null };
   members: SetMember[]; available: number; problems: SetProblem[];
 }
-export type SetProblem = "no-product" | "inactive" | "member-out" | "gift-out" | "expired" | "gift-hidden";
-export const PROBLEM_LABEL: Record<SetProblem, string> = { "no-product": "Το κύριο είδος δεν είναι στο site", inactive: "Ανενεργό στο site", "member-out": "Μέλος χωρίς απόθεμα", "gift-out": "Το δώρο δεν έχει απόθεμα", expired: "Έληξε στο SoftOne", "gift-hidden": "«Δώρο» στο όνομα: δεν εμφανίζεται, φαίνεται μόνο το σκέτο είδος (όπως στο παλιό site)" };
+export type SetProblem = "no-product" | "inactive" | "unused" | "member-out" | "gift-out" | "expired" | "gift-hidden";
+export const PROBLEM_LABEL: Record<SetProblem, string> = { "no-product": "Το κύριο είδος δεν είναι στο site", inactive: "Ανενεργό στο site", unused: "Εκτός χρήσης: δεν είναι δηλωμένο στις Ιδιότητες του είδους στο SoftOne (ή είναι ανενεργό)", "member-out": "Μέλος χωρίς απόθεμα", "gift-out": "Το δώρο δεν έχει απόθεμα", expired: "Έληξε στο SoftOne", "gift-hidden": "«Δώρο» στο όνομα: δεν εμφανίζεται, φαίνεται μόνο το σκέτο είδος (όπως στο παλιό site)" };
 
 export const listSets = () => buildRows({});
 
@@ -40,6 +40,7 @@ async function buildRows(where: Prisma.S1SetWhereInput): Promise<SetRow[]> {
     const problems: SetProblem[] = [
       ...(!mp ? ["no-product" as const] : !mp.active ? ["inactive" as const] : []),
       ...(kind === "parts" && (out || members.some((m) => m.isMain && m.stock < (m.qty || 1))) ? ["member-out" as const] : kind === "gift" && out ? ["gift-out" as const] : []),
+      ...(!s.active ? ["unused" as const] : []),
       ...(expired ? ["expired" as const] : []),
       ...(isGiftName(s.name) ? ["gift-hidden" as const] : []),
     ];
@@ -62,7 +63,7 @@ export async function setOfSetProduct(spcs: number | null): Promise<SetRow | nul
 
 export interface SetIndex {
   /** ανά σετ: είδος, πλήθος (διαφορετικών) μελών, αν το κύριο είδος είναι ενεργό στο site */
-  bySpcs: Map<number, { kind: SetKind; members: number; mainOnSite: boolean }>;
+  bySpcs: Map<number, { kind: SetKind; members: number; mainOnSite: boolean; inUse: boolean }>;
   /** MTRL (ως erpCode) των κύριων ειδών σε ενεργό σετ εξαρτημάτων — αυτά με «Αυτόματα» δεν πωλούνται μόνα τους */
   mainOfParts: Set<string>;
   /** MTRL (ως erpCode) → πόσα σετ έχουν αυτό το είδος ως κύριο */
@@ -78,13 +79,12 @@ const indexCache = swr(async (): Promise<SetIndex> => {
   const live = new Set((mtrls.length ? await db.product.findMany({ where: { erpCode: { in: mtrls }, active: true }, select: { erpCode: true } }) : []).map((p) => Number(p.erpCode)));
   const now = new Date();
   const ix: SetIndex = { bySpcs: new Map(), mainOfParts: new Set(), mainSets: new Map() };
-  const current = currentSets(sets, now);
   for (const s of sets) {
     const kind = setKind(s.name, s.lines, s.mtrl, (m) => live.has(m));
     const mainOnSite = live.has(s.mtrl);
-    ix.bySpcs.set(s.spcs, { kind, members: new Set(s.lines.map((l) => l.mtrl)).size, mainOnSite });
-    ix.mainSets.set(String(s.mtrl), (ix.mainSets.get(String(s.mtrl)) ?? 0) + 1);
-    if (current.has(s.spcs) && mainOnSite && kind === "parts") ix.mainOfParts.add(String(s.mtrl));
+    ix.bySpcs.set(s.spcs, { kind, members: new Set(s.lines.map((l) => l.mtrl)).size, mainOnSite, inUse: s.active });
+    if (s.active) ix.mainSets.set(String(s.mtrl), (ix.mainSets.get(String(s.mtrl)) ?? 0) + 1);
+    if (setLive(s, now) && mainOnSite && kind === "parts" && validSet(s.lines, s.mtrl)) ix.mainOfParts.add(String(s.mtrl));
   }
   return ix;
 }, 60_000, { maxStaleMs: 10 * 60_000 });

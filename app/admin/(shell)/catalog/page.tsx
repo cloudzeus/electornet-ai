@@ -91,7 +91,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const lo = num(pmin), hi = num(pmax);
   const type = TYPES.some((t) => t.v === tRaw) ? tRaw : "";
   const ix = await setIndex().catch(() => null);
-  const spcsWhere = (test: (x: { kind: string; mainOnSite: boolean }) => boolean) => [...(ix?.bySpcs ?? new Map()).entries()].filter(([, x]) => test(x)).map(([k]) => k);
+  const spcsWhere = (test: (x: { kind: string; mainOnSite: boolean; inUse: boolean }) => boolean) => [...(ix?.bySpcs ?? new Map()).entries()].filter(([, x]) => test(x)).map(([k]) => k);
   const page = Math.max(1, Number(p) || 1);
   const sort = SORTS[sRaw] ? sRaw : "updated";
   const dir: Dir = dRaw === "asc" || dRaw === "desc" ? dRaw : sort === "updated" || sort === "photos" || sort === "specs" || sort === "stock" ? "desc" : "asc";
@@ -107,6 +107,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
       ...(of === "yes" ? [{ offer: ON_OFFER }] : of === "no" ? [{ NOT: { offer: ON_OFFER } }] : []),
       ...(of === "noprice" ? [{ price: null }] : []),
       ...(AVAIL.some(([k]) => k === av) ? [{ availState: av }] : []),
+      // σετ εκτός χρήσης (όχι δηλωμένα στις Ιδιότητες του είδους στο SoftOne) κρύβονται, εκτός από το φίλτρο «Ανενεργά»
+      ...(f === "inactive" ? [] : [{ NOT: { kind: "set", setSpcs: { in: spcsWhere((x) => !x.inUse) } } }]),
       ...(KOT_F[kot] ? [{ competitorPrices: { some: KOT_F[kot].w } }] : kot === "none" ? [{ NOT: { competitorPrices: { some: { competitor: KOT, extId: { not: null }, match: { in: ["auto", "manual", "suggested", "variant"] } } } } }] : []),
     ],
     ...(type === "item" ? { kind: "item" } : type === "set" ? { kind: "set" } : type === "parts" || type === "gift" ? { kind: "set", setSpcs: { in: spcsWhere((x) => x.kind === type) } } : {}),

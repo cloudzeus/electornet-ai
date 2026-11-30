@@ -7,6 +7,8 @@ import { NON_SALEABLE_WAREHOUSES, saleableStock } from "@/lib/softone/offers-cor
 /**
  * «Set ειδών» του SoftOne → καθρέφτης `S1Set` / `S1SetLine`. Μόνο αναγνώσεις (GetTable):
  * - SPCS (SODTYPE=70): κεφαλίδα — κωδικός, όνομα, ενεργό, κύριο είδος (MTRL), ημερομηνίες ισχύος
+ * - MTRL.SPCS του κύριου: το «Set ειδών» που είναι δηλωμένο στις Ιδιότητες του είδους. Μόνο αυτό είναι σε χρήση (`active`):
+ *   έτσι δουλεύει ο πελάτης — όταν λήγει ένα σετ το αφαιρεί από το είδος, το «Set ειδών» μένει ενεργό (30/11/2026)
  * - SPCLINES: μέλη — είδος, ποσότητα
  * - MTRL: κωδικός και όνομα των μελών (τα περισσότερα — π.χ. εξωτερικές μονάδες — δεν είναι στον κατάλογο του site)
  * - MTRBALSHEET: πωλήσιμο υπόλοιπο (όλες οι αποθήκες εκτός των μη πωλήσιμων) κάθε μέλους, για το απόθεμα του set (= το μικρότερο των μελών)
@@ -23,19 +25,19 @@ export function syncSets(trigger: Trigger = "manual") {
     const lines = await getTable("SPCLINES", ["SPCS", "LINENUM", "MTRL", "QTY1"], "");
     const ids = new Set(heads.map((h) => int(h[0])).filter((x): x is number => x != null));
     const mine = lines.filter((l) => ids.has(int(l[0]) ?? -1));
-    const mtrls = [...new Set(mine.map((l) => int(l[2])).filter((x): x is number => x != null))].sort((a, b) => a - b);
+    const mtrls = [...new Set([...mine.map((l) => int(l[2])), ...heads.map((h) => int(h[4]))].filter((x): x is number => x != null))].sort((a, b) => a - b);
 
     // ονόματα και απόθεμα μελών, σε κομμάτια (μικρές αναγνώσεις)
-    const info = new Map<number, { code: string; name: string }>();
+    const info = new Map<number, { code: string; name: string; spcs: number | null }>();
     const byWh = new Map<number, Record<string, number>>();
     const year = new Date().getFullYear();
     for (let i = 0; i < mtrls.length; i += 300) {
       const part = mtrls.slice(i, i + 300), list = part.join(",");
       const [names, bal] = await Promise.all([
-        getTable("MTRL", ["MTRL", "CODE", "NAME"], `MTRL IN (${list})`),
+        getTable("MTRL", ["MTRL", "CODE", "NAME", "SPCS"], `MTRL IN (${list})`),
         getTable("MTRBALSHEET", ["MTRL", "WHOUSE", "IMPQTY1", "EXPQTY1"], `FISCPRD=${year} AND MTRL IN (${list}) AND WHOUSE NOT IN (${NON_SALEABLE_WAREHOUSES.join(",")})`),
       ]);
-      for (const r of names) { const m = int(r[0]); if (m != null) info.set(m, { code: r[1] ?? "", name: r[2] ?? "" }); }
+      for (const r of names) { const m = int(r[0]); if (m != null) info.set(m, { code: r[1] ?? "", name: r[2] ?? "", spcs: int(r[3]) }); }
       for (const r of bal) { const m = int(r[0]); if (m == null) continue; const w = byWh.get(m) ?? {}; w[r[1]] = (w[r[1]] ?? 0) + num(r[2]) - num(r[3]); byWh.set(m, w); }
       await sleep(250);
     }
@@ -43,7 +45,7 @@ export function syncSets(trigger: Trigger = "manual") {
     // μαζικές εγγραφές σε μία συναλλαγή (η βάση είναι απομακρυσμένη: μία-μία θα ήθελαν λεπτά). Οι ετικέτες «Περιλαμβάνει»
     // της διαχείρισης κρατιούνται ανά (set, γραμμή).
     const now = new Date();
-    const setRows = heads.flatMap((h) => { const spcs = int(h[0]), mtrl = int(h[4]); return spcs == null || mtrl == null ? [] : [{ spcs, code: h[1] ?? "", name: h[2] ?? "", active: h[3] === "1", mtrl, fromDate: date(h[5]), finalDate: date(h[6]), syncedAt: now }]; });
+    const setRows = heads.flatMap((h) => { const spcs = int(h[0]), mtrl = int(h[4]); return spcs == null || mtrl == null ? [] : [{ spcs, code: h[1] ?? "", name: h[2] ?? "", active: h[3] === "1" && info.get(mtrl)?.spcs === spcs, mtrl, fromDate: date(h[5]), finalDate: date(h[6]), syncedAt: now }]; });
     const lineRows = mine.flatMap((l) => { const spcs = int(l[0]), lineNum = int(l[1]), m = int(l[2]); return spcs == null || lineNum == null || m == null ? [] : [{ spcs, lineNum, mtrl: m, qty: num(l[3]) || 1, code: info.get(m)?.code ?? null, name: info.get(m)?.name ?? String(m), stockCentral: Math.round(saleableStock(byWh.get(m) ?? {}) * 100) / 100 }]; });
     const before = new Set((await db.s1Set.findMany({ select: { spcs: true } })).map((x) => x.spcs));
     const labels = new Map((await db.s1SetLine.findMany({ where: { label: { not: null } }, select: { spcs: true, lineNum: true, label: true } })).map((x) => [`${x.spcs}:${x.lineNum}`, x.label]));
@@ -65,12 +67,11 @@ export function syncSets(trigger: Trigger = "manual") {
  * - ένα προϊόν ανά σετ (erpCode SET-<spcs>, πηγή softone-set) με τιμή = Σ τιμών web των μελών, απόθεμα = πλήρη σετ,
  *   μάρκα / κατηγορία / ΦΠΑ από το κύριο είδος, εικόνες του κύριου την πρώτη φορά· ο τίτλος γράφεται μόνο στη δημιουργία
  *   (αλλάζει από τη διαχείριση)
- * - ανά κύριο είδος ενεργό μόνο το νεότερο σετ (currentSets): τα παλιά μένουν ενεργά στο SoftOne αλλά έχουν αντικατασταθεί
  * - «Πωλείται και μόνο του» των κύριων: auto → όχι όταν είναι κύριο σε ενεργό σετ εξαρτημάτων
  * Γράφει μόνο ό,τι άλλαξε. Ασφαλές για επανάληψη.
  */
 export async function projectSetProducts(): Promise<{ sets: number; created: number; updated: number; deactivated: number; mainsHidden: number }> {
-  const { setErp, setPrice, setStock, setTitle, validSet, setKind, currentSets, mainBlocksSet, isGiftName } = await import("@/lib/catalog/set-core");
+  const { setErp, setPrice, setStock, setTitle, validSet, setKind, setLive, mainBlocksSet, isGiftName } = await import("@/lib/catalog/set-core");
   const { slugify } = await import("@/lib/slug");
   const now = new Date();
   const sets = await db.s1Set.findMany({ include: { lines: { orderBy: { lineNum: "asc" } } } });
@@ -87,15 +88,13 @@ export async function projectSetProducts(): Promise<{ sets: number; created: num
   const taken = { slug: new Set((await db.product.findMany({ select: { slug: true } })).map((x) => x.slug)), sku: new Set((await db.product.findMany({ select: { sku: true } })).map((x) => x.sku)) };
   let created = 0, updated = 0;
   const mainOfParts = new Set<number>();
-  const current = currentSets(sets, now);
   const newMedia: { setId: string; mainId: string }[] = [];
 
   for (const set of sets) {
     const main = prodOf.get(set.mtrl);
     const kind = setKind(set.name, set.lines, set.mtrl, (m) => !!prodOf.get(m)?.active);
-    // Το σετ ζει όσο είναι το τρέχον του κύριου (όχι παλιό που αντικαταστάθηκε, βλ. currentSets) και το κύριο είδος είναι
-    // ενεργό στο ERP ΧΩΡΙΣ «Εξαίρεση Web» (όπως το παλιό site, βλ. mainBlocksSet).
-    const live = current.has(set.spcs) && !mainBlocksSet(itemOf.get(set.mtrl));
+    // Το σετ ζει όσο το κύριο είδος είναι ενεργό στο ERP και ΧΩΡΙΣ «Εξαίρεση Web» (όπως το παλιό site, βλ. mainBlocksSet).
+    const live = setLive(set, now) && !mainBlocksSet(itemOf.get(set.mtrl));
     if (live && kind === "parts" && validSet(set.lines, set.mtrl)) mainOfParts.add(set.mtrl);
     const price = setPrice(set.lines.map((l) => ({ price: priceOf.get(l.mtrl) ?? null, qty: l.qty, isMain: l.mtrl === set.mtrl })), kind);
     const stock = setStock(set.lines.map((l) => ({ stock: l.stockCentral, qty: l.qty, isMain: l.mtrl === set.mtrl })), kind);
