@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "timestamp": "2026-11-29T10:17:01.016Z",
+  "timestamp": "2026-11-30T10:18:00.430Z",
   "source": "auto-postool",
   "partial": false,
   "phase": null,
@@ -22,31 +22,43 @@
     },
     {
       "status": "M",
-      "path": "app/admin/(shell)/catalog/[id]/page.tsx"
+      "path": "app/admin/(shell)/cms/home/actions.ts"
     },
     {
       "status": "M",
-      "path": "app/admin/(shell)/prosfores/kampanies/[id]/page.tsx"
+      "path": "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
     },
     {
       "status": "M",
-      "path": "app/admin/(shell)/prosfores/kampanies/page.tsx"
+      "path": "app/admin/(shell)/cms/slides/actions.ts"
     },
     {
       "status": "M",
-      "path": "components/admin/catalog/EnergyLabelPanel.tsx"
+      "path": "app/globals.css"
     },
     {
       "status": "M",
-      "path": "components/admin/promos/BannerEditor.tsx"
+      "path": "app/layout.tsx"
     },
     {
       "status": "M",
-      "path": "components/checkout/Checkout.tsx"
+      "path": "components/admin/cms/ProductCutout.tsx"
     },
     {
       "status": "M",
-      "path": "lib/checkout/place.ts"
+      "path": "components/widgets/CinematicHero.tsx"
+    },
+    {
+      "status": "M",
+      "path": "lib/cms/hero-slides-model.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/cms/hero-slides.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/data/types.ts"
     },
     {
       "status": "M",
@@ -58,23 +70,11 @@
     },
     {
       "status": "M",
-      "path": "lib/promo/campaign-core.test.ts"
+      "path": "lib/promo/banner-cutouts.ts"
     },
     {
       "status": "M",
-      "path": "lib/promo/campaign-core.ts"
-    },
-    {
-      "status": "M",
-      "path": "lib/promo/campaigns.ts"
-    },
-    {
-      "status": "M",
-      "path": "prisma/schema.prisma"
-    },
-    {
-      "status": "??",
-      "path": "app/admin/(shell)/prosfores/kampanies/wizard-actions.ts"
+      "path": "lib/promo/banner-design.ts"
     },
     {
       "status": "??",
@@ -82,11 +82,7 @@
     },
     {
       "status": "??",
-      "path": "app/api/admin/catalog/products/[id]/energy-label/"
-    },
-    {
-      "status": "??",
-      "path": "components/admin/promos/BannerWizard.tsx"
+      "path": "components/admin/cms/HeroCanvasEditor.tsx"
     },
     {
       "status": "??",
@@ -146,27 +142,15 @@
     },
     {
       "status": "??",
-      "path": "lib/catalog/energy-manual.ts"
+      "path": "lib/cms/hero-slides-model.test.ts"
     },
     {
       "status": "??",
-      "path": "lib/checkout/customer-core.test.ts"
+      "path": "lib/promo/cutout-fill.test.ts"
     },
     {
       "status": "??",
-      "path": "lib/checkout/customer-core.ts"
-    },
-    {
-      "status": "??",
-      "path": "lib/promo/banner-wizard-core.test.ts"
-    },
-    {
-      "status": "??",
-      "path": "lib/promo/banner-wizard-core.ts"
-    },
-    {
-      "status": "??",
-      "path": "lib/promo/banner-wizard.ts"
+      "path": "lib/promo/cutout-fill.ts"
     },
     {
       "status": "??",
@@ -238,5 +222,5 @@
     }
   ],
   "next_action": null,
-  "context_notes": "Recent commits:\n215b796 Παραγγελίες: αλλαγή διεύθυνσης courier με επανυπολογισμό και Modal επιβεβαίωσης\naab31e7 Checkout: επιβεβαίωση τοποθεσίας όταν ο Τ.Κ. δεν ταιριάζει με την πόλη\n2159126 Μεταφορικά: ΕΛΤΑ μόνο εκτός Αττικής, ASAP μόνο στην Αττική\n40e6f7f SoftOne: πιο κατανοητή κάρτα παραγγελίας, σήμα σταδίου στη λίστα\nc22cf6e Courier: επίσημη λίστα κατηγοριών Euronics αντί ορίου βάρους/μεγέθους"
+  "context_notes": "Recent commits:\n8907042 Αφαίρεση φόντου: λίστα με όλα τα προϊόντα που συμμετέχουν· hero χωρίς εσωτερική κύλιση\nac9c10d Banners: μεγέθυνση εικόνας φόντου, επαναφορά φωτογραφίας προϊόντος, βοήθεια\n96e2bff Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων\na4d548c Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα\n215b796 Παραγγελίες: αλλαγή διεύθυνσης courier με επανυπολογισμό και Modal επιβεβαίωσης"
 }

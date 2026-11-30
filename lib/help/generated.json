@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-30T06:01:29.415Z",
+ "generatedAt": "2026-11-30T10:18:05.227Z",
  "routes": [
   {
    "route": "/admin",
@@ -2198,6 +2198,11 @@
    ],
    "changes": [
     {
+     "hash": "8907042",
+     "date": "2026-11-30T08:02:45+02:00",
+     "text": "Αφαίρεση φόντου: λίστα με όλα τα προϊόντα που συμμετέχουν"
+    },
+    {
      "hash": "d5e6465",
      "date": "2026-11-26T10:54:25+02:00",
      "text": "Banners: «Αφαίρεση φόντου» ανά προϊόν με προεπισκόπηση πριν/μετά και επιβεβαίωση"
@@ -2241,14 +2246,9 @@
      "hash": "25ee372",
      "date": "2026-11-21T14:47:05+02:00",
      "text": "Σελίδες μαρκών: 404 στα ελληνικά slug και τρεμόπαιγμα της διάταξης"
-    },
-    {
-     "hash": "70b17aa",
-     "date": "2026-11-21T11:17:50+02:00",
-     "text": "Μεταφορικά 3.0: δωρεάν όπου υπάρχει κατάστημα, χωρίς ελάχιστο ποσό"
     }
    ],
-   "updatedAt": "2026-11-26T10:54:25+02:00",
+   "updatedAt": "2026-11-30T08:02:45+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.home-d.jpg",
     "mobile": "/api/help-shot/cms.home-m.jpg"
@@ -2373,8 +2373,10 @@
    },
    "dynamic": false,
    "helpKeys": [
+    "slides.cutout",
     "deals.list",
     "services.list",
+    "slides.canvas",
     "slides.header",
     "slides.check",
     "slides.publish",
@@ -2384,6 +2386,11 @@
     "slides.form"
    ],
    "changes": [
+    {
+     "hash": "8907042",
+     "date": "2026-11-30T08:02:45+02:00",
+     "text": "Αφαίρεση φόντου: λίστα με όλα τα προϊόντα που συμμετέχουν"
+    },
     {
      "hash": "96e2bff",
      "date": "2026-11-30T07:29:50+02:00",
@@ -2428,14 +2435,9 @@
      "hash": "7031a04",
      "date": "2026-11-13T12:52:35+02:00",
      "text": "Αρχική: τα χρώματα καμπάνιας ρυθμίζονται από τη διαχείριση"
-    },
-    {
-     "hash": "6489cdb",
-     "date": "2026-11-13T12:41:51+02:00",
-     "text": "Black Friday, διορθώσεις εμφάνισης: hero σε σκούρο θέμα καμπάνιας (χρώματα και προβολέας των banners) με κίτρινο πλακίδιο κουπονιού στη θέση των «Υπηρεσιών»"
     }
    ],
-   "updatedAt": "2026-11-30T07:29:50+02:00",
+   "updatedAt": "2026-11-30T08:02:45+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.slides-d.jpg",
     "mobile": "/api/help-shot/cms.slides-m.jpg"
@@ -2627,14 +2629,8 @@
    "nav": null,
    "dynamic": false,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "f05f643",
-     "date": "2026-10-04T12:02:48+03:00",
-     "text": "Πελάτες: εισαγωγή από το nopCommerce (Excel / XML / newsletter CSV) με διασταύρωση"
-    }
-   ],
-   "updatedAt": "2026-10-04T12:02:48+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {}
   },
   {
@@ -4087,6 +4083,11 @@
    ],
    "changes": [
     {
+     "hash": "8907042",
+     "date": "2026-11-30T08:02:45+02:00",
+     "text": "Αφαίρεση φόντου: λίστα με όλα τα προϊόντα που συμμετέχουν"
+    },
+    {
      "hash": "ac9c10d",
      "date": "2026-11-30T07:47:57+02:00",
      "text": "Banners: μεγέθυνση εικόνας φόντου, επαναφορά φωτογραφίας προϊόντος, βοήθεια"
@@ -4130,14 +4131,9 @@
      "hash": "4060650",
      "date": "2026-10-16T17:08:16+03:00",
      "text": "Καμπάνιες (Φ1): προσφορές ↔ καμπάνια"
-    },
-    {
-     "hash": "d9a30a4",
-     "date": "2026-10-11T03:31:01+03:00",
-     "text": "Προσφορές πιο καθαρές: 6 περιοχές αντί για 12 καρτέλες (Προσφορές, Κουπόνια, Στόχευση, Στο site, Αναφορές, Εργαλεία) με συμπαγή κεφαλίδα"
     }
    ],
-   "updatedAt": "2026-11-30T07:47:57+02:00",
+   "updatedAt": "2026-11-30T08:02:45+02:00",
    "shots": {
     "desktop": "/api/help-shot/prosfores.theseis-d.jpg",
     "mobile": "/api/help-shot/prosfores.theseis-m.jpg"
@@ -4168,6 +4164,11 @@
     "banner.holder"
    ],
    "changes": [
+    {
+     "hash": "8907042",
+     "date": "2026-11-30T08:02:45+02:00",
+     "text": "Αφαίρεση φόντου: λίστα με όλα τα προϊόντα που συμμετέχουν"
+    },
     {
      "hash": "ac9c10d",
      "date": "2026-11-30T07:47:57+02:00",
@@ -4212,14 +4213,9 @@
      "hash": "13635f7",
      "date": "2026-11-18T13:00:51+02:00",
      "text": "Προσφορές & banners: προεπισκόπηση «όπως το βλέπει ο πελάτης», χάρτης αρχικής, επιλογή σχεδιασμού και ελεύθερος σχεδιασμός banner"
-    },
-    {
-     "hash": "1bd6f64",
-     "date": "2026-11-13T19:56:29+02:00",
-     "text": "Καμπάνιες: «έναρξη αγορών»"
     }
    ],
-   "updatedAt": "2026-11-30T07:47:57+02:00",
+   "updatedAt": "2026-11-30T08:02:45+02:00",
    "shots": {}
   },
   {
@@ -4835,14 +4831,8 @@
    },
    "dynamic": false,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "f05f643",
-     "date": "2026-10-04T12:02:48+03:00",
-     "text": "Πελάτες: εισαγωγή από το nopCommerce (Excel / XML / newsletter CSV) με διασταύρωση"
-    }
-   ],
-   "updatedAt": "2026-10-04T12:02:48+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {}
   },
   {
@@ -5413,6 +5403,17 @@
  ],
  "recent": [
   {
+   "hash": "8907042",
+   "date": "2026-11-30T08:02:45+02:00",
+   "text": "Αφαίρεση φόντου: λίστα με όλα τα προϊόντα που συμμετέχουν",
+   "routes": [
+    "/admin",
+    "/admin/cms/home",
+    "/admin/prosfores",
+    "/admin/prosfores/theseis"
+   ]
+  },
+  {
    "hash": "ac9c10d",
    "date": "2026-11-30T07:47:57+02:00",
    "text": "Banners: μεγέθυνση εικόνας φόντου, επαναφορά φωτογραφίας προϊόντος, βοήθεια",
@@ -5702,12 +5703,6 @@
     "/admin/orders/[number]",
     "/admin/orders/pliromes"
    ]
-  },
-  {
-   "hash": "d8c40a3",
-   "date": "2026-11-24T15:27:33+02:00",
-   "text": "Email παραγγελίας προς το προσωπικό: αντίγραφο και στο gkozyris@i4ria.com",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -5985,10 +5980,16 @@
   "zones.list": [
    "app/admin/(shell)/cms/pages/page.tsx"
   ],
+  "slides.cutout": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
   "deals.list": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "services.list": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "slides.canvas": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.header": [

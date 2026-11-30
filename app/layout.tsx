@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
+import { Manrope, GFS_Didot, Roboto_Slab, Fira_Sans_Condensed, Syne, Ubuntu, Comfortaa, JetBrains_Mono } from "next/font/google";
 import { DeviceProvider } from "@/components/fluid/DeviceProvider";
 import { getDevice } from "@/lib/device";
 import { getPublicSettings } from "@/lib/settings/store";
@@ -18,6 +18,15 @@ const manrope = Manrope({
   subsets: ["greek", "latin"],
   display: "swap",
 });
+// Πρόσθετες γραμματοσειρές ΜΟΝΟ για τον ελεύθερο καμβά του hero (κείμενα πάνω σε slides) — όχι για το υπόλοιπο site.
+// Επιλεγμένες από τη λίστα του next/font που όντως υποστηρίζει ελληνικά (greek subset) — ελέγχθηκε στο font-data.json.
+const gfsDidot = GFS_Didot({ variable: "--font-gfs-didot", subsets: ["greek", "latin"], weight: "400", display: "swap" });
+const robotoSlab = Roboto_Slab({ variable: "--font-roboto-slab", subsets: ["greek", "latin"], display: "swap" });
+const firaCondensed = Fira_Sans_Condensed({ variable: "--font-fira-condensed", subsets: ["greek", "latin"], weight: ["600", "800"], display: "swap" });
+const syne = Syne({ variable: "--font-syne", subsets: ["greek", "latin"], display: "swap" });
+const ubuntu = Ubuntu({ variable: "--font-ubuntu", subsets: ["greek", "latin"], weight: ["400", "700"], display: "swap" });
+const comfortaa = Comfortaa({ variable: "--font-comfortaa", subsets: ["greek", "latin"], display: "swap" });
+const jetbrainsMono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["greek", "latin"], display: "swap" });
 
 export async function generateMetadata(): Promise<Metadata> {
   const pub = await getPublicSettings();
@@ -51,7 +60,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="el"
       data-device={device}
-      className={`${manrope.variable} h-full antialiased`}
+      className={`${manrope.variable} ${gfsDidot.variable} ${robotoSlab.variable} ${firaCondensed.variable} ${syne.variable} ${ubuntu.variable} ${comfortaa.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white text-eu-ink">
         <NonceProvider nonce={h.get("x-nonce") ?? undefined}><DeviceProvider initial={{ device, touch, saveData }}>{children}</DeviceProvider></NonceProvider>

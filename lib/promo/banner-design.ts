@@ -63,6 +63,7 @@ export const ELEMENT_ANIMS: Record<string, { label: string; css: string }> = {
   pulse: { label: "Παλμός", css: "eu-sticker-breathe 2.6s ease-in-out infinite" },
   wiggle: { label: "Κούνημα", css: "eu-sticker-wiggle 1.8s ease-in-out infinite" },
   bump: { label: "Αναπήδηση", css: "eu-sticker-bump 3s ease-in-out infinite" },
+  heartbeat: { label: "Χτύπος καρδιάς", css: "eu-sticker-heartbeat 1.4s ease-in-out infinite" },
 };
 /** Ρυθμίσεις του πλαισίου της φωτογραφίας προϊόντος (ό,τι λείπει μένει όπως το ορίζει το στυλ). */
 export interface BannerHolder { w?: number; h?: number; /** λευκό πλαίσιο πίσω από φωτογραφία που έχει ακόμη φόντο */ frame?: boolean; /** περιθώριο μέσα στο πλαίσιο, % */ pad?: number; /** η φωτογραφία γεμίζει το πλαίσιο (κόβονται οι άκρες) */ cover?: boolean }

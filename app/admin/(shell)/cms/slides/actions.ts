@@ -51,5 +51,6 @@ export async function searchHeroProductsAction(q: string): Promise<(ProductInfo 
     take: 12, orderBy: { title: "asc" },
     select: { id: true, title: true, sku: true, slug: true, price: true, media: { where: { hidden: false, kind: "image" }, orderBy: { sortNo: "asc" }, take: 1, select: { url: true } } },
   });
-  return rows.map((r) => ({ id: r.id, sku: r.sku, title: r.title, slug: r.slug, price: r.price ?? null, cutout: cutoutFor(r.media[0]?.url) ?? r.media[0]?.url ?? null }));
+  const cuts = await (await import("@/lib/promo/banner-cutouts")).bannerCutouts(rows.map((r) => r.id)).catch(() => new Map<string, string>());
+  return rows.map((r) => ({ id: r.id, sku: r.sku, title: r.title, slug: r.slug, price: r.price ?? null, photo: r.media[0]?.url ?? null, cutout: cuts.get(r.id) ?? cutoutFor(r.media[0]?.url) ?? r.media[0]?.url ?? null }));
 }

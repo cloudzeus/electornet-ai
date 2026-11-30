@@ -9,6 +9,8 @@ import { getProductsByIds } from "@/lib/data/repo";
 import { cutoutFor } from "@/lib/data/cutouts";
 import type { HeroSlide, Product } from "@/lib/data/types";
 import { getServiceList } from "@/lib/services/catalog";
+import { bannerSticker } from "@/lib/promo/banner-products";
+import type { StickerParams } from "@/lib/stickers/model";
 import { DEFAULT_HERO_DOC, athensDay, dealFor, endOfAthensDay, pickSlides, toHeroSlide, type HeroDoc, type HeroSlideDoc, type ProductInfo } from "./hero-slides-model";
 
 /**
@@ -48,18 +50,23 @@ export async function revertHero(by: string): Promise<HeroDoc> {
 /** Τίτλος, τιμή και φωτογραφία των προϊόντων του hero — κοινή μνήμη 1′ (ήταν 3 ερωτήματα σε κάθε προβολή της αρχικής)· σβήνει με αλλαγή καταλόγου και δημοσίευση. */
 const infoCache = swrMap<Record<string, ProductInfo>>(60_000, { maxStaleMs: 5 * 60_000, max: 50 });
 onCatalogReset(infoCache.resetAll);
+/** Νέα φωτογραφία χωρίς φόντο με το χέρι: να φανεί αμέσως στο hero, όχι σε 1′. */
+export const resetHeroProducts = () => infoCache.resetAll();
 export const productInfos = (ids: string[]): Promise<Record<string, ProductInfo>> => infoCache(ids.join(","), () => productInfosFresh(ids));
 async function productInfosFresh(ids: string[]): Promise<Record<string, ProductInfo>> {
   if (!ids.length) return {};
   const ps = await getProductsByIds(ids).catch(() => []);
   // φωτογραφία χωρίς φόντο: όσες έφτιαξε η εφαρμογή (με τη δημοσίευση του hero ή για banners), αλλιώς οι έτοιμες του demo
   const cuts = await (await import("@/lib/promo/banner-cutouts")).bannerCutouts(ps.map((p) => p.id)).catch(() => new Map<string, string>());
-  return Object.fromEntries(ps.map((p) => [p.id, { title: `${p.brand} ${p.title}`, slug: p.slug, cutout: cuts.get(p.id) ?? cutoutFor(p.image) ?? p.image ?? null, price: p.noPrice || !p.price ? null : p.price, wasPrice: !p.noPrice && p.price && p.wasPrice && p.wasPrice > p.price ? p.wasPrice : null }]));
+  return Object.fromEntries(ps.map((p) => [p.id, { title: `${p.brand} ${p.title}`, slug: p.slug, cutout: cuts.get(p.id) ?? cutoutFor(p.image) ?? p.image ?? null, photo: p.image ?? null, price: p.noPrice || !p.price ? null : p.price, wasPrice: !p.noPrice && p.price && p.wasPrice && p.wasPrice > p.price ? p.wasPrice : null }]));
 }
 
 async function resolve(slides: HeroSlideDoc[]): Promise<HeroSlide[]> {
   const info = await productInfos([...new Set(slides.map((s) => s.productId).filter((x): x is string => !!x))]);
-  return slides.map((s) => toHeroSlide(s, s.productId ? info[s.productId] ?? null : null));
+  const keys = [...new Set(slides.flatMap((s) => (s.canvas ?? []).map((el) => el.stickerKey).filter((k): k is string => !!k)))];
+  const stickerList = await Promise.all(keys.map(async (k) => [k, await bannerSticker(k)] as const));
+  const stickers = Object.fromEntries(stickerList.filter(([, v]) => v !== null)) as Record<string, StickerParams>;
+  return slides.map((s) => toHeroSlide(s, s.productId ? info[s.productId] ?? null : null, stickers));
 }
 
 /** Το δημοσιευμένο έγγραφο (μία ανάγνωση ανά αίτημα). */

@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { db } from "@/lib/db";
 import { destroy, ingest } from "@/lib/media/repo";
 import { removeBackground } from "@/lib/media/process";
+import { fillBody } from "./cutout-fill";
 
 /**
  * Φωτογραφίες προϊόντων ΧΩΡΙΣ φόντο για τα σχεδιασμένα banners: μία ανά προϊόν, στη βιβλιοθήκη media (φάκελος
@@ -49,7 +50,9 @@ async function cutOne(src: string | undefined): Promise<{ png: Buffer; clean: bo
   const orig = Buffer.from(await res.arrayBuffer());
   const cut = await removeBackground(orig);
   const clean = await keptEnough(orig, cut);
-  return { png: await sharp(cut).trim().resize({ width: 900, height: 900, fit: "inside", withoutEnlargement: true }).png().toBuffer(), clean };
+  // λευκό σε λευκό: ξαναγεμίζουμε το σώμα. Μένει «όχι καθαρό»: το κρατά μόνο ο διαχειριστής αφού το δει, ποτέ η αυτόματη δημιουργία
+  const best = clean ? cut : await fillBody(orig, cut).catch(() => cut);
+  return { png: await sharp(best).trim().resize({ width: 900, height: 900, fit: "inside", withoutEnlargement: true }).png().toBuffer(), clean };
 }
 
 /** Φτιάχνει όσες λείπουν. Επιστρέφει πόσες έγιναν και όσες απέτυχαν (το banner δουλεύει και χωρίς αυτές). */

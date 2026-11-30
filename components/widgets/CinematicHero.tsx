@@ -8,6 +8,10 @@ import Link from "next/link";
 import { Pause, Play, ArrowRight } from "lucide-react";
 import gsap from "gsap";
 import type { HeroSlide } from "@/lib/data/types";
+import type { HeroCanvasElement } from "@/lib/cms/hero-slides-model";
+import { CANVAS_FONTS, canvasElFor, patchCanvasEl } from "@/lib/cms/hero-slides-model";
+import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
+import { StickerSvg } from "@/components/stickers/StickerSvg";
 import { useDevice } from "@/components/fluid/DeviceProvider";
 import { StarLight } from "@/components/motion/StarLight";
 import { Spotlight } from "@/components/motion/Spotlight";
@@ -51,7 +55,180 @@ function HeroBackdrop({ s, first }: { s: HeroSlide; first: boolean }) {
   );
 }
 
-export function CinematicHero({ slides, intervalMs: intervalProp, emblem }: { slides: HeroSlide[]; intervalMs?: number; /** σήμα καμπάνιας: στη θέση του αστεριού, στα slides χωρίς προϊόν */ emblem?: string }) {
+/** Σύνδεση με τον editor (καρτέλα «Σχεδίαση»): ίδιο CinematicHero γίνεται ο ίδιος ο καμβάς — καμία ξεχωριστή
+ * προσομοίωση, ώστε η προεπισκόπηση να ταιριάζει πάντα 1-προς-1 με ό,τι θα δει ο πελάτης. */
+export interface HeroEditCanvas { selectedId: string | null; onSelect: (id: string | null) => void; onCommit: (next: HeroCanvasElement) => void; /** ποια συσκευή επεξεργάζεται τώρα ο διαχειριστής — αλλάζει x/y/s/rot/w ή το αντίστοιχο el.mobile.* */ device: "desktop" | "mobile" }
+
+/** Λαβές σύρσιμου/αλλαγής μεγέθους/περιστροφής πάνω σε ένα στοιχείο — ίδια μαθηματικά ανεξάρτητα από την κλίμακα του
+ * γονέα (ScaledPreview): οι υπολογισμοί % διαβάζουν ζωντανά bounding rects, όχι σταθερές τιμές. `base` είναι το
+ * αρχικό στοιχείο (με το δικό του el.mobile, πριν τη συγχώνευση) — ώστε η αποθήκευση να ξέρει πού να γράψει. */
+function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCanvasElement, device: "desktop" | "mobile", edit: HeroEditCanvas | undefined) {
+  const el = canvasElFor(base, device);
+  const dragFrom = (e: React.PointerEvent) => {
+    if (!edit) return;
+    e.stopPropagation();
+    edit.onSelect(base.id);
+    const n = ref.current, parent = n?.parentElement;
+    if (!n || !parent) return;
+    const rect = parent.getBoundingClientRect();
+    const startX = e.clientX, startY = e.clientY, baseX = el.x, baseY = el.y;
+    let nx = baseX, ny = baseY;
+    const move = (ev: PointerEvent) => {
+      nx = Math.round(Math.min(250, Math.max(-150, baseX + ((ev.clientX - startX) / rect.width) * 100)) * 10) / 10;
+      ny = Math.round(Math.min(250, Math.max(-150, baseY + ((ev.clientY - startY) / rect.height) * 100)) * 10) / 10;
+      n.style.left = `${nx}%`;
+      n.style.top = `${ny}%`;
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); edit.onCommit(patchCanvasEl(base, device, { x: nx, y: ny })); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const resizeFrom = (e: React.PointerEvent) => {
+    if (!edit) return;
+    e.stopPropagation();
+    const n = ref.current, parent = n?.parentElement;
+    if (!n || !parent) return;
+    if (el.kind === "text") {
+      const rect = parent.getBoundingClientRect(), r = n.getBoundingClientRect(), cx = r.left + r.width / 2;
+      let nw = el.w ?? Math.round((r.width / rect.width) * 100);
+      const move = (ev: PointerEvent) => {
+        const half = Math.max(10, Math.abs(ev.clientX - cx));
+        nw = Math.round(Math.min(100, Math.max(10, (half * 2 / rect.width) * 100)));
+        n.style.width = `${nw}%`;
+      };
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); edit.onCommit(patchCanvasEl(base, device, { w: nw })); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      return;
+    }
+    const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const startDist = Math.max(1, Math.hypot(e.clientX - cx, e.clientY - cy));
+    const baseS = el.s;
+    let ns = baseS;
+    const move = (ev: PointerEvent) => {
+      ns = Math.round(Math.min(3, Math.max(0.3, baseS * (Math.hypot(ev.clientX - cx, ev.clientY - cy) / startDist))) * 100) / 100;
+      n.style.transform = `translate(-50%,-50%) rotate(${el.rot}deg) scale(${ns})`;
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); edit.onCommit(patchCanvasEl(base, device, { s: ns })); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const rotateFrom = (e: React.PointerEvent) => {
+    if (!edit) return;
+    e.stopPropagation();
+    const n = ref.current;
+    if (!n) return;
+    let nr = el.rot;
+    const move = (ev: PointerEvent) => {
+      const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      let deg = Math.round((Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90);
+      if (deg > 180) deg -= 360;
+      if (deg < -180) deg += 360;
+      nr = deg;
+      n.style.transform = `translate(-50%,-50%) rotate(${deg}deg) scale(${el.s})`;
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); edit.onCommit(patchCanvasEl(base, device, { rot: nr })); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return { dragFrom, resizeFrom, rotateFrom };
+}
+
+/** Λαβές επιλεγμένου στοιχείου (αλλαγή μεγέθους/πλαισίου + περιστροφή), μόνο σε edit mode. */
+function EditHandles({ selected, onResize, onRotate }: { selected: boolean; onResize: (e: React.PointerEvent) => void; onRotate: (e: React.PointerEvent) => void }) {
+  if (!selected) return null;
+  return (
+    <>
+      <span onPointerDown={onResize} className="absolute -right-2 -bottom-2 size-5 rounded-[5px] bg-white border-2 border-eu-blue cursor-nwse-resize" />
+      <span onPointerDown={onRotate} className="absolute left-1/2 -top-7 -translate-x-1/2 size-4 rounded-full bg-eu-blue cursor-grab before:absolute before:left-1/2 before:top-full before:w-px before:h-3 before:bg-eu-blue before:-translate-x-1/2" />
+    </>
+  );
+}
+
+/** Ένα ελεύθερο στοιχείο (κείμενο/εικόνα/βίντεο/sticker) πάνω στο slide — θέση/κλίμακα/περιστροφή/κίνηση από τον διαχειριστή.
+ * `x`/`y` είναι left/top % του σταδίου (όχι offset από το κέντρο) — το `translate(-50%,-50%)` μόνο κεντράρει το ίδιο το
+ * στοιχείο πάνω στο σημείο του, η περιστροφή/κλίμακα μπαίνουν μετά ώστε να γίνονται γύρω από αυτό το κέντρο.
+ * `edit`: όταν δοθεί, το ίδιο στοιχείο γίνεται σύρσιμο/επιλέξιμο — η καρτέλα «Σχεδίαση» δεν ζωγραφίζει δικό της
+ * καμβά, χρησιμοποιεί ακριβώς αυτό το rendering ώστε η προεπισκόπηση να ταιριάζει πάντα με το site. */
+function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: { base: HeroCanvasElement; device: "desktop" | "mobile"; reducedMotion: boolean; saveData: boolean; edit?: HeroEditCanvas }) {
+  const el = canvasElFor(base, device);
+  const ref = useRef<HTMLDivElement>(null);
+  const selected = edit?.selectedId === base.id;
+  const { dragFrom, resizeFrom, rotateFrom } = useCanvasDrag(ref, base, device, edit);
+  // Η θέση/περιστροφή/κλίμακα ΔΕΝ μπορούν να μοιράζονται το ίδιο `transform` με την κίνηση σε βρόχο (eu-sticker-*):
+  // τα keyframes του ELEMENT_ANIMS γράφουν δικό τους `transform` και θα έσβηναν το translate/rotate/scale του
+  // στοιχείου. Γι' αυτό η κίνηση μπαίνει σε ξεχωριστό εσωτερικό wrapper, όχι στο ίδιο στοιχείο με τη θέση.
+  const anim = !!el.anim && !reducedMotion && el.anim in ELEMENT_ANIMS;
+  const animSx = anim ? sx({ animation: ELEMENT_ANIMS[el.anim!].css }) : null;
+  const pos = sx({ left: `${el.x}%`, top: `${el.y}%`, zIndex: 15 + el.z, transform: `translate(-50%,-50%) rotate(${el.rot}deg) scale(${el.s})` });
+  const unopt = el.content.startsWith("http");
+  const editCls = edit ? `cursor-grab active:cursor-grabbing select-none ${selected ? "outline outline-2 outline-eu-blue outline-offset-4" : "outline outline-1 outline-transparent hover:outline-white/60"}` : "";
+  const onDown = edit ? dragFrom : undefined;
+  // σε πραγματικό ποντίκι/trackpad (όχι στον αυτοματισμό δοκιμών) το native «σύρε το επιλεγμένο κείμενο» του browser
+  // (dragstart) μπορεί να «κλέψει» το gesture πριν προλάβει το δικό μας pointer-drag· το μπλοκάρουμε ρητά.
+  const noNativeDrag = edit ? { draggable: false as const, onDragStart: (e: React.DragEvent) => e.preventDefault() } : {};
+  const handles = <EditHandles selected={selected} onResize={resizeFrom} onRotate={rotateFrom} />;
+  if (el.kind === "text") {
+    const font = CANVAS_FONTS.find((f) => f.key === el.font)?.css ?? CANVAS_FONTS[0].css;
+    // edit mode: αόρατο «περιθώριο» γύρω από το κείμενο μεγαλώνει την περιοχή σύρσιμου (δύσκολο να «πιάσεις» λεπτό
+    // κείμενο ακριβώς πάνω στα γράμματα) — content-box ώστε να ΜΗΝ τρώει το πλάτος που όρισε ο διαχειριστής (el.w)
+    const txt = sx({ fontFamily: font, fontSize: el.size ?? 16, fontWeight: el.weight ?? 800, fontStyle: el.italic ? "italic" : undefined, textAlign: el.align ?? "left", color: el.color ?? "#ffffff", width: el.w ? `${el.w}%` : undefined, maxWidth: el.w ? undefined : "80cqi", whiteSpace: el.reveal === "typewriter" ? undefined : "pre-wrap", lineHeight: 1.15, ...(el.bg ? { background: el.bg, borderRadius: "0.25em" } : {}), ...(edit ? { padding: "0.5em 0.6em", boxSizing: "content-box" } : el.bg ? { padding: "0.3em 0.5em", boxSizing: "content-box" } : {}) });
+    const inner = el.reveal === "typewriter" ? (() => {
+      const chars = Math.max(1, el.content.length);
+      const tw = sx({ "--eu-tw-chars": `${chars}ch`, "--eu-tw-steps": chars });
+      return <span className={`eu-typewriter ${tw.className}`}>{tw.node}{el.content}</span>;
+    })() : el.content;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${txt.className} ${editCls}`}>{pos.node}{txt.node}{animSx ? <span className={animSx.className}>{animSx.node}{inner}</span> : inner}{handles}</div>;
+  }
+  if (el.kind === "button") {
+    const font = CANVAS_FONTS.find((f) => f.key === el.font)?.css ?? CANVAS_FONTS[0].css;
+    const btn = sx({ fontFamily: font, fontSize: el.size ?? 15, fontWeight: el.weight ?? 800, color: el.color || undefined });
+    const link = <Link href={el.href || "#"} className={`inline-flex items-center gap-2 rounded-full bg-eu-yellow text-eu-navy px-5 py-2.5 min-h-11 whitespace-nowrap ${btn.className}`}>{btn.node}{el.content}<ArrowRight className="size-4" aria-hidden /></Link>;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${editCls}`}>{pos.node}{animSx ? <span className={animSx.className}>{animSx.node}{link}</span> : link}{handles}</div>;
+  }
+  if (el.kind === "sticker") {
+    if (!el.stickerParams) return null;
+    const sticker = <StickerSvg p={{ ...el.stickerParams, rotate: 0, animation: "none" }} id={`hc-${el.id}`} />;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${editCls}`}>{pos.node}{animSx ? <span className={animSx.className}>{animSx.node}{sticker}</span> : sticker}{handles}</div>;
+  }
+  if (el.kind === "video") {
+    const box = sx({ width: "32cqi", aspectRatio: "16/9", borderRadius: "0.75rem" });
+    const video = !reducedMotion && !saveData ? <video src={el.content} autoPlay muted loop playsInline className="size-full object-cover" /> : null;
+    return (
+      <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute overflow-hidden ${pos.className} ${box.className} ${editCls}`}>
+        {pos.node}{box.node}
+        {animSx ? <div className={`size-full ${animSx.className}`}>{animSx.node}{video}</div> : video}
+        {handles}
+      </div>
+    );
+  }
+  // image
+  const box = sx({ width: "22cqi", aspectRatio: "3/4" });
+  const image = <Image src={el.content} alt="" fill sizes="(max-width: 1024px) 40vw, 22vw" className={el.cutout ? "object-contain eu-cutout-shadow-dark" : "object-contain"} unoptimized={unopt} />;
+  return (
+    <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${box.className} ${el.cutout ? "" : "rounded-xl bg-white p-[6%]"} ${editCls}`}>
+      {pos.node}{box.node}
+      {animSx ? <div className={`relative size-full ${animSx.className}`}>{animSx.node}{image}</div> : image}
+      {handles}
+    </div>
+  );
+}
+
+/** Στον επεξεργαστή: μόνο η συσκευή που βλέπει τώρα ο διαχειριστής (edit.device). Στη βιτρίνα, χωρίς παράκαμψη
+ * κινητού: ένα rendering (ίδιο παντού). Με παράκαμψη: ΔΥΟ, εναλλάξ ανά πλάτος container — ίδιο breakpoint @md με τα
+ * υπόλοιπα container queries του hero — ώστε να αλλάζει αυτόματα με το πραγματικό πλάτος, όχι με toggle. */
+function CanvasElement({ el, reducedMotion, saveData, edit }: { el: HeroCanvasElement; reducedMotion: boolean; saveData: boolean; edit?: HeroEditCanvas }) {
+  if (edit) return <CanvasElementVariant base={el} device={edit.device} reducedMotion={reducedMotion} saveData={saveData} edit={edit} />;
+  if (!el.mobile) return <CanvasElementVariant base={el} device="desktop" reducedMotion={reducedMotion} saveData={saveData} />;
+  return (
+    <>
+      <div className="contents @md:hidden"><CanvasElementVariant base={el} device="mobile" reducedMotion={reducedMotion} saveData={saveData} /></div>
+      <div className="hidden @md:contents"><CanvasElementVariant base={el} device="desktop" reducedMotion={reducedMotion} saveData={saveData} /></div>
+    </>
+  );
+}
+
+export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCanvas }: { slides: HeroSlide[]; intervalMs?: number; /** σήμα καμπάνιας: στη θέση του αστεριού, στα slides χωρίς προϊόν */ emblem?: string; /** καρτέλα «Σχεδίαση»: το ίδιο hero γίνεται ο καμβάς — βλ. HeroEditCanvas */ editCanvas?: HeroEditCanvas }) {
   const { motion } = useSettings();
   const intervalMs = intervalProp ?? motion.hero.intervalMs;
   const [i, setI] = useState(0);
@@ -68,6 +245,8 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem }: { sl
   // αρχική απόκρυψη ως κλάση (όχι style attribute — CSP)· το GSAP μετά γράφει opacity στο element.style, που υπερισχύει
   const hidden = anim ? "opacity-0" : "";
   const chars = sx({ "--chars": Math.max(6, ...s.title.map((l) => l.length)) });
+  // απόχρωση kicker/κύριο κουμπί — χωρίς τιμή, το σταθερό κίτρινο branding (κλάση bg-eu-yellow)
+  const accentSx = s.accentColor ? sx({ background: s.accentColor }) : null;
 
   const go = useCallback(
     (k: number) => {
@@ -140,7 +319,8 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem }: { sl
 
   return (
     // overflow-clip, όχι hidden: το «hidden» αφήνει το slide να κυλήσει εσωτερικά (εστίαση με Tab, scrollIntoView) και κόβει τη φωτογραφία
-    <div ref={stage} className="[container-type:size] relative overflow-clip rounded-lg bg-eu-navy-2 h-[640px] @md:h-[480px] @lg:h-[500px] @xl:h-[540px] isolate" aria-roledescription="carousel" aria-label={c.kampanies}>
+    // edit mode (καρτέλα «Σχεδίαση»): κλικ στο φόντο αποεπιλέγει· τα links μέσα στο hero δεν πλοηγούν, για να μη φύγει η σελίδα της διαχείρισης
+    <div ref={stage} onPointerDown={editCanvas ? () => editCanvas.onSelect(null) : undefined} onClickCapture={editCanvas ? (e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); } : undefined} className="[container-type:size] relative overflow-clip rounded-lg bg-eu-navy-2 h-[640px] @md:h-[480px] @lg:h-[500px] @xl:h-[540px] isolate" aria-roledescription="carousel" aria-label={c.kampanies}>
       {/* backdrop photos of ALL slides, stacked: each loads once and slides crossfade by opacity. (One keyed layer per
           slide used to unmount on every change and reload its photo — a navy flash between slides.) */}
       {slides.map((sl, k) => (
@@ -166,7 +346,8 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem }: { sl
       <div ref={root} key={s.id} className="relative h-full grid grid-cols-1 content-start @lg:content-normal @lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] @lg:items-center">
         {/* text */}
         <div className="relative z-10 px-4 pt-4 @md:p-7 @lg:px-[5cqi] @lg:pt-[6cqh] @lg:pb-0 text-white max-w-[40rem] self-start">
-          <div data-copy className={`${hidden} inline-flex items-center gap-2 self-start bg-eu-yellow text-eu-navy font-extrabold text-[length:var(--fs-13)] tracking-wide px-2.5 py-1.5 rounded-sm mb-[3cqh]`}>{s.kicker}</div>
+          {accentSx?.node}
+          <div data-copy className={`${hidden} inline-flex items-center gap-2 self-start ${accentSx ? accentSx.className : "bg-eu-yellow"} text-eu-navy font-extrabold text-[length:var(--fs-13)] tracking-wide px-2.5 py-1.5 rounded-sm mb-[3cqh]`}>{s.kicker}</div>
           {chars.node}
           <h1 className={`m-0 font-heading font-extrabold text-[color:var(--hero-title,inherit)] [--col:150] @lg:[--col:82] text-[length:clamp(1.75rem,min(11cqi,12.5cqh,calc(var(--col)*1cqi/var(--chars))),5rem)] leading-[0.98] tracking-[-0.035em] mb-[3cqh] ${chars.className}`}>
             {s.title.map((line, k) => (
@@ -183,7 +364,7 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem }: { sl
             {s.body}
           </p>
           <div data-copy className={`flex flex-wrap gap-2 mb-[3cqh] ${hidden}`}>
-            <Link href={s.primary.href} className="group inline-flex items-center gap-2 rounded-full bg-eu-yellow text-eu-navy font-extrabold text-[length:var(--fs-15)] px-5 py-2.5 min-h-11 whitespace-nowrap hover:bg-eu-yellow-dark transition-colors">
+            <Link href={s.primary.href} className={`group inline-flex items-center gap-2 rounded-full ${accentSx ? accentSx.className : "bg-eu-yellow hover:bg-eu-yellow-dark"} text-eu-navy font-extrabold text-[length:var(--fs-15)] px-5 py-2.5 min-h-11 whitespace-nowrap transition-colors`}>
               {s.primary.label} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
             </Link>
             {s.secondary && (
@@ -216,6 +397,10 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem }: { sl
             </Link>
           </div>
         )}
+
+        {/* ελεύθερα στοιχεία που πρόσθεσε ο διαχειριστής (Hero slides → Σχεδίαση) */}
+        {/* ταξινόμηση κατά στρώση (z): χωρίς αυτήν, δύο στοιχεία με ίδιο z βγαίνουν με τη σειρά που μπήκαν στον πίνακα, όχι με τη σειρά «Μπροστά/Πίσω» */}
+        {s.canvas?.slice().sort((a, b) => a.z - b.z).map((el) => <CanvasElement key={el.id} el={el} reducedMotion={reducedMotion} saveData={saveData} edit={editCanvas} />)}
       </div>
 
       {/* controls */}

@@ -3,14 +3,18 @@
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import NextLink from "next/link";
 import Image from "@/components/ui/Image";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, CircleAlert, Copy, ExternalLink, Film, GalleryHorizontal, GripVertical, ImagePlus, Info, Loader2, Monitor, Package, Plus, RotateCcw, Save, Search, Send, Smartphone, Trash2, Type, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, CircleAlert, Copy, ExternalLink, Film, GalleryHorizontal, GripVertical, ImagePlus, Info, Loader2, Monitor, Package, Plus, RotateCcw, Save, Scissors, Search, Send, Smartphone, Trash2, TriangleAlert, Type, Wand2, X, Zap } from "lucide-react";
 import { CinematicHero } from "@/components/widgets/CinematicHero";
 import { SettingsProvider } from "@/components/site/SettingsProvider";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
+import { ProductCutoutDialog } from "@/components/admin/cms/ProductCutout";
+import { HeroCanvasEditor } from "@/components/admin/cms/HeroCanvasEditor";
 import { ResultBanner, StatusPill } from "@/components/admin/settings/ui";
 import type { Settings } from "@/lib/cms/settings";
 import { priceLong } from "@/lib/format";
 import { MAX_SLIDES, athensDay, emptySlide, normalizeDoc, slideStatus, toHeroSlide, validateDoc, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideTone } from "@/lib/cms/hero-slides-model";
+import type { StickerParams } from "@/lib/stickers/model";
+import { stickerOptions } from "@/app/admin/(shell)/stickers/actions";
 import { sx } from "@/components/ui/sx";
 import { publishHeroAction, revertHeroAction, saveHeroAction, searchHeroProductsAction } from "./actions";
 
@@ -83,7 +87,7 @@ function MediaRow({ title, help, url, video, onPick, onClear, error, children }:
 }
 
 /** Αναζήτηση προϊόντος του καταλόγου (όνομα ή κωδικός) — για slide ή για προσφορά ημέρας. */
-function ProductSearch({ onPick, label = "Αναζήτηση προϊόντος", autoFocus }: { onPick: (id: string, p: ProductInfo) => void; label?: string; autoFocus?: boolean }) {
+export function ProductSearch({ onPick, label = "Αναζήτηση προϊόντος", autoFocus }: { onPick: (id: string, p: ProductInfo) => void; label?: string; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<(ProductInfo & { id: string; sku: string })[]>([]);
   const [busy, setBusy] = useState(false);
@@ -118,7 +122,10 @@ function ProductSearch({ onPick, label = "Αναζήτηση προϊόντος"
   );
 }
 
-function ProductField({ s, info, onPick, onClear }: { s: HeroSlideDoc; info: ProductInfo | null; onPick: (id: string, p: ProductInfo) => void; onClear: () => void }) {
+function ProductField({ s, info, onPick, onClear, onCutout }: { s: HeroSlideDoc; info: ProductInfo | null; onPick: (id: string, p: ProductInfo) => void; onClear: () => void; onCutout: (url: string | null) => void }) {
+  const [cutting, setCutting] = useState(false);
+  // η ίδια φωτογραφία με του καταλόγου = έχει ακόμη φόντο και στο slide μπαίνει σε λευκό κουτί
+  const cut = !!info?.cutout && info.cutout !== info.photo;
   const current = info ? `${info.title}${info.price ? ` · ${priceLong(info.price)}` : ""}` : s.cutout ? "Το αρχικό προϊόν του slide (χωρίς σύνδεση με τον κατάλογο)" : null;
   return (
     <Field label="Προϊόν (προαιρετικό)" help="Η φωτογραφία του χωρίς φόντο «επιπλέει» στο slide, με σύνδεσμο στη σελίδα του και την τρέχουσα τιμή.">
@@ -128,6 +135,17 @@ function ProductField({ s, info, onPick, onClear }: { s: HeroSlideDoc; info: Pro
           <button type="button" onClick={onClear} aria-label="Αφαίρεση προϊόντος" title="Αφαίρεση" className={iconBtn}><X className="size-4" aria-hidden /></button>
         </div>
       )}
+      {info && s.productId && (cut || info.photo) && (
+        <div data-help="slides.cutout" className={`flex flex-wrap items-center gap-2 rounded-xl border p-1.5 ${cut ? "border-eu-line" : "border-eu-amber/50 bg-eu-amber/10"}`}>
+          <img src={(info.cutout ?? info.photo)!} alt="" className={`size-11 shrink-0 rounded-md object-contain ${cut ? "bg-eu-navy" : "bg-white border border-eu-line"}`} />
+          <span className="min-w-0 flex-1 basis-40 grid leading-tight">
+            <span className={`inline-flex items-center gap-1 font-bold text-[length:var(--fs-13)] ${cut ? "text-eu-green" : "text-eu-amber"}`}>{cut ? <Check className="size-4 shrink-0" aria-hidden /> : <TriangleAlert className="size-4 shrink-0" aria-hidden />}{cut ? "Φωτογραφία χωρίς φόντο" : "Η φωτογραφία έχει φόντο"}</span>
+            <span className="text-eu-ink-2 text-[length:var(--fs-12)]">{cut ? "Το προϊόν «επιπλέει» πάνω στο slide." : "Στο slide φαίνεται μέσα σε λευκό κουτί."}</span>
+          </span>
+          <button type="button" onClick={() => setCutting(true)} className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 min-h-11 font-bold text-[length:var(--fs-13)] cursor-pointer ${cut ? "border border-eu-line bg-white text-eu-ink-2 hover:border-eu-navy" : "bg-eu-navy text-white hover:bg-eu-blue"}`}>{cut ? "Δες ή άλλαξε" : <><Scissors className="size-4" aria-hidden />Αφαίρεση φόντου</>}</button>
+        </div>
+      )}
+      {cutting && info && s.productId && <ProductCutoutDialog id={s.productId} title={info.title} photo={cut ? null : info.photo ?? null} saved={cut ? info.cutout : null} onClose={() => setCutting(false)} onDone={(url) => { setCutting(false); onCutout(url); }} />}
       <ProductSearch onPick={onPick} />
     </Field>
   );
@@ -279,16 +297,17 @@ function ScaledPreview({ width, children }: { width: number; children: ReactNode
   );
 }
 
-type Tab = "text" | "media" | "when";
+type Tab = "text" | "media" | "canvas" | "when";
 const TABS: { id: Tab; label: string; icon: typeof Type; fields: SlideIssue["field"][] }[] = [
   { id: "text", label: "Κείμενα", icon: Type, fields: ["title", "primary", "secondary"] },
   { id: "media", label: "Εικόνα", icon: ImagePlus, fields: ["image"] },
+  { id: "canvas", label: "Σχεδίαση", icon: Wand2, fields: [] },
   { id: "when", label: "Πότε", icon: CalendarDays, fields: ["dates"] },
 ];
 const tabOf = (issues: SlideIssue[]) => TABS.find((t) => issues.some((i) => t.fields.includes(i.field)))?.id ?? "text";
 
 /** Η φόρμα ενός slide: κεφαλίδα με σειρά / αντίγραφο / διαγραφή και τρεις σύντομες καρτέλες — ποτέ όλα τα πεδία μαζί. */
-function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange, onMedia, onProduct, onMove, onDuplicate, onRemove, canAdd }: { s: HeroSlideDoc; k: number; total: number; issues: SlideIssue[]; showErrors: boolean; info: ProductInfo | null; tab: Tab; onTab: (t: Tab) => void; onChange: (p: Partial<HeroSlideDoc>) => void; onMedia: (m: Media) => void; onProduct: (id: string | null, p?: ProductInfo) => void; onMove: (dir: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; canAdd: boolean }) {
+function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange, onMedia, onProduct, onCutout, onMove, onDuplicate, onRemove, canAdd, canUpload, stickers, canvasSelId, onCanvasSelectId, device }: { s: HeroSlideDoc; k: number; total: number; issues: SlideIssue[]; showErrors: boolean; info: ProductInfo | null; tab: Tab; onTab: (t: Tab) => void; onChange: (p: Partial<HeroSlideDoc>) => void; onMedia: (m: Media) => void; onProduct: (id: string | null, p?: ProductInfo) => void; onCutout: (url: string | null) => void; onMove: (dir: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; canAdd: boolean; canUpload: boolean; stickers: Record<string, StickerParams>; canvasSelId: string | null; onCanvasSelectId: (id: string | null) => void; device: Device }) {
   const err = (f: SlideIssue["field"]) => (showErrors ? issues.filter((i) => i.field === f).map((i) => i.message).join(" ") || undefined : undefined);
   const lines = [0, 1, 2].map((j) => s.title[j] ?? "");
   const bullets = [0, 1, 2].map((j) => s.bullets[j] ?? "");
@@ -310,7 +329,7 @@ function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange
         <button type="button" aria-label="Διαγραφή του slide" title="Διαγραφή" onClick={onRemove} className={`${iconBtn} hover:!bg-eu-red/10 hover:!text-eu-red`}><Trash2 className="size-4" aria-hidden /></button>
       </div>
 
-      <div role="tablist" aria-label="Στοιχεία του slide" className="grid grid-cols-3 gap-0.5 rounded-lg bg-eu-surface p-0.5">
+      <div role="tablist" aria-label="Στοιχεία του slide" className="grid grid-cols-4 gap-0.5 rounded-lg bg-eu-surface p-0.5">
         {TABS.map((t) => {
           const on = tab === t.id, bad = issues.some((i) => t.fields.includes(i.field));
           return (
@@ -323,7 +342,17 @@ function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange
 
       {tab === "text" && (
         <div role="tabpanel" className="grid gap-2.5">
-          <Field label="Μικρός τίτλος" help="Η κίτρινη ετικέτα, π.χ. «Φθινόπωρο 2026 · ψυγεία»."><Counted aria-label="Μικρός τίτλος" max={60} value={s.kicker} onChange={(v) => onChange({ kicker: v })} /></Field>
+          <Field label="Μικρός τίτλος" help="Η ετικέτα, π.χ. «Φθινόπωρο 2026 · ψυγεία»."><Counted aria-label="Μικρός τίτλος" max={60} value={s.kicker} onChange={(v) => onChange({ kicker: v })} /></Field>
+          <Field label="Χρώμα απόχρωσης" help="Το φόντο της ετικέτας και του κύριου κουμπιού. Χωρίς επιλογή: το κίτρινο branding.">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button type="button" onClick={() => onChange({ accentColor: null })} aria-label="Το κίτρινο branding" title="Το κίτρινο branding" className={`size-7 rounded-md border-2 grid place-items-center bg-eu-yellow ${!s.accentColor ? "border-eu-navy" : "border-white"}`}>{!s.accentColor && <Check className="size-4 text-eu-navy" aria-hidden />}</button>
+              {["#122a58", "#de3220", "#1e7b3c", "#ffffff"].map((c) => {
+                const sw = sx({ background: c });
+                return <button key={c} type="button" onClick={() => onChange({ accentColor: c })} aria-label={c} className={`size-7 rounded-md border-2 ${sw.className} ${(s.accentColor ?? "").toLowerCase() === c ? "border-eu-navy" : "border-white"}`}>{sw.node}</button>;
+              })}
+              <input type="color" aria-label="Προσαρμοσμένη απόχρωση" value={s.accentColor ?? "#f1c400"} onChange={(e) => onChange({ accentColor: e.target.value })} className="size-7 rounded-md border border-eu-line p-0" />
+            </div>
+          </Field>
           <Field label="Μεγάλος τίτλος · έως 3 σύντομες γραμμές" error={err("title")}>
             <div className="grid gap-1">{lines.map((v, j) => <Counted key={j} aria-label={`Γραμμή ${j + 1}`} placeholder={`Γραμμή ${j + 1}`} max={40} value={v} onChange={(x) => setLine(j, x)} />)}</div>
           </Field>
@@ -355,7 +384,7 @@ function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange
           <MediaRow title="Φωτογραφία φόντου" help="Οριζόντια, ≥ 1600 px πλάτος." url={s.image.url || null} onPick={() => onMedia("image")} error={err("image")}>
             <Counted aria-label="Τι δείχνει η φωτογραφία" placeholder="Τι δείχνει η φωτογραφία (για αναγνώστες οθόνης και Google)" max={160} value={s.image.alt} onChange={(v) => onChange({ image: { ...s.image, alt: v } })} />
           </MediaRow>
-          <ProductField s={s} info={info} onPick={(id, p) => onProduct(id, p)} onClear={() => onProduct(null)} />
+          <ProductField s={s} info={info} onPick={(id, p) => onProduct(id, p)} onClear={() => onProduct(null)} onCutout={onCutout} />
           <details className="group rounded-lg border border-eu-line" open={!!s.imageMobile || !!s.video}>
             <summary className="cursor-pointer list-none px-2.5 min-h-11 md:min-h-9 flex items-center gap-1.5 font-bold text-eu-ink-2 text-[length:var(--fs-13)]"><Plus className="size-3.5 group-open:rotate-45 transition-transform" aria-hidden /> Φωτογραφία κινητού, βίντεο</summary>
             <div className="grid gap-3 px-2.5 pb-2.5">
@@ -363,6 +392,13 @@ function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange
               <MediaRow title="Βίντεο φόντου" help="Σύντομο mp4 χωρίς ήχο· η φωτογραφία μένει για αργές συνδέσεις." url={s.video?.url ?? null} video onPick={() => onMedia("video")} onClear={() => onChange({ video: null })} />
             </div>
           </details>
+        </div>
+      )}
+
+      {tab === "canvas" && (
+        <div data-help="slides.canvas" role="tabpanel" className="grid gap-2">
+          <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)] max-w-[80ch]"><Info className="size-3.5 mt-px shrink-0 text-eu-blue" aria-hidden /><span>Πρόσθεσε κείμενο, εικόνα, βίντεο, προϊόν ή sticker — εμφανίζονται πάνω στην ίδια την προεπισκόπηση από πάνω· κλίκαρε, σύρε, άλλαξε μέγεθος/πλαίσιο και περιστροφή απευθείας εκεί.</span></p>
+          <HeroCanvasEditor elements={s.canvas ?? []} onChange={(canvas) => onChange({ canvas })} canUpload={canUpload} stickers={stickers} selId={canvasSelId} onSelectId={onCanvasSelectId} device={device} />
         </div>
       )}
 
@@ -391,7 +427,10 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
   const [pubJson, setPubJson] = useState(() => (pub0 ? stable(normalizeDoc(pub0)) : null));
   const [publishedAt, setPublishedAt] = useState(pubAt);
   const [products, setProducts] = useState(p0);
+  const [stickers, setStickers] = useState<Record<string, StickerParams>>({});
+  useEffect(() => { let on = true; void stickerOptions().then((opts) => { if (on) setStickers(Object.fromEntries(opts.map((o) => [o.key, o.params]))); }).catch(() => {}); return () => { on = false; }; }, []);
   const [selId, setSelId] = useState<string | null>(initial.slides[0]?.id ?? null);
+  const [canvasSelId, setCanvasSelId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("text");
   const [tried, setTried] = useState(false);
   const [showIssues, setShowIssues] = useState(false);
@@ -424,6 +463,8 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
     return () => window.removeEventListener("keydown", h);
   }, []);
   useEffect(() => { if (!msg?.ok) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
+  /** αλλαγή επιλεγμένου slide: η επιλογή στοιχείου του καμβά είναι ανά slide, δεν ακολουθεί */
+  const selectSlide = (id: string | null) => { setSelId(id); setCanvasSelId(null); };
 
   const patch = (id: string, p: Partial<HeroSlideDoc>) => setDoc((d) => ({ ...d, slides: d.slides.map((s) => (s.id === id ? { ...s, ...p } : s)) }));
   const setDeal = (day: string, id: string | null, info?: ProductInfo) => { if (id && info) setProducts((m) => ({ ...m, [id]: info })); setDoc((d) => ({ ...d, deals: [...(d.deals ?? []).filter((x) => x.day !== day), ...(id ? [{ day, productId: id }] : [])].sort((a, b) => a.day.localeCompare(b.day)) })); };
@@ -436,17 +477,17 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
   const remove = (id: string) => {
     if (!confirm("Διαγραφή του slide; Φεύγει από το site με την επόμενη δημοσίευση.")) return;
     const i = doc.slides.findIndex((s) => s.id === id), rest = doc.slides.filter((s) => s.id !== id);
-    setDoc((d) => ({ ...d, slides: rest })); setSelId(rest[Math.min(i, rest.length - 1)]?.id ?? null);
+    setDoc((d) => ({ ...d, slides: rest })); selectSlide(rest[Math.min(i, rest.length - 1)]?.id ?? null);
   };
-  const add = () => { const s = emptySlide(); setDoc((d) => ({ ...d, slides: [...d.slides, s] })); setSelId(s.id); setTab("text"); setSection("slides"); };
+  const add = () => { const s = emptySlide(); setDoc((d) => ({ ...d, slides: [...d.slides, s] })); selectSlide(s.id); setTab("text"); setSection("slides"); };
   const duplicate = (src: HeroSlideDoc) => {
     const c: HeroSlideDoc = { ...structuredClone(src), id: emptySlide().id, active: false };
     setDoc((d) => { const i = d.slides.findIndex((s) => s.id === src.id); const a = [...d.slides]; a.splice(i + 1, 0, c); return { ...d, slides: a }; });
-    setSelId(c.id);
+    selectSlide(c.id);
     setMsg({ ok: true, text: "Έγινε αντίγραφο — είναι ανενεργό μέχρι να το ενεργοποιήσεις στο «Πότε»." });
   };
   const loaded = (d: HeroDoc) => { setDoc(d); setSavedJson(stable(d)); };
-  const goIssue = (id: string, list: SlideIssue[]) => { setSection("slides"); setSelId(id); setTab(tabOf(list)); setTried(true); };
+  const goIssue = (id: string, list: SlideIssue[]) => { setSection("slides"); selectSlide(id); setTab(tabOf(list)); setTried(true); };
 
   const save = () => { if (!dirty || pending) return; start(async () => { const r = await saveHeroAction(doc); loaded(r.doc); setMsg({ ok: true, text: "Αποθηκεύτηκε ως πρόχειρο. Το site αλλάζει μόνο με «Δημοσίευση»." }); }); };
   saveRef.current = save;
@@ -462,12 +503,12 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
       setMsg({ ok: true, text: "Δημοσιεύτηκε — το βλέπουν τώρα οι επισκέπτες." });
     });
   };
-  const revert = () => { if (confirm("Ακύρωση όλων των αλλαγών; Το πρόχειρο γυρίζει σε ό,τι δείχνει τώρα το site.")) start(async () => { const r = await revertHeroAction(); loaded(r.doc); setTried(false); setSelId(r.doc.slides[0]?.id ?? null); setMsg({ ok: true, text: "Το πρόχειρο γύρισε στο δημοσιευμένο." }); }); };
+  const revert = () => { if (confirm("Ακύρωση όλων των αλλαγών; Το πρόχειρο γυρίζει σε ό,τι δείχνει τώρα το site.")) start(async () => { const r = await revertHeroAction(); loaded(r.doc); setTried(false); selectSlide(r.doc.slides[0]?.id ?? null); setMsg({ ok: true, text: "Το πρόχειρο γύρισε στο δημοσιευμένο." }); }); };
 
   const sel = doc.slides.find((s) => s.id === selId) ?? null;
   const selIdx = sel ? doc.slides.indexOf(sel) : -1;
   const info = sel?.productId ? products[sel.productId] ?? null : null;
-  const preview = sel ? toHeroSlide(sel, info) : null;
+  const preview = sel ? toHeroSlide(sel, info, stickers) : null;
   const shown = preview && device === "mobile" ? { ...preview, image: preview.imageMobile ?? preview.image, imageMobile: undefined } : preview;
   const when = publishedAt ? new Date(publishedAt).toLocaleString("el-GR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
   const status = dirty ? (["incomplete", "Μη αποθηκευμένες αλλαγές"] as const) : !published ? (["off", "Δεν έχει δημοσιευτεί"] as const) : draftDiffers ? (["incomplete", "Πρόχειρο με αλλαγές"] as const) : (["live", `Δημοσιευμένο${when ? ` · ${when}` : ""}`] as const);
@@ -529,7 +570,7 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
                 <li key={s.id} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ id: s.id, over: null }); }} onDragEnd={() => setDrag(null)}
                   onDragOver={(e) => { if (!drag) return; e.preventDefault(); if (drag.over !== k) setDrag({ ...drag, over: k }); }} onDrop={(e) => { e.preventDefault(); onDrop(k); }}
                   className={`relative rounded-lg ${drag?.id === s.id ? "opacity-40" : ""} ${over ? "outline-2 outline-dashed outline-eu-blue outline-offset-2" : ""}`}>
-                  <button type="button" onClick={() => setSelId(s.id)} aria-current={on} className={`w-full text-left flex items-center gap-2 rounded-lg border bg-white p-1 pr-2 min-h-11 ${on ? "border-eu-navy ring-1 ring-eu-navy" : "border-eu-line hover:border-eu-navy/50"}`}>
+                  <button type="button" onClick={() => selectSlide(s.id)} aria-current={on} className={`w-full text-left flex items-center gap-2 rounded-lg border bg-white p-1 pr-2 min-h-11 ${on ? "border-eu-navy ring-1 ring-eu-navy" : "border-eu-line hover:border-eu-navy/50"}`}>
                     <span className="relative h-10 w-16 shrink-0 rounded-md overflow-hidden bg-eu-navy">
                       {s.image.url && <Image src={s.image.url} alt="" fill sizes="64px" className="object-cover opacity-70" unoptimized={unopt(s.image.url)} />}
                       <span className="absolute left-0.5 top-0.5 rounded bg-white/90 px-1 text-[length:var(--fs-12)] leading-tight font-bold text-eu-navy tabular-nums">{k + 1}</span>
@@ -555,9 +596,9 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
         </section>
 
         {sel ? (
-          <div className="grid gap-3 @4xl:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)] items-start">
-            {/* προεπισκόπηση: πάντα ορατή, υπολογιστής ή κινητό */}
-            <div data-help="slides.preview" className="grid gap-1.5 min-w-0 @4xl:sticky @4xl:top-28 rounded-xl border border-eu-line bg-white p-2">
+          <div className={`grid gap-3 items-start ${tab === "canvas" ? "" : "@4xl:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]"}`}>
+            {/* προεπισκόπηση: πάντα ορατή, υπολογιστής ή κινητό — πλήρες πλάτος στη «Σχεδίαση» ώστε ο καμβάς να έχει χώρο */}
+            <div data-help="slides.preview" className={`grid gap-1.5 min-w-0 rounded-xl border border-eu-line bg-white p-2 ${tab === "canvas" ? "" : "@4xl:sticky @4xl:top-28"}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="mr-auto text-[length:var(--fs-12)] text-eu-ink-3 min-w-0 truncate"><b className="text-eu-ink-2">Προεπισκόπηση</b> · ό,τι γράφεις φαίνεται αμέσως</span>
                 <div role="radiogroup" aria-label="Συσκευή" className="flex gap-0.5 rounded-lg bg-eu-surface p-0.5">
@@ -567,17 +608,19 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
                 </div>
               </div>
               {device === "mobile" && !sel.imageMobile && <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)]"><Info className="size-3.5 mt-px shrink-0 text-eu-amber" aria-hidden /><span>Χωρίς φωτογραφία κινητού κόβεται η οριζόντια. <button type="button" onClick={() => setPicker({ id: sel.id, field: "imageMobile" })} className="font-bold text-eu-blue underline">Διάλεξε κάθετη φωτογραφία</button></span></p>}
+              {tab === "canvas" && <p className="m-0 text-[length:var(--fs-12)] text-eu-blue font-bold">Κλικ σε στοιχείο για να το επιλέξεις, σύρε για να το μετακινήσεις.{device === "mobile" && " Η θέση εδώ αλλάζει μόνο το κινητό — ο υπολογιστής δεν επηρεάζεται."}</p>}
               <div className={`rounded-lg ${device === "mobile" ? "bg-eu-surface py-2" : ""}`}>
                 <ScaledPreview width={device === "mobile" ? 390 : 880}>
-                  <SettingsProvider settings={settings}><CinematicHero key={`${device}:${JSON.stringify(shown)}`} slides={[shown!]} /></SettingsProvider>
+                  <SettingsProvider settings={settings}><CinematicHero key={`${device}:${JSON.stringify(shown)}`} slides={[shown!]} editCanvas={tab === "canvas" ? { selectedId: canvasSelId, onSelect: setCanvasSelId, device, onCommit: (next) => patch(sel.id, { canvas: (sel.canvas ?? []).map((e) => (e.id === next.id ? next : e)) }) } : undefined} /></SettingsProvider>
                 </ScaledPreview>
               </div>
             </div>
             <div data-help="slides.form" className="rounded-xl border border-eu-line bg-white p-2.5 min-w-0">
-              <SlideForm s={sel} k={selIdx} total={doc.slides.length} issues={issues[sel.id] ?? []} showErrors={tried} info={info} tab={tab} onTab={setTab} canAdd={canAdd}
+              <SlideForm s={sel} k={selIdx} total={doc.slides.length} issues={issues[sel.id] ?? []} showErrors={tried} info={info} tab={tab} onTab={setTab} canAdd={canAdd} canUpload={canUpload} stickers={stickers} canvasSelId={canvasSelId} onCanvasSelectId={setCanvasSelId} device={device}
                 onChange={(p) => patch(sel.id, p)} onMedia={(field) => setPicker({ id: sel.id, field })} onRemove={() => remove(sel.id)}
                 onMove={(dir) => moveTo(sel.id, selIdx + dir)} onDuplicate={() => duplicate(sel)}
-                onProduct={(id, p) => { if (id && p) setProducts((m) => ({ ...m, [id]: p })); patch(sel.id, { productId: id, cutout: null, productHref: null }); }} />
+                onProduct={(id, p) => { if (id && p) setProducts((m) => ({ ...m, [id]: p })); patch(sel.id, { productId: id, cutout: null, productHref: null }); }}
+                onCutout={(url) => { const id = sel.productId; if (id) setProducts((m) => (m[id] ? { ...m, [id]: { ...m[id], cutout: url ?? m[id].photo ?? null } } : m)); }} />
             </div>
           </div>
         ) : (

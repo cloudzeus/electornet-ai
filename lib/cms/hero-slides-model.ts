@@ -1,4 +1,6 @@
 import type { HeroSlide } from "@/lib/data/types";
+import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
+import type { StickerParams } from "@/lib/stickers/model";
 
 /**
  * Hero slides της αρχικής (CmsDocument «hero.slides»/«home»): ο τύπος του εγγράφου, τα αρχικά slides και οι καθαρές
@@ -14,6 +16,8 @@ export interface HeroSlideDoc {
   to: string | null;
   permanent: boolean;
   kicker: string;
+  /** χρώμα απόχρωσης για το kicker και το κύριο κουμπί· χωρίς τιμή = το κίτρινο branding */
+  accentColor?: string | null;
   title: string[];
   body: string;
   primary: HeroLink;
@@ -26,6 +30,8 @@ export interface HeroSlideDoc {
   /** μόνο τα αρχικά slides: έτοιμο cutout / σύνδεσμος χωρίς προϊόν της βάσης */
   cutout?: string | null;
   productHref?: string | null;
+  /** ελεύθερα στοιχεία πάνω στο slide (βλ. HeroCanvasElement) */
+  canvas?: HeroCanvasElement[];
 }
 /** Προσφορά ημέρας: προϊόν ανά ημέρα (ώρα Ελλάδας) */
 export interface HeroDeal { day: string; productId: string }
@@ -38,7 +44,83 @@ export interface HeroDoc {
 }
 export interface SlideIssue { field: "title" | "image" | "primary" | "secondary" | "dates"; message: string }
 /** Ό,τι χρειάζεται ο hero από ένα προϊόν του καταλόγου — η τιμή διαβάζεται τη στιγμή της προβολής */
-export interface ProductInfo { title: string; slug: string; cutout: string | null; price: number | null; /** αρχική τιμή, όταν το προϊόν είναι σε προσφορά (φαίνεται διαγραμμένη) */ wasPrice?: number | null }
+export interface ProductInfo { title: string; slug: string; cutout: string | null; /** η φωτογραφία του καταλόγου· αν είναι ίδια με το `cutout`, το προϊόν δεν έχει φωτογραφία χωρίς φόντο */ photo?: string | null; price: number | null; /** αρχική τιμή, όταν το προϊόν είναι σε προσφορά (φαίνεται διαγραμμένη) */ wasPrice?: number | null }
+
+/**
+ * Ελεύθερος καμβάς πάνω στο slide: στοιχεία που προσθέτει ο διαχειριστής (κείμενο/εικόνα/βίντεο/sticker), με δική τους
+ * θέση, μέγεθος, περιστροφή, γραμματοσειρά/χρώμα και κίνηση. Όσα στοιχεία θέλει — χωρίς όριο πλήθους. Η θέση/κλίμακα
+ * ακολουθούν το ίδιο % σύστημα με το `BannerFree` (lib/promo/banner-design.ts) και η κίνηση το ίδιο `ELEMENT_ANIMS` —
+ * ίδιος μηχανισμός, γενικευμένος να δουλεύει και στις 3 ζώνες του hero.
+ */
+export type CanvasKind = "text" | "image" | "video" | "sticker" | "button";
+export const CANVAS_FONTS = [
+  { key: "sans", label: "Manrope (προεπιλογή)", css: "var(--font-manrope), Arial, sans-serif" },
+  { key: "serif", label: "Georgia", css: "Georgia, 'Times New Roman', serif" },
+  { key: "didot", label: "GFS Didot (κλασική, διακοσμητική)", css: "var(--font-gfs-didot), Georgia, serif" },
+  { key: "slab", label: "Roboto Slab (έντονη, για προσφορές)", css: "var(--font-roboto-slab), Georgia, serif" },
+  { key: "condensed", label: "Fira Condensed (στενή, πολύ κείμενο)", css: "var(--font-fira-condensed), Arial, sans-serif" },
+  { key: "syne", label: "Syne (μοντέρνα, έντονη)", css: "var(--font-syne), Arial, sans-serif" },
+  { key: "ubuntu", label: "Ubuntu", css: "var(--font-ubuntu), Arial, sans-serif" },
+  { key: "comfortaa", label: "Comfortaa (στρογγυλή, φιλική)", css: "var(--font-comfortaa), Arial, sans-serif" },
+  { key: "mono", label: "JetBrains Mono (τεχνολογική)", css: "var(--font-jetbrains), ui-monospace, monospace" },
+] as const;
+export type CanvasFont = (typeof CANVAS_FONTS)[number]["key"];
+export interface HeroCanvasElement {
+  id: string;
+  kind: CanvasKind;
+  /** κείμενο (text/sticker/button) ή URL από τη βιβλιοθήκη μέσων (image/video) */
+  content: string;
+  /** button μόνο: πού οδηγεί — σελίδα του site (/…) ή https://… */
+  href?: string;
+  /** κέντρο του στοιχείου, % του σταδίου· −150…250 ώστε να βγαίνει κι από το κουτί του (όπως BannerFree) */
+  x: number;
+  y: number;
+  /** κλίμακα μεγέθους, 0,3…3 (1 = κανονικό) */
+  s: number;
+  /** περιστροφή σε μοίρες, −180…180 */
+  rot: number;
+  /** στρώση (μεγαλύτερο = πιο μπροστά)· −50…999 — αρνητικό ώστε να μπορεί να περάσει και πίσω από τον σταθερό τίτλο/κείμενο του slide (z-10) */
+  z: number;
+  /** text/button μόνο */
+  font?: CanvasFont;
+  size?: number;
+  weight?: 400 | 800;
+  italic?: boolean;
+  align?: "left" | "center" | "right";
+  color?: string;
+  /** κλειδί του ELEMENT_ANIMS (κίνηση σε βρόχο)· χωρίς = ακίνητο */
+  anim?: string;
+  /** μόνο text: εφέ εμφάνισης με το που φανεί το slide (δεν επαναλαμβάνεται σε βρόχο) */
+  reveal?: "typewriter";
+  /** μόνο text: πλάτος του πλαισίου μέσα στο οποίο «ζει» και τυλίγεται το κείμενο, % του σταδίου· χωρίς τιμή = αυτόματο */
+  w?: number;
+  /** μόνο text: χρώμα φόντου πίσω από το κείμενο (σαν ετικέτα)· χωρίς τιμή = χωρίς φόντο */
+  bg?: string;
+  /** image: η φωτογραφία είναι ήδη χωρίς φόντο (διαφάνεια) */
+  cutout?: boolean;
+  /** image από προϊόν καταλόγου (για το κουμπί «Αφαίρεση φόντου» ειδικά για προϊόντα) */
+  productId?: string;
+  /** image: id του αρχείου στη βιβλιοθήκη μέσων (για το κουμπί «Αφαίρεση φόντου») */
+  assetId?: string;
+  /** sticker: κλειδί από τη συλλογή stickers (/admin/stickers) */
+  stickerKey?: string;
+  /** sticker: ο σχεδιασμός του — λυμένο στη στιγμή (δεν αποθηκεύεται, γεμίζει το toHeroSlide/ο editor από το κλειδί) */
+  stickerParams?: StickerParams;
+  /** παράκαμψη για το κινητό (κάτω από το breakpoint @md) — ό,τι δεν δίνεται κληρονομεί την τιμή του desktop από πάνω */
+  mobile?: { x?: number; y?: number; s?: number; rot?: number; w?: number };
+}
+const CANVAS_KINDS: CanvasKind[] = ["text", "image", "video", "sticker", "button"];
+
+/** Το στοιχείο με τις τιμές του κινητού (όπου δόθηκαν) πάνω στη desktop βάση — ίδιο αντικείμενο αν device==="desktop" ή χωρίς mobile. */
+export function canvasElFor(el: HeroCanvasElement, device: "desktop" | "mobile"): HeroCanvasElement {
+  if (device !== "mobile" || !el.mobile) return el;
+  const { x, y, s, rot, w } = el.mobile;
+  return { ...el, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}), ...(s !== undefined ? { s } : {}), ...(rot !== undefined ? { rot } : {}), ...(w !== undefined ? { w } : {}) };
+}
+
+/** Πώς αποθηκεύεται μια αλλαγή x/y/s/rot/w: desktop → στα βασικά πεδία, mobile → μέσα στο el.mobile (χωρίς να αγγίξει τα desktop). */
+export const patchCanvasEl = (base: HeroCanvasElement, device: "desktop" | "mobile", patch: Partial<Pick<HeroCanvasElement, "x" | "y" | "s" | "rot" | "w">>): HeroCanvasElement =>
+  device === "mobile" ? { ...base, mobile: { ...base.mobile, ...patch } } : { ...base, ...patch };
 
 export const MAX_SLIDES = 12;
 
@@ -149,6 +231,61 @@ const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, u
 const link = (v: unknown): HeroLink | null => { const o = obj(v); const label = str(o.label, 60), href = str(o.href, 300); return label || href ? { label, href } : null; };
 const url = (v: unknown) => { const u = str(obj(v).url, 500); return u ? { url: u } : null; };
 
+const clamp = (v: unknown, lo: number, hi: number, d: number) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
+const CANVAS_HEX = /^#[0-9a-f]{6}$/i;
+/** Μόνο γνωστά/έγκυρα στοιχεία του καμβά, τιμές μέσα σε όρια — ό,τι δεν βγάζει νόημα πετιέται σιωπηλά. Χωρίς όριο πλήθους. */
+export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
+  if (!Array.isArray(v)) return [];
+  const out: HeroCanvasElement[] = [];
+  for (const raw of v) {
+    const o = (raw ?? {}) as Partial<HeroCanvasElement>;
+    if (!CANVAS_KINDS.includes(o.kind as CanvasKind)) continue;
+    const stickerKey = o.kind === "sticker" ? str(o.stickerKey, 80) : "";
+    if (o.kind === "sticker" && (!stickerKey || !/^[a-z0-9-]+$/.test(stickerKey))) continue;
+    const content = o.kind === "sticker" ? stickerKey : str(o.content, o.kind === "text" || o.kind === "button" ? 120 : 500);
+    if (!content) continue;
+    if ((o.kind === "image" || o.kind === "video") && !HREF.test(content)) continue;
+    const href = o.kind === "button" ? str(o.href, 300) : "";
+    if (o.kind === "button" && (!href || !HREF.test(href))) continue;
+    out.push({
+      id: str(o.id, 40) || newSlideId(),
+      kind: o.kind as CanvasKind,
+      content,
+      ...(o.kind === "sticker" ? { stickerKey } : {}),
+      ...(o.kind === "button" ? { href } : {}),
+      x: Math.round(clamp(o.x, -150, 250, 50) * 10) / 10,
+      y: Math.round(clamp(o.y, -150, 250, 50) * 10) / 10,
+      s: Math.round(clamp(o.s, 0.3, 3, 1) * 100) / 100,
+      rot: Math.round(clamp(o.rot, -180, 180, 0)),
+      z: Math.round(clamp(o.z, -50, 999, 0)),
+      ...(CANVAS_FONTS.some((f) => f.key === o.font) ? { font: o.font } : {}),
+      ...(Number.isFinite(Number(o.size)) ? { size: Math.round(clamp(o.size, 10, 96, 16)) } : {}),
+      ...(o.weight === 400 || o.weight === 800 ? { weight: o.weight } : {}),
+      ...(o.italic === true ? { italic: true } : {}),
+      ...(o.align === "left" || o.align === "center" || o.align === "right" ? { align: o.align } : {}),
+      ...(typeof o.color === "string" && CANVAS_HEX.test(o.color) ? { color: o.color.toLowerCase() } : {}),
+      ...(typeof o.anim === "string" && o.anim in ELEMENT_ANIMS ? { anim: o.anim } : {}),
+      ...(o.kind === "text" && o.reveal === "typewriter" ? { reveal: "typewriter" as const } : {}),
+      ...(o.kind === "text" && Number.isFinite(Number(o.w)) ? { w: Math.round(clamp(o.w, 10, 100, 40)) } : {}),
+      ...(o.kind === "text" && typeof o.bg === "string" && CANVAS_HEX.test(o.bg) ? { bg: o.bg.toLowerCase() } : {}),
+      ...(o.kind === "image" && o.cutout === true ? { cutout: true } : {}),
+      ...(o.kind === "image" && typeof o.assetId === "string" && o.assetId ? { assetId: str(o.assetId, 40) } : {}),
+      ...(o.kind === "image" && typeof o.productId === "string" && o.productId ? { productId: str(o.productId, 60) } : {}),
+      ...(() => {
+        const m = obj(o.mobile) as Partial<Record<"x" | "y" | "s" | "rot" | "w", unknown>>;
+        const mobile: NonNullable<HeroCanvasElement["mobile"]> = {};
+        if (Number.isFinite(Number(m.x))) mobile.x = Math.round(clamp(m.x, -150, 250, 50) * 10) / 10;
+        if (Number.isFinite(Number(m.y))) mobile.y = Math.round(clamp(m.y, -150, 250, 50) * 10) / 10;
+        if (Number.isFinite(Number(m.s))) mobile.s = Math.round(clamp(m.s, 0.3, 3, 1) * 100) / 100;
+        if (Number.isFinite(Number(m.rot))) mobile.rot = Math.round(clamp(m.rot, -180, 180, 0));
+        if (o.kind === "text" && Number.isFinite(Number(m.w))) mobile.w = Math.round(clamp(m.w, 10, 100, 40));
+        return Object.keys(mobile).length ? { mobile } : {};
+      })(),
+    });
+  }
+  return out;
+}
+
 /** Καθαρισμός εισόδου από τον browser πριν μπει στη βάση: σχήμα, μήκη, όρια. */
 export function normalizeDoc(input: unknown): HeroDoc {
   const raw = obj(input).slides;
@@ -161,6 +298,7 @@ export function normalizeDoc(input: unknown): HeroDoc {
       to: permanent ? null : day(s.to),
       permanent,
       kicker: str(s.kicker, 60),
+      accentColor: typeof s.accentColor === "string" && CANVAS_HEX.test(s.accentColor) ? s.accentColor.toLowerCase() : null,
       title: (Array.isArray(s.title) ? s.title : []).map((t) => str(t, 40)).filter(Boolean).slice(0, 3),
       body: str(s.body, 300),
       primary: link(s.primary) ?? { label: "", href: "" },
@@ -172,6 +310,7 @@ export function normalizeDoc(input: unknown): HeroDoc {
       productId: str(s.productId, 60) || null,
       cutout: str(s.cutout, 500) || null,
       productHref: str(s.productHref, 300) || null,
+      canvas: normalizeCanvas(s.canvas),
     };
   });
   const deals = new Map<string, string>();
@@ -184,12 +323,17 @@ export function normalizeDoc(input: unknown): HeroDoc {
   return { slides, deals: [...deals].map(([d, productId]) => ({ day: d, productId })).sort((a, b) => a.day.localeCompare(b.day)).slice(-120), services };
 }
 
-/** Έγγραφο → ό,τι ζωγραφίζει ο hero. Με προϊόν του καταλόγου: το cutout, ο σύνδεσμος και η τρέχουσα τιμή του. */
-export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null): HeroSlide {
+/**
+ * Έγγραφο → ό,τι ζωγραφίζει ο hero. Με προϊόν του καταλόγου: το cutout, ο σύνδεσμος και η τρέχουσα τιμή του.
+ * `stickers`: σχέδιο ανά κλειδί (/admin/stickers) για τα στοιχεία sticker του καμβά — λύνεται απ' έξω (server: ανά
+ * κλειδί· browser: όλη η συλλογή μία φορά) γιατί το ίδιο το `toHeroSlide` μένει καθαρή συνάρτηση χωρίς βάση.
+ */
+export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null, stickers?: Record<string, StickerParams>): HeroSlide {
   return {
-    id: s.id, kicker: s.kicker, title: s.title.filter((t) => t.trim()), body: s.body,
+    id: s.id, kicker: s.kicker, accentColor: s.accentColor ?? undefined, title: s.title.filter((t) => t.trim()), body: s.body,
     primary: s.primary, secondary: s.secondary ?? undefined, bullets: s.bullets.filter((b) => b.trim()),
     image: s.image.url, alt: s.image.alt, imageMobile: s.imageMobile?.url, video: s.video?.url,
     cutout: p?.cutout ?? s.cutout ?? undefined, productHref: p ? `/proion/${p.slug}` : s.productHref ?? undefined, price: p?.price ?? undefined, wasPrice: p?.wasPrice ?? undefined,
+    canvas: s.canvas?.length ? s.canvas.map((el) => (el.kind === "sticker" && el.stickerKey ? { ...el, stickerParams: stickers?.[el.stickerKey] ?? el.stickerParams } : el)) : undefined,
   };
 }

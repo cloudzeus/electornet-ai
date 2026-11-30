@@ -45,10 +45,10 @@ export async function homeHealthAction(doc: HomeDoc): Promise<HomeHealth> {
 
 /* ---------------- φωτογραφίες προϊόντων χωρίς φόντο («Προσφορές της εβδομάδας» με σχέδιο banner) ---------------- */
 
-/** Το παράθυρο «Αφαίρεση φόντου» ανοίγει από τις Ζώνες αρχικής και από τον editor banner των Προσφορών: αρκεί ένα από τα δύο δικαιώματα. */
+/** Το παράθυρο «Αφαίρεση φόντου» ανοίγει από τις Ζώνες αρχικής, τον editor banner των Προσφορών και τα slides του hero: αρκεί ένα από τα τρία δικαιώματα. */
 async function cutoutUser() {
   const user = await requireStaff();
-  return hasPermission(user, "catalog.promos.write") ? user : requirePermission("cms.zones.write");
+  return hasPermission(user, "catalog.promos.write") || hasPermission(user, "cms.slides.write") ? user : requirePermission("cms.zones.write");
 }
 
 /** Ποια από τα προϊόντα έχουν ήδη φωτογραφία χωρίς φόντο (id → URL). */
@@ -81,6 +81,7 @@ export async function zoneCutoutsNowAction(ids: string[]): Promise<{ made: numbe
     await audit(user.id, "catalog.product.cutout.batch", "Product", null, null, { made: r.made, failed: r.failed.length });
     (await import("@/lib/promo/landing")).invalidateAds();
     (await import("@/lib/promo/banner-products")).resetBannerProducts();
+    (await import("@/lib/cms/hero-slides")).resetHeroProducts();
     revalidatePath("/");
   }
   return { made: r.made, failed: r.failed.length };
@@ -107,6 +108,7 @@ export async function cutoutDecideAction(productId: string, keep: boolean): Prom
     await audit(user.id, keep ? "catalog.product.cutout.save" : "catalog.product.cutout.remove", "Product", productId, null, { url });
     (await import("@/lib/promo/landing")).invalidateAds();
     (await import("@/lib/promo/banner-products")).resetBannerProducts();
+    (await import("@/lib/cms/hero-slides")).resetHeroProducts();
     revalidatePath("/");
     return { ok: true, url };
   } catch (e) { return { ok: false, error: `Η αποθήκευση δεν έγινε${e instanceof Error ? ` (${e.message})` : ""}. Δοκίμασε ξανά.` }; }

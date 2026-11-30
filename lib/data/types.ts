@@ -1,4 +1,5 @@
 import type { StickerParams } from "@/lib/stickers/model";
+import type { HeroCanvasElement } from "@/lib/cms/hero-slides-model";
 /** Domain types — mirror prisma/schema.prisma. Fixtures live in lib/data/fixtures/. */
 
 export type EnergyClass = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "A+" | "A++" | "A+++";
@@ -197,6 +198,8 @@ export interface Guide {
 export interface HeroSlide {
   id: string;
   kicker: string;
+  /** χρώμα απόχρωσης για το kicker και το κύριο κουμπί· χωρίς τιμή = το κίτρινο branding */
+  accentColor?: string;
   title: string[];
   body: string;
   primary: { label: string; href: string };
@@ -216,6 +219,8 @@ export interface HeroSlide {
   price?: number;
   /** αρχική τιμή του προϊόντος του slide, όταν είναι σε προσφορά — φαίνεται διαγραμμένη δίπλα στην τιμή */
   wasPrice?: number;
+  /** ελεύθερα στοιχεία (κείμενο/εικόνα/βίντεο/sticker) πάνω στο slide */
+  canvas?: HeroCanvasElement[];
 }
 
 export interface Faq {
