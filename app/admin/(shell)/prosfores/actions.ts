@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePermission, hasPermission } from "@/lib/rbac/guard";
 import { audit } from "@/lib/rbac/audit";
 import { analyzeDraft, approvePromotion, bulkPromotions, refreshStorefront, savePromotion, type BulkAction, type DraftAnalysis, type PromoDraft, type SaveIntent, type SaveResult } from "@/lib/promo/admin";
 import { savePromoPolicy, type PromoPolicy } from "@/lib/promo/policy";
+import { ZONE_PREVIEW_COOKIE } from "@/lib/promo/zone-preview";
 
 const PERM = "catalog.promos.write";
 
@@ -330,6 +332,66 @@ export async function savePlacementAction(input: PlacementInput) {
   }
   revalidatePath("/admin/prosfores/theseis");
   return { ok: true as const, id: row.id };
+}
+
+/** Γρήγορη αλλαγή κατάστασης από τη λίστα: παύση/επανενεργοποίηση ή διαγραφή (= αρχείο, όπως παντού εδώ — δεν φαίνεται πουθενά πια). */
+export async function setPlacementStatusAction(id: string, status: "active" | "paused" | "archived") {
+  const user = await requirePermission(PERM);
+  const before = await db.adPlacement.findUnique({ where: { id } });
+  if (!before) return { ok: false as const, error: "Δεν βρέθηκε." };
+  await db.adPlacement.update({ where: { id }, data: { status } });
+  await audit(user.id, status === "archived" ? "ad.delete" : "ad.update", "AdPlacement", id, before, { status });
+  const { invalidateAds } = await import("@/lib/promo/landing");
+  invalidateAds();
+  revalidatePath("/admin/prosfores/theseis");
+  return { ok: true as const };
+}
+
+/** Αντιγραφή banner (ίδιο σχέδιο/προϊόντα), πάντα ως πρόχειρο — ο διαχειριστής το ενεργοποιεί όταν το προσαρμόσει. */
+export async function duplicatePlacementAction(id: string) {
+  const user = await requirePermission(PERM);
+  const src = await db.adPlacement.findUnique({ where: { id } });
+  if (!src) return { ok: false as const, error: "Δεν βρέθηκε." };
+  const row = await db.adPlacement.create({ data: {
+    slot: src.slot, title: `${src.title} (αντίγραφο)`, image: src.image, imageMobile: src.imageMobile, alt: src.alt, href: src.href,
+    promotionId: src.promotionId, landingId: src.landingId, status: "draft", startsAt: src.startsAt, endsAt: src.endsAt, priority: src.priority,
+    audience: src.audience === null ? Prisma.JsonNull : (src.audience as Prisma.InputJsonValue),
+    design: src.design === null ? Prisma.JsonNull : (src.design as Prisma.InputJsonValue),
+    createdById: user.id,
+  } });
+  await audit(user.id, "ad.create", "AdPlacement", row.id, null, { duplicatedFrom: id });
+  revalidatePath("/admin/prosfores/theseis");
+  return { ok: true as const, id: row.id };
+}
+
+/** Αλλαγή προτεραιότητας από τη λίστα: ανταλλάσσει την τιμή με τον γείτονα στην ίδια θέση (δεν ξαναγράφει όλη τη λίστα). */
+export async function movePlacementPriorityAction(id: string, direction: "up" | "down") {
+  const user = await requirePermission(PERM);
+  const row = await db.adPlacement.findUnique({ where: { id } });
+  if (!row) return { ok: false as const, error: "Δεν βρέθηκε." };
+  const siblings = await db.adPlacement.findMany({ where: { slot: row.slot, status: { not: "archived" } }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] });
+  const i = siblings.findIndex((s) => s.id === id);
+  const j = direction === "up" ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= siblings.length) return { ok: false as const, error: "Δεν αλλάζει." };
+  const neighbor = siblings[j];
+  await db.$transaction([
+    db.adPlacement.update({ where: { id: row.id }, data: { priority: neighbor.priority } }),
+    db.adPlacement.update({ where: { id: neighbor.id }, data: { priority: row.priority } }),
+  ]);
+  await audit(user.id, "ad.update", "AdPlacement", row.id, { priority: row.priority }, { priority: neighbor.priority });
+  const { invalidateAds } = await import("@/lib/promo/landing");
+  invalidateAds();
+  revalidatePath("/admin/prosfores/theseis");
+  return { ok: true as const };
+}
+
+/** Ενεργοποίηση/απενεργοποίηση της προεπισκόπησης ζωνών στις πραγματικές σελίδες (δες lib/promo/zone-preview.ts). */
+export async function setZonePreviewAction(on: boolean) {
+  await requirePermission(PERM);
+  const jar = await cookies();
+  if (on) jar.set(ZONE_PREVIEW_COOKIE, "1", { httpOnly: true, sameSite: "lax", maxAge: 30 * 60, path: "/" });
+  else jar.delete(ZONE_PREVIEW_COOKIE);
+  return { ok: true as const };
 }
 
 // ---- προϊόντα προσφοράς από αρχείο κωδικών + τιμές ανταγωνισμού ----

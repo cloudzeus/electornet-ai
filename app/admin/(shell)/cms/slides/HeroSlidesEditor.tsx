@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import NextLink from "next/link";
 import Image from "@/components/ui/Image";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, CircleAlert, Copy, ExternalLink, Film, GalleryHorizontal, GripVertical, ImagePlus, Info, Loader2, Monitor, Package, Plus, RotateCcw, Save, Search, Send, Smartphone, Trash2, Type, Wrench, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, CircleAlert, Copy, ExternalLink, Film, GalleryHorizontal, GripVertical, ImagePlus, Info, Loader2, Monitor, Package, Plus, RotateCcw, Save, Search, Send, Smartphone, Trash2, Type, X, Zap } from "lucide-react";
 import { CinematicHero } from "@/components/widgets/CinematicHero";
 import { SettingsProvider } from "@/components/site/SettingsProvider";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
@@ -143,14 +144,26 @@ const dayLabel = (day: string, k: number) => {
   return { name: k === 0 ? "Σήμερα" : k === 1 ? "Αύριο" : wd.charAt(0).toUpperCase() + wd.slice(1), date: `${dt.getUTCDate()}/${dt.getUTCMonth() + 1}` };
 };
 
+/** Σχηματάκι του bento hero: κεντρική ζώνη (αριστερά, πλατιά) + πάνω/κάτω δεξιά — μπλε η ζώνη του κουμπιού, γκρι οι άλλες. */
+function HeroZoneGlyph({ zone, active }: { zone: "slides" | "deal" | "services"; active: boolean }) {
+  const cls = (z: typeof zone) => (zone === z ? (active ? "fill-white" : "fill-eu-blue") : active ? "fill-white/25" : "fill-eu-muted-3");
+  return (
+    <svg viewBox="0 0 32 20" className="size-5 shrink-0" role="img" aria-label={zone === "slides" ? "Κεντρική ζώνη" : zone === "deal" ? "Πάνω δεξιά ζώνη" : "Κάτω δεξιά ζώνη"}>
+      <rect x="1" y="1" width="20" height="18" rx="2" className={cls("slides")} />
+      <rect x="23" y="1" width="8" height="8" rx="1.5" className={cls("deal")} />
+      <rect x="23" y="11" width="8" height="8" rx="1.5" className={cls("services")} />
+    </svg>
+  );
+}
+
 /** «Προσφορά ημέρας»: πυκνός πίνακας 14 ημερών· κενή ημέρα = αυτόματα η μεγαλύτερη πραγματική έκπτωση. */
-function DealsPanel({ deals, products, onSet }: { deals: { day: string; productId: string }[]; products: Record<string, ProductInfo>; onSet: (day: string, id: string | null, p?: ProductInfo) => void }) {
+function DealsPanel({ deals, products, onSet, autoToday }: { deals: { day: string; productId: string }[]; products: Record<string, ProductInfo>; onSet: (day: string, id: string | null, p?: ProductInfo) => void; autoToday?: { title: string; image: string | null; manual: boolean; price: number | null; wasPrice: number | null } | null }) {
   const [editing, setEditing] = useState<string | null>(null);
   const days = useMemo(() => nextDays(14), []);
   const set = days.filter((d) => deals.some((x) => x.day === d)).length;
   return (
     <div className="grid gap-2 min-w-0 max-w-4xl">
-      <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)] max-w-[80ch]"><Info className="size-3.5 mt-px shrink-0 text-eu-blue" aria-hidden /><span>Ένα προϊόν ανά ημέρα· τιμή, παλιά τιμή και έκπτωση έρχονται ζωντανά από την προσφορά του, το countdown λήγει τα μεσάνυχτα. Ημέρα χωρίς επιλογή = <b>αυτόματα η μεγαλύτερη πραγματική έκπτωση</b> με απόθεμα (αν δεν υπάρχει, το πλακίδιο κρύβεται).</span></p>
+      <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)] max-w-[80ch]"><Info className="size-3.5 mt-px shrink-0 text-eu-blue" aria-hidden /><span>Ένα προϊόν ανά ημέρα· τίτλος, τιμή, παλιά τιμή και έκπτωση έρχονται ζωντανά από το ίδιο το προϊόν — δεν αλλάζουν εδώ. Το countdown λήγει τα μεσάνυχτα. Ημέρα χωρίς επιλογή = <b>αυτόματα η μεγαλύτερη πραγματική έκπτωση</b> με απόθεμα (αν δεν υπάρχει, το πλακίδιο κρύβεται). Η ετικέτα «ΠΡΟΣΦΟΡΑ ΗΜΕΡΑΣ» και τα κείμενα των κουμπιών αλλάζουν στα <NextLink href="/admin/cms/copy?g=dealTile" className="text-eu-blue font-bold underline">Κείμενα UI</NextLink>, ομάδα «Προσφορά ημέρας».</span></p>
       <div data-help="deals.list" className="rounded-xl border border-eu-line bg-white overflow-hidden">
         <div className="flex items-center gap-2 px-3 py-1.5 bg-eu-surface/70 border-b border-eu-line text-[length:var(--fs-12)]">
           <span className="font-bold text-eu-ink-3 mr-auto">Επόμενες 14 ημέρες</span>
@@ -168,6 +181,17 @@ function DealsPanel({ deals, products, onSet }: { deals: { day: string; productI
                       <span className="relative size-8 shrink-0 rounded bg-eu-surface overflow-hidden">{info?.cutout && <Image src={info.cutout} alt="" fill sizes="32px" className="object-contain" unoptimized={unopt(info.cutout)} />}</span>
                       <span className="min-w-0 grid leading-tight"><span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{info?.title ?? "Επιλεγμένο προϊόν"}</span>{info?.price ? <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums">{priceLong(info.price)}</span> : null}</span>
                     </>
+                  ) : k === 0 && autoToday ? (
+                    <>
+                      <span className="relative size-8 shrink-0 rounded bg-eu-surface overflow-hidden">{autoToday.image && <Image src={autoToday.image} alt="" fill sizes="32px" className="object-contain" unoptimized={unopt(autoToday.image)} />}</span>
+                      <span className="min-w-0 grid leading-tight">
+                        <span className="inline-flex items-center gap-1 text-eu-muted text-[length:var(--fs-11)]"><Zap className="size-3 shrink-0" aria-hidden />αυτόματα τώρα</span>
+                        <span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{autoToday.title}</span>
+                        {autoToday.price != null && <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums">{priceLong(autoToday.price)}{autoToday.wasPrice ? ` (ήταν ${priceLong(autoToday.wasPrice)})` : ""}</span>}
+                      </span>
+                    </>
+                  ) : k === 0 ? (
+                    <span className="inline-flex items-center gap-1 text-eu-muted text-[length:var(--fs-13)]"><Zap className="size-3.5 shrink-0" aria-hidden />Αυτόματα — καμία προσφορά τώρα, το πλακίδιο κρύβεται</span>
                   ) : <span className="inline-flex items-center gap-1 text-eu-muted text-[length:var(--fs-13)]"><Zap className="size-3.5 shrink-0" aria-hidden />Αυτόματα</span>}
                 </span>
                 <span className="flex items-center gap-0.5">
@@ -190,7 +214,7 @@ function ServicesPanel({ all, chosen, onChange }: { all: { slug: string; title: 
   const move = (slug: string, dir: -1 | 1) => { const i = chosen.indexOf(slug), j = i + dir; if (i < 0 || j < 0 || j >= chosen.length) return; const a = [...chosen]; [a[i], a[j]] = [a[j], a[i]]; onChange(a); };
   return (
     <div className="grid gap-2 min-w-0 max-w-4xl">
-      <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)] max-w-[80ch]"><Info className="size-3.5 mt-px shrink-0 text-eu-blue" aria-hidden /><span>Τσέκαρε ποιες υπηρεσίες φαίνονται και με ποια σειρά — προτείνονται 3–4. Στον υπολογιστή φαίνονται οι 4 πρώτες σε λίστα· σε tablet και κινητό εναλλάσσονται μία-μία. Χωρίς επιλογή: οι πρώτες 4. Τα κείμενα αλλάζουν στις <a href="/admin/ypiresies" className="text-eu-blue font-bold underline">Υπηρεσίες</a>.</span></p>
+      <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)] max-w-[80ch]"><Info className="size-3.5 mt-px shrink-0 text-eu-blue" aria-hidden /><span>Τσέκαρε ποιες υπηρεσίες φαίνονται και με ποια σειρά — προτείνονται 3–4. Στον υπολογιστή φαίνονται οι 4 πρώτες σε λίστα· σε tablet και κινητό εναλλάσσονται μία-μία. Χωρίς επιλογή: οι πρώτες 4. Οι τίτλοι/περιγραφές των υπηρεσιών αλλάζουν στις <NextLink href="/admin/ypiresies" className="text-eu-blue font-bold underline">Υπηρεσίες</NextLink>· τα κείμενα του πλακιδίου καταστήματος («Καταστήματα σε όλη την Ελλάδα», «Ένα είναι δίπλα σου») αλλάζουν στα <NextLink href="/admin/cms/copy?g=storeTile" className="text-eu-blue font-bold underline">Κείμενα UI</NextLink>, ομάδα «Πλακίδιο καταστήματος»· ο τίτλος «Υπηρεσίες» πάνω στο πλακίδιο είναι στην ομάδα «Πλακίδιο υπηρεσιών» (ίδια σελίδα).</span></p>
       <div data-help="services.list" className="rounded-xl border border-eu-line bg-white overflow-hidden">
         <div className="flex items-center gap-2 px-3 py-1.5 bg-eu-surface/70 border-b border-eu-line text-[length:var(--fs-12)]">
           <span className="font-bold text-eu-ink-3 mr-auto">Υπηρεσίες</span>
@@ -360,8 +384,8 @@ function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange
   );
 }
 
-export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt, products: p0, settings, canUpload, services: allServices, embedded = false }: { embedded?: boolean; initial: HeroDoc; published: HeroDoc | null; publishedAt: string | null; products: Record<string, ProductInfo>; settings: Settings; canUpload: boolean; services: { slug: string; title: string; blurb: string }[] }) {
-  const [section, setSection] = useState<"slides" | "deal" | "services">("slides");
+export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt, products: p0, settings, canUpload, services: allServices, embedded = false, initialSection, autoToday }: { embedded?: boolean; initial: HeroDoc; published: HeroDoc | null; publishedAt: string | null; products: Record<string, ProductInfo>; settings: Settings; canUpload: boolean; services: { slug: string; title: string; blurb: string }[]; /** άνοιγμα απευθείας σε καρτέλα, π.χ. από τη live προεπισκόπηση ζωνών */ initialSection?: "deal" | "services"; /** τι δείχνει ΤΩΡΑ η σημερινή αυτόματη επιλογή — για να φαίνεται στον πίνακα αντί για σκέτο «Αυτόματα» */ autoToday?: { title: string; image: string | null; manual: boolean; price: number | null; wasPrice: number | null } | null }) {
+  const [section, setSection] = useState<"slides" | "deal" | "services">(initialSection ?? "slides");
   const [doc, setDoc] = useState<HeroDoc>(initial);
   const [savedJson, setSavedJson] = useState(() => stable(initial));
   const [pubJson, setPubJson] = useState(() => (pub0 ? stable(normalizeDoc(pub0)) : null));
@@ -477,17 +501,17 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
             </ul>
           ) : <p className="m-0 rounded-xl bg-white border border-eu-line px-3 py-2 text-eu-green font-bold text-[length:var(--fs-13)] inline-flex items-center gap-1.5"><Check className="size-4" aria-hidden /> Όλα τα ενεργά slides έχουν τίτλο, φωτογραφία με περιγραφή και κουμπί με σωστό σύνδεσμο.</p>
         )}
-        {/* τρία μέρη του hero */}
-        <div data-help="slides.sections" role="tablist" aria-label="Μέρη του hero" className="grid grid-cols-[auto_minmax(0,1fr)_auto] @md:flex gap-0.5 rounded-lg bg-white/70 border border-eu-line p-0.5 @md:justify-self-start">
-          {([["slides", "Slides", GalleryHorizontal, `${doc.slides.length}`], ["deal", "Προσφορά ημέρας", Zap, `${dealsSet}/14`], ["services", "Υπηρεσίες", Wrench, `${(doc.services ?? []).length || 4}`]] as const).map(([id, label, Icon, n]) => (
+        {/* τρεις ζώνες του hero (κεντρική, πάνω δεξιά, κάτω δεξιά) — το σχηματάκι δείχνει ποια */}
+        <div data-help="slides.sections" role="tablist" aria-label="Ζώνες του hero" className="grid grid-cols-[auto_minmax(0,1fr)_auto] @md:flex gap-0.5 rounded-lg bg-white/70 border border-eu-line p-0.5 @md:justify-self-start">
+          {([["slides", "Κεντρική ζώνη", `${doc.slides.length} slides`], ["deal", "Πάνω δεξιά", `${dealsSet}/14 μέρες`], ["services", "Κάτω δεξιά", `${(doc.services ?? []).length || 4} υπηρεσίες`]] as const).map(([id, label, n]) => (
             <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => setSection(id)} className={`inline-flex items-center justify-center gap-1.5 rounded-md min-h-11 md:min-h-8 px-1.5 @md:px-2.5 font-bold text-[length:var(--fs-13)] min-w-0 ${section === id ? "bg-eu-navy text-white" : "text-eu-ink-3 hover:text-eu-navy hover:bg-white"}`}>
-              <Icon className="size-4 shrink-0 hidden @md:block" aria-hidden /><span className="truncate">{label}</span><span className={`hidden @sm:inline tabular-nums text-[length:var(--fs-12)] ${section === id ? "text-white/75" : "text-eu-muted"}`}>{n}</span>
+              <HeroZoneGlyph zone={id} active={section === id} /><span className="truncate">{label}</span><span className={`hidden @sm:inline tabular-nums text-[length:var(--fs-12)] ${section === id ? "text-white/75" : "text-eu-muted"}`}>{n}</span>
             </button>
           ))}
         </div>
       </div>
 
-      {section === "deal" && <DealsPanel deals={doc.deals ?? []} products={products} onSet={setDeal} />}
+      {section === "deal" && <DealsPanel deals={doc.deals ?? []} products={products} onSet={setDeal} autoToday={autoToday} />}
       {section === "services" && <ServicesPanel all={allServices} chosen={doc.services ?? []} onChange={(v) => setDoc((d) => ({ ...d, services: v }))} />}
 
       {section === "slides" && <>

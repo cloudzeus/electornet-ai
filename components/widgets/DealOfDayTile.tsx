@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "@/components/ui/Image";
-import { Plus, Zap } from "lucide-react";
+import { Pencil, Plus, Zap } from "lucide-react";
 import type { Product } from "@/lib/data/types";
 import { discountPct, instalmentLine, priceShort } from "@/lib/format";
 import { useCart } from "@/components/commerce/CartProvider";
@@ -23,13 +23,14 @@ const c = copyOf("dealTile");
  * pointer; «+» flies the photo to the cart. Data: deal-of-day from the CMS
  * schedule, price from the ERP.
  */
-export function DealOfDayTile({ product: p, endsAt }: { product: Product; endsAt: string }) {
+export function DealOfDayTile({ product: p, endsAt, zonePreview }: { product: Product; endsAt: string; /** μόνο στη live προεπισκόπηση ζωνών της διαχείρισης */ zonePreview?: boolean }) {
   const { openQuickBuy, add } = useCart();
   const pct = discountPct(p.price, p.wasPrice);
   const cutout = cutoutFor(p.image);
   return (
     <>
       <div className="group/deal relative h-full bg-white rounded-lg overflow-hidden shadow-[var(--shadow-card)] grid grid-rows-[auto_minmax(0,1fr)_auto] isolate">
+        {zonePreview && <a href="/admin/cms/slides?section=deal" target="_blank" rel="noopener" title="Επεξεργασία: Προσφορά ημέρας" className="absolute z-20 top-2 left-2 inline-flex items-center gap-1 rounded-full bg-eu-blue text-white font-bold text-[11px] px-2 py-1 shadow-[var(--shadow-card)] hover:bg-eu-blue-dark"><Pencil className="size-3" aria-hidden />προσφορά ημέρας</a>}
         <div className="relative flex justify-between items-center px-4 pt-3.5 z-10">
           <span className="inline-flex items-center gap-1.5 font-extrabold text-eu-red text-[length:var(--fs-13)] tracking-wide uppercase">
             <Zap className="size-3.5" aria-hidden /> {c.prosfora_imeras}

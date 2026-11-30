@@ -7,6 +7,13 @@ import { StoreTile } from "./StoreTile";
 import { ServicesTile } from "./ServicesTile";
 import { ZoneBadge } from "@/components/site/ZoneBadge";
 import { copyOf } from "@/lib/cms/copy";
+import { zonePreviewActive } from "@/lib/promo/zone-preview";
+import { Pencil } from "lucide-react";
+
+/** Μόνο στη live προεπισκόπηση ζωνών της διαχείρισης: ετικέτα πάνω σε μία από τις 3 ζώνες του hero. */
+function HeroZonePreviewBadge({ label, href }: { label: string; href: string }) {
+  return <a href={href} target="_blank" rel="noopener" title={`Επεξεργασία: ${label}`} className="absolute z-20 top-2 left-2 inline-flex items-center gap-1 rounded-full bg-eu-blue text-white font-bold text-[11px] px-2 py-1 shadow-[var(--shadow-overlay)] hover:bg-eu-blue-dark"><Pencil className="size-3" aria-hidden />{label}</a>;
+}
 
 const c = copyOf("bento");
 
@@ -32,7 +39,8 @@ interface Props {
  * side by side under the campaign; on phones a single column in the
  * order campaign → deal → store → services.
  */
-export function BentoHero({ slides, deal, store, geoCity, geoSource = "fallback", services, intervalMs, zoneNo, theme, hideServices, bg, accent, emblem, titleColor, textColor }: Props & { /** χρώμα τίτλου και κειμένου των slides (ρυθμίσεις της αρχικής) */ titleColor?: string; textColor?: string; /** «night» = προβολέας πίσω από το hero */ theme?: string; hideServices?: boolean; /** χρώματα καμπάνιας αντί για μπλε / κίτρινο (ρυθμίσεις της αρχικής) */ bg?: string; accent?: string; /** σήμα καμπάνιας στα slides χωρίς προϊόν */ emblem?: string }) {
+export async function BentoHero({ slides, deal, store, geoCity, geoSource = "fallback", services, intervalMs, zoneNo, theme, hideServices, bg, accent, emblem, titleColor, textColor }: Props & { /** χρώμα τίτλου και κειμένου των slides (ρυθμίσεις της αρχικής) */ titleColor?: string; textColor?: string; /** «night» = προβολέας πίσω από το hero */ theme?: string; hideServices?: boolean; /** χρώματα καμπάνιας αντί για μπλε / κίτρινο (ρυθμίσεις της αρχικής) */ bg?: string; accent?: string; /** σήμα καμπάνιας στα slides χωρίς προϊόν */ emblem?: string }) {
+  const zonePreview = await zonePreviewActive();
   // αλλάζουν μόνο οι μεταβλητές χρώματος μέσα στο hero: slides και πλακίδια ακολουθούν χωρίς δικό τους κώδικα
   const hex = (v?: string) => (v && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
   const B = hex(bg), A = hex(accent);
@@ -43,14 +51,16 @@ export function BentoHero({ slides, deal, store, geoCity, geoSource = "fallback"
       {theme === "night" && <div aria-hidden className="eu-spot -z-10" />}
       <ZoneBadge no={zoneNo} />
       <div className={`eu-full p-3 @lg:p-3.5 grid grid-cols-1 @md:grid-cols-2 @5xl:grid-cols-[2fr_1fr] ${deal ? "@5xl:grid-rows-[auto_auto]" : "@5xl:grid-rows-[auto_minmax(0,1fr)]"} gap-3 @lg:gap-3.5`}>
-        <div className="@md:col-span-2 @5xl:col-span-1 @5xl:row-span-2">
+        <div className="relative @md:col-span-2 @5xl:col-span-1 @5xl:row-span-2">
+          {zonePreview && <HeroZonePreviewBadge label="κεντρική ζώνη" href="/admin/cms/slides" />}
           <CinematicHero slides={slides} intervalMs={intervalMs} emblem={emblem} />
         </div>
 
         {deal ? (
           <>
-            <DealOfDayTile product={deal.product} endsAt={deal.endsAt} />
-            <div className={`grid ${hideServices ? "" : "grid-rows-2"} gap-3 @lg:gap-3.5`}>
+            <DealOfDayTile product={deal.product} endsAt={deal.endsAt} zonePreview={zonePreview} />
+            <div className={`relative grid ${hideServices ? "" : "grid-rows-2"} gap-3 @lg:gap-3.5`}>
+              {zonePreview && <HeroZonePreviewBadge label="κάτω δεξιά ζώνη" href="/admin/cms/slides?section=services" />}
               <StoreTile initial={{ id: store.id, slug: store.slug, name: store.name, city: store.city, distanceKm: store.distanceKm, openUntil: store.openUntil, lat: store.lat, lng: store.lng }} geoCity={geoCity} geoSource={geoSource} />
               {!hideServices && <ServicesTile services={services} />}
             </div>

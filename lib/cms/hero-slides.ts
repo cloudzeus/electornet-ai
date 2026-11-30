@@ -105,10 +105,10 @@ export const invalidateHeroDeal = () => heroDealShared.invalidate();
 export const getHeroDeal = cache(() => heroDealShared());
 
 /** Για τη διαχείριση της αρχικής: ποια είναι σήμερα η «Προσφορά ημέρας» και αν ορίστηκε χειροκίνητα ή αυτόματα. */
-export async function heroDealInfo(): Promise<{ title: string; image: string | null; manual: boolean } | null> {
+export async function heroDealInfo(): Promise<{ title: string; image: string | null; manual: boolean; price: number | null; wasPrice: number | null } | null> {
   const manual = !!dealFor(await getPublishedHeroDoc(), new Date());
   const d = await getHeroDeal();
-  return d ? { title: `${d.product.brand} ${d.product.title}`, image: d.product.image ?? null, manual } : null;
+  return d ? { title: `${d.product.brand} ${d.product.title}`, image: d.product.image ?? null, manual, price: d.product.noPrice ? null : d.product.price ?? null, wasPrice: d.product.wasPrice ?? null } : null;
 }
 
 /** Οι υπηρεσίες του πλακιδίου, με τη σειρά που όρισε ο διαχειριστής (αλλιώς οι πρώτες 4). */

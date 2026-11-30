@@ -7,6 +7,7 @@ import type { LandingData, PromoData } from "@/lib/cms/brand-auto";
 import { Countdown } from "@/components/commerce/Countdown";
 import { DealOfDayTile } from "@/components/widgets/DealOfDayTile";
 import { NewsletterForm } from "@/components/widgets/NewsletterForm";
+import { zonePreviewActive } from "@/lib/promo/zone-preview";
 import { BlockHead } from "./BrandFrame";
 
 /**
@@ -18,13 +19,14 @@ const shell = "eu-canvas eu-gutter py-8 @lg:py-12";
 const primary = "inline-flex items-center justify-center gap-2 rounded-full bg-[var(--bs-accent)] text-[var(--bs-accent-ink)] font-extrabold text-[length:var(--fs-15)] px-5 min-h-12 hover:brightness-110";
 
 /** Προσφορά ημέρας: ένα προϊόν σε μεγάλη κάρτα (ίδια με το bento της αρχικής) με αντίστροφη μέτρηση και γρήγορη αγορά. */
-export function DealHero({ b, product, endsAt }: { b: B<"deal-hero">; product: Product | null; endsAt: string | null }) {
+export async function DealHero({ b, product, endsAt }: { b: B<"deal-hero">; product: Product | null; endsAt: string | null }) {
   if (!product) return null;
   const end = endsAt ?? new Date(new Date().setHours(23, 59, 59, 0)).toISOString();
+  const zonePreview = await zonePreviewActive();
   return (
     <section className={shell} aria-label={b.title || "Προσφορά ημέρας"}>
       <BlockHead kicker={b.kicker} title={b.title} />
-      <div className="max-w-3xl min-h-[20rem] @lg:min-h-[22rem]"><DealOfDayTile product={product} endsAt={end} /></div>
+      <div className="max-w-3xl min-h-[20rem] @lg:min-h-[22rem]"><DealOfDayTile product={product} endsAt={end} zonePreview={zonePreview} /></div>
     </section>
   );
 }
