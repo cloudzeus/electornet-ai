@@ -266,3 +266,16 @@ test("ποιο παραστατικό είναι η παραγγελία: λια
   assert.equal(pickOrderDoc([["20", "10000", "0", "299"]], { ...o, total: null }), 0); // χωρίς ποσό δεν ταιριάζουμε χειροκίνητο
   assert.equal(pickOrderDoc([], o), 0);
 });
+
+test("δωρεάν υπηρεσία χωρίς κωδικό SoftOne (φύλαξη): όχι γραμμή, στις παρατηρήσεις· με χρέωση ή με κωδικό μένει γραμμή", () => {
+  const svc = (o: Partial<SaldocOrder["lines"][number]>) => ({ erpCode: null, title: "Φύλαξη συσκευών", qty: 1, listPrice: 0, discPrice: 0, discCoupon: 0, discPayment: 0, vatRate: 24, serviceFor: "Redmi Note 15", ...o });
+  const d = composeSaldoc({ ...base, lines: [...base.lines, svc({})] }, S);
+  assert.deepEqual(d.needs, []);
+  assert.equal(d.data.ITELINES.length, 1);
+  assert.match(String(d.data.SALDOC[0].REMARKS), /ΥΠΗΡΕΣΙΕΣ \(χωρίς χρέωση\)\nΦύλαξη συσκευών — για «Redmi Note 15»/);
+  assert.doesNotMatch(String(composeSaldoc(base, S).data.SALDOC[0].REMARKS), /ΥΠΗΡΕΣΙΕΣ/);
+  // υπηρεσία με χρέωση χωρίς κωδικό: δεν χάνεται ποσό — μπλοκάρει όπως πριν
+  assert.ok(composeSaldoc({ ...base, lines: [...base.lines, svc({ title: "Εγκατάσταση", listPrice: 60 })], total: 309.9 }, S).needs.some((n) => n.includes("Εγκατάσταση")));
+  // υπηρεσία με κωδικό (επέκταση εγγύησης): γραμμή
+  assert.equal(composeSaldoc({ ...base, lines: [...base.lines, svc({ erpCode: "103682", title: "Επέκταση εγγύησης" })] }, S).data.ITELINES.length, 2);
+});

@@ -72,7 +72,12 @@ export interface SaldocLine {
   /** σετ ειδών: το σετ (SPCS) και τα μέλη του όπως ήταν στην παραγγελία — η γραμμή «ανοίγει» σε κύριο + μέλη */
   setSpcs?: number | null;
   setParts?: { mtrl: number; qty: number; name: string; main: boolean }[] | null;
+  /** υπηρεσία (addon): ο τίτλος του προϊόντος στο οποίο ανήκει */
+  serviceFor?: string | null;
 }
+
+/** Δωρεάν υπηρεσία χωρίς είδος στο SoftOne (φύλαξη, παραλαβή κ.λπ.): πάει στις παρατηρήσεις, όχι ως γραμμή — αλλιώς η παραγγελία κολλά. */
+const infoOnlyService = (l: SaldocLine) => l.serviceFor != null && !l.erpCode && l.listPrice === 0;
 
 /**
  * Γραμμή σετ → γραμμές όπως τις γράφει το SoftOne / το σημερινό eshop: το κύριο είδος με όλη την τιμή (και τις εκπτώσεις
@@ -244,7 +249,7 @@ export function composeSaldoc(o: SaldocOrder, s: SaldocSettings): SaldocDoc {
   // δεν είναι η πρώτη γραμμή, το ERP «ανοίγει» μόνο του το σετ και μπερδεύει τις γραμμές: χάνεται η προηγούμενη, μηδενίζονται
   // οι τιμές, σύνολο 0 € (calculate 24/11/2026, EUR-20261116-7979: τηλεόραση + ψυγείο 141700 του σετ 677). Με αρίθμηση το
   // σετ ανοίγει σωστά (το SoftOne προσθέτει το μέλος του με τιμή 0) και το σύνολο βγαίνει ακριβώς.
-  const itelines: Record<string, unknown>[] = expandSetLines(o.lines).map((l, i) => {
+  const itelines: Record<string, unknown>[] = expandSetLines(o.lines.filter((l) => !infoOnlyService(l))).map((l, i) => {
     if (!l.erpCode || !/^\d+$/.test(l.erpCode)) needs.push(l.spcs ? `Τα μέλη του σετ για «${l.title}» (η παραγγελία δεν κράτησε στιγμιότυπο)` : `Κωδικός είδους SoftOne για «${l.title}»`);
     const price = ceil2(netOf(l.listPrice, l.vatRate));
     // δώρο / δωρεάν: η έκπτωση καλύπτει ακριβώς την αξία (μηδενική γραμμή)· μέλος σετ με τιμή 0: απλώς 0
@@ -308,6 +313,7 @@ export function composeSaldoc(o: SaldocOrder, s: SaldocSettings): SaldocDoc {
   // πελάτη τελευταίες, ώστε ένα μακρύ κείμενο να μην κόψει τις οδηγίες.
   const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
   const cod = o.payment === "cod", atStore = o.payment === "store", inst = o.pay?.instalments ?? 1;
+  const services = o.lines.filter(infoOnlyService);
   const remarks = [
     "ΠΛΗΡΩΜΗ",
     `Τρόπος: ${PAY_LABEL[o.payment] ?? (o.payment || "δεν δηλώθηκε")}${inst > 1 ? ` σε ${inst} δόσεις` : ""}`,
@@ -323,6 +329,7 @@ export function composeSaldoc(o: SaldocOrder, s: SaldocSettings): SaldocDoc {
     `${o.fulfilment === "click-collect" ? "Σημείο" : "Παράδοση"}: ${[ship.line, o.fulfilment !== "click-collect" && !o.locker ? ship.district : null].filter(Boolean).join(", ") || "—"}`,
     o.slots?.length ? `Ώρες που βολεύουν τον πελάτη για τηλέφωνο: ${o.slots.join(", ")}` : null,
     o.fulfilment === "click-collect" ? null : (o.shippingFee > 0 ? `Μεταφορικά${cod ? " και χρέωση αντικαταβολής" : ""}: ${eur(o.shippingFee)} (επιβάρυνση «Μεταφορικά» στο παραστατικό)` : "Μεταφορικά: δωρεάν"),
+    ...(services.length ? ["", "ΥΠΗΡΕΣΙΕΣ (χωρίς χρέωση)", ...services.map((l) => `${l.title} — για «${l.serviceFor}»`)] : []),
     "",
     "ΠΕΛΑΤΗΣ",
     o.email ? `Email: ${o.email}` : null,

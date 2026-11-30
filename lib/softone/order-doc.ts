@@ -56,8 +56,8 @@ export async function saldocForOrder(orderId: string, client: Client = db): Prom
       // σετ: ανοίγει σε κύριο + μέλη από το στιγμιότυπο της αγοράς (όχι από τα σημερινά μέλη του SoftOne)
       setSpcs: l.setSpcs, setParts: (l.setParts ?? null) as SaldocLine["setParts"],
     });
-    // υπηρεσίες της γραμμής (εγκατάσταση, επέκταση εγγύησης κ.λπ.): δική τους γραμμή — ο κωδικός είδους ορίζεται ανά υπηρεσία
-    for (const a of l.addons) lines.push({ erpCode: S1_SERVICE_MTRL[a.service.slug] ?? null, title: a.service.title, qty: 1, listPrice: n(a.price), discPrice: 0, discCoupon: 0, discPayment: 0, vatRate: 24 });
+    // υπηρεσίες της γραμμής: με κωδικό είδους (S1_SERVICE_MTRL) δική τους γραμμή· δωρεάν χωρίς κωδικό → παρατηρήσεις (composeSaldoc)
+    for (const a of l.addons) lines.push({ erpCode: S1_SERVICE_MTRL[a.service.slug] ?? null, title: a.service.title, qty: 1, listPrice: n(a.price), discPrice: 0, discCoupon: 0, discPayment: 0, vatRate: 24, serviceFor: l.title });
   }
 
   // τιμολόγιο: η καρτέλα του πελάτη στο SoftOne με αυτόν τον ΑΦΜ — όποια κράτησε η παραγγελία από προηγούμενη αποστολή,

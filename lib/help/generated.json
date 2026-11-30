@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-30T11:34:09.581Z",
+ "generatedAt": "2026-11-30T14:54:27.518Z",
  "routes": [
   {
    "route": "/admin",
@@ -711,6 +711,11 @@
    ],
    "changes": [
     {
+     "hash": "d3320c0",
+     "date": "2026-11-30T13:34:17+02:00",
+     "text": "Σετ: ανά κύριο είδος ισχύει μόνο το νεότερο ενεργό «Set ειδών»"
+    },
+    {
      "hash": "ae012f1",
      "date": "2026-11-21T14:46:14+02:00",
      "text": "Διαθεσιμότητα και σετ όπως το παλιό site: «Άμεσα» από 6 τεμάχια, σετ «+ Δώρο» κρυφά"
@@ -754,14 +759,9 @@
      "hash": "28822b2",
      "date": "2026-11-12T08:20:48+02:00",
      "text": "Βιβλιοθήκη πολυμέσων ως παράθυρο επιλογής: το «Επιλογή» μένει πάντα ορατό και το πλέγμα έχει κανονικές κάρτες"
-    },
-    {
-     "hash": "ee72918",
-     "date": "2026-11-12T07:20:08+02:00",
-     "text": "Κωτσόβολος: σύνδεσμοι χωρίς 404"
     }
    ],
-   "updatedAt": "2026-11-21T14:46:14+02:00",
+   "updatedAt": "2026-11-30T13:34:17+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog-d.jpg",
     "mobile": "/api/help-shot/catalog-m.jpg"
@@ -2986,7 +2986,6 @@
     "order.invoice",
     "order.erp",
     "order.erp.send",
-    "order.erp.full",
     "order.notes",
     "order.history",
     "order.promos",
@@ -3088,7 +3087,6 @@
     "order.invoice",
     "order.erp",
     "order.erp.send",
-    "order.erp.full",
     "order.notes",
     "order.history",
     "order.promos",
@@ -5347,20 +5345,6 @@
    "shots": {}
   },
   {
-   "route": "/admin/tmp-chain",
-   "slug": "tmp-chain",
-   "file": "app/admin/(shell)/tmp-chain/page.tsx",
-   "title": "tmp-chain",
-   "doc": "",
-   "perm": "orders.read",
-   "nav": null,
-   "dynamic": false,
-   "helpKeys": [],
-   "changes": [],
-   "updatedAt": null,
-   "shots": {}
-  },
-  {
    "route": "/admin/ypiresies",
    "slug": "ypiresies",
    "file": "app/admin/(shell)/ypiresies/page.tsx",
@@ -5388,6 +5372,12 @@
   }
  ],
  "recent": [
+  {
+   "hash": "d3320c0",
+   "date": "2026-11-30T13:34:17+02:00",
+   "text": "Σετ: ανά κύριο είδος ισχύει μόνο το νεότερο ενεργό «Set ειδών»",
+   "routes": []
+  },
   {
    "hash": "001a2cc",
    "date": "2026-11-30T12:32:04+02:00",
@@ -5682,12 +5672,6 @@
     "/admin/orders",
     "/admin/orders/[number]"
    ]
-  },
-  {
-   "hash": "8e8793d",
-   "date": "2026-11-24T15:48:55+02:00",
-   "text": "Παλιές διευθύνσεις του euronics.gr: μόνιμη ανακατεύθυνση στις νέες σελίδες",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -6098,9 +6082,6 @@
    "app/admin/(shell)/orders/[number]/OrderView.tsx"
   ],
   "order.erp.send": [
-   "app/admin/(shell)/orders/[number]/OrderView.tsx"
-  ],
-  "order.erp.full": [
    "app/admin/(shell)/orders/[number]/OrderView.tsx"
   ],
   "order.notes": [
