@@ -103,7 +103,7 @@ export function CartView({ services: catalog, crossSell }: { services: Service[]
             <div className="flex items-center gap-3">
               <Truck className="size-6 shrink-0" aria-hidden />
               <div className="flex-1 font-bold text-[length:var(--fs-16)]">
-                {freeByPromo ? `${quote!.freeShipping!.label} — έχεις δωρεάν μεταφορικά.` : "Δωρεάν μεταφορικά όπου έχουμε κατάστημα, όσο μικρή κι αν είναι η παραγγελία."}
+                {freeByPromo ? `${quote!.freeShipping!.label} — έχεις δωρεάν μεταφορικά.` : "Δωρεάν παράδοση έως 15 χλμ από κατάστημα, όσο μικρή κι αν είναι η παραγγελία."}
                 {!freeByPromo && <span className="block font-semibold opacity-80 text-[length:var(--fs-13)]">Στο ταμείο βάζεις τον Τ.Κ. σου και βλέπεις αν η περιοχή σου είναι δωρεάν ή τι χρεώνεται. Η παραλαβή από κατάστημα είναι πάντα χωρίς χρέωση.</span>}
               </div>
             </div>
@@ -212,7 +212,7 @@ export function CartView({ services: catalog, crossSell }: { services: Service[]
 
           <div className="grid grid-cols-1 @xl:grid-cols-3 gap-3">
             {[
-              { icon: Truck, t: "Στη διεύθυνσή σου", s: zipNeeded ? (hint?.free ? `Δωρεάν στην περιοχή σου (${hint.place}) · 1–3 εργάσιμες` : "Δωρεάν όπου έχουμε κατάστημα · 1–3 εργάσιμες") : shipping === 0 ? "Δωρεάν · 1–3 εργάσιμες" : `${priceLong(shipping)} · 1–3 εργάσιμες` },
+              { icon: Truck, t: "Στη διεύθυνσή σου", s: zipNeeded ? (hint?.free ? `Δωρεάν στην περιοχή σου (${hint.place}) · 1–3 εργάσιμες` : "Δωρεάν έως 15 χλμ από κατάστημα · 1–3 εργάσιμες") : shipping === 0 ? "Δωρεάν · 1–3 εργάσιμες" : `${priceLong(shipping)} · 1–3 εργάσιμες` },
               { icon: StoreIcon, t: "Παραλαβή από κατάστημα", s: "Δωρεάν · SMS όταν είναι έτοιμη" },
               { icon: RotateCcw, t: "Άλλαξες γνώμη;", s: "14 ημέρες δωρεάν επιστροφή" },
             ].map((x) => (
@@ -265,7 +265,7 @@ export function CartView({ services: catalog, crossSell }: { services: Service[]
               {(quote?.gifts.length ?? 0) > 0 && <Row k={quote!.gifts.length === 1 ? "Δώρο" : `Δώρα (${quote!.gifts.length})`} v="0,00 €" cls="text-eu-green" />}
               {/* πριν ξέρουμε την περιοχή δεν δείχνουμε ποσό ούτε «δωρεάν»: το σύνολο είναι μερικό και ενημερώνεται στο ταμείο */}
               <Row k="Μεταφορικά" v={zipNeeded ? c.ypologizontai_sto_tameio : quote?.shipPending ? "Υπολογισμός…" : shipping === 0 ? "Δωρεάν" : priceLong(shipping)} cls={!zipNeeded && shipping === 0 ? "text-eu-green" : ""} />
-              {zipNeeded && <p className="m-0 -mt-1 text-eu-muted text-[length:var(--fs-12)]">{hint?.free ? `Έχουμε κατάστημα Euronics κοντά σου (${hint.place}): εκεί η παράδοση είναι δωρεάν — το επιβεβαιώνουμε με τον Τ.Κ. σου.` : "Δωρεάν στις περιοχές με κατάστημα Euronics· αλλού ισχύει ο τιμοκατάλογος του τρόπου που θα διαλέξεις."}</p>}
+              {zipNeeded && <p className="m-0 -mt-1 text-eu-muted text-[length:var(--fs-12)]">{hint?.free ? `Έχουμε κατάστημα Euronics κοντά σου (${hint.place}): εκεί η παράδοση είναι δωρεάν — το επιβεβαιώνουμε με τον Τ.Κ. σου.` : "Δωρεάν έως 15 χλμ από κατάστημα Euronics· πιο μακριά ισχύει η χρέωση του τρόπου που θα διαλέξεις."}</p>}
               <Row k="ΦΠΑ 24% (περιλαμβάνεται)" v={priceLong(vat)} cls="text-eu-muted-2 text-[length:var(--fs-14)]" />
               <div className="flex justify-between items-baseline border-t-2 border-eu-line pt-3 mt-1">
                 <dt className="font-extrabold text-eu-ink text-[length:var(--fs-17)]">{zipNeeded ? c.meriko_synolo : c.synolo}</dt>

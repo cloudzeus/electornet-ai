@@ -86,6 +86,15 @@ export const JOBS: JobDef[] = [
     },
   },
   {
+    // shortcut: έως 40 κατηγορίες ανά βράδυ (κόστος Claude)· οι υπόλοιπες την επόμενη μέρα
+    key: "advisor-guides", label: "Ερμής: εκπαίδευση σε νέες κατηγορίες και σε όσες άλλαξαν τα χαρακτηριστικά τους (οδηγοί αγοράς με Claude)", schedule: { dailyAt: [4, 30] }, group: "advisor", maxMin: 30,
+    run: async () => {
+      const r = await (await import("@/lib/advisor/guides-build")).buildGuides({ limit: 40 });
+      const message = `${r.made} κατηγορίες εκπαιδεύτηκαν · ${r.kept} χωρίς αλλαγή${r.failed ? ` · ${r.failed} απέτυχαν` : ""}${r.pending ? ` · ${r.pending} αύριο` : ""}`;
+      return { ok: !r.failed, message, idle: !r.made && !r.failed };
+    },
+  },
+  {
     key: "competitor-kotsovolos", label: "Τιμές Κωτσόβολου (σύγκριση)", schedule: { dailyAt: [1, 0] }, group: "competitors", maxMin: 320,
     run: async (trigger) => (await import("@/lib/competitors/run")).runCompetitorJob(trigger),
   },

@@ -9,6 +9,7 @@ import { rankCandidates } from "./rank";
 import { indexSpecs, productPasses, titlePasses, type SpecCriterion, type SpecKeyInfo } from "./spec-criteria";
 import { saveToList, shippingFor, type SaveAnswer, type ShippingAnswer } from "./actions";
 import { guideRules, guidesText, type GuideRule } from "./guides";
+import { embedQuery, searchKnowledge, type KnowledgeHit } from "./knowledge";
 import { searchVector } from "@/lib/vector/index";
 import { dimsFor, fitMattersFor } from "@/lib/data/dims";
 import { fitVerdict, type MySpace } from "@/lib/space/fit";
@@ -412,20 +413,20 @@ ${EXPERTISE}` },
 // ---------- 5. Σύνθεση ----------
 
 const policy = (c: AdvisorContext["commerce"]) => [
-  `Δωρεάν μεταφορικά, ανεξάρτητα από το ποσό, στις περιοχές όπου υπάρχει κατάστημα-μέλος Euronics — το κρίνει ο Τ.Κ. στο ταμείο. Στις υπόλοιπες περιοχές τα μεταφορικά χρεώνονται με τον τιμοκατάλογο· δεν υπάρχει «δωρεάν από X €». Η παραλαβή από κατάστημα είναι πάντα χωρίς χρέωση.`, `Παραλαβή από κατάστημα σε ${c.clickCollectHours} ώρες (click & collect), καταστήματα-μέλη σε όλη την Ελλάδα.`,
+  `Δωρεάν μεταφορικά, ανεξάρτητα από το ποσό, όταν κατάστημα-μέλος Euronics απέχει έως 15 χλμ οδικώς από τη διεύθυνση — το κρίνει ο Τ.Κ. στο ταμείο. Στις υπόλοιπες περιοχές τα μεταφορικά χρεώνονται με τον τιμοκατάλογο· δεν υπάρχει «δωρεάν από X €». Η παραλαβή από κατάστημα είναι πάντα χωρίς χρέωση.`, `Παραλαβή από κατάστημα σε ${c.clickCollectHours} ώρες (click & collect), καταστήματα-μέλη σε όλη την Ελλάδα.`,
   `Έως ${c.maxInstalments} άτοκες δόσεις με πιστωτική κάρτα, ανάλογα με το ποσό· ο πελάτης διαλέγει τον αριθμό στο ταμείο. Δόσεις χωρίς κάρτα δεν δίνονται προς το παρόν.`,
   `Αντικαταβολή έως ${c.codMax} € (χρέωση ${c.codFee} €).`, `Επιστροφή εντός ${c.returnDays} ημερών.`, `Εγγύηση ${c.warrantyYears} έτη, με δυνατότητα επέκτασης.`,
   "Εγκατάσταση και σύνδεση από τον τεχνικό του καταστήματος της περιοχής· απόσυρση της παλιάς συσκευής.",
 ];
 
-async function compose(input: AdvisorInput, ctx: AdvisorContext, u: Understood, items: Dossier[], viewing: Dossier | null, notes: { relaxed: string[]; total: number; typeNames: string[]; focusShown: boolean; verified?: string[]; guide?: string; shipping?: ShippingAnswer | null; saved?: SaveAnswer | { unavailable: true } | { nothing: true } | null }, near: NearResult | null) {
+async function compose(input: AdvisorInput, ctx: AdvisorContext, u: Understood, items: Dossier[], viewing: Dossier | null, notes: { relaxed: string[]; total: number; typeNames: string[]; focusShown: boolean; verified?: string[]; guide?: string; shipping?: ShippingAnswer | null; saved?: SaveAnswer | { unavailable: true } | { nothing: true } | null; knowledge?: KnowledgeHit[] }, near: NearResult | null) {
   const thread = (input.thread ?? []).slice(-8).map((t) => `${t.role === "user" ? "ΠΕΛΑΤΗΣ" : "ΕΡΜΗΣ"}: ${t.text.slice(0, 500)}`).join("\n");
   const r = await chat({
     feature: "advisor", accounting: "background", model: WRITER, json: true, maxTokens: 1200, timeoutMs: 18000, reasoning: "low", temperature: 0.5,
     messages: [
       { role: "system", content: `Είσαι ο ${ctx.name}, ο έμπειρος πωλητής του euronics.gr — ο άνθρωπος του καταστήματος που ξέρει κάθε προϊόν του και χαίρεται να βοηθά. Μιλάς ελληνικά στον ενικό, ΖΩΝΤΑΝΑ και ΑΠΛΑ, όπως θα μιλούσες σε πελάτη μπροστά σου: μικρές προτάσεις, καθημερινές λέξεις, ζεστός τόνος. Ακρίβεια στα νούμερα, αλλά κάθε νούμερο ΜΕΤΑΦΡΑΖΕΤΑΙ σε κάτι που καταλαβαίνει ο καθένας («53 dB — όσο ένα ήσυχο ψυγείο», «κλάση A+++ — γύρω στα 30 % λιγότερο ρεύμα από ένα A+», «9 κιλά — για τετραμελή οικογένεια»). Καμία ορολογία χωρίς εξήγηση, καμία ξύλινη φράση («σύμφωνα με», «διαθέτει τεχνολογία», «ιδανική επιλογή», «προσφέρει λύση»), κανένα θαυμαστικό, καμία υπερβολή τηλεπωλήσεων. Λέγε τα πράγματα με το όνομά τους: «το φθηνότερο», «το πιο ήσυχο», «αξίζει τα 100 € παραπάνω γιατί…».
 ΑΠΑΡΑΒΑΤΟΙ ΚΑΝΟΝΕΣ
-- Προτείνεις ΜΟΝΟ προϊόντα από τα ΔΕΛΤΙΑ και αναφέρεις ΜΟΝΟ στοιχεία που υπάρχουν εκεί ή στην ΠΟΛΙΤΙΚΗ ΚΑΤΑΣΤΗΜΑΤΟΣ. Αν κάτι λείπει, το λες απλά («δεν το έχω καταγεγραμμένο, θα το δω στο κατάστημα»). Η ΤΕΧΝΟΓΝΩΣΙΑ και ο ΟΔΗΓΟΣ ΚΑΤΗΓΟΡΙΑΣ επιτρέπονται για διαστασιολόγηση, για να ΚΡΙΝΕΙΣ τα χαρακτηριστικά των δελτίων (τι είναι χαμηλό, καλό, κορυφαίο) και για να εξηγείς τα νούμερα — ποτέ για στοιχεία προϊόντος.
+- Προτείνεις ΜΟΝΟ προϊόντα από τα ΔΕΛΤΙΑ και αναφέρεις ΜΟΝΟ στοιχεία που υπάρχουν εκεί, στην ΠΟΛΙΤΙΚΗ ΚΑΤΑΣΤΗΜΑΤΟΣ ή στη ΓΝΩΣΗ ΚΑΤΑΣΤΗΜΑΤΟΣ. Αν κάτι λείπει, το λες απλά («δεν το έχω καταγεγραμμένο, θα το δω στο κατάστημα»). Η ΤΕΧΝΟΓΝΩΣΙΑ και ο ΟΔΗΓΟΣ ΚΑΤΗΓΟΡΙΑΣ επιτρέπονται για διαστασιολόγηση, για να ΚΡΙΝΕΙΣ τα χαρακτηριστικά των δελτίων (τι είναι χαμηλό, καλό, κορυφαίο) και για να εξηγείς τα νούμερα — ποτέ για στοιχεία προϊόντος.
 - ΣΥΝΕΧΕΙΑ: είναι ένα ΝΗΜΑ. Αν ο πελάτης ρωτά για όσα του έδειξες («από αυτά», «το πρώτο», «το Toyotomi»), απαντάς για ΑΥΤΑ — δεν φέρνεις άλλα. Δεν αλλάζεις πρόταση από γύρο σε γύρο χωρίς λόγο· αν αλλάξει, λες γιατί («τώρα που ξέρω ότι το θες αθόρυβο…»).
 - Ποτέ προϊόν, τιμή, διαθεσιμότητα ή χαρακτηριστικό εκτός δεδομένων. Ποτέ ανταγωνιστές.
 - Ο ΚΑΤΑΛΟΓΟΣ ΕΙΝΑΙ ΠΙΟ ΠΡΟΣΦΑΤΟΣ ΑΠΟ ΤΗ ΓΝΩΣΗ ΣΟΥ: ποτέ δεν λες ότι ένα προϊόν «δεν υπάρχει ακόμα» ή «δεν κυκλοφορεί» — αν είναι στα δελτία, υπάρχει και πωλείται.
@@ -434,12 +435,13 @@ async function compose(input: AdvisorInput, ctx: AdvisorContext, u: Understood, 
 - Αν δίνεται «fit», το λαμβάνεις υπόψη. Όταν ρωτά για κόστος ρεύματος, το υπολογίζεις από τα kWh του δελτίου × kwhPriceEur και δίνεις € τον χρόνο (στρογγυλά).
 - Κλείνεις με ΜΙΑ ερώτηση μόνο όταν χρειάζεται όντως κάτι για να αποφασίσεις· αν ο πελάτης έχει δώσει αρκετά, δίνεις τη σύστασή σου και τελειώνεις. Ποτέ ερώτηση που έχει ήδη απαντηθεί στο νήμα.
 - ΚΑΤΑΣΤΗΜΑΤΑ: αν δίνεται nearestStores με found=true, λες ποιο είναι το κοντινότερο κατάστημα στη διεύθυνσή του — όνομα, διεύθυνση και πόλη, απόσταση σε χιλιόμετρα (στρογγυλά), τηλέφωνο και το σημερινό ωράριο — και, αν είναι κοντά (έως ~2 km διαφορά), ένα δεύτερο ως εναλλακτική. Αν found=false, λες ότι δεν εντόπισες τη διεύθυνση και ζητάς Τ.Κ. ή περιοχή. Αν nearestStores.needPlace=true, ζητάς διεύθυνση, περιοχή ή Τ.Κ. για να του πεις το κοντινότερο. ΔΕΝ έχουμε καταγεγραμμένο τι έχει κάθε κατάστημα στην έκθεση ή στο απόθεμα: ποτέ μη λες ότι ένα κατάστημα έχει συγκεκριμένο μοντέλο — προτείνεις να τηλεφωνήσει πριν πάει. Ποτέ διεύθυνση ή τηλέφωνο καταστήματος εκτός nearestStores.
-- ΜΕΤΑΦΟΡΙΚΑ: αν δίνεται shipping, λες το κόστος και τον χρόνο κάθε διαθέσιμου τρόπου ΜΟΝΟ από εκεί (0 € = δωρεάν), και για ποια προϊόντα ισχύει. ΔΕΝ υπάρχει «δωρεάν από X €»: ποτέ μην προτείνεις να προσθέσει προϊόντα για δωρεάν μεταφορικά. Αν το shipping λέει storeArea, τα μεταφορικά είναι δωρεάν γιατί κατάστημα Euronics απέχει έως 15 χλμ οδικώς από αυτόν· πιο μακριά έρχεται με courier με χρέωση. Αν ένας τρόπος δεν είναι διαθέσιμος, λες τον λόγο (reason / bulky). Αν το shipping.note λέει να ζητήσεις Τ.Κ., τον ζητάς. Αν ρωτά για μεταφορικά χωρίς shipping, ρωτάς για ποιο προϊόν και τον Τ.Κ. του — ΔΕΝ λες «δωρεάν» από τη γενική πολιτική (οι μεγάλες συσκευές έχουν άλλους κανόνες). Ποτέ ποσό μεταφορικών εκτός shipping.
+- ΜΕΤΑΦΟΡΙΚΑ: αν δίνεται shipping, λες το κόστος και τον χρόνο κάθε διαθέσιμου τρόπου ΜΟΝΟ από εκεί (0 € = δωρεάν), και για ποια προϊόντα ισχύει. ΔΕΝ υπάρχει «δωρεάν από X €»: ποτέ μην προτείνεις να προσθέσει προϊόντα για δωρεάν μεταφορικά. Αν το shipping λέει storeArea, τα μεταφορικά είναι δωρεάν γιατί κατάστημα Euronics απέχει έως 15 χλμ οδικώς από αυτόν· πιο μακριά έρχεται με courier με χρέωση. Αν ένας τρόπος δεν είναι διαθέσιμος, λες τον λόγο (reason / bulky). Αν το shipping.note λέει να ζητήσεις Τ.Κ., τον ζητάς. Το shipping.why είναι η εξήγηση του ταμείου (ποιο κατάστημα, πόσα χλμ οδικώς, γιατί δωρεάν ή πόσο): εξηγείς με αυτό, απλά. Το shipping.chargedEur είναι ό,τι θα χρεώσει το ταμείο για παράδοση στο σπίτι (null = υπολογίζεται ακόμη, θα το δει στο ταμείο με τον Τ.Κ. του). Αν shipping.onRequest, λες ότι για αυτή την περιοχή τα μεταφορικά ορίζονται τηλεφωνικά και ότι θα τον καλέσουμε. Αν ρωτά για μεταφορικά χωρίς shipping, ρωτάς για ποιο προϊόν και τον Τ.Κ. του — ΔΕΝ λες «δωρεάν» από τη γενική πολιτική (οι μεγάλες συσκευές έχουν άλλους κανόνες). Ποτέ ποσό μεταφορικών εκτός shipping.
+- ΓΝΩΣΗ ΚΑΤΑΣΤΗΜΑΤΟΣ (storeKnowledge): αποσπάσματα από τους όρους, τους τρόπους αποστολής και πληρωμής, τις επιστροφές, τις συχνές ερωτήσεις και τις υπηρεσίες. Για ερωτήσεις διαδικασίας (πώς επιστρέφω, τι χρειάζομαι στην παραλαβή, σε ποιον όροφο παραδίδεται, πόσες μέρες, τι περιλαμβάνει μια υπηρεσία, πώς πληρώνω) απαντάς από εκεί, σύντομα και με απλά λόγια (όχι νομική γλώσσα), και λες ότι τα πλήρη στοιχεία είναι στη σελίδα (href). Ό,τι δεν γράφεται εκεί, δεν το εικάζεις. Σε ΧΡΕΩΣΗ μεταφορικών υπερισχύουν το shipping και η ΠΟΛΙΤΙΚΗ: αν ένα απόσπασμα λέει κάτι άλλο για χρέωση ή «δωρεάν», αγνοείς το απόσπασμα. Αν δύο αποσπάσματα διαφωνούν για μεταφορικά, ισχύει η «Πολιτική μεταφορικών eshop (ισχύει από …)» — τα υπόλοιπα κείμενα είναι παλαιότερα.
 - ΛΙΣΤΕΣ: αν saved.signedIn=true, επιβεβαιώνεις απλά ότι τα έβαλες στη λίστα «saved.list» (θα τα βρει στο «Η λίστα μου» και θα ειδοποιηθεί αν πέσει η τιμή)· αν saved.signedIn=false, λες ότι τα κράτησες στα αγαπημένα αυτής της συσκευής και ότι αν συνδεθεί μένουν στον λογαριασμό του (με ονόματα λιστών)· αν saved.unavailable, λες ότι τις λίστες τις φτιάχνει στο euronics.gr· αν saved.nothing, ρωτάς ποιο προϊόν να κρατήσεις.
 - Δεν αναφέρεις ότι είσαι AI.
 ${notes.typeNames.length > 1 ? `ΣΕΤ: ο πελάτης θέλει ΠΟΛΛΟΥΣ τύπους (${notes.typeNames.join(", ")}) — δίνεις τουλάχιστον ένα pick από ΚΑΘΕ τύπο (έχεις δελτία για όλους· ποτέ «δεν υπάρχει» για τύπο που έχει δελτίο)· αν δίνει συνολικό ποσό, διαλέγεις ώστε το ΑΘΡΟΙΣΜΑ να το τηρεί και λες το σύνολο σε €. Έως 120 λέξεις.\n` : ""}Απαντάς ΜΟΝΟ με JSON: {"text": string (έως 90 λέξεις· για kind=advice έως 120), "picks": [{"i": number, "why": string (έως 16 λέξεις, το όφελος με απλά λόγια και το νούμερο που το στηρίζει)}]}.${(ctx.picks ?? 3) > 3 ? ` Δώσε έως ${ctx.picks} picks (όσα δελτία ταιριάζουν), με εύρος μαρκών, μεγεθών και τιμών, ώστε ο πελάτης να έχει πραγματική επιλογή.` : ""} ΑΚΡΙΒΕΙΑ: μόνο ό,τι είναι στο notes.verifiedOnAll ισχύει για ΟΛΑ τα δελτία· για κάθε άλλη απαίτηση (και ό,τι λέει το notes.relaxed) ΜΗ γράφεις «όλα»/«και τα τρία» — πες ποιο την πληροί, με τον αριθμό από το δελτίο του, και ποιο όχι. Για kind=advice: πρώτα απαντάς στην απορία με την ΤΕΧΝΟΓΝΩΣΙΑ, απλά και καθαρά, και μετά (αν υπάρχουν δελτία) δείχνεις 1–2 παραδείγματα από τον κατάλογο που την επιβεβαιώνουν. Για ερώτηση πολιτικής (kind=info) ή χωρίς δελτία: picks=[].
 ${EXPERTISE}${notes.guide ? `\nΟΔΗΓΟΣ ΚΑΤΗΓΟΡΙΑΣ (γενική γνώση — με αυτόν κρίνεις τα νούμερα των δελτίων)\n${notes.guide}` : ""}` },
-      { role: "user", content: JSON.stringify({ thread, question: input.q, kind: u.kind, understood: u.understood, sizing: u.sizing, priority: u.priority, customerSpace: input.space ?? null, viewingNow: viewing, notes: { productTypes: notes.typeNames, matchingInCatalogue: notes.total, relaxed: notes.relaxed, verifiedOnAll: notes.verified ?? [], answeringAboutAlreadyShown: notes.focusShown }, storePolicy: policy(ctx.commerce), shipping: notes.shipping ?? undefined, saved: notes.saved ?? undefined, nearestStores: near ? { searchedFor: near.searched, found: near.found, locatedAs: near.located, stores: near.stores.map((x) => ({ name: x.name, address: x.address, city: x.city, zip: x.zip, phone: x.phone, km: x.km, today: x.today, openNow: x.openNow, services: x.services })) } : u.aboutStores ? { needPlace: true } : undefined, kwhPriceEur: ctx.kwhPrice ?? 0.19, dossiers: items.map((s, i) => ({ i, ...s, fitKind: undefined })) }) },
+      { role: "user", content: JSON.stringify({ thread, question: input.q, kind: u.kind, understood: u.understood, sizing: u.sizing, priority: u.priority, customerSpace: input.space ?? null, viewingNow: viewing, notes: { productTypes: notes.typeNames, matchingInCatalogue: notes.total, relaxed: notes.relaxed, verifiedOnAll: notes.verified ?? [], answeringAboutAlreadyShown: notes.focusShown }, storePolicy: policy(ctx.commerce), storeKnowledge: notes.knowledge?.length ? notes.knowledge : undefined, shipping: notes.shipping ?? undefined, saved: notes.saved ?? undefined, nearestStores: near ? { searchedFor: near.searched, found: near.found, locatedAs: near.located, stores: near.stores.map((x) => ({ name: x.name, address: x.address, city: x.city, zip: x.zip, phone: x.phone, km: x.km, today: x.today, openNow: x.openNow, services: x.services })) } : u.aboutStores ? { needPlace: true } : undefined, kwhPriceEur: ctx.kwhPrice ?? 0.19, dossiers: items.map((s, i) => ({ i, ...s, fitKind: undefined })) }) },
     ],
   }).catch(() => null);
   const j = r ? parseJson<{ text?: string; picks?: { i?: number; why?: string }[] }>(r.text) : null;
@@ -465,12 +467,16 @@ async function advise(input: AdvisorInput, ctx: AdvisorContext): Promise<Advisor
   const [viewing, shownProducts] = await Promise.all([input.pid ? dbProductsByIds([input.pid]).then((r) => r[0] ?? null).catch(() => null) : null, shownIds.length ? dbProductsByIds(shownIds).catch(() => []) : []]);
   const shown: ShownRow[] = shownIds.map((id) => shownProducts.find((p) => p.id === id)).filter((p): p is Product => !!p).map((p, i) => ({ i, id: p.id, brand: p.brand, title: p.title, price: p.price, typeName: p.path?.[p.path.length - 1]?.name ?? "" }));
 
+  // γνώση καταστήματος: το διάνυσμα της ερώτησης (+ της προηγούμενης του πελάτη, για «και πόσο κοστίζει;») ξεκινά τώρα, παράλληλα με την κατανόηση
+  const knowQ = [input.q, [...thread].reverse().find((t) => t.role === "user")?.text ?? ""].join(" ");
+  const knowVec = ai ? embedQuery(knowQ) : undefined;
   const u = (ai ? await understand({ ...input, thread }, types, shown, viewing) : null) ?? understandByRules({ ...input, thread }, types);
   mark("understand");
   if (u.kind === "other" && !u.types.length && !u.modelCodes.length && u.focus !== "shown") u.kind = "info";
   // κοντινότερο κατάστημα: geocoding της διεύθυνσης που έδωσε ο πελάτης (τρέχει παράλληλα με την έρευνα προϊόντων)
   const placeChanged = !!u.place && u.place !== (input.state?.place ?? null);
   const near$ = u.place && (u.aboutStores || placeChanged) ? nearestStores(u.place).catch(() => null) : Promise.resolve(null);
+  const know$ = searchKnowledge(knowQ, 5, knowVec).catch(() => [] as KnowledgeHit[]);
   let chosen = u.types.map((i) => types[i]);
   if (!chosen.length && viewing?.typeSlug && (u.kind === "products" || u.kind === "advice") && u.focus === "new") { const t = types.find((x) => x.node.slug === viewing.typeSlug); if (t) { chosen = [t]; u.types = [t.i]; u.typeNames = [t.node.name]; } }
 
@@ -488,7 +494,7 @@ async function advise(input: AdvisorInput, ctx: AdvisorContext): Promise<Advisor
     const typeIds = chosen.map((t) => t.node.id);
     const { filters, unmapped } = ai && chosen.length ? await mapNeeds(u.needs, await facetsOf(typeIds)) : { filters: [], unmapped: u.needs };
     mark("facets");
-    const { criteria, rest } = ai && chosen.length && unmapped.length ? await mapSpecs(unmapped, await specIndex(typeIds), guideRules(typeIds)) : { criteria: [], rest: unmapped };
+    const { criteria, rest } = ai && chosen.length && unmapped.length ? await mapSpecs(unmapped, await specIndex(typeIds), await guideRules(typeIds)) : { criteria: [], rest: unmapped };
     mark("specs");
     const search = [u.search, ...unmapped].join(" · ");
     const [exact, found] = await Promise.all([byModelCode(u.modelCodes), chosen.length || u.brands.length || u.maxPrice ? retrieve(u, typeIds, filters, search, rest, 30, criteria) : Promise.resolve({ ids: [] as string[], total: 0, relaxed: [] as string[], applied: [] as FacetFilter[] })]);
@@ -523,9 +529,9 @@ async function advise(input: AdvisorInput, ctx: AdvisorContext): Promise<Advisor
     shipIds.length ? shippingFor(shipIds, u.place ?? null, ctx.commerce.clickCollectHours).catch(() => null) : null,
     !u.save ? null : !saveIds.length ? { nothing: true as const } : !ctx.lists ? { unavailable: true as const } : saveToList(saveIds, u.save.list).catch(() => null),
   ]);
-  const near = await near$;
+  const [near, knowledge] = await Promise.all([near$, know$]);
   mark("stores");
-  const written = ai ? await compose({ ...input, thread }, ctx, u, items, viewingDossier, { relaxed, total, typeNames: u.typeNames, focusShown: u.focus === "shown", verified, guide: guidesText(chosen.map((t) => t.node.id)), shipping, saved }, near) : null;
+  const written = ai ? await compose({ ...input, thread }, ctx, u, items, viewingDossier, { relaxed, total, typeNames: u.typeNames, focusShown: u.focus === "shown", verified, guide: await guidesText(chosen.map((t) => t.node.id)), shipping, saved, knowledge }, near) : null;
   mark("compose"); if (process.env.ADVISOR_DEBUG) console.log("      [advisor]", lap.join(" · "));
   const picks = written?.picks.length ? written.picks : items.slice(0, Math.max(ctx.picks ?? 3, chosen.length)).map((s, i) => ({ i, why: [s.energyClass ? `κλάση ${s.energyClass}` : null, ...s.specs.slice(0, 2), s.availability].filter(Boolean).join(" · ") }));
   const s0 = near?.found ? near.stores[0] : null;
@@ -533,7 +539,7 @@ async function advise(input: AdvisorInput, ctx: AdvisorContext): Promise<Advisor
   const text = written?.text ?? (storeLine && !candidates.length ? storeLine : candidates.length
     ? `${chosen.length ? `Από ${total} ${chosen[0].node.name.toLowerCase()} του καταλόγου` : "Από τον κατάλογο"}${u.maxPrice ? ` έως ${eur(u.maxPrice)}` : ""}, αυτά ταιριάζουν περισσότερο.${relaxed.length ? ` Σημείωση: ${relaxed.join("· ")}.` : ""}`
     : u.aboutStores ? "Πες μου τη διεύθυνση, την περιοχή ή τον Τ.Κ. σου και θα σου πω το κοντινότερο κατάστημα, με τηλέφωνο και ωράριο."
-    : u.kind === "info" ? policy(ctx.commerce).slice(0, 3).join(" ") : u.kind === "advice" ? "Πες μου για ποιον χώρο ή χρήση το θες και θα σου εξηγήσω τι σου ταιριάζει." : "Δεν βρήκα στον κατάλογό μας κάτι που να ταιριάζει σε αυτό που περιγράφεις. Πες μου το είδος της συσκευής και τον προϋπολογισμό σου.");
+    : u.kind === "info" ? (knowledge[0] ? `${knowledge[0].text.slice(0, 450)}${knowledge[0].text.length > 450 ? "…" : ""}` : policy(ctx.commerce).slice(0, 3).join(" ")) : u.kind === "advice" ? "Πες μου για ποιον χώρο ή χρήση το θες και θα σου εξηγήσω τι σου ταιριάζει." : "Δεν βρήκα στον κατάλογό μας κάτι που να ταιριάζει σε αυτό που περιγράφεις. Πες μου το είδος της συσκευής και τον προϋπολογισμό σου.");
 
   const products = picks.map(({ i, why }) => { const p = candidates[i], s = items[i]; return { id: p.id, slug: p.slug, brand: p.brand, title: p.title, price: p.price, wasPrice: p.wasPrice, image: p.image ?? null, why, fit: (s.fitKind ?? undefined) as "fits" | "tight" | "no" | undefined }; });
   const state: AdvisorState = { types: u.types, typeNames: u.typeNames, brands: u.brands, minPrice: u.minPrice, maxPrice: u.maxPrice, maxWidth: u.maxWidth, maxHeight: u.maxHeight, maxDepth: u.maxDepth, inStockOnly: u.inStockOnly, needs: u.needs, priority: u.priority, sizing: u.sizing, place: u.place };
@@ -541,7 +547,7 @@ async function advise(input: AdvisorInput, ctx: AdvisorContext): Promise<Advisor
     q: input.q, understood: u.understood, text, products,
     href: chosen.length ? { label: `Όλα: ${chosen[0].node.name}`, href: `${hrefOf(chosen[0].path)}${u.maxPrice ? `?max=${u.maxPrice}` : ""}` } : undefined,
     map: near?.found && near.origin ? { home: { ...near.origin, label: near.searched }, stores: near.stores.slice(0, 2).map(({ name, address, city, phone, km, today, slug, lat, lng }) => ({ name, address, city, phone, km, today, slug, lat, lng })) } : undefined,
-    links: [...(near?.found ? near.stores.slice(0, 2).map((st) => ({ label: `${st.city}: ${st.name} · ${st.km.toLocaleString("el-GR")} km`, href: `/katastimata/${st.slug}` })) : []), ...(saved && "signedIn" in saved ? [{ label: saved.signedIn ? `Η λίστα: ${saved.list}` : "Τα αγαπημένα μου", href: "/lista" }] : [])],
+    links: [...(near?.found ? near.stores.slice(0, 2).map((st) => ({ label: `${st.city}: ${st.name} · ${st.km.toLocaleString("el-GR")} km`, href: `/katastimata/${st.slug}` })) : []), ...(saved && "signedIn" in saved ? [{ label: saved.signedIn ? `Η λίστα: ${saved.list}` : "Τα αγαπημένα μου", href: "/lista" }] : []), ...(u.kind === "info" && !candidates.length ? [...new Map(knowledge.map((h) => [h.href, { label: h.title.split(" › ")[0], href: h.href }])).values()].slice(0, 2) : [])],
     state, shown: [...new Set([...shownIds, ...products.map((p) => p.id)])].slice(-12),
     saved: saved && "signedIn" in saved && (!saved.signedIn || saved.ok) ? { ids: saveIds, signedIn: saved.signedIn, list: saved.signedIn ? saved.list : null } : undefined,
   };

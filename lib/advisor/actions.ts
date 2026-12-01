@@ -15,6 +15,9 @@ export interface ShippingAnswer {
   place: string | null; zip: string | null; goodsEur: number; /** δωρεάν μεταφορικά: κατάστημα έως 15 χλμ οδικώς από τον Τ.Κ. */ storeArea: boolean;
   options: { name: string; feeEur: number; eta: string; available: boolean; reason: string | null }[];
   bulky: string | null; note: string | null;
+  /** ό,τι εξηγεί το ταμείο για τον υπολογισμό (κατάστημα, οδικά χλμ, τιμή ASAP, κατόπιν συνεννόησης) — ίδιο κείμενο με την παραγγελία */
+  why: string[]; /** τα μεταφορικά που θα χρεώσει το ταμείο για την προεπιλεγμένη παράδοση στο σπίτι */ chargedEur: number | null;
+  /** περιοχή/διεύθυνση χωρίς τιμή: τα μεταφορικά ορίζονται στο τηλέφωνο */ onRequest: string | null;
 }
 
 /** Τα μεταφορικά για αυτά τα προϊόντα (1 τεμάχιο το καθένα) προς τον τόπο του πελάτη — σαν να ήταν στο καλάθι του. */
@@ -33,6 +36,8 @@ export async function shippingFor(productIds: string[], place: string | null, cl
     const x = q.attica.express;
     if (x?.state === "ok") options.push({ name: "ASAP Express", feeEur: eur(x.fee), eta: x.eta, available: true, reason: null });
   } else {
+    // έως freeKm οδικώς από συνεργαζόμενο κατάστημα: το φέρνει δωρεάν το κατάστημα (κανόνας 27/11/2026)
+    if (q.storeArea && q.home.store) options.push({ name: `Παράδοση από το κατάστημα ${q.home.store.name}, ${q.home.store.city} (${q.home.store.km.toLocaleString("el-GR", { maximumFractionDigits: 1 })} χλμ)`, feeEur: 0, eta: "σε καλεί το κατάστημα για ημέρα και ώρα", available: true, reason: null });
     for (const c of q.carriers) options.push({ name: c.name, feeEur: eur(c.fee), eta: c.eta, available: c.available, reason: c.reason });
     if (q.freight) options.push({ name: "Μεταφορική", feeEur: eur(q.freight.fee), eta: q.freight.eta, available: q.freight.available, reason: q.freight.reason });
   }
@@ -40,6 +45,9 @@ export async function shippingFor(productIds: string[], place: string | null, cl
   return {
     place, zip, goodsEur: eur(q.goods), storeArea: q.storeArea, options,
     bulky: q.bulky.courier ? null : q.bulky.reason,
+    // χωρίς τις παραπομπές «[Πολιτική …§]» (είναι για το προσωπικό)
+    why: q.shippingWhy.map((w) => w.replace(/\s*\[Πολιτική[^\]]*\]/g, "").trim()).filter((w) => w && !w.startsWith("Χρεώθηκαν")),
+    chargedEur: q.shipPending ? null : eur(q.shipping), onRequest: q.onRequest ?? null,
     note: !place ? "δεν δόθηκε τόπος: οι τιμές είναι οι γενικές — ζήτα Τ.Κ. για ακρίβεια" : !zip && !q.attica.attica ? "χωρίς Τ.Κ.: η τιμή μπορεί να αλλάξει σε δυσπρόσιτες περιοχές" : null,
   };
 }

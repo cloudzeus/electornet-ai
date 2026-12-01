@@ -173,6 +173,7 @@ export function claudeModelFor(cfg: AiConfig, task: string | undefined, messages
   const hasImage = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
   if (task === "vision" || hasImage) return cfg.claudeModelVision;
   if (task === "fast") return cfg.claudeModelFast;
+  if (task?.startsWith("anthropic/")) return task.slice("anthropic/".length); // ρητό μοντέλο Claude (π.χ. οι οδηγοί του Ερμή) — όχι το προεπιλεγμένο
   return cfg.claudeModel;
 }
 

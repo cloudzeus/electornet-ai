@@ -78,7 +78,7 @@ export const defaultSettings: Settings = {
     brand: { name: "Euronics", legalName: "MEGA ELECTRICS ΑΕΒΕ", vat: "998182322", taxOffice: "ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ" },
     contact: { phone: "+302104835143", phoneDisplay: "210 483 5143", phoneLabel: "Τηλ. παραγγελίες", email: "info@euronics.gr", address: "Δαμάσκου Σταμάτη 12, 136 71 Αχαρνές" },
     commerce: { returnDays: 14, warrantyYears: 2, maxInstalments: 24, noCardInstalments: { min: 200, max: 2000, months: 24 }, codMax: 500, codFee: 2, clickCollectHours: 2, kwhPrice: 0.19 },
-    announcement: { left: ["Καταστήματα σε όλη την Ελλάδα", "Δωρεάν μεταφορικά όπου έχουμε κατάστημα", "Άτοκες δόσεις με κάρτα"], right: ["Επιστροφή μέσα σε 14 ημέρες"], accent: { label: "Παρακολούθηση παραγγελίας", href: "/entopismos" } },
+    announcement: { left: ["Καταστήματα σε όλη την Ελλάδα", "Δωρεάν παράδοση έως 15 χλμ από κατάστημα", "Άτοκες δόσεις με κάρτα"], right: ["Επιστροφή μέσα σε 14 ημέρες"], accent: { label: "Παρακολούθηση παραγγελίας", href: "/entopismos" } },
     social: [
       { label: "Facebook", href: "https://www.facebook.com/euronicsgreece" },
       { label: "Instagram", href: "https://www.instagram.com/euronics_greece" },
@@ -126,7 +126,7 @@ export const defaultSettings: Settings = {
         { label: "Η τιμή", reply: "Το καταλαβαίνω. Έχεις άτοκες δόσεις με κάρτα, και αν βρεις φθηνότερα σε 14 ημέρες, το επιστρέφεις." },
         { label: "Θέλω να το σκεφτώ", reply: "Κανένα πρόβλημα. Σου κρατάω το καλάθι σε ένα email για όταν είσαι έτοιμος." },
         { label: "Δεν βρήκα αυτό που ήθελα", reply: "Πες μου τι ψάχνεις στην αναζήτηση με απλά λόγια, ή ζήτα να σε πάρει το κατάστημα." },
-        { label: "Τα μεταφορικά / παράδοση", reply: "Στις περιοχές όπου έχουμε κατάστημα τα μεταφορικά είναι δωρεάν, ανεξάρτητα από το ποσό. Αλλού βάζεις τον Τ.Κ. σου στο ταμείο και βλέπεις το κόστος πριν πληρώσεις." },
+        { label: "Τα μεταφορικά / παράδοση", reply: "Αν η διεύθυνσή σου απέχει έως 15 χλμ από κατάστημα Euronics, η παράδοση είναι δωρεάν, ανεξάρτητα από το ποσό. Πιο μακριά βάζεις Τ.Κ. και διεύθυνση στο ταμείο και βλέπεις το κόστος πριν πληρώσεις. Η παραλαβή από κατάστημα είναι πάντα δωρεάν." },
         { label: "Απλώς κοιτούσα", reply: "Κανένα πρόβλημα. Σου κρατάω το καλάθι σε ένα email για όταν είσαι έτοιμος." },
       ],
       emailNote: "Ένα email με το καλάθι σου, τίποτα άλλο. Χωρίς εγγραφή σε newsletter.",

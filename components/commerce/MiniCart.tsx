@@ -66,7 +66,7 @@ export function MiniCart({ suggestions = [] }: { suggestions?: Product[] }) {
                 <div className="mx-5 mt-4 rounded-xl px-4 py-3 bg-eu-chip text-eu-navy">
                   <div className="flex items-center gap-2 font-bold text-[length:var(--fs-14)]">
                     <Truck className="size-5 shrink-0" aria-hidden />
-                    <span className="flex-1">Δωρεάν μεταφορικά όπου έχουμε κατάστημα.<span className="block font-semibold opacity-80 text-[length:var(--fs-12)]">Με τον Τ.Κ. σου στο ταμείο βλέπεις τι ισχύει στην περιοχή σου.</span></span>
+                    <span className="flex-1">Δωρεάν παράδοση έως 15 χλμ από κατάστημα.<span className="block font-semibold opacity-80 text-[length:var(--fs-12)]">Με τον Τ.Κ. και τη διεύθυνσή σου στο ταμείο βλέπεις τι ισχύει για σένα.</span></span>
                   </div>
                 </div>
 
@@ -152,7 +152,7 @@ export function MiniCart({ suggestions = [] }: { suggestions?: Product[] }) {
                   <dt>{c.metaforika}</dt>
                   <dd className="m-0 font-semibold">{c.ypologizontai_sto_tameio}</dd>
                 </div>
-                <p className="m-0 -mt-1 text-eu-muted text-[length:var(--fs-12)] font-normal">Δωρεάν στις περιοχές με κατάστημα Euronics — το ελέγχουμε με τον Τ.Κ. σου στο ταμείο</p>
+                <p className="m-0 -mt-1 text-eu-muted text-[length:var(--fs-12)] font-normal">Δωρεάν έως 15 χλμ από κατάστημα Euronics — το ελέγχουμε με τη διεύθυνσή σου στο ταμείο</p>
                 <div className="flex justify-between items-baseline border-t border-eu-line pt-2">
                   <dt className="font-extrabold text-eu-ink text-[length:var(--fs-16)]">{c.meriko_synolo}</dt>
                   <dd className="m-0 font-extrabold text-eu-ink text-[length:var(--fs-24)] leading-none">{priceLong(goods + shipping)}</dd>

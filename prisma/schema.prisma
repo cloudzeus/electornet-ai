@@ -3686,3 +3686,16 @@ model PriceChangeLine {
 
   @@index([batchId])
 }
+
+/// Οδηγός αγοράς του Ερμή ανά κατηγορία (depth 2): γενική γνώση + κανόνες «κατάσταση πελάτη → κριτήριο χαρακτηριστικού».
+/// Τον γράφει/ανανεώνει η εργασία advisor-guides (lib/advisor/guides-build.ts) όταν αλλάξουν τα κλειδιά χαρακτηριστικών.
+model AdvisorGuide {
+  categoryId String   @id
+  name       String
+  slug       String
+  keysHash   String
+  guide      String   @db.Text
+  rules      Json
+  model      String
+  updatedAt  DateTime @updatedAt
+}
