@@ -18,6 +18,7 @@ import { Spotlight } from "@/components/motion/Spotlight";
 import { copyOf } from "@/lib/cms/copy";
 import { sx } from "@/components/ui/sx";
 import { Price } from "@/components/commerce/Price";
+import { discountPct, instalmentLine, priceLong } from "@/lib/format";
 
 const c = copyOf("hero");
 
@@ -349,7 +350,7 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
           {accentSx?.node}
           <div data-copy className={`${hidden} inline-flex items-center gap-2 self-start ${accentSx ? accentSx.className : "bg-eu-yellow"} text-eu-navy font-extrabold text-[length:var(--fs-13)] tracking-wide px-2.5 py-1.5 rounded-sm mb-[3cqh]`}>{s.kicker}</div>
           {chars.node}
-          <h1 className={`m-0 font-heading font-extrabold text-[color:var(--hero-title,inherit)] [--col:150] @lg:[--col:82] text-[length:clamp(1.75rem,min(11cqi,12.5cqh,calc(var(--col)*1cqi/var(--chars))),5rem)] leading-[0.98] tracking-[-0.035em] mb-[3cqh] ${chars.className}`}>
+          <h1 className={`m-0 font-heading font-extrabold text-[color:var(--hero-title,inherit)] [--col:150] @lg:[--col:82] ${s.price ? "text-[length:clamp(1.625rem,min(8cqi,8cqh,calc(var(--col)*0.72cqi/var(--chars))),3rem)]" : "text-[length:clamp(1.75rem,min(11cqi,12.5cqh,calc(var(--col)*1cqi/var(--chars))),5rem)]"} leading-[0.98] tracking-[-0.035em] mb-[3cqh] ${chars.className}`}>
             {s.title.map((line, k) => (
               <span key={k} className="block">
                 {line.split(" ").map((w, j) => (
@@ -360,9 +361,25 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
               </span>
             ))}
           </h1>
-          <p data-copy className={`m-0 text-[color:var(--hero-body,var(--color-eu-on-dark))] text-[length:clamp(0.9375rem,3cqh,1.0625rem)] leading-[1.5] mb-[3.5cqh] max-w-[28em] line-clamp-2 ${hidden}`}>
-            {s.body}
-          </p>
+          {s.price ? (
+            // τιμή μέσα στο μήνυμα (αίτημα 1/12: δυσδιάκριτη ως χάπι κάτω από το προϊόν)· η περιγραφή δίνει τη θέση της
+            <div data-copy className={`mb-[3cqh] ${hidden}`}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 @lg:gap-x-4">
+                <span className="font-heading font-extrabold leading-none tracking-[-0.03em] text-[color:var(--hero-title,inherit)] text-[length:clamp(2.5rem,min(13cqi,11cqh),4rem)]"><Price value={s.price} euroSmall /></span>
+                {s.wasPrice && s.wasPrice > s.price ? (
+                  <span className="flex flex-col items-start gap-1.5">
+                    <s className="font-bold tabular-nums whitespace-nowrap text-[color:var(--hero-body,var(--color-eu-on-dark))] decoration-eu-red decoration-[3px] text-[length:clamp(1.125rem,min(5.5cqi,4cqh),1.375rem)]"><span className="sr-only">Αρχική τιμή </span>{priceLong(s.wasPrice)}</s>
+                    <span className="rounded-md bg-eu-red text-white font-extrabold tabular-nums whitespace-nowrap px-2 py-1 leading-none text-[length:var(--fs-15)]">−{discountPct(s.price, s.wasPrice)}% · −{Math.round(s.wasPrice - s.price)}&nbsp;€</span>
+                  </span>
+                ) : null}
+              </div>
+              {instalmentLine(s.price) && <p className="m-0 mt-2 font-semibold text-[color:var(--hero-body,var(--color-eu-on-dark))] text-[length:var(--fs-15)]">ή <b className="text-white">{instalmentLine(s.price)}</b></p>}
+            </div>
+          ) : (
+            <p data-copy className={`m-0 text-[color:var(--hero-body,var(--color-eu-on-dark))] text-[length:clamp(0.9375rem,3cqh,1.0625rem)] leading-[1.5] mb-[3.5cqh] max-w-[28em] line-clamp-2 ${hidden}`}>
+              {s.body}
+            </p>
+          )}
           <div data-copy className={`flex flex-wrap gap-2 mb-[3cqh] ${hidden}`}>
             <Link href={s.primary.href} className={`group inline-flex items-center gap-2 rounded-full ${accentSx ? accentSx.className : "bg-eu-yellow hover:bg-eu-yellow-dark"} text-eu-navy font-extrabold text-[length:var(--fs-15)] px-5 py-2.5 min-h-11 whitespace-nowrap transition-colors`}>
               {s.primary.label} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
@@ -389,11 +406,10 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
 
         {/* floating product */}
         {s.cutout && (
-          <div data-product className={`${hidden} relative order-first mx-4 mt-4 h-[42cqh] @md:h-[36cqh] @md:mx-7 @md:mt-7 flex items-center justify-center @lg:order-none @lg:absolute @lg:mx-0 @lg:mt-0 @lg:right-[2cqi] @lg:top-[4%] @lg:bottom-[11%] @lg:h-auto @lg:w-[47%]`}>
+          <div data-product className={`${hidden} relative order-first mx-4 mt-4 ${s.price ? "h-[30cqh] @md:h-[30cqh]" : "h-[42cqh] @md:h-[36cqh]"} @md:mx-7 @md:mt-7 flex items-center justify-center @lg:order-none @lg:absolute @lg:mx-0 @lg:mt-0 @lg:right-[2cqi] @lg:top-[4%] @lg:bottom-[11%] @lg:h-auto @lg:w-[47%]`}>
             <span className="eu-rays hidden @lg:block w-[140%] left-[-20%] top-[-20%]" aria-hidden />
             <Link href={s.productHref ?? s.primary.href} data-product-inner aria-label={s.alt} className="relative block w-full h-full eu-float">
               <Image src={s.cutout} alt="" fill sizes="(max-width: 1024px) 90vw, 640px" preload={i === 0} className="object-contain eu-cutout-shadow-dark" unoptimized={s.cutout.startsWith("http")} />
-              {s.price ? <span className="absolute left-1/2 -translate-x-1/2 bottom-[4%] rounded-full bg-eu-yellow text-eu-navy font-extrabold px-3.5 py-1.5 text-[length:var(--fs-16)] shadow-lg whitespace-nowrap tabular-nums inline-flex items-baseline gap-2"><Price value={s.price} />{s.wasPrice && s.wasPrice > s.price ? <s className="font-semibold opacity-70 text-[length:var(--fs-13)]"><Price value={s.wasPrice} /></s> : null}</span> : null}
             </Link>
           </div>
         )}
