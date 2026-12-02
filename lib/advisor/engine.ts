@@ -42,7 +42,7 @@ import { nearestStores, type NearResult } from "./stores";
 export interface Turn { role: "user" | "advisor"; text: string; products?: string[] }
 export interface AdvisorState { types: number[]; typeNames: string[]; brands: string[]; minPrice: number | null; maxPrice: number | null; maxWidth: number | null; maxHeight: number | null; maxDepth: number | null; inStockOnly: boolean; needs: string[]; priority: "price" | "quality" | "energy" | "quiet" | null; sizing: string | null; /** διεύθυνση / περιοχή / Τ.Κ. που έδωσε ο πελάτης — για το κοντινότερο κατάστημα */ place?: string | null }
 export interface AdvisorInput { q: string; thread?: Turn[]; shown?: string[]; state?: AdvisorState | null; prev?: string; space?: MySpace | null; pid?: string }
-export interface AdvisorContext { name: string; /** και τα ανενεργά με απόθεμα (μόνο η σκηνή του Ερμή — το site δείχνει ό,τι δημοσιεύεται) */ wider?: boolean; /** πόσες προτάσεις (3 στο site, 6 στη σκηνή) */ picks?: number; /** τιμή kWh για εκτίμηση κόστους λειτουργίας */ kwhPrice?: number; /** μπορεί να αποθηκεύει σε λίστες του πελάτη (μόνο το site — όχι η σκηνή) */ lists?: boolean; commerce: { returnDays: number; warrantyYears: number; maxInstalments: number; noCardInstalments: { min: number; max: number; months: number }; codMax: number; codFee: number; clickCollectHours: number } }
+export interface AdvisorContext { name: string; /** και τα ανενεργά με απόθεμα (μόνο η σκηνή του Ερμή — το site δείχνει ό,τι δημοσιεύεται) */ wider?: boolean; /** πόσες προτάσεις (3 στο site, 6 στη σκηνή) */ picks?: number; /** τιμή kWh για εκτίμηση κόστους λειτουργίας */ kwhPrice?: number; /** μπορεί να αποθηκεύει σε λίστες του πελάτη (μόνο το site — όχι η σκηνή) */ lists?: boolean; /** σελίδα δοκιμών της διαχείρισης: true/false παρακάμπτει τον διακόπτη «Απαντήσεις με AI» (το ημερήσιο όριο κόστους ισχύει πάντα) */ ai?: boolean; commerce: { returnDays: number; warrantyYears: number; maxInstalments: number; noCardInstalments: { min: number; max: number; months: number }; codMax: number; codFee: number; clickCollectHours: number } }
 export type AdvisorReply = AdvisorAnswer & { state: AdvisorState; shown: string[]; /** ό,τι έβαλε ο Ερμής στις λίστες (ο browser το περνά και στα αγαπημένα της συσκευής) */ saved?: { ids: string[]; signedIn: boolean; list: string | null } };
 
 /** Τα βήματα κατανόησης και έρευνας θέλουν ταχύτητα, όχι ευγλωττία: μικρό γρήγορο μοντέλο (αλλάζει με ADVISOR_ROUTER_MODEL). Η απάντηση γράφεται από το κύριο. */
@@ -460,7 +460,7 @@ async function advise(input: AdvisorInput, ctx: AdvisorContext): Promise<Advisor
   const types = await typeList();
   if (!types.length) return null;
   const cfg = await getAi();
-  const ai = !!cfg && cfg.advisorEnabled && !(await overBudget(cfg));
+  const ai = !!cfg && (ctx.ai ?? cfg.advisorEnabled) && !(await overBudget(cfg));
   // συμβατότητα με τον παλιό καλούντα (prev μόνο): γίνεται νήμα ενός γύρου
   const thread: Turn[] = input.thread?.length ? input.thread : input.prev ? [{ role: "user", text: input.prev }] : [];
   const shownIds = [...new Set([...(input.shown ?? []), ...thread.flatMap((t) => t.products ?? [])])].slice(-12);

@@ -5,7 +5,7 @@ import { spokenForm } from "./spoken";
 
 const KEY = "eu-aris-voice";
 // One config probe per page load, shared by every hook instance (search boxes, orb).
-type VoiceCfg = { enabled: boolean; rate?: number; provider?: "openrouter" | "elevenlabs" };
+type VoiceCfg = { enabled: boolean; /** εκφώνηση επιτρεπτή (Γενικά → «Ο Ερμής χωρίς φωνή» κλειστό) */ speak?: boolean; rate?: number; provider?: "openrouter" | "elevenlabs" };
 let configP: Promise<VoiceCfg> | null = null;
 const voiceConfig = () => (configP ??= fetch("/api/voice/config").then((r) => r.json() as Promise<VoiceCfg>).catch((): VoiceCfg => ({ enabled: false, rate: 1 })));
 
@@ -20,7 +20,8 @@ const speechRecognition = (): (new () => SR) | null => { const w = window as unk
  * /api/voice/stt. Speaker preference persists per browser.
  */
 export function useVoice() {
-  const [enabled, setEnabled] = useState(false); // server-side feature flag
+  const [enabled, setEnabled] = useState(false); // server-side feature flag (μικρόφωνο + εκφώνηση)
+  const [canSpeak, setCanSpeak] = useState(false); // η εκφώνηση μόνη της μπορεί να είναι κλειστή από τη διαχείριση
   const rate = useRef(1);
   const provider = useRef<"openrouter" | "elevenlabs">("openrouter");
   const [speakOn, setSpeakOnState] = useState(false);
@@ -28,7 +29,7 @@ export function useVoice() {
   const [voiceTurn, setVoiceTurnState] = useState(false);
   // Το speak() διαβάζει τις τρέχουσες τιμές από refs: όταν ο επισκέπτης μιλά στο μικρόφωνο, η ερώτηση και η απάντηση φεύγουν
   // από closures του προηγούμενου render (voiceTurn ακόμη false) και ο Ερμής σιωπούσε.
-  const live = useRef({ enabled: false, speakOn: false, voiceTurn: false });
+  const live = useRef({ enabled: false, canSpeak: false, speakOn: false, voiceTurn: false });
   const setVoiceTurn = useCallback((v: boolean) => { live.current.voiceTurn = v; setVoiceTurnState(v); }, []);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -44,7 +45,7 @@ export function useVoice() {
 
   useEffect(() => {
     let on = true;
-    void voiceConfig().then((j) => { if (on) { live.current.enabled = !!j.enabled; setEnabled(!!j.enabled); rate.current = j.rate || 1; provider.current = j.provider ?? "openrouter"; } });
+    void voiceConfig().then((j) => { if (on) { live.current.enabled = !!j.enabled; setEnabled(!!j.enabled); live.current.canSpeak = !!j.enabled && j.speak !== false; setCanSpeak(live.current.canSpeak); rate.current = j.rate || 1; provider.current = j.provider ?? "openrouter"; } });
     // Ηχείο ΚΛΕΙΣΤΟ εκτός αν ο επισκέπτης το άνοιξε ο ίδιος (η επιλογή του μένει). Μιλάει επίσης όταν ο επισκέπτης
     // του μίλησε με το μικρόφωνο — φωνή απαντά σε φωνή, γραπτό σε γραπτό. Ποτέ ήχος χωρίς δική του ενέργεια.
     try { const v = localStorage.getItem(KEY); if (v === "1") setTimeout(() => { if (on) { live.current.speakOn = true; setSpeakOnState(true); } }, 0); } catch {}
@@ -57,7 +58,7 @@ export function useVoice() {
    * the first pointer/key event instead. Resolves true once it actually played.
    */
   const playPreset = useCallback(async (key: string): Promise<boolean> => {
-    if (!enabled) return false;
+    if (!live.current.canSpeak) return false;
     try {
       const r = await fetch("/api/voice/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) });
       if (!r.ok) return false;
@@ -76,7 +77,7 @@ export function useVoice() {
         });
       }
     } catch { return false; }
-  }, [enabled]);
+  }, []);
 
   const setSpeakOn = useCallback((v: boolean) => {
     live.current.speakOn = v; setSpeakOnState(v);
@@ -152,8 +153,8 @@ export function useVoice() {
     await new Promise<void>((r) => setTimeout(r, remaining * 1000 + 30));
   };
   const speak = useCallback(async (text: string, key?: string) => {
-    const { enabled, speakOn, voiceTurn } = live.current;
-    if (!enabled || !(speakOn || voiceTurn)) return;
+    const { canSpeak, speakOn, voiceTurn } = live.current;
+    if (!canSpeak || !(speakOn || voiceTurn)) return;
     const my = ++gen.current;
     // ElevenLabs: ΟΛΗ η απάντηση σε ένα αίτημα ροής — ο πρώτος ήχος έρχεται σε < 1 s, η στίξη και ο ρυθμός μένουν σωστά, και δεν
     // πέφτουμε στο όριο ταυτόχρονων αιτημάτων (429) που έκοβε προτάσεις. Ο κατακερματισμός σε προτάσεις μένει μόνο για το OpenRouter, που αργεί ανά κλήση.
@@ -256,5 +257,5 @@ export function useVoice() {
 
   /** ο επισκέπτης έγραψε: από εδώ και πέρα γραπτές απαντήσεις (εκτός αν έχει ανοίξει μόνιμα το ηχείο) */
   const typed = useCallback(() => setVoiceTurn(false), [setVoiceTurn]);
-  return { enabled, speakOn, setSpeakOn, speak, playPreset, listen, stop, listening, speaking, transcribing, voiceTurn, typed };
+  return { enabled, canSpeak, speakOn, setSpeakOn, speak, playPreset, listen, stop, listening, speaking, transcribing, voiceTurn, typed };
 }

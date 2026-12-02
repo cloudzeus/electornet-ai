@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-01T15:45:14.426Z",
+ "generatedAt": "2026-12-01T15:44:04.245Z",
  "routes": [
   {
    "route": "/admin",
@@ -2804,6 +2804,79 @@
    }
   },
   {
+   "route": "/admin/ermis",
+   "slug": "ermis",
+   "file": "app/admin/(shell)/ermis/page.tsx",
+   "title": "Ερμής · δοκιμές",
+   "doc": "",
+   "perm": "marketing.advisor.write",
+   "nav": {
+    "group": "Marketing & αναφορές",
+    "label": "Ερμής · δοκιμές"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "ermis.status",
+    "ermis.chat",
+    "ermis.mode",
+    "ermis.samples"
+   ],
+   "changes": [
+    {
+     "hash": "4c8e43c",
+     "date": "2026-12-01T08:35:40+02:00",
+     "text": "Ερμής: εκπαίδευση σε όλες τις κατηγορίες, γνώση καταστήματος (RAG), μεταφορικά όπως στο ταμείο"
+    },
+    {
+     "hash": "999430b",
+     "date": "2026-11-27T11:06:40+02:00",
+     "text": "Μεταφορικά με απόσταση από το κατάστημα: έως 15 χλμ δωρεάν, πιο μακριά courier με χρέωση"
+    },
+    {
+     "hash": "004959e",
+     "date": "2026-11-24T14:16:39+02:00",
+     "text": "Κείμενα: χωρίς το «350 καταστήματα» σε κατάστημα, email, SEO και Ερμή"
+    },
+    {
+     "hash": "d2c940e",
+     "date": "2026-11-23T17:51:57+02:00",
+     "text": "Δόσεις: μόνο άτοκες με κάρτα, ο πελάτης διαλέγει πόσες στο ταμείο"
+    },
+    {
+     "hash": "70b17aa",
+     "date": "2026-11-21T11:17:50+02:00",
+     "text": "Μεταφορικά 3.0: δωρεάν όπου υπάρχει κατάστημα, χωρίς ελάχιστο ποσό"
+    },
+    {
+     "hash": "f0f4fb4",
+     "date": "2026-11-20T06:26:05+02:00",
+     "text": "Μεταφορικά: κατόπιν συνεννόησης στα 17 νησιά, δωρεάν από 100 € μόνο Αττική και Θεσσαλονίκη"
+    },
+    {
+     "hash": "8ca597e",
+     "date": "2026-11-06T15:59:26+02:00",
+     "text": "Ερμής: μόνιμος οδηγός αγοράς ανά κατηγορία (107, lib/advisor/guides.json"
+    },
+    {
+     "hash": "bd4f837",
+     "date": "2026-11-06T15:31:53+02:00",
+     "text": "Ερμής: RAM/αποθήκευση από τον τίτλο όταν λείπουν τα χαρακτηριστικά (MacBook, κινητά), ευρετήριο χαρακτηριστικών και στις μικρές κατηγορίες (68→93 από 107), σετ έως 5 τύπων με τουλάχιστον ένα προϊόν ανά τύπο (η κουζίνα…"
+    },
+    {
+     "hash": "893a978",
+     "date": "2026-11-06T13:11:53+02:00",
+     "text": "Ερμής του site: ειδικός στα χαρακτηριστικά"
+    },
+    {
+     "hash": "f76ebfe",
+     "date": "2026-11-06T13:01:23+02:00",
+     "text": "Ερμής: η σκηνή χωρίς σενάριο είναι η προεπιλογή (&script=1 για το παλιό) με έως 6 επιλογές σε όλο το πλάτος"
+    }
+   ],
+   "updatedAt": "2026-12-01T08:35:40+02:00",
+   "shots": {}
+  },
+  {
    "route": "/admin/gdpr",
    "slug": "gdpr",
    "file": "app/admin/(shell)/gdpr/page.tsx",
@@ -5319,6 +5392,20 @@
    "shots": {}
   },
   {
+   "route": "/admin/tmp-chain",
+   "slug": "tmp-chain",
+   "file": "app/admin/(shell)/tmp-chain/page.tsx",
+   "title": "tmp-chain",
+   "doc": "",
+   "perm": "orders.read",
+   "nav": null,
+   "dynamic": false,
+   "helpKeys": [],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
    "route": "/admin/ypiresies",
    "slug": "ypiresies",
    "file": "app/admin/(shell)/ypiresies/page.tsx",
@@ -5992,6 +6079,9 @@
   ],
   "eggyiseis.table": [
    "app/admin/(shell)/eggyiseis/page.tsx"
+  ],
+  "ermis.status": [
+   "app/admin/(shell)/ermis/page.tsx"
   ],
   "gdpr.tabs": [
    "app/admin/(shell)/gdpr/page.tsx"
@@ -7049,6 +7139,15 @@
   ],
   "dash.card": [
    "components/admin/dashboard/Dashboard.tsx"
+  ],
+  "ermis.chat": [
+   "components/admin/ermis/ErmisTester.tsx"
+  ],
+  "ermis.mode": [
+   "components/admin/ermis/ErmisTester.tsx"
+  ],
+  "ermis.samples": [
+   "components/admin/ermis/ErmisTester.tsx"
   ],
   "extra.fields": [
    "components/admin/extra/ExtraFields.tsx"

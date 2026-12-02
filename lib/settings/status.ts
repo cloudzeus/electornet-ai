@@ -117,7 +117,7 @@ export async function settingsOverview() {
         chip("Ο Ερμής στο site", read("general").data.advisorOff !== true, href("general", "advisorOff")),
         chip("Απαντήσεις Ερμή με AI", on(ai.data.advisorEnabled), href("ai", "advisorEnabled")),
         chip("AR · στον χώρο σου", read("general").data.arOff !== true, href("general", "arOff")),
-        chip("Φωνή στον Ερμή", on(ai.data.voiceEnabled), href("ai", "voiceEnabled")),
+        chip("Φωνή στον Ερμή", on(ai.data.voiceEnabled) && read("general").data.advisorVoiceOff !== true, read("general").data.advisorVoiceOff === true ? href("general", "advisorVoiceOff") : href("ai", "voiceEnabled"), on(ai.data.voiceEnabled) && read("general").data.advisorVoiceOff === true ? "κλειστή από Γενικά" : undefined),
         chip("Συγχρονισμός SoftOne", on(s1.data.enabled), href("softone", "enabled")),
         chip("CDN για media", on(cdn.data.enabled), href("bunny", "enabled")),
       ],

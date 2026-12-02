@@ -104,6 +104,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     items: [
       { href: "/admin/newsletter", label: "Newsletter", icon: Megaphone, perm: "marketing.newsletter.write" },
       { href: "/admin/emails", label: "Emails πελατών", icon: Mail, perm: "marketing.emails.write" },
+      { href: "/admin/ermis", label: "Ερμής · δοκιμές", icon: Sparkles, perm: "marketing.advisor.write" },
       { href: "/admin/radar", label: "Ραντάρ ζήτησης", icon: Radar, perm: "marketing.radar.read", feature: "advisor" },
       { href: "/admin/reports", label: "Αναφορές", icon: BarChart3, perm: "reports.read" },
     ],

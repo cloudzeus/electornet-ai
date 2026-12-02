@@ -76,7 +76,7 @@ export function AdvisorOrb() {
   useEffect(() => { sayRef.current = say; });
   // Opening the panel with an empty thread greets once per session («welcome back» for returning visitors).
   useEffect(() => {
-    if (open && voice.speakOn && voice.enabled && !greeted.current && msgs.length === 0) {
+    if (open && voice.speakOn && voice.canSpeak && !greeted.current && msgs.length === 0) {
       greeted.current = true;
       let returning = false;
       try { returning = !!localStorage.getItem(WELCOME_KEY); } catch {}
@@ -85,7 +85,7 @@ export function AdvisorOrb() {
     }
     if (!open && voice.listening) voice.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, voice.speakOn, voice.enabled]);
+  }, [open, voice.speakOn, voice.canSpeak]);
   // (Παλιότερα ο χαιρετισμός «οπλιζόταν» σε κάθε νέο επισκέπτη και έπαιζε στο πρώτο κλικ οπουδήποτε στο site — ο Ερμής
   //  «ενεργοποιούνταν μόνος του». Τώρα μιλά μόνο όταν ο επισκέπτης ανοίξει το ηχείο ή του μιλήσει με το μικρόφωνο.)
   const onMic = async () => {
@@ -353,7 +353,7 @@ export function AdvisorOrb() {
                   {advisor.panel.subtitle}
                 </p>
               </div>
-              {voice.enabled && (
+              {voice.canSpeak && (
                 <button
                   type="button"
                   onClick={() => { const v = !voice.speakOn; voice.setSpeakOn(v); setMsgs((m) => [...m, { role: "advisor", text: v ? "Η φωνή άνοιξε: θα σου απαντώ και φωναχτά." : "Η φωνή έκλεισε: θα σου απαντώ μόνο γραπτά." }]); if (v) setTimeout(() => sayRef.current("", "listening"), 50); }}

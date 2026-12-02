@@ -14,7 +14,7 @@ import { expressive } from "./expressive";
 const SAMPLE_RATE = 24000; // pcm16 mono from the audio models
 const today = () => new Date().toISOString().slice(0, 10);
 
-export interface VoiceConfig { enabled: boolean; provider: "openrouter" | "elevenlabs"; ttsModel: string; voice: string; style: string; tempo: number; rate: number; sttModel: string; cacheMaxChars: number; eleven: { model: string; stability: number; similarity: number; speed: number; usdPer1kChars: number; /** audio tags του v3 («[calm][serious]») που μπαίνουν μπροστά από κάθε εκφώνηση */ tags: string; /** v3: tags ανά πρόταση ανάλογα με το περιεχόμενο */ autoTags: boolean } }
+export interface VoiceConfig { enabled: boolean; /** εκφώνηση επιτρεπτή: «Φωνή στον Ερμή» ανοιχτή ΚΑΙ όχι Γενικά → «Ο Ερμής χωρίς φωνή» */ speak: boolean; provider: "openrouter" | "elevenlabs"; ttsModel: string; voice: string; style: string; tempo: number; rate: number; sttModel: string; cacheMaxChars: number; eleven: { model: string; stability: number; similarity: number; speed: number; usdPer1kChars: number; /** audio tags του v3 («[calm][serious]») που μπαίνουν μπροστά από κάθε εκφώνηση */ tags: string; /** v3: tags ανά πρόταση ανάλογα με το περιεχόμενο */ autoTags: boolean } }
 /**
  * Δύο πάροχοι εκφώνησης, με επιλογή του super admin (Ρυθμίσεις → AI → «Πάροχος φωνής») για σύγκριση:
  *  - openrouter: chat μοντέλο με audio output (gpt-audio) — «διαβάζει» με οδηγία ύφους, θέλει έλεγχο πιστότητας
@@ -23,7 +23,8 @@ export interface VoiceConfig { enabled: boolean; provider: "openrouter" | "eleve
  */
 export const elevenKey = () => process.env.ELEVENLABS_API_KEY ?? "";
 export async function getVoiceConfig(): Promise<VoiceConfig> {
-  const { data } = await getSetting("ai");
+  const [{ data }, general] = await Promise.all([getSetting("ai"), getSetting("general")]);
+  const speakOk = data.voiceEnabled === true && general.data.advisorVoiceOff !== true;
   const clamp = (v: unknown, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) && v !== "" && v != null ? Math.min(hi, Math.max(lo, n)) : d; };
   const model = String(data.elevenModel || "eleven_v3");
   // το v3 δέχεται μόνο τρεις τιμές σταθερότητας (0 Creative · 0.5 Natural · 1 Robust)
@@ -32,9 +33,9 @@ export async function getVoiceConfig(): Promise<VoiceConfig> {
   if (data.voiceProvider === "elevenlabs" && elevenKey()) {
     // επιτάχυνση: ffmpeg atempo (διατηρεί τον τόνο) πάνω στην εκφώνηση — το v3 αγνοεί το δικό του speed.
     // ΟΧΙ στον browser: η Web Audio αλλάζει και τον τόνο («chipmunk»).
-    return { enabled: data.voiceEnabled === true, provider: "elevenlabs", ttsModel: `elevenlabs/${eleven.model}`, voice: String(data.elevenVoiceId || "JBFqnCBsd6RMkjVDRZzb"), style: `s${eleven.stability}|b${eleven.similarity}|v${eleven.speed}|${eleven.tags}${eleven.autoTags ? "|auto" : ""}`, tempo: clamp(data.elevenTempo, 0.8, 1.6, 1), rate: 1 /* ο ρυθμός μόνο από το speed του ElevenLabs — επιτάχυνση στον browser αλλοιώνει τον τόνο */, sttModel: String(data.voiceSttModel || "openai/whisper-large-v3"), cacheMaxChars: Number(data.voiceCacheMaxChars) || 400, eleven };
+    return { enabled: data.voiceEnabled === true, speak: speakOk, provider: "elevenlabs", ttsModel: `elevenlabs/${eleven.model}`, voice: String(data.elevenVoiceId || "JBFqnCBsd6RMkjVDRZzb"), style: `s${eleven.stability}|b${eleven.similarity}|v${eleven.speed}|${eleven.tags}${eleven.autoTags ? "|auto" : ""}`, tempo: clamp(data.elevenTempo, 0.8, 1.6, 1), rate: 1 /* ο ρυθμός μόνο από το speed του ElevenLabs — επιτάχυνση στον browser αλλοιώνει τον τόνο */, sttModel: String(data.voiceSttModel || "openai/whisper-large-v3"), cacheMaxChars: Number(data.voiceCacheMaxChars) || 400, eleven };
   }
-  return { provider: "openrouter", eleven, enabled: data.voiceEnabled === true, ttsModel: String(data.voiceTtsModel || "openai/gpt-audio-mini"), voice: String(data.voiceName || "ash"), style: String(data.voiceStyle || DEFAULT_STYLE).trim(), tempo: Math.min(2, Math.max(0.8, Number(data.voiceTempo) || 1.4)), rate: Math.min(2, Math.max(0.8, Number(data.voiceRate) || 1)), sttModel: String(data.voiceSttModel || "openai/whisper-large-v3"), cacheMaxChars: Number(data.voiceCacheMaxChars) || 400 };
+  return { provider: "openrouter", eleven, enabled: data.voiceEnabled === true, speak: speakOk, ttsModel: String(data.voiceTtsModel || "openai/gpt-audio-mini"), voice: String(data.voiceName || "ash"), style: String(data.voiceStyle || DEFAULT_STYLE).trim(), tempo: Math.min(2, Math.max(0.8, Number(data.voiceTempo) || 1.4)), rate: Math.min(2, Math.max(0.8, Number(data.voiceRate) || 1)), sttModel: String(data.voiceSttModel || "openai/whisper-large-v3"), cacheMaxChars: Number(data.voiceCacheMaxChars) || 400 };
 }
 
 /** Same phrase, same audio: collapse whitespace, strip markdown-ish noise, keep case (it matters for spelling). */
@@ -196,7 +197,7 @@ const withTempo = (cfg: VoiceConfig, tempo?: number): VoiceConfig => (tempo && t
  */
 export async function speak(rawText: string, opts: { key?: string; force?: boolean; tempo?: number } = {}): Promise<SpeakResult | null> {
   const cfg = withTempo(await getVoiceConfig(), opts.tempo), apiKey = await voiceKey(cfg);
-  if (!cfg.enabled || !apiKey) return null;
+  if (!cfg.speak || !apiKey) return null;
   const text = normaliseText(rawText).slice(0, 1500);
   if (!text) return null;
   const hash = phraseHash(cfg.ttsModel, cfg.voice, styleKey(cfg), text);
@@ -214,7 +215,7 @@ export async function speak(rawText: string, opts: { key?: string; force?: boole
 export async function speakInline(rawText: string, opts: { key?: string; tempo?: number; /** ElevenLabs: άλλο μοντέλο για ταχύτητα (π.χ. eleven_flash_v2_5 στις ζωντανές απαντήσεις) */ model?: string } = {}): Promise<{ result: SpeakResult & { audio?: string }; persist?: () => Promise<void> } | null> {
   const base = withTempo(await getVoiceConfig(), opts.tempo), apiKey = await voiceKey(base);
   const cfg = opts.model && base.provider === "elevenlabs" ? { ...base, ttsModel: `elevenlabs/${opts.model}`, eleven: { ...base.eleven, model: opts.model, stability: 0.5 } } : base;
-  if (!cfg.enabled || !apiKey) return null;
+  if (!cfg.speak || !apiKey) return null;
   const text = normaliseText(rawText).slice(0, 1500);
   if (!text) return null;
   const hash = phraseHash(cfg.ttsModel, cfg.voice, styleKey(cfg), text);
@@ -259,7 +260,7 @@ export async function deletePhrase(id: string) {
  */
 export async function streamSpeech(rawText: string, opts: { key?: string } = {}): Promise<{ kind: "cached"; result: SpeakResult } | { kind: "stream"; stream: ReadableStream<Uint8Array>; sampleRate: number; persist: () => Promise<void> } | null> {
   const cfg = await getVoiceConfig(), apiKey = await voiceKey(cfg);
-  if (!cfg.enabled || !apiKey) return null;
+  if (!cfg.speak || !apiKey) return null;
   const text = normaliseText(rawText).slice(0, 1500);
   if (!text) return null;
   const hash = phraseHash(cfg.ttsModel, cfg.voice, styleKey(cfg), text);
