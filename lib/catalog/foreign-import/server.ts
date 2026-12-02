@@ -8,6 +8,7 @@ import { loadGroups, groupOfCategory, FIELDS, type FieldKey, type ParsedRow } fr
 import { itemWriteEnabled, writeWebPrice, webPriceWriteEnabled, writeItem, writeWebExcluded, webFlagWriteEnabled, WEB_FLAG_OFF } from "@/lib/softone/item-write";
 import { syncItem } from "@/lib/softone/catalog";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
+import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/resolve-core";
 import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
@@ -175,8 +176,8 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       plan.card = { brand: (bId && brandName.get(bId)) || "", images: [...(have ? [have] : []), ...row.media.image.filter((u) => u !== have)].slice(0, 12), category: null, current: it.eshopPrice };
     }
     // Κλειδιά που δεν ελέγχθηκαν για ανενεργά: το είδος μπορεί να υπάρχει ήδη, γι' αυτό η προειδοποίηση μπαίνει στις γραμμές χωρίς αντιστοίχιση
-    if (!it && unchecked > 0) plan.warnings.push(`${unchecked} κωδικοί δεν ελέγχθηκαν για ανενεργά είδη στο SoftOne (όριο ελέγχων) — μπορεί να υπάρχουν ήδη`);
-    if (!it && probeFailed > 0) plan.warnings.push(`Ο έλεγχος για ανενεργά είδη στο SoftOne απέτυχε για ${probeFailed} κλειδιά — μπορεί να υπάρχουν ήδη`);
+    if (!it && unchecked > 0) plan.warnings.push(uncheckedWarning(unchecked));
+    if (!it && probeFailed > 0) plan.warnings.push(probeFailedWarning(probeFailed));
     if (t(row.fields.barcode) && !normEan(row.fields.barcode!)) plan.warnings.push("Το barcode δεν είναι έγκυρο EAN — περνά όπως το έδωσε ο προμηθευτής.");
     // Αριθμητικά πεδία με κείμενο (π.χ. εγγύηση «60-120»): η μηχανή θα απέρριπτε όλη τη γραμμή — φεύγει μόνο το πεδίο, με σημείωση
     for (const k of NUMERIC) { const v = t(row.fields[k]); if (v && !/^\d+([.,]\d+)?$/.test(v)) { delete row.fields[k]; plan.warnings.push(`«${LABEL[k]}»: «${short(v)}» δεν είναι αριθμός — το πεδίο δεν θα περάσει.`); } }

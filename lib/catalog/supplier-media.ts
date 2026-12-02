@@ -204,7 +204,7 @@ export async function planMedia(rows: MediaRow[], warnings: string[], meta: Shee
   const d = await decideMedia(rows, replace);
   const brand = meta?.brandId ? await db.brand.findUnique({ where: { id: meta.brandId }, select: { id: true, name: true, s1Id: true } }) : null;
   const out: PlanRow[] = d.map(({ todo, ...r }) => (void todo, r));
-  const counts = { create: 0, update: 0, unchanged: 0, error: 0 };
+  const counts = { create: 0, update: 0, fill: 0, unchanged: 0, error: 0 };
   for (const r of out) counts[r.action]++;
   return { brand, kind: "media", rows: out, warnings, counts };
 }

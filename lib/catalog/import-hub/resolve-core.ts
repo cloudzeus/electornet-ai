@@ -55,3 +55,7 @@ export async function mapLimit<T, R>(xs: T[], n: number, fn: (x: T) => Promise<R
   await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (next < xs.length) { const i = next++; out[i] = await fn(xs[i]); } }));
   return out;
 }
+
+/** Προειδοποιήσεις για γραμμές χωρίς αντιστοίχιση όταν ο έλεγχος ανενεργών δεν έγινε πλήρως (κοινό κείμενο για κάθε εισαγωγή). */
+export const uncheckedWarning = (n: number) => `${n} κωδικοί δεν ελέγχθηκαν για ανενεργά είδη στο SoftOne (όριο ελέγχων) — μπορεί να υπάρχουν ήδη`;
+export const probeFailedWarning = (n: number) => `Ο έλεγχος για ανενεργά είδη στο SoftOne απέτυχε για ${n} κλειδιά — μπορεί να υπάρχουν ήδη`;

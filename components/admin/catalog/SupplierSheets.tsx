@@ -196,7 +196,7 @@ function AddGroup({ groups, onAdd }: { groups: GroupOpt[]; onAdd: (g: GroupOpt) 
 // ======================= 2. Εισαγωγή =======================
 
 const ACTION: Record<PlanRow["action"], { label: string; cls: string }> = {
-  create: { label: "Νέο", cls: "bg-eu-green/12 text-eu-ink" }, update: { label: "Αλλαγές", cls: "bg-eu-chip text-eu-navy" },
+  create: { label: "Νέο", cls: "bg-eu-green/12 text-eu-ink" }, fill: { label: "Συμπλήρωση", cls: "bg-eu-chip text-eu-navy" }, update: { label: "Αλλαγές", cls: "bg-eu-chip text-eu-navy" },
   unchanged: { label: "Χωρίς αλλαγή", cls: "bg-eu-surface text-eu-ink-3" }, error: { label: "Σφάλμα", cls: "bg-eu-red/10 text-eu-red" },
 };
 const BATCH = 10;
@@ -232,7 +232,7 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
       setPlan(j); setFilter(j.counts.error ? "error" : "all");
     } catch (e) { setErr((e as Error).message); } finally { setChecking(false); }
   };
-  const todo = plan?.rows.filter((r) => (r.action === "create" || r.action === "update") && !results[r.key]?.ok) ?? [];
+  const todo = plan?.rows.filter((r) => (r.action === "create" || r.action === "update" || r.action === "fill") && !results[r.key]?.ok) ?? [];
   const apply = async () => {
     if (!plan || !todo.length) return;
     const media = plan.kind === "media";
@@ -319,7 +319,7 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
           )}
           {plan.warnings.length > 0 && <ul className="m-0 p-0 list-none grid gap-1">{plan.warnings.map((w, i) => <li key={i} className="flex gap-2 items-start rounded-lg bg-eu-yellow/20 px-3 py-2 text-eu-ink text-[length:var(--fs-13)]"><AlertTriangle className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden />{w}</li>)}</ul>}
           <div role="tablist" aria-label="Φίλτρο γραμμών" className="flex flex-wrap gap-2">
-            {(["all", "create", "update", "error", "unchanged"] as const).map((k) => (
+            {(["all", "create", "update", "fill", "error", "unchanged"] as const).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} className={`${btn} px-3 ${filter === k ? "bg-eu-navy text-white" : "bg-eu-surface text-eu-ink-2 hover:bg-eu-chip"}`}>
                 {k === "all" ? "Όλες" : ACTION[k].label} <span className="tabular-nums opacity-80">{k === "all" ? plan.rows.length : plan.counts[k]}</span>
               </button>
@@ -349,7 +349,7 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
           </ul>
           <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-eu-navy text-white px-4 py-3 shadow-lg">
             <span className="text-[length:var(--fs-14)]">
-              {progress ? `${progress.done}/${progress.total} · ${okCount} έγιναν${failCount ? ` · ${failCount} απέτυχαν` : ""}` : `${plan.counts.create} νέα · ${plan.counts.update} με αλλαγές${plan.counts.error ? ` · ${plan.counts.error} με σφάλμα (δεν περνούν)` : ""}`}
+              {progress ? `${progress.done}/${progress.total} · ${okCount} έγιναν${failCount ? ` · ${failCount} απέτυχαν` : ""}` : `${plan.counts.create} νέα · ${plan.counts.update} με αλλαγές${plan.counts.fill ? ` · ${plan.counts.fill} συμπληρώσεις` : ""}${plan.counts.error ? ` · ${plan.counts.error} με σφάλμα (δεν περνούν)` : ""}`}
             </span>
             <button type="button" onClick={apply} disabled={!todo.length || (!!progress && progress.done < progress.total)} className={`${btn} bg-eu-yellow text-eu-navy hover:bg-white`}>
               {progress && progress.done < progress.total ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} Εφαρμογή {todo.length || ""}
