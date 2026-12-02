@@ -667,19 +667,27 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 **Interfaces:**
 - Produces:
   ```ts
-  export type Where = "softone" | "eshop" | "both";
-  export interface FieldDiff { field: string; label: string; before: string; after: string; where: Where; reason: "blank" | "changed" | "new" }
+  // ΓΕΝΙΚΟΙ τύποι (επαναχρησιμοποιήσιμοι σε κάθε project): καμία λέξη SoftOne/MTRL/eshop στον τύπο — τα ονόματα
+  // συστημάτων είναι δεδομένα (labels), όχι τύποι.
+  export interface FieldDiff { field: string; label: string; before: string; after: string;
+    targets: string[];                       // π.χ. ["SoftOne", "eshop"] — ετικέτες «Πού γράφεται»
+    reason: "blank" | "changed" | "new"; source?: string; note?: string }   // source: «αρχείο», «Icecat», «EPREL», «μνήμη»
+  export interface DiffGroup { key: string; title: string; hint?: string; state?: "fill" | "skip" | "pending" | "info";
+    stateNote?: string; diffs: FieldDiff[] }   // Euronics: «Πεδία eshop», «Τιμή web», «Χαρακτηριστικά», «Μόνο στο eshop»
   export type RowStatus = "create" | "fill" | "update" | "unchanged" | "problem";
-  export interface PreviewRow { key: string; rowNo: number; title: string; status: RowStatus; mtrl?: number;
-    entersEshop: boolean; diffs: FieldDiff[]; notes: string[]; errors: string[] }
-  export function summarize(rows: PreviewRow[]): Record<RowStatus, number> & { entersEshop: number }
+  export interface PreviewRow { key: string; rowNo: number; title: string; subtitle?: string; status: RowStatus;
+    ref?: { label: string; href?: string };  // Euronics: { label: "MTRL 152384", href: "/admin/catalog/products/…" }
+    matchedBy?: string; category?: { label: string; source?: string };
+    highlight?: string;                      // Euronics: «Μπαίνει τώρα στο eshop»
+    groups: DiffGroup[]; notes: string[]; warnings: string[]; errors: string[] }
+  export function summarize(rows: PreviewRow[]): Record<RowStatus, number> & { highlighted: number }
   ```
 - Modify: οι προσαρμογείς γυρίζουν `PreviewRow[]`:
   - το `planImport` (supplier-import.ts:163) χαρτογραφεί τα `PlanRow.changes`·
   - το `previewForeign` (server.ts:336) χαρτογραφεί τα `ForeignPlanRow`.
   - Οι υπάρχοντες τύποι μένουν. Προστίθεται `toPreview()` σε κάθε module.
 
-- [ ] **Step 1:** Test `summarize`: μετράει σωστά, και το `entersEshop` μετράει μόνο `fill`/`update` με σημαία.
+- [ ] **Step 1:** Test `summarize`: μετράει σωστά, και το `highlighted` μετράει μόνο `fill`/`update` με `highlight`.
 - [ ] **Step 2:** FAIL → υλοποίηση → PASS, και `toPreview` στους δύο προσαρμογείς με ένα test ο καθένας, με fixture
   `PlanRow` / `ForeignPlanRow`.
 - [ ] **Step 3:** **Commit Φάσης 3 (με έγκριση).**
@@ -687,6 +695,51 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 ---
 
 ## Φάση 4 — UI (μόνο μετά από έγκριση mockup)
+
+> **Το mockup εγκρίθηκε 2/12/2026.** Ο χρήστης ζήτησε το UI να είναι **επαναχρησιμοποιήσιμο component για όλα τα
+> projects**.
+
+### Κανόνας Φάσης 4: γενικά components + λεπτός προσαρμογέας
+
+- **`components/data-import/`** είναι το γενικό UI, σε αντιστοιχία με το `lib/data-import/`.
+  - Επιτρέπονται μόνο React, `components/ui/*` (shadcn: button, checkbox, sheet, dialog, badge, input, separator),
+    `lucide-react` και τύποι από `lib/data-import`.
+  - **Απαγορεύονται** imports από `@/lib/softone`, `@/lib/catalog`, `@/lib/db`, `@prisma/*`, `next/navigation` και server
+    actions.
+  - Τα δεδομένα μπαίνουν με props. Οι ενέργειες είναι callbacks (`onUpload`, `onInspect`, `onRun`, `onRetry`, `onUndo`).
+  - Οι αποφάσεις του project (επίπεδα, ετικέτες πηγής, σύνδεσμοι) είναι δεδομένα στο `PreviewRow` (Task 10).
+- **Components**, ένα αρχείο το καθένα, όλα `"use client"` (εκτός από το `labels.el.ts`):
+  - `ImportStatusStrip`: η λωρίδα-υπογραφή, «Τίποτα δεν έχει γραφτεί ακόμη» / «Γράφει τώρα · παρτίδα 4 από 7» /
+    «Γράφτηκαν N…».
+  - `FileDrop`: το πλαίσιο ανεβάσματος.
+  - `DetectedFileCard`: η κάρτα αναγνώρισης, με `kind`, τίτλο, κουκκίδες και ενέργειες.
+  - `IntentPicker<T>`: οι επιλογές με αριθμούς και «Προτείνεται».
+  - `EnrichSources`: τα κουτάκια πηγών συμπλήρωσης, π.χ. Icecat / EPREL, με `sources: {key,label,hint}[]`.
+  - `CellMapper`: ετικέτες κελιού → στόχοι, με σήμανση πηγής και μετρητή.
+  - `PreviewSummary`: η stacked μπάρα ανά `RowStatus`, με λεζάντες και κουμπιά-φίλτρα (skill `dataviz`).
+  - `PreviewTable`: γραμμές, φίλτρα και αναζήτηση.
+    - Χωρίς νέο dependency virtualizer: σελιδοποίηση 100 ανά σελίδα.
+    - `// shortcut:` σχόλιο, να γίνει virtualizer όταν οι γραμμές ξεπεράσουν τις ~2.000 ανά αρχείο.
+  - `RowDiffDrawer`: τα `groups` με πριν → μετά, πηγή και «Πού γράφεται».
+  - `WritePolicy`: «Μόνο τα κενά» / «Ό,τι άλλαξε στο αρχείο».
+  - `RunProgress`: παρτίδες, μετρητές και «Ξανατρέξε τις αποτυχημένες (K)».
+  - `RunHistory`: λίστα εκτελέσεων και διάλογος «Επαναφορά».
+  - `ImportWizard`: το κέλυφος βημάτων, που συνθέτει τα παραπάνω με `steps` από props.
+  - `labels.el.ts`: όλα τα κείμενα, ελληνικά default. Το `labels` prop επιτρέπει αλλαγή ή άλλη γλώσσα.
+- **Styling:**
+  - Μόνο σημασιολογικές μεταβλητές μέσω Tailwind (`bg-background`, `text-muted-foreground`, `border`, `text-primary`)
+    και ένα μικρό σύνολο `--di-*` με fallback στις shadcn, π.χ. `--di-new: var(--primary)`.
+  - Στο Euronics αντιστοιχίζονται στα `eu-*` σε ένα σημείο (`globals.css`).
+  - Τυπογραφία μόνο με τα fluid tokens `--fs-*`.
+- **Φρουρός επαναχρησιμοποίησης:** `components/data-import/boundary.test.ts`. Σαρώνει τα αρχεία του φακέλου και
+  αποτυγχάνει σε απαγορευμένο import.
+- **Παράδειγμα και οπτικός έλεγχος:** `components/data-import/demo-data.ts`, ψεύτικα δεδομένα που αναπαράγουν το
+  εγκεκριμένο mockup.
+  - Τα χρησιμοποιεί η προσωρινή σελίδα ελέγχου, που σβήνεται πριν από το commit, και αντιγράφονται στο skill (Task 17).
+- **Euronics:** το `components/admin/catalog/import-hub/*` είναι **λεπτοί προσαρμογείς**.
+  - Συνδέουν server actions και routes με τα callbacks.
+  - Χαρτογραφούν `PlanRow` / `ForeignPlanRow` → `PreviewRow` μέσω του `toPreview` του Task 10.
+  - Κάθε απόφαση SoftOne μένει εδώ ή στο `lib/catalog/import-hub/`.
 
 ### Task 11: Mockup για έγκριση
 
@@ -711,8 +764,11 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 ### Task 12: Σημείο εισόδου «Κέντρο εισαγωγής»
 
 **Files:**
-- Create: `app/admin/(shell)/catalog/templates/kentro/page.tsx` και `components/admin/catalog/import-hub/ImportHub.tsx`
-  (ανέβασμα → `inspect` → κάρτα αναγνώρισης → επιλογή σκοπού → ανακατεύθυνση).
+- Create (γενικά): `components/data-import/{ImportStatusStrip,FileDrop,DetectedFileCard,IntentPicker,EnrichSources,
+  ImportWizard}.tsx`, `labels.el.ts`, `demo-data.ts`, `boundary.test.ts`.
+- Create (Euronics): `app/admin/(shell)/catalog/templates/kentro/page.tsx` και ο λεπτός
+  `components/admin/catalog/import-hub/ImportHub.tsx`. Ροή: ανέβασμα → `inspect` → κάρτα αναγνώρισης → επιλογή σκοπού →
+  ανακατεύθυνση.
 - Modify: `app/admin/(shell)/catalog/templates/page.tsx`: η πρώτη κάρτα γίνεται «Κέντρο εισαγωγής». Οι παλιές κάρτες
   «Εισαγωγή από άλλο Excel» και «Απενεργοποίηση» μένουν ως «προχωρημένα», με κείμενο που εξηγεί πότε τις χρειάζεσαι.
 - **Ροή:**
@@ -731,8 +787,10 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 ### Task 13: Κοινή προεπισκόπηση και εκτέλεση
 
 **Files:**
-- Create: `components/admin/catalog/import-hub/PreviewSummary.tsx` (γράφημα + φίλτρα), `PreviewTable.tsx` (γραμμές,
-  virtualized πάνω από 200), `RowDiffDrawer.tsx`, `RunProgress.tsx`.
+- Create (γενικά): `components/data-import/{PreviewSummary,PreviewTable,RowDiffDrawer,WritePolicy,RunProgress}.tsx`.
+  Ισχύει ο κανόνας της Φάσης 4: σελιδοποίηση 100, χωρίς νέο dependency.
+- Create (Euronics): `components/admin/catalog/import-hub/TemplatePreview.tsx`. Είναι λεπτός προσαρμογέας και φτιάχνει
+  τα `groups` «Πεδία eshop» / «Τιμή web» / «Χαρακτηριστικά» / «Μόνο στο eshop» (Task 4β).
 - Modify: `components/admin/catalog/SupplierSheets.tsx:196-362`: η εισαγωγή template χρησιμοποιεί τα παραπάνω. Ορατή η
   πολιτική εγγραφής: «Μόνο κενά» / «Ό,τι άλλαξε», με εξήγηση.
 - Modify: `components/admin/catalog/ForeignImportWizard.tsx`: το βήμα 4 χρησιμοποιεί `PreviewSummary` / `PreviewTable` /
@@ -750,7 +808,12 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 ### Task 14: Αντιστοιχιστής χαρακτηριστικών κελιού
 
 **Files:**
-- Create: `components/admin/catalog/import-hub/SpecCellMapper.tsx`.
+- Create (γενικό): `components/data-import/CellMapper.tsx`.
+  - Οι στόχοι μπαίνουν με props, `targets: {key,label,group?}[]`.
+  - Οι ειδικές επιλογές είναι `extraChoices`, π.χ. «Νέο χαρακτηριστικό» / «Αγνόηση» / «Στην περιγραφή».
+  - Έχει δικό του απλό picker, χωρίς το `OptionPicker` του Euronics.
+- Create (Euronics): `components/admin/catalog/import-hub/SpecCellMapper.tsx`, λεπτός προσαρμογέας. Φέρνει τα
+  χαρακτηριστικά της ομάδας και καλεί `saveSpecCellMap`.
 - Modify: `ForeignImportWizard.tsx`, βήμα 2: εμφανίζεται όταν υπάρχει στήλη `specCell`.
 - **UI:**
   - ανά ομάδα: λίστα ετικετών με πλήθος και δείγματα·
@@ -852,7 +915,14 @@ workbook με exceljs + `_meta` + `lookupMapping`).
   - το UI checklist (κείμενα σιγουριάς, γράφημα-σύνοψη, ποτέ αποτυχία σε υπάρχον).
 - Create: `~/.claude/skills/data-import/assets/data-import/`: αντίγραφο των `lib/data-import/*.ts` και `*.test.ts`, χωρίς
   imports `@/`.
+- Create: `~/.claude/skills/data-import/assets/ui/`: αντίγραφο του `components/data-import/*`. Περιλαμβάνει το
+  `demo-data.ts` και το `boundary.test.ts`. Το README γράφει:
+  - τα απαιτούμενα shadcn components (button, checkbox, sheet, dialog, badge, input, separator) και το `lucide-react`·
+  - τις μεταβλητές `--di-*` και τα `--fs-*`·
+  - ένα ελάχιστο παράδειγμα σελίδας Next.js (server component που φέρνει δεδομένα + client `ImportWizard` με callbacks
+    σε server actions).
 - Create: `~/.claude/skills/data-import/reference/euronics.md`: δείκτες στα αρχεία του Euronics ως υλοποίηση αναφοράς.
+  Ο φάκελος `components/admin/catalog/import-hub/` είναι το παράδειγμα λεπτού προσαρμογέα.
 - Modify: `~/.claude/CLAUDE.md`: νέα ενότητα «Εισαγωγή δεδομένων (όλα τα projects)» με 5 γραμμές και δείκτη στο skill, όπως
   οι ενότητες VIES / ΕΛΤΑ.
 
