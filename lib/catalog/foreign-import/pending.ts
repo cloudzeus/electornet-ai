@@ -2,6 +2,8 @@ import "server-only";
 import type { PendingItem } from "@prisma/client";
 import { db } from "@/lib/db";
 import { applyImport, siblingErpMany } from "@/lib/catalog/supplier-import";
+// τα χαρακτηριστικά Icecat/EPREL μπήκαν ήδη στο PendingItem από την προεπισκόπηση — η έγκριση δεν ψάχνει ξανά
+import { ENRICH_OFF } from "@/lib/catalog/import-hub/enrich-sources";
 import { applyMedia } from "@/lib/catalog/supplier-media";
 import { loadGroups } from "@/lib/catalog/supplier-sheet";
 import { syncItem } from "@/lib/softone/catalog";
@@ -188,7 +190,7 @@ async function approveOne(id: string, staffId: string, opts: ApproveOpts): Promi
     const refs = await rowRefs(q, sp.warnings);
 
     // ---- δημιουργία: η μηχανή του template (έλεγχοι διπλών κωδικού/barcode, αδελφό είδος, createItem, συγχρονισμός, προβολή) ----
-    const [r] = await applyImport({ meta: null, rows: [pendingRow({ ...q, specs: sp.specs }, SHEET, groupS1Id, refs)], warnings: [], sheets: [] }, { brandId: q.brandId!, toSoftone: true, activate: false, createOnly: true }, [`${SHEET}#${q.rowNo}`]);
+    const [r] = await applyImport({ meta: null, rows: [pendingRow({ ...q, specs: sp.specs }, SHEET, groupS1Id, refs)], warnings: [], sheets: [] }, { brandId: q.brandId!, toSoftone: true, activate: false, createOnly: true, enrich: ENRICH_OFF }, [`${SHEET}#${q.rowNo}`]);
     if (r?.ok && r.mtrl) { mtrl = r.mtrl; return await finish(q, staffId, r.mtrl, r.productId ?? null, [...sp.warnings, ...(r.warnings ?? [])], true, opts); }
     // Αποτυχία — αλλά το createItem μπορεί να έγραψε και να απέτυχε μετά (επαλήθευση/συγχρονισμός): ο κωδικός το ξέρει
     const msg = r?.message || "Η γραμμή δεν εκτελέστηκε.";

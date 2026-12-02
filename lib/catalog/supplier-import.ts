@@ -8,6 +8,8 @@ import { syncItem, type mapItem } from "@/lib/softone/catalog";
 import { projectItem, projectFacetValues } from "@/lib/softone/project";
 import { writeItem, createItem, readFields, writeSpecTable, writeWebPrice, webPriceWriteEnabled, ITEM_FIELDS, type ItemChanges, type ItemField, type ItemErpRefs } from "@/lib/softone/item-write";
 import { getTable } from "@/lib/softone/lookups";
+import { applyMedia } from "@/lib/catalog/supplier-media";
+import { matchProductEprel } from "@/lib/catalog/eprel-match";
 import { FIELDS, plain, itemValues, loadGroups, composeMemo, memoIsHtml, type FieldKey, type ParsedFile, type ParsedRow } from "@/lib/catalog/supplier-sheet";
 import { webNameOf, leadSentence } from "@/lib/catalog/foreign-import/pending-core";
 import { draftShortDesc } from "@/lib/catalog/marketing-copy";
@@ -19,6 +21,9 @@ import { eshopGaps, eshopTableGaps, eshopTags, writable, EXCLUDED_NOTE, type Esh
 import { uncheckedWarning, probeFailedWarning, mapLimit, type FoundItem } from "@/lib/catalog/import-hub/resolve-core";
 import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, type RowKind } from "@/lib/catalog/supplier-import-core";
 import { stdFollowCcc } from "@/lib/catalog/dims-missing-core";
+import { enrichRows, fillFrom, ENRICH_DEFAULT, ENRICH_APPLY_BUDGET_MS, SKIPPED_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
+import { loadValueMemory, type ValueMemory } from "@/lib/catalog/import-hub/value-memory";
+import type { Source } from "@/lib/data-import";
 
 /**
  * Μαζική εισαγωγή από template προμηθευτή. Δύο βήματα, και τα δύο υπολογίζονται από το ίδιο το αρχείο (τίποτα δεν
@@ -42,10 +47,13 @@ export interface ImportOptions {
   webPrices?: Record<string, number>;
   /** `false`: δεν γίνεται έλεγχος κενών eshop (π.χ. στο πέρασμα «αντικατάσταση» του foreign, που τον έκανε ήδη το πέρασμα «μόνο κενά») */
   eshopGaps?: boolean;
+  /** «Συμπλήρωση από Icecat και EPREL» (μόνο κενά· το αρχείο έχει προτεραιότητα). Απουσία = και τα δύο ανοιχτά· οι μηχανές που καλούν αυτήν με δικό τους εμπλουτισμό δίνουν ENRICH_OFF */
+  enrich?: EnrichOpts;
 }
 export type ExtraItem = NonNullable<ReturnType<typeof mapItem>>;
 type Item = Pick<S1Item, "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg">;
-export interface Change { label: string; from: string; to: string }
+/** `source`: από πού ήρθε η τιμή όταν δεν είναι από το αρχείο («από Icecat» / «από EPREL») */
+export interface Change { label: string; from: string; to: string; source?: Source }
 export interface PlanRow {
   key: string; sheet: string; rowNo: number; groupS1Id: number; group: string;
   action: "create" | "update" | "fill" | "unchanged" | "error";
@@ -57,6 +65,8 @@ export interface PlanRow {
   eshopFill?: EshopTag[];
   title: string; mtrl?: number; code?: string; productId?: string;
   changes: Change[]; errors: string[]; warnings: string[];
+  /** σημειώσεις Icecat / EPREL («Icecat: 14 χαρακτηριστικά, 6 φωτογραφίες», «EPREL: βρέθηκε (μοντέλο X)») */
+  notes?: string[];
 }
 export interface Plan { brand: { id: string; name: string; s1Id: string | null } | null; kind: "existing" | "new" | "media" | null; rows: PlanRow[]; warnings: string[]; counts: Record<PlanRow["action"], number> }
 
@@ -123,10 +133,33 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
   const productOf = new Map(products.map((p) => [p.erpCode, p]));
   const seenBarcode = new Map<string, string>();
 
+  // ---- Icecat / EPREL: αναζήτηση στον έλεγχο (με όριο χρόνου)· στην εκτέλεση ξανά, μόνο για τις γραμμές της παρτίδας ----
+  const eo = opts.enrich ?? ENRICH_DEFAULT;
+  let enriched = new Map<string, Enriched>(), valueMem: ValueMemory = {};
+  if (eo.icecat || eo.eprel) {
+    const input: EnrichRow[] = [];
+    prows.forEach((r, i) => {
+      const key = `${r.sheet}#${r.rowNo}`, m = matches[i];
+      if ((want && !want.has(key)) || (m.mtrl == null && m.problem)) return;
+      const it = m.mtrl != null ? itemOf.get(m.mtrl) : undefined;
+      input.push({ key, ean: t(r.fields.barcode) || it?.barcode || null, code: codeOf(r) || it?.code || "", model: t(r.fields.factoryCode) || it?.factoryCode || null, brand: brand?.name ?? "", title: t(r.fields.name) || it?.name || "", groupS1Id: r.groupS1Id, productId: m.mtrl != null ? productOf.get(String(m.mtrl))?.id ?? null : null });
+    });
+    // φωτογραφίες μόνο σε είδος που δεν έχει καμία
+    const pids = [...new Set(input.map((x) => x.productId).filter((x): x is string => !!x))];
+    const withImage = new Set(pids.length ? (await db.media.findMany({ where: { productId: { in: pids }, kind: "image", hidden: false }, select: { productId: true }, distinct: ["productId"] })).map((m) => m.productId) : []);
+    for (const x of input) x.hasImages = !!x.productId && withImage.has(x.productId);
+    [enriched, valueMem] = await Promise.all([enrichRows(input, eo, undefined, want ? { budgetMs: ENRICH_APPLY_BUDGET_MS, cap: Infinity, laterNote: SKIPPED_NOTE } : {}), loadValueMemory([...groups.keys()])]);
+  }
+
   const rows = prows.map((r, i) => {
     const g = groups.get(r.groupS1Id)!;
-    const out: PlanRow & { raw: ParsedRow; item?: Item; memo?: string; webGroup?: boolean; fieldTo: Partial<Record<FieldKey, string>>; specTo: { label: string; value: string }[]; decision?: "update" | "fill"; gaps: ItemChanges; tableFills: EshopFill[]; webPrice: number | null } =
+    const out: PlanRow & { raw: ParsedRow; item?: Item; memo?: string; webGroup?: boolean; fieldTo: Partial<Record<FieldKey, string>>; specTo: { label: string; value: string }[]; decision?: "update" | "fill"; gaps: ItemChanges; tableFills: EshopFill[]; webPrice: number | null; images?: string[]; eprelModel?: string } =
       { key: `${r.sheet}#${r.rowNo}`, sheet: r.sheet, rowNo: r.rowNo, groupS1Id: r.groupS1Id, group: g.name, action: "unchanged", title: r.fields.name ?? "", changes: [], errors: [], warnings: [], raw: r, fieldTo: {}, specTo: [], gaps: {}, tableFills: [], webPrice: null };
+    const en = enriched.get(out.key);
+    if (en) { out.notes = en.notes; if (en.images.length) out.images = en.images; if (en.eprelModel) out.eprelModel = en.eprelModel; }
+    // Χαρακτηριστικά του αρχείου + όσα κενά συμπληρώνουν Icecat / EPREL (με τις τρέχουσες τιμές του είδους, όταν υπάρχει)
+    const filled = (current: Record<string, string>) => { const f = fillFrom(current, r.specs, en, g.specs, valueMem[g.s1Id]); out.warnings.push(...f.warnings); return { specs: { ...r.specs, ...f.add }, from: f.from }; };
+    const src = (from: Record<string, Source>, k: string) => (from[k] ? { source: from[k] } : {});
     for (const k of ["guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg"] as FieldKey[]) {
       const v = r.fields[k]; if (v && (!Number.isFinite(toNum(v)) || toNum(v) < 0)) out.errors.push(`«${LABEL[k]}»: «${v}» δεν είναι αριθμός.`);
     }
@@ -171,10 +204,11 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
       const other = barcodeNew ? found.find((b) => sameEan(b.barcode, r.fields.barcode) && b.mtrl !== mtrl) : undefined;
       if (other) out.errors.push(`Το barcode ${r.fields.barcode} ανήκει σε άλλο είδος (MTRL ${other.mtrl}).`);
       const cur = itemValues(it, g);
+      const sp = filled(cur.specs);
       // «Μόνο κενά»: πεδία μόνο αν είναι κενά στο είδος· χαρακτηριστικά μόνο αν η ετικέτα λείπει από την αναλυτική περιγραφή
       // (ίδια ανάγνωση γραμμών με το composeMemo, άρα αυτό μόνο προσθέτει γραμμές) και δεν έχουν ήδη τιμή
       const blankFields = blank ? blankOnly(cur.fields, Object.fromEntries(EDITABLE.map((k) => [k, normField(k, r.fields[k])]))) : null;
-      const missingSpecs = blank ? newSpecs(it.longDesc ?? "", Object.fromEntries(g.specs.map((d) => [d.name, (r.specs[d.name] ?? "").trim()]))) : null;
+      const missingSpecs = blank ? newSpecs(it.longDesc ?? "", Object.fromEntries(g.specs.map((d) => [d.name, (sp.specs[d.name] ?? "").trim()]))) : null;
       for (const k of EDITABLE) {
         if (blankFields && !Object.hasOwn(blankFields, k)) continue;
         const to = normField(k, r.fields[k]); if (!to) continue; // κενό = καμία αλλαγή
@@ -183,9 +217,9 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
       }
       for (const d of g.specs) {
         if (missingSpecs && (!Object.hasOwn(missingSpecs, d.name) || (cur.specs[d.name] ?? "").trim())) continue;
-        const to = (r.specs[d.name] ?? "").trim(); if (!to) continue;
+        const to = (sp.specs[d.name] ?? "").trim(); if (!to) continue;
         const from = (cur.specs[d.name] ?? "").trim();
-        if (to !== from) { out.specTo.push({ label: d.name, value: to }); out.changes.push({ label: d.name, from: from || "—", to }); }
+        if (to !== from) { out.specTo.push({ label: d.name, value: to }); out.changes.push({ label: d.name, from: from || "—", to, ...src(sp.from, d.name) }); }
       }
       if ((out.specTo.length || out.fieldTo.descText != null) && memoIsHtml(it.longDesc)) {
         out.warnings.push("Η αναλυτική περιγραφή του είδους είναι HTML — περιγραφή και χαρακτηριστικά δεν αλλάζουν από το αρχείο.");
@@ -207,7 +241,8 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
     if (opts.toSoftone && !code) out.errors.push("Για το SoftOne χρειάζεται κωδικός είδους ή κωδικός κατασκευαστή.");
     if (opts.toSoftone && !brand?.s1Id) out.errors.push("Η μάρκα δεν είναι συνδεδεμένη με κατασκευαστή του SoftOne — το είδος δεν μπορεί να δημιουργηθεί εκεί.");
     for (const k of EDITABLE) { const v = normField(k, r.fields[k]); if (v) { out.fieldTo[k] = v; out.changes.push({ label: LABEL[k], from: "—", to: short(v) }); } }
-    for (const d of g.specs) { const v = (r.specs[d.name] ?? "").trim(); if (v) { out.specTo.push({ label: d.name, value: v }); out.changes.push({ label: d.name, from: "—", to: v }); } }
+    const sp = filled({});
+    for (const d of g.specs) { const v = (sp.specs[d.name] ?? "").trim(); if (v) { out.specTo.push({ label: d.name, value: v }); out.changes.push({ label: d.name, from: "—", to: v, ...src(sp.from, d.name) }); } }
     out.memo = composeMemo("", out.specTo, out.fieldTo.descText);
     out.action = out.errors.length ? "error" : "create";
     return out;
@@ -240,7 +275,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
         for (const [k, c] of Object.entries(gaps) as [ItemField, { to: unknown }][]) r.changes.push({ label: ITEM_FIELDS[k].label, from: "—", to: k === "webGroup" ? g.name : short(String(c.to)) });
         let fills: EshopFill[] = [];
         if (presence) {
-          const hasSpecs = Object.values(r.raw.specs).some((v) => v.trim()) || parseDescription(it.longDesc ?? "").specs.length > 0;
+          const hasSpecs = Object.values(r.raw.specs).some((v) => v.trim()) || r.specTo.length > 0 || parseDescription(it.longDesc ?? "").specs.length > 0;
           r.webPrice = opts.webPrices?.[r.key] ?? null;
           // ομάδα όπως θα είναι μετά τη συμπλήρωση (η νέα web ομάδα γράφει και τον πίνακα χαρακτηριστικών)
           fills = eshopTableGaps({ ...presence, webGroup: presence.webGroup ?? (gaps.webGroup ? Number(gaps.webGroup.to) : r.webGroup ? g.s1Id : null) }, { price: r.webPrice, hasSpecs });
@@ -265,7 +300,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
 
 export async function planImport(file: ParsedFile, opts: ImportOptions): Promise<Plan> {
   const d = await decide(file, opts);
-  const rows: PlanRow[] = d.rows.map(({ raw, item, memo, webGroup, fieldTo, specTo, decision, gaps, tableFills, webPrice, ...r }) => (void raw, void item, void memo, void webGroup, void fieldTo, void specTo, void decision, void gaps, void tableFills, void webPrice, r));
+  const rows: PlanRow[] = d.rows.map(({ raw, item, memo, webGroup, fieldTo, specTo, decision, gaps, tableFills, webPrice, images, eprelModel, ...r }) => (void raw, void item, void memo, void webGroup, void fieldTo, void specTo, void decision, void gaps, void tableFills, void webPrice, void images, void eprelModel, r));
   const counts = { create: 0, update: 0, fill: 0, unchanged: 0, error: 0 };
   for (const r of rows) counts[r.action]++;
   return { brand: d.brand, kind: file.meta?.kind ?? null, rows, warnings: d.warnings, counts };
@@ -321,8 +356,12 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
           continue;
         }
       }
-      if (r.action === "update" || r.action === "fill") out.push({ key: r.key, ...(opts.toSoftone ? await updateInSoftone(r, groups.get(r.groupS1Id)!) : await updateEshopOnly(r)) });
-      else out.push({ key: r.key, ...(opts.toSoftone ? await createInSoftone(r, d.brand!, groups.get(r.groupS1Id)!, opts) : await createEshopOnly(r, d.brand!, opts)) });
+      const res: ApplyResult = { key: r.key, ...(r.action === "update" || r.action === "fill"
+        ? (opts.toSoftone ? await updateInSoftone(r, groups.get(r.groupS1Id)!) : await updateEshopOnly(r))
+        : (opts.toSoftone ? await createInSoftone(r, d.brand!, groups.get(r.groupS1Id)!, opts) : await createEshopOnly(r, d.brand!, opts))) };
+      // τα στοιχεία γράφτηκαν ήδη: αποτυχία εδώ δεν κάνει τη γραμμή σφάλμα
+      if (res.ok) await afterEnrich(r, res).catch((e: Error) => { res.warnings = [...(res.warnings ?? []), `Icecat/EPREL: ${e.message}`]; });
+      out.push(res);
     } catch (e) { out.push({ key: r.key, ok: false, message: (e as Error).message }); }
     finally { if (token) unlock(createLocks, r.code!, token); }
     if (opts.toSoftone) await sleep(150);
@@ -337,6 +376,27 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
 }
 
 type Decided = Awaited<ReturnType<typeof decide>>["rows"][number];
+
+/**
+ * Μετά από επιτυχημένη εγγραφή: οι φωτογραφίες του Icecat (μόνο σε είδος χωρίς καμία, από τη ροή media της βιβλιοθήκης) και
+ * η ετικέτα / το δελτίο του EPREL στο προϊόν. Αποτυχία εδώ = σημείωση στη γραμμή, ποτέ σφάλμα (τα στοιχεία γράφτηκαν ήδη).
+ */
+async function afterEnrich(r: Decided, res: ApplyResult) {
+  const notes: string[] = [];
+  if (r.images?.length && res.mtrl != null) {
+    const [m] = await applyMedia([{ sheet: r.sheet, rowNo: r.rowNo, groupS1Id: r.groupS1Id, ids: { mtrl: String(res.mtrl) }, image: r.images, banner: [], video: [] }], [r.key], false, null).catch((e: Error) => [{ ok: false, message: e.message }]);
+    if (m) notes.push(m.ok ? `Φωτογραφίες Icecat: ${m.message}` : `Φωτογραφίες Icecat: ${m.message || "δεν πέρασαν."}`);
+  }
+  if (r.eprelModel) {
+    const productId = res.productId ?? (res.mtrl != null ? (await db.product.findFirst({ where: { erpCode: String(res.mtrl) }, select: { id: true } }))?.id : undefined);
+    if (!productId) notes.push(`EPREL: μοντέλο ${r.eprelModel} — η ετικέτα θα δεθεί όταν το είδος γίνει προϊόν του καταστήματος.`);
+    else {
+      const e = await matchProductEprel(productId).catch((x: Error) => ({ ok: false as const, error: x.message }));
+      if (!e.ok) notes.push(`EPREL: η ετικέτα δεν δέθηκε — ${e.error}`);
+    }
+  }
+  if (notes.length) res.warnings = [...(res.warnings ?? []), ...notes];
+}
 
 async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | null; cat2: number | null }) {
   const it = r.item!;

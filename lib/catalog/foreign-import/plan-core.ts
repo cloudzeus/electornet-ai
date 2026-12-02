@@ -1,4 +1,4 @@
-import type { CatHow } from "@/lib/data-import";
+import type { CatHow, Source } from "@/lib/data-import";
 import { labelKey, normEan, barcodeKey, type ForeignRow, type MatchKind } from "@/lib/catalog/foreign-import/core";
 import { parseMoney, priceFrom, type Rounding } from "@/lib/catalog/pricing/markup";
 
@@ -32,8 +32,8 @@ export type ForeignPlanRow = {
   webExcluded?: boolean;
   /** ό,τι χρειάζεται η προεπισκόπηση της κάρτας (νέο είδος: από το αρχείο· υπάρχον: η κύρια φωτογραφία του και μετά οι νέες) — του eshop πέρα από τίτλο/τιμή (μάρκα, οι φωτογραφίες του αρχείου με τη σειρά τους — η πρώτη είναι η κύρια) */
   card?: { brand: string; images: string[]; category: string | null; /** υπάρχον είδος: η τιμή web που έχει σήμερα (η κάρτα δείχνει αυτήν όταν η εισαγωγή δεν την αλλάζει) */ current?: number | null };
-  /** αλλαγές στο SoftOne («μόνο κενά») — στα νέα είδη τα πεδία που θα μπουν */
-  changes: { label: string; from: string; to: string }[];
+  /** αλλαγές στο SoftOne («μόνο κενά») — στα νέα είδη τα πεδία που θα μπουν· `source`: η τιμή ήρθε από Icecat / EPREL, όχι από το αρχείο */
+  changes: { label: string; from: string; to: string; source?: Source }[];
   /** αλλαγές μόνο στο κατάστημα (π.χ. διαθεσιμότητα προμηθευτή) — γράφονται και με το SoftOne σε αναμονή */
   shop?: { label: string; from: string; to: string }[];
   /** νέα πολυμέσα (υπάρχοντα: όσα δεν έχει ήδη το προϊόν· νέα: όλες οι διευθύνσεις) */
@@ -41,6 +41,8 @@ export type ForeignPlanRow = {
   price?: ForeignPrice;
   problem?: string;
   warnings: string[];
+  /** σημειώσεις Icecat / EPREL («Icecat: 14 χαρακτηριστικά, 6 φωτογραφίες», «EPREL: βρέθηκε (μοντέλο X)», «Icecat/EPREL μετά την εκτέλεση») */
+  notes?: string[];
 };
 
 /** Προτεραιότητα: πρόβλημα > νέο > αναμονή (SoftOne κλειστό και υπάρχουν στοιχεία ή τιμή) > ενημέρωση > καμία αλλαγή. Οι φωτογραφίες μόνες είναι «ενημέρωση» ακόμη και με κλειστό SoftOne. */

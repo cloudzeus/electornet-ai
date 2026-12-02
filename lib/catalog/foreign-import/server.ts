@@ -4,7 +4,7 @@ import { parseDescription, toPlainText } from "@/lib/softone/describe";
 import { db } from "@/lib/db";
 import { planImport, applyImport, WEB_GROUP_LABEL, type ExtraItem } from "@/lib/catalog/supplier-import";
 import { planMedia, applyMedia, type MediaRow } from "@/lib/catalog/supplier-media";
-import { loadGroups, groupOfCategory, FIELDS, type FieldKey, type ParsedRow } from "@/lib/catalog/supplier-sheet";
+import { loadGroups, groupOfCategory, plain, FIELDS, type FieldKey, type ParsedRow } from "@/lib/catalog/supplier-sheet";
 import { itemWriteEnabled, writeWebPrice, webPriceWriteEnabled, writeItem, writeWebExcluded, webFlagWriteEnabled, WEB_FLAG_OFF } from "@/lib/softone/item-write";
 import { syncItem } from "@/lib/softone/catalog";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
@@ -23,7 +23,9 @@ import { matchCategory, agreedCategories, type CatHow, type CatPick } from "@/li
 import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
-import { matchValue } from "@/lib/data-import";
+import { matchValue, type Source } from "@/lib/data-import";
+import { enrichRows, fillFrom, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_APPLY_BUDGET_MS, SKIPPED_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
+import { matchProductEprel } from "@/lib/catalog/eprel-match";
 
 export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 
@@ -36,12 +38,17 @@ export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/pla
  */
 /** writeOn / priceOn = ο διακόπτης του SoftOne και η εγγραφή τιμής web (S1_WEB_PRICE_WRITE) τη στιγμή της προεπισκόπησης (ο χρήστης ενέκρινε αυτό που είδε) */
 /** Τι επιτρέπεται να αλλάξει σε υπάρχοντα είδη και πώς βγαίνει η τιμή (XML προμηθευτές)· χωρίς αυτό = «μόνο κενά» και κόστος × markup, όπως στο Excel. */
-export type EngineOpts = { policy: UpdatePolicy; priceMode: "cost" | "retail" };
+/** `enrich`: «Συμπλήρωση από Icecat και EPREL» — απουσία = και τα δύο ανοιχτά */
+export type EngineOpts = { policy: UpdatePolicy; priceMode: "cost" | "retail"; enrich?: EnrichOpts };
 const DEFAULT_OPTS: EngineOpts = { policy: DEFAULT_POLICY, priceMode: "cost" };
-type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number; config: MappingConfig; writeOn?: boolean; priceOn?: boolean; results?: Record<number, string>; opts?: EngineOpts };
+type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number; config: MappingConfig; writeOn?: boolean; priceOn?: boolean; results?: Record<number, string>; opts?: EngineOpts;
+  /** ό,τι βρήκαν Icecat / EPREL στην προεπισκόπηση, ανά γραμμή: η εκτέλεση γράφει αυτό (δεν ξαναψάχνει)· `later` = ψάχνεται στην εκτέλεση */
+  enriched?: Record<number, Enriched> };
 /** `parsed` = πεδία «μόνο κενά», `parsedOver` = πεδία προς αντικατάσταση (ίδια γραμμή, δύο περάσματα της μηχανής) */
 /** `extra` = το είδος όταν βρέθηκε στο SoftOne αλλά όχι στον καθρέφτη· `mediaLater` = φωτογραφίες που περιμένουν να γίνει πρώτα προϊόν (μετά τη web κατηγορία) */
-type Ctx = { row: ForeignRow; plan: ForeignPlanRow; mtrl: number | null; groupS1Id: number | null; specs: Record<string, string>; parsed?: ParsedRow; parsedOver?: ParsedRow; media?: MediaRow; extra?: ExtraItem; mediaLater?: MediaRow; supplierAvail?: string | null };
+type Ctx = { row: ForeignRow; plan: ForeignPlanRow; mtrl: number | null; groupS1Id: number | null; specs: Record<string, string>; parsed?: ParsedRow; parsedOver?: ParsedRow; media?: MediaRow; extra?: ExtraItem; mediaLater?: MediaRow; supplierAvail?: string | null;
+  /** Icecat / EPREL: το αποτέλεσμα, τα χαρακτηριστικά που συμπληρώνει (ονόματα ομάδας) με την πηγή τους, φωτογραφίες νέου είδους */
+  enriched?: Enriched; added?: Record<string, string>; from?: Record<string, Source>; images?: string[] };
 const INACTIVE_NOTE = "Το είδος είναι ανενεργό στο SoftOne — μένει ανενεργό· ενεργοποίησέ το πρώτα αν θέλεις να φανεί στο eshop";
 const AVAIL_LABEL: Record<string, string> = { "in-stock": "Διαθέσιμο", low: "Μικρό απόθεμα", order: "Κατόπιν παραγγελίας", unavailable: "Μη διαθέσιμο" };
 const extraOf = (ctx: Ctx[]) => ctx.filter((c) => c.extra).map((c) => c.extra!);
@@ -99,7 +106,8 @@ async function inChunks<T, R>(values: T[], fn: (part: T[]) => Promise<R[]>): Pro
  * με αυτές, όχι με όλο το αρχείο)· οι έλεγχοι ανάμεσα σε γραμμές (ίδιο είδος, διπλά νέα) γίνονται σε ΟΛΟ το αρχείο, με το
  * αποθηκευμένο σχέδιο για τις γραμμές που δεν ξαναϋπολογίζονται.
  */
-async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS): Promise<Ctx[]> {
+/** `enrich.done`: αποτελέσματα Icecat/EPREL της προεπισκόπησης (επαναχρησιμοποιούνται)· `enrich.apply`: όριο χρόνου της εκτέλεσης */
+async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; apply?: boolean }): Promise<Ctx[]> {
   const { policy } = opts;
   let foreign = only ? all.filter((r) => only.rowNos.has(r.rowNo)) : all;
   // ---- αντιστοίχιση με το SoftOne ----
@@ -295,17 +303,54 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     return c;
   });
 
+  // ---- Icecat / EPREL: μόνο κενά της ομάδας (αρχείο και τρέχουσες τιμές έχουν προτεραιότητα)· ό,τι βρήκε η προεπισκόπηση ξαναχρησιμοποιείται ----
+  const eo = opts.enrich ?? ENRICH_DEFAULT;
+  if (eo.icecat || eo.eprel) {
+    const todo = ctx.filter((c) => !c.plan.problem && c.groupS1Id != null && groups.has(c.groupS1Id));
+    const reuse = (c: Ctx) => { const e = enrich?.done?.[c.row.rowNo]; return e && !e.later && e.groupS1Id === c.groupS1Id ? e : undefined; };
+    const input = todo.filter((c) => !reuse(c)).map((c): EnrichRow => {
+      const it = c.mtrl != null ? itemOf.get(c.mtrl) : undefined, pid = c.mtrl != null ? productOf.get(String(c.mtrl))?.id ?? null : null;
+      return {
+        key: keyOf(c.row.rowNo), ean: normEan(t(c.row.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? (t(c.row.fields.code) || t(c.row.fields.factoryCode)),
+        model: t(c.row.fields.factoryCode) || it?.factoryCode || null, brand: c.plan.card?.brand ?? "", title: c.plan.title, groupS1Id: c.groupS1Id, productId: pid,
+        hasImages: c.row.media.image.length > 0 || (!!pid && mainImage.has(pid)),
+      };
+    });
+    const fresh = input.length ? await enrichRows(input, eo, undefined, enrich?.apply ? { budgetMs: ENRICH_APPLY_BUDGET_MS, cap: Infinity, laterNote: SKIPPED_NOTE } : {}) : new Map<string, Enriched>();
+    for (const c of todo) {
+      const e = reuse(c) ?? fresh.get(keyOf(c.row.rowNo));
+      if (!e) continue;
+      c.enriched = e; c.plan.notes = e.notes;
+      const g = groups.get(c.groupS1Id!)!, it = c.mtrl != null ? itemOf.get(c.mtrl) : undefined;
+      // υπάρχον με «Χαρακτηριστικά: όχι» στην πολιτική: ούτε από Icecat/EPREL
+      if (!(it && policy.content === "off")) {
+        const byKey = new Map(parseDescription(it?.longDesc ?? null).specs.map((s) => [plain(s.key), s.value]));
+        const f = fillFrom(it ? Object.fromEntries(g.specs.map((d) => [d.name, byKey.get(plain(d.name)) ?? ""])) : {}, c.specs, e, g.specs, valueMem[g.s1Id]);
+        c.plan.warnings.push(...f.warnings);
+        if (Object.keys(f.add).length) {
+          c.added = f.add; c.from = f.from; c.specs = { ...c.specs, ...f.add };
+          // υπάρχον: μόνο στο πέρασμα «μόνο κενά» (ποτέ αντικατάσταση)· νέο: φαίνεται στις αλλαγές και μπαίνει στο PendingItem
+          if (it) { if (c.parsed) c.parsed.specs = { ...c.parsed.specs, ...f.add }; }
+          else for (const [k, v] of Object.entries(f.add)) c.plan.changes.push({ label: k, from: "—", to: short(v), source: f.from[k] });
+        }
+      }
+      // φωτογραφίες: η enrichRows τις δίνει μόνο όταν ούτε το αρχείο ούτε το προϊόν έχει καμία
+      if (e.images.length && !it) { c.images = e.images; c.plan.media += e.images.length; if (c.plan.card && !c.plan.card.images.length) c.plan.card.images = e.images.slice(0, 12); }
+      else if (e.images.length && c.mtrl != null) c.media = c.media ? { ...c.media, image: [...c.media.image, ...e.images] } : { sheet: SHEET, rowNo: c.row.rowNo, groupS1Id: c.groupS1Id, ids: { mtrl: String(c.mtrl) }, image: e.images, banner: [], video: [] };
+    }
+  }
+
   // ---- υπάρχοντα: η μηχανή του template — «μόνο κενά» και, όπου το επέτρεψε ο χρήστης, «αντικατάσταση» ----
   for (const over of [false, true]) {
     const pick = (c: Ctx) => (over ? c.parsedOver : c.parsed);
     const parsed = ctx.filter((c) => pick(c)).map((c) => pick(c)!);
     if (!parsed.length) continue;
-    const plan = await planImport({ meta: null, rows: parsed, warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx), eshopGaps: !over });
+    const plan = await planImport({ meta: null, rows: parsed, warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx), eshopGaps: !over, enrich: ENRICH_OFF });
     const byRow = new Map(plan.rows.map((r) => [r.rowNo, r]));
     for (const c of ctx) {
       const r = pick(c) ? byRow.get(c.row.rowNo) : undefined;
       if (!r) continue;
-      c.plan.changes = [...c.plan.changes, ...r.changes.map((x) => (over ? { ...x, label: `${x.label} (αντικατάσταση)` } : x))]; c.plan.warnings.push(...r.warnings);
+      c.plan.changes = [...c.plan.changes, ...r.changes.map((x) => (over ? { ...x, label: `${x.label} (αντικατάσταση)` } : c.from?.[x.label] ? { ...x, source: c.from[x.label] } : x))]; c.plan.warnings.push(...r.warnings);
       c.plan.warnings.push(...(r.eshopFill ?? []).filter((t) => t.note).map((t) => `${t.label}: ${t.note}`));
       if (r.action === "error") { c.plan.problem = r.errors.join(" ") || "Σφάλμα στη γραμμή."; c.parsed = undefined; c.parsedOver = undefined; c.media = undefined; c.plan.price = undefined; }
     }
@@ -331,6 +376,8 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   for (const c of ctx) c.plan.status = rowStatus({ problem: !!c.plan.problem, mtrl: c.mtrl, changes: c.plan.changes.length, price: !!c.plan.price && priceOn, photos: c.plan.media, writeOn, shop: c.plan.shop?.length ?? 0 });
   return ctx;
 }
+
+const enrichedOf = (ctx: Ctx[]): Record<number, Enriched> => Object.fromEntries(ctx.filter((c) => c.enriched).map((c) => [c.row.rowNo, c.enriched!]));
 
 const countStatus = (rows: ForeignPlanRow[]) => {
   const counts: Record<RowStatus, number> = { update: 0, unchanged: 0, new: 0, waiting: 0, problem: 0 };
@@ -403,8 +450,9 @@ export async function planForeign(
   // Πριν από το σχέδιο: έτσι οι φωτογραφίες του δεύτερου αρχείου αποθηκεύονται με τις γραμμές και ακολουθούν ό,τι και οι δικές τους
   const mediaMatch = input.extraMedia ? mergeMedia(foreign, input.extraMedia) : undefined;
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
-  const rows = (await compute(foreign, writeOn, priceOn, undefined, input.opts)).map((c) => c.plan);
-  const stored: Stored = { foreign, plan: rows, headerRow: input.headerRow, config: input.config, writeOn, priceOn, ...(input.opts ? { opts: input.opts } : {}) };
+  const ctx = await compute(foreign, writeOn, priceOn, undefined, input.opts);
+  const rows = ctx.map((c) => c.plan);
+  const stored: Stored = { foreign, plan: rows, headerRow: input.headerRow, config: input.config, writeOn, priceOn, ...(input.opts ? { opts: input.opts } : {}), enriched: enrichedOf(ctx) };
   const job = await db.importJob.create({ data: { fileName: input.fileName, mappingId: input.mappingId ?? null, rows: stored as object, counts: countStatus(rows), status: "draft", createdById: staffId }, select: { id: true } });
   return { jobId: job.id, rows, writeOn, ...(mediaMatch ? { mediaMatch } : {}) };
 }
@@ -445,9 +493,10 @@ export async function replanForeign(jobId: string): Promise<{ jobId: string; fil
   const [nb, nc] = await Promise.all([brands.length ? db.brand.count({ where: { id: { in: brands } } }) : 0, cats.length ? db.category.count({ where: { id: { in: cats } } }) : 0]);
   if (nb !== brands.length || nc !== cats.length) throw new UserError("Κάποια μάρκα ή κατηγορία της εισαγωγής δεν υπάρχει πια — ανέβασε ξανά το αρχείο.");
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
-  const rows = (await compute(stored.foreign, writeOn, priceOn, undefined, stored.opts)).map((c) => c.plan);
+  const ctx = await compute(stored.foreign, writeOn, priceOn, undefined, stored.opts, { done: stored.enriched });
+  const rows = ctx.map((c) => c.plan);
   const prev = (job.counts ?? {}) as { applied?: unknown };
-  await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, plan: rows, writeOn, priceOn } as object, counts: { ...countStatus(rows), ...(prev.applied ? { applied: prev.applied } : {}) } as object } });
+  await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, plan: rows, writeOn, priceOn, enriched: enrichedOf(ctx) } as object, counts: { ...countStatus(rows), ...(prev.applied ? { applied: prev.applied } : {}) } as object } });
   return { jobId, fileName: job.fileName, rows, writeOn };
 }
 
@@ -469,7 +518,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   const priceOn = webPriceWriteEnabled();
   if (stored.priceOn !== undefined && stored.priceOn !== priceOn) throw new UserError("Η εγγραφή τιμής web άλλαξε από την προεπισκόπηση — ξανακάνε προεπισκόπηση.");
   const want = new Set(rowNos);
-  const ctx = await compute(stored.foreign, writeOn, priceOn, { rowNos: want, stored: stored.plan }, stored.opts);
+  const ctx = await compute(stored.foreign, writeOn, priceOn, { rowNos: want, stored: stored.plan }, stored.opts, { done: stored.enriched, apply: true });
   const errors: { rowNo: number; error: string }[] = [];
   for (const n of want) if (!ctx.some((c) => c.row.rowNo === n)) errors.push({ rowNo: n, error: "Η γραμμή δεν υπάρχει στην εισαγωγή." });
   const results: Record<number, string> = { ...(stored.results ?? {}) };
@@ -486,7 +535,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
       const pick = (c: Ctx) => (over ? c.parsedOver : c.parsed);
       const withChanges = existing.filter((c) => pick(c) && c.plan.changes.length && !rowErr.has(c.row.rowNo));
       if (!withChanges.length) continue;
-      const res = await applyImport({ meta: null, rows: withChanges.map((c) => pick(c)!), warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx), eshopGaps: !over }, withChanges.map((c) => keyOf(c.row.rowNo)));
+      const res = await applyImport({ meta: null, rows: withChanges.map((c) => pick(c)!), warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx), eshopGaps: !over, enrich: ENRICH_OFF }, withChanges.map((c) => keyOf(c.row.rowNo)));
       for (const r of res) {
         const rowNo = Number(r.key.split("#")[1]);
         if (!r.ok) fail(rowNo, r.message); else for (const w of r.warnings ?? []) notes.push({ rowNo, note: w });
@@ -513,6 +562,13 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   if (withMedia.length) {
     const res = await applyMedia(withMedia.map((c) => c.media!), withMedia.map((c) => keyOf(c.row.rowNo)), false, staffId);
     for (const r of res) if (!r.ok) fail(Number(r.key.split("#")[1]), r.message);
+  }
+  // EPREL (βρέθηκε στην προεπισκόπηση): ετικέτα και δελτίο στο προϊόν, όπως σε κάθε προϊόν· χωρίς προϊόν ακόμη → μόνο σημείωση
+  for (const c of existing.filter((x) => x.enriched?.eprelModel && !rowErr.has(x.row.rowNo))) {
+    const pid = (await db.product.findFirst({ where: { erpCode: String(c.mtrl) }, select: { id: true } }))?.id;
+    const r = pid ? await matchProductEprel(pid).catch((e: Error) => ({ ok: false as const, error: e.message })) : null;
+    if (!pid) notes.push({ rowNo: c.row.rowNo, note: `EPREL: μοντέλο ${c.enriched!.eprelModel} — η ετικέτα θα δεθεί όταν το είδος γίνει προϊόν του καταστήματος.` });
+    else if (r && !r.ok) notes.push({ rowNo: c.row.rowNo, note: `EPREL: η ετικέτα δεν δέθηκε — ${r.error}` });
   }
 
   // Διαθεσιμότητα προμηθευτή → προϊόν του καταστήματος (και με το SoftOne σε αναμονή)· μετά, κανόνες και πληρότητα
@@ -557,7 +613,8 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
       if (e) fields.barcode = e;
       return {
         // Χαρακτηριστικά με τις ετικέτες του χρήστη (όχι της ομάδας της προεπισκόπησης): στην έγκριση αντιστοιχίζονται στην ΤΕΛΙΚΗ ομάδα
-        jobId, rowNo: r.rowNo, code: newItemCode(r.fields), fields, specs: r.specs, media: r.media,
+        // + τα κενά που συμπλήρωσαν Icecat / EPREL (ονόματα της ομάδας — ταιριάζουν και στην τελική) και οι φωτογραφίες του Icecat
+        jobId, rowNo: r.rowNo, code: newItemCode(r.fields), fields, specs: { ...r.specs, ...c.added }, media: c.images ? { ...r.media, image: [...r.media.image, ...c.images] } : r.media,
         brandId: r.brandId, specGroupS1Id: c.groupS1Id, webCategoryId: r.categoryId, unitId: r.unitId, markId: r.markId,
         cost: r.cost ? parseMoney(r.cost) : null, rrp: r.rrp ? parseMoney(r.rrp) : null, price: c.plan.price?.price ?? null,
       };
@@ -574,6 +631,8 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
     if (c.plan.status === "new") {
       const dup = already.get(n);
       if (dup) { notes.push({ rowNo: n, note: dup }); results[n] = "already"; } else { pending++; results[n] = "pending"; }
+      // νέο είδος: δεν υπάρχει ακόμη προϊόν για την ετικέτα του EPREL
+      if (!dup && c.enriched?.eprelModel) notes.push({ rowNo: n, note: `EPREL: μοντέλο ${c.enriched.eprelModel} — η ετικέτα θα δεθεί όταν το είδος γίνει προϊόν του καταστήματος.` });
       continue;
     }
     const errs = rowErr.get(n);
@@ -592,7 +651,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   await db.importJob.update({ where: { id: jobId }, data: {
     status: tally.error || tally.waiting ? "partial" : "applied",
     counts: { ...countStatus(plan), applied: { done: tally.done, waiting: tally.waiting, pending: tally.pending, errors: tally.error } },
-    rows: { ...stored, plan, results } as object,
+    rows: { ...stored, plan, results, enriched: { ...stored.enriched, ...enrichedOf(sel) } } as object,
   } });
   return { done, waiting, pending, errors, notes, waitingRows };
 }

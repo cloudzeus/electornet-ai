@@ -7,13 +7,15 @@ import { ensureFreshSpecGroups, parseWorkbook, cellText, type SheetMeta } from "
 import { parseMediaWorkbook, planMedia, applyMedia } from "@/lib/catalog/supplier-media";
 import { planImport, applyImport, type ImportOptions } from "@/lib/catalog/supplier-import";
 import { itemWriteEnabled } from "@/lib/softone/item-write";
+import { parseEnrich } from "@/lib/catalog/import-hub/enrich-sources";
 import { resetCatalogCache } from "@/lib/data/db-catalog";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 /**
- * Εισαγωγή από template προμηθευτή — multipart: `file` (.xlsx), `brandId`, `toSoftone`, `activate`, και:
+ * Εισαγωγή από template προμηθευτή — multipart: `file` (.xlsx), `brandId`, `toSoftone`, `activate`, προαιρετικά `enrich`
+ * (JSON `{icecat, eprel}` — «Συμπλήρωση από Icecat και EPREL», απουσία = και τα δύο), και:
  *   χωρίς `keys`  → σχέδιο: τι θα γίνει σε κάθε γραμμή, ΧΩΡΙΣ καμία εγγραφή
  *   με `keys` (JSON) → εκτελεί αυτές τις γραμμές (η οθόνη στέλνει μικρές παρτίδες για να δείχνει πρόοδο)
  */
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
   if (!(file instanceof File)) return NextResponse.json({ error: "Δεν ήρθε αρχείο." }, { status: 400 });
   if (!/\.xlsx$/i.test(file.name)) return NextResponse.json({ error: "Δεκτά μόνο αρχεία .xlsx (τα templates που κατεβάζεις από εδώ)." }, { status: 415 });
   if (file.size > 20 * 1024 * 1024) return NextResponse.json({ error: "Μέγιστο μέγεθος 20 MB." }, { status: 413 });
-  const opts: ImportOptions = { brandId: String(form.get("brandId") ?? "") || undefined, toSoftone: form.get("toSoftone") === "1", activate: form.get("activate") === "1" };
+  const opts: ImportOptions = { brandId: String(form.get("brandId") ?? "") || undefined, toSoftone: form.get("toSoftone") === "1", activate: form.get("activate") === "1", enrich: parseEnrich(form.get("enrich")) };
   if (opts.toSoftone) {
     if (!can(session.user.permissions, "catalog.sync.run")) return NextResponse.json({ error: "Για εγγραφή στο SoftOne χρειάζεται και το δικαίωμα «Εκτέλεση συγχρονισμού ERP»." }, { status: 403 });
     if (!(await itemWriteEnabled())) return NextResponse.json({ error: "Η εγγραφή στο SoftOne είναι κλειστή (Ρυθμίσεις → SoftOne → Αλλαγές προϊόντων προς SoftOne)." }, { status: 409 });

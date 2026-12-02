@@ -1,0 +1,101 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { enrichRows, fillFrom, parseEnrich, LATER_NOTE, type EnrichDeps, type Enriched } from "./enrich-sources";
+
+// Ψεύτικες πηγές: καμία κλήση Icecat/EPREL/βάσης. Ομάδα 1 = πλυντήρια (έχει EPREL), ομάδα 2 = καφετιέρες (χωρίς).
+const GROUPS = new Map([
+  [1, { name: "Πλυντήρια ρούχων", specs: [{ name: "Χωρητικότητα" }, { name: "Ενεργειακή κλάση" }, { name: "Στροφές" }] }],
+  [2, { name: "Καφετιέρες", specs: [{ name: "Ισχύς" }] }],
+]);
+function fakes(over: Partial<EnrichDeps> = {}, clock = { t: 0 }) {
+  const calls = { icecat: 0, eprel: 0 };
+  const deps: EnrichDeps = {
+    now: () => clock.t,
+    icecat: async () => { calls.icecat++; return { status: "found", specs: [{ key: "Χωρητικότητα", value: "9 kg" }, { key: "Ενεργειακή κλάση", value: "B" }, { key: "Χρώμα πλαισίου", value: "λευκό" }], images: ["https://x/1.jpg", "https://x/2.jpg"] }; },
+    eprel: async () => { calls.eprel++; return { status: "matched", model: "WW90T", energyClass: "A" }; },
+    cached: async () => new Map(),
+    groups: async () => GROUPS,
+    labelMemory: async () => ({}),
+    ...over,
+  };
+  return { deps, calls };
+}
+const row = (key: string, groupS1Id: number | null = 1, extra = {}) => ({ key, ean: "8806090000000", code: "WW90T", model: "WW90T", brand: "Samsung", title: "Πλυντήριο", groupS1Id, ...extra });
+
+test("enrichRows: Icecat αντιστοιχισμένο στην ομάδα, EPREL στην ενεργειακή κλάση, σημειώσεις", async () => {
+  const { deps } = fakes();
+  const e = (await enrichRows([row("a")], { icecat: true, eprel: true }, deps)).get("a")!;
+  assert.deepEqual(e.layers, [{ source: "icecat", specs: { Χωρητικότητα: "9 kg", "Ενεργειακή κλάση": "B" } }, { source: "eprel", specs: { "Ενεργειακή κλάση": "A" } }]);
+  assert.deepEqual(e.images, ["https://x/1.jpg", "https://x/2.jpg"]);
+  assert.deepEqual(e.notes, ["Icecat: 2 χαρακτηριστικά, 2 φωτογραφίες (1 χωρίς αντιστοίχιση στην ομάδα — αγνοούνται)", "EPREL: βρέθηκε (μοντέλο WW90T)"]);
+  assert.equal(e.eprelModel, "WW90T");
+});
+
+test("enrichRows: EPREL μόνο σε ομάδες με ενεργειακή σήμανση· φωτογραφίες μόνο αν το είδος δεν έχει", async () => {
+  const { deps, calls } = fakes();
+  const m = await enrichRows([row("a", 2, { hasImages: true })], { icecat: true, eprel: true }, deps);
+  assert.equal(calls.eprel, 0);
+  assert.deepEqual(m.get("a")!.images, []);
+  assert.equal(m.get("a")!.notes[0], "Icecat: 0 χαρακτηριστικά (3 χωρίς αντιστοίχιση στην ομάδα — αγνοούνται)");
+});
+
+test("enrichRows: σφάλμα πηγής = σημείωση, όχι αποτυχία της γραμμής· διφορούμενο / δεν βρέθηκε", async () => {
+  const { deps } = fakes({ icecat: async () => { throw new Error("timeout"); }, eprel: async () => ({ status: "ambiguous", model: null }) });
+  const e = (await enrichRows([row("a")], { icecat: true, eprel: true }, deps)).get("a")!;
+  assert.deepEqual(e.notes, ["Icecat: σφάλμα — timeout", "EPREL: διφορούμενο — έλεγξέ το"]);
+  const { deps: d2 } = fakes({ icecat: async () => ({ status: "none", specs: [] }), eprel: async () => ({ status: "none", model: null }) });
+  assert.deepEqual((await enrichRows([row("a")], { icecat: true, eprel: true }, d2)).get("a")!.notes, ["Icecat: δεν βρέθηκε", "EPREL: δεν βρέθηκε"]);
+});
+
+test("enrichRows: cache υπάρχοντος προϊόντος → καμία κλήση, και χωρίς eprelModel (είναι ήδη δεμένο)", async () => {
+  const { deps, calls } = fakes({ cached: async (ids) => new Map(ids.map((id) => [id, { icecat: { status: "found" as const, specs: [{ key: "Στροφές", value: "1400" }] }, eprel: { status: "matched" as const, model: "WW90T", energyClass: "A" } }])) });
+  const e = (await enrichRows([row("a", 1, { productId: "p1" })], { icecat: true, eprel: true }, deps)).get("a")!;
+  assert.deepEqual(calls, { icecat: 0, eprel: 0 });
+  assert.deepEqual(e.layers[0], { source: "icecat", specs: { Στροφές: "1400" } });
+  assert.equal(e.eprelModel, undefined);
+});
+
+test("enrichRows: όριο γραμμών → οι υπόλοιπες «μετά την εκτέλεση» χωρίς καμία κλήση", async () => {
+  const { deps, calls } = fakes({}, { t: 0 });
+  const m = await enrichRows([row("a"), row("b"), row("c"), row("d"), row("e")], { icecat: true, eprel: false }, deps, { cap: 2 });
+  assert.equal(calls.icecat, 2);
+  for (const k of ["c", "d", "e"]) assert.deepEqual(m.get(k), { layers: [], images: [], notes: [LATER_NOTE], groupS1Id: 1, later: true });
+  assert.equal(m.get("a")!.later, undefined);
+});
+
+test("enrichRows: όριο χρόνου → όσες δεν ξεκίνησαν σημειώνονται, όσες ξεκίνησαν τελειώνουν", async () => {
+  const clock = { t: 0 };
+  // 4 ταυτόχρονες κλήσεις ξεκινούν στο 0 και τελειώνουν στα 100 s (> 90 s): οι υπόλοιπες δεν ξεκινούν
+  let n = 0;
+  const { deps } = fakes({ icecat: async () => { n++; await new Promise((r) => setTimeout(r, 5)); clock.t = 100_000; return { status: "none", specs: [] }; } }, clock);
+  const keys = ["a", "b", "c", "d", "e", "f"];
+  const m = await enrichRows(keys.map((k) => row(k)), { icecat: true, eprel: false }, deps, { budgetMs: 90_000, laterNote: "ΑΡΓΟΤΕΡΑ" });
+  assert.equal(n, 4);
+  assert.deepEqual(keys.filter((k) => m.get(k)?.later), ["e", "f"]);
+  assert.deepEqual(m.get("e")!.notes, ["ΑΡΓΟΤΕΡΑ"]);
+});
+
+test("enrichRows: χωρίς ομάδα ή με κλειστές επιλογές → τίποτα", async () => {
+  const { deps, calls } = fakes();
+  assert.equal((await enrichRows([row("a", null)], { icecat: true, eprel: true }, deps)).size, 0);
+  assert.equal((await enrichRows([row("a")], { icecat: false, eprel: false }, deps)).size, 0);
+  assert.equal(calls.icecat + calls.eprel, 0);
+});
+
+test("fillFrom: μόνο κενά της ομάδας, ευθυγράμμιση στις επιλογές, διαφωνία αρχείου/EPREL ως προειδοποίηση", () => {
+  const e: Enriched = { layers: [{ source: "icecat", specs: { Χωρητικότητα: "9 kg", Στροφές: "1400 rpm", Άγνωστο: "x" } }, { source: "eprel", specs: { "Ενεργειακή κλάση": "B" } }], images: [], notes: [], groupS1Id: 1 };
+  const defs = [{ name: "Χωρητικότητα", code: 1, options: [] }, { name: "Ενεργειακή κλάση", code: 2, options: [{ name: "A" }, { name: "B" }] }, { name: "Στροφές", code: 3, options: [{ name: "1400 στροφές" }] }];
+  const r = fillFrom({ Χωρητικότητα: "8 kg" }, { "Ενεργειακή κλάση": "A" }, e, defs, { 3: { "1400 rpm": "1400 στροφές" } });
+  assert.deepEqual(r.add, { Στροφές: "1400 στροφές" });
+  assert.deepEqual(r.from, { Στροφές: "icecat" });
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], /το αρχείο γράφει «A», το EPREL «B»/);
+  assert.deepEqual(fillFrom({}, {}, undefined, defs), { add: {}, from: {}, warnings: [] });
+});
+
+test("parseEnrich: απουσία → και τα δύο ανοιχτά· JSON κλείνει όποιο είναι false", () => {
+  assert.deepEqual(parseEnrich(null), { icecat: true, eprel: true });
+  assert.deepEqual(parseEnrich("όχι json"), { icecat: true, eprel: true });
+  assert.deepEqual(parseEnrich('{"icecat":false}'), { icecat: false, eprel: true });
+  assert.deepEqual(parseEnrich({ icecat: true, eprel: false }), { icecat: true, eprel: false });
+});
