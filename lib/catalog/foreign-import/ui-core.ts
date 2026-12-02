@@ -78,7 +78,7 @@ export function decodeTarget(s: string, label = ""): Target {
   if (k === "field" && FIELD_KEYS.includes(sub as FieldKey)) return { kind: "field", key: sub as FieldKey };
   if (k === "media" && (sub === "image" || sub === "banner" || sub === "video")) return { kind: "media", type: sub };
   if (k === "spec") return { kind: "spec", label };
-  if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "availability" || k === "specCell") return { kind: k };
+  if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "availability" || k === "specCell" || k === "supplierStatus") return { kind: k };
   return { kind: "ignore" };
 }
 
@@ -129,6 +129,21 @@ function parseCompose(v: unknown): ComposeField[] {
   });
 }
 
+/** Στήλες διαδρομής κατηγορίας: έως 6 διαφορετικές στήλες. */
+function parsePath(v: unknown): number[] {
+  if (v == null) return [];
+  if (!Array.isArray(v) || v.length > 6 || new Set(v).size !== v.length || v.some((i) => !Number.isInteger(i) || i < 0 || i >= MAX_COLS)) throw new UserError("Μη έγκυρες στήλες διαδρομής κατηγορίας.");
+  return v as number[];
+}
+/** Κατάσταση προμηθευτή ανά τιμή: active | obsolete | null. */
+function parseStatusMap(v: unknown): Record<string, "active" | "obsolete" | null> {
+  if (v == null) return {};
+  if (!isObj(v)) throw new UserError("Μη έγκυρη αντιστοίχιση κατάστασης προμηθευτή.");
+  const out: Record<string, "active" | "obsolete" | null> = {};
+  for (const [k, x] of Object.entries(v).slice(0, 500)) if (k.trim()) out[k] = x === "active" || x === "obsolete" ? x : null;
+  return out;
+}
+
 /** Η αντιστοίχιση όπως ήρθε από τον browser → MappingConfig, ή Error με ελληνικό μήνυμα. Άγνωστοι στόχοι απορρίπτονται. */
 export function parseConfig(raw: unknown): MappingConfig {
   if (!isObj(raw) || !isObj(raw.columns)) throw new UserError("Μη έγκυρη αντιστοίχιση στηλών.");
@@ -144,6 +159,8 @@ export function parseConfig(raw: unknown): MappingConfig {
   const catSpecs = parseCatSpecs(raw.catSpecs), rowCats = parseRowCats(raw.rowCats), specCellMap = parseSpecCellMap(raw.specCellMap);
   return {
     columns, ...(Object.keys(specCellMap).length ? { specCellMap } : {}), ...(raw.specsFromDesc === true ? { specsFromDesc: true } : {}), ...(compose.length ? { compose } : {}), ...(Object.keys(catSpecs).length ? { catSpecs } : {}), ...(Object.keys(rowCats).length ? { rowCats } : {}),
+    ...(parsePath(raw.pathColumns).length ? { pathColumns: parsePath(raw.pathColumns) } : {}),
+    ...(Object.keys(parseStatusMap(raw.statusMap)).length ? { statusMap: parseStatusMap(raw.statusMap) } : {}),
     brandMap: parseMap(raw.brandMap), categoryMap: parseMap(raw.categoryMap), unitMap: parseMap(raw.unitMap), markMap: parseMap(raw.markMap),
     sheetBrandId: idOrNull(raw.sheetBrandId), sheetCategoryId: idOrNull(raw.sheetCategoryId), sheetUnitId: idOrNull(raw.sheetUnitId), sheetMarkId: idOrNull(raw.sheetMarkId),
   };
@@ -213,4 +230,26 @@ export function autoMatch(values: string[], options: { id: string; name: string 
   const by = new Map<string, string[]>();
   for (const o of options) { const k = nameKey(o.name); if (k) by.set(k, [...(by.get(k) ?? []), o.id]); }
   return Object.fromEntries(values.map((v) => { const l = by.get(nameKey(v)); return [v, l?.length === 1 ? l[0] : null]; }));
+}
+
+/**
+ * ΠΡΟΤΑΣΗ μάρκας για τιμές που δεν βρήκαν ίδιο όνομα: οι πρώτες λέξεις της τιμής (όσο περισσότερες γίνεται) ίδιες με μία
+ * μόνο μάρκα («CORSAIR MEMORY» → «Corsair», «WESTERN DIGITAL HDD» → «Western Digital»). Πάντα με `suggested: true` και
+ * εξήγηση — ο χρήστης τη δέχεται, δεν εφαρμόζεται σιωπηλά. Το «BEQUIET» ↔ «be quiet!» το πιάνει ήδη το autoMatch (nameKey).
+ */
+export function suggestBrands(values: string[], options: { id: string; name: string }[]): Record<string, { id: string; why: string; suggested: true }> {
+  const exact = autoMatch(values, options), by = new Map<string, { id: string; name: string }[]>();
+  for (const o of options) { const k = nameKey(o.name); if (k) by.set(k, [...(by.get(k) ?? []), o]); }
+  const out: Record<string, { id: string; why: string; suggested: true }> = {};
+  for (const v of values) {
+    if (exact[v]) continue;
+    const words = v.trim().split(/\s+/);
+    for (let n = words.length - 1; n >= 1; n--) {
+      const l = by.get(nameKey(words.slice(0, n).join(" ")));
+      if (!l) continue;
+      if (l.length === 1) out[v] = { id: l[0].id, why: `Η τιμή «${v}» αρχίζει με «${l[0].name}».`, suggested: true };
+      break;
+    }
+  }
+  return out;
 }

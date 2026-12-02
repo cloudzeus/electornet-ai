@@ -162,3 +162,10 @@ test("guessCategory: προτείνει την κατηγορία που μοι�
   assert.equal(guessCategory(["Inventor PSD18155IN Ψυγειοκαταψύκτης Inox"], options), "fr");
   assert.equal(guessCategory(["Καλώδιο HDMI 2m"], options), null);
 });
+test("rowStatus: νέα γραμμή καταργημένη από τον προμηθευτή → unchanged (ακόμη και με πρόβλημα)· υπάρχουσα κανονικά", () => {
+  const base = { problem: false, changes: 2, price: true, photos: 0, writeOn: true };
+  assert.equal(rowStatus({ ...base, mtrl: null, obsolete: true }), "unchanged");
+  assert.equal(rowStatus({ ...base, mtrl: null, obsolete: true, problem: true }), "unchanged");
+  assert.equal(rowStatus({ ...base, mtrl: 5, obsolete: true }), "update");
+  assert.equal(rowStatus({ ...base, mtrl: null }), "new");
+});

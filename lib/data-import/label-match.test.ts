@@ -44,3 +44,12 @@ test("κοντές ετικέτες δεν ταιριάζουν άσχετα· �
   const r = matchLabels(L("Χωριτικότητα"), d, {})[0];
   assert.deepEqual([r.key, r.how], ["cap", "similar"]);
 });
+const fieldDefs: TargetDef[] = [
+  { key: "field:guaranteeMonths", name: "Εγγύηση", kind: "field" }, { key: "field:weightKg", name: "Βάρος", kind: "field" },
+  { key: "field:dims", name: "Διαστάσεις", kind: "field" }, { key: "ignore", name: "Μάρκα", aliases: ["Brand"], kind: "field" },
+  { key: "color", name: "Χρώμα" },
+];
+test("πεδία: Warranty → εγγύηση, «Βάρος (gr)» → βάρος, Brand → ignore (λεξικό συνωνύμων)", () => {
+  const r = matchLabels(L("Warranty", "Διάρκεια Εγγύησης", "Βάρος (gr)", "Dimensions", "Brand", "Colour"), fieldDefs, {});
+  assert.deepEqual(r.map((x) => [x.key, x.how]), [["field:guaranteeMonths", "alias"], ["field:guaranteeMonths", "alias"], ["field:weightKg", "exact"], ["field:dims", "alias"], ["ignore", "alias"], ["color", "alias"]]);
+});

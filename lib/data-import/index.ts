@@ -6,3 +6,6 @@ export * from "./label-match";
 export * from "./category-match";
 export * from "./value-match";
 export * from "./merge-sources";
+export * from "./numbers";
+export * from "./columns";
+export * from "./health";

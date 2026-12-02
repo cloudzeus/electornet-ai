@@ -3,13 +3,22 @@ import { parseSpecCell } from "./spec-cell";
 import { labelKey } from "./values";
 
 export interface LabelStat { label: string; count: number; samples: string[] }
-export interface TargetDef { key: string; name: string; aliases?: string[] }
+/** `kind: "field"`: η ετικέτα γίνεται πεδίο του είδους (εγγύηση, βάρος, διαστάσεις) ή αγνοείται (μάρκα), όχι χαρακτηριστικό. */
+export interface TargetDef { key: string; name: string; aliases?: string[]; kind?: "spec" | "field" }
+
 export type MatchHow = "memory" | "exact" | "alias" | "similar" | "none";
 export interface LabelMatch { label: string; key: string | null; how: MatchHow; score: number }
 
 /** Κλειδί σύγκρισης ετικέτας: χωρίς τόνους/πεζά, χωρίς κλείσιμο «:» και χωρίς μονάδα/παρένθεση στο τέλος («Βάρος (kg)» = «Βάρος»). */
 export const labelNorm = (s: string): string =>
   labelKey(s).replace(/\s*:\s*$/, "").replace(/\s*\([^)]*\)\s*$/, "").replace(/\s*:\s*$/, "").trim();
+
+/** Δίγλωσσα συνώνυμα ετικετών: όποιο μέλος μιας ομάδας ταιριάζει ως συνώνυμο με κάθε άλλο. «Βάρος (gr)» = «Βάρος» ήδη από το labelNorm. */
+export const LABEL_ALIASES: string[][] = [
+  ["Χρώμα", "Color", "Colour"], ["Εγγύηση", "Warranty", "Διάρκεια Εγγύησης", "Guarantee"], ["Βάρος", "Weight"],
+  ["Διαστάσεις", "Dimensions"], ["Ισχύς", "Power"], ["Χωρητικότητα", "Capacity"], ["Τύπος", "Type"],
+];
+const ALIAS_GROUPS = LABEL_ALIASES.map((g) => g.map((x) => labelNorm(x)));
 
 /** Οι ετικέτες που βρέθηκαν στα κελιά χαρακτηριστικών, με πλήθος και έως 3 δείγματα τιμών· συχνότερες πρώτα. */
 export function collectLabels(cells: string[]): LabelStat[] {
@@ -61,7 +70,11 @@ function matchOne(c: string, defs: { def: TargetDef; name: string; aliases: stri
 
 /** Αντιστοιχίζει ετικέτες προμηθευτή σε στόχους: μνήμη → ίδιο όνομα → συνώνυμο → ομοιότητα. Αμφίσημο = none. */
 export function matchLabels(labels: LabelStat[], defs: TargetDef[], memory: Record<string, string | "ignore">): LabelMatch[] {
-  const ds = defs.map((def) => ({ def, name: labelNorm(def.name), aliases: (def.aliases ?? []).map(labelNorm) }));
+  const ds = defs.map((def) => {
+    const own = [labelNorm(def.name), ...(def.aliases ?? []).map(labelNorm)];
+    const dict = ALIAS_GROUPS.filter((g) => g.some((x) => own.includes(x))).flat();
+    return { def, name: own[0], aliases: [...new Set([...own.slice(1), ...dict])].filter((x) => x !== own[0]) };
+  });
   const mem = new Map(Object.entries(memory).map(([k, v]) => [labelNorm(k), v]));
   return labels.map(({ label }) => {
     // «Weight / Βάρος»: δοκιμάζεται όλη η ετικέτα και κάθε μισό της

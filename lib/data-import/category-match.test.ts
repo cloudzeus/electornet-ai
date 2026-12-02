@@ -69,3 +69,12 @@ test("sibling: κωδικός μόνο από ψηφία δεν ταιριάζε
 test("agreedCategories: μόνο όταν όλες οι γραμμές συμφωνούν", () => {
   assert.deepEqual(agreedCategories([{ value: "Οικιακές", categoryId: "a" }, { value: "Οικιακές", categoryId: "b" }, { value: "Άλλο", categoryId: "c" }, { value: "Άλλο", categoryId: "c" }, { categoryId: "z" }]), { "Άλλο": "c" });
 });
+test("διαδρομή «Κινητή Τηλεφωνία > Wearables1 > Smartwatch2» καθαρίζεται· PS5/Xbox360 μένουν", () => {
+  assert.deepEqual(splitCategoryPath("Κινητή Τηλεφωνία > Wearables1 > Smartwatch2"), ["Κινητή Τηλεφωνία", "Wearables", "Smartwatch"]);
+  assert.deepEqual(splitCategoryPath("Gaming > PS5 > Xbox360"), ["Gaming", "PS5", "Xbox360"]);
+});
+test("κομμένο όνομα («Τηλεόραση & Περ») ταιριάζει με πρόθεμα της τελευταίας λέξης", () => {
+  const nodes: CatNode[] = [{ id: "tvp", path: ["Εικόνα", "Τηλεόραση & Περιφερειακά"], groupS1Id: 1 }, { id: "tv", path: ["Εικόνα", "Τηλεόραση"], groupS1Id: 2 }];
+  assert.equal(matchCategory({ value: "Εικόνα > Τηλεόραση & Περ", name: "x" }, { nodes, memory: {}, siblings: [] })?.categoryId, "tvp");
+  assert.equal(matchCategory({ value: "Εικόνα > Τηλεόραση & Περιφερι", name: "x" }, { nodes, memory: {}, siblings: [] })?.categoryId, "tvp");
+});

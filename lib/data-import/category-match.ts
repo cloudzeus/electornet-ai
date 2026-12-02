@@ -6,9 +6,12 @@ export type CatHow = "memory" | "path" | "sibling" | "keywords";
 export interface CatPick { categoryId: string; how: CatHow; sure: boolean; why: string }
 export interface CatContext { nodes: CatNode[]; memory: Record<string, string | null>; siblings: Sibling[] }
 
-/** «A > B > C», «A/B/C», «A | B», «A » B», «A › B», «A\B» → ["A","B","C"]. */
+/**
+ * «A > B > C», «A/B/C», «A | B», «A » B», «A › B», «A\B» → ["A","B","C"]. Αριθμός κολλητά μετά από ≥ 5 πεζά γράμματα φεύγει
+ * («Wearables1» → «Wearables»)· «PS5», «Xbox360», «MP3» μένουν.
+ */
 export function splitCategoryPath(v: string): string[] {
-  return v.split(/[>›»/|\\]/).map((s) => s.trim()).filter(Boolean);
+  return v.split(/[>›»/|\\]/).map((s) => s.trim().replace(/(?<=\p{Ll}{5})\d{1,2}$/u, "").trim()).filter(Boolean);
 }
 
 /** Κλειδί μνήμης: ίδιο για «A > B» και «A/B» (labelNorm ανά κομμάτι). */
@@ -18,17 +21,18 @@ const wordsOf = (s: string) => labelNorm(s).split(/[^\p{L}\p{N}]+/u).filter(Bool
 const commonPrefix = (a: string, b: string) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
 /** Ίδια λέξη, ή (και οι δύο ≥ 5 γράμματα) κοινό πρόθεμα ≥ 5 — «πλυντηριο» = «πλυντηρια». */
 const wordEq = (a: string, b: string) => a === b || (a.length >= 5 && b.length >= 5 && commonPrefix(a, b) >= 5);
-const sameWords = (a: string[], b: string[]) => a.length === b.length && a.every((w, i) => wordEq(w, b[i]));
+/** Ίδιες λέξεις· με `cut` η ΤΕΛΕΥΤΑΙΑ λέξη του αρχείου (`b`) μπορεί να είναι κομμένη («Περιφερι», «Ηχ…»): αρκεί να είναι πρόθεμα ≥ 3 γραμμάτων. */
+const sameWords = (a: string[], b: string[], cut = false) => a.length === b.length && a.every((w, i) => wordEq(w, b[i]) || (cut && i === b.length - 1 && b[i].length >= 3 && w.startsWith(b[i])));
 const leafOf = (n: CatNode) => n.path[n.path.length - 1] ?? "";
 
 const fromPath = (value: string, nodes: CatNode[]): CatPick | null => {
   const segs = splitCategoryPath(value);
   const leaf = wordsOf(segs[segs.length - 1] ?? "");
   if (!leaf.length) return null;
-  const cands = nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf));
+  const cands = nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf, true));
   if (!cands.length) return null;
   const parents = segs.slice(0, -1).map(wordsOf);
-  const score = (n: CatNode) => parents.filter((p) => n.path.slice(0, -1).some((a) => sameWords(wordsOf(a), p))).length;
+  const score = (n: CatNode) => parents.filter((p) => n.path.slice(0, -1).some((a) => sameWords(wordsOf(a), p, true))).length;
   const scored = cands.map((n) => ({ n, s: score(n) })).sort((a, b) => b.s - a.s);
   if (scored.length > 1 && scored[0].s === scored[1].s) return null; // ισοβαθμία: δεν μαντεύουμε
   const n = scored[0].n;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, type ForeignRow, type Target } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, type ForeignRow, type Target } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -96,7 +96,7 @@ test("toRows: χάρτες, πολλαπλά URL, κενές γραμμές, row
   assert.deepEqual(rows[0].media.image, ["http://a/1.jpg", "https://a/2.jpg", "https://a/4.jpg"]);
   assert.deepEqual(rows[0].media.banner, []);
   assert.deepEqual(rows[0].specs, { "Χωρητικότητα": "9kg" });
-  assert.equal(rows[0].cost, "100,5");
+  assert.equal(rows[0].cost, "100.5"); // κανονική μορφή μέσω parseNumber (η στήλη είναι «el»)
   assert.equal(rows[0].rrp, "199");
   assert.equal(rows[1].rowNo, 4);
   assert.equal(rows[1].brandId, null);
@@ -583,4 +583,65 @@ test("configToSaved / configForHeaders: το specCellMap ταξιδεύει", ()
   const specCellMap = { "7": { "χρωμα": "Χρώμα" } };
   const saved = configToSaved({ columns: { 0: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, specCellMap }, ["Χαρακτηριστικά"]);
   assert.deepEqual(configForHeaders(saved, ["Χαρακτηριστικά"]).specCellMap, specCellMap);
+});
+
+// ---------- Task 21: συνθετικά δείγματα στη μορφή των αρχείων Globalsat / Braintrust ----------
+test("suggestTarget από περιεχόμενο: PartNumber με EAN → barcode, Attributes → specCell, BCRest → supplierStatus, Image1Link → εικόνα", () => {
+  assert.deepEqual(suggestTarget("PartNumber", ["4006381333931", "5901234123457", "0012345678905"]), { kind: "field", key: "barcode" });
+  assert.deepEqual(suggestTarget("PartNumber", ["GS-100", "XY-200"]), { kind: "field", key: "factoryCode" });
+  assert.deepEqual(suggestTarget("Attributes", [" Χρώμα : Λευκό| Βάρος : 670 gr", " Ισχύς : 20 W | Τύπος : Ηχείο"]), { kind: "specCell" });
+  assert.deepEqual(suggestTarget("BCRest", ["Obsolete", "Active", ""]), { kind: "supplierStatus" });
+  assert.deepEqual(suggestTarget("Image1Link", ["https://x.gr/images/products/1.png"]), { kind: "media", type: "image" });
+  assert.deepEqual(suggestTarget("Κωδικός", ["A1", "B2"]), { kind: "field", key: "code" }); // η επικεφαλίδα μένει
+  assert.deepEqual(suggestTarget("barcode", ["5,21302E+12"]), { kind: "field", key: "barcode" }); // χαλασμένο barcode δεν αλλάζει στόχο
+});
+
+test("toRows: τιμή «1.250» σε στήλη με αγγλική μορφή = 1,25· ελληνικό κόμμα μένει σωστό", () => {
+  const en = toRows([["cost"], ["3.10"], ["12.50"], ["1.250"]], 0, { columns: { 0: { kind: "cost" } }, brandMap: {}, categoryMap: {} });
+  assert.deepEqual(en.map((r) => parseMoney(r.cost!)), [3.1, 12.5, 1.25]);
+  const el = toRows([["timi"], ["111,22"], ["1.250"]], 0, { columns: { 0: { kind: "rrp" } }, brandMap: {}, categoryMap: {} });
+  assert.deepEqual(el.map((r) => parseMoney(r.rrp!)), [111.22, 1250]);
+  assert.equal(toRows([["cost"], ["κατόπιν"]], 0, { columns: { 0: { kind: "cost" } }, brandMap: {}, categoryMap: {} })[0].cost, "κατόπιν");
+});
+
+test("toRows: κατάσταση προμηθευτή (statusMap > αυτόματη)", () => {
+  const rows = toRows([["k", "s"], ["A", "Obsolete"], ["B", "Active"], ["C", "Παλιό"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "supplierStatus" } }, brandMap: {}, categoryMap: {}, statusMap: { "Παλιό": "obsolete" } });
+  assert.deepEqual(rows.map((r) => r.supplierStatus), ["obsolete", "active", "obsolete"]);
+});
+
+test("toRows: κατηγορία από πολλές στήλες (pathColumns) με τον χάρτη της διαδρομής", () => {
+  const m = [["k", "G", "C", "S1", "S2"], ["A", "Κινητή Τηλεφωνία", "Wearables1", "Smartwatch2", ""]];
+  const rows = toRows(m, 0, { columns: { 0: { kind: "field", key: "code" } }, pathColumns: [1, 2, 3, 4], brandMap: {}, categoryMap: { "Κινητή Τηλεφωνία > Wearables1 > Smartwatch2": "c9" } });
+  assert.equal(rows[0].categoryRaw, "Κινητή Τηλεφωνία > Wearables1 > Smartwatch2");
+  assert.equal(rows[0].categoryId, "c9");
+  const saved = configToSaved({ columns: {}, pathColumns: [1, 2], brandMap: {}, categoryMap: {} }, m[0]);
+  assert.deepEqual(saved.pathColumns, ["g", "c"]);
+  assert.deepEqual(configForHeaders(saved, ["C", "x", "G"]).pathColumns, [2, 0]);
+  assert.equal(configForHeaders(saved, ["G"]).pathColumns, undefined); // μισή διαδρομή δεν κρατιέται
+});
+
+test("toRows: ετικέτες κελιού → πεδία (εγγύηση σε μήνες, «Βάρος (gr)» σε κιλά, διαστάσεις), <LI> χωρίς ετικέτα → περιγραφή", () => {
+  const m = [["k", "attr"], ["A", "<UL><LI><STRONG>Warranty:</STRONG> 2 years</LI><LI><STRONG>Βάρος (gr):</STRONG> 670</LI><LI><STRONG>Διαστάσεις:</STRONG> 10.6 x 9.4 x 15.8</LI><LI><STRONG>Brand:</STRONG> X</LI><LI>Ιδανικό για gaming</LI></UL>"]];
+  const map = { "7": { [labelNorm("Warranty")]: "field:guaranteeMonths", [labelNorm("Βάρος (gr)")]: "field:weightKg", [labelNorm("Διαστάσεις")]: "field:dims", [labelNorm("Brand")]: "ignore" } };
+  const [r] = toRows(m, 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "cat", specCellMap: map }, undefined, () => 7);
+  assert.deepEqual(r.fields, { code: "A", descText: "Ιδανικό για gaming", guaranteeMonths: "24", weightKg: "0.67", widthCm: "10.6", heightCm: "9.4", lengthCm: "15.8" });
+  assert.deepEqual(r.specs, {});
+});
+
+test("fieldLabelDefs: πεδίο που συγκρούεται με χαρακτηριστικό της ομάδας φεύγει", () => {
+  assert.equal(fieldLabelDefs([]).length, FIELD_LABEL_DEFS.length);
+  assert.deepEqual(fieldLabelDefs([{ key: "Weight", name: "Weight" }, { key: "Χρώμα", name: "Χρώμα" }]).map((d) => d.key), ["field:guaranteeMonths", "field:dims", "ignore"]);
+});
+
+test("ετικέτα → βάρος: «1.009 kg» = 1,009, «1.250 gr» = 1,25, σκέτος αριθμός δεν μαντεύεται· διαστάσεις με σειρά από το κείμενο", () => {
+  const one = (attr: string) => toRows([["k", "a"], ["A", attr]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "1": { [labelNorm("Βάρος")]: "field:weightKg", [labelNorm("Dimensions")]: "field:dims", [labelNorm("Εγγύηση")]: "field:guaranteeMonths" } } }, undefined, () => 1)[0].fields;
+  assert.equal(one("Βάρος : 1.009 kg").weightKg, "1.009");
+  assert.equal(one("Βάρος : 1.250 gr").weightKg, "1.25");
+  assert.equal(one("Βάρος : 9,5kg (net)/ 10,1kg (gross)").weightKg, "9.5");
+  assert.equal(one("Βάρος : 670").weightKg, undefined);
+  assert.deepEqual(one("Dimensions : 350(W)x201(D)x405(H) mm."), { code: "A", widthCm: "35", lengthCm: "20.1", heightCm: "40.5" });
+  assert.equal(one("Εγγύηση : 3 χρόνια με συλλογή. DOA 30 ημέρες").guaranteeMonths, "36");
+  assert.equal(one("Εγγύηση : Χωρίς Εγγύηση").guaranteeMonths, undefined);
+  assert.equal(one("Εγγύηση (έτη) : 2").guaranteeMonths, "24");
+  assert.deepEqual(one("Dimensions (H x W x D, mm) : 400 x 300 x 200"), { code: "A", heightCm: "40", widthCm: "30", lengthCm: "20" });
 });

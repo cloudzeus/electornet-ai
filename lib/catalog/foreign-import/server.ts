@@ -12,8 +12,8 @@ import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/r
 import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
-import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
-import { priceApplies, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
+import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
+import { priceApplies, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_NEW, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
@@ -48,7 +48,9 @@ type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number
 /** `extra` = το είδος όταν βρέθηκε στο SoftOne αλλά όχι στον καθρέφτη· `mediaLater` = φωτογραφίες που περιμένουν να γίνει πρώτα προϊόν (μετά τη web κατηγορία) */
 type Ctx = { row: ForeignRow; plan: ForeignPlanRow; mtrl: number | null; groupS1Id: number | null; specs: Record<string, string>; parsed?: ParsedRow; parsedOver?: ParsedRow; media?: MediaRow; extra?: ExtraItem; mediaLater?: MediaRow; supplierAvail?: string | null;
   /** Icecat / EPREL: το αποτέλεσμα, τα χαρακτηριστικά που συμπληρώνει (ονόματα ομάδας) με την πηγή τους, φωτογραφίες νέου είδους */
-  enriched?: Enriched; added?: Record<string, string>; from?: Record<string, Source>; images?: string[] };
+  enriched?: Enriched; added?: Record<string, string>; from?: Record<string, Source>; images?: string[];
+  /** νέα γραμμή καταργημένη από τον προμηθευτή: δεν γίνεται τίποτα (καμία αλλαγή, κανένα Icecat/EPREL) */
+  obsolete?: boolean };
 const INACTIVE_NOTE = "Το είδος είναι ανενεργό στο SoftOne — μένει ανενεργό· ενεργοποίησέ το πρώτα αν θέλεις να φανεί στο eshop";
 const AVAIL_LABEL: Record<string, string> = { "in-stock": "Διαθέσιμο", low: "Μικρό απόθεμα", order: "Κατόπιν παραγγελίας", unavailable: "Μη διαθέσιμο" };
 const extraOf = (ctx: Ctx[]) => ctx.filter((c) => c.extra).map((c) => c.extra!);
@@ -254,6 +256,8 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       else if (def.isFilter) plan.warnings.push(`Η τιμή “${v}” δεν είναι στις επιλογές του φίλτρου “${def.name}”`);
     }
     const c: Ctx = { row, plan, mtrl: m.mtrl, groupS1Id, specs: rk.specs, ...(extra ? { extra } : {}) };
+    if (!it && row.supplierStatus === "obsolete") { plan.warnings = []; plan.notes = [OBSOLETE_NEW]; c.obsolete = true; return c; }
+    if (it && row.supplierStatus === "obsolete") plan.warnings.push(OBSOLETE_EXISTING);
     if (problem) { plan.problem = problem; return c; }
     if (it) {
       const fields: Partial<Record<FieldKey, string>> = { ...row.fields, mtrl: String(it.mtrl) };
@@ -306,7 +310,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   // ---- Icecat / EPREL: μόνο κενά της ομάδας (αρχείο και τρέχουσες τιμές έχουν προτεραιότητα)· ό,τι βρήκε η προεπισκόπηση ξαναχρησιμοποιείται ----
   const eo = opts.enrich ?? ENRICH_DEFAULT;
   if (eo.icecat || eo.eprel) {
-    const todo = ctx.filter((c) => !c.plan.problem && c.groupS1Id != null && groups.has(c.groupS1Id));
+    const todo = ctx.filter((c) => !c.plan.problem && !c.obsolete && c.groupS1Id != null && groups.has(c.groupS1Id));
     const reuse = (c: Ctx) => { const e = enrich?.done?.[c.row.rowNo]; return e && !e.later && e.groupS1Id === c.groupS1Id ? e : undefined; };
     const input = todo.filter((c) => !reuse(c)).map((c): EnrichRow => {
       const it = c.mtrl != null ? itemOf.get(c.mtrl) : undefined, pid = c.mtrl != null ? productOf.get(String(c.mtrl))?.id ?? null : null;
@@ -373,7 +377,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   }
   // Τιμή με κλειστή εγγραφή τιμής web: φαίνεται με σημείωση, αλλά δεν μετρά ως αλλαγή (δεν θα γραφτεί)
   for (const c of ctx) if (c.plan.price && !priceOn && !c.plan.problem) c.plan.warnings.unshift(PRICE_OFF_NOTE);
-  for (const c of ctx) c.plan.status = rowStatus({ problem: !!c.plan.problem, mtrl: c.mtrl, changes: c.plan.changes.length, price: !!c.plan.price && priceOn, photos: c.plan.media, writeOn, shop: c.plan.shop?.length ?? 0 });
+  for (const c of ctx) c.plan.status = rowStatus({ problem: !!c.plan.problem, mtrl: c.mtrl, changes: c.plan.changes.length, price: !!c.plan.price && priceOn, photos: c.plan.media, writeOn, shop: c.plan.shop?.length ?? 0, obsolete: c.obsolete });
   return ctx;
 }
 
@@ -428,7 +432,9 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
     groups: ids.flatMap((id) => {
       const g = defs.get(id);
       if (!g) return [];
-      const td: TargetDef[] = g.specs.map((x) => ({ key: x.name, name: x.name }));
+      const specs: TargetDef[] = g.specs.map((x) => ({ key: x.name, name: x.name }));
+      // + ετικέτες που γίνονται πεδία (εγγύηση, βάρος, διαστάσεις) ή αγνοούνται (μάρκα) — όσες δεν είναι ήδη χαρακτηριστικό της ομάδας
+      const td = [...specs, ...fieldLabelDefs(specs)];
       const stats = collectLabels(cells.get(id)!);
       const matches = matchLabels(stats, td, memory[id] ?? {});
       return [{ groupS1Id: id, group: g.name, defs: td, labels: stats.map((st, i) => ({ ...st, ...matches[i] })) }];
@@ -663,10 +669,12 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   return { done, waiting, pending, errors, notes, waitingRows };
 }
 
-export type MissingProduct = { id: string; mtrl: number; title: string; sku: string; brand: string; /** απόθεμα κεντρικής — μόνο για ενημέρωση, η απενεργοποίηση γίνεται και με απόθεμα */ stock: number | null; webExcluded: boolean };
+export type MissingProduct = { id: string; mtrl: number; title: string; sku: string; brand: string; /** απόθεμα κεντρικής — μόνο για ενημέρωση, η απενεργοποίηση γίνεται και με απόθεμα */ stock: number | null; webExcluded: boolean;
+  /** είναι στο αρχείο, αλλά ο προμηθευτής το δηλώνει καταργημένο (όχι «λείπει») */ obsolete?: boolean };
 
 /**
- * Ενεργά προϊόντα των μαρκών του αρχείου που ΔΕΝ βρέθηκαν σε καμία γραμμή του: υποψήφια για απενεργοποίηση. Μόνο λίστα —
+ * Ενεργά προϊόντα των μαρκών του αρχείου που ΔΕΝ βρέθηκαν σε καμία γραμμή του, και όσα βρέθηκαν αλλά ο προμηθευτής τα
+ * δηλώνει καταργημένα (`obsolete`): υποψήφια για απενεργοποίηση. Μόνο λίστα —
  * ο χρήστης διαλέγει (ένα αρχείο μπορεί να είναι μέρος του καταλόγου της μάρκας, π.χ. ένα φύλλο από τα δύο).
  */
 export async function missingFromJob(jobId: string): Promise<MissingProduct[]> {
@@ -674,12 +682,15 @@ export async function missingFromJob(jobId: string): Promise<MissingProduct[]> {
   const stored = job?.rows as unknown as Stored | undefined;
   if (!stored || !Array.isArray(stored.foreign) || !Array.isArray(stored.plan)) return [];
   const brands = [...new Set(stored.foreign.map((r) => r.brandId).filter((x): x is string => !!x))];
-  if (!brands.length) return [];
   const inFile = new Set(stored.plan.map((p) => p.mtrl).filter((m): m is number => m != null).map(String));
-  const ps = await db.product.findMany({ where: { brandId: { in: brands }, active: true }, select: { id: true, erpCode: true, title: true, sku: true, brand: { select: { name: true } } }, orderBy: { title: "asc" } });
-  const left = ps.filter((p) => /^\d+$/.test(p.erpCode) && !inFile.has(p.erpCode));
+  // και όσα είναι στο αρχείο αλλά ο προμηθευτής τα δηλώνει καταργημένα (Obsolete)
+  const mtrlOf = new Map(stored.plan.map((p) => [p.rowNo, p.mtrl]));
+  const obsolete = new Set(stored.foreign.filter((r) => r.supplierStatus === "obsolete").map((r) => mtrlOf.get(r.rowNo)).filter((m): m is number => m != null).map(String));
+  if (!brands.length && !obsolete.size) return [];
+  const ps = await db.product.findMany({ where: { active: true, OR: [{ brandId: { in: brands } }, { erpCode: { in: [...obsolete] } }] }, select: { id: true, erpCode: true, title: true, sku: true, brand: { select: { name: true } } }, orderBy: { title: "asc" } });
+  const left = ps.filter((p) => /^\d+$/.test(p.erpCode) && (!inFile.has(p.erpCode) || obsolete.has(p.erpCode)));
   const s1 = new Map((await db.s1Item.findMany({ where: { mtrl: { in: left.map((p) => Number(p.erpCode)) } }, select: { mtrl: true, stockCentral: true, webExcluded: true } })).map((i) => [i.mtrl, i]));
-  return left.map((p) => { const i = s1.get(Number(p.erpCode)); return { id: p.id, mtrl: Number(p.erpCode), title: p.title, sku: p.sku ?? "", brand: p.brand?.name ?? "", stock: i?.stockCentral != null ? Number(i.stockCentral) : null, webExcluded: !!i?.webExcluded }; });
+  return left.map((p) => { const i = s1.get(Number(p.erpCode)); return { id: p.id, mtrl: Number(p.erpCode), title: p.title, sku: p.sku ?? "", brand: p.brand?.name ?? "", stock: i?.stockCentral != null ? Number(i.stockCentral) : null, webExcluded: !!i?.webExcluded, ...(obsolete.has(p.erpCode) ? { obsolete: true } : {}) }; });
 }
 
 /**

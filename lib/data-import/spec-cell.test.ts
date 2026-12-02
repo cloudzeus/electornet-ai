@@ -19,7 +19,7 @@ test("HTML πίνακας", () => {
   assert.deepEqual(parseSpecCell("<table><tr><td>Ισχύς</td><td>2000 W</td></tr></table>").pairs[0], { label: "Ισχύς", value: "2000 W" });
 });
 test("= και |", () => assert.equal(parseSpecCell("Ισχύς=2000W|Τάση=230V").pairs.length, 2));
-test("απλή πρόταση", () => assert.deepEqual(parseSpecCell("Πολύ καλό προϊόν για το σπίτι."), { pairs: [], skipped: 1 }));
+test("απλή πρόταση", () => assert.deepEqual(parseSpecCell("Πολύ καλό προϊόν για το σπίτι."), { pairs: [], skipped: 1, text: [] }));
 test("διπλή ετικέτα κρατά την πρώτη (χωρίς τόνους/πεζά)", () => {
   const p = parseSpecCell("Χρώμα: Λευκό\nΧΡΩΜΑ: Μαύρο").pairs;
   assert.equal(p.length, 1);
@@ -48,7 +48,7 @@ test("| σε <p> ή χωρίς δομή σπάει", () => {
 test("«;» χωρίς γράμμα στην ετικέτα δεν σπάει", () => {
   assert.deepEqual(parseSpecCell("Ανάλυση: 3840x2160; 16:9").pairs, [{ label: "Ανάλυση", value: "3840x2160; 16:9" }]);
 });
-test("κενές τιμές: –, n.a., n/a.", () => assert.deepEqual(parseSpecCell("A: –|B: n.a.|C: n/a."), { pairs: [], skipped: 3 }));
+test("κενές τιμές: –, n.a., n/a.", () => assert.deepEqual(parseSpecCell("A: –|B: n.a.|C: n/a."), { pairs: [], skipped: 3, text: [] }));
 test("entities σε απλό κείμενο", () => assert.equal(parseSpecCell("Υλικό: A &amp; B").pairs[0].value, "A & B"));
 test("όριο 7/8 λέξεων στην ετικέτα", () => {
   assert.equal(parseSpecCell("α β γ δ ε ζ η: 1").pairs.length, 1);
@@ -59,3 +59,15 @@ test("tab, URL και ώρα", () => {
   assert.equal(parseSpecCell("Site: https://x.gr/a").pairs[0].value, "https://x.gr/a");
   assert.deepEqual(parseSpecCell("Ώρα: 10:30").pairs[0], { label: "Ώρα", value: "10:30" });
 });
+test("Globalsat: « Χρώμα : Λευκό| Ραδιόφωνο : N/A | Βάρος : 670 gr» → 2 ζεύγη", () => {
+  const r = parseSpecCell(" Χρώμα : Λευκό| Ραδιόφωνο : N/A | Βάρος : 670 gr");
+  assert.deepEqual(r.pairs, [{ label: "Χρώμα", value: "Λευκό" }, { label: "Βάρος", value: "670 gr" }]);
+  assert.equal(r.skipped, 1);
+});
+test("<LI> χωρίς STRONG → text (και χωρίς </LI>)", () => {
+  const r = parseSpecCell("<UL><LI><STRONG>Χρώμα:</STRONG> Μαύρο</LI><LI>Ιδανικό για gaming</LI><LI>Αθόρυβη λειτουργία</UL>");
+  assert.deepEqual(r.pairs, [{ label: "Χρώμα", value: "Μαύρο" }]);
+  assert.deepEqual(r.text, ["Ιδανικό για gaming", "Αθόρυβη λειτουργία"]);
+  assert.equal(r.skipped, 0);
+});
+test("<LI> με κενή τιμή μένει skipped, όχι text", () => assert.deepEqual(parseSpecCell("<li>Χρώμα: N/A</li>"), { pairs: [], skipped: 1, text: [] }));

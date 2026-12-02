@@ -45,8 +45,17 @@ export type ForeignPlanRow = {
   notes?: string[];
 };
 
-/** Προτεραιότητα: πρόβλημα > νέο > αναμονή (SoftOne κλειστό και υπάρχουν στοιχεία ή τιμή) > ενημέρωση > καμία αλλαγή. Οι φωτογραφίες μόνες είναι «ενημέρωση» ακόμη και με κλειστό SoftOne. */
-export function rowStatus(r: { problem: boolean; mtrl: number | null; changes: number; price: boolean; photos: number; writeOn: boolean; shop?: number }): RowStatus {
+/** Νέα γραμμή που ο προμηθευτής δηλώνει καταργημένη: δεν γίνεται νέο είδος. */
+export const OBSOLETE_NEW = "Καταργημένο από τον προμηθευτή — δεν δημιουργείται";
+/** Υπάρχον είδος που ο προμηθευτής δηλώνει καταργημένο: μπαίνει στη λίστα απενεργοποίησης του τελικού βήματος (ποτέ αυτόματα). */
+export const OBSOLETE_EXISTING = "Καταργημένο από τον προμηθευτή — προτείνεται απενεργοποίηση στο τελικό βήμα.";
+
+/**
+ * Προτεραιότητα: (νέο καταργημένο από τον προμηθευτή → καμία αλλαγή) > πρόβλημα > νέο > αναμονή (SoftOne κλειστό και
+ * υπάρχουν στοιχεία ή τιμή) > ενημέρωση > καμία αλλαγή. Οι φωτογραφίες μόνες είναι «ενημέρωση» ακόμη και με κλειστό SoftOne.
+ */
+export function rowStatus(r: { problem: boolean; mtrl: number | null; changes: number; price: boolean; photos: number; writeOn: boolean; shop?: number; obsolete?: boolean }): RowStatus {
+  if (r.obsolete && r.mtrl == null) return "unchanged";
   if (r.problem) return "problem";
   if (r.mtrl == null) return "new";
   if (!r.writeOn && (r.changes > 0 || r.price)) return "waiting";

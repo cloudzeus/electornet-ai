@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UserError } from "./core";
-import { inspectSheet, valuesAfter, encodeTarget, decodeTarget, parseConfig, configIds, autoMatch, nameKey, MAX_VALUES } from "./ui-core";
+import { inspectSheet, valuesAfter, encodeTarget, decodeTarget, parseConfig, configIds, autoMatch, nameKey, suggestBrands, MAX_VALUES } from "./ui-core";
 
 test("inspectSheet: επικεφαλίδα, πλήθος γραμμών, τιμές στήλης με τελευταία γραμμή", () => {
   const m = [["Τιμοκατάλογος 2026"], [], ["Κωδικός", "Μάρκα", "Τιμή"], ["A1", "LG", "10"], ["A2", "Bosch", "12"], ["A3", "LG", "9"]];
@@ -71,4 +71,19 @@ test("parseConfig: χαρακτηριστικά ανά κατηγορία και
   assert.throws(() => parseConfig({ columns: {}, catSpecs: { cS: { "-1": "x" } } }), /χαρακτηριστικά ανά κατηγορία/);
   assert.throws(() => parseConfig({ columns: {}, rowCats: { 0: "cS" } }), /κατηγορίες ανά γραμμή/);
   assert.deepEqual(configIds({ columns: {}, brandMap: {}, categoryMap: {}, rowCats: { 2: "cS", 3: "cS" } }).categories, ["cS"]);
+});
+test("suggestBrands: πρόθεμα λέξεων ως πρόταση με σήμανση· ίδιο όνομα το κάνει το autoMatch", () => {
+  const opts = [{ id: "c", name: "Corsair" }, { id: "q", name: "be quiet!" }, { id: "w", name: "Western Digital" }, { id: "w2", name: "Western" }];
+  assert.deepEqual(autoMatch(["BEQUIET"], opts), { BEQUIET: "q" });
+  const s = suggestBrands(["CORSAIR MEMORY", "BEQUIET", "WESTERN DIGITAL HDD", "ACME"], opts);
+  assert.deepEqual(Object.keys(s), ["CORSAIR MEMORY", "WESTERN DIGITAL HDD"]);
+  assert.deepEqual(s["CORSAIR MEMORY"], { id: "c", why: "Η τιμή «CORSAIR MEMORY» αρχίζει με «Corsair».", suggested: true });
+  assert.equal(s["WESTERN DIGITAL HDD"].id, "w"); // το μακρύτερο πρόθεμα κερδίζει
+});
+test("parseConfig: supplierStatus, statusMap, pathColumns", () => {
+  const c = parseConfig({ columns: { 0: { kind: "supplierStatus" } }, statusMap: { Obsolete: "obsolete", X: "zzz" }, pathColumns: [2, 3], brandMap: {}, categoryMap: {} });
+  assert.deepEqual(c.columns[0], { kind: "supplierStatus" });
+  assert.deepEqual(c.statusMap, { Obsolete: "obsolete", X: null });
+  assert.deepEqual(c.pathColumns, [2, 3]);
+  assert.throws(() => parseConfig({ columns: {}, pathColumns: [1, 1] }), /διαδρομής/);
 });
