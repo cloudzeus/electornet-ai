@@ -16,7 +16,7 @@ import { resolveItems } from "@/lib/catalog/import-hub/resolve";
 import { readEshopPresence, readGapCurrent } from "@/lib/catalog/import-hub/eshop-presence";
 import { eshopGaps, eshopTableGaps, eshopTags, writable, EXCLUDED_NOTE, type EshopFill, type EshopTag } from "@/lib/catalog/import-hub/eshop-gaps-core";
 import { uncheckedWarning, probeFailedWarning, mapLimit, type FoundItem } from "@/lib/catalog/import-hub/resolve-core";
-import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, type RowKind } from "@/lib/catalog/supplier-import-core";
+import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, type RowKind } from "@/lib/catalog/supplier-import-core";
 import { stdFollowCcc } from "@/lib/catalog/dims-missing-core";
 
 /**
@@ -270,14 +270,14 @@ export async function planImport(file: ParsedFile, opts: ImportOptions): Promise
 
 // ---------- Εκτέλεση ----------
 
-export interface ApplyResult { key: string; ok: boolean; message: string; mtrl?: number; productId?: string; warnings?: string[] }
+export interface ApplyResult { key: string; ok: boolean; message: string; mtrl?: number; /** το είδος υπήρχε ήδη πριν τη δημιουργία (δεν το φτιάξαμε εμείς) */ existing?: boolean; productId?: string; warnings?: string[] }
 
 const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg" };
 const TABLE_LABEL = "Πίνακας χαρακτηριστικών eshop";
 const DIM_KEYS = ["weightKg", "lengthCm", "widthCm", "heightCm"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: string[]): Promise<ApplyResult[]> {
+export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: string[], retried = false): Promise<ApplyResult[]> {
   const want = new Set(keys);
   const d = await decide(file, opts, want);
   const out: ApplyResult[] = [];
@@ -288,6 +288,21 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
     // Αν ο έλεγχος ανενεργών απέτυχε τώρα, ένα είδος που υπάρχει μπορεί να φαίνεται «νέο» — δεν δημιουργούμε διπλό
     if (r.action === "create" && d.probeFailed > 0) { out.push({ key: r.key, ok: false, message: "Ο έλεγχος στο SoftOne απέτυχε — δεν δημιουργήθηκε, ξαναδοκίμασε." }); continue; }
     try {
+      // Ασφαλής επανάληψη: ακριβώς πριν τη δημιουργία, αν ο κωδικός/EAN υπάρχει ήδη (π.χ. προηγούμενη προσπάθεια που έληξε)
+      // δεν δημιουργούμε δεύτερο είδος
+      if (r.action === "create" && opts.toSoftone && !retried) {
+        const pre = await resolveItems({ codes: [r.code!], barcodes: r.raw.fields.barcode ? [r.raw.fields.barcode] : [], mtrls: [] }, { inactiveLimit: 2 });
+        if (pre.probeFailed > 0) { out.push({ key: r.key, ok: false, message: "Ο έλεγχος στο SoftOne απέτυχε — δεν δημιουργήθηκε, ξαναδοκίμασε." }); continue; }
+        const dec = retryDecision(pre.items[0] ?? null);
+        if (dec !== "create") {
+          // Έγκριση νέου είδους (createOnly): ποτέ συμπλήρωση — θα έπαιρνε ζωντανό προϊόν (review C1)
+          if (opts.createOnly) { out.push({ key: r.key, ok: false, existing: true, mtrl: dec.fill, message: `Υπάρχει ήδη στο SoftOne (MTRL ${dec.fill})` }); continue; }
+          // Αλλιώς: ίδια γραμμή ως «μόνο κενά» στο ίδιο είδος, από τη συνηθισμένη διαδρομή update/fill
+          const [f] = await applyImport({ ...file, rows: [r.raw] }, { ...opts, createOnly: false, onlyBlank: true }, [r.key], true);
+          out.push(f ? { ...f, message: `Είχε δημιουργηθεί σε προηγούμενη προσπάθεια (MTRL ${dec.fill}). ${f.message}` } : { key: r.key, ok: false, mtrl: dec.fill, message: `Υπάρχει ήδη στο SoftOne (MTRL ${dec.fill}) — δεν συμπληρώθηκε.` });
+          continue;
+        }
+      }
       if (r.action === "update" || r.action === "fill") out.push({ key: r.key, ...(opts.toSoftone ? await updateInSoftone(r, groups.get(r.groupS1Id)!) : await updateEshopOnly(r)) });
       else out.push({ key: r.key, ...(opts.toSoftone ? await createInSoftone(r, d.brand!, groups.get(r.groupS1Id)!, opts) : await createEshopOnly(r, d.brand!, opts)) });
     } catch (e) { out.push({ key: r.key, ok: false, message: (e as Error).message }); }

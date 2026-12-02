@@ -7,6 +7,7 @@ import { getTable, selectorRows } from "@/lib/softone/lookups";
 import { getSetting } from "@/lib/settings/store";
 import { EXTRA_FIELDS, pickExtraRow, extraDiff, expectError, type ExtraRow } from "@/lib/softone/web-price-core";
 import { invalidateEshopPresence } from "@/lib/softone/eshop-cache";
+import { afterTimeout, isTimeoutError } from "@/lib/catalog/supplier-import-core";
 import { toCp1253, unsupportedCp1253 } from "@/lib/softone/cp1253";
 
 /**
@@ -278,8 +279,14 @@ export async function itemCodeTaken(code: string): Promise<number | null> {
   const r = rows.find((x) => same(x[1]));
   if (r) return Number(r[0]);
   // Ανενεργό είδος με αυτόν τον κωδικό: το GetTable δεν το βλέπει — χωρίς αυτόν τον έλεγχο θα δημιουργούσαμε ΔΕΥΤΕΡΟ είδος
-  const hidden = (await selectorRows("MTRL", "CODE", code.trim(), ["MTRL", "CODE", "SODTYPE"])).find((x) => same(x.CODE) && (!x.SODTYPE || Number(x.SODTYPE) === 51));
+  const hidden = (await selectorCodeRows(code))[0];
   return hidden ? Number(hidden.MTRL) : null;
+}
+
+/** Είδη (και ανενεργά) με ακριβώς αυτόν τον κωδικό, μέσω selector: ίδια φίλτρα για τον έλεγχο διπλού και την επαλήθευση μετά από timeout. */
+async function selectorCodeRows(code: string) {
+  const same = (c: string | undefined) => c?.trim().toLowerCase() === code.trim().toLowerCase();
+  return (await selectorRows("MTRL", "CODE", code.trim(), ["MTRL", "CODE", "SODTYPE"])).filter((x) => same(x.CODE) && (!x.SODTYPE || Number(x.SODTYPE) === 51));
 }
 
 export interface NewItem {
@@ -319,7 +326,17 @@ export async function createItem(item: NewItem): Promise<{ ok: boolean; mtrl?: n
   for (const [k, v] of erp) row[ERP_COLS[k]] = v;
   for (const [k, v] of Object.entries(item.fields) as [ItemField, ItemValue][]) { const f = ITEM_FIELDS[k]; if (norm(f.kind, v) !== "" || f.kind === "bool") row[f.s1] = toS1(f.kind, v); }
 
-  const r = await s1("setData", { OBJECT: "ITEM", data: { ITEM: [row] } }).catch((e: Error) => ({ success: false, error: e.message }));
+  let timedOut = false;
+  // 90 s: το setData ITEM μπορεί να αργήσει (περιστατικό 2/12: έληξε στα 20 s)
+  const r = await s1("setData", { OBJECT: "ITEM", data: { ITEM: [row] } }, { timeoutMs: 90_000 }).catch((e: Error) => { timedOut = isTimeoutError(e); return { success: false, error: e.message, id: undefined }; });
+  if (timedOut) {
+    // Η εγγραφή μπορεί να πέρασε παρά το timeout: πριν δηλώσουμε αποτυχία, ψάχνουμε το είδος (selector, βλέπει και ανενεργά)
+    const rows = await selectorCodeRows(code).catch(() => null);
+    if (!rows) return { ok: false, error: "Το SoftOne άργησε να απαντήσει και ο έλεγχος αν δημιουργήθηκε το είδος απέτυχε — έλεγξε στο ERP πριν ξαναδοκιμάσεις." };
+    const v = afterTimeout(rows as { MTRL: string }[]);
+    if (v.ok) return { ok: true, mtrl: v.mtrl, warnings: ["Το SoftOne άργησε να απαντήσει· το είδος δημιουργήθηκε (επαληθεύτηκε)"] };
+    return { ok: false, error: "Το SoftOne άργησε να απαντήσει και το είδος ΔΕΝ δημιουργήθηκε (ελέγχθηκε στο ERP) — είναι ασφαλές να ξαναδοκιμάσεις." };
+  }
   if (!r?.success) return { ok: false, error: `Το SoftOne αρνήθηκε τη δημιουργία: ${r?.error ?? "άγνωστο σφάλμα"}` };
   const mtrl = Number(r.id);
   if (!Number.isInteger(mtrl) || mtrl <= 0) return { ok: false, error: "Το SoftOne απάντησε «επιτυχία» χωρίς αριθμό είδους — έλεγξε στο ERP." };
