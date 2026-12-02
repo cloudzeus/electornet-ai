@@ -148,3 +148,27 @@ test("enrichRows: η κατηγορία του Icecat (ίδια απάντηση
   const e = (await enrichRows([row("a")], { icecat: true, eprel: false }, deps)).get("a")!;
   assert.equal(e.icecatCategory, "Washing Machines");
 });
+
+// ---------- Task 18b fix 1: Icecat πριν την κατηγορία, μία κλήση ανά γραμμή ----------
+import { prefetchIcecat } from "./enrich-sources-core";
+
+test("prefetchIcecat: φέρνει το Icecat των γραμμών μέσα στο όριο· σφάλμα = απάντηση «failed»· ό,τι δεν προλάβει → late", async () => {
+  const clock = { t: 0 };
+  let n = 0;
+  const icecat = async (p: { sku: string }) => { n++; if (p.sku === "ERR") throw new Error("timeout"); if (n >= 3) clock.t = 999_999; return { status: "found" as const, specs: [], category: `C-${p.sku}` }; };
+  const rows = ["A", "ERR", "B", "C", "D", "E"].map((k) => row(k, null, { code: k }));
+  const { hits, late } = await prefetchIcecat(rows, { icecat, now: () => clock.t }, { budgetMs: 1000, cap: 5 });
+  assert.equal(hits.get("A")?.category, "C-A");
+  assert.equal(hits.get("ERR")?.status, "failed");
+  assert.ok(late.includes("E")); // πάνω από το cap
+  assert.ok(late.length >= 2);
+  for (const k of late) assert.ok(!hits.has(k));
+});
+test("runEnrich: γραμμή με Icecat που φέραμε ήδη δεν ξαναρωτά το Icecat (μία κλήση ανά γραμμή)", async () => {
+  const { deps, calls } = fakes();
+  const pre = { status: "found" as const, specs: [{ key: "Χωρητικότητα", value: "8 kg" }], category: "Washers" };
+  const e = (await enrichRows([row("a", 1, { icecat: pre })], { icecat: true, eprel: false }, deps)).get("a")!;
+  assert.equal(calls.icecat, 0);
+  assert.deepEqual(e.layers, [{ source: "icecat", specs: { Χωρητικότητα: "8 kg" } }]);
+  assert.equal(e.icecatCategory, "Washers");
+});

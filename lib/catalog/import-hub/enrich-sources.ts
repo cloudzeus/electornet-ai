@@ -6,7 +6,7 @@ import { classLabel } from "@/lib/eprel/normalize";
 import { db } from "@/lib/db";
 import { loadGroups } from "@/lib/catalog/supplier-sheet";
 import { loadLabelMemory } from "./spec-memory";
-import { runEnrich, type Cached, type EnrichDeps, type EnrichLimits, type EnrichOpts, type EnrichRow, type Enriched, type EprelHit } from "./enrich-sources-core";
+import { runEnrich, prefetchIcecat, type Cached, type EnrichDeps, type EnrichLimits, type EnrichOpts, type EnrichRow, type Enriched, type EprelHit } from "./enrich-sources-core";
 
 export * from "./enrich-sources-core";
 
@@ -16,6 +16,11 @@ const CACHE_MS = 30 * 24 * 3600_000;
 export async function enrichRows(rows: EnrichRow[], opts: EnrichOpts, deps?: Partial<EnrichDeps>, limits: EnrichLimits = {}): Promise<Map<string, Enriched>> {
   return runEnrich(rows, opts, { ...REAL, ...deps }, limits);
 }
+
+/** Icecat πριν την κατηγορία (τεκμήριο κατηγορίας) με την πραγματική πηγή — η απάντηση ξαναχρησιμοποιείται στη συμπλήρωση. */
+export const prefetchIcecatRows = (rows: EnrichRow[], limits: { budgetMs: number; cap: number }) => prefetchIcecat(rows, REAL, limits);
+/** Υπάρχοντα προϊόντα με πρόσφατη cache Icecat: η συμπλήρωση δεν ρωτά το Icecat γι' αυτά (άρα ούτε η κατηγορία). */
+export const icecatCachedIds = async (ids: string[]): Promise<Set<string>> => new Set([...(ids.length ? await REAL.cached(ids) : new Map<string, Cached>())].filter(([, c]) => c.icecat).map(([id]) => id));
 
 /** Οι πραγματικές πηγές. */
 const REAL: EnrichDeps = {

@@ -188,3 +188,49 @@ test("αρχείο: λίγα γνωστά σε μεγάλη διαδρομή (3 
   assert.equal(scoreCategories({ value: "Κινητή Τηλεφωνία", name: "x" }, ectx({ fileVotes, fileRows: { [key]: 2694 } })).pick, null);
   assert.equal(scoreCategories({ value: "Κινητή Τηλεφωνία", name: "x" }, ectx({ fileVotes, fileRows: { [key]: 30 } })).pick?.sure, true);
 });
+
+// ---------- Task 18b, fix round 1 ----------
+import { learnablePaths } from "./category-match";
+
+test("learnablePaths: 2 γνωστά (όχι βέβαιη ψήφος) → καμία μνήμη, ακόμη κι αν η γραμμή βγήκε sure από άλλο τεκμήριο", () => {
+  const fileVotes = tallyVotes([{ key: PATH, categoryId: "K" }, { key: PATH, categoryId: "K" }], categoryMemoryKey);
+  assert.deepEqual(learnablePaths({ fileVotes }, [{ value: PATH, categoryId: "K" }]), {});
+});
+test("learnablePaths: βέβαιη ψήφος (≥ 3, ≥ 80%, ≥ 10% γνωστά) ΚΑΙ όλες οι γραμμές της διαδρομής συμφωνούν → μνήμη", () => {
+  const fileVotes = tallyVotes(Array(4).fill({ key: PATH, categoryId: "K" }), categoryMemoryKey), key = categoryMemoryKey(PATH);
+  assert.deepEqual(learnablePaths({ fileVotes, fileRows: { [key]: 20 } }, [{ value: PATH, categoryId: "K" }, { value: PATH, categoryId: "K" }]), { [PATH]: "K" });
+  // μία γραμμή της διαδρομής σε άλλη κατηγορία (ή χωρίς) → όχι
+  assert.deepEqual(learnablePaths({ fileVotes, fileRows: { [key]: 20 } }, [{ value: PATH, categoryId: "K" }, { value: PATH, categoryId: "L" }]), {});
+  assert.deepEqual(learnablePaths({ fileVotes, fileRows: { [key]: 20 } }, [{ value: PATH, categoryId: "K" }, { value: PATH, categoryId: null }]), {});
+  // η ψήφος λέει K, οι γραμμές L → όχι
+  assert.deepEqual(learnablePaths({ fileVotes }, [{ value: PATH, categoryId: "L" }]), {});
+  // λιγότερα από 10% γνωστά → όχι
+  assert.deepEqual(learnablePaths({ fileVotes, fileRows: { [key]: 100 } }, [{ value: PATH, categoryId: "K" }]), {});
+});
+
+test("όμοια είδη μάρκας: η προετοιμασμένη αναζήτηση (ανά μάρκα) δίνει ίδιες επιλογές με νέο context", () => {
+  const siblings = [
+    { brand: "MARSHALL", model: "1005773", categoryId: "K", title: "Marshall Major IV Bluetooth Ακουστικά" },
+    { brand: "Marshall", model: "MX-2000", categoryId: "M", title: "Marshall Mini Fridge" },
+    ...Array.from({ length: 3000 }, (_, i) => ({ brand: `Brand${i % 50}`, model: `AB${i}X`, categoryId: i % 2 ? "K" : "L", title: `Brand${i % 50} Major Thing ${i}` })),
+  ];
+  const c = ectx({ siblings });
+  const inputs = [{ name: "Marshall Major V Black", brand: "Marshall", model: "1006832" }, { name: "Marshall Mini Fridge Cream", brand: "marshall", model: "MX-2100" }, { name: "Άσχετο", brand: "Brand7", model: "AB7Y" }];
+  const first = inputs.map((x) => scoreCategories(x, c));
+  const again = inputs.map((x) => scoreCategories(x, c)); // ίδιο context: από την προετοιμασία
+  const fresh = inputs.map((x) => scoreCategories(x, ectx({ siblings: [...siblings] }))); // νέος πίνακας: νέα προετοιμασία
+  assert.deepEqual(again, first); assert.deepEqual(fresh, first);
+  assert.equal(first[0].pick?.categoryId, "K"); assert.equal(first[1].pick?.categoryId, "M");
+  const t = Date.now();
+  for (let i = 0; i < 2000; i++) scoreCategories({ name: `Marshall Major ${i}`, brand: "Marshall", model: `Q${i}` }, c);
+  assert.ok(Date.now() - t < 1500, "2.000 γραμμές × 3.000 αδελφά: γρήγορα, μόνο η ίδια μάρκα σαρώνεται");
+});
+
+test("Icecat χωρίς μαθημένο πίνακα: ασθενής ψήφος από ταίριασμα με ονόματα κατηγοριών μας· μνήμη για την κατηγορία Icecat μετρά", () => {
+  const n: CatNode[] = [{ id: "hp", path: ["Ήχος", "Headphones"], groupS1Id: 1 }, { id: "tv", path: ["Εικόνα", "TV"], groupS1Id: 2 }];
+  const r = scoreCategories({ name: "x", icecat: "Headphones" }, { nodes: n, memory: {}, siblings: [] });
+  assert.equal(r.pick?.categoryId, "hp"); assert.equal(r.pick?.how, "icecat"); assert.equal(r.pick?.sure, false);
+  assert.ok(r.candidates[0].score <= 1.5);
+  const m = scoreCategories({ name: "x", icecat: "Headphones & Headsets" }, { nodes: n, memory: { [categoryMemoryKey("Headphones & Headsets")]: "tv" }, siblings: [] });
+  assert.equal(m.pick?.categoryId, "tv"); assert.equal(m.pick?.how, "icecat");
+});

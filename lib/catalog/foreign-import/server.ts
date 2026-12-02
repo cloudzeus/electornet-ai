@@ -19,12 +19,12 @@ import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core"
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
 import { categoryOptions } from "@/lib/catalog/foreign-import/options";
 import { loadCategoryContext, rememberCategories, eprelGroupOfModels } from "@/lib/catalog/import-hub/category-memory";
-import { matchCategory, agreedCategories, tallyVotes, categoryMemoryKey, type CatHow, type CatPick } from "@/lib/data-import";
+import { matchCategory, agreedCategories, learnablePaths, tallyVotes, categoryMemoryKey, labelNorm, type CatHow, type CatPick, type Votes } from "@/lib/data-import";
 import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
 import { matchValue, type Source, type PreviewRow } from "@/lib/data-import";
-import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, ENRICH_DEFAULT, ENRICH_OFF, SKIPPED_NOTE, LATE_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
+import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, prefetchIcecatRows, icecatCachedIds, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_PREVIEW_BUDGET_MS, ENRICH_ROW_CAP, SKIPPED_NOTE, LATE_NOTE, LATER_NOTE, type EnrichOpts, type EnrichRow, type Enriched, type IcecatHit } from "@/lib/catalog/import-hub/enrich-sources";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
 
 export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
@@ -74,22 +74,24 @@ export async function assertConfigIds(config: MappingConfig): Promise<void> {
 
 /**
  * Κατηγορία από τεκμήρια για γραμμές χωρίς κατηγορία: rowNo → πρόταση. `known` = διαδρομή του αρχείου → κατηγορία των ειδών του
- * ίδιου αρχείου που υπάρχουν ήδη. EPREL μόνο από τον καθρέφτη της βάσης· Icecat όχι εδώ (θα ήθελε κλήση για κάθε νέα γραμμή). Μόνο ανάγνωση.
+ * ίδιου αρχείου που υπάρχουν ήδη. EPREL μόνο από τον καθρέφτη της βάσης· Icecat όπως το έφερε το `compute` (με «Συμπλήρωση από Icecat»). Μόνο ανάγνωση.
  */
-async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => string | undefined, known: { key?: string; categoryId: string }[], /** διαδρομή → γραμμές του αρχείου */ fileRows?: Record<string, number>): Promise<Map<number, CatPick>> {
+/** `fileVotes`/`fileRows`: από τα γνωστά του αρχείου· `icecatVotes`: κατηγορία Icecat → δική μας από τα γνωστά της ίδιας εκτέλεσης· `icecatOf`: κατηγορία Icecat της γραμμής */
+type CatEvidence = { fileVotes?: Votes; fileRows?: Record<string, number>; icecatVotes?: Votes; icecatOf?: (rowNo: number) => string | undefined };
+async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => string | undefined, ev: CatEvidence): Promise<Map<number, CatPick>> {
   const brandOf = (r: ForeignRow) => (r.brandId && brandName(r.brandId)) || undefined;
   const modelOf = (r: ForeignRow) => (r.fields.factoryCode || r.fields.code || "").trim() || undefined;
   const [ctx, eprelOf] = await Promise.all([
     loadCategoryContext(rows.map((r) => r.brandId).filter((x): x is string => !!x)),
     eprelGroupOfModels(rows.flatMap((r) => { const brand = brandOf(r), model = modelOf(r); return brand && model ? [{ brand, model }] : []; })),
   ]);
-  const full = { ...ctx, fileVotes: tallyVotes(known, categoryMemoryKey), fileRows };
+  const full = { ...ctx, ...ev };
   const out = new Map<number, CatPick>();
   for (const r of rows) {
     const f = r.fields, brand = brandOf(r), model = modelOf(r);
     const pick = matchCategory({
       value: r.categoryRaw, name: (f.name || f.shortDesc || f.code || f.factoryCode || "").trim(), brand, model,
-      labels: cellLabels(r), eprel: brand && model ? eprelOf(brand, model) : undefined,
+      labels: cellLabels(r), eprel: brand && model ? eprelOf(brand, model) : undefined, icecat: ev.icecatOf?.(r.rowNo),
     }, full);
     if (pick) out.set(r.rowNo, pick);
   }
@@ -119,7 +121,8 @@ async function inChunks<T, R>(values: T[], fn: (part: T[]) => Promise<R[]>): Pro
  */
 /** `enrich.done`: αποτελέσματα Icecat/EPREL της προεπισκόπησης (επαναχρησιμοποιούνται)· `enrich.applyBudgetMs`: εκτέλεση — όριο χρόνου για όσες δεν ψάχτηκαν */
 /** `cellMap`: η αντιστοίχιση ετικετών του βήματος 3 — για τα κελιά χαρακτηριστικών των γραμμών που παίρνουν κατηγορία εδώ */
-async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }, cellMap?: SpecCellMap): Promise<Ctx[]> {
+/** `info` (έξοδος): οι ψήφοι αρχείου που χρησιμοποιήθηκαν — για τη μνήμη διαδρομών μετά την εκτέλεση */
+async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }, cellMap?: SpecCellMap, info?: CatEvidence): Promise<Ctx[]> {
   const { policy } = opts;
   let foreign = only ? all.filter((r) => only.rowNos.has(r.rowNo)) : all;
   // ---- αντιστοίχιση με το SoftOne ----
@@ -149,15 +152,43 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   for (const [n, m] of mtrlOf) allMtrl.set(n, m);
   // Νέα είδη χωρίς κατηγορία από στήλη/φύλλο: κατηγορία από τεκμήρια (σε αντίγραφα — το αποθηκευμένο αρχείο δεν αλλάζει)
   const catHow = new Map<number, CatHow>(), catHint = new Map<number, { categoryId: string; how: CatHow; why: string }>();
+  const eo = opts.enrich ?? ENRICH_DEFAULT;
+  const itemOfEarly = new Map(items.map((i) => [i.mtrl, i]));
+  // Icecat που φέραμε πριν την κατηγορία (rowNo → απάντηση), όσες δεν πρόλαβαν, και ο χρόνος που πήρε (αφαιρείται από τη συμπλήρωση)
+  const icecatPre = new Map<number, IcecatHit>(), icecatLate = new Set<number>();
+  let icecatSpent = 0;
   const noCat = foreign.filter((r) => !r.categoryId && mtrlOf.get(r.rowNo) == null);
   if (noCat.length) {
     // Τα είδη ΟΛΟΥ του αρχείου που υπάρχουν ήδη έχουν κατηγορία: «η διαδρομή Χ του προμηθευτή = η δική μας Υ»
-    const knownRows = all.filter((r) => r.categoryRaw && allMtrl.get(r.rowNo) != null);
-    const catOf = new Map((await inChunks([...new Set(knownRows.map((r) => String(allMtrl.get(r.rowNo))))], (p) => db.product.findMany({ where: { erpCode: { in: p } }, select: { erpCode: true, categoryId: true } }))).map((p) => [p.erpCode, p.categoryId]));
-    const known = knownRows.flatMap((r) => { const c = catOf.get(String(allMtrl.get(r.rowNo))); return c ? [{ key: r.categoryRaw, categoryId: c }] : []; });
+    const knownAll = all.filter((r) => allMtrl.get(r.rowNo) != null);
+    const prodOf = new Map((await inChunks([...new Set(knownAll.map((r) => String(allMtrl.get(r.rowNo))))], (p) => db.product.findMany({ where: { erpCode: { in: p } }, select: { id: true, erpCode: true, categoryId: true } }))).map((p) => [p.erpCode, p]));
+    const catOfRow = (r: ForeignRow) => prodOf.get(String(allMtrl.get(r.rowNo)))?.categoryId;
+    const known = knownAll.flatMap((r) => { const c = catOfRow(r); return c && r.categoryRaw ? [{ key: r.categoryRaw, categoryId: c }] : []; });
     const fileRows: Record<string, number> = {};
     for (const r of all) if (r.categoryRaw) { const k = categoryMemoryKey(r.categoryRaw); fileRows[k] = (fileRows[k] ?? 0) + 1; }
-    const picks = await cascadeCategories(noCat, (id) => brandName.get(id), known, fileRows);
+    const ev: CatEvidence = { fileVotes: tallyVotes(known, categoryMemoryKey), fileRows };
+    if (info) Object.assign(info, ev);
+    // Icecat ΠΡΙΝ την κατηγορία (μόνο με «Συμπλήρωση από Icecat»), μέσα στο ίδιο όριο χρόνου: η κατηγορία του Icecat είναι τεκμήριο και
+    // η ίδια απάντηση περνά στη συμπλήρωση (μία κλήση ανά γραμμή). Γνωστά είδη πρώτα (από αυτά μαθαίνουμε «κατηγορία Icecat → δική μας»)
+    if (eo.icecat) {
+      const doneOf = (n: number) => { const e = enrich?.done?.[n]; return e && !e.later ? e : undefined; };
+      const cached = await icecatCachedIds(foreign.filter((r) => catOfRow(r)).map((r) => prodOf.get(String(mtrlOf.get(r.rowNo)))!.id));
+      const knownTodo = foreign.filter((r) => { const p = prodOf.get(String(mtrlOf.get(r.rowNo))); return p && !cached.has(p.id) && !doneOf(r.rowNo) && itemOfEarly.get(mtrlOf.get(r.rowNo)!)?.specGroupS1Id != null; });
+      const newTodo = noCat.filter((r) => !doneOf(r.rowNo));
+      const qOf = (r: ForeignRow): EnrichRow => {
+        const it = itemOfEarly.get(mtrlOf.get(r.rowNo) ?? -1), bId = r.brandId ?? (it?.manufacturerS1Id != null ? brandOfS1.get(String(it.manufacturerS1Id)) : undefined);
+        return { key: keyOf(r.rowNo), ean: normEan(t(r.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? (t(r.fields.code) || t(r.fields.factoryCode)), model: t(r.fields.factoryCode) || it?.factoryCode || null, brand: (bId && brandName.get(bId)) || "", title: t(r.fields.name), groupS1Id: null };
+      };
+      const t0 = Date.now(), base = enrich?.applyBudgetMs ?? ENRICH_PREVIEW_BUDGET_MS;
+      const { hits, late } = await prefetchIcecatRows([...knownTodo, ...newTodo].map(qOf), { budgetMs: base, cap: enrich?.applyBudgetMs !== undefined ? Infinity : ENRICH_ROW_CAP });
+      icecatSpent = Date.now() - t0;
+      for (const r of [...knownTodo, ...newTodo]) { const h = hits.get(keyOf(r.rowNo)); if (h) icecatPre.set(r.rowNo, h); }
+      for (const k of late) icecatLate.add(Number(k.slice(SHEET.length + 1)));
+      const catIcecat = (n: number) => icecatPre.get(n)?.category ?? doneOf(n)?.icecatHit?.category ?? doneOf(n)?.icecatCategory;
+      ev.icecatVotes = tallyVotes(knownAll.flatMap((r) => { const c = catOfRow(r); return c ? [{ key: catIcecat(r.rowNo), categoryId: c }] : []; }), labelNorm);
+      ev.icecatOf = catIcecat;
+    }
+    const picks = await cascadeCategories(noCat, (id) => brandName.get(id), ev);
     // Εφαρμόζονται ΜΟΝΟ οι σίγουρες· οι αβέβαιες μένουν υπόδειξη στη γραμμή (καθορίζουν ομάδα, ΦΠΑ και τιμή — δεν γράφονται από μαντεψιά)
     for (const [n, p] of picks) if (p.sure) catHow.set(n, p.how); else catHint.set(n, { categoryId: p.categoryId, how: p.how, why: p.why });
     if (catHow.size) foreign = foreign.map((r) => (catHow.has(r.rowNo) ? { ...r, categoryId: picks.get(r.rowNo)!.categoryId } : r));
@@ -203,7 +234,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     const mem = await loadLabelMemory([...new Set(later.map((i) => groupOfCat.get(foreign[i].categoryId!)).filter((g): g is number => g != null))]);
     for (const i of later) {
       const r = foreign[i], g = groupOfCat.get(r.categoryId!), grp = g != null ? groups.get(g) : undefined;
-      if (grp) foreign[i] = applyCellsLater(r, g!, cellMap?.[String(g)] ?? autoCellMap(cellLabels(r), grp.specs.map((x) => x.name), mem[g!] ?? {}));
+      if (grp) foreign[i] = applyCellsLater(r, g!, { ...autoCellMap(cellLabels(r), grp.specs.map((x) => x.name), mem[g!] ?? {}), ...cellMap?.[String(g)] });
     }
   }
   // ΦΠΑ για νέα είδη: ο συχνότερος συντελεστής των ειδών της ίδιας ομάδας (όπως το createInSoftone παίρνει ΦΠΑ από αδελφό είδος)
@@ -337,7 +368,6 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   });
 
   // ---- Icecat / EPREL: μόνο κενά της ομάδας (αρχείο και τρέχουσες τιμές έχουν προτεραιότητα)· ό,τι βρήκε η προεπισκόπηση ξαναχρησιμοποιείται ----
-  const eo = opts.enrich ?? ENRICH_DEFAULT;
   if (eo.icecat || eo.eprel) {
     const todo = ctx.filter((c) => !c.plan.problem && !c.obsolete && c.groupS1Id != null && groups.has(c.groupS1Id));
     const reuse = (c: Ctx) => { const e = enrich?.done?.[c.row.rowNo]; return e && !e.later && e.groupS1Id === c.groupS1Id ? e : undefined; };
@@ -347,9 +377,12 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
         key: keyOf(c.row.rowNo), ean: normEan(t(c.row.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? (t(c.row.fields.code) || t(c.row.fields.factoryCode)),
         model: t(c.row.fields.factoryCode) || it?.factoryCode || null, brand: c.plan.card?.brand ?? "", title: c.plan.title, groupS1Id: c.groupS1Id, productId: pid,
         hasImages: c.row.media.image.length > 0 || (!!pid && mainImage.has(pid)),
+        // ό,τι φέραμε για την κατηγορία (σε αυτή ή στην προηγούμενη εκτέλεση) δεν ξαναζητείται
+        icecat: icecatPre.get(c.row.rowNo) ?? enrich?.done?.[c.row.rowNo]?.icecatHit,
       };
     });
-    const fresh = input.length ? await enrichRows(input, eo, undefined, enrich?.applyBudgetMs !== undefined ? { budgetMs: enrich.applyBudgetMs, cap: Infinity, laterNote: SKIPPED_NOTE } : {}) : new Map<string, Enriched>();
+    const base = (enrich?.applyBudgetMs ?? ENRICH_PREVIEW_BUDGET_MS) - icecatSpent;
+    const fresh = input.length ? await enrichRows(input, eo, undefined, enrich?.applyBudgetMs !== undefined ? { budgetMs: base, cap: Infinity, laterNote: SKIPPED_NOTE } : { budgetMs: base }) : new Map<string, Enriched>();
     for (const c of todo) {
       const e = reuse(c) ?? fresh.get(keyOf(c.row.rowNo));
       if (!e) continue;
@@ -370,6 +403,19 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       // φωτογραφίες: η enrichRows τις δίνει μόνο όταν ούτε το αρχείο ούτε το προϊόν έχει καμία
       if (e.images.length && !it) { c.images = e.images; c.plan.media += e.images.length; if (c.plan.card && !c.plan.card.images.length) c.plan.card.images = e.images.slice(0, 12); }
       else if (e.images.length && c.mtrl != null) c.media = c.media ? { ...c.media, image: [...c.media.image, ...e.images] } : { sheet: SHEET, rowNo: c.row.rowNo, groupS1Id: c.groupS1Id, ids: { mtrl: String(c.mtrl) }, image: e.images, banner: [], video: [] };
+    }
+  }
+
+  // Νέα γραμμή που έμεινε χωρίς ομάδα: κρατάμε την απάντηση Icecat της κατηγορίας (η επόμενη εκτέλεση δεν ξαναρωτά)· όσες δεν
+  // πρόλαβε το όριο χρόνου δεν έχουν ψήφο Icecat και το λένε
+  for (const c of ctx) {
+    if (c.enriched || c.groupS1Id != null || c.mtrl != null) continue;
+    const h = icecatPre.get(c.row.rowNo);
+    if (h) c.enriched = { layers: [], images: [], notes: [], groupS1Id: null, icecatHit: h, ...(h.category ? { icecatCategory: h.category } : {}) };
+    else if (icecatLate.has(c.row.rowNo)) {
+      const note = enrich?.applyBudgetMs !== undefined ? SKIPPED_NOTE : LATER_NOTE;
+      c.enriched = { layers: [], images: [], notes: [note], groupS1Id: null, later: true };
+      c.plan.notes = [...(c.plan.notes ?? []), note];
     }
   }
 
@@ -559,15 +605,14 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   const want = new Set(rowNos);
   // Εισαγωγή από πριν την επιλογή Icecat/EPREL (χωρίς `enriched`): η προεπισκόπηση δεν έδειξε συμπλήρωση — δεν γίνεται ούτε τώρα
   const eopts: EngineOpts | undefined = stored.enriched === undefined ? { ...(stored.opts ?? DEFAULT_OPTS), enrich: ENRICH_OFF } : stored.opts;
-  const ctx = await compute(stored.foreign, writeOn, priceOn, { rowNos: want, stored: stored.plan }, eopts, { done: stored.enriched, applyBudgetMs: applyBudget(startedAt) }, stored.config.specCellMap);
+  const learned: CatEvidence = {};
+  const ctx = await compute(stored.foreign, writeOn, priceOn, { rowNos: want, stored: stored.plan }, eopts, { done: stored.enriched, applyBudgetMs: applyBudget(startedAt) }, stored.config.specCellMap, learned);
   const errors: { rowNo: number; error: string }[] = [];
   for (const n of want) if (!ctx.some((c) => c.row.rowNo === n)) errors.push({ rowNo: n, error: "Η γραμμή δεν υπάρχει στην εισαγωγή." });
   const results: Record<number, string> = { ...(stored.results ?? {}) };
   // Ο χρήστης ενέκρινε ό,τι είδε στον έλεγχο: αν η φρέσκια αντιστοίχιση είναι άλλη, η γραμμή δεν αγγίζεται
   const changed = new Set(ctx.filter((c) => matchChanged(storedPlan.get(c.row.rowNo), c.plan)).map((c) => c.row.rowNo));
   const sel = ctx.filter((c) => !changed.has(c.row.rowNo));
-  // «Η διαδρομή Χ του προμηθευτή = η δική μας Υ» (από τα γνωστά είδη του αρχείου): ο χρήστης την είδε στην προεπισκόπηση και την εκτελεί → μνήμη
-  await rememberCategories(agreedCategories(sel.filter((c) => c.plan.categoryHow === "file" && !c.plan.problem && c.row.categoryId).map((c) => ({ value: c.row.categoryRaw, categoryId: c.row.categoryId! }))));
   const rowErr = new Map<number, string[]>();
   const fail = (rowNo: number, msg: string) => rowErr.set(rowNo, [...(rowErr.get(rowNo) ?? []), msg]);
   const notes: { rowNo: number; note: string }[] = [];
@@ -708,6 +753,9 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
     counts: { ...countStatus(plan), applied: { done: tally.done, waiting: tally.waiting, pending: tally.pending, errors: tally.error } },
     rows: { ...stored, plan, results, enriched: { ...stored.enriched, ...enrichedOf(sel) } } as object,
   } });
+  // «Η διαδρομή Χ του προμηθευτή = η δική μας Υ»: μνήμη μόνο αν η παρτίδα πέρασε χωρίς σφάλμα, η ψήφος του αρχείου είναι βέβαιη και
+  // ΟΛΕΣ οι νέες γραμμές της διαδρομής που εκτελέστηκαν (με όποιο τεκμήριο, ή χωρίς κατηγορία) είναι στην ίδια κατηγορία
+  if (!errors.length) await rememberCategories(learnablePaths(learned, sel.filter((c) => c.mtrl == null && !c.plan.problem && !c.obsolete).map((c) => ({ value: c.row.categoryRaw, categoryId: c.row.categoryId }))));
   return { done, waiting, pending, errors, notes, waitingRows };
 }
 
@@ -842,7 +890,7 @@ export async function guessFileCategories(matrix: string[][], headerRow: number,
   const brands = new Map((await db.brand.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((b) => [b.id, b.name]));
   const label = (r: ForeignRow) => (r.fields.name || r.fields.shortDesc || r.fields.code || r.fields.factoryCode || "").trim();
   // Πρώτα ο καταρράκτης· στο AI πάνε μόνο όσες γραμμές μένουν
-  const cascaded = await cascadeCategories(todo, (id) => brands.get(id), []); // χωρίς αντιστοίχιση με το SoftOne εδώ: τα γνωστά του αρχείου μετρούν στην προεπισκόπηση
+  const cascaded = await cascadeCategories(todo, (id) => brands.get(id), {}); // χωρίς αντιστοίχιση με το SoftOne εδώ: τα γνωστά του αρχείου μετρούν στην προεπισκόπηση
   const nameOf0 = new Map(todo.map((r) => [String(r.rowNo), label(r)]));
   const own: FileCategoryGuess[] = [...cascaded].map(([rowNo, p]) => ({ rowNo, label: nameOf0.get(String(rowNo)) ?? "", categoryId: p.categoryId, sure: p.sure, how: p.how }));
   const rest = todo.filter((r) => !cascaded.has(r.rowNo));

@@ -25,9 +25,9 @@ const CACHE_MS = 30 * 24 * 3600_000;
 export const LATER_NOTE = "Icecat/EPREL μετά την εκτέλεση";
 export const SKIPPED_NOTE = "Icecat/EPREL: δεν έγινε (όριο χρόνου) — ξανατρέξε την εισαγωγή για να συμπληρωθεί";
 
-export interface EnrichRow { key: string; ean: string | null; code: string; model: string | null; brand: string; title: string; groupS1Id: number | null; /** υπάρχον προϊόν: για την cache (ProductEnrichment / EPREL) */ productId?: string | null; /** το είδος έχει ήδη φωτογραφίες (ή τις φέρνει το αρχείο): του Icecat δεν προστίθενται */ hasImages?: boolean }
+export interface EnrichRow { key: string; ean: string | null; code: string; model: string | null; brand: string; title: string; groupS1Id: number | null; /** υπάρχον προϊόν: για την cache (ProductEnrichment / EPREL) */ productId?: string | null; /** το είδος έχει ήδη φωτογραφίες (ή τις φέρνει το αρχείο): του Icecat δεν προστίθενται */ hasImages?: boolean; /** η απάντηση Icecat που φέραμε ήδη (πριν την κατηγορία): δεν ξαναζητείται */ icecat?: IcecatHit }
 /** `later`: δεν έγινε ακόμη (όριο γραμμών ή χρόνου)· `eprelModel`: βρέθηκε ΤΩΡΑ στο EPREL (όχι από cache) — η ετικέτα δένεται στο προϊόν μετά την εκτέλεση */
-export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; groupS1Id: number | null; eprelModel?: string; later?: boolean; /** η κατηγορία του προϊόντος στο Icecat (τεκμήριο κατηγορίας) */ icecatCategory?: string }
+export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; groupS1Id: number | null; eprelModel?: string; later?: boolean; /** η κατηγορία του προϊόντος στο Icecat (τεκμήριο κατηγορίας) */ icecatCategory?: string; /** γραμμή χωρίς ομάδα: η απάντηση Icecat που φέραμε για την κατηγορία — η εκτέλεση δεν ξαναρωτά */ icecatHit?: IcecatHit }
 
 export type IcecatHit = { status: "found" | "none" | "failed"; specs: { key: string; value: string }[]; images?: string[]; error?: string; category?: string };
 export type EprelHit = { status: "matched" | "ambiguous" | "none"; model: string | null; energyClass?: string | null };
@@ -89,7 +89,7 @@ export async function runEnrich(rows: EnrichRow[], opts: EnrichOpts, d: EnrichDe
     const e: Enriched = { layers: [], images: [], notes: [], groupS1Id: r.groupS1Id };
     if (opts.icecat) {
       try {
-        const hit = c?.icecat ?? (await d.icecat({ ean: r.ean, sku: r.code, modelCode: r.model, brand: r.brand }));
+        const hit = c?.icecat ?? r.icecat ?? (await d.icecat(icecatQuery(r)));
         if (hit.status === "found") {
           if (hit.category) e.icecatCategory = hit.category;
           const defs = g.specs.map((s) => ({ key: s.name, name: s.name }));
@@ -118,17 +118,37 @@ export async function runEnrich(rows: EnrichRow[], opts: EnrichOpts, d: EnrichDe
     }
     return e;
   };
-  await mapLimit(withGroup.slice(0, cap), CONCURRENCY, async (r) => {
-    const left = budget - (d.now() - t0);
-    if (left <= 0) { notReached(r); return; }
+  await raceBudget(withGroup.slice(0, cap), t0 + budget, d.now, one, (r, res) => { if (res) out.set(r.key, res); }, notReached);
+  return out;
+}
+
+const icecatQuery = (r: EnrichRow) => ({ ean: r.ean, sku: r.code, modelCode: r.model, brand: r.brand });
+
+/**
+ * Κάθε στοιχείο «τρέχει» απέναντι στον χρόνο που μένει ως το `deadline`: όποιο δεν τελειώσει (κλήση που κόλλησε) ή δεν ξεκίνησε
+ * γίνεται `late`. Η κλήση που έχασε συνεχίζει στο παρασκήνιο, αλλά το αποτέλεσμά της αγνοείται.
+ */
+async function raceBudget<T, R>(items: T[], deadline: number, now: () => number, run: (x: T) => Promise<R>, done: (x: T, r: R) => void, late: (x: T) => void): Promise<void> {
+  await mapLimit(items, CONCURRENCY, async (x) => {
+    const left = deadline - now();
+    if (left <= 0) { late(x); return; }
     const LOST = Symbol("lost");
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // η κλήση που έχασε συνεχίζει στο παρασκήνιο, αλλά το αποτέλεσμά της αγνοείται
-    const res = await Promise.race([one(r), new Promise<typeof LOST>((ok) => { timer = setTimeout(() => ok(LOST), left); })]);
+    const res = await Promise.race([run(x), new Promise<typeof LOST>((ok) => { timer = setTimeout(() => ok(LOST), left); })]);
     clearTimeout(timer);
-    if (res === LOST) notReached(r); else if (res) out.set(r.key, res);
+    if (res === LOST) late(x); else done(x, res);
   });
-  return out;
+}
+
+/**
+ * Icecat για γραμμές ΠΡΙΝ την κατηγορία (η κατηγορία του Icecat είναι τεκμήριο): μέσα στο ίδιο όριο χρόνου, έως `cap` γραμμές.
+ * Η ίδια απάντηση περνά μετά στη συμπλήρωση (`EnrichRow.icecat`) — μία κλήση ανά γραμμή. Σφάλμα = απάντηση «failed».
+ */
+export async function prefetchIcecat(rows: EnrichRow[], d: Pick<EnrichDeps, "icecat" | "now">, limits: { budgetMs: number; cap: number }): Promise<{ hits: Map<string, IcecatHit>; late: string[] }> {
+  const hits = new Map<string, IcecatHit>(), late: string[] = rows.slice(limits.cap).map((r) => r.key);
+  const ask = async (r: EnrichRow): Promise<IcecatHit> => { try { return await d.icecat(icecatQuery(r)); } catch (e) { return { status: "failed", specs: [], error: errText(e) }; } };
+  await raceBudget(rows.slice(0, limits.cap), d.now() + limits.budgetMs, d.now, ask, (r, h) => hits.set(r.key, h), (r) => late.push(r.key));
+  return { hits, late };
 }
 
 /**

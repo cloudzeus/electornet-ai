@@ -81,13 +81,35 @@ const fromPath = (value: string, nodes: CatNode[]): Ev[] => {
 /** Μοντέλο χωρίς κενά/«-»/«/», κεφαλαία, κάθε ψηφίο → «#»: WW90T554DAW και WW80T554DAW έχουν το ίδιο σχήμα. */
 const maskModel = (m: string) => m.toUpperCase().replace(/[\s\-/]/g, "").replace(/\d/g, "#");
 
+const COLORS = new Set(["black", "white", "silver", "grey", "gray", "blue", "red", "green", "gold", "pink", "purple", "yellow", "orange", "brown", "beige", "μαυρο", "λευκο", "ασπρο", "ασημι", "γκρι", "μπλε", "κοκκινο", "πρασινο", "χρυσο", "ροζ", "μωβ", "κιτρινο", "πορτοκαλι", "καφε", "μπεζ"]);
+const ROMAN = /^(i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii)$/;
+/** Οι λέξεις που χαρακτηρίζουν ένα όνομα: χωρίς μάρκα, χρώμα, αριθμούς/κωδικούς και λατινικούς αριθμούς («Major V Black» → major). */
+const nameWords = (s: string, brand: string) => { const b = new Set(wordsOf(brand)); return [...new Set(wordsOf(s))].filter((w) => w.length >= 2 && !/\d/.test(w) && !ROMAN.test(w) && !b.has(w) && !COLORS.has(w)); };
+/** Τα αδελφά ανά μάρκα (labelNorm), με μάσκα μοντέλου και λέξεις ονόματος έτοιμες — μία φορά ανά context, όχι ανά γραμμή. */
+interface PrepSib { s: Sibling; mask: string; words: string[] }
+const preppedSibs = new WeakMap<Sibling[], Map<string, PrepSib[]>>();
+const sibsOf = (siblings: Sibling[], brand: string): PrepSib[] => {
+  let by = preppedSibs.get(siblings);
+  if (!by) {
+    by = new Map();
+    for (const s of siblings) {
+      const b = labelNorm(s.brand);
+      if (!b) continue;
+      const l = by.get(b) ?? [];
+      l.push({ s, mask: maskModel(s.model), words: s.title ? nameWords(s.title, s.brand) : [] });
+      by.set(b, l);
+    }
+    preppedSibs.set(siblings, by);
+  }
+  return by.get(labelNorm(brand)) ?? [];
+};
+
 const fromSibling = (brand: string, model: string, siblings: Sibling[], nodes: CatNode[]): Ev[] => {
-  const b = labelNorm(brand), m = maskModel(model);
-  if (!b || !m) return [];
+  const m = maskModel(model);
+  if (!labelNorm(brand) || !m) return [];
   let best = 0, hits: Sibling[] = [];
-  for (const s of siblings) {
-    if (labelNorm(s.brand) !== b) continue;
-    const sm = maskModel(s.model), n = commonPrefix(m, sm);
+  for (const { s, mask: sm } of sibsOf(siblings, brand)) {
+    const n = commonPrefix(m, sm);
     if (n < 4 || n < best || !/\p{L}/u.test(m.slice(0, n))) continue; // κωδικός μόνο από ψηφία δεν δείχνει συγγένεια
     if (n > best) { best = n; hits = []; }
     hits.push(s);
@@ -97,19 +119,15 @@ const fromSibling = (brand: string, model: string, siblings: Sibling[], nodes: C
   return [{ categoryId: hits[0].categoryId, how: "sibling", w: best >= 6 ? W.model : W.modelWeak, strong: best >= 6, why: `Ίδια μάρκα και μοντέλο σαν το ${hits[0].model}${node ? ` → «${node.path.join(" › ")}»` : ""}` }];
 };
 
-const COLORS = new Set(["black", "white", "silver", "grey", "gray", "blue", "red", "green", "gold", "pink", "purple", "yellow", "orange", "brown", "beige", "μαυρο", "λευκο", "ασπρο", "ασημι", "γκρι", "μπλε", "κοκκινο", "πρασινο", "χρυσο", "ροζ", "μωβ", "κιτρινο", "πορτοκαλι", "καφε", "μπεζ"]);
-const ROMAN = /^(i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii)$/;
-/** Οι λέξεις που χαρακτηρίζουν ένα όνομα: χωρίς μάρκα, χρώμα, αριθμούς/κωδικούς και λατινικούς αριθμούς («Major V Black» → major). */
-const nameWords = (s: string, brand: string) => { const b = new Set(wordsOf(brand)); return [...new Set(wordsOf(s))].filter((w) => w.length >= 2 && !/\d/.test(w) && !ROMAN.test(w) && !b.has(w) && !COLORS.has(w)); };
 
 /** Άλλα είδη μας της ίδιας μάρκας με όνομα που μοιάζει: ψήφος ανάλογη του μέρους των λέξεων του νέου που βρίσκονται στο δικό τους. */
 const fromSiblingName = (name: string, brand: string, siblings: Sibling[]): Ev[] => {
-  const b = labelNorm(brand), a = nameWords(name, brand);
-  if (!b || !a.length) return [];
+  const a = nameWords(name, brand);
+  if (!labelNorm(brand) || !a.length) return [];
   const best = new Map<string, { sim: number; title: string }>();
-  for (const s of siblings) {
-    if (!s.title || labelNorm(s.brand) !== b) continue;
-    const t = nameWords(s.title, brand), sim = a.filter((w) => t.some((x) => wordEq(w, x))).length / a.length;
+  for (const { s, words: t } of sibsOf(siblings, brand)) {
+    if (!s.title) continue;
+    const sim = a.filter((w) => t.some((x) => wordEq(w, x))).length / a.length;
     if (sim >= 0.5 && sim > (best.get(s.categoryId)?.sim ?? 0)) best.set(s.categoryId, { sim, title: s.title });
   }
   return [...best].map(([categoryId, x]) => ({ categoryId, how: "sibling" as const, w: W.name * x.sim, why: `Μοιάζει με το ${x.title}` }));
@@ -131,17 +149,62 @@ const fromKeywords = (name: string, nodes: CatNode[]): Ev[] => {
   return best ? [{ categoryId: best.n.id, how: "keywords", w: W.keywords, why: `Το όνομα περιέχει «${leafOf(best.n)}»` }] : [];
 };
 
+/**
+ * Γενική διαδρομή («Κινητή Τηλεφωνία», 2.694 γραμμές) με 3 γνωστά δεν δείχνει τι είναι οι άλλες: χρειάζονται ≥ 10% γνωστά —
+ * αλλιώς ούτε πρόταση (η πρόταση παρακάμπτει το AI και θα έστελνε χιλιάδες διαφορετικά είδη στην ίδια κατηγορία).
+ */
+const coveredBy = (total: number, rows?: number) => rows === undefined || total >= 0.1 * rows;
+/** Η κατηγορία με βέβαιη ψήφο αρχείου για μια διαδρομή (≥ 3, ≥ 80%, ≥ 10% γνωστά), αλλιώς null. */
+const settledFile = (votes: Record<string, number> | undefined, rows?: number): string | null => {
+  if (!votes) return null;
+  const total = Object.values(votes).reduce((a, b) => a + b, 0);
+  if (!coveredBy(total, rows)) return null;
+  const top = Object.entries(votes).find(([, n]) => settled(n, total));
+  return top ? top[0] : null;
+};
+
+/**
+ * Ποιες διαδρομές γίνονται μνήμη μετά την εκτέλεση: μόνο όσες έχουν βέβαιη ψήφο αρχείου ΚΑΙ όλες οι γραμμές της διαδρομής που
+ * εκτελέστηκαν (με οποιοδήποτε τεκμήριο, ή χωρίς κατηγορία = null) είναι στην ίδια κατηγορία. Τιμή → κατηγορία.
+ */
+export function learnablePaths(ctx: Pick<CatContext, "fileVotes" | "fileRows">, applied: { value?: string; categoryId: string | null }[]): Record<string, string> {
+  const by = new Map<string, { value: string; cats: Set<string | null> }>();
+  for (const a of applied) {
+    const v = a.value?.trim();
+    if (!v) continue;
+    const k = categoryMemoryKey(v), x = by.get(k) ?? { value: v, cats: new Set() };
+    x.cats.add(a.categoryId);
+    by.set(k, x);
+  }
+  const out: Record<string, string> = {};
+  for (const [k, { value, cats }] of by) {
+    const c = settledFile(ctx.fileVotes?.[k], ctx.fileRows?.[k]);
+    if (c && cats.size === 1 && cats.has(c)) out[value] = c;
+  }
+  return out;
+}
+
 /** Ψήφοι από πλήθος (αρχείο / Icecat / EPREL): κάθε κατηγορία με βάρος ανάλογο του μεριδίου της· βέβαιη η πρώτη με ≥ 3 και ≥ 80%. */
 const fromVotes = (votes: Record<string, number> | undefined, how: "file" | "icecat" | "eprel", why: (n: number, total: number, cat: string) => string, leaf: (id: string) => string, /** πόσες γραμμές έχουν το κλειδί (μόνο αρχείο) */ rows?: number): Ev[] => {
   if (!votes) return [];
   const total = Object.values(votes).reduce((a, b) => a + b, 0);
-  // Γενική διαδρομή («Κινητή Τηλεφωνία», 2.694 γραμμές) με 3 γνωστά δεν δείχνει τι είναι οι άλλες: χρειάζονται ≥ 10% γνωστά —
-  // αλλιώς ούτε πρόταση (η πρόταση παρακάμπτει το AI και θα έστελνε χιλιάδες διαφορετικά είδη στην ίδια κατηγορία)
-  if (rows !== undefined && total < 0.1 * rows) return [];
+  if (!coveredBy(total, rows)) return [];
   return Object.entries(votes).map(([categoryId, n]) => {
     const strong = how !== "icecat" && settled(n, total); // Icecat: ψήφος, ποτέ μόνη της βέβαιη
     return { categoryId, how, w: strong ? W[how] : (how === "icecat" ? W.icecat : 2) * (n / total), strong, why: why(n, total, leaf(categoryId)) };
   });
+};
+
+/**
+ * Κατηγορία Icecat: πίνακας «κατηγορία Icecat → δική μας» που μάθαμε (γνωστά είδη της ίδιας εκτέλεσης)· αλλιώς μνήμη για αυτή την
+ * τιμή· αλλιώς ασθενές ταίριασμα με τα ονόματα των κατηγοριών μας.
+ */
+const fromIcecat = (cat: string, ctx: CatContext, leaf: (id: string) => string): Ev[] => {
+  const learned = ctx.icecatVotes?.[labelNorm(cat)];
+  if (learned) return fromVotes(learned, "icecat", (n, _t, c) => `Το Icecat το έχει στα «${cat}» → «${c}» (${n} δικά μας με την ίδια κατηγορία Icecat)`, leaf);
+  const mem = ctx.memory[categoryMemoryKey(cat)];
+  if (mem) return [{ categoryId: mem, how: "icecat", w: W.icecat, why: `Το Icecat το έχει στα «${cat}», που έχεις αντιστοιχίσει στα «${leaf(mem)}»` }];
+  return fromPath(cat, ctx.nodes).map((e) => ({ categoryId: e.categoryId, how: "icecat" as const, w: W.keywords, why: `Το Icecat το έχει στα «${cat}», που μοιάζει με «${leaf(e.categoryId)}»` }));
 };
 
 // Ετικέτες που υπάρχουν σχεδόν σε κάθε ομάδα: δεν λένε τίποτα για την κατηγορία
@@ -210,7 +273,7 @@ export function scoreCategories(input: CatInput, ctx: CatContext): { pick: CatPi
     evs.push(...fromPath(value, ctx.nodes));
   }
   if (input.eprel) evs.push(...fromVotes(ctx.eprelVotes?.[input.eprel], "eprel", (n, _t, c) => `Στο EPREL είναι στην ομάδα «${input.eprel}» → «${c}» (${n} δικά μας στην ίδια ομάδα)`, leaf));
-  if (input.icecat) evs.push(...fromVotes(ctx.icecatVotes?.[labelNorm(input.icecat)], "icecat", (n, _t, c) => `Το Icecat το έχει στα «${input.icecat}» → «${c}» (${n} δικά μας με την ίδια κατηγορία Icecat)`, leaf));
+  if (input.icecat) evs.push(...fromIcecat(input.icecat, ctx, leaf));
   if (input.labels?.length && ctx.groupLabels) evs.push(...fromSpecs(input.labels, ctx.groupLabels, ctx.nodes));
   if (input.brand && input.model) evs.push(...fromSibling(input.brand, input.model, ctx.siblings, ctx.nodes));
   if (input.brand && input.name) evs.push(...fromSiblingName(input.name, input.brand, ctx.siblings));
