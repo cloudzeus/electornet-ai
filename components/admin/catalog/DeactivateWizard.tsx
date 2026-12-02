@@ -168,6 +168,7 @@ export function DeactivateWizard() {
                         <span className={`font-bold text-[length:var(--fs-14)] min-w-0 [overflow-wrap:anywhere] ${r.title ? "text-eu-ink" : "text-eu-ink-3"}`}>{r.title ?? (r.fileName || r.key)}</span>
                       </span>
                       <span className="text-eu-muted text-[length:var(--fs-12)] break-all">{[r.code, r.mtrl ? `MTRL ${r.mtrl}` : null, `${r.sheet} · γραμμή ${r.line}`, !r.title ? `στο αρχείο: ${r.key}` : null].filter(Boolean).join(" · ")}</span>
+                      {r.warning && <span className="flex gap-1.5 items-start text-eu-ink text-[length:var(--fs-13)]"><CircleAlert className="size-3.5 text-eu-amber shrink-0 mt-0.5" aria-hidden />{r.warning}</span>}
                       {r.problem && <span className="flex gap-1.5 items-start text-eu-ink text-[length:var(--fs-13)]"><CircleAlert className="size-3.5 text-eu-red shrink-0 mt-0.5" aria-hidden />{r.problem}</span>}
                       {r.state === "notfound" && <span className="text-eu-ink-3 text-[length:var(--fs-13)]">Κανένα είδος με αυτό το κλειδί — έλεγξε τον κωδικό στο αρχείο.</span>}
                       {can && ((r.stock ?? 0) > 0 || (r.price ?? 0) > 0) && <span className="flex gap-1.5 items-start text-eu-ink text-[length:var(--fs-13)]"><AlertTriangle className="size-3.5 text-eu-navy shrink-0 mt-0.5" aria-hidden />{[(r.stock ?? 0) > 0 ? `απόθεμα ${n(r.stock!)} τεμ.` : null, (r.price ?? 0) > 0 ? `τιμή web ${eur.format(r.price!)}` : null].filter(Boolean).join(" · ")} — σίγουρα να φύγει;</span>}

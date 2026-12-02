@@ -19,6 +19,8 @@ export interface DeactRow {
   /** ό,τι έγραφε η γραμμή του αρχείου: το κλειδί της και το όνομα, αν είχε */
   key: string; fileName: string;
   state: DeactState; problem?: string;
+  /** «Δεν βρέθηκε» που μπορεί να μην ισχύει: ο έλεγχος για ανενεργά δεν έγινε ή δεν ολοκληρώθηκε */
+  warning?: string;
   mtrl?: number; code?: string; title?: string;
   /** στοιχεία που βοηθούν την απόφαση: απόθεμα κεντρικής και τιμή web */
   stock?: number; price?: number | null;
@@ -37,7 +39,7 @@ export async function planDeactivation(sheets: { name: string; matrix: string[][
   const factoryCodes = [...new Set(rows.map((r) => t(r.fields.factoryCode)).filter(Boolean))];
   const barcodes = [...new Set(rows.map((r) => t(r.fields.barcode)).filter(Boolean))];
   // Κοινός εντοπισμός: καθρέφτης, ενεργά εκτός web, και ανενεργά (δεν τα βλέπουν ούτε ο καθρέφτης ούτε το GetTable)
-  const { items: found } = await resolveItems({ mtrls, codes, barcodes, factoryCodes }, { inactiveLimit: 300 });
+  const { items: found, unchecked, probeFailed } = await resolveItems({ mtrls, codes, barcodes, factoryCodes }, { inactiveLimit: 300 });
   type It = { mtrl: number; code: string; name: string; barcode: string | null; factoryCode: string | null; active: boolean; webExcluded: boolean; onWeb: boolean; stock: number; price: number | null };
   const items: It[] = found.map((i) => ({ mtrl: i.mtrl, code: i.code, name: i.name, barcode: i.barcode, factoryCode: i.factoryCode, active: i.active, webExcluded: i.webExcluded, onWeb: i.onWeb, stock: i.stock ?? 0, price: i.price ?? null }));
   const itemOf = new Map(items.map((i) => [i.mtrl, i]));
@@ -59,7 +61,8 @@ export async function planDeactivation(sheets: { name: string; matrix: string[][
     const it: It | null = m.mtrl != null ? itemOf.get(m.mtrl) ?? null : null;
     out.push({
       rowNo: row.rowNo, sheet: where.sheet, line: where.line, key, fileName: t(row.fields.name),
-      state: deactState(it, m.problem), ...(m.problem ? { problem: m.problem } : {}),
+      state: deactState(it, m.problem),
+      ...(!it && !m.problem && unchecked + probeFailed > 0 ? { warning: [unchecked > 0 && `${unchecked} κωδικοί δεν ελέγχθηκαν για ανενεργά είδη στο SoftOne (όριο ελέγχων) — μπορεί να υπάρχουν ήδη`, probeFailed > 0 && `Ο έλεγχος για ανενεργά είδη στο SoftOne απέτυχε για ${probeFailed} κλειδιά — μπορεί να υπάρχουν ήδη`].filter(Boolean).join(" · ") } : {}), ...(m.problem ? { problem: m.problem } : {}),
       ...(it ? { mtrl: it.mtrl, code: it.code, title: it.name, stock: it.stock, price: it.price } : {}),
     });
   }
