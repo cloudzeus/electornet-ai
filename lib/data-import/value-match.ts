@@ -7,10 +7,16 @@ const HOMO: Record<string, string> = { α: "a", β: "b", ε: "e", κ: "k", μ: "
 export const valueNorm = (s: string): string =>
   fold(s)
     .replace(/[αβεκμνορτχ]/g, (c) => HOMO[c])
+    .replace(/(\d)\.(\d{3})(?![\d.])/g, "$1$2") // τελεία + ακριβώς 3 ψηφία = χιλιάδες («1.200 rpm»)· το κόμμα μένει πάντα υποδιαστολή
     .replace(/(\d+)[.,](\d+)/g, (_, i: string, f: string) => { const t = f.replace(/0+$/, ""); return t ? `${i}.${t}` : i; })
     .replace(/(\d)(\p{L})/gu, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
+
+const HOMO_UP: Record<string, string> = { Α: "A", Β: "B", Ε: "E", Κ: "K", Μ: "M", Ν: "N", Ο: "O", Ρ: "P", Τ: "T", Χ: "X" };
+/** Γράμματα κολλημένα σε αριθμό («9kg», «5 mW»), με διατήρηση πεζών/κεφαλαίων — mW ≠ MW, Mb ≠ MB. */
+const unitCase = (s: string) =>
+  [...s.replace(/[ΑΒΕΚΜΝΟΡΤΧ]/g, (c) => HOMO_UP[c]).replace(/[αβεκμνορτχ]/g, (c) => HOMO[c]).matchAll(/\d\s?(\p{L}+)/gu)].map((m) => m[1]).join("|");
 
 export type ValueHow = "exact" | "memory" | "normalized" | "none";
 
@@ -22,6 +28,6 @@ export function matchValue(value: string, options: string[], memory: Record<stri
   const n = valueNorm(v);
   const mem = Object.hasOwn(memory, n) ? memory[n] : undefined;
   if (mem !== undefined && options.includes(mem)) return { option: mem, how: "memory" };
-  const hits = options.filter((o) => valueNorm(o) === n);
+  const hits = options.filter((o) => valueNorm(o) === n && unitCase(o) === unitCase(v));
   return hits.length === 1 ? { option: hits[0], how: "normalized" } : { option: null, how: "none" };
 }

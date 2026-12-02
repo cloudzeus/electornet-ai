@@ -18,3 +18,13 @@ test("matchValue", () => {
   assert.deepEqual(matchValue("Πράσινο", ["Λευκό"], {}), { option: null, how: "none" });
   assert.equal(matchValue("ε", ["Ε", "E"], {}).how, "none"); // δύο επιλογές με ίδια κανονικοποίηση
 });
+test("matchValue: μονάδες με διαφορά πεζών/κεφαλαίων δεν ταυτίζονται", () => {
+  assert.equal(matchValue("5 mW", ["5 MW"], {}).how, "none");
+  assert.equal(matchValue("500 MB", ["500 Mb"], {}).how, "none");
+  assert.deepEqual(matchValue("9kg", ["9 kg"], {}), { option: "9 kg", how: "normalized" });
+});
+test("matchValue: χιλιάδες και υποδιαστολή", () => {
+  assert.equal(matchValue("1.200 rpm", ["1200 rpm"], {}).option, "1200 rpm");
+  assert.equal(matchValue("2.000 W", ["2 W"], {}).how, "none");
+  assert.equal(matchValue("9,5", ["9.5"], {}).option, "9.5");
+});
