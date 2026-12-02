@@ -33,10 +33,11 @@ export async function planDeactivation(sheets: { name: string; matrix: string[][
   if (rows.length > MAX_ROWS) throw new UserError(`Το αρχείο έχει ${rows.length.toLocaleString("el-GR")} είδη — έως ${MAX_ROWS.toLocaleString("el-GR")} ανά αρχείο.`);
 
   const mtrls = rows.map((r) => Number(t(r.fields.mtrl))).filter((n) => Number.isInteger(n) && n > 0);
-  const codes = [...new Set(rows.flatMap((r) => [t(r.fields.code), t(r.fields.factoryCode)]).filter(Boolean))];
+  const codes = [...new Set(rows.map((r) => t(r.fields.code)).filter(Boolean))];
+  const factoryCodes = [...new Set(rows.map((r) => t(r.fields.factoryCode)).filter(Boolean))];
   const barcodes = [...new Set(rows.map((r) => t(r.fields.barcode)).filter(Boolean))];
   // Κοινός εντοπισμός: καθρέφτης, ενεργά εκτός web, και ανενεργά (δεν τα βλέπουν ούτε ο καθρέφτης ούτε το GetTable)
-  const { items: found } = await resolveItems({ mtrls, codes, barcodes });
+  const { items: found } = await resolveItems({ mtrls, codes, barcodes, factoryCodes }, { inactiveLimit: 300 });
   type It = { mtrl: number; code: string; name: string; barcode: string | null; factoryCode: string | null; active: boolean; webExcluded: boolean; onWeb: boolean; stock: number; price: number | null };
   const items: It[] = found.map((i) => ({ mtrl: i.mtrl, code: i.code, name: i.name, barcode: i.barcode, factoryCode: i.factoryCode, active: i.active, webExcluded: i.webExcluded, onWeb: i.onWeb, stock: i.stock ?? 0, price: i.price ?? null }));
   const itemOf = new Map(items.map((i) => [i.mtrl, i]));

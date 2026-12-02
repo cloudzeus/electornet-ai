@@ -35,6 +35,7 @@ type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number
 /** `parsed` = πεδία «μόνο κενά», `parsedOver` = πεδία προς αντικατάσταση (ίδια γραμμή, δύο περάσματα της μηχανής) */
 /** `extra` = το είδος όταν βρέθηκε στο SoftOne αλλά όχι στον καθρέφτη· `mediaLater` = φωτογραφίες που περιμένουν να γίνει πρώτα προϊόν (μετά τη web κατηγορία) */
 type Ctx = { row: ForeignRow; plan: ForeignPlanRow; mtrl: number | null; groupS1Id: number | null; specs: Record<string, string>; parsed?: ParsedRow; parsedOver?: ParsedRow; media?: MediaRow; extra?: ExtraItem; mediaLater?: MediaRow; supplierAvail?: string | null };
+const INACTIVE_NOTE = "Το είδος είναι ανενεργό στο SoftOne — μένει ανενεργό· ενεργοποίησέ το πρώτα αν θέλεις να φανεί στο eshop";
 const AVAIL_LABEL: Record<string, string> = { "in-stock": "Διαθέσιμο", low: "Μικρό απόθεμα", order: "Κατόπιν παραγγελίας", unavailable: "Μη διαθέσιμο" };
 const extraOf = (ctx: Ctx[]) => ctx.filter((c) => c.extra).map((c) => c.extra!);
 
@@ -82,7 +83,8 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   // ---- αντιστοίχιση με το SoftOne ----
   const t = (s?: string) => (s ?? "").trim();
   const mtrls = foreign.map((r) => Number(t(r.fields.mtrl))).filter((n) => Number.isInteger(n) && n > 0);
-  const codes = [...new Set(foreign.flatMap((r) => [t(r.fields.code), t(r.fields.factoryCode)]).filter(Boolean))];
+  const codes = [...new Set(foreign.map((r) => t(r.fields.code)).filter(Boolean))];
+  const factoryCodes = [...new Set(foreign.map((r) => t(r.fields.factoryCode)).filter(Boolean))];
   const barcodes = [...new Set(foreign.map((r) => t(r.fields.barcode)).filter(Boolean))];
   const [brands, rules, vats] = await Promise.all([
     db.brand.findMany({ select: { id: true, name: true, s1Id: true } }),
@@ -93,7 +95,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   const brandName = new Map(brands.map((b) => [b.id, b.name]));
   const vatOf = new Map(vats.map((v) => [v.s1Id!, Number(v.percent)]));
   // Κοινός εντοπισμός: καθρέφτης (μόνο είδη του web), ενεργά είδη χωρίς web κατηγορία (να μη δημιουργηθούν ξανά ως «νέα») και ανενεργά
-  const { items: found, extra: offWebOf } = await resolveItems({ mtrls, codes, barcodes });
+  const { items: found, extra: offWebOf, unchecked, probeFailed } = await resolveItems({ mtrls, codes, barcodes, factoryCodes }, { inactiveLimit: 40 });
   const items = found.map((i) => ({ ...i, eshopPrice: i.price ?? null, manufacturerS1Id: i.manufacturerS1Id ?? null, vatS1Id: i.vatS1Id ?? null, shortDesc: i.shortDesc ?? null, longDesc: i.longDesc ?? null }));
   // Κλειδί (κωδικός / EAN / κωδικός κατασκευαστή) σε 2+ είδη → διφορούμενο: η γραμμή που το χτυπά βγαίνει πρόβλημα
   const index = buildMatchIndex(items.map((i) => ({ ...i, brandId: i.manufacturerS1Id != null ? brandOfS1.get(String(i.manufacturerS1Id)) ?? null : null })));
@@ -165,12 +167,16 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       if (t(row.fields.name)) plan.fileName = t(row.fields.name);
       if (m.matchedBy) plan.matchedBy = m.matchedBy;
       if (plan.fileName && namesDiffer(it.name, plan.fileName)) plan.warnings.push("Τα ονόματα δεν μοιάζουν — έλεγξε ότι είναι το σωστό είδος.");
+      if (it.source === "inactive") plan.warnings.push(INACTIVE_NOTE);
       if (it.webExcluded) { plan.webExcluded = true; plan.warnings.unshift(WEB_EXCLUDED_NOTE); }
       const prod = productOf.get(String(it.mtrl));
       const bId = row.brandId ?? prod?.brandId ?? (it.manufacturerS1Id != null ? brandOfS1.get(String(it.manufacturerS1Id)) : undefined) ?? null;
       const have = prod ? mainImage.get(prod.id) : undefined;
       plan.card = { brand: (bId && brandName.get(bId)) || "", images: [...(have ? [have] : []), ...row.media.image.filter((u) => u !== have)].slice(0, 12), category: null, current: it.eshopPrice };
     }
+    // Κλειδιά που δεν ελέγχθηκαν για ανενεργά: το είδος μπορεί να υπάρχει ήδη, γι' αυτό η προειδοποίηση μπαίνει στις γραμμές χωρίς αντιστοίχιση
+    if (!it && unchecked > 0) plan.warnings.push(`${unchecked} κωδικοί δεν ελέγχθηκαν για ανενεργά είδη στο SoftOne (όριο ελέγχων) — μπορεί να υπάρχουν ήδη`);
+    if (!it && probeFailed > 0) plan.warnings.push(`Ο έλεγχος για ανενεργά είδη στο SoftOne απέτυχε για ${probeFailed} κλειδιά — μπορεί να υπάρχουν ήδη`);
     if (t(row.fields.barcode) && !normEan(row.fields.barcode!)) plan.warnings.push("Το barcode δεν είναι έγκυρο EAN — περνά όπως το έδωσε ο προμηθευτής.");
     // Αριθμητικά πεδία με κείμενο (π.χ. εγγύηση «60-120»): η μηχανή θα απέρριπτε όλη τη γραμμή — φεύγει μόνο το πεδίο, με σημείωση
     for (const k of NUMERIC) { const v = t(row.fields[k]); if (v && !/^\d+([.,]\d+)?$/.test(v)) { delete row.fields[k]; plan.warnings.push(`«${LABEL[k]}»: «${short(v)}» δεν είναι αριθμός — το πεδίο δεν θα περάσει.`); } }
