@@ -22,7 +22,7 @@ export interface CatContext {
   eprelVotes?: Votes;
 }
 export interface CatInput { value?: string; name: string; brand?: string; model?: string; /** ετικέτες του κελιού χαρακτηριστικών / «Ετικέτα: τιμή» της περιγραφής */ labels?: string[]; icecat?: string; eprel?: string }
-export interface CatCandidate { categoryId: string; score: number; evidence: string[]; /** είδη τεκμηρίων (και οι λέξεις του ονόματος) */ kinds: CatHow[] }
+export interface CatCandidate { categoryId: string; score: number; evidence: string[]; /** είδη τεκμηρίων (και οι λέξεις του ονόματος) */ kinds: CatHow[]; /** έχει τεκμήριο που αρκεί μόνο του (βέβαιο) */ strong?: boolean }
 
 /**
  * «A > B > C», «A/B/C», «A | B», «A » B», «A › B», «A\B» → ["A","B","C"]. Αριθμός κολλητά μετά από ≥ 5 πεζά γράμματα φεύγει
@@ -289,7 +289,7 @@ export function scoreCategories(input: CatInput, ctx: CatContext): { pick: CatPi
     by.set(e.categoryId, c);
   }
   const ranked = [...by].sort((a, b) => b[1].score - a[1].score);
-  const candidates = ranked.map(([categoryId, c]) => ({ categoryId, score: Math.round(c.score * 100) / 100, evidence: c.evidence, kinds: [...c.all] }));
+  const candidates = ranked.map(([categoryId, c]) => ({ categoryId, score: Math.round(c.score * 100) / 100, evidence: c.evidence, kinds: [...c.all], ...(c.strong ? { strong: true } : {}) }));
   if (!ranked.length) return { pick: null, candidates };
   const [id, top] = ranked[0], second = ranked[1]?.[1].score ?? 0;
   const sure = (top.strong || top.kinds.size >= 2) && top.score >= 1.5 * second;
@@ -320,4 +320,47 @@ export function agreedCategories(picks: { value?: string; categoryId: string }[]
     seen.set(v, seen.has(v) && seen.get(v) !== p.categoryId ? null : p.categoryId);
   }
   return Object.fromEntries([...seen].filter((e): e is [string, string] => e[1] !== null));
+}
+
+/** Μία γραμμή του αρχείου για την κατηγορία ανά διαδρομή: η διαδρομή του προμηθευτή και οι υποψήφιες του `scoreCategories`. */
+export interface PathRowInput { path: string; name?: string; candidates: Pick<CatCandidate, "categoryId" | "score" | "kinds" | "evidence" | "strong">[] }
+export interface PathCandidate { categoryId: string; score: number; /** μερίδιο στο σύνολο των τεκμηρίων της διαδρομής (0–1) */ share: number; /** σε πόσες γραμμές εμφανίζεται */ rows: number; kinds: CatHow[]; /** έως 3 διαφορετικά τεκμήρια, τα συχνότερα πρώτα */ evidence: string[] }
+export interface PathScore { path: string; key: string; rows: number; /** έως 3 ονόματα ειδών */ names: string[]; candidates: PathCandidate[]; pick: string | null; sure: boolean; /** η επιλογή ήρθε από τη μνήμη (ρητή επιλογή του χρήστη σε προηγούμενο αρχείο) */ memory?: true }
+
+/**
+ * Κατηγορία ανά διαδρομή του προμηθευτή, όχι ανά είδος: τα τεκμήρια όλων των γραμμών της διαδρομής αθροίζονται ανά κατηγορία.
+ * «Σίγουρη» με τον ίδιο κανόνα όπως η γραμμή: ≥ 2 είδη τεκμηρίων (όχι οι λέξεις του ονόματος) ή ένα βέβαιο, ΚΑΙ βάρος ≥ 1,5× της
+ * δεύτερης. Μνήμη (σκορ ∞) = σίγουρη. Έως `max` υποψήφιες· οι διαδρομές με τις περισσότερες γραμμές πρώτες.
+ */
+export function scorePaths(rows: PathRowInput[], max = 5): PathScore[] {
+  type Acc = { score: number; rows: number; kinds: Set<CatHow>; strong: boolean; ev: Map<string, number> };
+  const paths = new Map<string, { path: string; rows: number; names: string[]; cats: Map<string, Acc> }>();
+  for (const r of rows) {
+    const key = categoryMemoryKey(r.path);
+    if (!key) continue;
+    const p = paths.get(key) ?? { path: r.path.trim(), rows: 0, names: [], cats: new Map<string, Acc>() };
+    p.rows++;
+    const name = r.name?.trim();
+    if (name && p.names.length < 3 && !p.names.includes(name)) p.names.push(name);
+    for (const c of r.candidates) {
+      const a = p.cats.get(c.categoryId) ?? { score: 0, rows: 0, kinds: new Set<CatHow>(), strong: false, ev: new Map<string, number>() };
+      a.score += c.score; a.rows++; a.strong ||= !!c.strong;
+      for (const k of c.kinds) a.kinds.add(k);
+      for (const e of c.evidence) a.ev.set(e, (a.ev.get(e) ?? 0) + 1);
+      p.cats.set(c.categoryId, a);
+    }
+    paths.set(key, p);
+  }
+  return [...paths].map(([key, p]): PathScore => {
+    const ranked = [...p.cats].sort((a, b) => b[1].score - a[1].score);
+    const total = ranked.reduce((s, [, a]) => s + a.score, 0);
+    const candidates = ranked.slice(0, max).map(([categoryId, a]) => ({
+      categoryId, score: Math.round(a.score * 100) / 100, share: a.score === Infinity ? 1 : total ? a.score / total : 0, rows: a.rows, kinds: [...a.kinds],
+      evidence: [...a.ev].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([e]) => e),
+    }));
+    const top = ranked[0]?.[1], second = ranked[1]?.[1].score ?? 0;
+    const memory = !!top?.kinds.has("memory");
+    const sure = !!top && (memory || ((top.strong || [...top.kinds].filter((k) => k !== "keywords").length >= 2) && top.score >= 1.5 * second));
+    return { path: p.path, key, rows: p.rows, names: p.names, candidates, pick: ranked[0]?.[0] ?? null, sure, ...(memory ? { memory: true as const } : {}) };
+  }).sort((a, b) => b.rows - a.rows);
 }

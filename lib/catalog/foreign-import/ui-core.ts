@@ -1,6 +1,7 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
-import { detectHeaderRow, UserError, PREVIEW_CELL, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
+import { detectHeaderRow, UserError, PREVIEW_CELL, COMPOSITE_UNITS, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
+import type { CompositeDecode } from "@/lib/data-import";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 
 /** Οι επιλογές τιμής του βήματος 3 όπως έρχονται από τον browser → έγκυρες (λάθος ή απουσία = προεπιλογές). */
@@ -21,7 +22,7 @@ const MAX_COLS = 200;
 export const MAX_VALUES = 300;
 
 /** Διαφορετικές τιμές μιας στήλης με τον τελευταίο δείκτη γραμμής όπου εμφανίζονται (για να κρυφτούν όσες είναι μόνο πάνω από την επικεφαλίδα). */
-export type ColValues = { many: true } | { many?: false; values: { v: string; last: number }[] };
+export type ColValues = { many: true } | { many?: false; values: { v: string; last: number; /** πόσες φορές εμφανίζεται */ n?: number }[] };
 export type SavedMappingRef = { id: string; name: string; config: SavedConfig };
 /** Μία από τις «Πρόσφατες εισαγωγές» (ImportJob) όπως τη δείχνει η οθόνη. */
 export type RecentJob = { id: string; fileName: string; status: string; createdAt: string; counts: { update: number; unchanged: number; new: number; waiting: number; problem: number }; applied: { done?: number; waiting?: number; pending?: number; errors?: number } | null };
@@ -35,14 +36,14 @@ export function inspectSheet(matrix: string[][]): Omit<InspectSheet, "name" | "m
   const width = Math.min(MAX_COLS, Math.max(0, ...matrix.map((r) => r?.length ?? 0)));
   const cols: ColValues[] = [];
   for (let c = 0; c < width; c++) {
-    const last = new Map<string, number>();
+    const last = new Map<string, number>(), count = new Map<string, number>();
     let many = false;
     for (let r = 0; r < matrix.length && !many; r++) {
       const v = txt(matrix[r]?.[c]);
       if (!v) continue;
-      if (!last.has(v) && last.size >= MAX_VALUES) many = true; else last.set(v, r);
+      if (!last.has(v) && last.size >= MAX_VALUES) many = true; else { last.set(v, r); count.set(v, (count.get(v) ?? 0) + 1); }
     }
-    cols.push(many ? { many: true } : { values: [...last].map(([v, l]) => ({ v, last: l })).sort((a, b) => a.v.localeCompare(b.v, "el")) });
+    cols.push(many ? { many: true } : { values: [...last].map(([v, l]) => ({ v, last: l, n: count.get(v)! })).sort((a, b) => a.v.localeCompare(b.v, "el")) });
   }
   return {
     rowCount: matrix.filter((r) => r?.some((c) => txt(c))).length,
@@ -54,6 +55,13 @@ export function inspectSheet(matrix: string[][]): Omit<InspectSheet, "name" | "m
 }
 
 /** Οι τιμές της στήλης που εμφανίζονται κάτω από την επικεφαλίδα (null = πάρα πολλές για αντιστοίχιση). */
+/** Οι τιμές κάτω από την επικεφαλίδα με το πλήθος τους (για ερωτήσεις τύπου «τι σημαίνει κάθε τιμή»)· null = πάρα πολλές. */
+export function countsAfter(col: ColValues | undefined, headerRow: number): { value: string; count: number }[] | null {
+  if (!col) return [];
+  if (col.many) return null;
+  return col.values.filter((x) => x.last > headerRow).map((x) => ({ value: x.v, count: x.n ?? 1 }));
+}
+
 export function valuesAfter(col: ColValues | undefined, headerRow: number): string[] | null {
   if (!col) return [];
   if (col.many) return null;
@@ -79,9 +87,14 @@ export function decodeTarget(s: string, label = ""): Target {
   if (k === "field" && FIELD_KEYS.includes(sub as FieldKey)) return { kind: "field", key: sub as FieldKey };
   if (k === "media" && (sub === "image" || sub === "banner" || sub === "video")) return { kind: "media", type: sub };
   if (k === "spec") return { kind: "spec", label };
-  if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "availability" || k === "specCell" || k === "supplierStatus") return { kind: k };
+  if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "availability" || k === "specCell" || k === "supplierStatus" || k === "composite") return { kind: k };
   return { kind: "ignore" };
 }
+
+/** Στήλες με στόχο «Κωδικός είδους» όταν είναι ≥ 2: ο οδηγός ρωτά ποια είναι ο δικός μας κωδικός (αλλιώς κερδίζει σιωπηλά η πρώτη). */
+export const codeQuestion = (cols: Record<number, string>): number[] => { const c = Object.entries(cols).filter(([, t]) => t === "field:code").map(([i]) => Number(i)); return c.length >= 2 ? c : []; };
+/** Απάντηση: η `keep` μένει κωδικός, οι άλλες στήλες-κωδικοί αγνοούνται (κωδικός του προμηθευτή)· null = καμία (εύρεση με μάρκα + κωδικό κατασκευαστή). */
+export const answerCodes = (cols: Record<number, string>, keep: number | null): Record<number, string> => Object.fromEntries(Object.entries(cols).map(([i, t]) => [i, t === "field:code" && Number(i) !== keep ? "ignore" : t]));
 
 // ---------- Έλεγχος αντιστοίχισης από τον browser ----------
 
@@ -96,8 +109,27 @@ function parseTarget(v: unknown): Target | null {
     if (label.length > 80) throw new UserError("Η ετικέτα χαρακτηριστικού έχει έως 80 χαρακτήρες.");
     return { kind: "spec", label };
   }
+  if (v.kind === "composite") return v.decode == null ? { kind: "composite" } : { kind: "composite", decode: parseDecode(v.decode) };
   const t = decodeTarget(v.kind === "field" ? `field:${v.key}` : v.kind === "media" ? `media:${v.type}` : v.kind);
   return t.kind === "ignore" && v.kind !== "ignore" ? null : t;
+}
+
+const SEPARATORS = new Set(["x", "/", "|", ";", ",", "-"]);
+const UNIT = /^[\p{L}°%"″][\p{L}\d²³.]{0,7}$/u;
+/** Αποκωδικοποίηση σύνθετου κελιού: έως 6 κομμάτια, στόχος = πεδίο με μονάδα (διαστάσεις, βάρος), «spec:Ετικέτα», «ignore» ή κενό. */
+function parseDecode(v: unknown): CompositeDecode {
+  const bad = () => new UserError("Μη έγκυρη αποκωδικοποίηση σύνθετης στήλης.");
+  if (!isObj(v) || !SEPARATORS.has(v.separator as string) || !Array.isArray(v.parts) || !v.parts.length || v.parts.length > 6) throw bad();
+  const unit = (u: unknown) => { if (u == null || u === "") return undefined; if (typeof u !== "string" || !UNIT.test(u)) throw bad(); return u; };
+  const parts = v.parts.map((p) => {
+    if (!isObj(p) || typeof p.target !== "string") throw bad();
+    const t = p.target.trim(), spec = t.startsWith("spec:") ? txt(t.slice(5)) : null;
+    if (!(t === "" || t === "ignore" || Object.hasOwn(COMPOSITE_UNITS, t) || (spec && spec.length <= 80))) throw bad();
+    const u = unit(p.unit);
+    return { target: spec ? `spec:${spec}` : t, ...(u ? { unit: u } : {}) };
+  });
+  const d = unit(v.defaultUnit);
+  return { separator: v.separator as string, parts, ...(d ? { defaultUnit: d } : {}) };
 }
 
 function parseMap(v: unknown): Record<string, string | null> {

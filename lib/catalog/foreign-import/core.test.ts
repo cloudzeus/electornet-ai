@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, DIMS_ASSUMED, type ForeignRow, type Target } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -625,7 +625,9 @@ test("toRows: ετικέτες κελιού → πεδία (εγγύηση σε 
   const m = [["k", "attr"], ["A", "<UL><LI><STRONG>Warranty:</STRONG> 2 years</LI><LI><STRONG>Βάρος (gr):</STRONG> 670</LI><LI><STRONG>Διαστάσεις:</STRONG> 10.6 x 9.4 x 15.8</LI><LI><STRONG>Brand:</STRONG> X</LI><LI>Ιδανικό για gaming</LI></UL>"]];
   const map = { "7": { [labelNorm("Warranty")]: "field:guaranteeMonths", [labelNorm("Βάρος (gr)")]: "field:weightKg", [labelNorm("Διαστάσεις")]: "field:dims", [labelNorm("Brand")]: "ignore" } };
   const [r] = toRows(m, 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "cat", specCellMap: map }, undefined, () => 7);
-  assert.deepEqual(r.fields, { code: "A", descText: "Ιδανικό για gaming", guaranteeMonths: "24", weightKg: "0.67", widthCm: "10.6", heightCm: "9.4", lengthCm: "15.8" });
+  // «10.6 x 9.4 x 15.8» χωρίς σειρά/μονάδα: δεν μαντεύεται (θέλει αποκωδικοποίηση)
+  assert.deepEqual(r.fields, { code: "A", descText: "Ιδανικό για gaming", guaranteeMonths: "24", weightKg: "0.67" });
+  assert.deepEqual(r.warnings, [decodeNote("Διαστάσεις", "ετικέτα")]);
   assert.deepEqual(r.specs, {});
 });
 
@@ -657,12 +659,15 @@ test("αμφίσημη τιμή «1.299»: διαβάζεται όπως πάν�
   assert.ok(el.every((r) => !r.warnings));
 });
 
-test("βάρος σε κιλά: ένας διαχωριστής = υποδιαστολή· διαστάσεις χωρίς σειρά/μονάδα → προειδοποίηση", () => {
+test("βάρος σε κιλά: ένας διαχωριστής = υποδιαστολή· διαστάσεις χωρίς σειρά/μονάδα → δεν γράφονται, θέλουν αποκωδικοποίηση", () => {
   const one = (attr: string) => toRows([["k", "a"], ["A", attr]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "1": { [labelNorm("Βάρος")]: "field:weightKg", [labelNorm("Διαστάσεις")]: "field:dims" } } }, undefined, () => 1)[0];
   assert.equal(one("Βάρος : 2,350 kg").fields.weightKg, "2.35");
   assert.equal(one("Βάρος : 1.009 kg").fields.weightKg, "1.009");
   assert.equal(one("Βάρος : 670 gr").fields.weightKg, "0.67");
-  assert.deepEqual(one("Διαστάσεις : 10 x 20 x 30").warnings, [DIMS_ASSUMED]);
+  assert.deepEqual(one("Διαστάσεις : 10 x 20 x 30").warnings, [decodeNote("Διαστάσεις", "ετικέτα")]);
+  assert.equal(one("Διαστάσεις : 10 x 20 x 30").fields.widthCm, undefined);
+  assert.equal(one("Διαστάσεις : 10 x 20 x 30 cm").fields.widthCm, undefined); // μονάδα χωρίς σειρά: ούτε
+  assert.deepEqual(one("Διαστάσεις (ΠxΥxΒ) : 10 x 20 x 30 cm").fields, { code: "A", widthCm: "10", heightCm: "20", lengthCm: "30" });
   assert.equal(one("Διαστάσεις : 350(W)x201(D)x405(H) mm.").warnings, undefined);
 });
 
@@ -692,4 +697,39 @@ test("autoCellMap: μόνο βέβαιες αντιστοιχίσεις (μνή�
   const map = autoCellMap(["Συνδεσιμότητα", "Colour", "Μικροφ", "Weight", "Brand"], ["Συνδεσιμότητα", "Χρώμα", "Μικρόφωνο"], {});
   assert.deepEqual(map, { [labelNorm("Συνδεσιμότητα")]: "Συνδεσιμότητα", [labelNorm("Colour")]: "Χρώμα", [labelNorm("Weight")]: "field:weightKg", [labelNorm("Brand")]: "ignore" });
   assert.deepEqual(autoCellMap(["Μικροφ"], ["Μικρόφωνο"], { [labelNorm("Μικροφ")]: "Μικρόφωνο" }), { [labelNorm("Μικροφ")]: "Μικρόφωνο" });
+});
+
+// ---------- Task 14: σύνθετο κελί, χαλασμένο barcode, πρόταση από περιεχόμενο ----------
+test("σύνθετη στήλη: με αποκωδικοποίηση γράφει πεδία/χαρακτηριστικά· χωρίς → τίποτα και σημείωση «θέλει αποκωδικοποίηση»", () => {
+  const m = [["k", "Dim", "Pw"], ["A", "106 x 94 x 158", "1200W/230V"], ["B", "10 x 20", ""]];
+  const decode = { separator: "x", parts: [{ target: "field:widthCm", unit: "mm" }, { target: "field:lengthCm", unit: "mm" }, { target: "field:heightCm", unit: "mm" }] };
+  const cfg = { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "composite", decode }, 2: { kind: "composite", decode: { separator: "/", parts: [{ target: "spec:Ισχύς" }, { target: "ignore" }] } } } as Record<number, Target>, brandMap: {}, categoryMap: {} };
+  const [a, b] = toRows(m, 0, cfg);
+  assert.deepEqual(a.fields, { code: "A", widthCm: "10.6", lengthCm: "9.4", heightCm: "15.8" });
+  assert.deepEqual(a.specs, { "Ισχύς": "1200W" });
+  assert.equal(a.warnings, undefined);
+  assert.deepEqual(b.fields, { code: "B" });
+  assert.equal(b.warnings?.length, 1);
+  const [c] = toRows(m, 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "composite" } }, brandMap: {}, categoryMap: {} });
+  assert.deepEqual(c.fields, { code: "A" });
+  assert.deepEqual(c.warnings, [decodeNote("Dim")]);
+});
+
+test("barcode σε επιστημονική μορφή («1,21E+12») δεν περνά (ούτε για εύρεση ούτε για εγγραφή)", () => {
+  const rows = toRows([["k", "ean"], ["A", "1,21E+12"], ["B", "4006381333931"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "barcode" } }, brandMap: {}, categoryMap: {} });
+  assert.deepEqual(rows.map((r) => r.fields.barcode), [undefined, "4006381333931"]);
+});
+
+test("suggestTarget με δείγματα: διαστάσεις / σύνθετο κελί → composite (χωρίς αποκωδικοποίηση)· «Βάρος» με δύο τιμές → composite", () => {
+  assert.deepEqual(suggestTarget("DimensionsPackage", ["10.6 x 9.4 x 15.8", "26 x 20 x 40"]), { kind: "composite" });
+  assert.deepEqual(suggestTarget("PowerSpec", ["1200W/230V", "800W/230V"]), { kind: "composite" });
+  assert.deepEqual(suggestTarget("Βάρος", ["3.10 kg / 4 kg", "2 kg / 3 kg"]), { kind: "composite" });
+  assert.deepEqual(suggestTarget("Βάρος", ["3.10", "2"]), { kind: "field", key: "weightKg" });
+  assert.deepEqual(suggestTarget("BCRest", ["Active", "Obsolete"]), { kind: "supplierStatus" });
+});
+
+test("αποθηκευμένη αντιστοίχιση κρατά την αποκωδικοποίηση της σύνθετης στήλης", () => {
+  const decode = { separator: "/", parts: [{ target: "field:weightKg", unit: "kg" }, { target: "ignore" }] };
+  const saved = configToSaved({ columns: { 1: { kind: "composite", decode } }, brandMap: {}, categoryMap: {} }, ["SKU", "Weights"]);
+  assert.deepEqual(configForHeaders(saved, ["Weights", "SKU"]).columns, { 0: { kind: "composite", decode } });
 });

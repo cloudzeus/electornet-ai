@@ -67,13 +67,19 @@ export async function eprelGroupOfModels(items: { brand: string; model: string }
   };
 }
 
-/** Θυμάται τιμή/διαδρομή → κατηγορία (upsert, uses++)· null = ρητά χωρίς κατηγορία. Χωρίς πίνακα: no-op. */
-export async function rememberCategories(map: Record<string, string | null>): Promise<void> {
+/** Υπάρχει ο πίνακας της μνήμης κατηγοριών; (το SQL του Κέντρου εισαγωγής μπορεί να μην έχει τρέξει ακόμη) */
+export async function categoryMemoryOn(): Promise<boolean> {
+  return db.categoryAlias.findFirst({ select: { value: true } }).then(() => true, (e) => swallowMissing(e) ?? false);
+}
+
+/** Θυμάται τιμή/διαδρομή → κατηγορία (upsert, uses++)· null = ρητά χωρίς κατηγορία. Χωρίς πίνακα: no-op και false. */
+export async function rememberCategories(map: Record<string, string | null>): Promise<boolean> {
   try {
     for (const [raw, categoryId] of Object.entries(map).slice(0, 2000)) {
       const value = categoryMemoryKey(raw);
       if (!value) continue;
       await db.categoryAlias.upsert({ where: { value }, create: { value, categoryId }, update: { categoryId, uses: { increment: 1 } } });
     }
-  } catch (e) { if (isTableMissing(e)) swallowMissing(e); else console.warn("[category-memory] η εγγραφή της μνήμης απέτυχε — η εισαγωγή συνεχίζει:", e); }
+  } catch (e) { if (isTableMissing(e)) return swallowMissing(e) ?? false; console.warn("[category-memory] η εγγραφή της μνήμης απέτυχε — η εισαγωγή συνεχίζει:", e); }
+  return true;
 }

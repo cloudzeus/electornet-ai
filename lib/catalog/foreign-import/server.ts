@@ -18,8 +18,8 @@ import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
 import { categoryOptions } from "@/lib/catalog/foreign-import/options";
-import { loadCategoryContext, rememberCategories, eprelGroupOfModels } from "@/lib/catalog/import-hub/category-memory";
-import { scoreCategories, topCandidates, agreedCategories, learnablePaths, tallyVotes, categoryMemoryKey, labelNorm, type CatHow, type CatPick, type Votes } from "@/lib/data-import";
+import { loadCategoryContext, rememberCategories, eprelGroupOfModels, categoryMemoryOn } from "@/lib/catalog/import-hub/category-memory";
+import { scoreCategories, topCandidates, agreedCategories, learnablePaths, tallyVotes, categoryMemoryKey, labelNorm, scorePaths, type CatHow, type CatPick, type CatCandidate, type PathScore, type Votes } from "@/lib/data-import";
 import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
@@ -78,7 +78,8 @@ export async function assertConfigIds(config: MappingConfig): Promise<void> {
  */
 /** `fileVotes`/`fileRows`: από τα γνωστά του αρχείου· `icecatVotes`: κατηγορία Icecat → δική μας από τα γνωστά της ίδιας εκτέλεσης· `icecatOf`: κατηγορία Icecat της γραμμής */
 type CatEvidence = { fileVotes?: Votes; fileRows?: Record<string, number>; icecatVotes?: Votes; icecatOf?: (rowNo: number) => string | undefined };
-type Cascaded = CatPick & { candidates: ReturnType<typeof topCandidates> };
+/** `scored`: οι 5 καλύτερες υποψήφιες με βάρος και τεκμήρια — για την κατηγορία ανά διαδρομή (`scorePaths`) */
+type Cascaded = CatPick & { candidates: ReturnType<typeof topCandidates>; scored: CatCandidate[] };
 async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => string | undefined, ev: CatEvidence): Promise<Map<number, Cascaded>> {
   const brandOf = (r: ForeignRow) => (r.brandId && brandName(r.brandId)) || undefined;
   const modelOf = (r: ForeignRow) => (r.fields.factoryCode || r.fields.code || "").trim() || undefined;
@@ -94,7 +95,7 @@ async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => 
       value: r.categoryRaw, name: (f.name || f.shortDesc || f.code || f.factoryCode || "").trim(), brand, model,
       labels: cellLabels(r), eprel: brand && model ? eprelOf(brand, model) : undefined, icecat: ev.icecatOf?.(r.rowNo),
     }, full);
-    if (pick) out.set(r.rowNo, { ...pick, candidates: topCandidates(candidates, full.nodes) });
+    if (pick) out.set(r.rowNo, { ...pick, candidates: topCandidates(candidates, full.nodes), scored: candidates.slice(0, 5) });
   }
   return out;
 }
@@ -521,9 +522,35 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
   };
 }
 
+export type PathCategory = Omit<PathScore, "candidates"> & { candidates: (PathScore["candidates"][number] & { label: string })[] };
+/**
+ * Κατηγορία ανά διαδρομή του προμηθευτή (βήμα 2): οι γραμμές του αρχείου ομαδοποιούνται ανά τιμή της στήλης κατηγορίας / της
+ * διαδρομής και τα τεκμήρια όλων των γραμμών αθροίζονται (μνήμη, διαδρομή, παρόμοια είδη, αποτύπωμα χαρακτηριστικών, EPREL,
+ * λέξεις). Χωρίς αντιστοίχιση με το SoftOne και χωρίς Icecat εδώ (αυτά μετρούν στην προεπισκόπηση). Μόνο ανάγνωση.
+ */
+export async function pathCategoryCandidates(matrix: string[][], headerRow: number, config: MappingConfig): Promise<{ paths: PathCategory[]; memoryOn: boolean }> {
+  // Η τωρινή αντιστοίχιση τιμών δεν μετρά: θέλουμε τεκμήρια για ΚΑΘΕ διαδρομή, και για όσες έχουν ήδη επιλογή
+  const names = await brandNamesFor(config, true);
+  const rows = toRows(matrix, headerRow, { ...config, categoryMap: {}, sheetCategoryId: null, rowCats: undefined }, names).filter((r) => r.categoryRaw);
+  if (!rows.length) return { paths: [], memoryOn: await categoryMemoryOn() };
+  const [picks, opts, memoryOn] = await Promise.all([cascadeCategories(rows, (id) => names?.(id), {}), categoryOptions(), categoryMemoryOn()]);
+  const label = new Map(opts.map((o) => [o.id, o.path]));
+  const scored = scorePaths(rows.map((r) => ({ path: r.categoryRaw!, name: (r.fields.name || r.fields.code || r.fields.factoryCode || "").trim(), candidates: picks.get(r.rowNo)?.scored ?? [] })));
+  return { paths: scored.map((p) => ({ ...p, candidates: p.candidates.filter((c) => label.has(c.categoryId)).map((c) => ({ ...c, label: label.get(c.categoryId)! })) })), memoryOn };
+}
+
+/** Η επιλογή του χρήστη ανά διαδρομή → μνήμη κατηγοριών (μόνο όσες διάλεξε/επιβεβαίωσε· όχι «χωρίς κατηγορία»). false = η μνήμη δεν είναι ενεργή. */
+export async function rememberPathCategories(map: Record<string, string>): Promise<boolean> {
+  const ids = [...new Set(Object.values(map))];
+  const valid = new Set((await db.category.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id));
+  return rememberCategories(Object.fromEntries(Object.entries(map).filter(([k, id]) => k.trim() && valid.has(id))));
+}
+
 /** Θυμάται τις επιλογές του χρήστη ανά ομάδα (μνήμη για επόμενα αρχεία). Δεν αγγίζει προϊόντα. */
-export async function saveSpecCellMemory(map: Record<string, Record<string, string>>): Promise<void> {
-  for (const [g, m] of Object.entries(map)) await rememberLabels(Number(g), Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "desc"))); // «desc» ισχύει μόνο για αυτό το αρχείο
+export async function saveSpecCellMemory(map: Record<string, Record<string, string>>): Promise<boolean> {
+  let on = true;
+  for (const [g, m] of Object.entries(map)) on = (await rememberLabels(Number(g), Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "desc")))) && on; // «desc» ισχύει μόνο για αυτό το αρχείο
+  return on;
 }
 
 /** Σχέδιο εισαγωγής: κατάσταση ανά γραμμή, χωρίς καμία εγγραφή εκτός από το ImportJob (πρόχειρο). */

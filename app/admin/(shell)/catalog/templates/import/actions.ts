@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { findMapping, autosaveMapping } from "@/lib/catalog/foreign-import/read";
-import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
+import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, rememberPathCategories, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
 import { suggestProductCategories, type CatGuess } from "@/lib/catalog/category-ai";
 import { pendingViews } from "@/lib/catalog/foreign-import/pending";
 import { groupOptions, unitOptions, erpOptions, categoryOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
@@ -205,17 +205,32 @@ export async function specCellLabels(input: { sheet: string[][]; headerRow: numb
 }
 
 /** Αποθήκευση των επιλογών του χρήστη (ομάδα → ετικέτα → χαρακτηριστικό | ignore | desc) στη μνήμη, για τα επόμενα αρχεία. */
-export async function saveSpecCellMap(rawMap: unknown): Promise<{ ok: true } | { error: string }> {
+export async function saveSpecCellMap(rawMap: unknown): Promise<{ ok: true; memoryOn: boolean } | { error: string }> {
   const user = await requirePermission("catalog.products.write");
   try {
     const map = parseSpecCellMap(rawMap);
-    await saveSpecCellMemory(map);
+    const memoryOn = await saveSpecCellMemory(map);
     await audit(user.id, "catalog.foreign-import.spec-cell-memory", "SpecLabelAlias", "bulk", null, { groups: Object.keys(map).length });
-    return { ok: true };
+    return { ok: true, memoryOn };
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
     console.error("[foreign-import/spec-cell-memory]", e);
     return { error: "Δεν αποθηκεύτηκε η μνήμη ετικετών." };
+  }
+}
+
+/** Βήμα 2, κατηγορίες ανά διαδρομή: οι επιλογές που επιβεβαίωσε ο χρήστης (διαδρομή → κατηγορία) γίνονται μνήμη. Δεν αγγίζει προϊόντα. */
+export async function rememberPathCats(raw: unknown): Promise<{ ok: true; memoryOn: boolean } | { error: string }> {
+  const user = await requirePermission("catalog.products.write");
+  try {
+    const map = Object.fromEntries(Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}).slice(0, 2000).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1] && e[1].length < 64 && e[0].length <= 500));
+    if (!Object.keys(map).length) return { ok: true, memoryOn: true };
+    const memoryOn = await rememberPathCategories(map);
+    await audit(user.id, "catalog.foreign-import.path-category-memory", "CategoryAlias", "bulk", null, { paths: Object.keys(map).length });
+    return { ok: true, memoryOn };
+  } catch (e) {
+    console.error("[foreign-import/path-category-memory]", e);
+    return { error: "Δεν αποθηκεύτηκε η μνήμη κατηγοριών." };
   }
 }
 

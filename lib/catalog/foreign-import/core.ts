@@ -1,5 +1,5 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
-import { parseSpecCell, labelNorm, matchLabels, guessFromValues, guessStatus, detectNumFormat, parseNumber, parseMeasure, ambiguousAmount, parseDims, type TargetDef, type ValueGuess } from "@/lib/data-import";
+import { parseSpecCell, labelNorm, matchLabels, guessFromValues, guessStatus, detectNumFormat, parseNumber, parseMeasure, ambiguousAmount, parseDims, detectComposite, decodeComposite, brokenBarcode, type TargetDef, type ValueGuess, type CompositeDecode } from "@/lib/data-import";
 import { norm, txt, headKey, detectHeaderRow, barcodeKey, normEan, labelKey, numCell } from "@/lib/data-import/values";
 import { applyTransform } from "@/lib/catalog/xml-import/transform-core";
 export { gs1Valid, normEan, gtin14, eanVariants, barcodeKey, sameEan, numCell, labelKey, detectDelimiter, parseCsv, detectHeaderRow, headerSignature, PREVIEW_CELL } from "@/lib/data-import/values";
@@ -25,6 +25,8 @@ export type Target =
   | { kind: "specCell" }
   /** κατάσταση του προμηθευτή (Active / Obsolete): τα καταργημένα δεν δημιουργούνται, τα υπάρχοντα προτείνονται για απενεργοποίηση (`statusMap`) */
   | { kind: "supplierStatus" }
+  /** κελί με πολλές τιμές μαζί («10.6 x 9.4 x 15.8», «1200W/230V»): χωρίς `decode` από τον χρήστη δεν γράφει τίποτα */
+  | { kind: "composite"; decode?: CompositeDecode }
   | { kind: "ignore" };
 
 /** Σφάλμα με μήνυμα για τον χρήστη (ελληνικά, ασφαλές να φανεί)· κάθε άλλο σφάλμα δείχνεται ως γενικό μήνυμα. */
@@ -61,7 +63,10 @@ export type ForeignRow = {
 
 /** Γραμμή του σχεδίου για ποσό «1.299» / «1,299»: διαβάζεται όπως πάντα (parseMoney), αλλά δεν αποφασίζεται σιωπηλά. */
 export const ambiguousPriceNote = (v: string) => `Η τιμή “${v}” είναι αμφίσημη (${v} ή ${v.replace(/[.,]/g, "")}) — έλεγξέ την`;
-export const DIMS_ASSUMED = "Διαστάσεις: η σειρά/μονάδα υποτέθηκε (Π×Υ×Β σε εκ.) — έλεγξέ τες";
+/** Στήλη ή ετικέτα με πολλές τιμές που δεν αποκωδικοποιήθηκε (σειρά/μονάδα άγνωστη): δεν γράφεται τίποτα, η γραμμή το λέει. */
+export const decodeNote = (name: string, what: "στήλη" | "ετικέτα" = "στήλη") => `Η ${what} «${name}» θέλει αποκωδικοποίηση (ποια τιμή είναι τι, σε ποια μονάδα) — δεν γράφτηκε`;
+/** Η μονάδα κάθε στόχου-πεδίου του σύνθετου κελιού (τα χαρακτηριστικά παίρνουν το κομμάτι όπως είναι). */
+export const COMPOSITE_UNITS: Record<string, string> = { "field:widthCm": "cm", "field:heightCm": "cm", "field:lengthCm": "cm", "field:weightKg": "kg" };
 const warn = (row: ForeignRow, w: string) => { if (!row.warnings?.includes(w)) (row.warnings ??= []).push(w); };
 
 // ---------- Αποθηκευμένες αντιστοιχίσεις ----------
@@ -169,12 +174,15 @@ const CONTENT: Partial<Record<ValueGuess, { target: Target; over: string[] }>> =
   "url-image": { target: { kind: "media", type: "image" }, over: [] },
   "spec-cell": { target: { kind: "specCell" }, over: [] }, // όχι πάνω από «Περιγραφή»: το κείμενο εκτός ζευγών θα χανόταν
   status: { target: { kind: "supplierStatus" }, over: ["availability"] },
+  // «a x b x c»: ποια διάσταση είναι ποια (και σε ποια μονάδα) το λέει ο χρήστης — ένα αριθμητικό πεδίο δεν χωρά τρεις τιμές
+  dims: { target: { kind: "composite" }, over: ["field:widthCm", "field:heightCm", "field:lengthCm", "field:weightKg"] },
 };
+const COMPOSITE = { target: { kind: "composite" } as Target, over: ["field:widthCm", "field:heightCm", "field:lengthCm", "field:weightKg", "field:guaranteeMonths"] };
 const targetKey = (t: Target) => (t.kind === "field" ? `field:${t.key}` : t.kind);
 /** Η επικεφαλίδα δεν αναγνωρίστηκε (ή αγνοείται) ή το περιεχόμενο τη διαψεύδει → στόχος από το `guessFromValues`. */
 function byContent(fromHeader: Target | null, samples?: string[]): Target | null {
   if (!samples?.length) return fromHeader;
-  const c = CONTENT[guessFromValues(samples).guess];
+  const c = CONTENT[guessFromValues(samples).guess] ?? (detectComposite(samples) ? COMPOSITE : undefined);
   if (!c) return fromHeader;
   return !fromHeader || fromHeader.kind === "ignore" || c.over.includes(targetKey(fromHeader)) ? c.target : fromHeader;
 }
@@ -237,6 +245,7 @@ const urls = (cell: string) => cell.split(URL_SPLIT).filter((u) => /^https?:\/\/
 export function toRows(matrix: string[][], headerRow: number, config: MappingConfig, /** όνομα δικής μας μάρκας — για το κομμάτι «Μάρκα» των σύνθετων πεδίων */ brandName?: (id: string) => string | undefined, /** ομάδα χαρακτηριστικών (groupS1Id) μιας κατηγορίας — για τη στήλη `specCell`· χωρίς αυτήν το κελί αγνοείται */ groupOf?: (categoryId: string) => number | null | undefined): ForeignRow[] {
   const cols = Object.entries(config.columns).map(([i, t]) => [Number(i), t] as const).filter(([, t]) => t.kind !== "ignore").sort((a, b) => a[0] - b[0]);
   const out: ForeignRow[] = [];
+  const head = (i: number) => txt(matrix[headerRow]?.[i]) || `Στήλη ${i + 1}`;
   // Μορφή αριθμών ανά στήλη τιμής (1.234,50 ή 1,234.50), από όλες τις γραμμές. Τα αμφίσημα «1.299» / «1,299» ΔΕΝ τα
   // αποφασίζει η μορφή: μένουν όπως ήταν (το parseMoney τα διαβάζει όπως πάντα) και η γραμμή παίρνει προειδοποίηση.
   const fmt = new Map(cols.filter(([, t]) => t.kind === "cost" || t.kind === "rrp").map(([i]) => [i, detectNumFormat(matrix.slice(headerRow + 1).map((l) => txt(l?.[i])))]));
@@ -255,7 +264,18 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
     for (const [t, c, i] of cells) {
       if (!c) continue;
       switch (t.kind) {
-        case "field": if (!row.fields[t.key]) row.fields[t.key] = c; break;
+        // barcode που το Excel χάλασε («1,21E+12»): ούτε εύρεση ούτε εγγραφή (το οδηγός το λέει για όλη τη στήλη)
+        case "field": if (!row.fields[t.key] && !(t.key === "barcode" && brokenBarcode(c))) row.fields[t.key] = c; break;
+        case "composite": {
+          if (!t.decode) { warn(row, decodeNote(head(i))); break; }
+          const d = decodeComposite(c, t.decode, COMPOSITE_UNITS);
+          for (const w of d.warnings) warn(row, `${head(i)}: ${w}`);
+          for (const [k, v] of Object.entries(d.values)) {
+            if (k.startsWith("spec:")) { if (!row.specs[k.slice(5)]) row.specs[k.slice(5)] = v; }
+            else if (k.startsWith("field:") && !row.fields[k.slice(6) as FieldKey]) row.fields[k.slice(6) as FieldKey] = v;
+          }
+          break;
+        }
         case "spec": row.specs[t.label] = c; break;
         case "media": row.media[t.type].push(...urls(c)); break;
         // Object.hasOwn: τιμή «constructor» / «toString» δεν είναι ιδιότητα του prototype
@@ -383,11 +403,11 @@ function labelField(row: ForeignRow, key: string, label: string, v: string) {
     if (n != null && n > 0) set("guaranteeMonths", String(Math.round(/χρον|ετ(ος|η|ων)|year|yr/i.test(norm(`${label} ${v}`)) ? n * 12 : n))); // και «Εγγύηση (έτη)»
   } else if (key === "dims") {
     const p = parseDims(v, label); // «Διαστάσεις (HxWxD, mm)»: σειρά και μονάδα από την ετικέτα
-    if (!p) return;
-    // shortcut: χωρίς σειρά αξόνων στο κείμενο → Π × Υ × Β· επιλογή σειράς από τον χρήστη όταν το ζητήσει αρχείο
-    const f = p.unit === "mm" ? 0.1 : 1, before = DIM_KEYS.filter((k) => row.fields[k]).length;
-    (p.order ?? ["w", "h", "d"]).forEach((a, i) => set(DIM_FIELD[a], String(Math.round(p.dims[i] * f * 10000) / 10000)));
-    if ((!p.order || !p.unit) && DIM_KEYS.filter((k) => row.fields[k]).length > before) warn(row, DIMS_ASSUMED);
+    if (!p || DIM_KEYS.every((k) => row.fields[k])) return;
+    // Χωρίς ρητή σειρά αξόνων ΚΑΙ μονάδα δεν μαντεύουμε (Π×Υ×Β; mm;): τίποτα δεν γράφεται, η γραμμή λέει ότι θέλει αποκωδικοποίηση
+    if (!p.order || !p.unit) { warn(row, decodeNote(label.trim(), "ετικέτα")); return; }
+    const f = p.unit === "mm" ? 0.1 : 1;
+    p.order.forEach((a, i) => set(DIM_FIELD[a], String(Math.round(p.dims[i] * f * 10000) / 10000)));
   }
 }
 

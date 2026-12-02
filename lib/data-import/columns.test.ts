@@ -25,3 +25,13 @@ test("0/1 → flag01, εικόνες → url-image, ποσά → price, αριθ
   assert.deepEqual(guessFromValues(["GS-100", "Κάτι"]), { guess: "text", share: 1 });
   assert.deepEqual(guessFromValues(["", " "]), { guess: "text", share: 0 });
 });
+
+import { statusValues } from "./columns";
+test("statusValues: διαφορετικές τιμές με πλήθος, πρόταση από τη λέξη, αποθηκευμένη επιλογή υπερισχύει, άγνωστη → null", () => {
+  const v = statusValues([{ value: "Active", count: 981 }, { value: "Obsolete", count: 1409 }, { value: "Phase out", count: 12 }], { Active: "obsolete" });
+  assert.deepEqual(v, [
+    { value: "Obsolete", count: 1409, choice: "obsolete", known: true },
+    { value: "Active", count: 981, choice: "obsolete", known: true },
+    { value: "Phase out", count: 12, choice: null, known: false },
+  ]);
+});

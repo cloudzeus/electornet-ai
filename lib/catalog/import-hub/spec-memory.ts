@@ -22,12 +22,13 @@ export async function loadLabelMemory(groupS1Ids: number[]): Promise<Record<numb
   } catch (e) { swallowMissing(e); return {}; }
 }
 
-/** Θυμάται τις αντιστοιχίσεις (upsert, uses++)· "ignore" αποθηκεύεται ως specName = null. Χωρίς πίνακα: no-op. */
-export async function rememberLabels(groupS1Id: number, map: Record<string, string | "ignore">): Promise<void> {
+/** Θυμάται τις αντιστοιχίσεις (upsert, uses++)· "ignore" αποθηκεύεται ως specName = null. Χωρίς πίνακα: no-op και false. */
+export async function rememberLabels(groupS1Id: number, map: Record<string, string | "ignore">): Promise<boolean> {
   try {
     for (const [label, v] of Object.entries(map).slice(0, 2000)) {
       const specName = v === "ignore" ? null : v;
       await db.specLabelAlias.upsert({ where: { label_groupS1Id: { label, groupS1Id } }, create: { label, groupS1Id, specName }, update: { specName, uses: { increment: 1 } } });
     }
-  } catch (e) { swallowMissing(e); }
+  } catch (e) { return swallowMissing(e) ?? false; }
+  return true;
 }

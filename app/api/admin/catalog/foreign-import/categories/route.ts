@@ -4,7 +4,7 @@ import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { readWorkbook } from "@/lib/catalog/foreign-import/read";
-import { guessFileCategories, categorySpecs } from "@/lib/catalog/foreign-import/server";
+import { guessFileCategories, categorySpecs, pathCategoryCandidates, specCellLabelsFor } from "@/lib/catalog/foreign-import/server";
 import { parseConfig, PREVIEW_ROWS } from "@/lib/catalog/foreign-import/ui-core";
 
 export const runtime = "nodejs";
@@ -15,6 +15,8 @@ const MAX_BODY = 16 * 1024 * 1024, MAX_FILE = 15 * 1024 * 1024;
  * Βήμα 2, «Κατηγορίες και χαρακτηριστικά»: πρόταση κατηγορίας με AI για όλες τις γραμμές του φύλλου που δεν έχουν κατηγορία
  * (multipart: `file`, `sheet`, `headerRow`, `config`). Επιστρέφει τις προτάσεις και τα χαρακτηριστικά κάθε προτεινόμενης κατηγορίας.
  * Μόνο ανάγνωση· κάθε πάτημα είναι κλήσεις AI με κόστος, γι' αυτό τρέχει μόνο όταν το ζητήσει ο χρήστης.
+ * Με `what=paths`: κατηγορία ανά διαδρομή του προμηθευτή από τεκμήρια (χωρίς AI)· με `what=cells`: οι ετικέτες του κελιού
+ * χαρακτηριστικών ανά ομάδα. Και τα δύο μόνο ανάγνωση, σε όλο το φύλλο (όχι μόνο στις πρώτες γραμμές).
  */
 export async function POST(req: Request) {
   const session = await auth();
@@ -33,6 +35,9 @@ export async function POST(req: Request) {
     const { sheets } = await readWorkbook(await file.arrayBuffer(), file.name);
     const sheet = sheets.find((s) => s.name === String(form.get("sheet") ?? ""));
     if (!sheet) throw new UserError("Το φύλλο δεν βρέθηκε στο αρχείο.");
+    const what = form.get("what");
+    if (what === "paths") return NextResponse.json(await pathCategoryCandidates(sheet.matrix, headerRow, config));
+    if (what === "cells") return NextResponse.json(await specCellLabelsFor({ sheet: sheet.matrix, headerRow, config }));
     const res = await guessFileCategories(sheet.matrix, headerRow, config);
     const specs = await categorySpecs(res.guesses.map((g) => g.categoryId));
     await audit(session.user.id, "catalog.foreign-import.category-ai", "ImportFile", file.name, null, { asked: res.asked, guesses: res.guesses.length });

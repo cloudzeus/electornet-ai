@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UserError } from "./core";
-import { inspectSheet, valuesAfter, encodeTarget, decodeTarget, parseConfig, configIds, autoMatch, nameKey, suggestBrands, MAX_VALUES } from "./ui-core";
+import { inspectSheet, valuesAfter, countsAfter, encodeTarget, decodeTarget, parseConfig, configIds, autoMatch, nameKey, suggestBrands, MAX_VALUES } from "./ui-core";
 
 test("inspectSheet: επικεφαλίδα, πλήθος γραμμών, τιμές στήλης με τελευταία γραμμή", () => {
   const m = [["Τιμοκατάλογος 2026"], [], ["Κωδικός", "Μάρκα", "Τιμή"], ["A1", "LG", "10"], ["A2", "Bosch", "12"], ["A3", "LG", "9"]];
@@ -12,6 +12,7 @@ test("inspectSheet: επικεφαλίδα, πλήθος γραμμών, τιμ�
   const brand = s.cols[1];
   assert.ok(!brand.many);
   assert.deepEqual(valuesAfter(brand, 2), ["Bosch", "LG"]);
+  assert.deepEqual(countsAfter(brand, 2), [{ value: "Bosch", count: 1 }, { value: "LG", count: 2 }]);
   // ο τίτλος (γραμμή 0) δεν είναι τιμή κάτω από την επικεφαλίδα
   assert.deepEqual(valuesAfter(s.cols[0], 2), ["A1", "A2", "A3"]);
 });
@@ -94,4 +95,23 @@ test("parseWebExcluded: άγνωστο → keep, rowNo μόνο θετικοί �
   assert.deepEqual(parseWebExcluded("x"), { file: "keep" });
   assert.deepEqual(parseWebExcluded({ file: "foo" }), { file: "keep" });
   assert.deepEqual(parseWebExcluded({ file: "hide", rows: { "3": "show", "0": "hide", "-2": "hide", "1.5": "hide", "x": "hide", "4": "bogus" } }), { file: "hide", rows: { 3: "show" } });
+});
+
+import { codeQuestion, answerCodes } from "./ui-core";
+test("δύο στήλες «Κωδικός είδους»: ερώτηση· η απάντηση κρατά μία, οι άλλες → αγνόηση· «Καμία» → όλες αγνόηση", () => {
+  const cols = { 0: "field:code", 1: "field:factoryCode", 2: "field:code", 3: "field:name" };
+  assert.deepEqual(codeQuestion(cols), [0, 2]);
+  assert.deepEqual(codeQuestion({ 0: "field:code", 1: "field:name" }), []);
+  assert.deepEqual(answerCodes(cols, 2), { 0: "ignore", 1: "field:factoryCode", 2: "field:code", 3: "field:name" });
+  assert.deepEqual(answerCodes(cols, null), { 0: "ignore", 1: "field:factoryCode", 2: "ignore", 3: "field:name" });
+});
+
+test("parseConfig: σύνθετη στήλη — αποκωδικοποίηση με έγκυρους στόχους· άκυρη → σφάλμα· χωρίς → σκέτο composite", () => {
+  const decode = { separator: "x", parts: [{ target: "field:widthCm", unit: "mm" }, { target: "spec:Ύψος συσκευασίας" }, { target: "ignore" }] };
+  assert.deepEqual(parseConfig({ columns: { 1: { kind: "composite", decode } } }).columns, { 1: { kind: "composite", decode } });
+  assert.deepEqual(parseConfig({ columns: { 1: { kind: "composite" } } }).columns, { 1: { kind: "composite" } });
+  assert.throws(() => parseConfig({ columns: { 1: { kind: "composite", decode: { separator: "x", parts: [{ target: "field:name" }] } } } }), UserError);
+  assert.throws(() => parseConfig({ columns: { 1: { kind: "composite", decode: { separator: "?", parts: [{ target: "ignore" }] } } } }), UserError);
+  assert.equal(encodeTarget({ kind: "composite", decode }), "composite");
+  assert.deepEqual(decodeTarget("composite"), { kind: "composite" });
 });

@@ -13,6 +13,17 @@ export function guessStatus(v: string): "active" | "obsolete" | null {
   return ACTIVE.has(t) ? "active" : OBSOLETE.has(t) ? "obsolete" : null;
 }
 
+/**
+ * Οι τιμές μιας στήλης κατάστασης προμηθευτή για την ερώτηση «τι σημαίνει κάθε τιμή»: συχνότερες πρώτες, επιλογή από την
+ * αποθηκευμένη αντιστοίχιση, αλλιώς από τη λέξη (`guessStatus`)· άγνωστη → null (= αγνόηση) με `known: false`.
+ */
+export function statusValues(values: { value: string; count: number }[], saved: Record<string, "active" | "obsolete" | null> = {}): { value: string; count: number; choice: "active" | "obsolete" | null; known: boolean }[] {
+  return [...values].sort((a, b) => b.count - a.count).map(({ value, count }) => {
+    const choice = Object.hasOwn(saved, value) ? saved[value] : guessStatus(value);
+    return { value, count, choice, known: Object.hasOwn(saved, value) || choice != null };
+  });
+}
+
 const IMAGE_URL = /^https?:\/\/\S+(\.(jpe?g|png|webp|gif|avif|bmp)(\?\S*)?$|\/(images?|img|photos?|media)\/)/i;
 const NUMBER = /^-?[\d.,]*\d\s*(€|eur)?$/i;
 

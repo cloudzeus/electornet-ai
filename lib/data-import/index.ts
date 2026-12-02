@@ -10,3 +10,4 @@ export * from "./numbers";
 export * from "./columns";
 export * from "./health";
 export * from "./diff";
+export * from "./composite";

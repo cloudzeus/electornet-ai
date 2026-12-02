@@ -29,3 +29,12 @@ test("αμφίσημα ποσά «1.299» μετρούν στο mixed-decimal α
   assert.deepEqual(w.map((x) => [x.kind, x.rows, x.total]), [["mixed-decimal", 1, 3]]);
   assert.deepEqual(fileHealth(["timi"], [["111,22"], ["80"]], { 0: "cost" }), []);
 });
+
+import { brokenBarcode } from "./health";
+test("brokenBarcode: επιστημονική μορφή που έχασε ψηφία· σωστό EAN ή χωρίς χαμένα ψηφία όχι", () => {
+  assert.equal(brokenBarcode("1,21E+12"), true);
+  assert.equal(brokenBarcode(" 5.21302E+12 "), true);
+  assert.equal(brokenBarcode("4006381333931"), false);
+  assert.equal(brokenBarcode("4.006381333931E+12"), false);
+  assert.equal(brokenBarcode(""), false);
+});

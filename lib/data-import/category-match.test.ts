@@ -255,3 +255,49 @@ test("topCandidates: καλύτερη πρώτη, μόνο γνωστές κατ
     { categoryId: "dr", path: "Οικιακές συσκευές › Στεγνωτήρια", kinds: ["keywords"] },
   ]);
 });
+
+// ---------- Task 14: κατηγορία ανά διαδρομή του προμηθευτή ----------
+import { scorePaths, type PathRowInput } from "./category-match";
+
+const cand = (categoryId: string, score: number, kinds: PathRowInput["candidates"][number]["kinds"], extra: Partial<PathRowInput["candidates"][number]> = {}) => ({ categoryId, score, kinds, evidence: [`τεκμήριο ${categoryId}`], ...extra });
+
+test("scorePaths: άθροισμα τεκμηρίων ανά διαδρομή, πλήθος γραμμών, δείγματα ονομάτων, μερίδιο", () => {
+  const rows: PathRowInput[] = [
+    { path: "Ήχος > Ακουστικά", name: "AX-410-B", candidates: [cand("hp", 2.5, ["specs"]), cand("sp", 1, ["keywords"])] },
+    { path: "Ήχος > Ακουστικά", name: "AX-200-C", candidates: [cand("hp", 3, ["sibling"])] },
+    { path: "Ήχος>Ακουστικά", name: "AX-300", candidates: [cand("hp", 2, ["specs", "keywords"])] },
+    { path: "Σπίτι > Διάφορα", name: "Z1", candidates: [] },
+  ];
+  const [a, b] = scorePaths(rows);
+  assert.equal(a.path, "Ήχος > Ακουστικά");
+  assert.equal(a.rows, 3);
+  assert.deepEqual(a.names, ["AX-410-B", "AX-200-C", "AX-300"]);
+  assert.equal(a.candidates[0].categoryId, "hp");
+  assert.equal(a.candidates[0].score, 7.5);
+  assert.equal(a.candidates[0].rows, 3);
+  assert.equal(a.candidates[0].share, 7.5 / 8.5);
+  assert.deepEqual(a.candidates[0].kinds.sort(), ["keywords", "sibling", "specs"]);
+  assert.equal(a.pick, "hp");
+  assert.equal(a.sure, true); // 2 είδη τεκμηρίων (specs, sibling) και 7,5 ≥ 1,5 × 1
+  assert.equal(b.path, "Σπίτι > Διάφορα");
+  assert.equal(b.pick, null); assert.equal(b.sure, false); assert.deepEqual(b.candidates, []);
+});
+
+test("scorePaths: ένα είδος τεκμηρίου χωρίς βέβαιο → όχι σίγουρη· ένα βέβαιο (strong) αρκεί· χωρίς προβάδισμα 1,5× → όχι", () => {
+  const one = scorePaths([{ path: "A", candidates: [cand("x", 2, ["keywords", "specs"])] }, { path: "A", candidates: [cand("x", 2, ["specs"])] }])[0];
+  assert.equal(one.sure, false);
+  const strong = scorePaths([{ path: "A", candidates: [cand("x", 3, ["path"], { strong: true })] }])[0];
+  assert.equal(strong.sure, true);
+  const close = scorePaths([{ path: "A", candidates: [cand("x", 3, ["path", "specs"], { strong: true }), cand("y", 2.5, ["sibling", "specs"])] }])[0];
+  assert.equal(close.pick, "x"); assert.equal(close.sure, false);
+});
+
+test("scorePaths: μνήμη (score ∞) → βέβαιη από μνήμη· έως 5 υποψήφιες· διαδρομές με περισσότερες γραμμές πρώτες", () => {
+  const mem = scorePaths([{ path: "M", candidates: [cand("m", Infinity, ["memory"])] }, { path: "M", candidates: [cand("m", Infinity, ["memory"])] }]);
+  assert.deepEqual([mem[0].pick, mem[0].sure, mem[0].memory], ["m", true, true]);
+  assert.equal(mem[0].candidates[0].share, 1);
+  const many = scorePaths([{ path: "P", candidates: ["a", "b", "c", "d", "e", "f"].map((id, i) => cand(id, 6 - i, ["keywords"])) }])[0];
+  assert.equal(many.candidates.length, 5);
+  const order = scorePaths([{ path: "few", candidates: [] }, { path: "lots", candidates: [] }, { path: "lots", candidates: [] }]);
+  assert.deepEqual(order.map((p) => p.path), ["lots", "few"]);
+});

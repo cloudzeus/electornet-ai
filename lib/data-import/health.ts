@@ -7,6 +7,8 @@ export interface FileWarning { column: string; kind: "ean-scientific" | "mixed-d
 const n = (x: number) => new Intl.NumberFormat("el-GR").format(x);
 /** «5,21302E+12» / «5.21302E+12»: επιστημονική μορφή του Excel. */
 const SCIENTIFIC = /^\d+(?:[.,]\d+)?[eE]\+?\d+$/;
+/** Barcode που το Excel έγραψε σε επιστημονική μορφή και έχασε ψηφία («1,21E+12»): δεν είναι barcode, δεν χρησιμοποιείται για εύρεση. */
+export const brokenBarcode = (v: string): boolean => SCIENTIFIC.test(String(v ?? "").trim()) && normEan(String(v).trim()) == null;
 
 /**
  * `targets`: στήλη → κωδικοποιημένος στόχος («field:barcode», «cost», «rrp», «ignore»…). Μετρά μόνο γραμμές με κάποια τιμή.
@@ -23,7 +25,7 @@ export function fileHealth(headers: string[], rows: string[][], targets: Record<
     const i = Number(k), column = String(headers[i] ?? "").trim() || `Στήλη ${i + 1}`;
     const vals = data.map((r) => String(r[i] ?? "").trim());
     if (t === "field:barcode") {
-      const bad = vals.filter((v) => SCIENTIFIC.test(v) && normEan(v) == null).length;
+      const bad = vals.filter(brokenBarcode).length;
       if (bad) out.push({ column, kind: "ean-scientific", rows: bad, total, message: `Το barcode χάλασε από το Excel σε ${n(bad)} από ${n(total)} γραμμές (επιστημονική μορφή). Το ταίριασμα θα γίνει με κωδικό κατασκευαστή και μάρκα. Για πλήρη αποτελέσματα ζήτα το αρχείο ξανά ή άνοιξέ το με τη στήλη ως Κείμενο.` });
     }
     if (t === "cost" || t === "rrp") {
