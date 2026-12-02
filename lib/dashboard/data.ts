@@ -11,6 +11,7 @@ import { getSetting } from "@/lib/settings/store";
 import { widgetDef, type Tone, type WidgetData } from "./catalog";
 import { TZ, dayKey, dayStart, type Period } from "./period";
 import { delta, eur, num } from "./fmt";
+import { aiService } from "@/lib/ai/services";
 import { opsPack, recentTrend, salesPack, shipPack, todayKpis } from "./analytics";
 
 /**
@@ -399,15 +400,29 @@ const L: Record<string, Loader> = {
   async ai() {
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
     const month = day.slice(0, 7);
-    const [today, mon] = await Promise.all([
-      db.aiUsage.groupBy({ by: ["feature"], where: { day }, _sum: { billedEur: true } }),
-      db.aiUsage.aggregate({ where: { day: { startsWith: month } }, _sum: { billedEur: true } }),
-    ]);
-    const t = today.reduce((s, r) => s + (r._sum.billedEur ?? 0), 0);
     const days14 = Array.from({ length: 14 }, (_, i) => dayKey(dayStart(13 - i)));
-    const perDay = await db.aiUsage.groupBy({ by: ["day"], where: { day: { in: days14 } }, _sum: { billedEur: true } });
-    const F: Record<string, string> = { advisor: "Ερμής", "alt-text": "Περιγραφές εικόνων", copy: "Κείμενα", agent: "Agent", test: "Δοκιμές" };
-    return { series: days14.map((k) => { const v = perDay.find((r) => r.day === k)?._sum.billedEur ?? 0; return { label: `${k.slice(8)}/${Number(k.slice(5, 7))}`, value: v, display: eur(v, 2) }; }), headline: { value: eur(t, 2), label: "σήμερα" }, stats: [{ label: "Τον μήνα", value: eur(mon._sum.billedEur ?? 0, 2) }, ...today.sort((a, b) => (b._sum.billedEur ?? 0) - (a._sum.billedEur ?? 0)).slice(0, 3).map((r) => ({ label: F[r.feature] ?? r.feature, value: eur(r._sum.billedEur ?? 0, 2) }))], href: "/admin/reports/ai", hrefLabel: "Κόστος AI" };
+    // μόνο χρεωμένα ποσά (με markup), όλες οι υπηρεσίες: Claude, Gemini, φωνή, αναζήτηση… — το κόστος παρόχου μόνο στον Super Admin (αναφορά)
+    const [byModel, perDay, known] = await Promise.all([
+      db.aiUsage.groupBy({ by: ["feature", "model"], where: { day: { startsWith: month } }, _sum: { billedEur: true, billedUsd: true, tokensIn: true, tokensOut: true }, _count: { _all: true } }),
+      db.aiUsage.groupBy({ by: ["day"], where: { day: { in: [...new Set([...days14, day])] } }, _sum: { billedEur: true }, _count: { _all: true } }),
+      // υπηρεσίες του τελευταίου τριμήνου: φαίνονται και με 0 € τον μήνα (π.χ. η φωνή στην αρχή του μήνα)
+      db.aiUsage.groupBy({ by: ["feature", "model"], where: { day: { gte: dayKey(dayStart(89)) } } }),
+    ]);
+    const svc = new Map<string, { eur: number; calls: number }>(known.map((r) => [aiService(r.feature, r.model), { eur: 0, calls: 0 }]));
+    for (const r of byModel) {
+      const k = aiService(r.feature, r.model), v = svc.get(k) ?? { eur: 0, calls: 0 };
+      v.eur += r._sum.billedEur ?? 0; v.calls += r._count._all; svc.set(k, v);
+    }
+    const total = [...svc.values()].reduce((a, v) => a + v.eur, 0);
+    const calls = byModel.reduce((a, r) => a + r._count._all, 0), tokens = byModel.reduce((a, r) => a + (r._sum.tokensIn ?? 0) + (r._sum.tokensOut ?? 0), 0);
+    const today = perDay.find((r) => r.day === day);
+    return {
+      headline: { value: eur(total, 2), label: `τον μήνα · ${num(calls)} κλήσεις · ${num(tokens)} tokens` },
+      series: days14.map((k) => { const v = perDay.find((r) => r.day === k)?._sum.billedEur ?? 0; return { label: `${k.slice(8)}/${Number(k.slice(5, 7))}`, value: v, display: eur(v, 2) }; }),
+      rank: [...svc].sort((a, b) => b[1].eur - a[1].eur).map(([label, v]) => ({ label, value: v.eur, display: eur(v.eur, 2), share: total ? v.eur / total : 0, sub: `${num(v.calls)} κλήσεις`, href: "/admin/reports/ai" })),
+      stats: [{ label: "Σήμερα", value: eur(today?._sum.billedEur ?? 0, 2) }, { label: "Κλήσεις σήμερα", value: num(today?._count._all ?? 0) }],
+      empty: "Καμία κλήση AI αυτόν τον μήνα.", href: "/admin/reports/ai", hrefLabel: "Κόστος AI",
+    };
   },
 
   async backups() {

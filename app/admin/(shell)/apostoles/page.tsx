@@ -40,7 +40,7 @@ export default async function ShippingPage() {
       appointment={!!features?.appointment}
       freight={!!features?.freight}
       canWrite={can(user.permissions, "settings.write")}
-      canSettings={user.roles.includes("super-admin")}
+      canSettings={can(user.permissions, "settings.read")}
     />
     <AsapExpress cats={cats} initial={asap} asapReady={!!asapCfg} canWrite={can(user.permissions, "settings.write")} />
     </div>

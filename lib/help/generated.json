@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T10:39:54.008Z",
+ "generatedAt": "2026-12-02T12:21:44.433Z",
  "routes": [
   {
    "route": "/admin",
@@ -4512,11 +4512,14 @@
    "slug": "reports.ai",
    "file": "app/admin/(shell)/reports/ai/page.tsx",
    "title": "Κόστος AI",
-   "doc": "Admin view: billed cost (markup included) in € per day / model / feature. Raw OpenRouter cost is shown only to super-admins.",
+   "doc": "Admin view: όλο το χρεωμένο κόστος (με markup) σε € ανά ημέρα / υπηρεσία / λειτουργία / μοντέλο. Το κόστος παρόχου μόνο ο Super Admin.",
    "perm": "reports.read",
    "nav": null,
    "dynamic": false,
-   "helpKeys": [],
+   "helpKeys": [
+    "ai.services",
+    "ai.features"
+   ],
    "changes": [],
    "updatedAt": null,
    "shots": {
@@ -4635,8 +4638,8 @@
    "slug": "settings",
    "file": "app/admin/(shell)/settings/page.tsx",
    "title": "Ρυθμίσεις & διασυνδέσεις",
-   "doc": "Αρχική των ρυθμίσεων: τι θέλει προσοχή (με σύνδεσμο κατευθείαν στο πεδίο), τι είναι ενεργό στο site, και οι ενότητες ανά σκοπό με την κατάστασή τους· αναζήτηση που βρίσκει και μεμονωμένα πεδία. Μόνο Super Admin.",
-   "perm": "super-admin",
+   "doc": "Αρχική των ρυθμίσεων: τι θέλει προσοχή (με σύνδεσμο κατευθείαν στο πεδίο), τι είναι ενεργό στο site, και οι ενότητες ανά σκοπό με την κατάστασή τους· αναζήτηση που βρίσκει και μεμονωμένα πεδία. Admin και Super Admin· το AI markup μόνο ο Super Admin.",
+   "perm": "settings.read",
    "nav": {
     "group": "Διαχείριση",
     "label": "Ρυθμίσεις & διασυνδέσεις"
@@ -4712,7 +4715,7 @@
    "file": "app/admin/(shell)/settings/[section]/page.tsx",
    "title": "[section]",
    "doc": "",
-   "perm": "super-admin",
+   "perm": "settings.read",
    "nav": null,
    "dynamic": true,
    "helpKeys": [
@@ -5516,6 +5519,12 @@
  ],
  "recent": [
   {
+   "hash": "d8499fd",
+   "date": "2026-12-02T12:46:01+02:00",
+   "text": "Βοήθεια: video και οδηγός εκπαίδευσης για την «Εισαγωγή από άλλο Excel» (πραγματική εκτέλεση με δοκιμαστικό είδος, 5 βήματα ως τη δημιουργία στο SoftOne)",
+   "routes": []
+  },
+  {
    "hash": "f6e26bc",
    "date": "2026-12-02T12:01:46+02:00",
    "text": "Εισαγωγή Excel: βάρος/διαστάσεις και στα τυπικά πεδία (WEIGHT, DIM1-3), SN και μοναδικότητα εναλλακτικού κωδικού από παρόμοιο είδος",
@@ -5808,16 +5817,6 @@
    "date": "2026-11-26T10:20:24+02:00",
    "text": "Αρχική: η διαφημιστική λωρίδα παίρνει τον πίνακα «Εμφάνιση» (φόντο, χρώματα τίτλων, περιθώρια, κενά μέσα στη ζώνη)",
    "routes": []
-  },
-  {
-   "hash": "664f75e",
-   "date": "2026-11-25T15:08:10+02:00",
-   "text": "Τιμοκατάλογοι: χωρίς επιλογή «ASAP Couriers»",
-   "routes": [
-    "/admin",
-    "/admin/apostoles",
-    "/admin/apostoles/timokatalogoi"
-   ]
   }
  ],
  "helpKeys": {
@@ -6382,6 +6381,12 @@
   ],
   "ads.campaigns": [
    "app/admin/(shell)/prosfores/theseis/page.tsx"
+  ],
+  "ai.services": [
+   "app/admin/(shell)/reports/ai/page.tsx"
+  ],
+  "ai.features": [
+   "app/admin/(shell)/reports/ai/page.tsx"
   ],
   "request": [
    "app/admin/(shell)/service/[id]/page.tsx"

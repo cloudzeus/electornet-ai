@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { requireSuperAdmin } from "@/lib/rbac/guard";
+import { notFound, redirect } from "next/navigation";
+import { requirePermission } from "@/lib/rbac/guard";
 import { SECTIONS, sectionByKey } from "@/lib/settings/schema";
 import { getSettingForForm } from "@/lib/settings/store";
 import { SettingsForm } from "@/components/admin/SettingsForm";
@@ -23,14 +23,16 @@ export async function generateMetadata({ params }: { params: Promise<{ section: 
 }
 
 export default async function SettingsSection({ params, searchParams }: { params: Promise<{ section: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireSuperAdmin();
+  const user = await requirePermission("settings.read");
+  const isSuper = user.roles.includes("super-admin");
   const { section } = await params;
   if (section !== "ai-markup" && section !== "api-keys" && !sectionByKey(section)) notFound();
+  if (section === "ai-markup" && !isSuper) redirect("/admin/forbidden?need=super-admin");
   const { sections: states } = await settingsOverview();
   // όλες οι ενότητες στα αριστερά (σε κινητό: λίστα επάνω), η φόρμα δεξιά
   const shell = (children: ReactNode) => (
     <div className="grid gap-4 items-start @5xl:grid-cols-[15rem_minmax(0,1fr)] @5xl:gap-6">
-      <SettingsRail current={section} states={states} />
+      <SettingsRail current={section} states={states} markup={isSuper} />
       <div className="grid gap-4 min-w-0">{children}</div>
     </div>
   );
