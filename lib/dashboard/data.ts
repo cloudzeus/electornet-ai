@@ -419,7 +419,7 @@ const L: Record<string, Loader> = {
     return {
       headline: { value: eur(total, 2), label: `τον μήνα · ${num(calls)} κλήσεις · ${num(tokens)} tokens` },
       series: days14.map((k) => { const v = perDay.find((r) => r.day === k)?._sum.billedEur ?? 0; return { label: `${k.slice(8)}/${Number(k.slice(5, 7))}`, value: v, display: eur(v, 2) }; }),
-      rank: [...svc].sort((a, b) => b[1].eur - a[1].eur).map(([label, v]) => ({ label, value: v.eur, display: eur(v.eur, 2), share: total ? v.eur / total : 0, sub: `${num(v.calls)} κλήσεις`, href: "/admin/reports/ai" })),
+      rank: [...svc].sort((a, b) => b[1].eur - a[1].eur).map(([label, v]) => ({ label, value: v.eur, display: eur(v.eur, 2), share: total ? (v.eur / total) * 100 : 0, sub: `${num(v.calls)} κλήσεις`, href: "/admin/reports/ai" })),
       stats: [{ label: "Σήμερα", value: eur(today?._sum.billedEur ?? 0, 2) }, { label: "Κλήσεις σήμερα", value: num(today?._count._all ?? 0) }],
       empty: "Καμία κλήση AI αυτόν τον μήνα.", href: "/admin/reports/ai", hrefLabel: "Κόστος AI",
     };
