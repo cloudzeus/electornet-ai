@@ -1,5 +1,5 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
-import { detectHeaderRow, UserError, PREVIEW_CELL, type ComposeField, type ComposePart, type CatSpecs, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
+import { detectHeaderRow, UserError, PREVIEW_CELL, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 
 /** Οι επιλογές τιμής του βήματος 3 όπως έρχονται από τον browser → έγκυρες (λάθος ή απουσία = προεπιλογές). */
@@ -78,7 +78,7 @@ export function decodeTarget(s: string, label = ""): Target {
   if (k === "field" && FIELD_KEYS.includes(sub as FieldKey)) return { kind: "field", key: sub as FieldKey };
   if (k === "media" && (sub === "image" || sub === "banner" || sub === "video")) return { kind: "media", type: sub };
   if (k === "spec") return { kind: "spec", label };
-  if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "availability") return { kind: k };
+  if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "availability" || k === "specCell") return { kind: k };
   return { kind: "ignore" };
 }
 
@@ -141,12 +141,27 @@ export function parseConfig(raw: unknown): MappingConfig {
     if (t.kind !== "ignore") columns[i] = t;
   }
   const compose = parseCompose(raw.compose);
-  const catSpecs = parseCatSpecs(raw.catSpecs), rowCats = parseRowCats(raw.rowCats);
+  const catSpecs = parseCatSpecs(raw.catSpecs), rowCats = parseRowCats(raw.rowCats), specCellMap = parseSpecCellMap(raw.specCellMap);
   return {
-    columns, ...(compose.length ? { compose } : {}), ...(Object.keys(catSpecs).length ? { catSpecs } : {}), ...(Object.keys(rowCats).length ? { rowCats } : {}),
+    columns, ...(Object.keys(specCellMap).length ? { specCellMap } : {}), ...(compose.length ? { compose } : {}), ...(Object.keys(catSpecs).length ? { catSpecs } : {}), ...(Object.keys(rowCats).length ? { rowCats } : {}),
     brandMap: parseMap(raw.brandMap), categoryMap: parseMap(raw.categoryMap), unitMap: parseMap(raw.unitMap), markMap: parseMap(raw.markMap),
     sheetBrandId: idOrNull(raw.sheetBrandId), sheetCategoryId: idOrNull(raw.sheetCategoryId), sheetUnitId: idOrNull(raw.sheetUnitId), sheetMarkId: idOrNull(raw.sheetMarkId),
   };
+}
+
+/** Μνήμη ετικετών κελιού χαρακτηριστικών: έως 200 ομάδες × 2000 ετικέτες, όνομα έως 80 χαρακτήρες. */
+export function parseSpecCellMap(raw: unknown): SpecCellMap {
+  if (raw == null) return {};
+  if (!isObj(raw) || Object.keys(raw).length > 200) throw new UserError("Μη έγκυρη αντιστοίχιση ετικετών χαρακτηριστικών.");
+  const out: SpecCellMap = {};
+  for (const [g, m] of Object.entries(raw)) {
+    if (!/^\d+$/.test(g) || !isObj(m)) throw new UserError("Μη έγκυρη αντιστοίχιση ετικετών χαρακτηριστικών.");
+    const e = Object.entries(m).slice(0, 2000);
+    if (e.some(([, v]) => typeof v !== "string" || v.length > 80)) throw new UserError("Μη έγκυρη αντιστοίχιση ετικετών χαρακτηριστικών.");
+    const clean = e.filter(([k, v]) => k.trim() && (v as string).trim()).map(([k, v]) => [k, (v as string).trim()]);
+    if (clean.length) out[g] = Object.fromEntries(clean);
+  }
+  return out;
 }
 
 /** Χαρακτηριστικά ανά κατηγορία: έως 200 κατηγορίες, στήλη 0..MAX_COLS → όνομα έως 80 χαρακτήρες· κενά πετιούνται. */

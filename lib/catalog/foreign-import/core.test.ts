@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
+import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
 import { detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, type ForeignRow, type Target } from "./core";
 
@@ -547,4 +548,39 @@ test("configToSaved / configForHeaders: τα χαρακτηριστικά ανά
   const back = configForHeaders(saved, ["Τύπος", "Κωδικός", "Λίτρα"]);
   assert.deepEqual(back.catSpecs, { cS: { 0: "Τύπος", 2: "Χωρητικότητα σε lt" } });
   assert.equal(configForHeaders(saved, ["Κωδικός"]).catSpecs, undefined);
+});
+
+test("toRows: στήλη specCell γεμίζει specs από τη μνήμη της ομάδας· «ignore» δεν μπαίνει, «desc» πάει στην περιγραφή", () => {
+  const m = [["Κωδικός", "Χαρακτηριστικά"], ["A", "Χρώμα: Λευκό; Βάρος: 9 kg; Εγγύηση: 2 έτη; Άγνωστο: x"]];
+  const config = {
+    columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } } as Record<number, Target>, brandMap: {}, categoryMap: {}, sheetCategoryId: "c1",
+    specCellMap: { "7": { [labelNorm("Χρώμα")]: "Χρώμα", [labelNorm("Βάρος")]: "ignore", [labelNorm("Εγγύηση")]: "desc" } },
+  };
+  const r = toRows(m, 0, config, undefined, (c) => (c === "c1" ? 7 : null));
+  assert.deepEqual(r[0].specs, { "Χρώμα": "Λευκό" });
+  assert.equal(r[0].fields.descText, "Εγγύηση: 2 έτη");
+  // άλλη ομάδα ή άγνωστη ομάδα: τίποτα
+  assert.deepEqual(toRows(m, 0, config, undefined, () => 8)[0].specs, {});
+  assert.deepEqual(toRows(m, 0, config)[0].specs, {});
+});
+
+test("toRows: τιμή από ξεχωριστή στήλη spec υπερισχύει του κελιού χαρακτηριστικών", () => {
+  const m = [["Χρώμα", "Χαρακτηριστικά"], ["Μαύρο", "Χρώμα: Λευκό; Βάρος: 9 kg"]];
+  const r = toRows(m, 0, {
+    columns: { 0: { kind: "spec", label: "Χρώμα" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c1",
+    specCellMap: { "7": { [labelNorm("Χρώμα")]: "Χρώμα", [labelNorm("Βάρος")]: "Βάρος" } },
+  }, undefined, () => 7);
+  assert.deepEqual(r[0].specs, { "Χρώμα": "Μαύρο", "Βάρος": "9 kg" });
+});
+
+test("suggestTarget: «Χαρακτηριστικά» με ≥2 ζεύγη στα δείγματα → specCell", () => {
+  assert.deepEqual(suggestTarget("Specifications", ["Χρώμα: Λευκό; Βάρος: 9 kg"]), { kind: "specCell" });
+  assert.notDeepEqual(suggestTarget("Χαρακτηριστικά", ["Λευκό"]), { kind: "specCell" });
+  assert.notDeepEqual(suggestTarget("Χαρακτηριστικά"), { kind: "specCell" });
+});
+
+test("configToSaved / configForHeaders: το specCellMap ταξιδεύει", () => {
+  const specCellMap = { "7": { "χρωμα": "Χρώμα" } };
+  const saved = configToSaved({ columns: { 0: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, specCellMap }, ["Χαρακτηριστικά"]);
+  assert.deepEqual(configForHeaders(saved, ["Χαρακτηριστικά"]).specCellMap, specCellMap);
 });

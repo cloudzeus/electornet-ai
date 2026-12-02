@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { findMapping, autosaveMapping } from "@/lib/catalog/foreign-import/read";
-import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, liveCard, categorySpecs, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
+import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
 import { suggestProductCategories, type CatGuess } from "@/lib/catalog/category-ai";
 import { pendingViews } from "@/lib/catalog/foreign-import/pending";
 import { groupOptions, unitOptions, erpOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
@@ -15,7 +15,7 @@ import { resetCatalogCache } from "@/lib/data/db-catalog";
 import { UserError, type SavedConfig } from "@/lib/catalog/foreign-import/core";
 
 const SWITCH_CHANGED = "Ο διακόπτης του SoftOne άλλαξε από την προεπισκόπηση — ξανακάνε προεπισκόπηση.";
-import { parseConfig, parsePrice, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
+import { parseConfig, parsePrice, parseSpecCellMap, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 
 /** Αποθηκευμένη αντιστοίχιση για αυτές τις επικεφαλίδες (όταν ο χρήστης αλλάζει φύλλο ή γραμμή επικεφαλίδας). */
@@ -177,5 +177,35 @@ export async function categorySpecsInfo(ids: string[]): Promise<CategorySpecs | 
   } catch (e) {
     console.error("[foreign-import/category-specs]", e);
     return { error: "Δεν φόρτωσαν τα χαρακτηριστικά της κατηγορίας — ξαναδοκίμασε." };
+  }
+}
+
+/** Οι ετικέτες των κελιών «Χαρακτηριστικά» ανά ομάδα, με πρόταση χαρακτηριστικού (μνήμη, ίδιο όνομα, ομοιότητα). Μόνο ανάγνωση. */
+export async function specCellLabels(input: { sheet: string[][]; headerRow: number; config: unknown }): Promise<{ groups: SpecCellGroup[] } | { error: string }> {
+  await requirePermission("catalog.products.write");
+  try {
+    const sheet = Array.isArray(input.sheet) ? input.sheet.slice(0, 20000).map((r) => (Array.isArray(r) ? r.slice(0, 200).map((c) => String(c ?? "")) : [])) : [];
+    const headerRow = Number(input.headerRow);
+    if (!Number.isInteger(headerRow) || headerRow < 0 || headerRow >= sheet.length) return { error: "Μη έγκυρη γραμμή επικεφαλίδας." };
+    return await specCellLabelsFor({ sheet, headerRow, config: parseConfig(input.config) });
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    console.error("[foreign-import/spec-cell-labels]", e);
+    return { error: "Δεν φορτώθηκαν οι ετικέτες των χαρακτηριστικών — ξαναδοκίμασε." };
+  }
+}
+
+/** Αποθήκευση των επιλογών του χρήστη (ομάδα → ετικέτα → χαρακτηριστικό | ignore | desc) στη μνήμη, για τα επόμενα αρχεία. */
+export async function saveSpecCellMap(rawMap: unknown): Promise<{ ok: true } | { error: string }> {
+  const user = await requirePermission("catalog.products.write");
+  try {
+    const map = parseSpecCellMap(rawMap);
+    await saveSpecCellMemory(map);
+    await audit(user.id, "catalog.foreign-import.spec-cell-memory", "SpecLabelAlias", "bulk", null, { groups: Object.keys(map).length });
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    console.error("[foreign-import/spec-cell-memory]", e);
+    return { error: "Δεν αποθηκεύτηκε η μνήμη ετικετών." };
   }
 }

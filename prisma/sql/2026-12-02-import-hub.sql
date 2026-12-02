@@ -1,0 +1,12 @@
+-- Κέντρο εισαγωγής: μνήμη «ετικέτα αρχείου → χαρακτηριστικό ομάδας» (στήλη specCell), κοινή για όλους τους προμηθευτές.
+-- Χωρίς τον πίνακα η εισαγωγή δουλεύει κανονικά, απλώς δεν θυμάται τις αντιστοιχίσεις. Μόνο προσθήκη, idempotent.
+-- Εφαρμογή (μετά από έγκριση): npx prisma db execute --url "$DIRECT_URL" --file prisma/sql/2026-12-02-import-hub.sql
+CREATE TABLE IF NOT EXISTS "SpecLabelAlias" (
+  "id"        TEXT PRIMARY KEY,
+  "label"     TEXT NOT NULL,
+  "groupS1Id" INTEGER NOT NULL,
+  "specName"  TEXT,
+  "uses"      INTEGER NOT NULL DEFAULT 1,
+  "updatedAt" TIMESTAMP(3) NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "SpecLabelAlias_label_groupS1Id_key" ON "SpecLabelAlias"("label", "groupS1Id");

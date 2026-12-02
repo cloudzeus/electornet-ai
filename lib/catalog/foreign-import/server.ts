@@ -18,6 +18,8 @@ import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
 import { categoryOptions } from "@/lib/catalog/foreign-import/options";
+import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
+import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 
 export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 
@@ -308,12 +310,60 @@ async function brandNamesFor(config: MappingConfig, force = false): Promise<((id
   return (id) => names.get(id);
 }
 
+const hasSpecCell = (c: MappingConfig) => Object.values(c.columns).some((t) => t.kind === "specCell");
+/** Κατηγορία → ομάδα χαρακτηριστικών, για τις κατηγορίες που μπορεί να βγουν από την αντιστοίχιση — μόνο όταν υπάρχει στήλη `specCell`. */
+async function groupOfFor(config: MappingConfig): Promise<((categoryId: string) => number | null) | undefined> {
+  if (!hasSpecCell(config)) return undefined;
+  const ids = [...new Set([config.sheetCategoryId, ...Object.values(config.categoryMap), ...Object.values(config.rowCats ?? {}), ...Object.keys(config.catSpecs ?? {})].filter((x): x is string => !!x))];
+  const cats = await db.category.findMany({ where: { id: { in: ids } }, select: { id: true, erpCode: true } });
+  const m = new Map(await Promise.all(cats.map(async (c) => [c.id, await groupIdOf(c)] as const)));
+  return (id) => m.get(id) ?? null;
+}
+
+export type SpecCellGroup = { groupS1Id: number; group: string; labels: (LabelStat & LabelMatch)[]; defs: TargetDef[] };
+/**
+ * Οι ετικέτες των κελιών χαρακτηριστικών ανά ομάδα (μέσω της κατηγορίας κάθε γραμμής), με αντιστοίχιση σε χαρακτηριστικά της
+ * ομάδας: μνήμη → ίδιο όνομα → ομοιότητα. Μόνο ανάγνωση.
+ */
+export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: number; config: MappingConfig }): Promise<{ groups: SpecCellGroup[] }> {
+  const cols = Object.entries(input.config.columns).filter(([, t]) => t.kind === "specCell").map(([i]) => Number(i));
+  if (!cols.length) return { groups: [] };
+  const groupOf = await groupOfFor(input.config);
+  const rest = { ...input.config, columns: Object.fromEntries(Object.entries(input.config.columns).filter(([, t]) => t.kind !== "specCell")) };
+  const cells = new Map<number, string[]>();
+  for (const row of toRows(input.sheet, input.headerRow, rest, undefined, groupOf)) {
+    const g = row.categoryId ? groupOf?.(row.categoryId) : null;
+    if (g == null) continue;
+    const line = input.sheet[row.rowNo - 1] ?? [];
+    const list = cells.get(g) ?? [];
+    for (const i of cols) if (line[i]) list.push(String(line[i]));
+    cells.set(g, list);
+  }
+  const ids = [...cells.keys()];
+  const [defs, memory] = await Promise.all([loadGroups(ids), loadLabelMemory(ids)]);
+  return {
+    groups: ids.flatMap((id) => {
+      const g = defs.get(id);
+      if (!g) return [];
+      const td: TargetDef[] = g.specs.map((x) => ({ key: x.name, name: x.name }));
+      const stats = collectLabels(cells.get(id)!);
+      const matches = matchLabels(stats, td, memory[id] ?? {});
+      return [{ groupS1Id: id, group: g.name, defs: td, labels: stats.map((st, i) => ({ ...st, ...matches[i] })) }];
+    }),
+  };
+}
+
+/** Θυμάται τις επιλογές του χρήστη ανά ομάδα (μνήμη για επόμενα αρχεία). Δεν αγγίζει προϊόντα. */
+export async function saveSpecCellMemory(map: Record<string, Record<string, string>>): Promise<void> {
+  for (const [g, m] of Object.entries(map)) await rememberLabels(Number(g), Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "desc"))); // «desc» ισχύει μόνο για αυτό το αρχείο
+}
+
 /** Σχέδιο εισαγωγής: κατάσταση ανά γραμμή, χωρίς καμία εγγραφή εκτός από το ImportJob (πρόχειρο). */
 export async function planForeign(
   input: { fileName: string; sheet: string[][]; headerRow: number; config: MappingConfig; mappingId?: string | null; opts?: EngineOpts; /** γραμμές δεύτερου αρχείου μόνο με πολυμέσα (`mediaRows`) */ extraMedia?: ForeignRow[] },
   staffId: string | null,
 ): Promise<{ jobId: string; rows: ForeignPlanRow[]; writeOn: boolean; mediaMatch?: { matched: number; total: number } }> {
-  const foreign = toRows(input.sheet, input.headerRow, input.config, await brandNamesFor(input.config));
+  const foreign = toRows(input.sheet, input.headerRow, input.config, await brandNamesFor(input.config), await groupOfFor(input.config));
   // Πριν από το σχέδιο: έτσι οι φωτογραφίες του δεύτερου αρχείου αποθηκεύονται με τις γραμμές και ακολουθούν ό,τι και οι δικές τους
   const mediaMatch = input.extraMedia ? mergeMedia(foreign, input.extraMedia) : undefined;
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
@@ -328,7 +378,7 @@ export async function planForeign(
  * Για τον «Έλεγχο με SoftOne» των XML προμηθευτών, που τρέχει σε κομμάτια πάνω σε όλο το feed.
  */
 export async function previewForeign(input: { sheet: string[][]; headerRow: number; config: MappingConfig; opts?: EngineOpts }): Promise<{ rows: ForeignPlanRow[]; writeOn: boolean; priceOn: boolean }> {
-  const foreign = toRows(input.sheet, input.headerRow, input.config, await brandNamesFor(input.config));
+  const foreign = toRows(input.sheet, input.headerRow, input.config, await brandNamesFor(input.config), await groupOfFor(input.config));
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
   return { rows: (await compute(foreign, writeOn, priceOn, undefined, input.opts)).map((c) => c.plan), writeOn, priceOn };
 }

@@ -3699,3 +3699,15 @@ model AdvisorGuide {
   model      String
   updatedAt  DateTime @updatedAt
 }
+
+/// Μνήμη αντιστοίχισης ετικέτας αρχείου → χαρακτηριστικό ομάδας, κοινή για όλους τους προμηθευτές
+model SpecLabelAlias {
+  id        String   @id @default(cuid())
+  label     String // labelNorm
+  groupS1Id Int
+  specName  String? // null = αγνόηση
+  uses      Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@unique([label, groupS1Id])
+}

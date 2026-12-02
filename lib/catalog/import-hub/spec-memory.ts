@@ -1,0 +1,33 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { isTableMissing } from "./spec-memory-core";
+
+let warned = false;
+/** Λείπει ο πίνακας → null (και μία προειδοποίηση)· κάθε άλλο σφάλμα ξαναπετιέται. */
+function swallowMissing(e: unknown): null {
+  if (!isTableMissing(e)) throw e;
+  if (!warned) { warned = true; console.warn("[spec-memory] ο πίνακας SpecLabelAlias δεν υπάρχει ακόμη — η μνήμη ετικετών είναι ανενεργή (prisma/sql/2026-12-02-import-hub.sql)"); }
+  return null;
+}
+
+/** Ομάδα → labelNorm → όνομα χαρακτηριστικού | "ignore". Χωρίς πίνακα: {}. */
+export async function loadLabelMemory(groupS1Ids: number[]): Promise<Record<number, Record<string, string | "ignore">>> {
+  const ids = [...new Set(groupS1Ids.filter(Number.isInteger))];
+  if (!ids.length) return {};
+  try {
+    const rows = await db.specLabelAlias.findMany({ where: { groupS1Id: { in: ids } }, select: { label: true, groupS1Id: true, specName: true } });
+    const out: Record<number, Record<string, string | "ignore">> = {};
+    for (const r of rows) (out[r.groupS1Id] ??= {})[r.label] = r.specName ?? "ignore";
+    return out;
+  } catch (e) { swallowMissing(e); return {}; }
+}
+
+/** Θυμάται τις αντιστοιχίσεις (upsert, uses++)· "ignore" αποθηκεύεται ως specName = null. Χωρίς πίνακα: no-op. */
+export async function rememberLabels(groupS1Id: number, map: Record<string, string | "ignore">): Promise<void> {
+  try {
+    for (const [label, v] of Object.entries(map).slice(0, 2000)) {
+      const specName = v === "ignore" ? null : v;
+      await db.specLabelAlias.upsert({ where: { label_groupS1Id: { label, groupS1Id } }, create: { label, groupS1Id, specName }, update: { specName, uses: { increment: 1 } } });
+    }
+  } catch (e) { swallowMissing(e); }
+}
