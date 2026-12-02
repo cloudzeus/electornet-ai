@@ -1,0 +1,25 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { can } from "@/lib/rbac/permissions";
+import { UserError } from "@/lib/catalog/foreign-import/core";
+import { inspectUpload } from "@/lib/catalog/import-hub/detect";
+
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
+/** Κέντρο εισαγωγής — αναγνώριση αρχείου (multipart: `file`, έως 20 MB). Μόνο ανάγνωση, καμία εγγραφή. */
+export async function POST(req: Request) {
+  const session = await auth();
+  if (!session?.user || !can(session.user.permissions, "catalog.products.write")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const form = await req.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!(file instanceof File)) return NextResponse.json({ error: "Δεν ήρθε αρχείο." }, { status: 400 });
+  if (file.size > 20 * 1024 * 1024) return NextResponse.json({ error: "Μέγιστο μέγεθος 20 MB." }, { status: 413 });
+  try {
+    return NextResponse.json(await inspectUpload(file));
+  } catch (e) {
+    if (e instanceof UserError) return NextResponse.json({ error: e.message }, { status: 422 });
+    console.error("[import-hub/inspect]", e);
+    return NextResponse.json({ error: "Κάτι πήγε στραβά στην ανάγνωση του αρχείου." }, { status: 500 });
+  }
+}
