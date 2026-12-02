@@ -109,7 +109,7 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
   const [addrConfirmed, setAddrConfirmed] = useState(false);
   const onRequest = noPriceArea(/^\d{5}$/.test(f.zip) ? f.zip : null) ?? addrOnRequest;
   const payUse: Pay = onRequest && fulPick !== "click-collect" ? "later" : pay;
-  const { quote, setQuote, loading } = useServerQuote(lines, hydrated, { coupon: couponCode, payment: payUse, delivery: fulPick, storeId: fulPick === "click-collect" ? storeId : null, zip: carrierDef(carrierPick)?.kind === "locker" ? locker?.zip ?? null : /^\d{5}$/.test(f.zip) ? f.zip : null, email: f.email || null, carrier: carrierPick, localStoreId, ...addrQ });
+  const { quote, setQuote, loading } = useServerQuote(lines, hydrated, { coupon: couponCode, payment: payUse, delivery: fulPick, storeId: fulPick === "click-collect" ? storeId : null, zip: /^\d{5}$/.test(f.zip) ? f.zip : carrierDef(carrierPick)?.kind === "locker" ? locker?.zip ?? null : null, email: f.email || null, carrier: carrierPick, localStoreId, ...addrQ });
   const srvAddrOnRequest = quote?.onRequestWhy === "address" ? quote.onRequest : null;
   if (quote && srvAddrOnRequest !== addrOnRequest) setAddrOnRequest(srvAddrOnRequest);
   // μεγάλες συσκευές: ο server αποφασίζει (κατηγορία, βάρος, μέγεθος) — χωρίς courier, με ραντεβού ή παραλαβή

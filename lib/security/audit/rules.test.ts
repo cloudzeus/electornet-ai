@@ -29,7 +29,7 @@ ${body}
 // ── policy ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test("policy: λίστες και δείκτες υπάρχουν· ALLOWED_CDN_CGI κενή (δεν χρησιμοποιούμε καμία λειτουργία /cdn-cgi/)", () => {
   assert.deepEqual([...ALLOWED_CDN_CGI], []);
-  for (const h of ["youtube.com", "youtube-nocookie.com", "player.vimeo.com", "googletagmanager.com", "td.doubleclick.net"]) assert.ok(ALLOWED_FRAME_HOSTS.includes(h), h);
+  for (const h of ["youtube.com", "youtube-nocookie.com", "player.vimeo.com", "googletagmanager.com", "td.doubleclick.net", "widget-v5.boxnow.gr"]) assert.ok(ALLOWED_FRAME_HOSTS.includes(h), h);
   for (const word of ["powershell", "mshta", "windows terminal", "win+r", "capembed"]) assert.ok(CLICKFIX_MARKERS.some((m) => m.label.toLowerCase().includes(word)), word);
   assert.ok(SPAM_MARKERS.length >= 6);
   assert.ok(REQUIRED_HEADERS.some((h) => h.name === "strict-transport-security"));

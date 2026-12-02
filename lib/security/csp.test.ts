@@ -33,6 +33,7 @@ test("CSP παραγωγής: καμία γενική πηγή «https:» εκτ
   const p = parse(buildCsp({ nonce: "n", dev: false }));
   for (const [k, v] of p) if (!["img-src", "form-action"].includes(k)) assert.ok(!v.includes("https:"), `${k}: ${v.join(" ")}`);
   assert.ok(p.get("frame-src")!.includes("https://www.youtube-nocookie.com"));
+  assert.ok(p.get("frame-src")!.includes("https://widget-v5.boxnow.gr")); // χάρτης θυρίδων στο checkout
   assert.ok(p.get("media-src")!.includes("https://euronics.b-cdn.net"));
 });
 

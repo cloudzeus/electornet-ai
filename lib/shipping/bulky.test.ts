@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideShipping, DEFAULT_RULES, parseKg, shippingWeight } from "./bulky";
+import { decideShipping, normalizeBulkyRules, DEFAULT_RULES, parseKg, shippingWeight } from "./bulky";
 
 test("βάρος από τα χαρακτηριστικά: πρώτα της συσκευασίας", () => {
   assert.equal(parseKg("65,5 κιλά"), 65.5);
@@ -27,7 +27,11 @@ test("θυρίδα: μόνο αν ξέρουμε ότι χωράει και ≤ 
   const r = DEFAULT_RULES;
   assert.equal(decideShipping({ categoryPath: ["kinita-smartphones"], weightKg: 0.4, dimsCm: [16, 8, 1] }, r).locker, true);
   assert.equal(decideShipping({ categoryPath: ["kinita-smartphones"], weightKg: 0.4, dimsCm: null }, r).locker, false);
-  assert.equal(decideShipping({ categoryPath: ["foyrnoi-mikrokymaton"], weightKg: 14, dimsCm: [62, 40, 30] }, r).locker, false);
+  // όρια BOX NOW: 36 × 45 × 62 εκ. ακριβώς χωράει, 63 όχι
+  assert.equal(decideShipping({ categoryPath: ["foyrnoi-mikrokymaton"], weightKg: 14, dimsCm: [62, 45, 36] }, r).locker, true);
+  assert.equal(decideShipping({ categoryPath: ["foyrnoi-mikrokymaton"], weightKg: 14, dimsCm: [63, 40, 30] }, r).locker, false);
+  // μια παλιά αποθηκευμένη τιμή κουτιού (60) δεν υπερισχύει της προδιαγραφής
+  assert.deepEqual(normalizeBulkyRules({ lockerBox: [36, 45, 60] }).lockerBox, [36, 45, 62]);
   assert.equal(decideShipping({ categoryPath: ["foyrnoi-mikrokymaton"], weightKg: 12, dimsCm: [44, 35, 26] }, r).locker, true);
   assert.equal(decideShipping({ categoryPath: ["afygrantires"], weightKg: 22, dimsCm: [30, 30, 50] }, r).locker, false);
 });
