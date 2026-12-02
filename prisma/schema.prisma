@@ -3720,3 +3720,16 @@ model CategoryAlias {
   uses       Int      @default(1)
   updatedAt  DateTime @updatedAt
 }
+
+/// Τιμή χαρακτηριστικού αρχείου → επιλογή μας (S1SpecOption), ανά χαρακτηριστικό
+model SpecValueAlias {
+  id        String   @id @default(cuid())
+  groupS1Id Int
+  specCode  Int
+  value     String // valueNorm
+  option    String // η τιμή όπως είναι στις επιλογές μας
+  uses      Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@unique([groupS1Id, specCode, value])
+}

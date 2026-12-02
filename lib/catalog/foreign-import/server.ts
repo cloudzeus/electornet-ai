@@ -22,6 +22,8 @@ import { loadCategoryContext, rememberCategories } from "@/lib/catalog/import-hu
 import { matchCategory, agreedCategories, type CatHow, type CatPick } from "@/lib/data-import";
 import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
+import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
+import { matchValue } from "@/lib/data-import";
 
 export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 
@@ -167,7 +169,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   const groupIds = new Set<number>();
   for (const m of matches) { const g = m.mtrl != null ? itemOf.get(m.mtrl)?.specGroupS1Id : null; if (g != null) groupIds.add(g); }
   for (const g of groupOfCat.values()) if (g != null) groupIds.add(g);
-  const groups = await loadGroups([...groupIds]);
+  const [groups, valueMem] = await Promise.all([loadGroups([...groupIds]), loadValueMemory([...groupIds])]);
   // ΦΠΑ για νέα είδη: ο συχνότερος συντελεστής των ειδών της ίδιας ομάδας (όπως το createInSoftone παίρνει ΦΠΑ από αδελφό είδος)
   const newGroups = [...new Set([...groupOfCat.values()].filter((g): g is number => g != null))];
   const vatPairs = newGroups.length ? await db.s1Item.groupBy({ by: ["specGroupS1Id", "vatS1Id"], where: { specGroupS1Id: { in: newGroups }, missing: false }, _count: { _all: true } }) : [];
@@ -235,6 +237,14 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     const g = groupS1Id != null ? groups.get(groupS1Id) : undefined;
     const rk = rekeySpecs(row.specs, g ? g.specs.map((s) => s.name) : null);
     plan.warnings.push(...rk.warnings);
+    // Χαρακτηριστικό με επιλογές: η τιμή αντικαθίσταται από το ακριβές κείμενο της επιλογής· χωρίς ταίριασμα μένει όπως είναι (προειδοποίηση μόνο σε φίλτρο)
+    if (g) for (const def of g.specs) {
+      const v = rk.specs[def.name], opts = def.options.map((o) => o.name);
+      if (v == null || !opts.length) continue;
+      const mm = matchValue(v, opts, valueMem[g.s1Id]?.[def.code] ?? {});
+      if (mm.option != null) rk.specs[def.name] = mm.option;
+      else if (def.isFilter) plan.warnings.push(`Η τιμή “${v}” δεν είναι στις επιλογές του φίλτρου “${def.name}”`);
+    }
     const c: Ctx = { row, plan, mtrl: m.mtrl, groupS1Id, specs: rk.specs, ...(extra ? { extra } : {}) };
     if (problem) { plan.problem = problem; return c; }
     if (it) {
@@ -336,7 +346,7 @@ async function brandNamesFor(config: MappingConfig, force = false): Promise<((id
   return (id) => names.get(id);
 }
 
-const hasSpecCell = (c: MappingConfig) => Object.values(c.columns).some((t) => t.kind === "specCell");
+const hasSpecCell = (c: MappingConfig) => !!c.specsFromDesc || Object.values(c.columns).some((t) => t.kind === "specCell");
 /** Κατηγορία → ομάδα χαρακτηριστικών, για τις κατηγορίες που μπορεί να βγουν από την αντιστοίχιση — μόνο όταν υπάρχει στήλη `specCell`. */
 async function groupOfFor(config: MappingConfig): Promise<((categoryId: string) => number | null) | undefined> {
   if (!hasSpecCell(config)) return undefined;

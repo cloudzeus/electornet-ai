@@ -143,7 +143,7 @@ export function parseConfig(raw: unknown): MappingConfig {
   const compose = parseCompose(raw.compose);
   const catSpecs = parseCatSpecs(raw.catSpecs), rowCats = parseRowCats(raw.rowCats), specCellMap = parseSpecCellMap(raw.specCellMap);
   return {
-    columns, ...(Object.keys(specCellMap).length ? { specCellMap } : {}), ...(compose.length ? { compose } : {}), ...(Object.keys(catSpecs).length ? { catSpecs } : {}), ...(Object.keys(rowCats).length ? { rowCats } : {}),
+    columns, ...(Object.keys(specCellMap).length ? { specCellMap } : {}), ...(raw.specsFromDesc === true ? { specsFromDesc: true } : {}), ...(compose.length ? { compose } : {}), ...(Object.keys(catSpecs).length ? { catSpecs } : {}), ...(Object.keys(rowCats).length ? { rowCats } : {}),
     brandMap: parseMap(raw.brandMap), categoryMap: parseMap(raw.categoryMap), unitMap: parseMap(raw.unitMap), markMap: parseMap(raw.markMap),
     sheetBrandId: idOrNull(raw.sheetBrandId), sheetCategoryId: idOrNull(raw.sheetCategoryId), sheetUnitId: idOrNull(raw.sheetUnitId), sheetMarkId: idOrNull(raw.sheetMarkId),
   };
