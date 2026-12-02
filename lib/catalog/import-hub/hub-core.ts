@@ -4,8 +4,8 @@ import type { FileKind } from "@/lib/data-import/detect";
 export type HubIntent = "upsert" | "fill" | "deactivate";
 export type Check = { tone: "ok" | "info" | "warn"; text: string };
 export type EnrichChoice = { icecat: boolean; eprel: boolean };
-/** Ίδιο όριο στο ανέβασμα του Κέντρου (FileDrop) και στο route αναγνώρισης. */
-export const HUB_MAX_MB = 20;
+/** Ίδιο όριο στο ανέβασμα του Κέντρου (FileDrop) και στο route αναγνώρισης· 15 MB = το αυστηρότερο όριο των οδηγών που ακολουθούν. */
+export const HUB_MAX_MB = 15;
 
 const BASE = "/admin/catalog/templates";
 
