@@ -87,13 +87,15 @@ export const JOBS: JobDef[] = [
   },
   {
     // shortcut: έως 40 κατηγορίες ανά βράδυ (κόστος Claude)· οι υπόλοιπες την επόμενη μέρα
-    key: "advisor-guides", label: "Ερμής: εκπαίδευση σε νέες κατηγορίες και σε όσες άλλαξαν τα χαρακτηριστικά τους (οδηγοί αγοράς και διευκρινιστικές ερωτήσεις με Claude)", schedule: { dailyAt: [4, 30] }, group: "advisor", maxMin: 30,
+    key: "advisor-guides", label: "Ερμής: εκπαίδευση σε νέες κατηγορίες και σε όσες άλλαξαν τα χαρακτηριστικά τους (οδηγοί αγοράς, διευκρινιστικές ερωτήσεις και μνήμη ειδικού για τα χαρακτηριστικά, με Claude)", schedule: { dailyAt: [4, 30] }, group: "advisor", maxMin: 30,
     run: async () => {
       const r = await (await import("@/lib/advisor/guides-build")).buildGuides({ limit: 40 });
       // μετά τους οδηγούς: οι διευκρινιστικές ερωτήσεις τους χρησιμοποιούν
       const c = await (await import("@/lib/advisor/clarify-build")).buildClarify({ limit: 60 });
-      const message = `${r.made} κατηγορίες εκπαιδεύτηκαν · ${r.kept} χωρίς αλλαγή${r.failed ? ` · ${r.failed} απέτυχαν` : ""}${r.pending ? ` · ${r.pending} αύριο` : ""} · ερωτήσεις: ${c.made} νέες${c.failed ? `, ${c.failed} απέτυχαν` : ""}${c.pending ? `, ${c.pending} αύριο` : ""}`;
-      return { ok: !r.failed && !c.failed, message, idle: !r.made && !r.failed && !c.made && !c.failed };
+      // τι σημαίνει κάθε χαρακτηριστικό και ποιοι συνδυασμοί του φτιάχνουν «προφίλ» (κλειδιά άλλαξαν → ξαναγράφεται)
+      const e = await (await import("@/lib/advisor/expert-build")).buildExpert({ limit: 40 });
+      const message = `${r.made} κατηγορίες εκπαιδεύτηκαν · ${r.kept} χωρίς αλλαγή${r.failed ? ` · ${r.failed} απέτυχαν` : ""}${r.pending ? ` · ${r.pending} αύριο` : ""} · ερωτήσεις: ${c.made} νέες${c.failed ? `, ${c.failed} απέτυχαν` : ""}${c.pending ? `, ${c.pending} αύριο` : ""} · μνήμη ειδικού: ${e.made} νέες${e.failed ? `, ${e.failed} απέτυχαν` : ""}${e.pending ? `, ${e.pending} αύριο` : ""}`;
+      return { ok: !r.failed && !c.failed && !e.failed, message, idle: !r.made && !r.failed && !c.made && !c.failed && !e.made && !e.failed };
     },
   },
   {

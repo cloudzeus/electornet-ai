@@ -20,7 +20,8 @@
     "help:shots": "tsx scripts/help-shots.ts",
     "help:videos": "tsx scripts/help-videos.ts",
     "advisor:guides": "tsx --conditions=react-server scripts/advisor-guides.ts",
-    "advisor:clarify": "tsx --conditions=react-server scripts/advisor-clarify.ts"
+    "advisor:clarify": "tsx --conditions=react-server scripts/advisor-clarify.ts",
+    "advisor:expert": "tsx --conditions=react-server scripts/advisor-expert.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

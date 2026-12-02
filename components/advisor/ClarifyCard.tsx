@@ -7,7 +7,7 @@ import type { AdvisorAnswer } from "@/lib/advisor/answer";
 type Clarify = NonNullable<AdvisorAnswer["clarify"]>;
 
 /** Μία πλήρης ερώτηση από τις επιλογές — χωρίς το προηγούμενο νήμα, ώστε να τη βρίσκει η μνήμη του Ερμή. */
-export const clarifyQuestion = (noun: string, says: string[]) => `Θέλω ${noun} ${says.join(", ")}.`;
+export const clarifyQuestion = (noun: string, says: string[]) => `Θέλω ${[noun, says.join(", ")].filter(Boolean).join(" ")}.`;
 
 /** Έτοιμες διευκρινιστικές ερωτήσεις της κατηγορίας: μία απάντηση ανά ερώτηση (πάτημα ξανά = καμία), και «Δείξε μου». */
 export function ClarifyCard({ c, onAsk, disabled }: { c: Clarify; onAsk: (q: string) => void; disabled?: boolean }) {

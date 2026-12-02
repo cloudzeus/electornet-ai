@@ -15,7 +15,7 @@ import { smartAdvisor, type Turn, type AdvisorState } from "../lib/advisor/engin
 import { defaultSettings } from "../lib/cms/settings";
 import { productPasses, titlePasses } from "../lib/advisor/spec-criteria";
 
-interface Case { q: string; prev?: string; /** η απάντηση μπορεί να μην έχει προϊόντα (ερώτηση για όσα ήδη είδε ή για πολιτική) */ optional?: boolean; /** συζήτηση πολλών γύρων: οι προηγούμενες ερωτήσεις τρέχουν πρώτα και το νήμα περνά στην τελευταία */ turns?: string[]; sameAsShown?: boolean; type?: RegExp; /** σετ: ΚΑΘΕ τύπος πρέπει να έχει τουλάχιστον ένα προτεινόμενο */ types?: RegExp[]; maxPrice?: number; brand?: RegExp; title?: RegExp; maxW?: number; none?: boolean; text?: RegExp; /** αριθμητικό κριτήριο: ΚΑΘΕ προτεινόμενο το πληροί (χαρακτηριστικό ή, για μνήμη, τίτλος) */ spec?: { key: RegExp; op: "gte" | "lte"; value: number } }
+interface Case { /** πολλοί τύποι διαφορετικής χρήσης: πρώτα «Για ποια χρήση;» με ≥2 επιλογές, χωρίς προϊόντα */ asks?: boolean; q: string; prev?: string; /** η απάντηση μπορεί να μην έχει προϊόντα (ερώτηση για όσα ήδη είδε ή για πολιτική) */ optional?: boolean; /** συζήτηση πολλών γύρων: οι προηγούμενες ερωτήσεις τρέχουν πρώτα και το νήμα περνά στην τελευταία */ turns?: string[]; sameAsShown?: boolean; type?: RegExp; /** σετ: ΚΑΘΕ τύπος πρέπει να έχει τουλάχιστον ένα προτεινόμενο */ types?: RegExp[]; maxPrice?: number; brand?: RegExp; title?: RegExp; maxW?: number; none?: boolean; text?: RegExp; /** αριθμητικό κριτήριο: ΚΑΘΕ προτεινόμενο το πληροί (χαρακτηριστικό ή, για μνήμη, τίτλος) */ spec?: { key: RegExp; op: "gte" | "lte"; value: number } }
 const CASES: Case[] = [
   { q: "θέλω ένα πλυντήριο ρούχων 9 κιλών μέχρι 500 ευρώ", type: /Πλυντήρια Ρούχων/, maxPrice: 500 },
   { q: "κάτι για να στεγνώνω τα ρούχα τον χειμώνα", type: /Στεγνωτήρια|αφυγραντ/i, title: /στεγνωτ/i }, // ο αφυγραντήρας είναι θεμιτή φθηνή εναλλακτική
@@ -98,6 +98,12 @@ const CASES: Case[] = [
   { q: "mac ή windows για μοντάζ βίντεο;", type: /Laptop|PC/, text: /Mac/i },
   { q: "android ή iphone για τη μητέρα μου που είναι 75;", type: /Smartphones|Κινητά/ },
   { turns: ["τηλεόραση 50 ιντσών για την κουζίνα"], q: "έχει κεραία ψηφιακή ή θέλω αποκωδικοποιητή;", text: /DVB|ψηφιακ|δέκτ/i, optional: true },
+  // ασαφές ανάμεσα σε τύπους → ερώτηση χρήσης· απόρριψη τύπου → αλλαγή τύπου (2/12: «ηχοσύστημα» έμενε στα soundbar)
+  { q: "θέλω ηχοσύστημα για το σπίτι", asks: true, none: true },
+  { q: "ψάχνω καφετιέρα", asks: true, none: true },
+  { q: "θέλω ακουστικά", asks: true, none: true },
+  { turns: ["θέλω soundbar για την τηλεόραση"], q: "όχι μπάρα, θέλω κανονικά ηχεία", type: /Speakers|Φορητά|Mini|Home Cinema/ },
+  { turns: ["θέλω soundbar για την τηλεόραση", "οι μπάρες δεν είναι για μουσική"], q: "σκέτα ηχεία έχεις;", type: /Speakers|Φορητά|Mini|Home Cinema/ },
 ];
 
 async function main() {
@@ -138,6 +144,8 @@ async function main() {
       }
       if (c.sameAsShown && a.products.some((p) => !shownBefore.includes(p.id))) fails.push("έφερε άλλα προϊόντα αντί για τα ήδη δειγμένα");
       if (c.title && !a.products.some((p) => c.title!.test(`${p.brand} ${p.title}`))) fails.push(`κανένα με «${c.title.source}»`);
+      if (c.asks && !((a.clarify?.qs[0]?.options.length ?? 0) >= 2)) fails.push("δεν ρώτησε για ποια χρήση");
+      if (!c.asks && a.clarify && !a.products.length) fails.push("ρώτησε χρήση ενώ ο τύπος ήταν σαφής");
       if (c.text && !c.text.test(a.text)) fails.push(`η απάντηση δεν περιέχει «${c.text.source}»`);
     }
     if (!fails.length) pass++;

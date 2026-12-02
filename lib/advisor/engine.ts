@@ -24,6 +24,7 @@ const listed = () => scope.getStore() ?? LISTED;
 import { nearestStores, type NearResult } from "./stores";
 import { recall, remember } from "./memory";
 import { clarifyFor } from "./clarify";
+import { expertBySlug, expertText, profilesOf } from "./expert";
 
 /**
  * Ο Ερμής πάνω στον πραγματικό κατάλογο. Το LLM ΔΕΝ «ξέρει» προϊόντα: καταλαβαίνει τη συζήτηση, ερευνά και εξηγεί —
@@ -118,7 +119,7 @@ async function typeList(): Promise<TypeRow[]> {
   return [...t.byId.values()].filter((n) => n.depth === 2 && (n.count > 0 || !!wideCats?.has(n.id))).map((node, i) => { const path = up(node); return { i, node, path, label: path.map((p) => p.name).join(" › "), hint: hints.get(node.id) ?? "" }; });
 }
 
-interface Understood extends AdvisorState { homeSet: boolean; aboutStores: boolean; aboutShipping: boolean; save: { refs: number[]; list: string | null } | null; kind: "products" | "advice" | "info" | "other"; focus: "new" | "shown"; shownRefs: number[]; modelCodes: string[]; search: string; understood: string[] }
+interface Understood extends AdvisorState { ask: { q: string; options: { label: string; say: string; type: number }[] } | null; homeSet: boolean; aboutStores: boolean; aboutShipping: boolean; save: { refs: number[]; list: string | null } | null; kind: "products" | "advice" | "info" | "other"; focus: "new" | "shown"; shownRefs: number[]; modelCodes: string[]; search: string; understood: string[] }
 
 interface ShownRow { i: number; id: string; brand: string; title: string; price: number; typeName: string }
 
@@ -128,12 +129,14 @@ async function understand(input: AdvisorInput, types: TypeRow[], shown: ShownRow
     feature: "advisor-understand", accounting: "background", model: ROUTER, json: true, maxTokens: 600, temperature: 0, timeoutMs: 9000, reasoning: "low",
     messages: [
       { role: "system", content: `Παρακολουθείς μια συζήτηση πελάτη με τον σύμβουλο πωλήσεων ελληνικού e-shop ηλεκτρικών. Σου δίνεται η ΚΑΤΑΣΤΑΣΗ (οι απαιτήσεις μέχρι τώρα), τα ΔΕΙΓΜΕΝΑ προϊόντα, το ΝΗΜΑ και η ΝΕΑ ΕΡΩΤΗΣΗ. Απαντάς ΜΟΝΟ με JSON:
-{"kind":"products"|"advice"|"info"|"other","focus":"new"|"shown","shownRefs":number[],"types":number[],"brands":string[],"minPrice":number|null,"maxPrice":number|null,"maxWidth":number|null,"maxHeight":number|null,"maxDepth":number|null,"inStockOnly":boolean,"needs":string[],"priority":"price"|"quality"|"energy"|"quiet"|null,"sizing":string|null,"modelCodes":string[],"search":string,"understood":string[],"place":string|null,"homeSet":boolean,"aboutStores":boolean,"aboutShipping":boolean,"save":{"refs":number[],"list":string|null}|null}
+{"kind":"products"|"advice"|"info"|"other","focus":"new"|"shown","shownRefs":number[],"types":number[],"brands":string[],"minPrice":number|null,"maxPrice":number|null,"maxWidth":number|null,"maxHeight":number|null,"maxDepth":number|null,"inStockOnly":boolean,"needs":string[],"priority":"price"|"quality"|"energy"|"quiet"|null,"sizing":string|null,"modelCodes":string[],"search":string,"understood":string[],"place":string|null,"ask":{"q":string,"options":[{"label":string,"say":string,"type":number}]}|null,"homeSet":boolean,"aboutStores":boolean,"aboutShipping":boolean,"save":{"refs":number[],"list":string|null}|null}
 - Η ΚΑΤΑΣΤΑΣΗ ΣΥΣΣΩΡΕΥΕΤΑΙ: ό,τι ίσχυε κρατιέται εκτός αν ο πελάτης το αλλάξει ρητά («τελικά μέχρι 400», «όχι Samsung»). Επιστρέφεις τη ΣΥΝΟΛΙΚΗ κατάσταση, όχι μόνο τη διαφορά. Μια νέα, άσχετη ανάγκη («και μια τηλεόραση;») μηδενίζει τύπους / ανάγκες / προϋπολογισμό.
 - focus "shown": η ερώτηση αφορά τα ΔΕΙΓΜΕΝΑ («από αυτά ποιο…», «το πρώτο», «το Toyotomi που είδα», «αυτό χωράει;», «γιατί το δεύτερο;», «διαφορά τους;») → shownRefs = οι δείκτες τους (όλα τα σχετικά αν λέει «αυτά»). Αλλιώς "new" και shownRefs=[].
 - Ο κατάλογος είναι πιο πρόσφατος από τη γνώση σου: ένα μοντέλο που δεν ξέρεις (iPhone 17, Galaxy S26) είναι απλώς νεότερο — το ψάχνεις κανονικά.
 - kind: "products" για αναζήτηση/σύγκριση/ερώτηση για προϊόν· "advice" για συμβουλή αγοράς ή τεχνική απορία («OLED ή QLED;», «τι σημαίνει SEER;», «πόσα BTU θέλω;», «αξίζει το inverter;») — τότε βάζεις και τους σχετικούς types και needs ώστε να δείξουμε παραδείγματα· "info" για παράδοση, δόσεις, πληρωμή, επιστροφές, εγγύηση, εγκατάσταση, service, παραγγελίες, καταστήματα· "other" για ΟΤΙΔΗΠΟΤΕ δεν αφορά το κατάστημα, τις συσκευές ή τη χρήση τους (καιρός, ταινίες και σινεμά, ειδήσεις, αθλητικά, μαγειρική, πολιτική, ιατρικά, νομικά, γενικές γνώσεις, ασκήσεις, αστεία, άλλα καταστήματα) — τότε types=[].
 - types: έως 8 αριθμοί από τη ΛΙΣΤΑ ΤΥΠΩΝ (ΟΛΟΙ οι τύποι που ζητά — «σετ τηλεόραση, κλιματιστικό, κουζίνα, ψυγείο» = 4 τύποι) (η στήλη «συχνές λέξεις» λέει τι πωλείται εκεί). Ποτέ αξεσουάρ όταν ζητά τη συσκευή.
+- ΑΛΛΑΓΗ ΤΥΠΟΥ: όταν ο πελάτης απορρίπτει τον τύπο που του δείξαμε ή ζητά άλλο είδος («οι μπάρες δεν είναι για τηλεόραση», «όχι μπάρα», «σκέτα ηχεία έχεις;», «κάτι φορητό») → focus "new" και types = ΜΟΝΟ οι νέοι τύποι (ο απορριφθείς βγαίνει). Διαλέγεις τύπο από το ΤΙ ΠΕΡΙΕΧΕΙ (στήλη «συχνές λέξεις»), όχι μόνο από το όνομα: αν ένας τύπος περιέχει αυτό που απέρριψε (π.χ. τα «Ηχεία» είναι soundbar), ΔΕΝ τον βάζεις — βάζεις τους πιο κοντινούς άλλους (ηχεία υπολογιστή, φορητά/party, mini hi-fi). Ό,τι υπάρχει στη ΛΙΣΤΑ ΤΥΠΩΝ το έχουμε — το ψάχνεις εκεί.
+- ask: όταν η ΝΕΑ ΕΡΩΤΗΣΗ ταιριάζει σε 2–4 ΔΙΑΦΟΡΕΤΙΚΟΥΣ τύπους της λίστας που εξυπηρετούν διαφορετική χρήση ΚΑΙ ούτε η ερώτηση ούτε το νήμα λένε ποια χρήση (π.χ. «ηχοσύστημα» → soundbar για τηλεόραση / ηχεία μουσικής / φορητό ηχείο Bluetooth / ηχεία υπολογιστή· «θέρμανση» → κλιματιστικό / θερμοπομπός / σόμπα· «καφετιέρα» → espresso / φίλτρου / ελληνικού· «σκούπα» → stick / ρομποτική / κλασική· «ακουστικά» → κεφαλής / ψείρες / gaming): q = μία σύντομη ερώτηση χρήσης («Για ποια χρήση;»), options = ένα ανά τύπο {label: έως 5 λέξεις όπως θα το έλεγε ο πελάτης («Για τηλεόραση και ταινίες»), say: πλήρης φράση με είδος και χρήση («soundbar για την τηλεόραση», «φορητό ηχείο Bluetooth»), type: ο αριθμός του τύπου} και types = όλοι αυτοί. Αλλιώς ask=null — ΠΟΤΕ όταν ο τύπος είναι ένας ή ξεκαθαρίζεται από τις λέξεις, τις ανάγκες ή το νήμα («ακουστικά bluetooth για τρέξιμο» = λέει τη χρήση → types οι κατάλληλοι, ask=null).
 - homeSet: true όταν θέλει να εξοπλίσει σπίτι / διαμέρισμα / φοιτητικό / εξοχικό («όλες τις συσκευές», «τα βασικά», «ό,τι χρειάζεται ένα σπίτι») ΧΩΡΙΣ να ονομάζει ποιες συσκευές — τότε types=[] (τα βασικά τα βάζουμε εμείς). Αν ονομάζει συσκευές, false και types = αυτές. priority "price" και όταν λέει «χαμηλότερο κόστος», «όσο πιο φθηνά», «φοιτητικό με λίγα χρήματα».
 - «οικονομικό», «φθηνό», «χαμηλό κόστος» = priority "price", ΟΧΙ need (κατανάλωση ρεύματος μόνο αν λέει ρεύμα / κατανάλωση / ενεργειακή κλάση).
 - needs: κάθε απαίτηση χαρακτηριστικού ως σύντομη φράση, ΜΑΖΙ με όσες προκύπτουν από την τεχνογνωσία («σαλόνι 30 τ.μ.» → "12.000 ή 18.000 BTU"). ΟΧΙ τιμή, μάρκα, διαστάσεις χώρου.
@@ -157,7 +160,11 @@ ${types.map((t) => `${t.i}|${t.path.slice(-2).map((p) => p.name).join(" › ")}|
   const list = (v: unknown, n = 10) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim()).slice(0, n) : []);
   const idx = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < max) : []);
   const typesOut = idx(j.types, types.length).slice(0, 8);
+  const ask = j.ask && typeof j.ask === "object" && typeof j.ask.q === "string" && Array.isArray(j.ask.options)
+    ? { q: j.ask.q.trim().slice(0, 60), options: j.ask.options.filter((o) => o && typeof o.label === "string" && typeof o.say === "string" && Number.isInteger(o.type) && o.type >= 0 && o.type < types.length).slice(0, 4).map((o) => ({ label: o.label.trim().slice(0, 40), say: o.say.trim().slice(0, 90), type: o.type })) }
+    : null;
   return {
+    ask: ask && new Set(ask.options.map((o) => o.type)).size >= 2 ? ask : null,
     homeSet: j.homeSet === true, kind: j.kind === "info" || j.kind === "other" || j.kind === "advice" ? j.kind : "products", focus: j.focus === "shown" && shown.length ? "shown" : "new", shownRefs: idx(j.shownRefs, shown.length),
     types: typesOut, typeNames: typesOut.map((i) => types[i].node.name),
     brands: list(j.brands, 5), minPrice: num(j.minPrice), maxPrice: num(j.maxPrice), maxWidth: num(j.maxWidth), maxHeight: num(j.maxHeight), maxDepth: num(j.maxDepth),
@@ -180,7 +187,7 @@ function understandByRules(input: AdvisorInput, types: TypeRow[]): Understood {
   const budget = n.match(/(?:κατω|μεχρι|εωσ|under|<)\s*(?:απο\s*)?(\d{2,5})/)?.[1] ?? n.match(/(\d{3,5})\s*(?:€|ευρω)/)?.[1];
   const prev = input.state ?? EMPTY_STATE;
   const typesOut = scored.length ? scored.slice(0, 2).map((x) => x.t.i) : prev.types.filter((i) => i < types.length);
-  return { ...prev, homeSet: !scored.length && HOME_SET_RE.test(n), kind: "products", focus: "new", shownRefs: [], types: typesOut, typeNames: typesOut.map((i) => types[i].node.name), maxPrice: budget ? Number(budget) : prev.maxPrice, priority: /φθην|οικονομικ|χαμηλοτερ/.test(n) && !/ρευμα|καταναλωσ/.test(n) ? "price" : /αθορυβ|ησυχ/.test(n) ? "quiet" : /ρευμα|καταναλωσ/.test(n) ? "energy" : prev.priority, modelCodes: [], search: input.q, aboutStores: /καταστημ|κοντινοτερ|ωραρι/.test(n), aboutShipping: /μεταφορικ|αποστολ|παραδοσ/.test(n), save: null, place: prev.place ?? null, understood: [...typesOut.slice(0, 1).map((i) => types[i].node.name), ...(budget ? [`έως ${budget} €`] : [])] };
+  return { ...prev, ask: null, homeSet: !scored.length && HOME_SET_RE.test(n), kind: "products", focus: "new", shownRefs: [], types: typesOut, typeNames: typesOut.map((i) => types[i].node.name), maxPrice: budget ? Number(budget) : prev.maxPrice, priority: /φθην|οικονομικ|χαμηλοτερ/.test(n) && !/ρευμα|καταναλωσ/.test(n) ? "price" : /αθορυβ|ησυχ/.test(n) ? "quiet" : /ρευμα|καταναλωσ/.test(n) ? "energy" : prev.priority, modelCodes: [], search: input.q, aboutStores: /καταστημ|κοντινοτερ|ωραρι/.test(n), aboutShipping: /μεταφορικ|αποστολ|παραδοσ/.test(n), save: null, place: prev.place ?? null, understood: [...typesOut.slice(0, 1).map((i) => types[i].node.name), ...(budget ? [`έως ${budget} €`] : [])] };
 }
 
 // ---------- 2. Ανάγκες → τιμές φίλτρων ----------
@@ -402,6 +409,7 @@ async function dossiers(products: Product[], space: MySpace | null | undefined) 
   const erp = new Map(codes.map((c) => [c.id, c.erpCode ?? ""]));
   const docs = await db.vectorDoc.findMany({ where: { kind: "product", refId: { in: [...erp.values()].filter(Boolean) } }, select: { refId: true, text: true } }).catch(() => []);
   const byRef = new Map(docs.map((d) => [d.refId, d.text]));
+  const experts = new Map(await Promise.all([...new Set(products.map((p) => p.typeSlug))].map(async (s) => [s, await expertBySlug(s)] as const)));
   return products.map((p) => {
     const fit = fitOf(p, space);
     const text = (byRef.get(erp.get(p.id) ?? "") ?? "").split("\n").filter((l) => !/^Κωδικός:|^Κατηγορία:|^Χαρακτηριστικά αυτού του τύπου/.test(l)).join("\n").slice(0, 2600);
@@ -410,6 +418,8 @@ async function dossiers(products: Product[], space: MySpace | null | undefined) 
       availability: p.availability.kind === "in-stock" ? `άμεσα διαθέσιμο${p.stockLeft ? ` (τελευταία ${p.stockLeft} τεμάχια)` : ""}` : p.noPrice ? "τιμή και διαθεσιμότητα στο κατάστημα" : "κατόπιν παραγγελίας",
       energyClass: p.energy?.cls ?? null, kwhPerYear: p.energy?.kwh ?? null,
       specs: (p.attrs ?? []).filter((a) => a.value !== "Όχι" && a.key !== "Μάρκα").map((a) => (a.value === "Ναι" ? a.key : `${a.key}: ${a.value}`)),
+      // συνδυασμοί χαρακτηριστικών που ΠΛΗΡΟΙ (ελεγμένοι σε κώδικα από τη μνήμη του ειδικού)
+      profiles: profilesOf(p.attrs ?? [], experts.get(p.typeSlug)?.profiles ?? []),
       dimsCm: p.dims ? { w: p.dims.w, h: p.dims.h, d: p.dims.d } : null, fit: fit?.text ?? null, fitKind: fit?.kind ?? null,
       fullDescription: text || (p.description ?? "").slice(0, 1500),
     };
@@ -441,7 +451,7 @@ const policy = (c: AdvisorContext["commerce"]) => [
   "Εγκατάσταση και σύνδεση από τον τεχνικό του καταστήματος της περιοχής· απόσυρση της παλιάς συσκευής.",
 ];
 
-async function compose(input: AdvisorInput, ctx: AdvisorContext, u: Understood, items: Dossier[], viewing: Dossier | null, notes: { relaxed: string[]; total: number; typeNames: string[]; focusShown: boolean; verified?: string[]; guide?: string; shipping?: ShippingAnswer | null; saved?: SaveAnswer | { unavailable: true } | { nothing: true } | null; knowledge?: KnowledgeHit[] }, near: NearResult | null) {
+async function compose(input: AdvisorInput, ctx: AdvisorContext, u: Understood, items: Dossier[], viewing: Dossier | null, notes: { relaxed: string[]; total: number; typeNames: string[]; focusShown: boolean; verified?: string[]; guide?: string; expert?: string; shipping?: ShippingAnswer | null; saved?: SaveAnswer | { unavailable: true } | { nothing: true } | null; knowledge?: KnowledgeHit[] }, near: NearResult | null) {
   const thread = (input.thread ?? []).slice(-8).map((t) => `${t.role === "user" ? "ΠΕΛΑΤΗΣ" : "ΕΡΜΗΣ"}: ${t.text.slice(0, 500)}`).join("\n");
   const r = await chat({
     feature: "advisor", accounting: "background", model: WRITER, json: true, maxTokens: 1200, timeoutMs: 18000, reasoning: "low", temperature: 0.5,
@@ -463,7 +473,7 @@ async function compose(input: AdvisorInput, ctx: AdvisorContext, u: Understood, 
 - Δεν αναφέρεις ότι είσαι AI.
 - ΘΕΜΑΤΑ: μιλάς ΜΟΝΟ για το κατάστημα — συσκευές, χρήση και συντήρησή τους, παραγγελίες, πληρωμές, μεταφορικά, εγγυήσεις, service, καταστήματα. Για οτιδήποτε άλλο (καιρός, ταινίες, ειδήσεις, αθλητικά, γενικές γνώσεις…) λες ευγενικά, σε μία πρόταση, ότι εδώ βοηθάς μόνο με αυτά, και ρωτάς τι συσκευή ψάχνει· picks=[].
 ${notes.typeNames.length > 1 ? `ΣΕΤ: ο πελάτης θέλει ΠΟΛΛΟΥΣ τύπους (${notes.typeNames.join(", ")}) — δίνεις τουλάχιστον ένα pick από ΚΑΘΕ τύπο (έχεις δελτία για όλους· ποτέ «δεν υπάρχει» για τύπο που έχει δελτίο)· αν δίνει συνολικό ποσό, διαλέγεις ώστε το ΑΘΡΟΙΣΜΑ να το τηρεί· λες ΠΑΝΤΑ το σύνολο σε €. Με priority="price": το φθηνότερο κάθε τύπου, ένα pick ανά τύπο. Έως 120 λέξεις.\n` : ""}Απαντάς ΜΟΝΟ με JSON: {"text": string (έως 90 λέξεις· για kind=advice έως 120), "picks": [{"i": number, "why": string (έως 16 λέξεις, το όφελος με απλά λόγια και το νούμερο που το στηρίζει)}]}.${(ctx.picks ?? 3) > 3 ? ` Δώσε έως ${ctx.picks} picks (όσα δελτία ταιριάζουν), με εύρος μαρκών, μεγεθών και τιμών, ώστε ο πελάτης να έχει πραγματική επιλογή.` : ""} ΑΚΡΙΒΕΙΑ: μόνο ό,τι είναι στο notes.verifiedOnAll ισχύει για ΟΛΑ τα δελτία· για κάθε άλλη απαίτηση (και ό,τι λέει το notes.relaxed) ΜΗ γράφεις «όλα»/«και τα τρία» — πες ποιο την πληροί, με τον αριθμό από το δελτίο του, και ποιο όχι. Για kind=advice: πρώτα απαντάς στην απορία με την ΤΕΧΝΟΓΝΩΣΙΑ, απλά και καθαρά, και μετά (αν υπάρχουν δελτία) δείχνεις 1–2 παραδείγματα από τον κατάλογο που την επιβεβαιώνουν. Για ερώτηση πολιτικής (kind=info) ή χωρίς δελτία: picks=[].
-${EXPERTISE}${notes.guide ? `\nΟΔΗΓΟΣ ΚΑΤΗΓΟΡΙΑΣ (γενική γνώση — με αυτόν κρίνεις τα νούμερα των δελτίων)\n${notes.guide}` : ""}` },
+${EXPERTISE}${notes.guide ? `\nΟΔΗΓΟΣ ΚΑΤΗΓΟΡΙΑΣ (γενική γνώση — με αυτόν κρίνεις τα νούμερα των δελτίων)\n${notes.guide}` : ""}${notes.expert ? `\nΜΝΗΜΗ ΕΙΔΙΚΟΥ (τι σημαίνει κάθε χαρακτηριστικό των δελτίων και η κλίμακά του· τα «profiles» κάθε δελτίου = συνδυασμοί που ΠΛΗΡΟΙ, ελεγμένοι): στη σύγκριση εξηγείς τη διαφορά με αυτά — τι σημαίνει στην πράξη η κάθε τιμή (χαμηλή/καλή/κορυφαία) και σε ποιο προφίλ ταιριάζει το κάθε προϊόν. Προφίλ λες ΜΟΝΟ αν είναι στα profiles του δελτίου.\n${notes.expert}` : ""}` },
       { role: "user", content: JSON.stringify({ thread, question: input.q, kind: u.kind, understood: u.understood, sizing: u.sizing, priority: u.priority, customerSpace: input.space ?? null, viewingNow: viewing, notes: { productTypes: notes.typeNames, matchingInCatalogue: notes.total, relaxed: notes.relaxed, verifiedOnAll: notes.verified ?? [], answeringAboutAlreadyShown: notes.focusShown }, storePolicy: policy(ctx.commerce), storeKnowledge: notes.knowledge?.length ? notes.knowledge : undefined, shipping: notes.shipping ?? undefined, saved: notes.saved ?? undefined, nearestStores: near ? { searchedFor: near.searched, found: near.found, locatedAs: near.located, stores: near.stores.map((x) => ({ name: x.name, address: x.address, city: x.city, zip: x.zip, phone: x.phone, km: x.km, today: x.today, openNow: x.openNow, services: x.services })) } : u.aboutStores ? { needPlace: true } : undefined, kwhPriceEur: ctx.kwhPrice ?? 0.19, dossiers: items.map((s, i) => ({ i, ...s, fitKind: undefined })) }) },
     ],
   }).catch(() => null);
@@ -516,6 +526,18 @@ async function advise(input: AdvisorInput, ctx: AdvisorContext): Promise<Advisor
   const placeChanged = !!u.place && u.place !== (input.state?.place ?? null);
   const near$ = u.place && (u.aboutStores || placeChanged) ? nearestStores(u.place).catch(() => null) : Promise.resolve(null);
   const know$ = searchKnowledge(knowQ, 5, knowVec).catch(() => [] as KnowledgeHit[]);
+  // πολλοί τύποι για διαφορετική χρήση («ηχοσύστημα», «θέρμανση», «καφετιέρα»): πρώτα «Για ποια χρήση;» — χωρίς έρευνα και σύνταξη
+  if (u.ask && u.focus === "new" && !u.homeSet && !u.needs.length && !u.maxPrice && !u.minPrice && !u.brands.length && !u.priority && !u.sizing && !u.maxWidth && !u.maxHeight && !u.maxDepth && !u.modelCodes.length && !u.save && !u.aboutShipping && !u.aboutStores && (u.kind === "products" || u.kind === "advice")) {
+    const prev = input.state ?? EMPTY_STATE;
+    const reply: AdvisorReply = {
+      q: input.q, understood: u.understood, products: [],
+      text: `Αυτό μπορεί να είναι ${u.ask.options.map((o) => types[o.type].node.name.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " ή $1")}. ${u.ask.q} Διάλεξε και σου δείχνω αμέσως τα κατάλληλα.`,
+      clarify: { noun: "", qs: [{ q: u.ask.q, options: u.ask.options.map(({ label, say }) => ({ label, say })) }] },
+      state: { ...prev, place: u.place ?? prev.place ?? null }, shown: shownIds,
+    };
+    if (uSnap && qvec) void qvec.then((v) => remember(input.q, v, uSnap, reply));
+    return reply;
+  }
   let chosen = u.types.map((i) => types[i]);
   if (u.homeSet && !chosen.length) { chosen = HOME_BASIC.map(([slug]) => types.find((t) => t.node.slug === slug)).filter((t): t is TypeRow => !!t); u.types = chosen.map((t) => t.i); u.typeNames = chosen.map((t) => t.node.name); if (u.kind !== "advice") u.kind = "products"; u.understood = ["Βασικός εξοπλισμός σπιτιού", ...u.understood.slice(0, 4)]; }
   if (!chosen.length && viewing?.typeSlug && (u.kind === "products" || u.kind === "advice") && u.focus === "new") { const t = types.find((x) => x.node.slug === viewing.typeSlug); if (t) { chosen = [t]; u.types = [t.i]; u.typeNames = [t.node.name]; } }
@@ -574,7 +596,7 @@ async function advise(input: AdvisorInput, ctx: AdvisorContext): Promise<Advisor
   ]);
   const [near, knowledge] = await Promise.all([near$, know$]);
   mark("stores");
-  const written = ai && !clarify ? await compose({ ...input, thread }, ctx, u, items, viewingDossier, { relaxed, total, typeNames: u.typeNames, focusShown: u.focus === "shown", verified, guide: await guidesText(chosen.map((t) => t.node.id)), shipping, saved, knowledge }, near) : null;
+  const written = ai && !clarify ? await compose({ ...input, thread }, ctx, u, items, viewingDossier, { relaxed, total, typeNames: u.typeNames, focusShown: u.focus === "shown", verified, guide: await guidesText(chosen.map((t) => t.node.id)), expert: await expertText(chosen.length ? chosen.map((t) => t.node.id) : [...new Set(candidates.map((p) => p.typeSlug))].map((sl) => types.find((t) => t.node.slug === sl)?.node.id ?? ""), new Set(candidates.flatMap((p) => (p.attrs ?? []).map((a) => a.key)))), shipping, saved, knowledge }, near) : null;
   mark("compose"); if (process.env.ADVISOR_DEBUG) console.log("      [advisor]", lap.join(" · "));
   const picks = written?.picks.length ? written.picks : items.slice(0, Math.max(ctx.picks ?? 3, chosen.length)).map((s, i) => ({ i, why: [s.energyClass ? `κλάση ${s.energyClass}` : null, ...s.specs.slice(0, 2), s.availability].filter(Boolean).join(" · ") }));
   const s0 = near?.found ? near.stores[0] : null;

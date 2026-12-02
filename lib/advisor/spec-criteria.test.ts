@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { firstNumber, indexSpecs, numberOf, passes, productPasses, titleMemory, titlePasses } from "./spec-criteria";
+import { firstNumber, indexSpecs, numberOf, passes, productPasses, profilesOf, titleMemory, titlePasses } from "./spec-criteria";
 
 test("αριθμοί όπως γράφονται στα χαρακτηριστικά", () => {
   assert.equal(firstNumber("9.000 Btu/h"), 9000);
@@ -49,4 +49,14 @@ test("μνήμη από τον τίτλο", () => {
   assert.equal(titlePasses("iPhone 17 256GB", { keys: ["Μνήμη Ram"], op: "gte", value: 8, need: "" }), null);
   assert.equal(titlePasses("iPhone 17 256GB", { keys: ["Αποθηκευτικός Χώρος"], op: "gte", value: 256, need: "" }), true);
   assert.equal(titlePasses("TV 55 120Hz", { keys: ["Ρυθμός ανανέωσης"], op: "gte", value: 100, need: "" }), null);
+});
+
+test("προφίλ: μόνο όταν ΟΛΟΙ οι συνδυασμοί επιβεβαιώνονται", () => {
+  const profiles = [
+    { label: "Για οικογένεια", conds: [{ keys: ["Χωρητικότητα"], op: "gte" as const, value: 9 }, { keys: ["Θόρυβος", "Επίπεδο θορύβου"], op: "lte" as const, value: 74 }], meaning: "" },
+    { label: "Αθόρυβο", conds: [{ keys: ["Θόρυβος"], op: "lte" as const, value: 70 }, { keys: ["Κινητήρας"], op: "has" as const, value: "inverter" }], meaning: "" },
+  ];
+  assert.deepEqual(profilesOf([{ key: "Χωρητικότητα", value: "10 kg" }, { key: "Επίπεδο θορύβου", value: "72 dB" }, { key: "Κινητήρας", value: "Inverter" }], profiles), ["Για οικογένεια"]);
+  assert.deepEqual(profilesOf([{ key: "Χωρητικότητα", value: "10 kg" }], profiles), []); // θόρυβος άγνωστος → όχι
+  assert.deepEqual(profilesOf([{ key: "Θόρυβος", value: "68 dB" }, { key: "Κινητήρας", value: "Inverter Direct Drive" }, { key: "Χωρητικότητα", value: "8 kg" }], profiles), ["Αθόρυβο"]);
 });

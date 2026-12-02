@@ -48,6 +48,14 @@ export function productPasses(values: { key: string; value: string }[], c: SpecC
   return judged ? false : null;
 }
 
+export interface ExpertCond { keys: string[]; op: Op; value: number | string }
+export interface ExpertProfile { label: string; conds: ExpertCond[]; meaning: string }
+
+/** Τα προφίλ (συνδυασμοί χαρακτηριστικών) που ΠΛΗΡΟΙ ένα προϊόν: όλα τα κριτήρια περνούν — ανεπιβεβαίωτο δεν μετράει. */
+export function profilesOf(attrs: { key: string; value: string }[], profiles: ExpertProfile[]): string[] {
+  return profiles.filter((p) => p.conds.length && p.conds.every((c) => productPasses(attrs.filter((a) => c.keys.includes(a.key)), { ...c, need: "" }) === true)).map((p) => p.label);
+}
+
 export interface SpecKeyInfo { key: string; count: number; samples: string[]; min: number | null; max: number | null }
 
 /** Από τις γραμμές (κλειδί, τιμή) μιας κατηγορίας: τα κλειδιά με αρκετά προϊόντα, δείγματα τιμών και αριθμητικό εύρος. */
