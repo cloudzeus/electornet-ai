@@ -10,3 +10,13 @@ CREATE TABLE IF NOT EXISTS "SpecLabelAlias" (
   "updatedAt" TIMESTAMP(3) NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "SpecLabelAlias_label_groupS1Id_key" ON "SpecLabelAlias"("label", "groupS1Id");
+
+-- Κέντρο εισαγωγής: μνήμη «τιμή/διαδρομή κατηγορίας αρχείου → κατηγορία site», κοινή για όλους τους προμηθευτές.
+CREATE TABLE IF NOT EXISTS "CategoryAlias" (
+  "id"         TEXT PRIMARY KEY,
+  "value"      TEXT NOT NULL,
+  "categoryId" TEXT,
+  "uses"       INTEGER NOT NULL DEFAULT 1,
+  "updatedAt"  TIMESTAMP(3) NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "CategoryAlias_value_key" ON "CategoryAlias"("value");

@@ -3711,3 +3711,12 @@ model SpecLabelAlias {
 
   @@unique([label, groupS1Id])
 }
+
+/// Τιμή κατηγορίας αρχείου (ή διαδρομή) → δική μας κατηγορία, κοινή για όλους τους προμηθευτές
+model CategoryAlias {
+  id         String   @id @default(cuid())
+  value      String   @unique // labelNorm της τιμής/διαδρομής
+  categoryId String? // null = ο χρήστης την άφησε ρητά χωρίς κατηγορία
+  uses       Int      @default(1)
+  updatedAt  DateTime @updatedAt
+}

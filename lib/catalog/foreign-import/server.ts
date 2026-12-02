@@ -18,6 +18,8 @@ import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
 import { categoryOptions } from "@/lib/catalog/foreign-import/options";
+import { loadCategoryContext, rememberCategories } from "@/lib/catalog/import-hub/category-memory";
+import { matchCategory, type CatHow, type CatPick } from "@/lib/data-import";
 import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 
@@ -59,6 +61,21 @@ export async function assertConfigIds(config: MappingConfig): Promise<void> {
   if (nm !== ids.marks.length) throw new UserError("Κάποια εμπορική σήμανση της αντιστοίχισης δεν υπάρχει πια — ξαναδιάλεξέ τη.");
 }
 
+/** Ο καταρράκτης κατηγορίας για γραμμές χωρίς κατηγορία: rowNo → πρόταση. Μόνο ανάγνωση. */
+async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => string | undefined): Promise<Map<number, CatPick>> {
+  const ctx = await loadCategoryContext(rows.map((r) => r.brandId).filter((x): x is string => !!x));
+  const out = new Map<number, CatPick>();
+  for (const r of rows) {
+    const f = r.fields;
+    const pick = matchCategory({
+      value: r.categoryRaw, name: (f.name || f.shortDesc || f.code || f.factoryCode || "").trim(),
+      brand: (r.brandId && brandName(r.brandId)) || undefined, model: (f.factoryCode || f.code || "").trim() || undefined,
+    }, ctx);
+    if (pick) out.set(r.rowNo, pick);
+  }
+  return out;
+}
+
 const SHEET = "Εισαγωγή";
 const keyOf = (rowNo: number) => `${SHEET}#${rowNo}`;
 const LABEL = Object.fromEntries(FIELDS.map((f) => [f.key, f.header])) as Record<FieldKey, string>;
@@ -82,7 +99,7 @@ async function inChunks<T, R>(values: T[], fn: (part: T[]) => Promise<R[]>): Pro
  */
 async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS): Promise<Ctx[]> {
   const { policy } = opts;
-  const foreign = only ? all.filter((r) => only.rowNos.has(r.rowNo)) : all;
+  let foreign = only ? all.filter((r) => only.rowNos.has(r.rowNo)) : all;
   // ---- αντιστοίχιση με το SoftOne ----
   const t = (s?: string) => (s ?? "").trim();
   const mtrls = foreign.map((r) => Number(t(r.fields.mtrl))).filter((n) => Number.isInteger(n) && n > 0);
@@ -104,6 +121,14 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   const index = buildMatchIndex(items.map((i) => ({ ...i, brandId: i.manufacturerS1Id != null ? brandOfS1.get(String(i.manufacturerS1Id)) ?? null : null })));
   const matches = resolveMatches(foreign, index);
   const mtrlOf = new Map(matches.map((m) => [m.rowNo, m.mtrl]));
+  // Νέα είδη χωρίς κατηγορία από στήλη/φύλλο: καταρράκτης μνήμη → διαδρομή → αδελφό → λέξεις (σε αντίγραφα — το αποθηκευμένο αρχείο δεν αλλάζει)
+  const catHow = new Map<number, CatHow>();
+  const noCat = foreign.filter((r) => !r.categoryId && mtrlOf.get(r.rowNo) == null);
+  if (noCat.length) {
+    const picks = await cascadeCategories(noCat, (id) => brandName.get(id));
+    for (const [n, p] of picks) catHow.set(n, p.how);
+    if (picks.size) foreign = foreign.map((r) => (picks.has(r.rowNo) ? { ...r, categoryId: picks.get(r.rowNo)!.categoryId } : r));
+  }
   const itemOf = new Map(items.map((i) => [i.mtrl, i]));
   // Έλεγχοι ανάμεσα σε γραμμές σε όλο το αρχείο: φρέσκια αντιστοίχιση για όσες ξαναϋπολογίζονται, αποθηκευμένη για τις άλλες
   const allMtrl = new Map<number, number | null>(all.map((r) => [r.rowNo, null]));
@@ -164,7 +189,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     const m = matches[i];
     const it = m.mtrl != null ? itemOf.get(m.mtrl) : undefined;
     const code = t(row.fields.code) || t(row.fields.factoryCode);
-    const plan: ForeignPlanRow = { rowNo: row.rowNo, title: it?.name ?? (t(row.fields.name) || code), status: "unchanged", mtrl: m.mtrl ?? undefined, code: it?.code ?? (code || undefined), changes: [], media: 0, warnings: [] };
+    const plan: ForeignPlanRow = { rowNo: row.rowNo, title: it?.name ?? (t(row.fields.name) || code), status: "unchanged", mtrl: m.mtrl ?? undefined, code: it?.code ?? (code || undefined), ...(catHow.has(row.rowNo) ? { categoryHow: catHow.get(row.rowNo) } : {}), changes: [], media: 0, warnings: [] };
     if (it) {
       // Λάθος ταίριασμα πρέπει να φαίνεται: το όνομα του αρχείου δίπλα στο δικό μας και με ποιο κλειδί βρέθηκε
       if (t(row.fields.name)) plan.fileName = t(row.fields.name);
@@ -631,6 +656,8 @@ export async function setRowCategories(jobId: string, picks: Record<number, stri
   const ids = [...new Set(Object.values(picks))];
   const valid = new Set((await db.category.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id));
   const foreign = stored.foreign.map((r) => (picks[r.rowNo] && valid.has(picks[r.rowNo]) && !r.categoryId ? { ...r, categoryId: picks[r.rowNo] } : r));
+  // Επιβεβαιωμένες από τον χρήστη: θυμόμαστε την τιμή της στήλης κατηγορίας (όχι τις προτάσεις AI που δεν επιβεβαιώθηκαν)
+  await rememberCategories(Object.fromEntries(stored.foreign.filter((r) => r.categoryRaw && picks[r.rowNo] && valid.has(picks[r.rowNo]) && !r.categoryId).map((r) => [r.categoryRaw!, picks[r.rowNo]])));
   await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, foreign } as object } });
   return replanForeign(jobId);
 }
@@ -664,7 +691,7 @@ export async function categorySpecs(ids: string[]): Promise<CategorySpecs> {
   return Object.fromEntries(cats.map((c, i) => { const g = gid[i] != null ? groups.get(gid[i]!) : undefined; return [c.id, { name: paths.get(c.id) ?? c.name, group: g?.name ?? null, specs: g?.specs.map((x) => x.name) ?? [] }]; }));
 }
 
-export type FileCategoryGuess = { rowNo: number; label: string; categoryId: string; sure: boolean };
+export type FileCategoryGuess = { rowNo: number; label: string; categoryId: string; sure: boolean; /** από τον καταρράκτη (μνήμη/διαδρομή/αδελφό/λέξεις)· λείπει όταν το πρότεινε το AI */ how?: CatHow };
 /**
  * «Μάντεψε κατηγορίες» για ΟΛΟ το φύλλο (όχι μόνο τις πρώτες γραμμές): οι γραμμές χωρίς κατηγορία από στήλη/φύλλο πάνε στο AI
  * με όνομα, μάρκα και λίγα στοιχεία. Μόνο προτάσεις — τίποτα δεν γράφεται.
@@ -676,12 +703,18 @@ export async function guessFileCategories(matrix: string[][], headerRow: number,
   const ids = [...new Set(todo.map((r) => r.brandId).filter((x): x is string => !!x))];
   const brands = new Map((await db.brand.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((b) => [b.id, b.name]));
   const label = (r: ForeignRow) => (r.fields.name || r.fields.shortDesc || r.fields.code || r.fields.factoryCode || "").trim();
-  const res = await suggestProductCategories(todo.map((r) => ({
+  // Πρώτα ο καταρράκτης· στο AI πάνε μόνο όσες γραμμές μένουν
+  const cascaded = await cascadeCategories(todo, (id) => brands.get(id));
+  const nameOf0 = new Map(todo.map((r) => [String(r.rowNo), label(r)]));
+  const own: FileCategoryGuess[] = [...cascaded].map(([rowNo, p]) => ({ rowNo, label: nameOf0.get(String(rowNo)) ?? "", categoryId: p.categoryId, sure: p.sure, how: p.how }));
+  const rest = todo.filter((r) => !cascaded.has(r.rowNo));
+  if (!rest.length) return { guesses: own, asked: 0, left: 0, options: (await categoryOptions()).map((o) => ({ id: o.id, name: o.path })), total: todo.length };
+  const res = await suggestProductCategories(rest.map((r) => ({
     key: String(r.rowNo), name: label(r), ...(r.brandId && brands.get(r.brandId) ? { brand: brands.get(r.brandId)! } : {}),
     extra: [r.fields.shortDesc, r.fields.descText?.slice(0, 120), Object.entries(r.specs).slice(0, 6).map(([k, v]) => `${k}: ${v}`).join(" · ")].filter(Boolean).join(" · "),
   })));
-  const nameOf = new Map(todo.map((r) => [String(r.rowNo), label(r)]));
-  return { guesses: res.guesses.map((g) => ({ rowNo: Number(g.key), label: nameOf.get(g.key) ?? "", categoryId: g.categoryId, sure: g.sure })), asked: res.asked, left: res.left, options: res.options, total: todo.length };
+  const nameOf = nameOf0;
+  return { guesses: [...own, ...res.guesses.map((g) => ({ rowNo: Number(g.key), label: nameOf.get(g.key) ?? "", categoryId: g.categoryId, sure: g.sure }))], asked: res.asked, left: res.left, options: res.options, total: todo.length };
 }
 
 /** Καμία εγγραφή: ίδιοι κανόνες με το σχέδιο (κανόνας τιμής ανά μάρκα/κατηγορία, ΦΠΑ από αδελφά είδη, ομάδα από την κατηγορία). */

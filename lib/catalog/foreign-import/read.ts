@@ -2,6 +2,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 import iconv from "iconv-lite";
 import { db } from "@/lib/db";
+import { rememberCategories } from "@/lib/catalog/import-hub/category-memory";
 import { cellText } from "@/lib/catalog/supplier-sheet";
 import { configToSaved, headerSignature, parseCsv, numCell, UserError, type MappingConfig, type SavedConfig, type SavedPrice } from "@/lib/catalog/foreign-import/core";
 
@@ -92,5 +93,7 @@ export async function autosaveMapping(saveAs: string, fileName: string, headers:
   const old = await findMapping(headers);
   const name = saveAs || old?.name || fileName.replace(/\.[^./\\]+$/, "").trim().slice(0, 80) || "Αντιστοίχιση";
   const merged = { ...config, brandMap: { ...old?.config.brandMap, ...config.brandMap }, categoryMap: { ...old?.config.categoryMap, ...config.categoryMap } };
+  // Οι αντιστοιχίσεις τιμών κατηγορίας του χρήστη γίνονται και μνήμη για όλα τα αρχεία (όχι τα «χωρίς κατηγορία»)
+  await rememberCategories(Object.fromEntries(Object.entries(config.categoryMap ?? {}).filter(([, v]) => v)));
   return saveMapping(name, headers, merged, staffId, price);
 }

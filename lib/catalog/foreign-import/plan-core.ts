@@ -1,3 +1,4 @@
+import type { CatHow } from "@/lib/data-import";
 import { labelKey, normEan, barcodeKey, type ForeignRow, type MatchKind } from "@/lib/catalog/foreign-import/core";
 import { parseMoney, priceFrom, type Rounding } from "@/lib/catalog/pricing/markup";
 
@@ -23,6 +24,8 @@ export type ForeignPlanRow = {
   rowNo: number; title: string; status: RowStatus; mtrl?: number; code?: string;
   /** υπάρχον είδος: το όνομα της γραμμής στο αρχείο (δίπλα στο δικό μας) και με ποιο κλειδί βρέθηκε — για να φαίνεται λάθος ταίριασμα */
   fileName?: string; matchedBy?: MatchKind;
+  /** πώς βρέθηκε η κατηγορία site ενός νέου είδους χωρίς κατηγορία στο αρχείο: καταρράκτης (μνήμη/διαδρομή/αδελφό/λέξεις) */
+  categoryHow?: CatHow | "ai" | "column" | "sheet";
   /** υπάρχον είδος με «Εξαίρεση Web» στο SoftOne (MTREXTRA.BOOL04): δεν ανεβαίνει στο site — μένει εκτός εισαγωγής εκτός αν το ζητήσει ο χρήστης */
   webExcluded?: boolean;
   /** ό,τι χρειάζεται η προεπισκόπηση της κάρτας (νέο είδος: από το αρχείο· υπάρχον: η κύρια φωτογραφία του και μετά οι νέες) — του eshop πέρα από τίτλο/τιμή (μάρκα, οι φωτογραφίες του αρχείου με τη σειρά τους — η πρώτη είναι η κύρια) */
