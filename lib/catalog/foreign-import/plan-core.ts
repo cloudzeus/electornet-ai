@@ -1,6 +1,6 @@
 import type { CatHow, Source, PreviewRow, RowStatus as PreviewStatus } from "@/lib/data-import";
 import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
-import { previewGroups, addChanges, diffOf, targetsOf, MATCHED, NEW_HIDDEN_NOTE, PRICE_LABEL, FLAG_LABEL, SOFTONE, ESHOP } from "@/lib/catalog/supplier-import-preview";
+import { previewGroups, addChanges, diffOf, targetsOf, MATCHED, newItemNote, PRICE_LABEL, FLAG_LABEL, SOFTONE, ESHOP } from "@/lib/catalog/supplier-import-preview";
 import { labelKey, normEan, barcodeKey, type ForeignRow, type MatchKind } from "@/lib/catalog/foreign-import/core";
 import { parseMoney, priceFrom, type Rounding } from "@/lib/catalog/pricing/markup";
 import { NO_CREATE_NOTE } from "@/lib/catalog/supplier-import-core";
@@ -30,7 +30,7 @@ export type ForeignPlanRow = {
   /** πώς βρέθηκε η κατηγορία site ενός νέου είδους χωρίς κατηγορία στο αρχείο: καταρράκτης (μνήμη/διαδρομή/αδελφό/λέξεις) */
   categoryHow?: CatHow | "ai" | "column" | "sheet";
   /** αβέβαιη πρόταση του καταρράκτη (λέξεις/διαδρομή χωρίς μοναδικό ταίριασμα…): ΔΕΝ εφαρμόζεται — προτείνεται για αποδοχή */
-  categoryHint?: { categoryId: string; how: CatHow; why: string };
+  categoryHint?: { categoryId: string; how: CatHow; why: string; /** υποψήφιες για ρητή επιλογή στην προεπισκόπηση (καλύτερη πρώτη) */ candidates?: { categoryId: string; path: string; kinds: CatHow[] }[] };
   /** υπάρχον είδος με «Εξαίρεση Web» στο SoftOne (MTREXTRA.BOOL04): δεν ανεβαίνει στο site — μένει εκτός εισαγωγής εκτός αν το ζητήσει ο χρήστης */
   webExcluded?: boolean;
   /** ό,τι χρειάζεται η προεπισκόπηση της κάρτας (νέο είδος: από το αρχείο· υπάρχον: η κύρια φωτογραφία του και μετά οι νέες) — του eshop πέρα από τίτλο/τιμή (μάρκα, οι φωτογραφίες του αρχείου με τη σειρά τους — η πρώτη είναι η κύρια) */
@@ -245,8 +245,10 @@ export function wantedWebExcluded(current: boolean | null, file: WebExcludedChoi
 
 /** Γραμμή «Σε αναμονή» (κλειστή εγγραφή στο SoftOne): στην προεπισκόπηση είναι ενημέρωση με τα επίπεδα SoftOne σε αναμονή. */
 export const WAITING_NOTE = "Σε αναμονή: η εγγραφή στο SoftOne είναι κλειστή — όσα γράφονται εκεί δεν γράφονται τώρα.";
-const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
+export const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
 const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", file: "ίδια με γνωστά είδη του αρχείου", specs: "τα χαρακτηριστικά του", icecat: "Icecat", eprel: "EPREL", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου" };
+/** Νέο είδος με αβέβαιη πρόταση κατηγορίας: δεν εφαρμόζεται χωρίς ρητή επιλογή από τις υποψήφιες. */
+export const NO_CATEGORY_YET = "Χωρίς κατηγορία: διάλεξε μία από τις προτάσεις";
 const eur = (n: number) => `${n.toLocaleString("el-GR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;
 const yesNo = (b: boolean) => (b ? "Ναι" : "Όχι");
 
@@ -276,9 +278,10 @@ export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>, s
     status: PREVIEW_STATUS[r.status],
     ...(r.mtrl != null ? { ref: { label: `MTRL ${r.mtrl}` } } : {}),
     ...(r.matchedBy ? { matchedBy: MATCHED[r.matchedBy] } : {}),
-    ...(r.card?.category ? { category: { label: r.card.category, ...(r.categoryHow ? { source: CAT_SOURCE[r.categoryHow] } : {}) } } : {}),
+    ...(r.card?.category ? { category: { label: r.card.category, ...(r.categoryHow ? { source: CAT_SOURCE[r.categoryHow] } : {}) } }
+      : r.categoryHint?.candidates?.length ? { category: { label: NO_CATEGORY_YET, pending: true, candidates: r.categoryHint.candidates.map((c) => ({ id: c.categoryId, label: c.path, evidence: [...new Set(c.kinds.map((k) => CAT_SOURCE[k]))] })) } } : {}),
     groups: out,
-    notes: [...(r.notes ?? []), ...(r.categoryHint ? [`Πρόταση κατηγορίας (δεν εφαρμόστηκε): ${r.categoryHint.why}`] : []), ...(isNew ? [NEW_HIDDEN_NOTE] : [])],
+    notes: [...(r.notes ?? []), ...(r.categoryHint ? [`Πρόταση κατηγορίας (δεν εφαρμόστηκε): ${r.categoryHint.why}`] : []), ...(isNew ? [newItemNote(sw.flagOn)] : [])],
     warnings: r.status === "waiting" ? [WAITING_NOTE, ...r.warnings] : r.warnings,
     errors: r.problem ? [r.problem] : [],
   };

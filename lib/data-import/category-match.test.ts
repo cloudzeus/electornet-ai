@@ -234,3 +234,24 @@ test("Icecat χωρίς μαθημένο πίνακα: ασθενής ψήφος
   const m = scoreCategories({ name: "x", icecat: "Headphones & Headsets" }, { nodes: n, memory: { [categoryMemoryKey("Headphones & Headsets")]: "tv" }, siblings: [] });
   assert.equal(m.pick?.categoryId, "tv"); assert.equal(m.pick?.how, "icecat");
 });
+
+import { topCandidates } from "./category-match";
+
+test("scoreCategories: οι υποψήφιες κρατούν τα είδη τεκμηρίων (και τις λέξεις)", () => {
+  const { candidates } = scoreCategories({ name: "Πλυντήριο Ρούχων Bosch 9kg", brand: "Samsung", model: "WW90T554DAW" }, ctx({ siblings: [{ brand: "SAMSUNG", model: "WW80T554DAW", categoryId: "wm" }] }));
+  const wm = candidates.find((c) => c.categoryId === "wm")!;
+  assert.ok(wm.kinds.includes("sibling") && wm.kinds.includes("keywords"));
+});
+
+test("topCandidates: καλύτερη πρώτη, μόνο γνωστές κατηγορίες, έως max, με διαδρομή", () => {
+  const out = topCandidates([
+    { categoryId: "dr", score: 2, evidence: [], kinds: ["keywords"] },
+    { categoryId: "gone", score: 9, evidence: [], kinds: ["file"] },
+    { categoryId: "wm", score: 5, evidence: [], kinds: ["sibling", "keywords"] },
+    { categoryId: "acc-tv", score: 1, evidence: [], kinds: ["path"] },
+  ], nodes, 2);
+  assert.deepEqual(out, [
+    { categoryId: "wm", path: "Οικιακές συσκευές › Πλυντήρια ρούχων", kinds: ["sibling", "keywords"] },
+    { categoryId: "dr", path: "Οικιακές συσκευές › Στεγνωτήρια", kinds: ["keywords"] },
+  ]);
+});

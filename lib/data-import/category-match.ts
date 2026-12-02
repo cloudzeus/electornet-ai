@@ -22,7 +22,7 @@ export interface CatContext {
   eprelVotes?: Votes;
 }
 export interface CatInput { value?: string; name: string; brand?: string; model?: string; /** ετικέτες του κελιού χαρακτηριστικών / «Ετικέτα: τιμή» της περιγραφής */ labels?: string[]; icecat?: string; eprel?: string }
-export interface CatCandidate { categoryId: string; score: number; evidence: string[] }
+export interface CatCandidate { categoryId: string; score: number; evidence: string[]; /** είδη τεκμηρίων (και οι λέξεις του ονόματος) */ kinds: CatHow[] }
 
 /**
  * «A > B > C», «A/B/C», «A | B», «A » B», «A › B», «A\B» → ["A","B","C"]. Αριθμός κολλητά μετά από ≥ 5 πεζά γράμματα φεύγει
@@ -260,7 +260,7 @@ export function scoreCategories(input: CatInput, ctx: CatContext): { pick: CatPi
       if (id === null) return { pick: null, candidates: [] }; // ο χρήστης την άφησε ρητά χωρίς κατηγορία
       if (ctx.nodes.some((n) => n.id === id)) {
         const why = `Την έχεις ξαναδιαλέξει για «${value}».`;
-        return { pick: { categoryId: id, how: "memory", sure: true, why }, candidates: [{ categoryId: id, score: Infinity, evidence: [why] }] };
+        return { pick: { categoryId: id, how: "memory", sure: true, why }, candidates: [{ categoryId: id, score: Infinity, evidence: [why], kinds: ["memory"] }] };
       }
     }
   }
@@ -279,21 +279,28 @@ export function scoreCategories(input: CatInput, ctx: CatContext): { pick: CatPi
   if (input.brand && input.name) evs.push(...fromSiblingName(input.name, input.brand, ctx.siblings));
   if (input.name) evs.push(...fromKeywords(input.name, ctx.nodes));
 
-  const by = new Map<string, { score: number; evidence: string[]; kinds: Set<CatHow>; strong: boolean; top: Ev }>();
+  const by = new Map<string, { score: number; evidence: string[]; kinds: Set<CatHow>; all: Set<CatHow>; strong: boolean; top: Ev }>();
   for (const e of evs) {
     if (!byId.has(e.categoryId) || e.w <= 0) continue; // κατηγορία που δεν υπάρχει πια
-    const c = by.get(e.categoryId) ?? { score: 0, evidence: [], kinds: new Set<CatHow>(), strong: false, top: e };
-    c.score += e.w; c.evidence.push(e.why); c.strong ||= !!e.strong;
+    const c = by.get(e.categoryId) ?? { score: 0, evidence: [], kinds: new Set<CatHow>(), all: new Set<CatHow>(), strong: false, top: e };
+    c.score += e.w; c.evidence.push(e.why); c.strong ||= !!e.strong; c.all.add(e.how);
     if (e.how !== "keywords") c.kinds.add(e.how);
     if (e.w > c.top.w) c.top = e;
     by.set(e.categoryId, c);
   }
   const ranked = [...by].sort((a, b) => b[1].score - a[1].score);
-  const candidates = ranked.map(([categoryId, c]) => ({ categoryId, score: Math.round(c.score * 100) / 100, evidence: c.evidence }));
+  const candidates = ranked.map(([categoryId, c]) => ({ categoryId, score: Math.round(c.score * 100) / 100, evidence: c.evidence, kinds: [...c.all] }));
   if (!ranked.length) return { pick: null, candidates };
   const [id, top] = ranked[0], second = ranked[1]?.[1].score ?? 0;
   const sure = (top.strong || top.kinds.size >= 2) && top.score >= 1.5 * second;
   return { pick: { categoryId: id, how: top.top.how, sure, why: `${top.evidence.join(" · ")}.` }, candidates };
+}
+
+/** Οι υποψήφιες για επιλογή από τον χρήστη: καλύτερη πρώτη, μόνο κατηγορίες που υπάρχουν, έως `max`, με τη διαδρομή τους. */
+export function topCandidates(candidates: CatCandidate[], nodes: CatNode[], max = 4): { categoryId: string; path: string; kinds: CatHow[] }[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  return [...candidates].sort((a, b) => b.score - a.score).filter((c) => byId.has(c.categoryId)).slice(0, max)
+    .map((c) => ({ categoryId: c.categoryId, path: byId.get(c.categoryId)!.path.join(" › "), kinds: c.kinds }));
 }
 
 /** Η καλύτερη κατηγορία (ή null = ό,τι μένει πάει στο AI) — το scoreCategories χωρίς τη λίστα υποψηφίων. */

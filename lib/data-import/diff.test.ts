@@ -17,3 +17,40 @@ test("summarize: highlighted μόνο σε fill/update με highlight", () => {
 test("summarize: κενή λίστα = όλα μηδέν", () => {
   assert.deepEqual(summarize([]), { create: 0, fill: 0, update: 0, unchanged: 0, problem: 0, highlighted: 0 });
 });
+
+import { seenSig, seenChanged, retryKeys, SEEN_CHANGED } from "./diff";
+
+test("seenSig: κατάσταση + εγγραφή που βρέθηκε", () => {
+  assert.equal(seenSig({ status: "fill", ref: { label: "MTRL 5" } }), "fill|MTRL 5");
+  assert.equal(seenSig({ status: "create" }), "create|");
+});
+
+test("seenChanged: χωρίς seen (άλλος καλών) δεν φρουρεί", () => {
+  assert.equal(seenChanged(undefined, "a", { status: "fill" }), false);
+});
+
+test("seenChanged: ίδια κατάσταση και εγγραφή = εκτελείται", () => {
+  assert.equal(seenChanged({ a: "fill|MTRL 5" }, "a", { status: "fill", ref: { label: "MTRL 5" } }), false);
+});
+
+test("seenChanged: άλλη ενέργεια, άλλο είδος ή γραμμή που δεν είδε = άρνηση", () => {
+  assert.equal(seenChanged({ a: "create|" }, "a", { status: "fill", ref: { label: "MTRL 5" } }), true);
+  assert.equal(seenChanged({ a: "fill|MTRL 5" }, "a", { status: "fill", ref: { label: "MTRL 6" } }), true);
+  assert.equal(seenChanged({ a: "fill|MTRL 5" }, "b", { status: "fill", ref: { label: "MTRL 5" } }), true);
+  assert.match(SEEN_CHANGED, /Άλλαξε από την προεπισκόπηση/);
+});
+
+test("retryKeys: μόνο όσες απέτυχαν, όχι όσες άλλαξαν από την προεπισκόπηση", () => {
+  const k = retryKeys({ a: { ok: true }, b: { ok: false }, c: { ok: false, stale: true }, d: { ok: false } });
+  assert.deepEqual(k, ["b", "d"]);
+  assert.deepEqual(retryKeys({}), []);
+});
+
+import { parseSeen } from "./diff";
+test("parseSeen: μόνο αντικείμενο με κείμενα· αλλιώς undefined (ο καλών το απορρίπτει)", () => {
+  assert.deepEqual(parseSeen('{"a":"fill|MTRL 5","b":3}'), { a: "fill|MTRL 5" });
+  assert.deepEqual(parseSeen({ "7": "create|" }), { "7": "create|" });
+  assert.equal(parseSeen("χάλια"), undefined);
+  assert.equal(parseSeen(null), undefined);
+  assert.equal(parseSeen("[1,2]"), undefined);
+});

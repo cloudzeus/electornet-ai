@@ -8,7 +8,7 @@ import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 const FIELD_LABELS = new Set(["Όνομα", "Βάρος (kg)", "Web κατηγορία", "Περιγραφή για Web"]);
 const base: PlanRow = { key: "Πλυντήρια#4", sheet: "Πλυντήρια", rowNo: 4, groupS1Id: 12, group: "Πλυντήρια ρούχων", action: "fill", title: "Δοκιμαστικό πλυντήριο 9kg", changes: [], errors: [], warnings: [] };
 
-test("planRowPreview: υπάρχον είδος — ομάδες, κατάσταση, σύνδεσμος, «Μπαίνει τώρα στο eshop»", () => {
+test("planRowPreview: υπάρχον είδος — ομάδες, κατάσταση, σύνδεσμος, «Θα μπει στο eshop»", () => {
   const r: PlanRow = {
     ...base, mtrl: 900001, code: "TST-9", productId: "p1", matchedBy: "ean", entersEshop: true,
     eshopFill: [{ level: "fields", label: "Πεδία eshop" }, { level: "webPrice", label: "Τιμή web", pending: true, note: "αναμένει δοκιμή" }],
@@ -61,4 +61,11 @@ test("planRowPreview: χωρίς ομάδα → χωρίς κατηγορία· 
   assert.equal(p.category, undefined);
   assert.deepEqual([p.groups[0].title, p.groups[0].state, p.groups[0].stateNote], ["Εξαίρεση Web", "pending", WEB_FLAG_OFF]);
   assert.equal(planRowPreview({ ...base, changes: [{ label: "Εξαίρεση Web", from: "Όχι", to: "Ναι" }] }, FIELD_LABELS, true).groups[0].state, undefined);
+});
+
+import { NEW_INACTIVE_NOTE } from "./supplier-import-preview";
+test("planRowPreview: νέο με κλειστή εγγραφή Εξαίρεσης Web → «ανενεργό», όχι «Εξαίρεση Web»", () => {
+  const p = planRowPreview({ ...base, action: "create", code: "TST-NEW", changes: [] }, FIELD_LABELS, true, false);
+  assert.ok(p.notes.includes(NEW_INACTIVE_NOTE) && !p.notes.includes(NEW_HIDDEN_NOTE));
+  assert.match(NEW_INACTIVE_NOTE, /ανενεργό/);
 });

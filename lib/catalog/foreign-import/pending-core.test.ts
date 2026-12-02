@@ -132,3 +132,11 @@ test("newItemActivation: ενεργοποίηση μόνο με επιβεβαι
   assert.deepEqual(newItemActivation({ flagOn: true, flag: { ok: true }, activate: false }), { activate: false });
   assert.match(activateFailNote("Χ."), /^Ενεργοποίηση: Χ\. Το είδος έμεινε ανενεργό στο SoftOne\.$/);
 });
+
+import { NEW_INACTIVE_NOTE as INACTIVE, ACTIVE_FLAG_OFF_NOTE } from "./pending-core";
+test("newItemActivation: «Ζήτησες Εξαίρεση Web» μόνο όταν ο χρήστης τη ζήτησε (template: όχι)", () => {
+  assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: false, askedFlag: false }), { activate: false, note: INACTIVE });
+  assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: true, askedFlag: false }), { activate: false, note: ACTIVE_FLAG_OFF_NOTE });
+  assert.doesNotMatch(INACTIVE + ACTIVE_FLAG_OFF_NOTE, /Ζήτησες «Εξαίρεση Web»/);
+  assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: true }), { activate: false, note: FLAG_OFF_NOTE });
+});

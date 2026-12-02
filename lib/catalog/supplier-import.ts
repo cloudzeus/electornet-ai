@@ -24,7 +24,7 @@ import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, 
 import { stdFollowCcc } from "@/lib/catalog/dims-missing-core";
 import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, ENRICH_DEFAULT, SKIPPED_NOTE, LATE_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
 import { loadValueMemory, type ValueMemory } from "@/lib/catalog/import-hub/value-memory";
-import type { PreviewRow, Source } from "@/lib/data-import";
+import { seenChanged, SEEN_CHANGED, type PreviewRow, type Source } from "@/lib/data-import";
 import { planRowPreview, PRICE_LABEL, FLAG_LABEL, PHOTO_LABEL, TABLE_LABEL } from "@/lib/catalog/supplier-import-preview";
 
 /**
@@ -55,6 +55,8 @@ export interface ImportOptions {
   enrich?: EnrichOpts;
   /** «Εξαίρεση Web» ειδών που υπάρχουν ήδη (keep/hide/show)· απουσία = καμία αλλαγή. Τα νέα είδη μπαίνουν πάντα κρυφά (το κάνει η έγκριση). */
   webExcluded?: WebExcludedOpts;
+  /** Η γραμμή όπως την είδε ο χρήστης στην προεπισκόπηση (`seenSig`, ανά κλειδί): όποια διαφέρει τώρα δεν εκτελείται */
+  seen?: Record<string, string>;
   /** Εσωτερικό: η συμπλήρωση έγινε ήδη (επανάληψη «υπάρχει ήδη» μέσα στην ίδια εκτέλεση) — δεν ξαναψάχνει */
   preEnriched?: Map<string, Enriched>;
 }
@@ -328,11 +330,15 @@ export async function planImport(file: ParsedFile, opts: ImportOptions): Promise
 /** Ετικέτες πεδίων του είδους (στήλες του template + πεδία SoftOne + web κατηγορία): στην προεπισκόπηση ό,τι άλλο είναι χαρακτηριστικό. */
 export const FIELD_LABELS = new Set([...FIELDS.map((f) => f.header), ...Object.values(ITEM_FIELDS).map((f) => f.label), WEB_GROUP_LABEL]);
 /** Το σχέδιο → γενικές γραμμές «πριν → μετά» της κοινής προεπισκόπησης. */
-export const toPreview = (plan: Plan, toSoftone: boolean): PreviewRow[] => plan.rows.map((r) => planRowPreview(r, FIELD_LABELS, toSoftone, webFlagWriteEnabled()));
+export const toPreview = (plan: Plan, toSoftone: boolean): PreviewRow[] => plan.rows.map((r) => {
+  const p = planRowPreview(r, FIELD_LABELS, toSoftone, webFlagWriteEnabled());
+  // αρχείο φωτογραφιών: όλες οι αλλαγές είναι πολυμέσα του eshop
+  return plan.kind === "media" ? { ...p, groups: p.groups.length ? [{ key: "photos", title: "Φωτογραφίες και βίντεο", diffs: p.groups.flatMap((g) => g.diffs.map((d) => ({ ...d, targets: ["eshop"] }))) }] : [] } : p;
+});
 
 // ---------- Εκτέλεση ----------
 
-export interface ApplyResult { key: string; ok: boolean; message: string; mtrl?: number; /** το είδος υπήρχε ήδη πριν τη δημιουργία (δεν το φτιάξαμε εμείς) */ existing?: boolean; /** η δημιουργία δεν επιχειρήθηκε (κλείδωμα, όριο χρόνου, επανάληψη): τίποτα δεν γράφτηκε, ξαναδοκιμάζεται */ notAttempted?: boolean; productId?: string; warnings?: string[] }
+export interface ApplyResult { key: string; ok: boolean; message: string; /** δεν εκτελέστηκε: άλλαξε από την προεπισκόπηση */ stale?: boolean; mtrl?: number; /** το είδος υπήρχε ήδη πριν τη δημιουργία (δεν το φτιάξαμε εμείς) */ existing?: boolean; /** η δημιουργία δεν επιχειρήθηκε (κλείδωμα, όριο χρόνου, επανάληψη): τίποτα δεν γράφτηκε, ξαναδοκιμάζεται */ notAttempted?: boolean; productId?: string; warnings?: string[] }
 
 const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg" };
 const DIM_KEYS = ["weightKg", "lengthCm", "widthCm", "heightCm"] as const;
@@ -349,7 +355,10 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
   const d = await decide(file, opts, want);
   const out: ApplyResult[] = [];
   const groups = await loadGroups([...new Set(d.rows.map((r) => r.groupS1Id))]);
+  const flagOn = webFlagWriteEnabled();
   for (const r of d.rows.filter((x) => want.has(x.key))) {
+    // Ο χρήστης ενέκρινε ό,τι είδε: αν η γραμμή βγαίνει τώρα άλλη (ενέργεια ή είδος), δεν εκτελείται ποτέ κάτι διαφορετικό
+    if (seenChanged(opts.seen, r.key, planRowPreview(r, FIELD_LABELS, opts.toSoftone, flagOn))) { out.push({ key: r.key, ok: false, stale: true, message: SEEN_CHANGED }); continue; }
     if (r.action === "error") { out.push({ key: r.key, ok: false, message: r.errors.join(" ") }); continue; }
     if (r.action === "unchanged") { out.push({ key: r.key, ok: true, message: "Καμία αλλαγή." }); continue; }
     // Αν ο έλεγχος ανενεργών απέτυχε τώρα, ένα είδος που υπάρχει μπορεί να φαίνεται «νέο» — δεν δημιουργούμε διπλό
@@ -374,7 +383,7 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
           // Κωδικός και EAN δείχνουν διαφορετικά είδη: δεν συμπληρώνουμε κανένα
           if (pre.items.length > 1) { out.push({ key: r.key, ok: false, existing: true, message: `Ο κωδικός και το barcode δείχνουν διαφορετικά είδη στο SoftOne (MTRL ${pre.items.map((i) => i.mtrl).join(", ")}) — έλεγξέ τα στο ERP.` }); continue; }
           // Αλλιώς: ίδια γραμμή ως «μόνο κενά» στο ίδιο είδος, από τη συνηθισμένη διαδρομή update/fill
-          const [f] = await applyImport({ ...file, rows: [r.raw] }, { ...opts, createOnly: false, onlyBlank: true, preEnriched: d.enriched }, [r.key], true);
+          const [f] = await applyImport({ ...file, rows: [r.raw] }, { ...opts, createOnly: false, onlyBlank: true, preEnriched: d.enriched, seen: undefined }, [r.key], true);
           out.push(f ? { ...f, message: `Υπάρχει ήδη στο SoftOne (MTRL ${dec.fill}) — πιθανόν από προηγούμενη προσπάθεια. ${f.message}` } : { key: r.key, ok: false, mtrl: dec.fill, message: `Υπάρχει ήδη στο SoftOne (MTRL ${dec.fill}) — δεν συμπληρώθηκε.` });
           continue;
         }
@@ -542,7 +551,7 @@ async function createInSoftone(r: Decided, brand: { id: string; s1Id: string | n
   if (!c.ok) return { ok: false, mtrl: c.mtrl, message: c.error ?? "Δεν δημιουργήθηκε." };
   // «Εξαίρεση Web» πριν από συγχρονισμό/προβολή, ώστε ο καθρέφτης να τη διαβάσει στο ίδιο πέρασμα
   const flagOn = webFlagWriteEnabled();
-  const act = newItemActivation({ flagOn, flag: flagOn ? await writeWebExcluded(c.mtrl!, true).catch((e: Error) => ({ ok: false, error: e.message })) : null, activate: opts.activate });
+  const act = newItemActivation({ flagOn, flag: flagOn ? await writeWebExcluded(c.mtrl!, true).catch((e: Error) => ({ ok: false, error: e.message })) : null, activate: opts.activate, askedFlag: false });
   const warnings = [...(c.warnings ?? []), ...(act.note ? [act.note] : [])];
   let active = false;
   if (act.activate) { const a = await writeItem(c.mtrl!, { active: { from: false, to: true } }).catch((e: Error) => ({ ok: false, error: e.message })); if (a.ok) active = true; else warnings.push(activateFailNote(a.error)); }

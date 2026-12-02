@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T16:22:06.266Z",
+ "generatedAt": "2026-12-02T16:46:34.066Z",
  "routes": [
   {
    "route": "/admin",
@@ -1406,7 +1406,13 @@
    "dynamic": false,
    "helpKeys": [
     "templates.hub",
-    "templates.foreign"
+    "templates.foreign",
+    "hub.summary",
+    "hub.rows",
+    "hub.diff",
+    "hub.run",
+    "hub.retry",
+    "hub.policy"
    ],
    "changes": [
     {
@@ -1549,7 +1555,12 @@
     "foreign.run",
     "foreign.create",
     "foreign.missing",
-    "foreign.missing-action"
+    "foreign.missing-action",
+    "hub.summary",
+    "hub.rows",
+    "hub.diff",
+    "hub.run",
+    "hub.retry"
    ],
    "changes": [
     {
@@ -1661,6 +1672,11 @@
    ],
    "changes": [
     {
+     "hash": "52c2577",
+     "date": "2026-12-02T18:22:19+02:00",
+     "text": "Κέντρο εισαγωγής: όριο αρχείου 15 MB, όσο το αυστηρότερο όριο των οδηγών που ακολουθούν (ξένο Excel, απενεργοποίηση)"
+    },
+    {
      "hash": "02ba856",
      "date": "2026-12-02T18:21:27+02:00",
      "text": "Κέντρο εισαγωγής"
@@ -1681,7 +1697,7 @@
      "text": "Κέντρο εισαγωγής: αυτόματη αναγνώριση αρχείου (template / λίστα κλειδιών / ξένο) και route inspect"
     }
    ],
-   "updatedAt": "2026-12-02T18:21:27+02:00",
+   "updatedAt": "2026-12-02T18:22:19+02:00",
    "shots": {}
   },
   {
@@ -5507,6 +5523,12 @@
  ],
  "recent": [
   {
+   "hash": "52c2577",
+   "date": "2026-12-02T18:22:19+02:00",
+   "text": "Κέντρο εισαγωγής: όριο αρχείου 15 MB, όσο το αυστηρότερο όριο των οδηγών που ακολουθούν (ξένο Excel, απενεργοποίηση)",
+   "routes": []
+  },
+  {
    "hash": "02ba856",
    "date": "2026-12-02T18:21:27+02:00",
    "text": "Κέντρο εισαγωγής",
@@ -5760,12 +5782,6 @@
    "hash": "22cebf9",
    "date": "2026-12-02T14:29:05+02:00",
    "text": "Σχέδιο: επιλογή συμπλήρωσης από Icecat και EPREL στην εισαγωγή (Task 20)",
-   "routes": []
-  },
-  {
-   "hash": "66ad2b9",
-   "date": "2026-12-02T14:26:04+02:00",
-   "text": "Δοκιμές eanVariants: έγκυρο EAN σε επιστημονική μορφή (μη κενό), ρητό [] για χαμένα ψηφία, αυστηρό τεστ αριστερού μηδενικού",
    "routes": []
   }
  ],
@@ -7676,6 +7692,24 @@
   ],
   "s1log.list": [
    "components/admin/softone/S1LogView.tsx"
+  ],
+  "hub.summary": [
+   "components/data-import/PreviewSummary.tsx"
+  ],
+  "hub.rows": [
+   "components/data-import/PreviewTable.tsx"
+  ],
+  "hub.diff": [
+   "components/data-import/RowDiffDrawer.tsx"
+  ],
+  "hub.run": [
+   "components/data-import/RunProgress.tsx"
+  ],
+  "hub.retry": [
+   "components/data-import/RunProgress.tsx"
+  ],
+  "hub.policy": [
+   "components/data-import/WritePolicy.tsx"
   ],
   "live-tracking": [
    "components/shipping/ShipmentTracker.tsx"

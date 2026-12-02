@@ -154,6 +154,9 @@ export function renameSpec(specs: unknown, from: string, to: string, keyOf: (s: 
 
 /** Νέο είδος: «Εξαίρεση Web» ζητήθηκε αλλά η εγγραφή της είναι κλειστή — μένει ανενεργό. */
 export const FLAG_OFF_NOTE = "Ζήτησες «Εξαίρεση Web» αλλά η εγγραφή της δεν έχει ενεργοποιηθεί — το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne και ενεργοποίησέ το.";
+/** Νέο είδος με κλειστή εγγραφή «Εξαίρεσης Web», χωρίς να τη ζήτησε ο χρήστης (template): μένει ανενεργό. */
+export const NEW_INACTIVE_NOTE = "Το νέο είδος έμεινε ανενεργό στο SoftOne μέχρι να το ελέγξεις (η «Εξαίρεση Web» δεν γράφεται ακόμη).";
+export const ACTIVE_FLAG_OFF_NOTE = "Ζήτησες τα νέα είδη ενεργά, αλλά η «Εξαίρεση Web» δεν γράφεται ακόμη — το είδος έμεινε ανενεργό· ενεργοποίησέ το στο SoftOne αφού το ελέγξεις.";
 export const flagFailNote = (error?: string) => `«Εξαίρεση Web»: ${error ?? "δεν γράφτηκε."} Το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne πριν το ενεργοποιήσεις.`;
 export const activateFailNote = (error?: string) => `Ενεργοποίηση: ${error ?? "δεν έγινε."} Το είδος έμεινε ανενεργό στο SoftOne.`;
 
@@ -161,8 +164,9 @@ export const activateFailNote = (error?: string) => `Ενεργοποίηση: $
  * Νέο είδος (δημιουργείται ανενεργό): ενεργοποιείται ΜΟΝΟ με επιβεβαιωμένη «Εξαίρεση Web» και μόνο αν ζητήθηκε — ενεργό
  * χωρίς εξαίρεση θα έβγαινε στο web χωρίς έλεγχο. `flag`: αποτέλεσμα της εγγραφής BOOL04 (null = δεν επιχειρήθηκε).
  */
-export function newItemActivation(a: { flagOn: boolean; flag: { ok: boolean; error?: string } | null; activate: boolean }): { activate: boolean; note?: string } {
-  if (!a.flagOn) return { activate: false, note: FLAG_OFF_NOTE };
+/** `askedFlag: false`: ο χρήστης δεν ζήτησε «Εξαίρεση Web» (template — μπαίνει πάντα), άρα η σημείωση δεν λέει «Ζήτησες». */
+export function newItemActivation(a: { flagOn: boolean; flag: { ok: boolean; error?: string } | null; activate: boolean; askedFlag?: boolean }): { activate: boolean; note?: string } {
+  if (!a.flagOn) return { activate: false, note: a.askedFlag === false ? (a.activate ? ACTIVE_FLAG_OFF_NOTE : NEW_INACTIVE_NOTE) : FLAG_OFF_NOTE };
   if (!a.flag?.ok) return { activate: false, note: flagFailNote(a.flag?.error) };
   return { activate: a.activate };
 }

@@ -102,7 +102,7 @@ export function CategorySpecsTab(p: {
       )}
       <div className="grid gap-3 p-3 md:p-4 empty:hidden">
         {groups.map((g, gi) => <CategoryBlock key={g.id} g={g} open={gi === 0} name={nameOf(g.id)} info={p.specInfo[g.id]} cols={p.cols} map={p.catSpecs[g.id] ?? {}} onSpec={(col, sp) => p.onCatSpec(g.id, col, sp)} usedCols={p.usedCols} catOpts={p.catOpts} onRowCat={p.onRowCat} />)}
-        {unplaced.length > 0 && <CategoryBlock g={{ id: "", rows: unplaced.map((r) => ({ ...r, categoryId: "" })), fromColumn: false }} open={false} name="Χωρίς κατηγορία" info={undefined} cols={p.cols} map={{}} onSpec={() => {}} usedCols={p.usedCols} catOpts={p.catOpts} onRowCat={p.onRowCat} />}
+        {unplaced.length > 0 && <CategoryBlock g={{ id: "", rows: unplaced.map((r) => ({ ...r, categoryId: "", label: r.categoryId ? `${r.label || "(χωρίς όνομα)"} · πρόταση AI: ${nameOf(r.categoryId)}` : r.label })), fromColumn: false }} open={false} name="Χωρίς κατηγορία" info={undefined} cols={p.cols} map={{}} onSpec={() => {}} usedCols={p.usedCols} catOpts={p.catOpts} onRowCat={p.onRowCat} />}
       </div>
     </section>
   );

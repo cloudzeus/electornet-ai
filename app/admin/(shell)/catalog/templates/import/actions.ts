@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { findMapping, autosaveMapping } from "@/lib/catalog/foreign-import/read";
-import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
+import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
 import { suggestProductCategories, type CatGuess } from "@/lib/catalog/category-ai";
 import { pendingViews } from "@/lib/catalog/foreign-import/pending";
 import { groupOptions, unitOptions, erpOptions, categoryOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
@@ -17,6 +17,8 @@ import { UserError, type SavedConfig } from "@/lib/catalog/foreign-import/core";
 const SWITCH_CHANGED = "Ο διακόπτης του SoftOne άλλαξε από την προεπισκόπηση — ξανακάνε προεπισκόπηση.";
 import { parseConfig, parsePrice, parseSpecCellMap, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
+import { parseSeen, type PreviewRow } from "@/lib/data-import";
+import type { WebExcludedChoice } from "@/lib/catalog/foreign-import/plan-core";
 
 /** Αποθηκευμένη αντιστοίχιση για αυτές τις επικεφαλίδες (όταν ο χρήστης αλλάζει φύλλο ή γραμμή επικεφαλίδας). */
 export async function lookupMapping(headers: string[]): Promise<SavedMappingRef | null> {
@@ -44,9 +46,9 @@ export async function saveDraftMapping(headers: string[], rawConfig: unknown, ra
   }
 }
 
-export type RunResult = { done: number; waiting: number; pending: number; errors: { rowNo: number; error: string }[]; notes: { rowNo: number; note: string }[] } | { error: string };
+export type RunResult = { done: number; waiting: number; pending: number; errors: { rowNo: number; error: string }[]; notes: { rowNo: number; note: string }[]; /** δεν εκτελέστηκαν: άλλαξαν από την προεπισκόπηση */ stale: number[] } | { error: string };
 
-export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; writeOn: boolean; noCreate?: boolean } | { error: string };
+export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; noCreate?: boolean } | { error: string };
 
 /**
  * «Νέα προεπισκόπηση» μιας εισαγωγής από τις «Πρόσφατες εισαγωγές»: ξαναϋπολογίζει όλες τις γραμμές της με τον τωρινό
@@ -70,7 +72,8 @@ export async function replanJob(jobId: string): Promise<ReplanResult> {
  * Εκτέλεση μίας παρτίδας (έως 50 γραμμές) της προεπισκόπησης. Όπως στην εισαγωγή template: όταν η εγγραφή στο SoftOne
  * είναι ανοιχτή χρειάζεται και το «Εκτέλεση συγχρονισμού ERP», γιατί υπάρχοντα είδη γράφονται στο ERP.
  */
-export async function runForeignBatch(jobId: string, rowNos: number[], previewWriteOn: boolean): Promise<RunResult> {
+/** `seen`: rowNo → `seenSig` όπως τη γραμμή την είδε ο χρήστης· όποια βγαίνει τώρα άλλη δεν εκτελείται. */
+export async function runForeignBatch(jobId: string, rowNos: number[], previewWriteOn: boolean, seen?: Record<string, string>): Promise<RunResult> {
   const user = await requirePermission("catalog.products.write");
   const writeOn = await itemWriteEnabled();
   // Γρήγορη άρνηση εδώ· ο ίδιος έλεγχος γίνεται και στο applyForeign με τον διακόπτη που αποθηκεύτηκε στην εισαγωγή
@@ -78,10 +81,12 @@ export async function runForeignBatch(jobId: string, rowNos: number[], previewWr
   if (writeOn && !can(user.permissions, "catalog.sync.run")) return { error: "Η εγγραφή στο SoftOne είναι ανοιχτή: για εκτέλεση χρειάζεται και το δικαίωμα «Εκτέλεση συγχρονισμού ERP»." };
   const rows = [...new Set(rowNos.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
   if (!rows.length) return { error: "Δεν επιλέχθηκε καμία γραμμή." };
+  const seenRows = seen === undefined ? undefined : parseSeen(seen);
+  if (seen !== undefined && !seenRows) return { error: "Μη έγκυρη προεπισκόπηση — ξανακάνε προεπισκόπηση." };
   try {
-    const res = await applyForeign(String(jobId), rows, user.id);
+    const res = await applyForeign(String(jobId), rows, user.id, seenRows);
     resetCatalogCache();
-    await audit(user.id, "catalog.foreign-import.apply", "ImportJob", jobId, null, { rows, done: res.done, waiting: res.waiting, pending: res.pending, errors: res.errors.length });
+    await audit(user.id, "catalog.foreign-import.apply", "ImportJob", jobId, null, { rows, done: res.done, waiting: res.waiting, pending: res.pending, errors: res.errors.length, stale: res.stale.length });
     return res;
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
@@ -209,5 +214,23 @@ export async function saveSpecCellMap(rawMap: unknown): Promise<{ ok: true } | {
     if (e instanceof UserError) return { error: e.message };
     console.error("[foreign-import/spec-cell-memory]", e);
     return { error: "Δεν αποθηκεύτηκε η μνήμη ετικετών." };
+  }
+}
+
+/**
+ * «Εξαίρεση Web» ανά γραμμή από την προεπισκόπηση (Καμία αλλαγή / Κρύψ' το / Εμφάνισέ το): μπαίνει στην εισαγωγή και το
+ * σχέδιο ξαναϋπολογίζεται. Τίποτα δεν γράφεται στο SoftOne εδώ — μόνο στην «Εκτέλεση». Με κλειστό διακόπτη: άρνηση.
+ */
+export async function applyJobWebFlags(jobId: string, rows: Record<number, WebExcludedChoice>): Promise<ReplanResult> {
+  await requirePermission("catalog.products.write");
+  try {
+    const ok = Object.fromEntries(Object.entries(rows && typeof rows === "object" ? rows : {}).slice(0, 10_000).filter(([n, c]) => /^\d+$/.test(n) && ["keep", "hide", "show"].includes(c as string))) as Record<number, WebExcludedChoice>;
+    if (!Object.keys(ok).length) return { error: "Δεν δόθηκε επιλογή." };
+    if (!webFlagWriteEnabled()) return { error: "Η εγγραφή της «Εξαίρεσης Web» δεν έχει ενεργοποιηθεί." };
+    return await setRowWebFlags(String(jobId), ok);
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    console.error("[foreign-import/web-flags]", e);
+    return { error: "Κάτι πήγε στραβά στην αλλαγή της «Εξαίρεσης Web»." };
   }
 }

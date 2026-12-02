@@ -1,10 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Check, CircleAlert, Download, FileArchive, FileSpreadsheet, FileUp, Images, Info, Loader2, Plus, Search, Upload, X } from "lucide-react";
+import { AlertTriangle, CircleAlert, Download, FileArchive, FileSpreadsheet, FileUp, Images, Info, Loader2, Plus, Search, Upload, X } from "lucide-react";
 import { loadBrandOverview } from "@/app/admin/(shell)/catalog/templates/actions";
 import type { BrandOverview } from "@/lib/catalog/supplier-sheet";
-import type { Plan, PlanRow, ApplyResult } from "@/lib/catalog/supplier-import";
+import type { Plan, ApplyResult } from "@/lib/catalog/supplier-import";
+import type { WebExcludedChoice } from "@/lib/catalog/foreign-import/plan-core";
+import { retryKeys, seenSig, type PreviewRow } from "@/lib/data-import/diff";
+import type { WriteMode } from "@/components/data-import/WritePolicy";
+import { TemplatePreview } from "@/components/admin/catalog/import-hub/TemplatePreview";
 import type { HubHandoff } from "@/lib/catalog/import-hub/hub-file";
 import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoader";
 
@@ -18,7 +22,7 @@ const input = "w-full rounded-lg border border-eu-line bg-white px-3 min-h-11 te
 const chip = "rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-12)] tabular-nums";
 
 /** Templates προμηθευτών (λήψη) και εισαγωγή excel, σε δύο καρτέλες. */
-export function SupplierSheets({ brands, groups, canWrite, canErp, writeOn, hub }: { brands: BrandOpt[]; groups: GroupOpt[]; canWrite: boolean; canErp: boolean; writeOn: boolean; /** template από το Κέντρο εισαγωγής: ανοίγει η «Εισαγωγή» με το αρχείο ήδη ανεβασμένο */ hub?: HubHandoff | null }) {
+export function SupplierSheets({ brands, groups, canWrite, canErp, writeOn, flagOn = false, hub }: { brands: BrandOpt[]; groups: GroupOpt[]; canWrite: boolean; canErp: boolean; writeOn: boolean; /** S1_WEB_FLAG_WRITE: γράφεται η «Εξαίρεση Web» */ flagOn?: boolean; /** template από το Κέντρο εισαγωγής: ανοίγει η «Εισαγωγή» με το αρχείο ήδη ανεβασμένο */ hub?: HubHandoff | null }) {
   const [tab, setTab] = useState<"templates" | "import">(hub && canWrite ? "import" : "templates");
   return (
     <div className="grid gap-4 min-w-0 @container">
@@ -28,7 +32,7 @@ export function SupplierSheets({ brands, groups, canWrite, canErp, writeOn, hub 
             className={`${btn} ${tab === k ? "bg-white text-eu-navy shadow-sm" : "text-eu-ink-3 hover:text-eu-navy"}`}><Icon className="size-4" aria-hidden /> {l}</button>
         ))}
       </div>
-      {tab === "templates" ? <Templates brands={brands} groups={groups} /> : <Import brands={brands} canErp={canErp} writeOn={writeOn} hub={hub} />}
+      {tab === "templates" ? <Templates brands={brands} groups={groups} /> : <Import brands={brands} canErp={canErp} writeOn={writeOn} flagOn={flagOn} hub={hub} />}
     </div>
   );
 }
@@ -197,66 +201,69 @@ function AddGroup({ groups, onAdd }: { groups: GroupOpt[]; onAdd: (g: GroupOpt) 
 
 // ======================= 2. Εισαγωγή =======================
 
-const ACTION: Record<PlanRow["action"], { label: string; cls: string }> = {
-  create: { label: "Νέο", cls: "bg-eu-green/12 text-eu-ink" }, fill: { label: "Συμπλήρωση", cls: "bg-eu-chip text-eu-navy" }, update: { label: "Αλλαγές", cls: "bg-eu-chip text-eu-navy" },
-  unchanged: { label: "Χωρίς αλλαγή", cls: "bg-eu-surface text-eu-ink-3" }, error: { label: "Σφάλμα", cls: "bg-eu-red/10 text-eu-red" },
-};
 const BATCH = 10;
 
-function Import({ brands, canErp, writeOn, hub }: { brands: BrandOpt[]; canErp: boolean; writeOn: boolean; hub?: HubHandoff | null }) {
+function Import({ brands, canErp, writeOn, flagOn, hub }: { brands: BrandOpt[]; canErp: boolean; writeOn: boolean; flagOn: boolean; hub?: HubHandoff | null }) {
   const [file, setFile] = useState<File | null>(null);
   const [brandId, setBrandId] = useState("");
   const [toSoftone, setToSoftone] = useState(false);
   const [activate, setActivate] = useState(false);
   const [replace, setReplace] = useState(false);
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [filter, setFilter] = useState<PlanRow["action"] | "all">("all");
+  const [plan, setPlan] = useState<(Plan & { preview: PreviewRow[] }) | null>(null);
+  // δικό μας template: γράφεται ό,τι άλλαξε στο αρχείο (προτείνεται)· «Μόνο τα κενά» αφήνει όσα υπάρχουν
+  const [mode, setMode] = useState<WriteMode>("changed");
+  const [flag, setFlag] = useState<WebExcludedChoice>("keep");
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, ApplyResult>>({});
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number; batch: number; batches: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const erpReason = !canErp ? "Χρειάζονται τα δικαιώματα «Επεξεργασία προϊόντων» και «Εκτέλεση συγχρονισμού ERP»." : !writeOn ? "Η εγγραφή στο SoftOne είναι κλειστή (Ρυθμίσεις → SoftOne)." : null;
 
   const reset = () => { setPlan(null); setResults({}); setProgress(null); setErr(null); };
-  const form = (extra?: Record<string, string>, rep = replace) => {
+  const form = (extra?: Record<string, string>, rep = replace, o: { mode: WriteMode; flag: WebExcludedChoice } = { mode, flag }) => {
     const f = new FormData(); f.set("file", file!); f.set("brandId", brandId); f.set("toSoftone", toSoftone ? "1" : "0"); f.set("activate", activate ? "1" : "0"); f.set("replace", rep ? "1" : "0");
+    f.set("onlyBlank", o.mode === "blank" ? "1" : "0");
+    if (toSoftone && flagOn && o.flag !== "keep") f.set("webExcluded", JSON.stringify({ file: o.flag }));
     if (hub?.noCreate) f.set("noCreate", "1");
     if (hub?.enrich) f.set("enrich", hub.enrich);
     for (const [k, v] of Object.entries(extra ?? {})) f.set(k, v);
     return f;
   };
-  const check = async (rep = replace) => {
+  const check = async (rep = replace, o = { mode, flag }) => {
     if (!file) return;
     setChecking(true); reset();
     try {
-      const r = await fetch("/api/admin/catalog/import", { method: "POST", body: form(undefined, rep) });
+      const r = await fetch("/api/admin/catalog/import", { method: "POST", body: form(undefined, rep, o) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? "Ο έλεγχος απέτυχε.");
-      setPlan(j); setFilter(j.counts.error ? "error" : "all");
+      setPlan(j);
     } catch (e) { setErr((e as Error).message); } finally { setChecking(false); }
   };
-  const todo = plan?.rows.filter((r) => (r.action === "create" || r.action === "update" || r.action === "fill") && !results[r.key]?.ok) ?? [];
-  const apply = async () => {
-    if (!plan || !todo.length) return;
+  const running = !!progress && progress.done < progress.total;
+  // αλλαγή πολιτικής ή «Εξαίρεσης Web» → νέα προεπισκόπηση: εκτελείται μόνο ό,τι φαίνεται
+  const setPolicy = (o: { mode: WriteMode; flag: WebExcludedChoice }) => { setMode(o.mode); setFlag(o.flag); void check(replace, o); };
+  const run = async (keys: string[]) => {
+    if (!plan || !keys.length) return;
     const media = plan.kind === "media";
     const where = media ? "— οι φωτογραφίες και τα βίντεο θα κατέβουν, θα μετατραπούν και θα ανέβουν στο Bunny" : toSoftone ? "στο SoftOne ΚΑΙ στο κατάστημα" : "μόνο στο κατάστημα";
-    if (!confirm(`Θα γραφτούν ${todo.length} ${todo.length === 1 ? "γραμμή" : "γραμμές"} ${where}${!media && activate && toSoftone ? " — τα νέα θα είναι ενεργά στο SoftOne, κρυφά στο eshop (Εξαίρεση Web)" : ""}${media && replace ? " — ό,τι δεν είναι στο αρχείο θα κρυφτεί" : ""}. Συνέχεια;`)) return;
-    const size = media ? 2 : BATCH;
-    setErr(null); setProgress({ done: 0, total: todo.length });
-    const keys = todo.map((r) => r.key);
+    if (!confirm(`Θα γραφτούν ${keys.length} ${keys.length === 1 ? "γραμμή" : "γραμμές"} ${where}${!media && activate && toSoftone ? " — τα νέα θα είναι ενεργά στο SoftOne, κρυφά στο eshop (Εξαίρεση Web)" : ""}${media && replace ? " — ό,τι δεν είναι στο αρχείο θα κρυφτεί" : ""}. Συνέχεια;`)) return;
+    const size = media ? 2 : BATCH, batches = Math.ceil(keys.length / size);
+    const seen = Object.fromEntries(plan.preview.map((r) => [r.key, seenSig(r)]));
+    setErr(null); setProgress({ done: 0, total: keys.length, batch: 1, batches });
     for (let i = 0; i < keys.length; i += size) {
+      const part = keys.slice(i, i + size);
       try {
-        const r = await fetch("/api/admin/catalog/import", { method: "POST", body: form({ keys: JSON.stringify(keys.slice(i, i + size)) }) });
+        const r = await fetch("/api/admin/catalog/import", { method: "POST", body: form({ keys: JSON.stringify(part), seen: JSON.stringify(Object.fromEntries(part.map((k) => [k, seen[k] ?? ""]))) }) });
         const j = await r.json();
         if (!r.ok) throw new Error(j.error ?? "Η εισαγωγή σταμάτησε.");
         setResults((prev) => ({ ...prev, ...Object.fromEntries((j.results as ApplyResult[]).map((x) => [x.key, x])) }));
-      } catch (e) { setErr(`${(e as Error).message} — όσα έγιναν μέχρι εδώ έμειναν· πάτα ξανά «Εφαρμογή» για τα υπόλοιπα.`); break; }
-      setProgress({ done: Math.min(i + size, keys.length), total: keys.length });
+      } catch (e) { setErr(`${(e as Error).message} — όσα έγιναν μέχρι εδώ έμειναν· πάτα ξανά «Εκτέλεση» για τα υπόλοιπα.`); setProgress(null); return; }
+      setProgress({ done: Math.min(i + size, keys.length), total: keys.length, batch: Math.min(i / size + 2, batches), batches });
     }
   };
-  const shown = plan?.rows.filter((r) => filter === "all" || r.action === filter) ?? [];
-  const okCount = Object.values(results).filter((r) => r.ok).length, failCount = Object.values(results).filter((r) => !r.ok).length;
+  const todo = plan?.preview.filter((r) => (r.status === "create" || r.status === "update" || r.status === "fill") && !results[r.key]?.ok).map((r) => r.key) ?? [];
+  const failed = retryKeys(results);
 
   return (
     <div className="grid gap-4">
@@ -302,7 +309,7 @@ function Import({ brands, canErp, writeOn, hub }: { brands: BrandOpt[]; canErp: 
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={primary} disabled={!file || checking || !!progress && progress.done < progress.total} onClick={() => check()}>{checking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Search className="size-4" aria-hidden />} Έλεγχος αρχείου</button>
+          <button type="button" className={primary} disabled={!file || checking || running} onClick={() => check()}>{checking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Search className="size-4" aria-hidden />} Έλεγχος αρχείου</button>
         </div>
       </section>
 
@@ -316,7 +323,7 @@ function Import({ brands, canErp, writeOn, hub }: { brands: BrandOpt[]; canErp: 
           </div>
           {plan.kind === "media" && (
             <label className="flex gap-3 items-start rounded-xl border border-eu-line p-3 cursor-pointer">
-              <input type="checkbox" checked={replace} disabled={checking || (!!progress && progress.done < progress.total)} onChange={(e) => { setReplace(e.target.checked); void check(e.target.checked); }} className="size-5 mt-0.5 accent-eu-navy shrink-0" />
+              <input type="checkbox" checked={replace} disabled={checking || running} onChange={(e) => { setReplace(e.target.checked); void check(e.target.checked); }} className="size-5 mt-0.5 accent-eu-navy shrink-0" />
               <span className="grid gap-0.5">
                 <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Αντικατάσταση: το αρχείο ορίζει ποιες φωτογραφίες φαίνονται και με ποια σειρά</span>
                 <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">Ανά προϊόν και είδος (φωτογραφίες / banners / βίντεο), όπου η γραμμή έχει τουλάχιστον μία διεύθυνση. Ό,τι υπάρχει και δεν είναι στο αρχείο κρύβεται — δεν σβήνεται, ξαναεμφανίζεται από την καρτέλα του προϊόντος. Χωρίς αυτό, τα νέα μπαίνουν στο τέλος.</span>
@@ -324,48 +331,9 @@ function Import({ brands, canErp, writeOn, hub }: { brands: BrandOpt[]; canErp: 
             </label>
           )}
           {plan.warnings.length > 0 && <ul className="m-0 p-0 list-none grid gap-1">{plan.warnings.map((w, i) => <li key={i} className="flex gap-2 items-start rounded-lg bg-eu-yellow/20 px-3 py-2 text-eu-ink text-[length:var(--fs-13)]"><AlertTriangle className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden />{w}</li>)}</ul>}
-          <div role="tablist" aria-label="Φίλτρο γραμμών" className="flex flex-wrap gap-2">
-            {(["all", "create", "update", "fill", "error", "unchanged"] as const).map((k) => (
-              <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} className={`${btn} px-3 ${filter === k ? "bg-eu-navy text-white" : "bg-eu-surface text-eu-ink-2 hover:bg-eu-chip"}`}>
-                {k === "all" ? "Όλες" : ACTION[k].label} <span className="tabular-nums opacity-80">{k === "all" ? plan.rows.length : plan.counts[k]}</span>
-              </button>
-            ))}
-          </div>
-          <ul className="m-0 p-0 list-none grid gap-2">
-            {shown.slice(0, 300).map((r) => { const res = results[r.key]; return (
-              <li key={r.key} className={`rounded-xl border p-3 grid gap-1.5 min-w-0 ${res ? (res.ok ? "border-eu-green/50" : "border-eu-red/50") : "border-eu-line"}`}>
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <span className={`${chip} ${ACTION[r.action].cls}`}>{ACTION[r.action].label}</span>
-                  <span className="font-bold text-eu-ink text-[length:var(--fs-14)] min-w-0 break-words">{r.title || "—"}</span>
-                  <span className="text-eu-muted text-[length:var(--fs-12)]">{r.group} · γραμμή {r.rowNo}{r.mtrl ? ` · MTRL ${r.mtrl}` : ""}{r.code ? ` · ${r.code}` : ""}</span>
-                </div>
-                {r.changes.length > 0 && r.action !== "error" && (
-                  <ul className="m-0 p-0 list-none grid gap-0.5 text-[length:var(--fs-13)]">
-                    {r.changes.slice(0, 12).map((c, i) => <li key={i} className="break-words"><span className="text-eu-ink-3">{c.label}:</span> {r.action === "update" && <><s className="text-eu-muted">{c.from}</s> → </>}<strong className="text-eu-ink">{c.to}</strong></li>)}
-                    {r.changes.length > 12 && <li className="text-eu-muted">+{r.changes.length - 12} ακόμη</li>}
-                  </ul>
-                )}
-                {r.eshopFill && r.eshopFill.length > 0 && r.action !== "error" && (
-                  <div className="flex flex-wrap gap-1.5 text-[length:var(--fs-12)]">
-                    {r.eshopFill.map((t) => <span key={t.level} title={t.note} className={`${t.note ? "rounded-lg" : "rounded-full"} border px-2 py-0.5 ${t.pending ? "border-eu-line text-eu-muted" : "border-eu-green/50 text-eu-ink-3"}`}>{t.label}{t.pending ? " · σε αναμονή" : ""}{t.note ? <span className="block sm:inline sm:ml-1 text-eu-muted">{t.note}</span> : null}</span>)}
-                  </div>
-                )}
-                {r.errors.map((e, i) => <p key={i} className="m-0 flex gap-1.5 items-start text-eu-red text-[length:var(--fs-13)]"><CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden />{e}</p>)}
-                {r.warnings.map((w, i) => <p key={i} className="m-0 flex gap-1.5 items-start text-eu-ink-3 text-[length:var(--fs-13)]"><AlertTriangle className="size-3.5 shrink-0 mt-0.5" aria-hidden />{w}</p>)}
-                {res && <p className={`m-0 flex gap-1.5 items-start text-[length:var(--fs-13)] ${res.ok ? "text-eu-ink" : "text-eu-red"}`}>{res.ok ? <Check className="size-3.5 text-eu-green shrink-0 mt-0.5" aria-hidden /> : <CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden />}{res.message}</p>}
-              </li>
-            ); })}
-            {shown.length > 300 && <li className="text-eu-muted text-[length:var(--fs-13)]">Εμφανίζονται οι πρώτες 300 από {shown.length}.</li>}
-            {!shown.length && <li className="text-eu-muted text-[length:var(--fs-14)]">Καμία γραμμή σε αυτό το φίλτρο.</li>}
-          </ul>
-          <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-eu-navy text-white px-4 py-3 shadow-lg">
-            <span className="text-[length:var(--fs-14)]">
-              {progress ? `${progress.done}/${progress.total} · ${okCount} έγιναν${failCount ? ` · ${failCount} απέτυχαν` : ""}` : `${plan.counts.create} νέα · ${plan.counts.update} με αλλαγές${plan.counts.fill ? ` · ${plan.counts.fill} συμπληρώσεις` : ""}${plan.counts.error ? ` · ${plan.counts.error} με σφάλμα (δεν περνούν)` : ""}`}
-            </span>
-            <button type="button" onClick={apply} disabled={!todo.length || (!!progress && progress.done < progress.total)} className={`${btn} bg-eu-yellow text-eu-navy hover:bg-white`}>
-              {progress && progress.done < progress.total ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} Εφαρμογή {todo.length || ""}
-            </button>
-          </div>
+          <TemplatePreview preview={plan.preview} media={plan.kind === "media"} results={results} progress={progress} batch={plan.kind === "media" ? 2 : BATCH}
+            mode={mode} onMode={(m) => setPolicy({ mode: m, flag })} flag={flag} onFlag={(c) => setPolicy({ mode, flag: c })} flagOn={flagOn} toSoftone={toSoftone}
+            busy={checking || running} onRun={() => void run(todo)} retry={failed.length} onRetry={() => void run(failed)} />
         </section>
       )}
     </div>

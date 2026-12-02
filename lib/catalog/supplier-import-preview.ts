@@ -12,7 +12,10 @@ export const FLAG_LABEL = "Εξαίρεση Web";
 export const PHOTO_LABEL = "Φωτογραφίες (Icecat)";
 export const TABLE_LABEL = "Πίνακας χαρακτηριστικών eshop";
 export const NEW_HIDDEN_NOTE = "Νέο είδος: μπαίνει με «Εξαίρεση Web» (κρυφό στο eshop) μέχρι να το εμφανίσεις.";
-export const ENTERS_ESHOP = "Μπαίνει τώρα στο eshop";
+/** Ίδιο, με κλειστή εγγραφή «Εξαίρεσης Web»: το νέο είδος μένει ανενεργό στο SoftOne. */
+export const NEW_INACTIVE_NOTE = "Νέο είδος: δημιουργείται ανενεργό στο SoftOne μέχρι να το ελέγξεις και να το ενεργοποιήσεις.";
+export const newItemNote = (flagOn: boolean) => (flagOn ? NEW_HIDDEN_NOTE : NEW_INACTIVE_NOTE);
+export const ENTERS_ESHOP = "Θα μπει στο eshop";
 export const SOFTONE = "SoftOne", ESHOP = "eshop";
 
 const GROUPS = { fields: "Πεδία eshop", webPrice: "Τιμή web", specTable: "Χαρακτηριστικά", webFlag: "Εξαίρεση Web", photos: "Φωτογραφίες", eshop: "Μόνο στο eshop" } as const;
@@ -50,7 +53,7 @@ export function addChanges(g: ReturnType<typeof previewGroups>, changes: Change[
   }
 }
 
-const STATUS: Record<PlanRow["action"], RowStatus> = { create: "create", update: "update", fill: "fill", unchanged: "unchanged", error: "problem" };
+export const STATUS: Record<PlanRow["action"], RowStatus> = { create: "create", update: "update", fill: "fill", unchanged: "unchanged", error: "problem" };
 
 /** Μία γραμμή του template (`planImport`) → γραμμή προεπισκόπησης. `flagOn`: διακόπτης εγγραφής «Εξαίρεσης Web» (κλειστός = σε αναμονή). */
 export function planRowPreview(r: PlanRow, fieldLabels: Set<string>, toSoftone: boolean, flagOn = true): PreviewRow {
@@ -64,6 +67,6 @@ export function planRowPreview(r: PlanRow, fieldLabels: Set<string>, toSoftone: 
     ...(r.matchedBy ? { matchedBy: MATCHED[r.matchedBy] } : {}),
     ...(r.group ? { category: { label: r.group, source: "φύλλο του αρχείου" } } : {}),
     ...(r.entersEshop && (status === "fill" || status === "update") ? { highlight: ENTERS_ESHOP } : {}),
-    groups: g.list(), notes: [...(r.notes ?? []), ...(isNew ? [NEW_HIDDEN_NOTE] : [])], warnings: r.warnings, errors: r.errors,
+    groups: g.list(), notes: [...(r.notes ?? []), ...(isNew ? [newItemNote(flagOn)] : [])], warnings: r.warnings, errors: r.errors,
   };
 }

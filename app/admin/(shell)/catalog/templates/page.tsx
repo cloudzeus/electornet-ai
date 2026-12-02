@@ -3,7 +3,7 @@ import { ArrowRight, Boxes, ChevronRight, FileCode2, FileSpreadsheet, FileUp, In
 import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { db } from "@/lib/db";
-import { itemWriteEnabled } from "@/lib/softone/item-write";
+import { itemWriteEnabled, webFlagWriteEnabled } from "@/lib/softone/item-write";
 import { SupplierSheets } from "@/components/admin/catalog/SupplierSheets";
 import { hubFromParams } from "@/lib/catalog/import-hub/hub-file";
 
@@ -65,7 +65,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       <SupplierSheets
         brands={brands.map((b) => ({ id: b.id, name: b.name, products: count.get(b.id) ?? 0, s1: !!b.s1Id }))}
         groups={groups.map((g) => ({ id: g.s1Id, name: g.name }))}
-        canWrite={canWrite} canErp={canErp} writeOn={writeOn} hub={hub}
+        canWrite={canWrite} canErp={canErp} writeOn={writeOn} flagOn={webFlagWriteEnabled()} hub={hub}
       />
     </div>
   );

@@ -2,14 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Loader2, PackagePlus, Play, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Loader2, PackagePlus, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
 import { suggestTarget, unknownHeader, configForHeaders, toRows, composeValue, mergeMedia, type ComposeField, type ForeignRow, type MappingConfig, type Target } from "@/lib/catalog/foreign-import/core";
 import { ComposeBuilder, LivePreview, destLabel, type LiveInfo } from "@/components/admin/catalog/ForeignColumns";
 import { encodeTarget, decodeTarget, valuesAfter, autoMatch, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { PriceOptions, type PriceOpts } from "@/components/admin/catalog/PriceOptions";
-import type { MatchKind } from "@/lib/catalog/foreign-import/core";
-import { lookupMapping, liveCardInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, type FinishData, type JobCategoryAi } from "@/app/admin/(shell)/catalog/templates/import/actions";
+import { lookupMapping, liveCardInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
+import type { WebExcludedChoice } from "@/lib/catalog/foreign-import/plan-core";
+import { retryKeys, seenSig, summarize, type PreviewRow, type RunOutcome } from "@/lib/data-import/diff";
+import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
+import { PreviewSummary, type PreviewFilter } from "@/components/data-import/PreviewSummary";
+import { PreviewTable } from "@/components/data-import/PreviewTable";
+import { RowDiffDrawer } from "@/components/data-import/RowDiffDrawer";
+import { RunProgress, type RunIssue } from "@/components/data-import/RunProgress";
 import { OptionPicker, type PickOpt } from "@/components/admin/catalog/OptionPicker";
 import { PendingItems } from "@/components/admin/catalog/PendingItems";
 import { CategorySpecsTab, suggestCatSpecs, type AiState, type CatMode, type Col } from "@/components/admin/catalog/ForeignCategories";
@@ -23,7 +29,7 @@ import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoad
 type Brand = { id: string; name: string; s1: boolean };
 type Category = { id: string; name: string; path: string };
 /** reopened = όνομα αρχείου όταν η προεπισκόπηση άνοιξε από τις «Πρόσφατες εισαγωγές» (χωρίς αρχείο στον browser) */
-type Plan = { jobId: string; rows: ForeignPlanRow[]; writeOn: boolean; reopened?: string; /** «Μόνο συμπλήρωση» (από το Κέντρο ή από την αποθηκευμένη εισαγωγή) */ noCreate?: boolean; /** δεύτερο αρχείο φωτογραφιών: πόσες γραμμές του βρήκαν προϊόν */ mediaMatch?: { matched: number; total: number; file: string } };
+type Plan = { jobId: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; reopened?: string; /** «Μόνο συμπλήρωση» (από το Κέντρο ή από την αποθηκευμένη εισαγωγή) */ noCreate?: boolean; /** δεύτερο αρχείο φωτογραφιών: πόσες γραμμές του βρήκαν προϊόν */ mediaMatch?: { matched: number; total: number; file: string } };
 type Step = 1 | 2 | 3 | 4 | 5;
 
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
@@ -33,8 +39,6 @@ const input = "w-full min-w-0 rounded-lg border border-eu-line bg-white px-3 min
 const chip = "rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-12)] tabular-nums";
 const card = "rounded-xl border border-eu-line bg-white p-3 md:p-4 grid gap-3 min-w-0";
 const BATCH = 50;
-const PAGE = 100;
-const eur = new Intl.NumberFormat("el-GR", { style: "currency", currency: "EUR" });
 const colName = (i: number) => { let s = "", n = i + 1; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
 
 /** Οι στόχοι μιας στήλης, με μία γραμμή εξήγησης ο καθένας (φαίνεται κάτω από την επιλογή). */
@@ -85,12 +89,11 @@ const DONE_TEXT: Record<RowStatus, string> = {
   update: "Έγινε.", new: "Έτοιμο για δημιουργία — συνέχισε στο βήμα 5.", waiting: "Σε αναμονή (οι φωτογραφίες πέρασαν): όταν ανοίξουν οι αλλαγές προς το SoftOne, πάτα «Νέα προεπισκόπηση» σε αυτή την εισαγωγή από τις «Πρόσφατες εισαγωγές» και εκτέλεσε ξανά.",
   unchanged: "Τίποτα να γίνει.", problem: "",
 };
-const MATCHED_BY: Record<MatchKind, string> = { mtrl: "MTRL", code: "κωδικό", ean: "EAN", factory: "κωδ. κατασκευαστή" };
 const JOB_STATUS: Record<string, string> = { draft: "Προεπισκόπηση", partial: "Μερικώς", applied: "Εκτελέστηκε" };
 const when = new Intl.DateTimeFormat("el-GR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Athens" }); // ίδια ώρα σε server και browser (hydration)
 
 /** Οδηγός εισαγωγής από ξένο Excel: 1 αρχείο · 2 στήλες (με ερωτήσεις για ό,τι δεν αναγνωρίστηκε) · 3 τιμή & τιμές μάρκας/κατηγορίας · 4 προεπισκόπηση & εκτέλεση · 5 δημιουργία νέων ειδών & όσα λείπουν από το αρχείο. */
-export function ForeignImportWizard({ brands, categories, writeOn, canSync, recent, settings, hub }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null }) {
+export function ForeignImportWizard({ brands, categories, writeOn, canSync, flagOn = false, recent, settings, hub }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; /** S1_WEB_FLAG_WRITE: γράφεται η «Εξαίρεση Web» */ flagOn?: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(1);
   const [file, setFile] = useState<File | null>(null);
@@ -297,7 +300,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
         if (seq !== aiSeq.current) return;
         if ("error" in j) { setAi({ error: j.error }); return; }
         setAi({ guesses: j.guesses, asked: j.asked, left: j.left, total: j.total });
-        setRowCats(Object.fromEntries((j.guesses as { rowNo: number; categoryId: string }[]).map((g) => [g.rowNo, g.categoryId])));
+        // μόνο οι σίγουρες μπαίνουν μόνες τους· οι αβέβαιες μένουν «Χωρίς κατηγορία» μέχρι να τις διαλέξει ο χρήστης
+        setRowCats(Object.fromEntries((j.guesses as { rowNo: number; categoryId: string; sure: boolean }[]).filter((g) => g.sure).map((g) => [g.rowNo, g.categoryId])));
         addSpecInfo(j.specs as CategorySpecs);
         touch();
       });
@@ -371,7 +375,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
       const r = await fetch("/api/admin/catalog/foreign-import/plan", { method: "POST", body });
       const j = await r.json().catch(() => ({ error: "Η προεπισκόπηση απέτυχε." }));
       if (!r.ok) throw new Error(j.error ?? "Η προεπισκόπηση απέτυχε.");
-      setPlan({ jobId: j.jobId, rows: j.rows, writeOn: j.writeOn, ...(hub?.noCreate ? { noCreate: true } : {}), ...(j.mediaMatch && mediaFile ? { mediaMatch: { ...j.mediaMatch, file: mediaFile.name } } : {}) });
+      setPlan({ jobId: j.jobId, rows: j.rows, preview: j.preview, writeOn: j.writeOn, ...(hub?.noCreate ? { noCreate: true } : {}), ...(j.mediaMatch && mediaFile ? { mediaMatch: { ...j.mediaMatch, file: mediaFile.name } } : {}) });
       // Μόλις αποθηκεύτηκε: ξαναδιαβάζεται, ώστε να φαίνεται ως η αντιστοίχιση σε χρήση
       if (saveAs.trim()) { setSaveAs(""); lookupMapping(headers).then((m) => { if (m) { setSaved(m); setUsedMapping(m); } }).catch(() => {}); }
       setStep(4);
@@ -385,7 +389,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
       const r = await replanJob(job.id);
       if ("error" in r) throw new Error(r.error);
       setFile(null); setSheets(null); setSaveAs("");
-      setPlan({ jobId: r.jobId, rows: r.rows, writeOn: r.writeOn, reopened: r.fileName, ...(r.noCreate ? { noCreate: true } : {}) });
+      setPlan({ jobId: r.jobId, rows: r.rows, preview: r.preview, writeOn: r.writeOn, reopened: r.fileName, ...(r.noCreate ? { noCreate: true } : {}) });
       setStep(4);
       router.refresh(); // οι μετρητές της λίστας
     } catch (e) { setErr((e as Error).message || "Η νέα προεπισκόπηση απέτυχε."); } finally { setBusy(null); }
@@ -667,7 +671,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
               <label htmlFor="f-webexcl" className="font-bold text-eu-ink text-[length:var(--fs-14)]">Εξαίρεση Web για είδη που υπάρχουν ήδη</label>
               <select id="f-webexcl" value={webExcl} onChange={(e) => { setWebExcl(e.target.value as typeof webExcl); touch(); }} className={input}>
                 <option value="keep">Καμία αλλαγή</option>
-                <option value="hide">Κρύψ' τα από το eshop</option>
+                <option value="hide">Κρύψ&apos; τα από το eshop</option>
                 <option value="show">Εμφάνισέ τα στο eshop (αν περνούν τους κανόνες)</option>
               </select>
               <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Αλλάζει την «Εξαίρεση Web» στο SoftOne μόνο όπου διαφέρει. Τα νέα είδη μπαίνουν πάντα κρυφά μέχρι να τα ελέγξεις.</p>
@@ -719,8 +723,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
         </>
       )}
 
-      {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} plan={plan} canSync={canSync} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => setStep(5)}
-        onReplanned={(r) => setPlan((p) => (p ? { ...p, rows: r.rows, writeOn: r.writeOn } : p))} />}
+      {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} plan={plan} canSync={canSync} flagOn={flagOn} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => setStep(5)}
+        onReplanned={(r) => setPlan((p) => (p ? { ...p, rows: r.rows, preview: r.preview, writeOn: r.writeOn } : p))} />}
       {step === 5 && plan && <Finish jobId={plan.jobId} brands={brandOpts} settings={settings} onBack={() => setStep(4)} />}
     </div>
   );
@@ -729,9 +733,10 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
 // ======================= 4. Προεπισκόπηση & εκτέλεση =======================
 
 /** note = εκτελέστηκε χωρίς σφάλμα αλλά με δικό της μήνυμα (π.χ. ήδη στη λίστα «Νέα είδη») */
-type RowResult = { ok: boolean; text: string; note?: boolean };
+type RowResult = RunOutcome & { note?: boolean };
+const FLAG_ROW: { value: WebExcludedChoice; label: string }[] = [{ value: "keep", label: "Καμία αλλαγή" }, { value: "hide", label: "Κρύψ' το" }, { value: "show", label: "Εμφάνισέ το" }];
 
-function Preview({ plan, canSync, settings, onBack, onNext, onReplanned, backLabel }: { plan: Plan; canSync: boolean; settings: Settings; onBack: () => void; onNext: () => void; /** οι κατηγορίες που δέχτηκε ο χρήστης μπήκαν στις γραμμές — νέο σχέδιο */ onReplanned: (r: { rows: ForeignPlanRow[]; writeOn: boolean }) => void; backLabel: string }) {
+function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned, backLabel }: { plan: Plan; canSync: boolean; flagOn: boolean; settings: Settings; onBack: () => void; onNext: () => void; /** κατηγορίες ή «Εξαίρεση Web» μπήκαν στις γραμμές — νέο σχέδιο */ onReplanned: (r: { rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean }) => void; backLabel: string }) {
   /** νέα είδη χωρίς κατηγορία eshop: γι' αυτά προτείνει το AI, όταν το ζητήσει ο χρήστης */
   const noCategory = plan.rows.filter((r) => r.status === "new" && r.card && !r.card.category).length;
   const [ai, setAi] = useState<Exclude<JobCategoryAi, { error: string }> | null>(null);
@@ -756,61 +761,72 @@ function Preview({ plan, canSync, settings, onBack, onNext, onReplanned, backLab
   /** μία κάρτα ανοιχτή τη φορά (η κάρτα του site θέλει μοναδικό όνομα μετάβασης στη σελίδα) */
   const [cardRow, setCardRow] = useState<number | null>(null);
   const writeOn = plan.writeOn;
-  const counts = useMemo(() => {
-    const c: Record<RowStatus, number> = { update: 0, unchanged: 0, new: 0, waiting: 0, problem: 0 };
-    for (const r of plan.rows) c[r.status]++;
-    return c;
-  }, [plan.rows]);
-  const [filter, setFilter] = useState<RowStatus | "all">("all");
-  const [page, setPage] = useState(0);
+  const counts = useMemo(() => summarize(plan.preview), [plan.preview]);
+  const byNo = useMemo(() => new Map(plan.rows.map((r) => [String(r.rowNo), r])), [plan.rows]);
+  const [filter, setFilter] = useState<PreviewFilter>("all");
   // Προεπιλογή: ενημερώσεις, νέα ΚΑΙ «σε αναμονή» (οι φωτογραφίες τους περνούν και με κλειστό SoftOne)
-  const [sel, setSel] = useState<Set<number>>(() => new Set(plan.rows.filter((r) => (r.status === "update" || r.status === "new" || r.status === "waiting") && !r.webExcluded).map((r) => r.rowNo)));
+  const [sel, setSel] = useState<Set<string>>(() => new Set(plan.rows.filter((r) => (r.status === "update" || r.status === "new" || r.status === "waiting") && !r.webExcluded).map((r) => String(r.rowNo))));
   const excludedCount = plan.rows.filter((r) => r.webExcluded && r.status !== "problem" && r.status !== "unchanged").length;
-  const [results, setResults] = useState<Record<number, RowResult>>({});
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [results, setResults] = useState<Record<string, RowResult>>({});
+  const [progress, setProgress] = useState<{ done: number; total: number; batch: number; batches: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
+  const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const running = !!progress && progress.done < progress.total;
   const blocked = writeOn && !canSync ? "Η εγγραφή στο SoftOne είναι ανοιχτή: για εκτέλεση χρειάζεται και το δικαίωμα «Εκτέλεση συγχρονισμού ERP»." : null;
+  const todo = plan.rows.filter((r) => sel.has(String(r.rowNo)) && r.status !== "problem" && !results[r.rowNo]?.ok);
+  const pendingDone = Object.entries(results).filter(([n, r]) => r.ok && !r.note && byNo.get(n)?.status === "new").length;
 
-  const shown = useMemo(() => plan.rows.filter((r) => filter === "all" || r.status === filter), [plan.rows, filter]);
-  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
-  const cur = Math.min(page, pages - 1);
-  const pageRows = shown.slice(cur * PAGE, cur * PAGE + PAGE);
-  const statusOf = useMemo(() => new Map(plan.rows.map((r) => [r.rowNo, r.status])), [plan.rows]);
-  const todo = plan.rows.filter((r) => sel.has(r.rowNo) && r.status !== "problem" && !results[r.rowNo]?.ok);
-  const pendingDone = Object.entries(results).filter(([n, r]) => r.ok && !r.note && statusOf.get(Number(n)) === "new").length;
-
-  const toggle = (n: number) => setSel((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x; });
-  const setMany = (rows: ForeignPlanRow[], on: boolean) => setSel((s) => { const x = new Set(s); for (const r of rows) if (r.status !== "problem") { if (on) x.add(r.rowNo); else x.delete(r.rowNo); } return x; });
-
-  const run = async () => {
-    if (!todo.length || blocked) return;
-    const ex = todo.filter((r) => r.status !== "new").length, nw = todo.length - ex;
+  const run = async (rows: number[]) => {
+    if (!rows.length || blocked) return;
+    const pick = rows.map((n) => byNo.get(String(n))!).filter(Boolean);
+    const ex = pick.filter((r) => r.status !== "new").length, nw = pick.length - ex;
     const what = [ex ? `${ex} υπάρχοντα είδη ${writeOn ? "θα πάρουν τα κενά τους στοιχεία στο SoftOne και τις νέες φωτογραφίες" : "θα πάρουν τις νέες φωτογραφίες (τα στοιχεία μένουν σε αναμονή)"}` : "", nw ? `${nw} νέα είδη θα ετοιμαστούν για δημιουργία (τα δημιουργείς στο επόμενο βήμα)` : ""].filter(Boolean).join(" και ");
-    if (!confirm(`Εκτέλεση ${todo.length} ${todo.length === 1 ? "γραμμής" : "γραμμών"}: ${what}. Συνέχεια;`)) return;
+    if (!confirm(`Εκτέλεση ${rows.length} ${rows.length === 1 ? "γραμμής" : "γραμμών"}: ${what}. Συνέχεια;`)) return;
     setErr(null);
-    const rows = todo.map((r) => r.rowNo);
-    setProgress({ done: 0, total: rows.length }); setRunning(true);
+    const seen = Object.fromEntries(plan.preview.map((r) => [r.key, seenSig(r)]));
+    const batches = Math.ceil(rows.length / BATCH);
+    setProgress({ done: 0, total: rows.length, batch: 1, batches });
     for (let i = 0; i < rows.length; i += BATCH) {
       const part = rows.slice(i, i + BATCH);
       let res;
-      try { res = await runForeignBatch(plan.jobId, part, plan.writeOn); } catch (e) { res = { error: (e as Error).message || "Η σύνδεση διακόπηκε." }; }
-      if ("error" in res) { setErr(`${res.error} — όσα έγιναν μέχρι εδώ έμειναν· πάτα ξανά «Εκτέλεση» για τα υπόλοιπα.`); setRunning(false); return; }
+      try { res = await runForeignBatch(plan.jobId, part, plan.writeOn, Object.fromEntries(part.map((n) => [String(n), seen[String(n)] ?? ""]))); } catch (e) { res = { error: (e as Error).message || "Η σύνδεση διακόπηκε." }; }
+      if ("error" in res) { setErr(`${res.error} — όσα έγιναν μέχρι εδώ έμειναν· πάτα ξανά «Εκτέλεση» για τα υπόλοιπα.`); setProgress(null); return; }
       const errs = new Map(res.errors.map((e) => [e.rowNo, e.error]));
       const notes = new Map((res.notes ?? []).map((x) => [x.rowNo, x.note]));
+      const stale = new Set(res.stale);
       setResults((prev) => {
         const next = { ...prev };
-        for (const n of part) next[n] = errs.has(n) ? { ok: false, text: errs.get(n)! } : notes.has(n) ? { ok: true, text: notes.get(n)!, note: true } : { ok: true, text: DONE_TEXT[statusOf.get(n) ?? "unchanged"] };
+        for (const n of part) next[n] = stale.has(n) ? { ok: false, stale: true, message: errs.get(n) } : errs.has(n) ? { ok: false, message: errs.get(n)! } : notes.has(n) ? { ok: true, message: notes.get(n)!, note: true } : { ok: true, message: DONE_TEXT[byNo.get(String(n))?.status ?? "unchanged"] };
         return next;
       });
-      setProgress({ done: Math.min(i + BATCH, rows.length), total: rows.length });
+      setProgress({ done: Math.min(i + BATCH, rows.length), total: rows.length, batch: Math.min(i / BATCH + 2, batches), batches });
     }
-    setRunning(false);
   };
-  const okCount = Object.values(results).filter((r) => r.ok).length, failCount = Object.values(results).filter((r) => !r.ok).length;
+  const failed = retryKeys(results).map(Number);
+  const replanWith = async (key: string, call: () => Promise<ReplanResult>) => {
+    setRowBusy(key); setErr(null);
+    let r: ReplanResult;
+    try { r = await call(); } catch { r = { error: "Η σύνδεση διακόπηκε." }; }
+    setRowBusy(null);
+    if ("error" in r) setErr(r.error); else onReplanned(r);
+  };
+
+  const vals = Object.values(results);
+  const okN = vals.filter((r) => r.ok && !r.note).length, warnN = vals.filter((r) => r.ok && r.note).length;
+  const phase = running ? "running" : progress ? "done" : "idle";
+  const issues: RunIssue[] = Object.entries(results).filter(([, r]) => !r.ok || r.note).map(([k, r]) => {
+    const row = plan.preview.find((p) => p.key === k);
+    return { key: k, title: row?.title || `γραμμή ${k}`, subtitle: row?.subtitle, tone: r.stale ? "stale" : r.ok ? "warned" : "failed", message: r.message ?? "", href: row?.ref?.href };
+  });
+  const nav = (
+    <>
+      <button type="button" onClick={onBack} disabled={running} className={secondary}><ArrowLeft className="size-4" aria-hidden /> {backLabel}</button>
+      {okN + warnN > 0 && !running && <button type="button" className={primary} onClick={onNext}>Δημιουργία <ArrowRight className="size-4" aria-hidden /></button>}
+    </>
+  );
 
   return (
-    <section data-help="foreign.preview" className={card} aria-labelledby="f-plan">
+    <section data-help="foreign.preview" className={`${card} @container`} aria-labelledby="f-plan">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="f-plan" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)] min-w-0 [overflow-wrap:anywhere]">4. Προεπισκόπηση{plan.reopened ? ` · ${plan.reopened}` : ""}</h3>
         <span className="text-eu-muted text-[length:var(--fs-13)]">{plan.rows.length} γραμμές</span>
@@ -827,7 +843,7 @@ function Preview({ plan, canSync, settings, onBack, onNext, onReplanned, backLab
       )}
       {noCategory > 0 && (
         <div data-help="foreign.category-ai" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-eu-yellow/20 px-3 py-2 min-w-0">
-          <span className="flex gap-2 items-start text-eu-ink text-[length:var(--fs-13)] min-w-0"><FolderTree className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden /><span className="min-w-0"><strong>{noCategory} νέα {noCategory === 1 ? "είδος δεν έχει" : "είδη δεν έχουν"} κατηγορία eshop.</strong> Μπορώ να προτείνω κατηγορία για το καθένα από το όνομα και την περιγραφή του· εσύ βλέπεις τις προτάσεις και δέχεσαι όσες θέλεις.</span></span>
+          <span className="flex gap-2 items-start text-eu-ink text-[length:var(--fs-13)] min-w-0"><FolderTree className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden /><span className="min-w-0"><strong>{noCategory} νέα {noCategory === 1 ? "είδος δεν έχει" : "είδη δεν έχουν"} κατηγορία eshop.</strong> Άνοιξε μια γραμμή για τις προτάσεις με τα τεκμήριά τους, ή ζήτα από το AI πρόταση για όλα· εσύ διαλέγεις ποιες μπαίνουν.</span></span>
           <button type="button" className={secondary} disabled={!!aiBusy || running} onClick={askAi}>{aiBusy === "ask" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />} {aiBusy === "ask" ? "Ρωτάω το AI…" : "Πρότεινε κατηγορία"}</button>
         </div>
       )}
@@ -840,107 +856,41 @@ function Preview({ plan, canSync, settings, onBack, onNext, onReplanned, backLab
           <span className="min-w-0"><strong>{excludedCount} {excludedCount === 1 ? "είδος έχει" : "είδη έχουν"} «Εξαίρεση Web» στο SoftOne</strong> και δεν {excludedCount === 1 ? "ανεβαίνει" : "ανεβαίνουν"} στο site. Δεν {excludedCount === 1 ? "είναι προεπιλεγμένο" : "είναι προεπιλεγμένα"}: τσέκαρε όσα θέλεις να ενημερωθούν παρ&apos; όλα αυτά.</span>
         </p>
       )}
-      <div role="tablist" aria-label="Φίλτρο γραμμών" className="flex flex-wrap gap-2">
-        {(["all", ...STATUS_ORDER] as const).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => { setFilter(k); setPage(0); }} disabled={k !== "all" && !counts[k]}
-            className={`${btn} px-3 ${filter === k ? "bg-eu-navy text-white" : "bg-eu-surface text-eu-ink-2 hover:bg-eu-chip"}`}>
-            {k === "all" ? "Όλες" : STATUS[k].label} <span className="tabular-nums opacity-80">{k === "all" ? plan.rows.length : counts[k]}</span>
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[length:var(--fs-13)]">
-        <span className="text-eu-ink-3">Επιλεγμένες: <strong className="text-eu-ink tabular-nums">{sel.size}</strong></span>
-        <button type="button" className="min-h-11 md:min-h-9 font-bold text-eu-blue hover:underline" onClick={() => setMany(shown, true)}>Όλες του φίλτρου</button>
-        <button type="button" className="min-h-11 md:min-h-9 font-bold text-eu-blue hover:underline" onClick={() => setMany(shown, false)}>Καμία του φίλτρου</button>
-      </div>
 
-      <ul className="m-0 p-0 list-none grid gap-2">
-        {pageRows.map((r) => <PlanItem key={r.rowNo} r={r} checked={sel.has(r.rowNo)} onToggle={() => toggle(r.rowNo)} res={results[r.rowNo]} disabled={running}
-          cardOpen={cardRow === r.rowNo} onCard={() => setCardRow(cardRow === r.rowNo ? null : r.rowNo)} settings={settings} />)}
-        {!pageRows.length && <li className="text-eu-muted text-[length:var(--fs-14)]">Καμία γραμμή σε αυτό το φίλτρο.</li>}
-      </ul>
-      {pages > 1 && (
-        <nav aria-label="Σελίδες" className="flex flex-wrap items-center justify-center gap-2">
-          <button type="button" className={secondary} disabled={cur === 0} onClick={() => setPage(cur - 1)}><ArrowLeft className="size-4" aria-hidden /> Προηγούμενες</button>
-          <span className="text-eu-ink-3 text-[length:var(--fs-13)] tabular-nums">{cur * PAGE + 1}–{Math.min(shown.length, cur * PAGE + PAGE)} από {shown.length}</span>
-          <button type="button" className={secondary} disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>Επόμενες <ArrowRight className="size-4" aria-hidden /></button>
-        </nav>
-      )}
+      <PreviewSummary counts={counts} filter={filter} onFilter={setFilter} />
+      <PreviewTable rows={plan.preview} counts={counts} filter={filter} onFilter={setFilter} results={results}
+        selected={sel} onSelect={(n) => { if (!running) setSel(new Set([...n].filter((k) => byNo.get(k)?.status !== "problem"))); }}
+        renderDrawer={(p) => {
+          const r = byNo.get(p.key);
+          const existing = !!r?.mtrl && r.status !== "problem";
+          return (
+            <RowDiffDrawer row={p} picking={rowBusy}
+              onPickCategory={running ? undefined : (id) => void replanWith(id, () => applyJobCategories(plan.jobId, [{ rowNo: p.rowNo, categoryId: id }]))}
+              choice={existing ? {
+                legend: "«Εξαίρεση Web» για αυτό το είδος", options: FLAG_ROW,
+                value: r.webFlag ? (r.webFlag.to ? "hide" : "show") : "keep",
+                onChange: (v) => void replanWith(`flag:${p.key}`, () => applyJobWebFlags(plan.jobId, { [p.rowNo]: v as WebExcludedChoice })),
+                hint: "Υπερισχύει της επιλογής για όλο το αρχείο. Η προεπισκόπηση ξαναϋπολογίζεται.",
+                disabled: !flagOn ? `${WEB_FLAG_OFF} Μένει «Καμία αλλαγή».` : running || rowBusy ? "Περίμενε να τελειώσει η τρέχουσα ενέργεια." : undefined,
+              } : undefined}
+              extra={r?.card && r.status !== "problem" ? (
+                <CardPeek open={cardRow === r.rowNo} onToggle={() => setCardRow(cardRow === r.rowNo ? null : r.rowNo)} settings={settings}
+                  data={{ key: String(r.rowNo), title: r.title, sku: r.code, brand: r.card.brand, images: r.card.images, price: r.price?.price ?? r.card.current ?? null }}
+                  notes={[r.status === "new" ? "Ενεργειακή κλάση, απόθεμα και προσφορές μπαίνουν μετά τη δημιουργία." : r.price ? "Η τιμή είναι αυτή που θα γράψει η εισαγωγή." : "Η τιμή είναι αυτή που έχει ήδη το είδος."]} />
+              ) : undefined} />
+          );
+        }} />
 
-      {okCount > 0 && !running && (
-        <p role="status" className="m-0 flex flex-wrap gap-x-3 gap-y-2 items-center justify-between rounded-lg bg-eu-green/12 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]">
-          <span className="flex gap-2 items-start min-w-0"><Check className="size-4 text-eu-green shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">{pendingDone > 0 ? `${pendingDone} νέα είδη είναι έτοιμα για δημιουργία στο SoftOne και στο eshop.` : "Η εκτέλεση ολοκληρώθηκε."} Στο τελευταίο βήμα βλέπεις και ποια προϊόντα της μάρκας λείπουν από το αρχείο.</span></span>
-          <button type="button" className={primary} onClick={onNext}>Δημιουργία <ArrowRight className="size-4" aria-hidden /></button>
-        </p>
-      )}
+      {pendingDone > 0 && !running && <p role="status" className="m-0 flex gap-2 items-start rounded-lg bg-eu-green/12 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><Check className="size-4 text-eu-green shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">{pendingDone} νέα είδη είναι έτοιμα για δημιουργία στο SoftOne και στο eshop. Στο τελευταίο βήμα βλέπεις και ποια προϊόντα της μάρκας λείπουν από το αρχείο.</span></p>}
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
-      {blocked && <p className="m-0 flex gap-2 items-start rounded-lg bg-eu-yellow/20 px-3 py-2 text-eu-ink text-[length:var(--fs-13)]"><AlertTriangle className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden />{blocked}</p>}
 
-      <div data-help="foreign.run" className="sticky bottom-2 z-10 grid gap-2 rounded-2xl bg-eu-navy text-white px-4 py-3 shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={onBack} disabled={running} className={`${btn} border-2 border-white/60 text-white hover:bg-white/10`}><ArrowLeft className="size-4" aria-hidden /> {backLabel}</button>
-          <span className="text-[length:var(--fs-14)] min-w-0" aria-live="polite">
-            {progress ? `${progress.done}/${progress.total} · ${okCount} έγιναν${failCount ? ` · ${failCount} με σφάλμα` : ""}` : `${todo.length} προς εκτέλεση`}
-          </span>
-          <button type="button" onClick={run} disabled={!todo.length || running || !!blocked} className={`${btn} bg-eu-yellow text-eu-navy hover:bg-white`}>
-            {running ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Play className="size-4" aria-hidden />} Εκτέλεση {todo.length || ""}
-          </button>
-        </div>
-        {progress && <progress value={progress.done} max={progress.total || 1} aria-label="Πρόοδος εκτέλεσης" className="w-full h-2 appearance-none rounded-full overflow-hidden bg-white/20 [&::-webkit-progress-bar]:bg-white/20 [&::-webkit-progress-value]:bg-eu-yellow [&::-moz-progress-bar]:bg-eu-yellow" />}
+      <div data-help="foreign.run" className="min-w-0">
+        <RunProgress phase={phase} onRun={() => void run(todo.map((r) => r.rowNo))} blocked={blocked ?? (rowBusy ? "Περίμενε να τελειώσει η τρέχουσα ενέργεια." : undefined)}
+          plan={{ create: todo.filter((r) => r.status === "new").length, fill: todo.filter((r) => r.status !== "new").length, total: todo.length, batches: Math.ceil(todo.length / BATCH) }}
+          progress={progress ? { ...progress, ok: okN, warned: warnN, failed: vals.length - okN - warnN } : undefined}
+          issues={issues} retry={phase === "done" ? failed.length : 0} onRetry={() => void run(failed)} actions={nav} />
       </div>
     </section>
-  );
-}
-
-function PlanItem({ r, checked, onToggle, res, disabled, cardOpen, onCard, settings }: { r: ForeignPlanRow; checked: boolean; onToggle: () => void; res?: RowResult; disabled: boolean; cardOpen: boolean; onCard: () => void; settings: Settings }) {
-  const st = STATUS[r.status];
-  const problem = r.status === "problem";
-  return (
-    <li className={`rounded-xl border p-3 grid gap-1.5 min-w-0 ${res ? (res.ok ? "border-eu-green/50" : "border-eu-red/50") : "border-eu-line"}`}>
-      <div className="flex items-start gap-2 min-w-0">
-        <input type="checkbox" checked={checked && !problem} disabled={problem || disabled} onChange={onToggle} aria-label={`Επιλογή γραμμής ${r.rowNo}`} className="size-5 mt-0.5 accent-eu-navy shrink-0 disabled:opacity-40" />
-        <div className="grid gap-1 min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-            <span className={`${chip} ${st.cls}`}>{st.label}</span>
-            {r.webExcluded && <span className={`${chip} bg-eu-surface text-eu-ink-2 inline-flex items-center gap-1`}><EyeOff className="size-3" aria-hidden />Εξαίρεση Web</span>}
-            <span className="font-bold text-eu-ink text-[length:var(--fs-14)] min-w-0 [overflow-wrap:anywhere]">{r.title || "—"}</span>
-            <span className="min-w-0 break-all text-eu-muted text-[length:var(--fs-12)]">γραμμή {r.rowNo}{r.mtrl ? ` · MTRL ${r.mtrl}` : ""}{r.code ? ` · ${r.code}` : ""}{r.matchedBy ? ` · ταίριαξε με: ${MATCHED_BY[r.matchedBy]}` : ""}</span>
-          </div>
-          {r.fileName && r.fileName !== r.title && <p className="m-0 text-eu-ink-3 text-[length:var(--fs-12)] min-w-0 [overflow-wrap:anywhere]">Στο αρχείο: <span className="text-eu-ink">{r.fileName}</span></p>}
-          {r.problem && <p className="m-0 flex gap-1.5 items-start text-eu-red text-[length:var(--fs-13)] min-w-0 [overflow-wrap:anywhere]"><CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">{r.problem}</span></p>}
-          {r.changes.length > 0 && !problem && (
-            <ul className="m-0 p-0 list-none grid gap-0.5 text-[length:var(--fs-13)]">
-              {r.changes.slice(0, 8).map((c, i) => <li key={i} className="min-w-0 [overflow-wrap:anywhere]"><span className="text-eu-ink-3">{c.label}:</span> {r.status !== "new" && <><s className="text-eu-muted">{c.from || "—"}</s> → </>}<strong className="text-eu-ink">{c.to}</strong></li>)}
-              {r.changes.length > 8 && <li className="text-eu-muted">+{r.changes.length - 8} ακόμη</li>}
-            </ul>
-          )}
-          {r.webFlag && !problem && <p className="m-0 text-[length:var(--fs-13)]"><span className="text-eu-ink-3">Εξαίρεση Web:</span> <s className="text-eu-muted">{r.webFlag.from ? "Ναι" : "Όχι"}</s> → <strong className="text-eu-ink">{r.webFlag.to ? "Ναι" : "Όχι"}</strong></p>}
-          {(r.media > 0 || r.price) && !problem && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[length:var(--fs-13)]">
-              {r.media > 0 && <span className="inline-flex items-center gap-1 text-eu-ink-2"><Images className="size-3.5" aria-hidden /> {r.media} {r.media === 1 ? "νέο πολυμέσο" : "νέα πολυμέσα"}</span>}
-              {r.price && (
-                <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-eu-ink-2">
-                  Τιμή web: {r.price.was != null && <><s className="text-eu-muted tabular-nums">{eur.format(r.price.was)}</s> → </>}<strong className="text-eu-ink tabular-nums">{eur.format(r.price.price)}</strong>
-                  {r.price.was != null && <span className={`${chip} bg-eu-yellow/30 text-eu-ink`}>αύξηση {eur.format(r.price.price - r.price.was)}</span>}
-                  <span className="text-eu-muted">από κόστος <span className="tabular-nums">{eur.format(r.price.cost)}</span></span>
-                  {r.price.capped && <span className={`${chip} bg-eu-yellow/30 text-eu-ink`}>πλαφόν</span>}
-                  <span className="text-eu-muted">· {r.price.rule} · περιθώριο <span className="tabular-nums">{eur.format(r.price.margin)}</span></span>
-                </span>
-              )}
-            </div>
-          )}
-          {r.status === "new" && r.card && <p className="m-0 flex gap-1.5 items-start text-[length:var(--fs-13)] min-w-0 [overflow-wrap:anywhere]"><FolderTree className={`size-3.5 shrink-0 mt-0.5 ${r.card.category ? "text-eu-blue" : "text-eu-ink-3"}`} aria-hidden /><span className="min-w-0"><span className="text-eu-ink-3">Κατηγορία eshop:</span> {r.card.category ? <strong className="text-eu-ink">{r.card.category}</strong> : <span className="text-eu-ink-3">καμία — όρισέ τη στο βήμα «Τιμή & κατηγορία»</span>}</span></p>}
-          {r.card && !problem && (
-            <CardPeek open={cardOpen} onToggle={onCard} settings={settings}
-              data={{ key: String(r.rowNo), title: r.title, sku: r.code, brand: r.card.brand, images: r.card.images, price: r.price?.price ?? r.card.current ?? null }}
-              notes={[r.status === "new" ? "Ενεργειακή κλάση, απόθεμα και προσφορές μπαίνουν μετά τη δημιουργία." : r.price ? "Η τιμή είναι αυτή που θα γράψει η εισαγωγή." : "Η τιμή είναι αυτή που έχει ήδη το είδος."]} />
-          )}
-          {r.warnings.slice(0, 4).map((w, i) => <p key={i} className="m-0 flex gap-1.5 items-start text-eu-ink-3 text-[length:var(--fs-12)] min-w-0 [overflow-wrap:anywhere]"><AlertTriangle className="size-3.5 shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">{w}</span></p>)}
-          {r.warnings.length > 4 && <p className="m-0 text-eu-muted text-[length:var(--fs-12)]">+{r.warnings.length - 4} ακόμη προειδοποιήσεις</p>}
-          {res && <p className={`m-0 flex gap-1.5 items-start text-[length:var(--fs-13)] min-w-0 [overflow-wrap:anywhere] ${res.ok ? "text-eu-ink" : "text-eu-red"}`}>{res.ok ? <Check className="size-3.5 text-eu-green shrink-0 mt-0.5" aria-hidden /> : <CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden />}<span className="min-w-0">{res.text}</span></p>}
-        </div>
-      </div>
-    </li>
   );
 }
 

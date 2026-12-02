@@ -249,3 +249,14 @@ test("skipNewNote: νέα γραμμή που δεν γίνεται είδος �
   assert.equal(skipNewNote(undefined, true), NO_CREATE_NOTE);
   assert.equal(skipNewNote("obsolete", true), OBSOLETE_NEW);
 });
+
+import { NEW_INACTIVE_NOTE } from "../supplier-import-preview";
+test("foreignRowPreview: αβέβαιη κατηγορία = σε αναμονή επιλογής με υποψήφιες· κλειστή Εξαίρεση Web → «ανενεργό»", () => {
+  const r: ForeignPlanRow = { rowNo: 6, title: "Ν", status: "new", card: { brand: "", images: [], category: null }, changes: [], media: 0, warnings: [],
+    categoryHint: { categoryId: "wm", how: "keywords", why: "λέξεις", candidates: [{ categoryId: "wm", path: "Οικιακές › Πλυντήρια", kinds: ["sibling", "keywords"] }, { categoryId: "dr", path: "Οικιακές › Στεγνωτήρια", kinds: ["specs"] }] } };
+  const p = foreignRowPreview(r, new Set(), { priceOn: false, flagOn: false });
+  assert.equal(p.category?.pending, true);
+  assert.deepEqual(p.category?.candidates, [{ id: "wm", label: "Οικιακές › Πλυντήρια", evidence: ["παρόμοιο είδος", "λέξεις του ονόματος"] }, { id: "dr", label: "Οικιακές › Στεγνωτήρια", evidence: ["τα χαρακτηριστικά του"] }]);
+  assert.ok(p.notes.includes(NEW_INACTIVE_NOTE) && !p.notes.includes(NEW_HIDDEN_NOTE));
+  assert.ok(foreignRowPreview(r, new Set(), ON).notes.includes(NEW_HIDDEN_NOTE));
+});

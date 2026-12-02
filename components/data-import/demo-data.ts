@@ -1,5 +1,5 @@
 import type { FileKind } from "@/lib/data-import/detect";
-import type { RowStatus } from "@/lib/data-import/diff";
+import type { PreviewRow, RowStatus } from "@/lib/data-import/diff";
 
 /**
  * Ψεύτικα δεδομένα που αναπαράγουν το εγκεκριμένο mockup του Κέντρου εισαγωγής (οθόνες 1–2). Για σελίδα οπτικού ελέγχου
@@ -54,3 +54,42 @@ export const DEMO_ENRICH = {
   hint: "Βρίσκει χαρακτηριστικά, φωτογραφίες και ενεργειακή κλάση από τις επίσημες βάσεις. Συμπληρώνει μόνο ό,τι λείπει· το αρχείο σου έχει προτεραιότητα.",
   sources: [{ key: "icecat", label: "Icecat", hint: "Χαρακτηριστικά και φωτογραφίες" }, { key: "eprel", label: "EPREL", hint: "Ενεργειακή κλάση, για συσκευές με ενεργειακή σήμανση" }],
 };
+
+const S1 = "SoftOne", ES = "eshop";
+/** Γραμμές προεπισκόπησης (οθόνη 4 του mockup): συμπλήρωση που μπαίνει στο eshop, νέο με αβέβαιη κατηγορία, αλλαγή, πρόβλημα. */
+export const DEMO_PREVIEW: PreviewRow[] = [
+  { key: "2", rowNo: 2, title: "Hoover H-Wash 500 HW 49AMC/1-S", subtitle: "EAN 8059019034567", status: "fill", ref: { label: "MTRL 152384", href: "#" }, matchedBy: "EAN",
+    category: { label: "Πλυντήρια ρούχων", source: "από διαδρομή κελιού" }, highlight: "Θα μπει στο eshop",
+    groups: [
+      { key: "fields", title: "Πεδία eshop", state: "fill", diffs: [
+        { field: "name", label: "Όνομα στο eshop", before: "", after: "Πλυντήριο ρούχων Hoover H-Wash 500 9 kg", targets: [S1], reason: "blank", source: "αρχείο", note: "Χωρίς αυτό δεν φαίνεται στο eshop" },
+        { field: "cat", label: "Κατηγορία στο eshop", before: "", after: "Λευκές συσκευές › Πλυντήρια ρούχων", targets: [S1, ES], reason: "blank", source: "διαδρομή κελιού" },
+      ] },
+      { key: "webPrice", title: "Τιμή web", state: "pending", stateNote: "Η εγγραφή της τιμής web δεν έχει ενεργοποιηθεί ακόμη.", diffs: [
+        { field: "price", label: "Τιμή web", before: "", after: "429,00 €", targets: [S1], reason: "blank" },
+      ] },
+      { key: "specTable", title: "Χαρακτηριστικά", state: "fill", diffs: [
+        { field: "specs", label: "Χαρακτηριστικά", before: "0 γραμμές", after: "Χωρητικότητα 9 kg, 1400 rpm και 9 ακόμη", targets: [S1, ES], reason: "blank", source: "αρχείο + Icecat" },
+      ] },
+      { key: "eshop", title: "Μόνο στο eshop", state: "fill", diffs: [
+        { field: "photos", label: "Φωτογραφίες", before: "καμία", after: "6 φωτογραφίες", targets: [ES], reason: "blank", source: "Icecat" },
+      ] },
+    ], notes: [], warnings: [], errors: [] },
+  { key: "3", rowNo: 3, title: "LG F4WV709P1E", subtitle: "EAN 8806098765432", status: "create",
+    category: { label: "Χωρίς κατηγορία: διάλεξε μία από τις προτάσεις", pending: true, candidates: [
+      { id: "c1", label: "Λευκές συσκευές › Πλυντήρια ρούχων", evidence: ["μνήμη", "χαρακτηριστικά"] },
+      { id: "c2", label: "Λευκές συσκευές › Πλυντήρια-στεγνωτήρια", evidence: ["λέξεις-κλειδιά"] },
+    ] },
+    groups: [{ key: "fields", title: "Πεδία eshop", state: "fill", diffs: [
+      { field: "name", label: "Όνομα", before: "", after: "Πλυντήριο ρούχων LG F4WV709P1E 9 kg", targets: [S1, ES], reason: "new", source: "αρχείο" },
+      { field: "code", label: "Κωδικός", before: "", after: "F4WV709P1E", targets: [S1], reason: "new", source: "αρχείο" },
+    ] }],
+    notes: ["Νέο είδος: δημιουργείται ανενεργό στο SoftOne μέχρι να το ελέγξεις και να το ενεργοποιήσεις."], warnings: [], errors: [] },
+  { key: "4", rowNo: 4, title: "Samsung WW90T534DAW", subtitle: "Κωδικός WW90T534DAW", status: "update", ref: { label: "MTRL 148902", href: "#" }, matchedBy: "κωδικό",
+    category: { label: "Πλυντήρια ρούχων", source: "από μνήμη" },
+    groups: [{ key: "fields", title: "Πεδία eshop", state: "fill", diffs: [
+      { field: "weight", label: "Βάρος (kg)", before: "6,4", after: "64", targets: [S1], reason: "changed", source: "αρχείο" },
+    ] }], notes: [], warnings: ["Το βάρος διαφέρει δέκα φορές από το τωρινό: έλεγξέ το."], errors: [] },
+  { key: "5", rowNo: 5, title: "Bosch WAN28282GR", subtitle: "EAN 4242005143762", status: "unchanged", ref: { label: "MTRL 151077", href: "#" }, matchedBy: "EAN", groups: [], notes: [], warnings: [], errors: [] },
+  { key: "6", rowNo: 6, title: "HWP 48AMBC", subtitle: "χωρίς EAN", status: "problem", groups: [], notes: [], warnings: [], errors: ["Λείπουν μάρκα και EAN: δεν μπορώ να ξέρω αν υπάρχει ήδη."] },
+];
