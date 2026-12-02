@@ -339,6 +339,11 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
                     {r.changes.length > 12 && <li className="text-eu-muted">+{r.changes.length - 12} ακόμη</li>}
                   </ul>
                 )}
+                {r.eshopFill && r.eshopFill.length > 0 && r.action !== "error" && (
+                  <div className="flex flex-wrap gap-1.5 text-[length:var(--fs-12)]">
+                    {r.eshopFill.map((t) => <span key={t.level} title={t.note} className={`rounded-full border px-2 py-0.5 ${t.pending ? "border-eu-line text-eu-muted" : "border-eu-green/50 text-eu-ink-3"}`}>{t.label}{t.pending ? " · σε αναμονή" : ""}{t.note ? <span className="block sm:inline sm:ml-1 text-eu-muted">{t.note}</span> : null}</span>)}
+                  </div>
+                )}
                 {r.errors.map((e, i) => <p key={i} className="m-0 flex gap-1.5 items-start text-eu-red text-[length:var(--fs-13)]"><CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden />{e}</p>)}
                 {r.warnings.map((w, i) => <p key={i} className="m-0 flex gap-1.5 items-start text-eu-ink-3 text-[length:var(--fs-13)]"><AlertTriangle className="size-3.5 shrink-0 mt-0.5" aria-hidden />{w}</p>)}
                 {res && <p className={`m-0 flex gap-1.5 items-start text-[length:var(--fs-13)] ${res.ok ? "text-eu-ink" : "text-eu-red"}`}>{res.ok ? <Check className="size-3.5 text-eu-green shrink-0 mt-0.5" aria-hidden /> : <CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden />}{res.message}</p>}

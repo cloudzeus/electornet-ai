@@ -175,7 +175,7 @@ export const webPriceWriteEnabled = () => process.env.S1_WEB_PRICE_WRITE === "1"
 export const WEB_PRICE_OFF = "Η εγγραφή τιμής web στο SoftOne δεν έχει ενεργοποιηθεί ακόμη.";
 
 /** Η γραμμή MTREXTRA του είδους με ΟΛΕΣ τις στήλες που διαβάζονται, για την εταιρεία της συνεδρίας (null = δεν έχει γραμμή). */
-async function readExtra(mtrl: number): Promise<{ row: ExtraRow | null; error?: string }> {
+export async function readExtra(mtrl: number): Promise<{ row: ExtraRow | null; error?: string }> {
   const [rows, cfg] = await Promise.all([getTable("MTREXTRA", EXTRA_FIELDS, `MTRL=${mtrl}`), getS1Config()]);
   const r = pickExtraRow(rows, mtrl, cfg?.company ?? "");
   return r.error ? { row: null, error: r.error } : { row: r.row ?? null };

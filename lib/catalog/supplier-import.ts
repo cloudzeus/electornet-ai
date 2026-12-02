@@ -6,14 +6,16 @@ import { slugify } from "@/lib/slug";
 import { parseDescription } from "@/lib/softone/describe";
 import { syncItem, type mapItem } from "@/lib/softone/catalog";
 import { projectItem, projectFacetValues } from "@/lib/softone/project";
-import { writeItem, createItem, readFields, type ItemChanges, type ItemField, type ItemErpRefs } from "@/lib/softone/item-write";
+import { writeItem, createItem, readFields, writeSpecTable, writeWebPrice, webPriceWriteEnabled, ITEM_FIELDS, type ItemChanges, type ItemField, type ItemErpRefs } from "@/lib/softone/item-write";
 import { getTable } from "@/lib/softone/lookups";
 import { FIELDS, plain, itemValues, loadGroups, composeMemo, memoIsHtml, type FieldKey, type ParsedFile, type ParsedRow } from "@/lib/catalog/supplier-sheet";
 import { webNameOf, leadSentence } from "@/lib/catalog/foreign-import/pending-core";
 import { draftShortDesc } from "@/lib/catalog/marketing-copy";
 import { blankOnly, newSpecs, fillBlankMemo, sameEan, buildMatchIndex, resolveMatches, type ForeignRow } from "@/lib/catalog/foreign-import/core";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
-import { uncheckedWarning, probeFailedWarning, type FoundItem } from "@/lib/catalog/import-hub/resolve-core";
+import { readEshopPresence, readGapCurrent } from "@/lib/catalog/import-hub/eshop-presence";
+import { eshopGaps, eshopTableGaps, eshopTags, writable, EXCLUDED_NOTE, type EshopFill, type EshopTag } from "@/lib/catalog/import-hub/eshop-gaps-core";
+import { uncheckedWarning, probeFailedWarning, mapLimit, type FoundItem } from "@/lib/catalog/import-hub/resolve-core";
 import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, type RowKind } from "@/lib/catalog/supplier-import-core";
 import { stdFollowCcc } from "@/lib/catalog/dims-missing-core";
 
@@ -33,6 +35,8 @@ export interface ImportOptions {
   extraItems?: ExtraItem[];
   /** Έγκριση νέου είδους: ό,τι υπάρχει ήδη στο SoftOne είναι σφάλμα, ποτέ «συμπλήρωση» */
   createOnly?: boolean;
+  /** Τιμή web του αρχείου ανά κλειδί γραμμής (`φύλλο#γραμμή`): συμπληρώνεται στο MTREXTRA.NUM04 μόνο όταν το SoftOne δεν έχει τιμή */
+  webPrices?: Record<string, number>;
 }
 export type ExtraItem = NonNullable<ReturnType<typeof mapItem>>;
 type Item = Pick<S1Item, "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg">;
@@ -44,6 +48,8 @@ export interface PlanRow {
   matchedBy?: "mtrl" | "code" | "ean";
   /** το είδος υπάρχει στο SoftOne αλλά δεν φαίνεται ακόμη στο eshop */
   entersEshop?: boolean;
+  /** Τι συμπληρώνεται ανά επίπεδο eshop (πεδία MTRL, τιμή web, πίνακας χαρακτηριστικών) — μόνο για υπάρχοντα είδη με «και στο SoftOne» */
+  eshopFill?: EshopTag[];
   title: string; mtrl?: number; code?: string; productId?: string;
   changes: Change[]; errors: string[]; warnings: string[];
 }
@@ -113,8 +119,8 @@ async function decide(file: ParsedFile, opts: ImportOptions) {
 
   const rows = prows.map((r, i) => {
     const g = groups.get(r.groupS1Id)!;
-    const out: PlanRow & { raw: ParsedRow; item?: Item; memo?: string; webGroup?: boolean; fieldTo: Partial<Record<FieldKey, string>>; specTo: { label: string; value: string }[] } =
-      { key: `${r.sheet}#${r.rowNo}`, sheet: r.sheet, rowNo: r.rowNo, groupS1Id: r.groupS1Id, group: g.name, action: "unchanged", title: r.fields.name ?? "", changes: [], errors: [], warnings: [], raw: r, fieldTo: {}, specTo: [] };
+    const out: PlanRow & { raw: ParsedRow; item?: Item; memo?: string; webGroup?: boolean; fieldTo: Partial<Record<FieldKey, string>>; specTo: { label: string; value: string }[]; decision?: "update" | "fill"; gaps: ItemChanges; tableFills: EshopFill[]; webPrice: number | null } =
+      { key: `${r.sheet}#${r.rowNo}`, sheet: r.sheet, rowNo: r.rowNo, groupS1Id: r.groupS1Id, group: g.name, action: "unchanged", title: r.fields.name ?? "", changes: [], errors: [], warnings: [], raw: r, fieldTo: {}, specTo: [], gaps: {}, tableFills: [], webPrice: null };
     for (const k of ["guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg"] as FieldKey[]) {
       const v = r.fields[k]; if (v && (!Number.isFinite(toNum(v)) || toNum(v) < 0)) out.errors.push(`«${LABEL[k]}»: «${v}» δεν είναι αριθμός.`);
     }
@@ -183,7 +189,8 @@ async function decide(file: ParsedFile, opts: ImportOptions) {
         // «μόνο κενά»: ο memo μένει αυτούσιος (το composeMemo με νέο κείμενο ξαναγράφει όλες τις γραμμές χαρακτηριστικών)
         out.memo = blank ? fillBlankMemo(it.longDesc ?? "", out.specTo, out.fieldTo.descText) : composeMemo(it.longDesc ?? "", out.specTo, out.fieldTo.descText);
       }
-      out.action = out.errors.length ? "error" : out.changes.length ? (d.action === "fill" ? "fill" : "update") : "unchanged";
+      out.decision = d.action === "fill" ? "fill" : "update";
+      out.action = out.errors.length ? "error" : out.changes.length ? out.decision : "unchanged";
       return out;
     }
 
@@ -199,12 +206,54 @@ async function decide(file: ParsedFile, opts: ImportOptions) {
     out.action = out.errors.length ? "error" : "create";
     return out;
   });
+
+  // ---- συμπλήρωση όσων λείπουν για το eshop (πεδία MTRL, τιμή web, πίνακας χαρακτηριστικών) ----
+  // Μόνο υπάρχοντα είδη (ταξινομήθηκαν update/fill, ακόμη κι αν το αρχείο δεν αλλάζει τίποτα) και μόνο με εγγραφή στο SoftOne.
+  // Κόστος: λίγες κλήσεις SoftOne ανά είδος, γι' αυτό 4 παράλληλες.
+  if (opts.toSoftone) {
+    const priceOn = webPriceWriteEnabled();
+    await mapLimit(rows.filter((r) => r.decision && r.item && r.mtrl != null && r.action !== "error"), 4, async (r) => {
+      try {
+        const it = r.item!, g = groups.get(r.groupS1Id)!;
+        let cur: Awaited<ReturnType<typeof readGapCurrent>> | null = null;
+        try { cur = await readGapCurrent(it.mtrl); } catch (e) { console.error("[eshop-gaps] πεδία", it.mtrl, e); }
+        if (!cur) { r.warnings.push("Δεν διαβάστηκαν τα πεδία eshop του είδους από το SoftOne — δεν συμπληρώθηκαν."); return; }
+        const presence = await readEshopPresence(it.mtrl, cur.webGroup ?? null).catch((e) => { console.error("[eshop-gaps] πίνακες", it.mtrl, e); return null; });
+        if (!presence) r.warnings.push("Δεν διαβάστηκαν οι πίνακες eshop του SoftOne — συμπληρώνονται μόνο τα πεδία MTRL");
+        // βάρος/διαστάσεις όπως θα είναι μετά τις αλλαγές του αρχείου
+        const dim = (k: "weightKg" | "lengthCm" | "widthCm" | "heightCm") => (r.fieldTo[k] ? toNum(r.fieldTo[k]!) : Number(it[k])) || undefined;
+        const gaps = eshopGaps({ current: cur, name: r.fieldTo.name ?? it.name, sheetGroupS1Id: g.s1Id, webCat1: g.cat1, webCat2: g.cat2, dims: { weightKg: dim("weightKg"), lengthCm: dim("lengthCm"), widthCm: dim("widthCm"), heightCm: dim("heightCm") } });
+        if (r.webGroup) { delete gaps.webGroup; delete gaps.webCat1; delete gaps.webCat2; } // τα βάζει ήδη το «Web κατηγορία» του σχεδίου
+        r.gaps = gaps;
+        for (const [k, c] of Object.entries(gaps) as [ItemField, { to: unknown }][]) r.changes.push({ label: ITEM_FIELDS[k].label, from: "—", to: k === "webGroup" ? g.name : short(String(c.to)) });
+        let fills: EshopFill[] = [];
+        if (presence) {
+          const hasSpecs = Object.values(r.raw.specs).some((v) => v.trim()) || parseDescription(it.longDesc ?? "").specs.length > 0;
+          r.webPrice = opts.webPrices?.[r.key] ?? null;
+          // ομάδα όπως θα είναι μετά τη συμπλήρωση (η νέα web ομάδα γράφει και τον πίνακα χαρακτηριστικών)
+          fills = eshopTableGaps({ ...presence, webGroup: presence.webGroup ?? (gaps.webGroup ? Number(gaps.webGroup.to) : r.webGroup ? g.s1Id : null) }, { price: r.webPrice, hasSpecs });
+          r.tableFills = fills;
+          for (const f of fills.filter(writable)) {
+            if (f.field === "webPrice" && !priceOn) continue; // διακόπτης κλειστός: μόνο ετικέτα
+            r.changes.push(f.field === "webPrice" ? { label: "Τιμή web", from: "—", to: `${r.webPrice} €` } : { label: "Πίνακας χαρακτηριστικών eshop", from: "—", to: "συμπλήρωση" });
+          }
+          for (const f of fills.filter((x) => x.skip)) r.warnings.push(`Χαρακτηριστικά eshop: ${f.reason}`);
+          if (presence.webExcluded) r.warnings.push(EXCLUDED_NOTE);
+        }
+        const fields = Object.keys(gaps).length > 0 || !!r.webGroup;
+        r.eshopFill = eshopTags({ fields, fills, priceOn });
+        // «Μπαίνει στο eshop» μόνο όταν όντως συμπληρώνει κάτι και το είδος δεν έχει Εξαίρεση Web
+        r.entersEshop = r.eshopFill.some((t) => !t.pending) && !presence?.webExcluded;
+        if (r.action === "unchanged" && r.changes.length && !r.errors.length) r.action = r.decision!;
+      } catch (e) { console.error("[eshop-gaps]", r.mtrl, e); r.warnings.push("Δεν ελέγχθηκε τι λείπει για το eshop — δοκίμασε ξανά."); }
+    });
+  }
   return { brand, warnings, rows, probeFailed };
 }
 
 export async function planImport(file: ParsedFile, opts: ImportOptions): Promise<Plan> {
   const d = await decide(file, opts);
-  const rows: PlanRow[] = d.rows.map(({ raw, item, memo, webGroup, fieldTo, specTo, ...r }) => (void raw, void item, void memo, void webGroup, void fieldTo, void specTo, r));
+  const rows: PlanRow[] = d.rows.map(({ raw, item, memo, webGroup, fieldTo, specTo, decision, gaps, tableFills, webPrice, ...r }) => (void raw, void item, void memo, void webGroup, void fieldTo, void specTo, void decision, void gaps, void tableFills, void webPrice, r));
   const counts = { create: 0, update: 0, fill: 0, unchanged: 0, error: 0 };
   for (const r of rows) counts[r.action]++;
   return { brand: d.brand, kind: file.meta?.kind ?? null, rows, warnings: d.warnings, counts };
@@ -261,12 +310,30 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
   const live = ccc.length ? await readFields(it.mtrl, ["mass", "dim1", "dim2", "dim3"]) : null;
   const std = live ? stdFollowCcc(live, it, Object.fromEntries(ccc.map((k) => [k, changes[k]!.to]))) : {};
   Object.assign(changes, std);
+  // κενά eshop (πεδία MTRL): ό,τι δεν υπάρχει ήδη στις αλλαγές του αρχείου
+  for (const [k, c] of Object.entries(r.gaps) as [ItemField, NonNullable<ItemChanges[ItemField]>][]) if (!changes[k]) changes[k] = c;
+  // 1. πεδία MTRL
   const w = await writeItem(it.mtrl, changes);
   if (!w.ok) return { ok: false, mtrl: it.mtrl, message: w.error ?? "Δεν γράφτηκε." };
+  // 2-3. πίνακες eshop: κάθε αποτυχία γίνεται προειδοποίηση της γραμμής, ποτέ εξαίρεση
+  const warnings: string[] = [];
+  const priceFill = r.tableFills.find((f) => f.field === "webPrice" && writable(f));
+  if (priceFill && r.webPrice != null) {
+    if (!webPriceWriteEnabled()) warnings.push("Τιμή web: η εγγραφή τιμής είναι κλειστή — δεν συμπληρώθηκε.");
+    else {
+      const wp = await writeWebPrice(it.mtrl, r.webPrice, { onlyIfBlank: true }).catch((e: Error) => ({ ok: false, error: e.message }));
+      if (!wp.ok) warnings.push(`Τιμή web: ${wp.error ?? "δεν γράφτηκε."}`);
+    }
+  }
+  // η νέα web ομάδα ή περιγραφή έχει ήδη γράψει τον πίνακα χαρακτηριστικών μέσα στη writeItem
+  if (r.tableFills.some((f) => f.field === "specTable" && writable(f)) && !w.written.includes("webGroup") && !w.written.includes("longDesc")) {
+    const sp = await writeSpecTable(it.mtrl, r.memo ?? null);
+    if (!sp.ok) warnings.push(sp.note || "Χαρακτηριστικά: δεν γράφτηκαν.");
+  }
   // με νέα web ομάδα το είδος μπαίνει τώρα στο WEB_FILTER: το syncItem το προσθέτει στον καθρέφτη και η προβολή φτιάχνει προϊόν
   await syncItem(it.mtrl, "manual");
   const p = await projectItem(it.mtrl);
-  return { ok: true, mtrl: it.mtrl, productId: p.productId, message: `Γράφτηκαν στο SoftOne και στο κατάστημα: ${r.changes.map((c) => c.label).join(", ")}${Object.keys(std).length ? " (και στα τυπικά πεδία Μάζα / Διάσταση 1-3)" : ""}.${w.specTable ? ` ${w.specTable}` : ""}` };
+  return { ok: true, mtrl: it.mtrl, productId: p.productId, ...(warnings.length ? { warnings } : {}), message: `Γράφτηκαν στο SoftOne και στο κατάστημα: ${r.changes.map((c) => c.label).join(", ")}${Object.keys(std).length ? " (και στα τυπικά πεδία Μάζα / Διάσταση 1-3)" : ""}.${w.specTable ? ` ${w.specTable}` : ""}` };
 }
 
 async function updateEshopOnly(r: Decided) {

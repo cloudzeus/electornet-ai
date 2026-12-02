@@ -225,6 +225,8 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
         else if (c.parsedOver) c.parsedOver.assignWebGroup = true;
         else c.parsed = { sheet: SHEET, rowNo: row.rowNo, groupS1Id: groupS1Id!, fields: { mtrl: String(it.mtrl) }, specs: {}, assignWebGroup: true };
       }
+      // Κάθε υπάρχον είδος περνά από τη μηχανή του template και χωρίς αλλαγές στο αρχείο: εκεί ελέγχεται τι λείπει για το eshop (πεδία MTRL, πίνακες SoftOne)
+      if (!c.parsed && !c.parsedOver) c.parsed = { sheet: SHEET, rowNo: row.rowNo, groupS1Id: groupS1Id!, fields: { mtrl: String(it.mtrl) }, specs: {} };
       if (mediaCount(row)) c.media = { sheet: SHEET, rowNo: row.rowNo, groupS1Id, ids: { mtrl: String(it.mtrl) }, image: row.media.image, banner: row.media.banner, video: row.media.video };
       // διαθεσιμότητα του προμηθευτή: μόνο στο κατάστημα (συνθήκη στους κανόνες διαθεσιμότητας), ποτέ στο SoftOne
       if (row.supplierAvail !== undefined) {
@@ -266,6 +268,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       const r = pick(c) ? byRow.get(c.row.rowNo) : undefined;
       if (!r) continue;
       c.plan.changes = [...c.plan.changes, ...r.changes.map((x) => (over ? { ...x, label: `${x.label} (αντικατάσταση)` } : x))]; c.plan.warnings.push(...r.warnings);
+      c.plan.warnings.push(...(r.eshopFill ?? []).filter((t) => t.note).map((t) => `${t.label}: ${t.note}`));
       if (r.action === "error") { c.plan.problem = r.errors.join(" ") || "Σφάλμα στη γραμμή."; c.parsed = undefined; c.parsedOver = undefined; c.media = undefined; c.plan.price = undefined; }
     }
   }
