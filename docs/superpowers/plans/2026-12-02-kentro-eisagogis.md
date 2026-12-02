@@ -518,6 +518,78 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
 
 ---
 
+### Task 21: Μάθηση από τα πραγματικά αρχεία του πελάτη
+
+Βάση: `docs/superpowers/specs/2026-12-02-deigmata-pelati.md` (Globalsat CSV, Braintrust xlsx). Τρέχει μετά την Task 19.
+Οι Tasks 6/7/18 παίρνουν επιπλέον test cases από εδώ.
+
+**Files:**
+- Create: `lib/data-import/columns.ts` και `.test.ts`.
+- Create: `lib/data-import/health.ts` και `.test.ts`.
+- Create: `lib/data-import/numbers.ts` και `.test.ts`.
+- Modify: `lib/catalog/foreign-import/core.ts`:
+  - Το `suggest` / `suggestTarget` συμβουλεύεται το `guessFromValues`, όταν η επικεφαλίδα δεν αναγνωρίζεται ή όταν το
+    περιεχόμενο τη διαψεύδει.
+  - Η μετατροπή κόστους/λιανικής χρησιμοποιεί το `parseNumber` με τη μορφή της στήλης.
+  - Στόχος `{ kind: "supplierStatus" }` με χάρτη `statusMap: Record<string, "active" | "obsolete" | null>`.
+- Modify: Task 7 (`label-match.ts`):
+  - Τα `TargetDef` μπορεί να είναι και **πεδία**: `guaranteeMonths`, `weightKg`, `dims`, `brand` → ignore.
+  - Βασικό λεξικό δίγλωσσων συνωνύμων (`LABEL_ALIASES`): Χρώμα/Color, Εγγύηση/Warranty/Διάρκεια Εγγύησης,
+    Βάρος/Weight/Βάρος (gr), Διαστάσεις/Dimensions, Ισχύς/Power, Χωρητικότητα/Capacity, Τύπος/Type.
+- Modify: Task 6 (`spec-cell.ts`):
+  - Οι τιμές «N/A», «n/a», «-», «—», «NA» αγνοούνται (μετρώνται στο `skipped`).
+  - Ένα `<LI>` χωρίς ετικέτα επιστρέφεται ως `text` (νέο πεδίο `text: string[]`), για την περιγραφή.
+- Modify: Task 18 (`category-match.ts`):
+  - Είσοδος `path` από πολλές στήλες (`pathColumns: number[]` στο config).
+  - Οι αριθμοί στο τέλος τμήματος αφαιρούνται («Wearables1» → «Wearables»).
+  - Ταίριασμα με πρόθεμα για κομμένα ονόματα («Τηλεόραση & Περιφερι»).
+
+**Interfaces:**
+- Produces:
+  ```ts
+  // columns.ts
+  export type ValueGuess = "barcode" | "url-image" | "spec-cell" | "dims" | "number" | "price" | "flag01" | "status" | "text";
+  export function guessFromValues(samples: string[]): { guess: ValueGuess; share: number } // share = ποσοστό δειγμάτων που ταιριάζουν
+  // κανόνες: ≥ 80% GS1-έγκυρα → barcode· ≥ 80% http(s) εικόνας → url-image· ≥ 60% με ≥ 2 ζεύγη parseSpecCell → spec-cell·
+  // ≥ 80% «a x b x c» → dims· ≥ 80% {0,1} → flag01· ≥ 80% {active,obsolete,discontinued,eol,ενεργό,καταργημένο} → status
+  // health.ts
+  export interface FileWarning { column: string; kind: "ean-scientific" | "mixed-decimal" | "mostly-empty"; rows: number; total: number; message: string }
+  export function fileHealth(headers: string[], rows: string[][], targets: Record<number, string>): FileWarning[]
+  // ean-scientific μήνυμα: «Το barcode χάλασε από το Excel σε 2.827 από 2.876 γραμμές (επιστημονική μορφή). Το ταίριασμα θα
+  // γίνει με κωδικό κατασκευαστή και μάρκα. Για πλήρη αποτελέσματα ζήτα το αρχείο ξανά ή άνοιξέ το με τη στήλη ως Κείμενο.»
+  // numbers.ts
+  export type NumFormat = "el" | "en";            // el: 1.234,50 · en: 1,234.50
+  export function detectNumFormat(samples: string[]): NumFormat
+  export function parseNumber(s: string, f: NumFormat): number | null
+  ```
+- **Κατάσταση προμηθευτή:**
+  - γραμμή `obsolete` που θα ήταν `create` → `unchanged` με σημείωση «Καταργημένο από τον προμηθευτή — δεν δημιουργείται»·
+  - υπάρχον είδος `obsolete` → περνά στη λίστα «προτείνεται απενεργοποίηση» του τελικού βήματος (υπάρχον `missingFromJob`
+    / `deactivateMissing`).
+- **Μάρκα:** το `brandMap` αποκτά αυτόματη πρόταση με `fold` χωρίς κενά και σύμβολα («BEQUIET» ↔ «be quiet!») και πρόθεμα
+  λέξης («CORSAIR MEMORY» → «Corsair»), πάντα ως πρόταση με σήμανση, ποτέ σιωπηλά.
+
+- [ ] **Step 1:** Tests, με συνθετικά δείγματα στη μορφή των δύο αρχείων και χωρίς πραγματικές τιμές:
+  - η στήλη «PartNumber» με EAN → barcode·
+  - «Attributes» → spec-cell·
+  - «10.6 x 9.4 x 15.8» → dims·
+  - «Obsolete/Active» → status·
+  - `fileHealth` στα «5,21302E+12» → ean-scientific με σωστούς μετρητές·
+  - `parseNumber("111,22","el") === 111.22`, `parseNumber("3.10","en") === 3.1`, `detectNumFormat(["111,22","80"]) === "el"`·
+  - `parseSpecCell(" Χρώμα : Λευκό| Ραδιόφωνο : N/A | Βάρος : 670 gr")` → 2 ζεύγη·
+  - `<LI>` χωρίς STRONG → `text`·
+  - `matchLabels` «Warranty» → πεδίο `guaranteeMonths`·
+  - «Βάρος (gr)» → `weightKg` (με μετατροπή g→kg μέσω `applyTransform` του xml-import)·
+  - διαδρομή «Κινητή Τηλεφωνία > Wearables1 > Smartwatch2» καθαρίζεται.
+- [ ] **Step 2:** FAIL → υλοποίηση → PASS. `npm test` και `npx tsc --noEmit`.
+- [ ] **Step 3 (τοπικός έλεγχος, χωρίς εγγραφές):**
+  - `scripts/tmp-sample-dryrun.ts` διαβάζει τα δύο αρχεία από `~/Downloads`·
+  - τρέχει `toRows`, `fileHealth`, `guessFromValues`, `parseSpecCell` / `collectLabels` και τυπώνει σύνοψη (στήλες →
+    στόχοι, προειδοποιήσεις, ετικέτες top-20, κατηγορίες)·
+  - **δεν** γίνεται commit (κανόνας tmp scripts).
+
+---
+
 ## Φάση 3 — Αναγνώριση αρχείου και ένα σημείο εισόδου (λογική)
 
 ### Task 9: Αναγνώριση αρχείου
@@ -752,6 +824,6 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 
 ## Σειρά και εξαρτήσεις
 
-- Φ1 → Φ2 → Φ2β (Task 18–20) → Φ3: η λογική, χωρίς αλλαγή UI. Η Φ1 μόνη της διορθώνει το περιστατικό της 2/12 και μπορεί να βγει πρώτη.
+- Φ1 → Φ2 → Φ2β (Task 18–21) → Φ3: η λογική, χωρίς αλλαγή UI. Η Φ1 μόνη της διορθώνει το περιστατικό της 2/12 και μπορεί να βγει πρώτη.
 - Η Φ4 περιμένει την έγκριση του mockup (Εργασία 11). Το mockup μπορεί να ετοιμαστεί παράλληλα με τη Φ1.
 - Η Φ5 χρειάζεται τη Φ3 (`PreviewRow`). Η Φ6 γίνεται στο τέλος.
