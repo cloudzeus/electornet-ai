@@ -243,6 +243,10 @@ export function wantedWebExcluded(current: boolean | null, file: WebExcludedChoi
   return want === current ? null : want;
 }
 
+/** Παρακάμψεις ανά γραμμή πάνω στις αποθηκευμένες: και το «keep» μένει ρητό (αλλιώς η γραμμή θα έπαιρνε την επιλογή του αρχείου). */
+export const mergeRowFlags = (cur: WebExcludedOpts | undefined, rows: Record<number, WebExcludedChoice>): WebExcludedOpts =>
+  ({ file: cur?.file ?? "keep", rows: { ...cur?.rows, ...rows } });
+
 /** Γραμμή «Σε αναμονή» (κλειστή εγγραφή στο SoftOne): στην προεπισκόπηση είναι ενημέρωση με τα επίπεδα SoftOne σε αναμονή. */
 export const WAITING_NOTE = "Σε αναμονή: η εγγραφή στο SoftOne είναι κλειστή — όσα γράφονται εκεί δεν γράφονται τώρα.";
 export const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
@@ -275,7 +279,8 @@ export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>, s
   return {
     key: String(r.rowNo), rowNo: r.rowNo, title: r.title,
     ...(r.fileName ? { subtitle: `Στο αρχείο: ${r.fileName}` } : r.code ? { subtitle: `Κωδικός ${r.code}` } : {}),
-    status: PREVIEW_STATUS[r.status],
+    // υπάρχον που μόνο συμπληρώνει κενά = «Συμπλήρωση»· «Αλλαγή» μόνο όταν κάποια τιμή αντικαθίσταται
+    status: PREVIEW_STATUS[r.status] === "update" && !out.some((x) => x.diffs.some((d) => d.reason === "changed")) ? "fill" : PREVIEW_STATUS[r.status],
     ...(r.mtrl != null ? { ref: { label: `MTRL ${r.mtrl}` } } : {}),
     ...(r.matchedBy ? { matchedBy: MATCHED[r.matchedBy] } : {}),
     ...(r.card?.category ? { category: { label: r.card.category, ...(r.categoryHow ? { source: CAT_SOURCE[r.categoryHow] } : {}) } }

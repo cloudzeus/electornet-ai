@@ -7,7 +7,7 @@ import { ensureFreshSpecGroups, parseWorkbook, cellText, type SheetMeta } from "
 import { parseMediaWorkbook, planMedia, applyMedia } from "@/lib/catalog/supplier-media";
 import { planImport, applyImport, toPreview, type ImportOptions } from "@/lib/catalog/supplier-import";
 import { parseWebExcluded } from "@/lib/catalog/foreign-import/ui-core";
-import { parseSeen } from "@/lib/data-import";
+import { parseSeen, SEEN_REQUIRED } from "@/lib/data-import";
 import { itemWriteEnabled } from "@/lib/softone/item-write";
 import { parseEnrich } from "@/lib/catalog/import-hub/enrich-sources";
 import { resetCatalogCache } from "@/lib/data/db-catalog";
@@ -62,6 +62,8 @@ export async function POST(req: Request) {
     const parsed = await parseWorkbook(buf);
     if (!parsed.rows.length) return NextResponse.json({ error: "Το αρχείο δεν έχει καμία συμπληρωμένη γραμμή σε φύλλο κατηγορίας." }, { status: 422 });
     if (!keysRaw) { const p = await planImport(parsed, opts); return NextResponse.json({ ...p, preview: toPreview(p, opts.toSoftone) }); }
+    // εκτέλεση μόνο πάνω σε προεπισκόπηση που είδε ο χρήστης (παλιά σελίδα ή απευθείας POST → άρνηση)
+    if (!opts.seen) return NextResponse.json({ error: SEEN_REQUIRED }, { status: 400 });
     const keys = (JSON.parse(String(keysRaw)) as string[]).slice(0, 25);
     const results = await applyImport(parsed, { ...opts, startedAt }, keys);
     resetCatalogCache();

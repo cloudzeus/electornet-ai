@@ -17,8 +17,8 @@ import { UserError, type SavedConfig } from "@/lib/catalog/foreign-import/core";
 const SWITCH_CHANGED = "Ο διακόπτης του SoftOne άλλαξε από την προεπισκόπηση — ξανακάνε προεπισκόπηση.";
 import { parseConfig, parsePrice, parseSpecCellMap, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
-import { parseSeen, type PreviewRow } from "@/lib/data-import";
-import type { WebExcludedChoice } from "@/lib/catalog/foreign-import/plan-core";
+import { parseSeen, SEEN_REQUIRED, type PreviewRow } from "@/lib/data-import";
+import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 
 /** Αποθηκευμένη αντιστοίχιση για αυτές τις επικεφαλίδες (όταν ο χρήστης αλλάζει φύλλο ή γραμμή επικεφαλίδας). */
 export async function lookupMapping(headers: string[]): Promise<SavedMappingRef | null> {
@@ -48,7 +48,7 @@ export async function saveDraftMapping(headers: string[], rawConfig: unknown, ra
 
 export type RunResult = { done: number; waiting: number; pending: number; errors: { rowNo: number; error: string }[]; notes: { rowNo: number; note: string }[]; /** δεν εκτελέστηκαν: άλλαξαν από την προεπισκόπηση */ stale: number[] } | { error: string };
 
-export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; noCreate?: boolean } | { error: string };
+export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; noCreate?: boolean; /** αποθηκευμένη «Εξαίρεση Web» (αρχείο + ανά γραμμή) */ webExcluded?: WebExcludedOpts } | { error: string };
 
 /**
  * «Νέα προεπισκόπηση» μιας εισαγωγής από τις «Πρόσφατες εισαγωγές»: ξαναϋπολογίζει όλες τις γραμμές της με τον τωρινό
@@ -72,8 +72,8 @@ export async function replanJob(jobId: string): Promise<ReplanResult> {
  * Εκτέλεση μίας παρτίδας (έως 50 γραμμές) της προεπισκόπησης. Όπως στην εισαγωγή template: όταν η εγγραφή στο SoftOne
  * είναι ανοιχτή χρειάζεται και το «Εκτέλεση συγχρονισμού ERP», γιατί υπάρχοντα είδη γράφονται στο ERP.
  */
-/** `seen`: rowNo → `seenSig` όπως τη γραμμή την είδε ο χρήστης· όποια βγαίνει τώρα άλλη δεν εκτελείται. */
-export async function runForeignBatch(jobId: string, rowNos: number[], previewWriteOn: boolean, seen?: Record<string, string>): Promise<RunResult> {
+/** `seen` (υποχρεωτικό): rowNo → `seenSig` όπως τη γραμμή την είδε ο χρήστης· όποια βγαίνει τώρα άλλη δεν εκτελείται. */
+export async function runForeignBatch(jobId: string, rowNos: number[], previewWriteOn: boolean, seen: Record<string, string>): Promise<RunResult> {
   const user = await requirePermission("catalog.products.write");
   const writeOn = await itemWriteEnabled();
   // Γρήγορη άρνηση εδώ· ο ίδιος έλεγχος γίνεται και στο applyForeign με τον διακόπτη που αποθηκεύτηκε στην εισαγωγή
@@ -81,8 +81,10 @@ export async function runForeignBatch(jobId: string, rowNos: number[], previewWr
   if (writeOn && !can(user.permissions, "catalog.sync.run")) return { error: "Η εγγραφή στο SoftOne είναι ανοιχτή: για εκτέλεση χρειάζεται και το δικαίωμα «Εκτέλεση συγχρονισμού ERP»." };
   const rows = [...new Set(rowNos.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
   if (!rows.length) return { error: "Δεν επιλέχθηκε καμία γραμμή." };
-  const seenRows = seen === undefined ? undefined : parseSeen(seen);
-  if (seen !== undefined && !seenRows) return { error: "Μη έγκυρη προεπισκόπηση — ξανακάνε προεπισκόπηση." };
+  // παλιά σελίδα ή κλήση χωρίς προεπισκόπηση: δεν εκτελείται τίποτα «στα τυφλά»
+  if (seen == null) return { error: SEEN_REQUIRED };
+  const seenRows = parseSeen(seen);
+  if (!seenRows) return { error: "Μη έγκυρη προεπισκόπηση — ξανακάνε προεπισκόπηση." };
   try {
     const res = await applyForeign(String(jobId), rows, user.id, seenRows);
     resetCatalogCache();

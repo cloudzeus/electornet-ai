@@ -258,11 +258,12 @@ function Import({ brands, canErp, writeOn, flagOn, hub }: { brands: BrandOpt[]; 
         const j = await r.json();
         if (!r.ok) throw new Error(j.error ?? "Η εισαγωγή σταμάτησε.");
         setResults((prev) => ({ ...prev, ...Object.fromEntries((j.results as ApplyResult[]).map((x) => [x.key, x])) }));
-      } catch (e) { setErr(`${(e as Error).message} — όσα έγιναν μέχρι εδώ έμειναν· πάτα ξανά «Εκτέλεση» για τα υπόλοιπα.`); setProgress(null); return; }
+      } catch (e) { setErr(`${(e as Error).message} — όσα έγιναν μέχρι εδώ έμειναν· πάτα ξανά «Εκτέλεση» για τα υπόλοιπα.`); // όσες παρτίδες γράφτηκαν μένουν ορατές («Γράφτηκαν N…»)
+        setProgress((p) => (p ? { ...p, total: p.done } : p)); return; }
       setProgress({ done: Math.min(i + size, keys.length), total: keys.length, batch: Math.min(i / size + 2, batches), batches });
     }
   };
-  const todo = plan?.preview.filter((r) => (r.status === "create" || r.status === "update" || r.status === "fill") && !results[r.key]?.ok).map((r) => r.key) ?? [];
+  const todo = plan?.preview.filter((r) => (r.status === "create" || r.status === "update" || r.status === "fill") && !results[r.key]).map((r) => r.key) ?? []; // όσες δεν έτρεξαν ακόμη· οι αποτυχημένες πάνε από το «Ξανατρέξε»
   const failed = retryKeys(results);
 
   return (

@@ -11,8 +11,9 @@ const BAD = "var(--di-problem, var(--destructive))";
 
 /**
  * Το κάτω μέρος της προεπισκόπησης και η εκτέλεση. `idle`: «Τίποτα δεν έχει γραφτεί ακόμη» και το κουμπί με τους αριθμούς.
- * `running`: παρτίδες, μετρητές και τι γράφεται τώρα. `done`: αποτέλεσμα με μπάρα, ό,τι θέλει προσοχή και «Ξανατρέξε τις
- * αποτυχημένες» μόνο για όσες απέτυχαν (όχι για όσες άλλαξαν από την προεπισκόπηση: εκείνες θέλουν νέα προεπισκόπηση).
+ * `running`: παρτίδες, μετρητές και τι γράφεται τώρα. `done`: αποτέλεσμα με μπάρα, ό,τι θέλει προσοχή, «Ξανατρέξε τις
+ * αποτυχημένες» μόνο για όσες απέτυχαν (όχι για όσες άλλαξαν από την προεπισκόπηση: εκείνες θέλουν νέα προεπισκόπηση) και
+ * ξανά «Εκτέλεση» όταν το `plan` έχει γραμμές που δεν έτρεξαν ακόμη.
  */
 export function RunProgress({ phase, plan, onRun, blocked, progress, issues = [], retry, onRetry, actions, labels = LABELS_EL }: {
   phase: "idle" | "running" | "done";
@@ -24,7 +25,8 @@ export function RunProgress({ phase, plan, onRun, blocked, progress, issues = []
   actions?: ReactNode; labels?: ImportLabels;
 }) {
   const L = labels.run, T = L.tiles;
-  const runLabel = plan.create && plan.fill ? fmt(L.button, { create: plan.create, fill: plan.fill }) : fmt(L.buttonOnly, { n: plan.total });
+  const runLabel = fmt(L.button, { create: plan.create, fill: plan.fill });
+  const runBtn = <Button className={BTN} disabled={!plan.total || !!blocked} onClick={onRun}><Play className="size-4" aria-hidden />{runLabel}</Button>;
 
   if (phase === "idle") return (
     <div data-help="hub.run" className="grid gap-4 rounded-[14px] border bg-background p-5 @max-2xl:p-4 min-w-0 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center">
@@ -35,7 +37,7 @@ export function RunProgress({ phase, plan, onRun, blocked, progress, issues = []
       </div>
       <div className="flex flex-wrap gap-2 @max-2xl:grid">
         {actions}
-        <Button className={BTN} disabled={!plan.total || !!blocked} onClick={onRun}><Play className="size-4" aria-hidden />{runLabel}</Button>
+        {runBtn}
       </div>
     </div>
   );
@@ -103,11 +105,14 @@ export function RunProgress({ phase, plan, onRun, blocked, progress, issues = []
       <div className="grid gap-4 rounded-[14px] border bg-background p-5 @max-2xl:p-4 min-w-0 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center">
         <div className="grid gap-1 min-w-0">
           {retry ? <><p className="m-0 font-semibold text-foreground text-[length:var(--fs-16)]">{fmt(L.retrySay, { n: retry })}</p><p className="m-0 text-muted-foreground text-[length:var(--fs-14)]">{L.retryHint}</p></>
+            : plan.total ? <><p className="m-0 font-semibold text-foreground text-[length:var(--fs-16)]">{fmt(L.more, { n: plan.total })}</p><p className="m-0 text-muted-foreground text-[length:var(--fs-14)]">{blocked ?? L.moreHint}</p></>
             : <p className="m-0 flex gap-2 items-center font-semibold text-[length:var(--fs-15)]" style={{ color: di.ok }}><CircleCheck className="size-5" aria-hidden />{fmt(L.doneTitle, { ok: pr.ok + pr.warned, n })}</p>}
         </div>
         <div className="flex flex-wrap gap-2 @max-2xl:grid">
           {actions}
-          {retry && onRetry ? <Button data-help="hub.retry" className={BTN} onClick={onRetry}><RotateCcw className="size-4" aria-hidden />{fmt(L.retry, { n: retry })}</Button> : null}
+          {retry && onRetry ? <Button data-help="hub.retry" className={BTN} variant={plan.total ? "outline" : "default"} disabled={!!blocked} onClick={onRetry}><RotateCcw className="size-4" aria-hidden />{fmt(L.retry, { n: retry })}</Button> : null}
+          {/* ξανά «Εκτέλεση» για όσες δεν έτρεξαν ακόμη (νέες επιλογές, ή μετά από διακοπή) — χωρίς να φύγεις από την προεπισκόπηση */}
+          {plan.total > 0 && runBtn}
         </div>
       </div>
     </div>

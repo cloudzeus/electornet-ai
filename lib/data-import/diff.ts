@@ -43,6 +43,8 @@ export function summarize(rows: PreviewRow[]): Record<RowStatus, number> & { hig
 /** Η γραμμή που είδε ο χρήστης: κατάσταση + εγγραφή που βρέθηκε. Ο server ξαναϋπολογίζει και συγκρίνει πριν γράψει. */
 export const seenSig = (r: Pick<PreviewRow, "status" | "ref">): string => `${r.status}|${r.ref?.label ?? ""}`;
 export const SEEN_CHANGED = "Άλλαξε από την προεπισκόπηση — ξαναδές την προεπισκόπηση";
+/** Εκτέλεση χωρίς `seen` από HTTP/server action (παλιά σελίδα ή απευθείας κλήση): άρνηση. */
+export const SEEN_REQUIRED = "Ξαναφόρτωσε τη σελίδα και ξαναδές την προεπισκόπηση";
 /** `seen` απών = ο καλών δεν φρουρεί (εσωτερική κλήση)· παρών = άρνηση σε κάθε γραμμή που διαφέρει ή δεν την είδε. */
 export function seenChanged(seen: Record<string, string> | undefined, key: string, fresh: Pick<PreviewRow, "status" | "ref">): boolean {
   return !!seen && seen[key] !== seenSig(fresh);

@@ -24,12 +24,12 @@ export function TemplatePreview({ preview, media, results, progress, batch, mode
 }) {
   const [filter, setFilter] = useState<PreviewFilter>(() => (preview.some((r) => r.status === "problem") ? "problem" : "all"));
   const counts = useMemo(() => summarize(preview), [preview]);
-  const todo = preview.filter((r) => (r.status === "create" || r.status === "fill" || r.status === "update") && !results[r.key]?.ok);
+  const todo = preview.filter((r) => (r.status === "create" || r.status === "fill" || r.status === "update") && !results[r.key]); // όσες δεν έτρεξαν ακόμη· οι αποτυχημένες πάνε από το «Ξανατρέξε»
   const plan = { create: todo.filter((r) => r.status === "create").length, fill: todo.filter((r) => r.status !== "create").length, total: todo.length, batches: Math.ceil(todo.length / batch) };
 
   const vals = Object.values(results);
   const ok = vals.filter((r) => r.ok && !r.warnings?.length).length, warned = vals.filter((r) => r.ok && r.warnings?.length).length;
-  const phase = progress && progress.done < progress.total ? "running" : progress ? "done" : "idle";
+  const phase = progress && progress.done < progress.total ? "running" : vals.length ? "done" : "idle";
   const byKey = new Map(preview.map((r) => [r.key, r]));
   const issues: RunIssue[] = Object.entries(results).filter(([, r]) => !r.ok || r.warnings?.length).map(([k, r]) => {
     const row = byKey.get(k);

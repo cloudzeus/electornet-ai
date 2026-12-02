@@ -18,7 +18,7 @@ test("summarize: κενή λίστα = όλα μηδέν", () => {
   assert.deepEqual(summarize([]), { create: 0, fill: 0, update: 0, unchanged: 0, problem: 0, highlighted: 0 });
 });
 
-import { seenSig, seenChanged, retryKeys, SEEN_CHANGED } from "./diff";
+import { seenSig, seenChanged, retryKeys, SEEN_CHANGED, SEEN_REQUIRED } from "./diff";
 
 test("seenSig: κατάσταση + εγγραφή που βρέθηκε", () => {
   assert.equal(seenSig({ status: "fill", ref: { label: "MTRL 5" } }), "fill|MTRL 5");
@@ -38,6 +38,7 @@ test("seenChanged: άλλη ενέργεια, άλλο είδος ή γραμμ�
   assert.equal(seenChanged({ a: "fill|MTRL 5" }, "a", { status: "fill", ref: { label: "MTRL 6" } }), true);
   assert.equal(seenChanged({ a: "fill|MTRL 5" }, "b", { status: "fill", ref: { label: "MTRL 5" } }), true);
   assert.match(SEEN_CHANGED, /Άλλαξε από την προεπισκόπηση/);
+  assert.match(SEEN_REQUIRED, /Ξαναφόρτωσε τη σελίδα/);
 });
 
 test("retryKeys: μόνο όσες απέτυχαν, όχι όσες άλλαξαν από την προεπισκόπηση", () => {

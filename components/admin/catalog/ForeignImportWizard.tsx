@@ -9,7 +9,7 @@ import { encodeTarget, decodeTarget, valuesAfter, autoMatch, PREVIEW_ROWS, type 
 import type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { PriceOptions, type PriceOpts } from "@/components/admin/catalog/PriceOptions";
 import { lookupMapping, liveCardInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
-import type { WebExcludedChoice } from "@/lib/catalog/foreign-import/plan-core";
+import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import { retryKeys, seenSig, summarize, type PreviewRow, type RunOutcome } from "@/lib/data-import/diff";
 import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 import { PreviewSummary, type PreviewFilter } from "@/components/data-import/PreviewSummary";
@@ -29,7 +29,7 @@ import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoad
 type Brand = { id: string; name: string; s1: boolean };
 type Category = { id: string; name: string; path: string };
 /** reopened = όνομα αρχείου όταν η προεπισκόπηση άνοιξε από τις «Πρόσφατες εισαγωγές» (χωρίς αρχείο στον browser) */
-type Plan = { jobId: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; reopened?: string; /** «Μόνο συμπλήρωση» (από το Κέντρο ή από την αποθηκευμένη εισαγωγή) */ noCreate?: boolean; /** δεύτερο αρχείο φωτογραφιών: πόσες γραμμές του βρήκαν προϊόν */ mediaMatch?: { matched: number; total: number; file: string } };
+type Plan = { jobId: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; reopened?: string; /** «Μόνο συμπλήρωση» (από το Κέντρο ή από την αποθηκευμένη εισαγωγή) */ noCreate?: boolean; /** δεύτερο αρχείο φωτογραφιών: πόσες γραμμές του βρήκαν προϊόν */ mediaMatch?: { matched: number; total: number; file: string }; /** αποθηκευμένη «Εξαίρεση Web»: αρχείο + παρακάμψεις ανά γραμμή */ webExcluded?: WebExcludedOpts };
 type Step = 1 | 2 | 3 | 4 | 5;
 
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
@@ -366,7 +366,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     setBusy("plan"); setErr(null); setPlan(null);
     try {
       const body = new FormData();
-      body.set("file", file); body.set("sheet", sheet.name); body.set("headerRow", String(headerRow)); body.set("config", JSON.stringify(config())); body.set("opts", JSON.stringify(priceOpts)); body.set("webExcluded", JSON.stringify({ file: webExcl }));
+      body.set("file", file); body.set("sheet", sheet.name); body.set("headerRow", String(headerRow)); body.set("config", JSON.stringify(config())); body.set("opts", JSON.stringify(priceOpts)); body.set("webExcluded", JSON.stringify({ file: flagOn ? webExcl : "keep" }));
       if (saveAs.trim()) body.set("saveAs", saveAs.trim());
       if (usedMapping) body.set("mappingId", usedMapping.id);
       if (mediaFile) body.set("mediaFile", mediaFile);
@@ -375,7 +375,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       const r = await fetch("/api/admin/catalog/foreign-import/plan", { method: "POST", body });
       const j = await r.json().catch(() => ({ error: "Η προεπισκόπηση απέτυχε." }));
       if (!r.ok) throw new Error(j.error ?? "Η προεπισκόπηση απέτυχε.");
-      setPlan({ jobId: j.jobId, rows: j.rows, preview: j.preview, writeOn: j.writeOn, ...(hub?.noCreate ? { noCreate: true } : {}), ...(j.mediaMatch && mediaFile ? { mediaMatch: { ...j.mediaMatch, file: mediaFile.name } } : {}) });
+      setPlan({ jobId: j.jobId, rows: j.rows, preview: j.preview, writeOn: j.writeOn, webExcluded: j.webExcluded, ...(hub?.noCreate ? { noCreate: true } : {}), ...(j.mediaMatch && mediaFile ? { mediaMatch: { ...j.mediaMatch, file: mediaFile.name } } : {}) });
       // Μόλις αποθηκεύτηκε: ξαναδιαβάζεται, ώστε να φαίνεται ως η αντιστοίχιση σε χρήση
       if (saveAs.trim()) { setSaveAs(""); lookupMapping(headers).then((m) => { if (m) { setSaved(m); setUsedMapping(m); } }).catch(() => {}); }
       setStep(4);
@@ -389,7 +389,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       const r = await replanJob(job.id);
       if ("error" in r) throw new Error(r.error);
       setFile(null); setSheets(null); setSaveAs("");
-      setPlan({ jobId: r.jobId, rows: r.rows, preview: r.preview, writeOn: r.writeOn, reopened: r.fileName, ...(r.noCreate ? { noCreate: true } : {}) });
+      setPlan({ jobId: r.jobId, rows: r.rows, preview: r.preview, writeOn: r.writeOn, webExcluded: r.webExcluded, reopened: r.fileName, ...(r.noCreate ? { noCreate: true } : {}) });
       setStep(4);
       router.refresh(); // οι μετρητές της λίστας
     } catch (e) { setErr((e as Error).message || "Η νέα προεπισκόπηση απέτυχε."); } finally { setBusy(null); }
@@ -669,12 +669,12 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
             ) : <PriceOptions value={priceOpts} onChange={(v) => { setPriceOpts(v); touch(); }} costCol={costCol} retailCol={retailCol} />}
             <div data-help="foreign.webexcluded" className="grid gap-1.5 border-t border-eu-line pt-3">
               <label htmlFor="f-webexcl" className="font-bold text-eu-ink text-[length:var(--fs-14)]">Εξαίρεση Web για είδη που υπάρχουν ήδη</label>
-              <select id="f-webexcl" value={webExcl} onChange={(e) => { setWebExcl(e.target.value as typeof webExcl); touch(); }} className={input}>
+              <select id="f-webexcl" value={flagOn ? webExcl : "keep"} disabled={!flagOn} aria-describedby="f-webexcl-hint" onChange={(e) => { setWebExcl(e.target.value as typeof webExcl); touch(); }} className={input}>
                 <option value="keep">Καμία αλλαγή</option>
                 <option value="hide">Κρύψ&apos; τα από το eshop</option>
                 <option value="show">Εμφάνισέ τα στο eshop (αν περνούν τους κανόνες)</option>
               </select>
-              <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Αλλάζει την «Εξαίρεση Web» στο SoftOne μόνο όπου διαφέρει. Τα νέα είδη μπαίνουν πάντα κρυφά μέχρι να τα ελέγξεις.</p>
+              <p id="f-webexcl-hint" className="m-0 text-eu-muted text-[length:var(--fs-13)]">{flagOn ? "Αλλάζει την «Εξαίρεση Web» στο SoftOne μόνο όπου διαφέρει." : `${WEB_FLAG_OFF} Μένει «Καμία αλλαγή».`} Τα νέα είδη μπαίνουν πάντα κρυφά μέχρι να τα ελέγξεις.</p>
             </div>
           </section>
           <section data-help="foreign.category" className={card} aria-labelledby="f-cat">
@@ -724,7 +724,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       )}
 
       {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} plan={plan} canSync={canSync} flagOn={flagOn} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => setStep(5)}
-        onReplanned={(r) => setPlan((p) => (p ? { ...p, rows: r.rows, preview: r.preview, writeOn: r.writeOn } : p))} />}
+        onReplanned={(r) => setPlan((p) => (p ? { ...p, rows: r.rows, preview: r.preview, writeOn: r.writeOn, webExcluded: r.webExcluded ?? p.webExcluded } : p))} />}
       {step === 5 && plan && <Finish jobId={plan.jobId} brands={brandOpts} settings={settings} onBack={() => setStep(4)} />}
     </div>
   );
@@ -736,7 +736,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
 type RowResult = RunOutcome & { note?: boolean };
 const FLAG_ROW: { value: WebExcludedChoice; label: string }[] = [{ value: "keep", label: "Καμία αλλαγή" }, { value: "hide", label: "Κρύψ' το" }, { value: "show", label: "Εμφάνισέ το" }];
 
-function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned, backLabel }: { plan: Plan; canSync: boolean; flagOn: boolean; settings: Settings; onBack: () => void; onNext: () => void; /** κατηγορίες ή «Εξαίρεση Web» μπήκαν στις γραμμές — νέο σχέδιο */ onReplanned: (r: { rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean }) => void; backLabel: string }) {
+function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned, backLabel }: { plan: Plan; canSync: boolean; flagOn: boolean; settings: Settings; onBack: () => void; onNext: () => void; /** κατηγορίες ή «Εξαίρεση Web» μπήκαν στις γραμμές — νέο σχέδιο */ onReplanned: (r: { rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; webExcluded?: WebExcludedOpts }) => void; backLabel: string }) {
   /** νέα είδη χωρίς κατηγορία eshop: γι' αυτά προτείνει το AI, όταν το ζητήσει ο χρήστης */
   const noCategory = plan.rows.filter((r) => r.status === "new" && r.card && !r.card.category).length;
   const [ai, setAi] = useState<Exclude<JobCategoryAi, { error: string }> | null>(null);
@@ -790,7 +790,8 @@ function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned,
       const part = rows.slice(i, i + BATCH);
       let res;
       try { res = await runForeignBatch(plan.jobId, part, plan.writeOn, Object.fromEntries(part.map((n) => [String(n), seen[String(n)] ?? ""]))); } catch (e) { res = { error: (e as Error).message || "Η σύνδεση διακόπηκε." }; }
-      if ("error" in res) { setErr(`${res.error} — όσα έγιναν μέχρι εδώ έμειναν· πάτα ξανά «Εκτέλεση» για τα υπόλοιπα.`); setProgress(null); return; }
+      if ("error" in res) { setErr(`${res.error} — όσα έγιναν μέχρι εδώ έμειναν· πάτα ξανά «Εκτέλεση» για τα υπόλοιπα.`); // όσες παρτίδες γράφτηκαν μένουν ορατές («Γράφτηκαν N…»)
+        setProgress((p) => (p ? { ...p, total: p.done } : p)); return; }
       const errs = new Map(res.errors.map((e) => [e.rowNo, e.error]));
       const notes = new Map((res.notes ?? []).map((x) => [x.rowNo, x.note]));
       const stale = new Set(res.stale);
@@ -803,17 +804,23 @@ function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned,
     }
   };
   const failed = retryKeys(results).map(Number);
+  // shortcut: κάθε επιλογή ανά γραμμή (κατηγορία, «Εξαίρεση Web») ξαναϋπολογίζει όλη την εισαγωγή — αργό σε χιλιάδες γραμμές· αναβάθμιση: replan μόνο της γραμμής
   const replanWith = async (key: string, call: () => Promise<ReplanResult>) => {
     setRowBusy(key); setErr(null);
     let r: ReplanResult;
     try { r = await call(); } catch { r = { error: "Η σύνδεση διακόπηκε." }; }
     setRowBusy(null);
-    if ("error" in r) setErr(r.error); else onReplanned(r);
+    if ("error" in r) { setErr(r.error); return; }
+    // νέα προεπισκόπηση: όσες αρνήθηκαν ως «άλλαξαν» τις ξαναβλέπει ο χρήστης τώρα, άρα ξαναμπαίνουν στην «Εκτέλεση»
+    setResults((prev) => Object.fromEntries(Object.entries(prev).filter(([, x]) => !x.stale)));
+    onReplanned(r);
   };
+  // όσες δεν έτρεξαν ακόμη (νέες επιλογές, μετά από διακοπή)· οι αποτυχημένες πάνε από το «Ξανατρέξε»
+  const fresh = todo.filter((r) => !results[r.rowNo]);
 
   const vals = Object.values(results);
   const okN = vals.filter((r) => r.ok && !r.note).length, warnN = vals.filter((r) => r.ok && r.note).length;
-  const phase = running ? "running" : progress ? "done" : "idle";
+  const phase = running ? "running" : vals.length ? "done" : "idle";
   const issues: RunIssue[] = Object.entries(results).filter(([, r]) => !r.ok || r.note).map(([k, r]) => {
     const row = plan.preview.find((p) => p.key === k);
     return { key: k, title: row?.title || `γραμμή ${k}`, subtitle: row?.subtitle, tone: r.stale ? "stale" : r.ok ? "warned" : "failed", message: r.message ?? "", href: row?.ref?.href };
@@ -868,7 +875,8 @@ function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned,
               onPickCategory={running ? undefined : (id) => void replanWith(id, () => applyJobCategories(plan.jobId, [{ rowNo: p.rowNo, categoryId: id }]))}
               choice={existing ? {
                 legend: "«Εξαίρεση Web» για αυτό το είδος", options: FLAG_ROW,
-                value: r.webFlag ? (r.webFlag.to ? "hide" : "show") : "keep",
+                // η αποθηκευμένη επιλογή (και το ρητό «Καμία αλλαγή»), όχι μόνο το αποτέλεσμα στη γραμμή
+                value: plan.webExcluded?.rows?.[p.rowNo] ?? plan.webExcluded?.file ?? "keep",
                 onChange: (v) => void replanWith(`flag:${p.key}`, () => applyJobWebFlags(plan.jobId, { [p.rowNo]: v as WebExcludedChoice })),
                 hint: "Υπερισχύει της επιλογής για όλο το αρχείο. Η προεπισκόπηση ξαναϋπολογίζεται.",
                 disabled: !flagOn ? `${WEB_FLAG_OFF} Μένει «Καμία αλλαγή».` : running || rowBusy ? "Περίμενε να τελειώσει η τρέχουσα ενέργεια." : undefined,
@@ -885,8 +893,8 @@ function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned,
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
 
       <div data-help="foreign.run" className="min-w-0">
-        <RunProgress phase={phase} onRun={() => void run(todo.map((r) => r.rowNo))} blocked={blocked ?? (rowBusy ? "Περίμενε να τελειώσει η τρέχουσα ενέργεια." : undefined)}
-          plan={{ create: todo.filter((r) => r.status === "new").length, fill: todo.filter((r) => r.status !== "new").length, total: todo.length, batches: Math.ceil(todo.length / BATCH) }}
+        <RunProgress phase={phase} onRun={() => void run(fresh.map((r) => r.rowNo))} blocked={blocked ?? (rowBusy ? "Περίμενε να τελειώσει η τρέχουσα ενέργεια." : undefined)}
+          plan={{ create: fresh.filter((r) => r.status === "new").length, fill: fresh.filter((r) => r.status !== "new").length, total: fresh.length, batches: Math.ceil(fresh.length / BATCH) }}
           progress={progress ? { ...progress, ok: okN, warned: warnN, failed: vals.length - okN - warnN } : undefined}
           issues={issues} retry={phase === "done" ? failed.length : 0} onRetry={() => void run(failed)} actions={nav} />
       </div>

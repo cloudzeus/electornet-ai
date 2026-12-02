@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { foreignRowPreview, WAITING_NOTE, OBSOLETE_NEW, skipNewNote, PRICE_OFF_NOTE, type ForeignPlanRow, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory } from "./plan-core";
+import { foreignRowPreview, WAITING_NOTE, OBSOLETE_NEW, skipNewNote, PRICE_OFF_NOTE, type ForeignPlanRow, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory, mergeRowFlags } from "./plan-core";
 import type { ForeignRow } from "./core";
 import { NEW_HIDDEN_NOTE } from "../supplier-import-preview";
 import { NO_CREATE_NOTE } from "../supplier-import-core";
@@ -259,4 +259,21 @@ test("foreignRowPreview: αβέβαιη κατηγορία = σε αναμονή
   assert.deepEqual(p.category?.candidates, [{ id: "wm", label: "Οικιακές › Πλυντήρια", evidence: ["παρόμοιο είδος", "λέξεις του ονόματος"] }, { id: "dr", label: "Οικιακές › Στεγνωτήρια", evidence: ["τα χαρακτηριστικά του"] }]);
   assert.ok(p.notes.includes(NEW_INACTIVE_NOTE) && !p.notes.includes(NEW_HIDDEN_NOTE));
   assert.ok(foreignRowPreview(r, new Set(), ON).notes.includes(NEW_HIDDEN_NOTE));
+});
+
+test("mergeRowFlags: «Καμία αλλαγή» ανά γραμμή μένει ρητή παράκαμψη και υπερισχύει του αρχείου", () => {
+  const cur = { file: "hide" as const, rows: { 3: "show" as const } };
+  const m = mergeRowFlags(cur, { 3: "keep", 5: "keep", 7: "hide" });
+  // αρχείο «Κρύψ' τα» + γραμμή «Καμία αλλαγή» → δεν αλλάζει τίποτα
+  assert.equal(wantedWebExcluded(false, m.file, m.rows![5]), null);
+  assert.equal(wantedWebExcluded(false, m.file, m.rows![9]), true);
+  assert.deepEqual(m, { file: "hide", rows: { 3: "keep", 5: "keep", 7: "hide" } }); // τελευταίο: το deepEqual στενεύει τον τύπο του m
+  assert.deepEqual(mergeRowFlags(undefined, { 2: "show" }), { file: "keep", rows: { 2: "show" } });
+});
+
+test("foreignRowPreview: υπάρχον που μόνο συμπληρώνει κενά → «Συμπλήρωση», όχι «Αλλαγή»", () => {
+  const base: ForeignPlanRow = { rowNo: 8, title: "Χ", status: "update", mtrl: 900004, changes: [{ label: "Σύντομη περιγραφή", from: "—", to: "Κάτι" }], media: 2, warnings: [] };
+  assert.equal(foreignRowPreview(base, new Set(["Σύντομη περιγραφή"]), ON).status, "fill");
+  assert.equal(foreignRowPreview({ ...base, status: "waiting" }, new Set(["Σύντομη περιγραφή"]), ON).status, "fill");
+  assert.equal(foreignRowPreview({ ...base, changes: [{ label: "Όνομα", from: "Παλιό", to: "Νέο" }] }, new Set(["Όνομα"]), ON).status, "update");
 });

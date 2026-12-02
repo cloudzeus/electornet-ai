@@ -305,7 +305,8 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
           }
           for (const f of fills.filter((x) => x.skip)) r.warnings.push(`Χαρακτηριστικά eshop: ${f.reason}`);
           if (presence.webExcluded) r.warnings.push(EXCLUDED_NOTE);
-          const wantFlag = wantedWebExcluded(presence.webExcluded ?? null, opts.webExcluded?.file ?? "keep");
+          // κλειστή εγγραφή «Εξαίρεσης Web»: καμία αλλαγή της δεν σχεδιάζεται (όχι «σε αναμονή»)
+          const wantFlag = webFlagWriteEnabled() ? wantedWebExcluded(presence.webExcluded ?? null, opts.webExcluded?.file ?? "keep") : null;
           if (wantFlag != null) { r.webFlagTo = wantFlag; r.changes.push({ label: FLAG_LABEL, from: presence.webExcluded ? "Ναι" : "Όχι", to: wantFlag ? "Ναι" : "Όχι" }); }
         }
         const fields = Object.keys(gaps).length > 0 || !!r.webGroup;
