@@ -44,8 +44,8 @@ const fromSibling = (brand: string, model: string, siblings: Sibling[], nodes: C
   let best = 0, hits: Sibling[] = [];
   for (const s of siblings) {
     if (labelNorm(s.brand) !== b) continue;
-    const n = commonPrefix(m, maskModel(s.model));
-    if (n < 4 || n < best) continue;
+    const sm = maskModel(s.model), n = commonPrefix(m, sm);
+    if (n < 4 || n < best || !/\p{L}/u.test(m.slice(0, n))) continue; // κωδικός μόνο από ψηφία δεν δείχνει συγγένεια
     if (n > best) { best = n; hits = []; }
     hits.push(s);
   }
@@ -57,7 +57,10 @@ const fromSibling = (brand: string, model: string, siblings: Sibling[], nodes: C
 const fromKeywords = (name: string, nodes: CatNode[]): CatPick | null => {
   const pw = wordsOf(name);
   let best: { n: CatNode; w: number; c: number } | null = null;
+  const key = (p: string[]) => p.join("\u0001");
+  const parents = new Set(nodes.map((n) => key(n.path.slice(0, -1))));
   for (const n of nodes) {
+    if (parents.has(key(n.path))) continue; // μόνο φύλλα
     const nw = wordsOf(leafOf(n));
     if (!nw.length || nw.length > pw.length) continue;
     const found = pw.some((_, i) => i + nw.length <= pw.length && sameWords(pw.slice(i, i + nw.length), nw));
@@ -85,4 +88,18 @@ export function matchCategory(input: { value?: string; name: string; brand?: str
     if (s) return s;
   }
   return input.name ? fromKeywords(input.name, ctx.nodes) : null;
+}
+
+/**
+ * Τιμή στήλης → κατηγορία που θα θυμηθούμε: μόνο όταν ΟΛΕΣ οι γραμμές της ίδιας τιμής που διάλεξε ο χρήστης συμφωνούν.
+ * Αν διάλεξε άλλη κατηγορία για την ίδια τιμή σε άλλη γραμμή (π.χ. «Οικιακές»), δεν γίνεται καθολικός κανόνας.
+ */
+export function agreedCategories(picks: { value?: string; categoryId: string }[]): Record<string, string> {
+  const seen = new Map<string, string | null>();
+  for (const p of picks) {
+    const v = p.value?.trim();
+    if (!v) continue;
+    seen.set(v, seen.has(v) && seen.get(v) !== p.categoryId ? null : p.categoryId);
+  }
+  return Object.fromEntries([...seen].filter((e): e is [string, string] => e[1] !== null));
 }

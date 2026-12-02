@@ -6,7 +6,7 @@ import { findMapping, autosaveMapping } from "@/lib/catalog/foreign-import/read"
 import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
 import { suggestProductCategories, type CatGuess } from "@/lib/catalog/category-ai";
 import { pendingViews } from "@/lib/catalog/foreign-import/pending";
-import { groupOptions, unitOptions, erpOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
+import { groupOptions, unitOptions, erpOptions, categoryOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
 import { db } from "@/lib/db";
 import type { PendingView } from "@/components/admin/catalog/PendingItems";
 import { ensureFreshSpecGroups } from "@/lib/catalog/supplier-sheet";
@@ -129,10 +129,12 @@ export async function suggestJobCategories(jobId: string): Promise<JobCategoryAi
   try {
     const rows = await rowsWithoutCategory(String(jobId));
     if (!rows.length) return { error: "Όλα τα νέα είδη αυτής της εισαγωγής έχουν ήδη κατηγορία." };
-    const res = await suggestProductCategories(rows.map((r) => ({ key: String(r.rowNo), name: r.name, brand: r.brand, extra: r.extra })));
+    // Οι αβέβαιες προτάσεις του καταρράκτη βγαίνουν ως προτάσεις χωρίς AI· στο AI πάνε μόνο όσες δεν έχουν καμία
+    const hinted = rows.filter((r) => r.hint), rest = rows.filter((r) => !r.hint);
+    const res = rest.length ? await suggestProductCategories(rest.map((r) => ({ key: String(r.rowNo), name: r.name, brand: r.brand, extra: r.extra }))) : { guesses: [], asked: 0, left: 0, options: (await categoryOptions()).map((o) => ({ id: o.id, name: o.path })) };
     const nameOf = new Map(rows.map((r) => [String(r.rowNo), r.name]));
-    await audit(user.id, "catalog.foreign-import.category-ai", "ImportJob", String(jobId), null, { asked: res.asked, guesses: res.guesses.length });
-    return { ...res, guesses: res.guesses.map((g) => ({ ...g, label: nameOf.get(g.key) ?? "" })) };
+    await audit(user.id, "catalog.foreign-import.category-ai", "ImportJob", String(jobId), null, { asked: res.asked, guesses: res.guesses.length, hints: hinted.length });
+    return { ...res, asked: res.asked + hinted.length, guesses: [...hinted.map((r) => ({ key: String(r.rowNo), categoryId: r.hint!.categoryId, path: r.hint!.path, groupS1Id: r.hint!.groupS1Id, sure: false, label: r.name })), ...res.guesses.map((g) => ({ ...g, label: nameOf.get(g.key) ?? "" }))] };
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
     console.error("[foreign-import/category-ai]", e);

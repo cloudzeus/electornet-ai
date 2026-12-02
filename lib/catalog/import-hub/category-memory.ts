@@ -44,5 +44,5 @@ export async function rememberCategories(map: Record<string, string | null>): Pr
       if (!value) continue;
       await db.categoryAlias.upsert({ where: { value }, create: { value, categoryId }, update: { categoryId, uses: { increment: 1 } } });
     }
-  } catch (e) { swallowMissing(e); }
+  } catch (e) { if (isTableMissing(e)) swallowMissing(e); else console.warn("[category-memory] η εγγραφή της μνήμης απέτυχε — η εισαγωγή συνεχίζει:", e); }
 }

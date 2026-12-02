@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchCategory, splitCategoryPath, categoryMemoryKey, type CatNode, type CatContext } from "./category-match";
+import { matchCategory, splitCategoryPath, categoryMemoryKey, agreedCategories, type CatNode, type CatContext } from "./category-match";
 
 const nodes: CatNode[] = [
   { id: "wm", path: ["Οικιακές συσκευές", "Πλυντήρια ρούχων"], groupS1Id: 1 },
@@ -44,4 +44,28 @@ test("keywords: «Πλυντήριο Ρούχων Bosch 9kg» → Πλυντήρ
 });
 test("χωρίς τίποτα → null", () => {
   assert.equal(matchCategory({ name: "Κάτι άσχετο" }, ctx()), null);
+});
+
+test("path: ισοβαθμία κόμβων → null", () => {
+  assert.equal(matchCategory({ value: "Αξεσουάρ", name: "x" }, ctx()), null);
+});
+test("λέξεις κάτω από 5 γράμματα πρέπει να είναι ίδιες", () => {
+  const n: CatNode[] = [{ id: "a", path: ["Φουρνοι"], groupS1Id: null }, { id: "b", path: ["Σετ"], groupS1Id: null }];
+  assert.equal(matchCategory({ name: "Σεθ Bosch" }, ctx({ nodes: n })), null);
+  assert.equal(matchCategory({ name: "Σετ Bosch" }, ctx({ nodes: n }))?.categoryId, "b");
+});
+test("keywords: νικά το μακρύτερο όνομα", () => {
+  const n: CatNode[] = [{ id: "tv", path: ["Τηλεοράσεις"], groupS1Id: null }, { id: "acc", path: ["Αξεσουάρ", "Βάσεις τηλεόρασης"], groupS1Id: null }, { id: "tv2", path: ["Τηλεόραση"], groupS1Id: null }];
+  assert.equal(matchCategory({ name: "Βάσεις τηλεόρασης Vogels" }, ctx({ nodes: n }))?.categoryId, "acc");
+});
+test("keywords: μόνο φύλλα (ο γονιός δεν ταιριάζει)", () => {
+  const n: CatNode[] = [{ id: "tv", path: ["Τηλεοράσεις"], groupS1Id: null }, { id: "acc", path: ["Τηλεοράσεις", "Αξεσουάρ"], groupS1Id: null }];
+  assert.equal(matchCategory({ name: "Τηλεόραση Samsung 55" }, ctx({ nodes: n })), null);
+});
+test("sibling: κωδικός μόνο από ψηφία δεν ταιριάζει", () => {
+  const sib = [{ brand: "Samsung", model: "12345678", categoryId: "wm" }];
+  assert.equal(matchCategory({ name: "x", brand: "Samsung", model: "12345679" }, ctx({ siblings: sib })), null);
+});
+test("agreedCategories: μόνο όταν όλες οι γραμμές συμφωνούν", () => {
+  assert.deepEqual(agreedCategories([{ value: "Οικιακές", categoryId: "a" }, { value: "Οικιακές", categoryId: "b" }, { value: "Άλλο", categoryId: "c" }, { value: "Άλλο", categoryId: "c" }, { categoryId: "z" }]), { "Άλλο": "c" });
 });
