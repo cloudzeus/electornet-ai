@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory } from "./plan-core";
+import { foreignRowPreview, WAITING_NOTE, OBSOLETE_NEW, type ForeignPlanRow, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory } from "./plan-core";
 import type { ForeignRow } from "./core";
+import { NEW_HIDDEN_NOTE } from "../supplier-import-preview";
 
 const row = (rowNo: number, f: ForeignRow["fields"] = {}): ForeignRow => ({ rowNo, fields: f, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null });
 
@@ -181,4 +182,44 @@ test("wantedWebExcluded: keep/ήδη ίδιο/άγνωστο → null, αλλι�
   assert.equal(wantedWebExcluded(false, "hide", "keep"), null);
   assert.equal(wantedWebExcluded(null, "keep"), null);
   assert.equal(wantedWebExcluded(null, "hide"), null);
+});
+
+test("foreignRowPreview: υπάρχον — αλλαγές, τιμή, Εξαίρεση Web, φωτογραφίες, μόνο eshop, αναμονή", () => {
+  const FIELD_LABELS = new Set(["Όνομα", "Σύντομη περιγραφή"]);
+  const r: ForeignPlanRow = {
+    rowNo: 7, title: "Δοκιμαστική τηλεόραση 55", status: "waiting", mtrl: 900002, code: "TV-55", fileName: "TEST TV 55 INCH", matchedBy: "code",
+    changes: [{ label: "Σύντομη περιγραφή", from: "—", to: "Τηλεόραση 55″" }, { label: "Όνομα (αντικατάσταση)", from: "Παλιό", to: "Νέο" }, { label: "Διαγώνιος", from: "—", to: "55″", source: "eprel" }],
+    shop: [{ label: "Διαθεσιμότητα προμηθευτή", from: "—", to: "Διαθέσιμο" }],
+    media: 3, price: { cost: 300, price: 449, rule: "Γενικός 30%", capped: false, margin: 0.3, was: 429 },
+    webFlag: { from: true, to: false }, warnings: ["Τιμή αμφίσημη"], notes: ["EPREL: βρέθηκε (μοντέλο X)"],
+  };
+  const p = foreignRowPreview(r, FIELD_LABELS);
+  assert.equal(p.key, "7"); assert.equal(p.status, "update");
+  assert.deepEqual(p.ref, { label: "MTRL 900002" });
+  assert.equal(p.matchedBy, "κωδικό"); assert.equal(p.subtitle, "Στο αρχείο: TEST TV 55 INCH");
+  assert.deepEqual(p.groups.map((g) => g.title), ["Πεδία eshop", "Τιμή web", "Χαρακτηριστικά", "Εξαίρεση Web", "Φωτογραφίες", "Μόνο στο eshop"]);
+  const [fields, price, specs, flag, photos, shop] = p.groups;
+  assert.deepEqual(fields.diffs.map((d) => [d.label, d.reason, d.note]), [["Σύντομη περιγραφή", "blank", undefined], ["Όνομα", "changed", "αντικατάσταση"]]);
+  // αναμονή: ό,τι γράφεται στο SoftOne είναι σε αναμονή
+  assert.equal(fields.state, "pending"); assert.equal(photos.state, undefined);
+  assert.deepEqual([price.diffs[0].before, price.diffs[0].after, price.diffs[0].reason, price.diffs[0].note], ["429 €", "449 €", "changed", "Γενικός 30% · κόστος 300 €"]);
+  assert.deepEqual([specs.diffs[0].source], ["EPREL"]);
+  assert.deepEqual([flag.diffs[0].before, flag.diffs[0].after, flag.diffs[0].targets], ["Ναι", "Όχι", ["SoftOne"]]);
+  assert.deepEqual([photos.diffs[0].after, photos.diffs[0].targets], ["3 νέα", ["eshop"]]);
+  assert.deepEqual(shop.diffs.map((d) => [d.label, d.targets]), [["Διαθεσιμότητα προμηθευτή", ["eshop"]]]);
+  assert.equal(p.warnings[0], WAITING_NOTE); assert.ok(p.warnings.includes("Τιμή αμφίσημη"));
+  assert.deepEqual(p.notes, ["EPREL: βρέθηκε (μοντέλο X)"]);
+});
+
+test("foreignRowPreview: νέο με κατηγορία από μνήμη και πρόβλημα / καταργημένο", () => {
+  const n: ForeignPlanRow = { rowNo: 3, title: "Νέο", status: "new", code: "N-1", categoryHow: "memory", card: { brand: "Δοκιμή", images: [], category: "Ψυγεία" }, changes: [{ label: "Όνομα", from: "—", to: "Νέο" }], media: 0, price: { cost: 100, price: 159, rule: "Γενικός 30%", capped: true, margin: 0.3 }, warnings: [] };
+  const p = foreignRowPreview(n, new Set(["Όνομα"]));
+  assert.equal(p.status, "create"); assert.deepEqual(p.category, { label: "Ψυγεία", source: "μνήμη" });
+  assert.deepEqual(p.groups.flatMap((g) => g.diffs.map((d) => [d.label, d.reason])), [["Όνομα", "new"], ["Τιμή web", "new"]]);
+  assert.match(p.groups[1].diffs[0].note!, /ΤΛΤ/);
+  assert.ok(p.notes.includes(NEW_HIDDEN_NOTE));
+  const bad = foreignRowPreview({ rowNo: 4, title: "Χ", status: "problem", problem: "Διπλό EAN", changes: [], media: 0, warnings: [] }, new Set());
+  assert.equal(bad.status, "problem"); assert.deepEqual(bad.errors, ["Διπλό EAN"]);
+  const obs = foreignRowPreview({ rowNo: 5, title: "Παλιό", status: "unchanged", changes: [], media: 0, warnings: [], notes: [OBSOLETE_NEW] }, new Set());
+  assert.equal(obs.status, "unchanged"); assert.deepEqual(obs.notes, [OBSOLETE_NEW]);
 });

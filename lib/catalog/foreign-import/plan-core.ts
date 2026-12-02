@@ -1,4 +1,5 @@
-import type { CatHow, Source } from "@/lib/data-import";
+import type { CatHow, Source, PreviewRow, RowStatus as PreviewStatus } from "@/lib/data-import";
+import { previewGroups, addChanges, diffOf, targetsOf, MATCHED, NEW_HIDDEN_NOTE, PRICE_LABEL, FLAG_LABEL, SOFTONE, ESHOP } from "@/lib/catalog/supplier-import-preview";
 import { labelKey, normEan, barcodeKey, type ForeignRow, type MatchKind } from "@/lib/catalog/foreign-import/core";
 import { parseMoney, priceFrom, type Rounding } from "@/lib/catalog/pricing/markup";
 
@@ -234,4 +235,38 @@ export function wantedWebExcluded(current: boolean | null, file: WebExcludedChoi
   if (c === "keep" || current == null) return null;
   const want = c === "hide";
   return want === current ? null : want;
+}
+
+/** Γραμμή «Σε αναμονή» (κλειστή εγγραφή στο SoftOne): στην προεπισκόπηση είναι ενημέρωση με τα επίπεδα SoftOne σε αναμονή. */
+export const WAITING_NOTE = "Σε αναμονή: η εγγραφή στο SoftOne είναι κλειστή — όσα γράφονται εκεί δεν γράφονται τώρα.";
+const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
+const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", ai: "πρόταση AI", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου" };
+const eur = (n: number) => `${n.toLocaleString("el-GR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;
+const yesNo = (b: boolean) => (b ? "Ναι" : "Όχι");
+
+/** Μία γραμμή του ξένου Excel (`previewForeign` / `planForeign`) → γραμμή προεπισκόπησης. `fieldLabels`: ετικέτες πεδίων του είδους (τα υπόλοιπα είναι χαρακτηριστικά). */
+export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>): PreviewRow {
+  const isNew = r.status === "new", g = previewGroups(), T = targetsOf(true);
+  addChanges(g, r.changes, fieldLabels, T, isNew);
+  if (r.price) {
+    const p = r.price;
+    g.get("webPrice").diffs.push({ field: "webPrice", label: PRICE_LABEL, before: p.was != null ? eur(p.was) : "", after: eur(p.price), targets: T.webPrice, reason: isNew ? "new" : p.was != null ? "changed" : "blank", note: `${p.rule} · κόστος ${eur(p.cost)}${p.capped ? " · περιορίστηκε στην ΤΛΤ" : ""}` });
+  }
+  if (r.webFlag) g.get("webFlag").diffs.push({ field: "webFlag", label: FLAG_LABEL, before: yesNo(r.webFlag.from), after: yesNo(r.webFlag.to), targets: T.webFlag, reason: "changed" });
+  if (r.media > 0) g.get("photos").diffs.push({ field: "media", label: "Φωτογραφίες και πολυμέσα", before: "", after: `${r.media} νέα`, targets: T.photos, reason: isNew ? "new" : "blank" });
+  for (const s of r.shop ?? []) g.get("eshop").diffs.push(diffOf(s, T.eshop, isNew));
+  const out = g.list();
+  if (r.status === "waiting") for (const x of out) if (x.diffs.some((d) => d.targets.includes(SOFTONE))) { x.state = "pending"; x.stateNote = WAITING_NOTE; }
+  return {
+    key: String(r.rowNo), rowNo: r.rowNo, title: r.title,
+    ...(r.fileName ? { subtitle: `Στο αρχείο: ${r.fileName}` } : r.code ? { subtitle: `Κωδικός ${r.code}` } : {}),
+    status: PREVIEW_STATUS[r.status],
+    ...(r.mtrl != null ? { ref: { label: `MTRL ${r.mtrl}` } } : {}),
+    ...(r.matchedBy ? { matchedBy: MATCHED[r.matchedBy] } : {}),
+    ...(r.card?.category ? { category: { label: r.card.category, ...(r.categoryHow ? { source: CAT_SOURCE[r.categoryHow] } : {}) } } : {}),
+    groups: out,
+    notes: [...(r.notes ?? []), ...(r.categoryHint ? [`Πρόταση κατηγορίας (δεν εφαρμόστηκε): ${r.categoryHint.why}`] : []), ...(isNew ? [NEW_HIDDEN_NOTE] : [])],
+    warnings: r.status === "waiting" ? [WAITING_NOTE, ...r.warnings] : r.warnings,
+    errors: r.problem ? [r.problem] : [],
+  };
 }

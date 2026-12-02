@@ -2,7 +2,7 @@ import "server-only";
 import { DEFAULT_POLICY, improves, policyPrice, splitByPolicy, type UpdatePolicy } from "@/lib/catalog/xml-import/policy-core";
 import { parseDescription, toPlainText } from "@/lib/softone/describe";
 import { db } from "@/lib/db";
-import { planImport, applyImport, WEB_GROUP_LABEL, type ExtraItem } from "@/lib/catalog/supplier-import";
+import { planImport, applyImport, WEB_GROUP_LABEL, FIELD_LABELS, type ExtraItem } from "@/lib/catalog/supplier-import";
 import { planMedia, applyMedia, type MediaRow } from "@/lib/catalog/supplier-media";
 import { loadGroups, groupOfCategory, plain, FIELDS, type FieldKey, type ParsedRow } from "@/lib/catalog/supplier-sheet";
 import { itemWriteEnabled, writeWebPrice, webPriceWriteEnabled, writeItem, writeWebExcluded, webFlagWriteEnabled, WEB_FLAG_OFF } from "@/lib/softone/item-write";
@@ -13,7 +13,7 @@ import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
 import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
-import { priceApplies, wantedWebExcluded, type WebExcludedOpts, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_NEW, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
+import { foreignRowPreview, priceApplies, wantedWebExcluded, type WebExcludedOpts, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_NEW, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
@@ -23,7 +23,7 @@ import { matchCategory, agreedCategories, type CatHow, type CatPick } from "@/li
 import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
-import { matchValue, type Source } from "@/lib/data-import";
+import { matchValue, type Source, type PreviewRow } from "@/lib/data-import";
 import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, ENRICH_DEFAULT, ENRICH_OFF, SKIPPED_NOTE, LATE_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
 
@@ -475,6 +475,9 @@ export async function previewForeign(input: { sheet: string[][]; headerRow: numb
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
   return { rows: (await compute(foreign, writeOn, priceOn, undefined, input.opts)).map((c) => c.plan), writeOn, priceOn };
 }
+
+/** Οι γραμμές του σχεδίου → γενικές γραμμές «πριν → μετά» της κοινής προεπισκόπησης. */
+export const toPreview = (rows: ForeignPlanRow[]): PreviewRow[] => rows.map((r) => foreignRowPreview(r, FIELD_LABELS));
 
 /** Οι τελευταίες εισαγωγές (για «Πρόσφατες εισαγωγές» → «Νέα προεπισκόπηση»). */
 export async function recentForeignJobs(take = 10): Promise<RecentJob[]> {

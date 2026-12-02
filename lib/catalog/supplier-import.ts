@@ -24,7 +24,8 @@ import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, 
 import { stdFollowCcc } from "@/lib/catalog/dims-missing-core";
 import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, ENRICH_DEFAULT, SKIPPED_NOTE, LATE_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
 import { loadValueMemory, type ValueMemory } from "@/lib/catalog/import-hub/value-memory";
-import type { Source } from "@/lib/data-import";
+import type { PreviewRow, Source } from "@/lib/data-import";
+import { planRowPreview, PRICE_LABEL, FLAG_LABEL, PHOTO_LABEL, TABLE_LABEL } from "@/lib/catalog/supplier-import-preview";
 
 /**
  * Μαζική εισαγωγή από template προμηθευτή. Δύο βήματα, και τα δύο υπολογίζονται από το ίδιο το αρχείο (τίποτα δεν
@@ -86,7 +87,6 @@ const normField = (k: FieldKey, s: string | undefined | null) => {
   const n = toNum(v); return Number.isFinite(n) && n !== 0 ? String(Math.round(n * 1000) / 1000) : v;
 };
 export const WEB_GROUP_LABEL = "Web κατηγορία";
-const PHOTO_LABEL = "Φωτογραφίες (Icecat)";
 const photoChange = (n: number): Change => ({ label: PHOTO_LABEL, from: "—", to: String(n), source: "icecat" });
 const short = (s: string) => (s.length > 70 ? `${s.slice(0, 67)}…` : s);
 
@@ -294,12 +294,12 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
           r.tableFills = fills;
           for (const f of fills.filter(writable)) {
             if (f.field === "webPrice" && !priceOn) continue; // διακόπτης κλειστός: μόνο ετικέτα
-            r.changes.push(f.field === "webPrice" ? { label: "Τιμή web", from: "—", to: `${r.webPrice} €` } : { label: TABLE_LABEL, from: "—", to: "συμπλήρωση" });
+            r.changes.push(f.field === "webPrice" ? { label: PRICE_LABEL, from: "—", to: `${r.webPrice} €` } : { label: TABLE_LABEL, from: "—", to: "συμπλήρωση" });
           }
           for (const f of fills.filter((x) => x.skip)) r.warnings.push(`Χαρακτηριστικά eshop: ${f.reason}`);
           if (presence.webExcluded) r.warnings.push(EXCLUDED_NOTE);
           const wantFlag = wantedWebExcluded(presence.webExcluded ?? null, opts.webExcluded?.file ?? "keep");
-          if (wantFlag != null) { r.webFlagTo = wantFlag; r.changes.push({ label: "Εξαίρεση Web", from: presence.webExcluded ? "Ναι" : "Όχι", to: wantFlag ? "Ναι" : "Όχι" }); }
+          if (wantFlag != null) { r.webFlagTo = wantFlag; r.changes.push({ label: FLAG_LABEL, from: presence.webExcluded ? "Ναι" : "Όχι", to: wantFlag ? "Ναι" : "Όχι" }); }
         }
         const fields = Object.keys(gaps).length > 0 || !!r.webGroup;
         r.eshopFill = eshopTags({ fields, fills, priceOn });
@@ -320,12 +320,16 @@ export async function planImport(file: ParsedFile, opts: ImportOptions): Promise
   return { brand: d.brand, kind: file.meta?.kind ?? null, rows, warnings: d.warnings, counts };
 }
 
+/** Ετικέτες πεδίων του είδους (στήλες του template + πεδία SoftOne + web κατηγορία): στην προεπισκόπηση ό,τι άλλο είναι χαρακτηριστικό. */
+export const FIELD_LABELS = new Set([...FIELDS.map((f) => f.header), ...Object.values(ITEM_FIELDS).map((f) => f.label), WEB_GROUP_LABEL]);
+/** Το σχέδιο → γενικές γραμμές «πριν → μετά» της κοινής προεπισκόπησης. */
+export const toPreview = (plan: Plan, toSoftone: boolean): PreviewRow[] => plan.rows.map((r) => planRowPreview(r, FIELD_LABELS, toSoftone));
+
 // ---------- Εκτέλεση ----------
 
 export interface ApplyResult { key: string; ok: boolean; message: string; mtrl?: number; /** το είδος υπήρχε ήδη πριν τη δημιουργία (δεν το φτιάξαμε εμείς) */ existing?: boolean; /** η δημιουργία δεν επιχειρήθηκε (κλείδωμα, όριο χρόνου, επανάληψη): τίποτα δεν γράφτηκε, ξαναδοκιμάζεται */ notAttempted?: boolean; productId?: string; warnings?: string[] }
 
 const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg" };
-const TABLE_LABEL = "Πίνακας χαρακτηριστικών eshop";
 const DIM_KEYS = ["weightKg", "lengthCm", "widthCm", "heightCm"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -453,14 +457,14 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
     if (!webPriceWriteEnabled()) warnings.push("Τιμή web: η εγγραφή τιμής είναι κλειστή — δεν συμπληρώθηκε.");
     else {
       const wp = await writeWebPrice(it.mtrl, r.webPrice, { onlyIfBlank: true }).catch((e: Error) => ({ ok: false, error: e.message }));
-      if (wp.ok) written.add("Τιμή web"); else warnings.push(`Τιμή web: ${wp.error ?? "δεν γράφτηκε."}`);
+      if (wp.ok) written.add(PRICE_LABEL); else warnings.push(`Τιμή web: ${wp.error ?? "δεν γράφτηκε."}`);
     }
   }
   if (r.webFlagTo != null) {
     if (!webFlagWriteEnabled()) warnings.push("Εξαίρεση Web: η εγγραφή είναι κλειστή — δεν άλλαξε.");
     else {
       const wf = await writeWebExcluded(it.mtrl, r.webFlagTo).catch((e: Error) => ({ ok: false, error: e.message }));
-      if (wf.ok) written.add("Εξαίρεση Web"); else warnings.push(`Εξαίρεση Web: ${wf.error ?? "δεν γράφτηκε."}`);
+      if (wf.ok) written.add(FLAG_LABEL); else warnings.push(`Εξαίρεση Web: ${wf.error ?? "δεν γράφτηκε."}`);
     }
   }
   // η νέα web ομάδα ή περιγραφή έχει ήδη γράψει τον πίνακα χαρακτηριστικών μέσα στη writeItem
@@ -472,7 +476,7 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
   // με νέα web ομάδα το είδος μπαίνει τώρα στο WEB_FILTER: το syncItem το προσθέτει στον καθρέφτη και η προβολή φτιάχνει προϊόν
   await syncItem(it.mtrl, "manual");
   const p = await projectItem(it.mtrl);
-  return { ok: true, mtrl: it.mtrl, productId: p.productId, ...(warnings.length ? { warnings } : {}), message: `Γράφτηκαν στο SoftOne και στο κατάστημα: ${[...r.changes.map((c) => c.label).filter((l) => l !== "Τιμή web" && l !== "Εξαίρεση Web" && l !== TABLE_LABEL && l !== PHOTO_LABEL), ...written].join(", ")}${Object.keys(std).length ? " (και στα τυπικά πεδία Μάζα / Διάσταση 1-3)" : ""}.${w.specTable ? ` ${w.specTable}` : ""}${warnings.length ? ` Προσοχή: ${warnings.join(" ")}` : ""}` };
+  return { ok: true, mtrl: it.mtrl, productId: p.productId, ...(warnings.length ? { warnings } : {}), message: `Γράφτηκαν στο SoftOne και στο κατάστημα: ${[...r.changes.map((c) => c.label).filter((l) => l !== PRICE_LABEL && l !== FLAG_LABEL && l !== TABLE_LABEL && l !== PHOTO_LABEL), ...written].join(", ")}${Object.keys(std).length ? " (και στα τυπικά πεδία Μάζα / Διάσταση 1-3)" : ""}.${w.specTable ? ` ${w.specTable}` : ""}${warnings.length ? ` Προσοχή: ${warnings.join(" ")}` : ""}` };
 }
 
 async function updateEshopOnly(r: Decided) {

@@ -9,3 +9,4 @@ export * from "./merge-sources";
 export * from "./numbers";
 export * from "./columns";
 export * from "./health";
+export * from "./diff";
