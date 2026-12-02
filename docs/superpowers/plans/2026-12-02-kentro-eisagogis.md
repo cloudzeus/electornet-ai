@@ -205,6 +205,16 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
 - **Αλγόριθμος:** ακριβώς πριν από κάθε `createItem` καλείται `resolveItems({codes:[code], barcodes:[ean], mtrls:[]})`.
   Αν βρεθεί είδος, η γραμμή γίνεται `fill` αυτού του MTRL με σημείωση «Είχε δημιουργηθεί σε προηγούμενη προσπάθεια».
 
+- **Όριο χρόνου (περιστατικό 2/12 13:08, `setData ITEM` CODE 225567, 20006 ms, «aborted due to timeout»):**
+  - Το `s1Fetch` στο `lib/softone.ts:51` έχει σταθερό `AbortSignal.timeout(20000)` για όλες τις κλήσεις.
+  - Πρόσθεσε προαιρετικό `timeoutMs` στα `s1Fetch` / `s1()`. Το default μένει 20000.
+  - Το `createItem` (lib/softone/item-write.ts:298) καλεί `setData ITEM` με `timeoutMs: 90_000`.
+  - Αν παρ' όλα αυτά λήξει, πριν δηλώσει αποτυχία κάνει `selectorRows("MTRL", "CODE", code, …)`, που βλέπει και τα
+    ανενεργά (μνήμη softone-gettable-inactive).
+  - Αν το είδος βρεθεί, επιστρέφει `{ ok: true, mtrl, warnings: ["Το SoftOne άργησε να απαντήσει· το είδος δημιουργήθηκε (επαληθεύτηκε)"] }`.
+  - Test: καθαρή `afterTimeout(found: { MTRL: string }[] ): { ok: true; mtrl: number } | { ok: false }` στο
+    `supplier-import-core.ts`.
+
 - [ ] **Step 1:** Test: `retryDecision(null) === "create"` και `retryDecision({mtrl:9,…}) ` → `{fill:9}`.
 - [ ] **Step 2:** FAIL → υλοποίηση → PASS, και σύνδεση στα δύο σημεία.
 - [ ] **Step 3:** **Commit Φάσης 1 (με έγκριση):** `lib/data-import/ lib/catalog/import-hub/ lib/catalog/supplier-import*
@@ -317,6 +327,146 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
   πριν από την έγκριση του χρήστη (κοινή με παραγωγή).
 - [ ] **Step 4:** Server actions, με τον ίδιο έλεγχο δικαιώματος όπως οι γειτονικές (`catalog.products.write`).
 - [ ] **Step 5:** **Commit Φάσης 2 (με έγκριση).**
+
+---
+
+## Φάση 2β — Αντιστοίχιση κατηγοριών και τιμών χαρακτηριστικών με κάθε μέθοδο
+
+Σειρά εκτέλεσης: μετά την Task 8, πριν από τη Φάση 3. Κάθε πρόταση φέρει **πηγή** και **βεβαιότητα**, που φαίνονται στο UI.
+
+### Task 18: Καταρράκτης κατηγορίας με μνήμη
+
+**Files:**
+- Create: `lib/data-import/category-match.ts` και `.test.ts`.
+- Create: `lib/catalog/import-hub/category-memory.ts`.
+- Modify: `prisma/schema.prisma` + `prisma/sql/2026-12-02-import-hub.sql`:
+  ```prisma
+  /// Τιμή κατηγορίας αρχείου (ή διαδρομή) → δική μας κατηγορία, κοινή για όλους τους προμηθευτές
+  model CategoryAlias {
+    id         String   @id @default(cuid())
+    value      String   @unique // labelNorm της τιμής/διαδρομής
+    categoryId String?  // null = ο χρήστης την άφησε ρητά χωρίς κατηγορία
+    uses       Int      @default(1)
+    updatedAt  DateTime @updatedAt
+  }
+  ```
+- Modify: `lib/catalog/foreign-import/server.ts`:
+  - Το `toRows` / `compute()` εφαρμόζει τον καταρράκτη σε κάθε γραμμή χωρίς κατηγορία, πριν από το AI.
+  - Το `guessFileCategories` (γρ. 625) στέλνει στο AI μόνο όσες μένουν.
+  - Το `setRowCategories` και ο χάρτης `categoryMap` γράφουν και στη μνήμη (`rememberCategories`).
+
+**Interfaces:**
+- Produces:
+  ```ts
+  export interface CatNode { id: string; path: string[] /* ρίζα → φύλλο */; groupS1Id: number | null }
+  export interface Sibling { brand: string; model: string; categoryId: string }  // υπάρχοντα είδη μας
+  export type CatHow = "memory" | "path" | "sibling" | "keywords";
+  export interface CatPick { categoryId: string; how: CatHow; sure: boolean; why: string } // why: ελληνικά, για το UI
+  export function splitCategoryPath(v: string): string[]   // «A > B > C», «A/B/C», «A | B», «A » B», «A\B»
+  export function matchCategory(
+    input: { value?: string; name: string; brand?: string; model?: string },
+    ctx: { nodes: CatNode[]; memory: Record<string, string | null>; siblings: Sibling[] },
+  ): CatPick | null
+  ```
+- **Σειρά καταρράκτη:**
+  1. **memory:** η τιμή ή η πλήρης διαδρομή ως έχει. `sure`.
+  2. **path:** το φύλλο της διαδρομής ταιριάζει με όνομα κόμβου (`labelNorm`, ενικός/πληθυντικός με κοινό πρόθεμα ≥ 5
+     γραμμάτων). Αν ταιριάζουν πολλοί κόμβοι, νικά όποιος έχει τους περισσότερους κοινούς προγόνους με τη διαδρομή.
+     `sure` μόνο σε μοναδικό ταίριασμα.
+  3. **sibling:** ίδια μάρκα και κοινό πρόθεμα μοντέλου ≥ 4 χαρακτήρες με υπάρχον είδος μας (το μακρύτερο πρόθεμα νικά,
+     ισοπαλία με διαφορετικές κατηγορίες → παράλειψη). `sure` αν πρόθεμα ≥ 6.
+  4. **keywords:** όνομα κόμβου-φύλλου που εμφανίζεται ολόκληρο στο όνομα του προϊόντος (`fold`). Νικά το μακρύτερο
+     όνομα. Πάντα `sure:false`.
+  - Ό,τι μένει πάει στο υπάρχον AI (`suggestProductCategories`).
+- Produces (server):
+  - `loadCategoryContext(brandIds: string[]): Promise<{ nodes: CatNode[]; memory: Record<string, string | null>; siblings: Sibling[] }>`.
+    Τα siblings προέρχονται από Product, με τη μάρκα, τον κωδικό κατασκευαστή ή το SKU, και την κατηγορία web.
+  - `rememberCategories(map: Record<string, string | null>): Promise<void>`.
+
+- [ ] **Step 1:** Tests:
+  - το `splitCategoryPath` σε 5 μορφές διαχωριστικών·
+  - memory νικά path·
+  - η διαδρομή «Οικιακές > Πλυντήρια Ρούχων» ταιριάζει στον κόμβο «Πλυντήρια ρούχων»·
+  - δύο κόμβοι «Αξεσουάρ» κάτω από διαφορετικούς γονείς: νικά ο σωστός γονιός·
+  - το sibling «WW90T554DAW» ταιριάζει με «WW80T554DAW» (ίδια μάρκα)·
+  - ισοπαλία sibling σε 2 κατηγορίες → null·
+  - το όνομα «Πλυντήριο Ρούχων Bosch 9kg» → keywords, `sure:false`·
+  - χωρίς τίποτα → null.
+- [ ] **Step 2:** FAIL → υλοποίηση → PASS.
+- [ ] **Step 3:** Μοντέλο, SQL (δεν τρέχει) και `category-memory.ts`. Σύνδεση στο `server.ts`. Το `ForeignPlanRow` αποκτά
+  `categoryHow?: CatHow | "ai" | "column" | "sheet"`, για να φαίνεται στο UI. Τρέχουν `npm test` και `npx tsc --noEmit`.
+
+### Task 19: Χαρακτηριστικά από την περιγραφή και ευθυγράμμιση τιμών
+
+**Files:**
+- Create: `lib/data-import/value-match.ts` και `.test.ts`.
+- Modify: `lib/catalog/foreign-import/core.ts` (`toRows`):
+  - Αν το `config.specsFromDesc === true`, οι γραμμές «Ετικέτα: τιμή» του `fields.descText` περνούν από το
+    `parseSpecCell`.
+  - Μετά ακολουθούν την ίδια αντιστοίχιση ετικετών (`specCellMap`) με την Task 8.
+  - Μια τιμή από δική της στήλη ή από κελί χαρακτηριστικών υπερισχύει.
+- Modify: `prisma/schema.prisma` + SQL:
+  ```prisma
+  /// Τιμή χαρακτηριστικού αρχείου → επιλογή μας (S1SpecOption), ανά χαρακτηριστικό
+  model SpecValueAlias {
+    id        String   @id @default(cuid())
+    groupS1Id Int
+    specCode  Int
+    value     String   // valueNorm
+    option    String   // η τιμή όπως είναι στις επιλογές μας
+    uses      Int      @default(1)
+    updatedAt DateTime @updatedAt
+    @@unique([groupS1Id, specCode, value])
+  }
+  ```
+- Create: `lib/catalog/import-hub/value-memory.ts` με `loadValueMemory(groupS1Ids)` και `rememberValues(...)`.
+- Modify: `lib/catalog/foreign-import/server.ts`:
+  - Για κάθε χαρακτηριστικό με επιλογές (S1SpecOption), η τιμή περνά από το `matchValue`.
+  - Οι τιμές χωρίς ταίριασμα σε χαρακτηριστικό φίλτρου (`isFilter`) γίνονται προειδοποίηση γραμμής: «Η τιμή “Bianco” δεν
+    είναι στις επιλογές του φίλτρου “Χρώμα”».
+  - Δεν μπλοκάρουν την εγγραφή.
+
+**Interfaces:**
+- Produces:
+  ```ts
+  export const valueNorm: (s: string) => string
+  // fold + ελληνικά/λατινικά ομόγλυφα (Α→A, Β→B, Ε→E, Κ→K, Μ→M, Ν→N, Ο→O, Ρ→P, Τ→T, Χ→X)
+  // + «9kg»→«9 kg», «9,0»→«9» + κενά
+  export type ValueHow = "exact" | "memory" | "normalized" | "none";
+  export function matchValue(value: string, options: string[], memory: Record<string, string>):
+    { option: string | null; how: ValueHow }
+  ```
+- Ελεύθερα χαρακτηριστικά, χωρίς επιλογές, περνούν όπως είναι, μόνο με trim.
+
+- [ ] **Step 1:** Tests:
+  - «Α+++» (ελληνικό Α) → επιλογή «A+++»·
+  - «9kg» → «9 kg»·
+  - memory «Bianco» → «Λευκό»·
+  - «Πράσινο» χωρίς επιλογή → `none`·
+  - περιγραφή με «Χρώμα: Λευκό» και `specsFromDesc` γεμίζει τα specs·
+  - στήλη «Χρώμα» = «Μαύρο» νικά την περιγραφή.
+- [ ] **Step 2:** FAIL → υλοποίηση → PASS. Μοντέλο, SQL (δεν τρέχει), σύνδεση. `npm test` και `npx tsc --noEmit`.
+
+### Task 20: Ενεργειακά από EPREL μετά τη δημιουργία
+
+**Files:**
+- Modify: `lib/catalog/foreign-import/pending.ts` (`approvePending`, γρ. 108) και `lib/catalog/supplier-import.ts`
+  (`createInSoftone`).
+- Νέα επιλογή εκτέλεσης: `ImportOptions.eprel?: boolean` (προεπιλογή `true`).
+
+**Interfaces:**
+- Consumes: υπάρχον `matchProductEprel(productId)` (lib/catalog/eprel-match.ts:248).
+- Produces: σημείωση γραμμής «EPREL: βρέθηκε (μοντέλο X)» / «EPREL: δεν βρέθηκε» / «EPREL: διφορούμενο — έλεγξέ το στο
+  προϊόν».
+- **Κανόνας:**
+  - Μετά από επιτυχή δημιουργία και `projectItem`, αν το προϊόν ανήκει σε ομάδα με ενεργειακή σήμανση
+    (`eprelGroupsFor`), καλείται `matchProductEprel`.
+  - Τρέχει σειριακά, όπως η παρτίδα δημιουργίας.
+  - Ένα σφάλμα EPREL δεν αποτυγχάνει τη γραμμή.
+
+- [ ] **Step 1:** Test καθαρής βοηθητικής `eprelNote(outcome: MatchOutcome["status"] | "error", model?: string): string`
+  στο `supplier-import-core.ts`. Τρεις καταστάσεις και το σφάλμα.
+- [ ] **Step 2:** FAIL → υλοποίηση → PASS, και σύνδεση. **Commit Φάσης 2β (με έγκριση).**
 
 ---
 
@@ -554,6 +704,6 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 
 ## Σειρά και εξαρτήσεις
 
-- Φ1 → Φ2 → Φ3: η λογική, χωρίς αλλαγή UI. Η Φ1 μόνη της διορθώνει το περιστατικό της 2/12 και μπορεί να βγει πρώτη.
+- Φ1 → Φ2 → Φ2β (Task 18–20) → Φ3: η λογική, χωρίς αλλαγή UI. Η Φ1 μόνη της διορθώνει το περιστατικό της 2/12 και μπορεί να βγει πρώτη.
 - Η Φ4 περιμένει την έγκριση του mockup (Εργασία 11). Το mockup μπορεί να ετοιμαστεί παράλληλα με τη Φ1.
 - Η Φ5 χρειάζεται τη Φ3 (`PreviewRow`). Η Φ6 γίνεται στο τέλος.
