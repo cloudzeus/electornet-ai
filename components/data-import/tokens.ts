@@ -13,6 +13,10 @@ export const di = {
   reco: "var(--di-reco, #fff6cc)",
   recoLine: "var(--di-reco-line, #f0dc8a)",
   why: "var(--di-why, #fffbea)",
+  okSoft: "var(--di-ok-soft, #e6f2ea)",
+  okInk: "var(--di-ok-ink, #1d5a33)",
+  badSoft: "var(--di-bad-soft, #fbe9e6)",
+  badInk: "var(--di-bad-ink, #8f2414)",
   whyLine: "var(--di-why-line, #f3e4a6)",
 } as const;
 

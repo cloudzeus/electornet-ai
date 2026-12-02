@@ -272,6 +272,7 @@ test("scorePaths: άθροισμα τεκμηρίων ανά διαδρομή, �
   assert.equal(a.path, "Ήχος > Ακουστικά");
   assert.equal(a.rows, 3);
   assert.deepEqual(a.names, ["AX-410-B", "AX-200-C", "AX-300"]);
+  assert.deepEqual(a.raws, ["Ήχος > Ακουστικά", "Ήχος>Ακουστικά"]); // όλες οι γραφές της ίδιας διαδρομής (η αντιστοίχιση τιμών είναι ανά γραφή)
   assert.equal(a.candidates[0].categoryId, "hp");
   assert.equal(a.candidates[0].score, 7.5);
   assert.equal(a.candidates[0].rows, 3);

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T16:58:03.182Z",
+ "generatedAt": "2026-12-02T17:24:37.911Z",
  "routes": [
   {
    "route": "/admin",
@@ -1416,6 +1416,11 @@
    ],
    "changes": [
     {
+     "hash": "8600fdc",
+     "date": "2026-12-02T18:58:15+02:00",
+     "text": "Κέντρο εισαγωγής: διορθώσεις ελέγχου της προεπισκόπησης και εκτέλεσης (Task 13, γύρος 1)"
+    },
+    {
      "hash": "dd040ef",
      "date": "2026-12-02T18:46:47+02:00",
      "text": "Κέντρο εισαγωγής: κοινή προεπισκόπηση και εκτέλεση (σύνοψη, γραμμές, «Δες τι αλλάζει», πολιτική εγγραφής, πρόοδος, «Ξανατρέξε τις αποτυχημένες») στο template και στο ξένο Excel"
@@ -1459,14 +1464,9 @@
      "hash": "3e278a0",
      "date": "2026-11-11T09:58:20+02:00",
      "text": "Νέα είδη SoftOne: μονάδα μέτρησης, προμηθευτής, business unit, λογιστική κατηγορία και φόρος ανακύκλωσης"
-    },
-    {
-     "hash": "1549cde",
-     "date": "2026-11-10T14:12:03+02:00",
-     "text": "Απενεργοποίηση από Excel: λίστα με κωδικούς/barcodes/MTRL βγάζει προϊόντα από το eshop (Εξαίρεση Web) ή και από το SoftOne (ανενεργό είδος), με έλεγχο τι είναι σήμερα κάθε είδος πριν από την εκτέλεση"
     }
    ],
-   "updatedAt": "2026-12-02T18:46:47+02:00",
+   "updatedAt": "2026-12-02T18:58:15+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates-d.jpg",
     "mobile": "/api/help-shot/catalog.templates-m.jpg"
@@ -1543,7 +1543,10 @@
     "foreign.tabs",
     "foreign.columns",
     "foreign.questions",
+    "foreign.columns.questions",
+    "foreign.supplierstatus",
     "foreign.idle",
+    "foreign.composite",
     "foreign.sheet-defaults",
     "foreign.price",
     "foreign.webexcluded",
@@ -1563,6 +1566,16 @@
     "hub.retry"
    ],
    "changes": [
+    {
+     "hash": "3202393",
+     "date": "2026-12-02T19:10:44+02:00",
+     "text": "Κέντρο εισαγωγής: πυρήνας του βήματος «Στήλες» (Task 14)"
+    },
+    {
+     "hash": "8600fdc",
+     "date": "2026-12-02T18:58:15+02:00",
+     "text": "Κέντρο εισαγωγής: διορθώσεις ελέγχου της προεπισκόπησης και εκτέλεσης (Task 13, γύρος 1)"
+    },
     {
      "hash": "dd040ef",
      "date": "2026-12-02T18:46:47+02:00",
@@ -1602,19 +1615,9 @@
      "hash": "286673d",
      "date": "2026-12-02T17:06:26+02:00",
      "text": "Εισαγωγή αρχείου: «Εξαίρεση Web» ως επιλογή του χρήστη για υπάρχοντα είδη (κρύψε/εμφάνισε, ανά αρχείο ή γραμμή), με οδηγό βοήθειας"
-    },
-    {
-     "hash": "241c0ec",
-     "date": "2026-12-02T16:39:36+02:00",
-     "text": "Εισαγωγή αρχείου: διορθώσεις ελέγχου Task 21 (βάρος, αμφίσημες τιμές, καταργημένα, κατηγορίες, διαστάσεις)"
-    },
-    {
-     "hash": "d2f7f99",
-     "date": "2026-12-02T16:29:04+02:00",
-     "text": "Κέντρο εισαγωγής: μάθηση από τα αρχεία του πελάτη (Globalsat CSV, Braintrust xlsx)"
     }
    ],
-   "updatedAt": "2026-12-02T18:46:47+02:00",
+   "updatedAt": "2026-12-02T19:10:44+02:00",
    "shots": {}
   },
   {
@@ -5523,6 +5526,28 @@
  ],
  "recent": [
   {
+   "hash": "3202393",
+   "date": "2026-12-02T19:10:44+02:00",
+   "text": "Κέντρο εισαγωγής: πυρήνας του βήματος «Στήλες» (Task 14)",
+   "routes": [
+    "/admin",
+    "/admin/catalog",
+    "/admin/catalog/templates",
+    "/admin/catalog/templates/import"
+   ]
+  },
+  {
+   "hash": "8600fdc",
+   "date": "2026-12-02T18:58:15+02:00",
+   "text": "Κέντρο εισαγωγής: διορθώσεις ελέγχου της προεπισκόπησης και εκτέλεσης (Task 13, γύρος 1)",
+   "routes": [
+    "/admin",
+    "/admin/catalog",
+    "/admin/catalog/templates",
+    "/admin/catalog/templates/import"
+   ]
+  },
+  {
    "hash": "dd040ef",
    "date": "2026-12-02T18:46:47+02:00",
    "text": "Κέντρο εισαγωγής: κοινή προεπισκόπηση και εκτέλεση (σύνοψη, γραμμές, «Δες τι αλλάζει», πολιτική εγγραφής, πρόοδος, «Ξανατρέξε τις αποτυχημένες») στο template και στο ξένο Excel",
@@ -5775,18 +5800,6 @@
    "hash": "1a36660",
    "date": "2026-12-02T14:35:50+02:00",
    "text": "Σχέδιο: Task 4β",
-   "routes": []
-  },
-  {
-   "hash": "4fb92bf",
-   "date": "2026-12-02T14:31:11+02:00",
-   "text": "Σχέδιο: Task 21",
-   "routes": []
-  },
-  {
-   "hash": "c3fea5b",
-   "date": "2026-12-02T14:29:56+02:00",
-   "text": "Κοινός ζωντανός εντοπισμός ειδών (import-hub/resolve): καθρέφτης, ενεργά εκτός web και ανενεργά μέσω selectorRows, με το foreign import και την απενεργοποίηση να τον χρησιμοποιούν",
    "routes": []
   }
  ],
@@ -6647,8 +6660,18 @@
   "foreign.questions": [
    "components/admin/catalog/ForeignImportWizard.tsx"
   ],
+  "foreign.columns.questions": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.supplierstatus": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
   "foreign.idle": [
    "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.composite": [
+   "components/admin/catalog/ForeignImportWizard.tsx",
+   "components/data-import/CompositeDecoder.tsx"
   ],
   "foreign.sheet-defaults": [
    "components/admin/catalog/ForeignImportWizard.tsx"
@@ -7697,6 +7720,12 @@
   ],
   "s1log.list": [
    "components/admin/softone/S1LogView.tsx"
+  ],
+  "foreign.speccell": [
+   "components/data-import/CellMapper.tsx"
+  ],
+  "foreign.pathcats": [
+   "components/data-import/PathCategoryMapper.tsx"
   ],
   "hub.summary": [
    "components/data-import/PreviewSummary.tsx"

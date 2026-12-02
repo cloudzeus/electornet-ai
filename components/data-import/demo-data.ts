@@ -1,5 +1,8 @@
 import type { FileKind } from "@/lib/data-import/detect";
 import type { PreviewRow, RowStatus } from "@/lib/data-import/diff";
+import type { PathItem } from "./PathCategoryMapper";
+import type { CellGroup } from "./CellMapper";
+import type { Choice } from "./ChoiceSelect";
 
 /**
  * Ψεύτικα δεδομένα που αναπαράγουν το εγκεκριμένο mockup του Κέντρου εισαγωγής (οθόνες 1–2). Για σελίδα οπτικού ελέγχου
@@ -93,3 +96,39 @@ export const DEMO_PREVIEW: PreviewRow[] = [
   { key: "5", rowNo: 5, title: "Bosch WAN28282GR", subtitle: "EAN 4242005143762", status: "unchanged", ref: { label: "MTRL 151077", href: "#" }, matchedBy: "EAN", groups: [], notes: [], warnings: [], errors: [] },
   { key: "6", rowNo: 6, title: "HWP 48AMBC", subtitle: "χωρίς EAN", status: "problem", groups: [], notes: [], warnings: [], errors: ["Λείπουν μάρκα και EAN: δεν μπορώ να ξέρω αν υπάρχει ήδη."] },
 ];
+
+// ---- Βήμα «Στήλες» (Task 14): κατηγορία ανά διαδρομή, σύνθετο κελί, κελί χαρακτηριστικών, ερωτήσεις — φανταστικές τιμές ----
+
+export const DEMO_CATEGORY_OPTIONS: Choice[] = [
+  { key: "c-hp", label: "Ήχος › Ακουστικά" }, { key: "c-sp", label: "Ήχος › Ηχεία Bluetooth" }, { key: "c-ch", label: "Κινητά › Φορτιστές" },
+  { key: "c-cb", label: "Κινητά › Καλώδια" }, { key: "c-cs", label: "Κινητά › Θήκες" }, { key: "c-pb", label: "Κινητά › Power banks" },
+];
+export const DEMO_PATHS: PathItem[] = [
+  { key: "a", trail: ["Mobile", "Accessories", "Chargers"], rows: 412, names: ["AX-410-B", "AX-220-W", "AX-PD65"], sure: true,
+    candidates: [{ id: "c-ch", label: "Κινητά › Φορτιστές", share: 0.86, evidence: ["μνήμη", "παρόμοιο είδος"], why: ["312 είδη έχουν ίδιο μοντέλο με δικά μας στους «Φορτιστές»"] }, { id: "c-cb", label: "Κινητά › Καλώδια", share: 0.1, evidence: ["λέξεις του ονόματος"], why: [] }] },
+  { key: "b", trail: ["Mobile", "Accessories", "Cases"], rows: 980, names: ["BX-CASE-12", "BX-CASE-15P"], sure: true, memory: true,
+    candidates: [{ id: "c-cs", label: "Κινητά › Θήκες", share: 1, evidence: ["μνήμη"], why: ["Το διάλεξες στο αρχείο της 14/11"] }] },
+  { key: "c", trail: ["Audio", "Wireless"], rows: 133, names: ["ZQ-BUDS-2", "ZQ-BOOM-S"], sure: false,
+    candidates: [{ id: "c-hp", label: "Ήχος › Ακουστικά", share: 0.55, evidence: ["τα χαρακτηριστικά του", "λέξεις του ονόματος"], why: ["Ετικέτες όπως «Χρόνος ομιλίας», «ANC»"] }, { id: "c-sp", label: "Ήχος › Ηχεία Bluetooth", share: 0.4, evidence: ["παρόμοιο είδος"], why: [] }] },
+  { key: "d", trail: ["Power", "Portable"], rows: 58, names: ["PB-10000-K"], sure: false,
+    candidates: [{ id: "c-pb", label: "Κινητά › Power banks", share: 0.7, evidence: ["λέξεις του ονόματος"], why: ["Το όνομα λέει «Power bank»"] }] },
+  { key: "e", trail: ["Misc", "Promo"], rows: 7, names: ["GIFT-BOX-1"], sure: false, candidates: [] },
+];
+export const DEMO_COMPOSITE = {
+  column: "Dimensions",
+  samples: [{ cell: "10.6 x 9.4 x 15.8", pieces: ["10.6", "9.4", "15.8"] }, { cell: "12 x 4.5 x 20", pieces: ["12", "4.5", "20"] }],
+  cellUnits: [undefined, undefined, undefined] as (string | undefined)[],
+  coverage: "2.812 από 2.876 διαφορετικές τιμές της στήλης έχουν 3 τιμές· οι υπόλοιπες δεν γράφονται.",
+  targets: [{ key: "field:widthCm", label: "Πλάτος (εκ.)", group: "Πεδία είδους" }, { key: "field:heightCm", label: "Ύψος (εκ.)", group: "Πεδία είδους" }, { key: "field:lengthCm", label: "Βάθος (εκ.)", group: "Πεδία είδους" }, { key: "field:weightKg", label: "Βάρος (kg)", group: "Πεδία είδους" }, { key: "ignore", label: "Αγνόηση" }] as Choice[],
+};
+export const DEMO_CELL_GROUPS: CellGroup[] = [{
+  key: "814", title: "Ακουστικά", targets: [{ key: "Χρώμα", label: "Χρώμα", group: "Χαρακτηριστικά της ομάδας" }, { key: "Συνδεσιμότητα", label: "Συνδεσιμότητα", group: "Χαρακτηριστικά της ομάδας" }, { key: "Αυτονομία", label: "Αυτονομία", group: "Χαρακτηριστικά της ομάδας" }, { key: "field:weightKg", label: "Βάρος (πεδίο είδους)", group: "Πεδία είδους" }],
+  labels: [
+    { key: "χρωμα", label: "Χρώμα", count: 120, samples: ["Μαύρο", "Λευκό"], suggestion: { key: "Χρώμα", how: "exact" } },
+    { key: "connectivity", label: "Connectivity", count: 98, samples: ["Bluetooth 5.3"], suggestion: { key: "Συνδεσιμότητα", how: "memory" } },
+    { key: "χρονος αναπαραγωγης", label: "Χρόνος αναπαραγωγής", count: 77, samples: ["30 ώρες"], suggestion: { key: "Αυτονομία", how: "similar" } },
+    { key: "βαρος", label: "Βάρος", count: 64, samples: ["0.25 kg"], suggestion: { key: "field:weightKg", how: "alias" } },
+    { key: "κωδικος συσκευασιας", label: "Κωδικός συσκευασίας", count: 12, samples: ["PK-22"] },
+  ],
+}];
+export const DEMO_STATUS = [{ value: "Active", count: 2610, known: true }, { value: "Obsolete", count: 214, known: true }, { value: "EOL-Q4", count: 52, known: false }];

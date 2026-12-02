@@ -325,7 +325,7 @@ export function agreedCategories(picks: { value?: string; categoryId: string }[]
 /** Μία γραμμή του αρχείου για την κατηγορία ανά διαδρομή: η διαδρομή του προμηθευτή και οι υποψήφιες του `scoreCategories`. */
 export interface PathRowInput { path: string; name?: string; candidates: Pick<CatCandidate, "categoryId" | "score" | "kinds" | "evidence" | "strong">[] }
 export interface PathCandidate { categoryId: string; score: number; /** μερίδιο στο σύνολο των τεκμηρίων της διαδρομής (0–1) */ share: number; /** σε πόσες γραμμές εμφανίζεται */ rows: number; kinds: CatHow[]; /** έως 3 διαφορετικά τεκμήρια, τα συχνότερα πρώτα */ evidence: string[] }
-export interface PathScore { path: string; key: string; rows: number; /** έως 3 ονόματα ειδών */ names: string[]; candidates: PathCandidate[]; pick: string | null; sure: boolean; /** η επιλογή ήρθε από τη μνήμη (ρητή επιλογή του χρήστη σε προηγούμενο αρχείο) */ memory?: true }
+export interface PathScore { path: string; key: string; /** όλες οι γραφές της διαδρομής με αυτό το κλειδί (η αντιστοίχιση τιμών γίνεται ανά γραφή) */ raws: string[]; rows: number; /** έως 3 ονόματα ειδών */ names: string[]; candidates: PathCandidate[]; pick: string | null; sure: boolean; /** η επιλογή ήρθε από τη μνήμη (ρητή επιλογή του χρήστη σε προηγούμενο αρχείο) */ memory?: true }
 
 /**
  * Κατηγορία ανά διαδρομή του προμηθευτή, όχι ανά είδος: τα τεκμήρια όλων των γραμμών της διαδρομής αθροίζονται ανά κατηγορία.
@@ -334,12 +334,12 @@ export interface PathScore { path: string; key: string; rows: number; /** έως
  */
 export function scorePaths(rows: PathRowInput[], max = 5): PathScore[] {
   type Acc = { score: number; rows: number; kinds: Set<CatHow>; strong: boolean; ev: Map<string, number> };
-  const paths = new Map<string, { path: string; rows: number; names: string[]; cats: Map<string, Acc> }>();
+  const paths = new Map<string, { path: string; raws: Set<string>; rows: number; names: string[]; cats: Map<string, Acc> }>();
   for (const r of rows) {
     const key = categoryMemoryKey(r.path);
     if (!key) continue;
-    const p = paths.get(key) ?? { path: r.path.trim(), rows: 0, names: [], cats: new Map<string, Acc>() };
-    p.rows++;
+    const p = paths.get(key) ?? { path: r.path.trim(), raws: new Set<string>(), rows: 0, names: [], cats: new Map<string, Acc>() };
+    p.rows++; p.raws.add(r.path);
     const name = r.name?.trim();
     if (name && p.names.length < 3 && !p.names.includes(name)) p.names.push(name);
     for (const c of r.candidates) {
@@ -361,6 +361,6 @@ export function scorePaths(rows: PathRowInput[], max = 5): PathScore[] {
     const top = ranked[0]?.[1], second = ranked[1]?.[1].score ?? 0;
     const memory = !!top?.kinds.has("memory");
     const sure = !!top && (memory || ((top.strong || [...top.kinds].filter((k) => k !== "keywords").length >= 2) && top.score >= 1.5 * second));
-    return { path: p.path, key, rows: p.rows, names: p.names, candidates, pick: ranked[0]?.[0] ?? null, sure, ...(memory ? { memory: true as const } : {}) };
+    return { path: p.path, key, raws: [...p.raws], rows: p.rows, names: p.names, candidates, pick: ranked[0]?.[0] ?? null, sure, ...(memory ? { memory: true as const } : {}) };
   }).sort((a, b) => b.rows - a.rows);
 }

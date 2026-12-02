@@ -155,6 +155,10 @@
   --di-update: #d39a2c;
   --di-same: #b9bec8;
   --di-problem: #c8321f;
+  --di-ok-soft: #e6f2ea;
+  --di-ok-ink: #1d5a33;
+  --di-bad-soft: #fbe9e6;
+  --di-bad-ink: #8f2414;
 }
 
 @theme inline {
