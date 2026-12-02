@@ -7,7 +7,7 @@ import { getTable, selectorRows } from "@/lib/softone/lookups";
 import { getSetting } from "@/lib/settings/store";
 import { EXTRA_FIELDS, pickExtraRow, extraDiff, expectError, type ExtraRow } from "@/lib/softone/web-price-core";
 import { invalidateEshopPresence } from "@/lib/softone/eshop-cache";
-import { afterTimeout, isTimeoutError } from "@/lib/catalog/supplier-import-core";
+import { afterTimeout, isTimeoutError, ambiguousMessage, ABSENT_MESSAGE, RECHECK_DELAYS_MS } from "@/lib/softone/item-create-core";
 import { toCp1253, unsupportedCp1253 } from "@/lib/softone/cp1253";
 
 /**
@@ -326,26 +326,38 @@ export async function createItem(item: NewItem): Promise<{ ok: boolean; mtrl?: n
   for (const [k, v] of erp) row[ERP_COLS[k]] = v;
   for (const [k, v] of Object.entries(item.fields) as [ItemField, ItemValue][]) { const f = ITEM_FIELDS[k]; if (norm(f.kind, v) !== "" || f.kind === "bool") row[f.s1] = toS1(f.kind, v); }
 
-  let timedOut = false;
   // 90 s: το setData ITEM μπορεί να αργήσει (περιστατικό 2/12: έληξε στα 20 s)
-  const r = await s1("setData", { OBJECT: "ITEM", data: { ITEM: [row] } }, { timeoutMs: 90_000 }).catch((e: Error) => { timedOut = isTimeoutError(e); return { success: false, error: e.message, id: undefined }; });
-  if (timedOut) {
-    // Η εγγραφή μπορεί να πέρασε παρά το timeout: πριν δηλώσουμε αποτυχία, ψάχνουμε το είδος (selector, βλέπει και ανενεργά)
-    const rows = await selectorCodeRows(code).catch(() => null);
-    if (!rows) return { ok: false, error: "Το SoftOne άργησε να απαντήσει και ο έλεγχος αν δημιουργήθηκε το είδος απέτυχε — έλεγξε στο ERP πριν ξαναδοκιμάσεις." };
-    const v = afterTimeout(rows as { MTRL: string }[]);
-    if (v.ok) return { ok: true, mtrl: v.mtrl, warnings: ["Το SoftOne άργησε να απαντήσει· το είδος δημιουργήθηκε (επαληθεύτηκε)"] };
-    return { ok: false, error: "Το SoftOne άργησε να απαντήσει και το είδος ΔΕΝ δημιουργήθηκε (ελέγχθηκε στο ERP) — είναι ασφαλές να ξαναδοκιμάσεις." };
+  let thrown: Error | null = null;
+  const r = await s1("setData", { OBJECT: "ITEM", data: { ITEM: [row] } }, { timeoutMs: 90_000 }).catch((e: Error) => { thrown = e; return null; });
+  let mtrl: number;
+  const warnings: string[] = [];
+  if (thrown) {
+    // Οποιοδήποτε σφάλμα (timeout, ECONNRESET, 502/504 με HTML…) δεν αποδεικνύει ότι το SoftOne δεν έγραψε: ψάχνουμε το είδος
+    // (selector, βλέπει και ανενεργά), 3 φορές σε ~25 s, γιατί η εγγραφή μπορεί να ολοκληρώνεται ακόμη.
+    const why = isTimeoutError(thrown) ? "Το SoftOne άργησε να απαντήσει" : `Η επικοινωνία με το SoftOne διακόπηκε (${(thrown as Error).message})`;
+    let v: ReturnType<typeof afterTimeout> = { state: "absent" };
+    for (const d of RECHECK_DELAYS_MS) {
+      if (d) await new Promise((res) => setTimeout(res, d));
+      const rows = await selectorCodeRows(code).catch(() => null);
+      if (!rows) return { ok: false, error: `${why} και ο έλεγχος αν δημιουργήθηκε το είδος απέτυχε — έλεγξε στο ERP πριν ξαναδοκιμάσεις.` };
+      v = afterTimeout(rows as { MTRL: string }[]);
+      if (v.state !== "absent") break;
+    }
+    if (v.state === "ambiguous") return { ok: false, error: ambiguousMessage(v.count) };
+    if (v.state === "absent") return { ok: false, error: ABSENT_MESSAGE };
+    mtrl = v.mtrl;
+    warnings.push(`${why}· το είδος δημιουργήθηκε (επαληθεύτηκε)`);
+  } else {
+    if (!r?.success) return { ok: false, error: `Το SoftOne αρνήθηκε τη δημιουργία: ${r?.error ?? "άγνωστο σφάλμα"}` };
+    mtrl = Number(r.id);
+    if (!Number.isInteger(mtrl) || mtrl <= 0) return { ok: false, error: "Το SoftOne απάντησε «επιτυχία» χωρίς αριθμό είδους — έλεγξε στο ERP." };
   }
-  if (!r?.success) return { ok: false, error: `Το SoftOne αρνήθηκε τη δημιουργία: ${r?.error ?? "άγνωστο σφάλμα"}` };
-  const mtrl = Number(r.id);
-  if (!Number.isInteger(mtrl) || mtrl <= 0) return { ok: false, error: "Το SoftOne απάντησε «επιτυχία» χωρίς αριθμό είδους — έλεγξε στο ERP." };
   // το είδος δημιουργείται συνήθως ΑΝΕΝΕΡΓΟ, άρα η ανάγνωση πρέπει να βλέπει και ανενεργά (`itemRow`)
   const b = await itemRow(mtrl, ["CODE", "NAME", ...erp.map(([k]) => ERP_COLS[k])]);
   if (!b || b.CODE?.trim() !== code || norm("text", b.NAME) !== name) return { ok: false, mtrl, error: `Το είδος MTRL ${mtrl} δημιουργήθηκε αλλά η ανάγνωση δεν ταιριάζει (${b ? `${b.CODE} · ${b.NAME}` : "δεν βρέθηκε"}) — έλεγξε στο ERP.` };
   // Το είδος υπάρχει· ό,τι από τα πεδία ERP δεν κράτησε το SoftOne γίνεται σημείωση (συμπληρώνεται στο ERP), όχι αποτυχία
   const lost = erp.filter(([k, v]) => Number(b[ERP_COLS[k]] || 0) !== Number(v) && String(b[ERP_COLS[k]] ?? "").trim() !== String(v)).map(([k]) => ERP_LABEL[k]);
-  const warnings = lost.length ? [`Το SoftOne δεν κράτησε: ${lost.join(", ")} — συμπλήρωσέ τα στο είδος MTRL ${mtrl} στο ERP.`] : [];
+  if (lost.length) warnings.push(`Το SoftOne δεν κράτησε: ${lost.join(", ")} — συμπλήρωσέ τα στο είδος MTRL ${mtrl} στο ERP.`);
   const lp = item.fields.longDesc != null ? norm("memo", item.fields.longDesc) : "";
   if (lp) { const sp = await writeSpecTable(mtrl, lp); if (!sp.ok && sp.note) warnings.push(sp.note); }
   return { ok: true, mtrl, ...(warnings.length ? { warnings } : {}) };

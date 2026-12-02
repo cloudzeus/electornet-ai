@@ -12,6 +12,7 @@ import { FIELDS, plain, itemValues, loadGroups, composeMemo, memoIsHtml, type Fi
 import { webNameOf, leadSentence } from "@/lib/catalog/foreign-import/pending-core";
 import { draftShortDesc } from "@/lib/catalog/marketing-copy";
 import { blankOnly, newSpecs, fillBlankMemo, sameEan, buildMatchIndex, resolveMatches, type ForeignRow } from "@/lib/catalog/foreign-import/core";
+import { tryLock, unlock, BATCH_CREATE_DEADLINE_MS, BATCH_DEADLINE_MESSAGE } from "@/lib/softone/item-create-core";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
 import { readEshopPresence, readGapCurrent } from "@/lib/catalog/import-hub/eshop-presence";
 import { eshopGaps, eshopTableGaps, eshopTags, writable, EXCLUDED_NOTE, type EshopFill, type EshopTag } from "@/lib/catalog/import-hub/eshop-gaps-core";
@@ -277,8 +278,13 @@ const TABLE_LABEL = "Πίνακας χαρακτηριστικών eshop";
 const DIM_KEYS = ["weightKg", "lengthCm", "widthCm", "heightCm"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// shortcut: one process (Coolify single instance) — move to a DB lock if we scale out
+const createLocks = new Map<string, number>();
+const LOCK_TTL_MS = 5 * 60_000;
+
 export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: string[], retried = false): Promise<ApplyResult[]> {
   const want = new Set(keys);
+  const t0 = Date.now();
   const d = await decide(file, opts, want);
   const out: ApplyResult[] = [];
   const groups = await loadGroups([...new Set(d.rows.map((r) => r.groupS1Id))]);
@@ -287,25 +293,34 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
     if (r.action === "unchanged") { out.push({ key: r.key, ok: true, message: "Καμία αλλαγή." }); continue; }
     // Αν ο έλεγχος ανενεργών απέτυχε τώρα, ένα είδος που υπάρχει μπορεί να φαίνεται «νέο» — δεν δημιουργούμε διπλό
     if (r.action === "create" && d.probeFailed > 0) { out.push({ key: r.key, ok: false, message: "Ο έλεγχος στο SoftOne απέτυχε — δεν δημιουργήθηκε, ξαναδοκίμασε." }); continue; }
+    // Παρτίδα: δεν ξεκινά δημιουργία αφού περάσει το όριο (maxDuration − 120 s)· η γραμμή ξαναστέλνεται, δεν είναι σφάλμα
+    if (r.action === "create" && opts.toSoftone && Date.now() - t0 > BATCH_CREATE_DEADLINE_MS) { out.push({ key: r.key, ok: false, message: BATCH_DEADLINE_MESSAGE }); continue; }
+    // Δημιουργία μέσα σε επανάληψη (retried) δεν επιτρέπεται: το είδος έπρεπε να έχει βρεθεί
+    if (r.action === "create" && opts.toSoftone && retried) { out.push({ key: r.key, ok: false, message: "Δεν δημιουργήθηκε: ο έλεγχος προηγούμενης προσπάθειας δεν βρήκε το είδος — ξαναδοκίμασε." }); continue; }
+    const locked = r.action === "create" && opts.toSoftone;
+    if (locked && !tryLock(createLocks, r.code!, Date.now(), LOCK_TTL_MS)) { out.push({ key: r.key, ok: false, message: "Δημιουργείται ήδη από άλλη εκτέλεση — δοκίμασε ξανά σε λίγο" }); continue; }
     try {
       // Ασφαλής επανάληψη: ακριβώς πριν τη δημιουργία, αν ο κωδικός/EAN υπάρχει ήδη (π.χ. προηγούμενη προσπάθεια που έληξε)
       // δεν δημιουργούμε δεύτερο είδος
-      if (r.action === "create" && opts.toSoftone && !retried) {
+      if (r.action === "create" && opts.toSoftone) {
         const pre = await resolveItems({ codes: [r.code!], barcodes: r.raw.fields.barcode ? [r.raw.fields.barcode] : [], mtrls: [] }, { inactiveLimit: 2 });
         if (pre.probeFailed > 0) { out.push({ key: r.key, ok: false, message: "Ο έλεγχος στο SoftOne απέτυχε — δεν δημιουργήθηκε, ξαναδοκίμασε." }); continue; }
         const dec = retryDecision(pre.items[0] ?? null);
         if (dec !== "create") {
           // Έγκριση νέου είδους (createOnly): ποτέ συμπλήρωση — θα έπαιρνε ζωντανό προϊόν (review C1)
           if (opts.createOnly) { out.push({ key: r.key, ok: false, existing: true, mtrl: dec.fill, message: `Υπάρχει ήδη στο SoftOne (MTRL ${dec.fill})` }); continue; }
+          // Κωδικός και EAN δείχνουν διαφορετικά είδη: δεν συμπληρώνουμε κανένα
+          if (pre.items.length > 1) { out.push({ key: r.key, ok: false, existing: true, message: `Ο κωδικός και το barcode δείχνουν διαφορετικά είδη στο SoftOne (MTRL ${pre.items.map((i) => i.mtrl).join(", ")}) — έλεγξέ τα στο ERP.` }); continue; }
           // Αλλιώς: ίδια γραμμή ως «μόνο κενά» στο ίδιο είδος, από τη συνηθισμένη διαδρομή update/fill
           const [f] = await applyImport({ ...file, rows: [r.raw] }, { ...opts, createOnly: false, onlyBlank: true }, [r.key], true);
-          out.push(f ? { ...f, message: `Είχε δημιουργηθεί σε προηγούμενη προσπάθεια (MTRL ${dec.fill}). ${f.message}` } : { key: r.key, ok: false, mtrl: dec.fill, message: `Υπάρχει ήδη στο SoftOne (MTRL ${dec.fill}) — δεν συμπληρώθηκε.` });
+          out.push(f ? { ...f, message: `Υπάρχει ήδη στο SoftOne (MTRL ${dec.fill}) — πιθανόν από προηγούμενη προσπάθεια. ${f.message}` } : { key: r.key, ok: false, mtrl: dec.fill, message: `Υπάρχει ήδη στο SoftOne (MTRL ${dec.fill}) — δεν συμπληρώθηκε.` });
           continue;
         }
       }
       if (r.action === "update" || r.action === "fill") out.push({ key: r.key, ...(opts.toSoftone ? await updateInSoftone(r, groups.get(r.groupS1Id)!) : await updateEshopOnly(r)) });
       else out.push({ key: r.key, ...(opts.toSoftone ? await createInSoftone(r, d.brand!, groups.get(r.groupS1Id)!, opts) : await createEshopOnly(r, d.brand!, opts)) });
     } catch (e) { out.push({ key: r.key, ok: false, message: (e as Error).message }); }
+    finally { if (locked) unlock(createLocks, r.code!); }
     if (opts.toSoftone) await sleep(150);
   }
   // Μόνο στο eshop: τα φίλτρα της κατηγορίας ξαναϋπολογίζονται εδώ (για το SoftOne το κάνει η προβολή του είδους)

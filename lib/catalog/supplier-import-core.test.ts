@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, afterTimeout, isTimeoutError } from "./supplier-import-core";
+import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision } from "./supplier-import-core";
 import type { FoundItem } from "./import-hub/resolve-core";
 
 const item = (source: FoundItem["source"], onWeb = true): FoundItem => ({
@@ -80,18 +80,4 @@ test("retryDecision: τίποτα → create· βρέθηκε → fill του ί
   assert.equal(retryDecision(null), "create");
   assert.deepEqual(retryDecision({ ...item("inactive", false), mtrl: 9 }), { fill: 9 });
   assert.deepEqual(retryDecision({ ...item("mirror"), mtrl: 12 }), { fill: 12 });
-});
-test("afterTimeout: καμία γραμμή → όχι· μία → ok· πολλές ή μη έγκυρο MTRL → όχι", () => {
-  assert.deepEqual(afterTimeout([]), { ok: false });
-  assert.deepEqual(afterTimeout([{ MTRL: "159600" }]), { ok: true, mtrl: 159600 });
-  assert.deepEqual(afterTimeout([{ MTRL: "1" }, { MTRL: "2" }]), { ok: false });
-  assert.deepEqual(afterTimeout([{ MTRL: "abc" }]), { ok: false });
-  assert.deepEqual(afterTimeout([{ MTRL: "0" }]), { ok: false });
-});
-test("isTimeoutError: AbortError, TimeoutError, μήνυμα aborted/timeout· όχι άλλα σφάλματα", () => {
-  assert.equal(isTimeoutError(new DOMException("x", "AbortError")), true);
-  assert.equal(isTimeoutError(AbortSignal.timeout(1).reason ?? new DOMException("x", "TimeoutError")), true);
-  assert.equal(isTimeoutError(new Error("The operation was aborted due to timeout")), true);
-  assert.equal(isTimeoutError(new Error("ECONNREFUSED")), false);
-  assert.equal(isTimeoutError(null), false);
 });

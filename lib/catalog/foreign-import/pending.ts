@@ -195,7 +195,7 @@ async function approveOne(id: string, staffId: string, opts: ApproveOpts): Promi
     // Το είδος υπήρχε ήδη πριν τη δημιουργία (το βρήκε ο έλεγχος της μηχανής): δεν είναι δικό μας — ποτέ σύνδεση
     const made = r?.existing ? null : await itemCodeTaken(code).catch(() => null);
     if (made) { mtrl = made; return await finish(q, staffId, made, null, [`Δημιουργήθηκε στο SoftOne αλλά: ${msg}`], false, opts); }
-    return await fail(r?.mtrl ? `${msg} (το SoftOne ανέφερε MTRL ${r.mtrl}, αλλά ο κωδικός δεν βρέθηκε εκεί)` : msg);
+    return await fail(r?.mtrl && !r.existing ? `${msg} (το SoftOne ανέφερε MTRL ${r.mtrl}, αλλά ο κωδικός δεν βρέθηκε εκεί)` : msg);
   } catch (e) {
     // Μετά τη δημιουργία το είδος μένει «created» — το σφάλμα γράφεται ως σημείωση
     if (mtrl) { await db.pendingItem.update({ where: { id }, data: { status: "created", mtrl, approvedById: staffId, error: errMsg(e) } }).catch(() => null); return { id, ok: true, mtrl, error: errMsg(e) }; }

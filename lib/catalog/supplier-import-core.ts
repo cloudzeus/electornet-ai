@@ -72,15 +72,3 @@ export function withoutLostEan<T extends { barcode?: string }>(fields: T): T {
 export function retryDecision(found: FoundItem | null): "create" | { fill: number } {
   return found ? { fill: found.mtrl } : "create";
 }
-
-/** Timeout/abort του fetch (AbortSignal.timeout → TimeoutError, «The operation was aborted due to timeout»). */
-export function isTimeoutError(e: unknown): boolean {
-  const x = e as { name?: string; message?: string } | null;
-  return x?.name === "AbortError" || x?.name === "TimeoutError" || /aborted|timeout/i.test(x?.message ?? "");
-}
-
-/** Μετά από timeout του `setData ITEM`: βρέθηκε το είδος (ανάγνωση με selector, βλέπει και ανενεργά) → δημιουργήθηκε· αλλιώς όχι. */
-export function afterTimeout(found: { MTRL: string }[]): { ok: true; mtrl: number } | { ok: false } {
-  const mtrl = Number(found[0]?.MTRL);
-  return found.length === 1 && Number.isInteger(mtrl) && mtrl > 0 ? { ok: true, mtrl } : { ok: false };
-}
