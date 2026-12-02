@@ -5,12 +5,14 @@ import type { FoundItem } from "@/lib/catalog/import-hub/resolve-core";
 export type RowKind = "existing" | "new"; // από το SheetMeta.kind
 /** `changed`: γράφονται οι αλλαγές· `blanks`: μόνο ό,τι είναι κενό ή 0 στο SoftOne */
 export type WritePolicy = "changed" | "blanks";
-export interface RowDecision { action: "create" | "update" | "fill" | "error"; mtrl?: number; policy: WritePolicy; entersEshop: boolean; note?: string; error?: string }
+export interface RowDecision { action: "create" | "update" | "fill" | "unchanged" | "error"; mtrl?: number; policy: WritePolicy; entersEshop: boolean; note?: string; error?: string }
 
 /** `sheet` μόνο όταν το αρχείο έχει πολλά φύλλα (ο αριθμός γραμμής δεν αρκεί) */
 export type DupRef = { rowNo: number; sheet?: string };
-/** `createOnly`: έγκριση νέου είδους — ό,τι υπάρχει ήδη δεν συμπληρώνεται, είναι σφάλμα· `brandS1Id`: κατασκευαστής της μάρκας του αρχείου */
-export interface ClassifyOpts { createOnly?: boolean; brandS1Id?: number | null }
+/** `createOnly`: έγκριση νέου είδους — ό,τι υπάρχει ήδη δεν συμπληρώνεται, είναι σφάλμα· `brandS1Id`: κατασκευαστής της μάρκας του αρχείου· `noCreate`: «Μόνο συμπλήρωση» — όσα δεν υπάρχουν μένουν εκτός */
+export interface ClassifyOpts { createOnly?: boolean; brandS1Id?: number | null; noCreate?: boolean }
+/** Γραμμή που θα γινόταν νέο είδος, ενώ ο χρήστης διάλεξε «Μόνο συμπλήρωση» (Κέντρο εισαγωγής). */
+export const NO_CREATE_NOTE = "Δεν υπάρχει στο SoftOne — δεν δημιουργείται (διάλεξες μόνο συμπλήρωση)";
 
 export function classifyRow(kind: RowKind, _mtrlCell: string | undefined, match: FoundItem | null, dupOf: DupRef | number | null, o: ClassifyOpts = {}): RowDecision {
   const entersEshop = match != null && match.source !== "inactive" && !match.onWeb;
@@ -26,7 +28,7 @@ export function classifyRow(kind: RowKind, _mtrlCell: string | undefined, match:
   if (!match) {
     return kind === "existing"
       ? { action: "error", policy: "changed", entersEshop, error: "Δεν βρέθηκε στο SoftOne ούτε με κωδικό/EAN" }
-      : { action: "create", policy: "changed", entersEshop };
+      : o.noCreate ? { action: "unchanged", policy: "changed", entersEshop, note: NO_CREATE_NOTE } : { action: "create", policy: "changed", entersEshop };
   }
   // Ανενεργό = ίδιος κανόνας με το ενεργό· απλώς μένει ανενεργό και δεν μπαίνει στο eshop
   const note = match.source === "inactive" ? `Ανενεργό στο SoftOne (MTRL ${match.mtrl}) — συμπληρώνεται αλλά μένει ανενεργό· ενεργοποίησέ το για να φανεί στο eshop` : undefined;

@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { foreignRowPreview, WAITING_NOTE, OBSOLETE_NEW, PRICE_OFF_NOTE, type ForeignPlanRow, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory } from "./plan-core";
+import { foreignRowPreview, WAITING_NOTE, OBSOLETE_NEW, skipNewNote, PRICE_OFF_NOTE, type ForeignPlanRow, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory } from "./plan-core";
 import type { ForeignRow } from "./core";
 import { NEW_HIDDEN_NOTE } from "../supplier-import-preview";
+import { NO_CREATE_NOTE } from "../supplier-import-core";
 import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 
 const row = (rowNo: number, f: ForeignRow["fields"] = {}): ForeignRow => ({ rowNo, fields: f, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null });
@@ -240,4 +241,11 @@ test("foreignRowPreview: κλειστοί διακόπτες → Τιμή web / 
 test("foreignRowPreview: κατηγορία από AI που εφαρμόστηκε ≠ «πρόταση»", () => {
   const p = foreignRowPreview({ rowNo: 2, title: "Ν", status: "new", categoryHow: "ai", card: { brand: "", images: [], category: "Ψυγεία" }, changes: [], media: 0, warnings: [] }, new Set(), ON);
   assert.deepEqual(p.category, { label: "Ψυγεία", source: "AI (το διάλεξες)" });
+});
+
+test("skipNewNote: νέα γραμμή που δεν γίνεται είδος — καταργημένη ή «Μόνο συμπλήρωση»", () => {
+  assert.equal(skipNewNote(undefined, false), null);
+  assert.equal(skipNewNote("obsolete", false), OBSOLETE_NEW);
+  assert.equal(skipNewNote(undefined, true), NO_CREATE_NOTE);
+  assert.equal(skipNewNote("obsolete", true), OBSOLETE_NEW);
 });

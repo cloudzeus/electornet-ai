@@ -1,0 +1,58 @@
+import type { FileKind } from "@/lib/data-import/detect";
+
+/** Κέντρο εισαγωγής (Euronics) — καθαρές αποφάσεις: τι λέει η κάρτα αναγνώρισης και σε ποιον οδηγό συνεχίζει κάθε σκοπός. */
+export type HubIntent = "upsert" | "fill" | "deactivate";
+export type Check = { tone: "ok" | "info" | "warn"; text: string };
+export type EnrichChoice = { icecat: boolean; eprel: boolean };
+
+const BASE = "/admin/catalog/templates";
+
+/**
+ * Πού συνεχίζει: απενεργοποίηση → οδηγός απενεργοποίησης· template → η «Εισαγωγή» των templates (μέχρι την προεπισκόπηση
+ * του Task 13)· ξένο ή λίστα κλειδιών → οδηγός ξένου Excel. Το αρχείο πάει ως `job` (ImportJob «upload»).
+ */
+export function hubTarget(kind: FileKind["kind"], intent: HubIntent, job: string, enrich: EnrichChoice): string {
+  const q = new URLSearchParams({ job });
+  if (intent === "deactivate") return `${BASE}/apenergopoiisi?${q}`;
+  q.set("intent", intent);
+  q.set("enrich", JSON.stringify(enrich));
+  return kind === "template" ? `${BASE}?${q}` : `${BASE}/import?${q}`;
+}
+
+const date = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("el-GR", { day: "numeric", month: "numeric", timeZone: "Europe/Athens" }); };
+const n = (x: number, one: string, many: string) => `${x.toLocaleString("el-GR")} ${x === 1 ? one : many}`;
+
+/** Τα κείμενα της κάρτας αναγνώρισης — μόνο ό,τι ξέρουμε από το ίδιο το αρχείο (καμία κλήση SoftOne). */
+export function detectedCard(k: FileKind, saved: { name: string } | null): { title: string; meta: string; memory?: string; checks: Check[]; next: string } {
+  if (k.kind === "template") {
+    const when = date(k.generatedAt);
+    const info: Record<typeof k.sub, string> = {
+      existing: `Template υπαρχόντων ειδών: θα γραφτεί ό,τι άλλαξες στο αρχείο.${when ? ` Αν κάτι άλλαξε στο SoftOne μετά τις ${when}, θα το δεις στον έλεγχο.` : ""}`,
+      new: "Template νέων ειδών: όσα δεν υπάρχουν στο SoftOne δημιουργούνται, όσα υπάρχουν ήδη συμπληρώνονται μόνο στα κενά.",
+      media: "Template φωτογραφιών και βίντεο: ανεβαίνουν στη βιβλιοθήκη, τα στοιχεία των ειδών δεν αλλάζουν.",
+    };
+    return {
+      title: "Δικό μας template",
+      meta: [k.brand, k.groups.length ? n(k.groups.length, "ομάδα", "ομάδες") : null, n(k.rows, "είδος", "είδη"), when ? `βγήκε ${when}` : null].filter(Boolean).join(" · "),
+      checks: [{ tone: "ok", text: "Έχει το κρυφό φύλλο που βάζουμε εμείς στα templates" }, { tone: "info", text: info[k.sub] }],
+      next: "Επόμενο: τι θα γίνει, μετά έλεγχος αρχείου. Δεν χρειάζεται αντιστοίχιση στηλών.",
+    };
+  }
+  if (k.kind === "keys") return {
+    title: "Λίστα κωδικών",
+    meta: `${n(k.rows, "γραμμή", "γραμμές")} → προτείνεται απενεργοποίηση`,
+    checks: [{ tone: "ok", text: `Μόνο στήλες κωδικών («${k.keyColumn}»). Καμία περιγραφή ή τιμή` }, { tone: "info", text: "Ποιο είδος είναι κάθε γραμμή και τι είναι σήμερα το βλέπεις στο επόμενο βήμα, πριν αλλάξει οτιδήποτε" }],
+    next: "Αν ήθελες κάτι άλλο από απενεργοποίηση, το αλλάζεις στο επόμενο βήμα.",
+  };
+  const sheet = k.sheets.length === 1 ? `φύλλο «${k.sheets[0]}»` : n(k.sheets.length, "φύλλο", "φύλλα");
+  return {
+    title: "Excel προμηθευτή",
+    meta: `${n(k.rows, "γραμμή", "γραμμές")} · ${sheet}`,
+    ...(saved ? { memory: `Το έχω ξαναδεί: θα εφαρμόσω την αντιστοίχιση «${saved.name}».` } : {}),
+    checks: [
+      { tone: "ok", text: `Οι τίτλοι των στηλών είναι στη γραμμή ${k.headerRow + 1}` },
+      ...(saved ? [] : [{ tone: "info" as const, text: "Πρώτη φορά με αυτές τις στήλες: θα σου προτείνω τι είναι η καθεμία στο βήμα «Στήλες»" }]),
+    ],
+    next: "Επόμενο: τι θα γίνει, στήλες, προεπισκόπηση.",
+  };
+}

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T15:50:32.119Z",
+ "generatedAt": "2026-12-02T16:06:10.094Z",
  "routes": [
   {
    "route": "/admin",
@@ -1405,6 +1405,7 @@
    },
    "dynamic": false,
    "helpKeys": [
+    "templates.hub",
     "templates.foreign"
    ],
    "changes": [
@@ -1542,7 +1543,7 @@
    ],
    "changes": [
     {
-     "hash": "8595a0d",
+     "hash": "e6c970e",
      "date": "2026-12-02T17:50:23+02:00",
      "text": "Κέντρο εισαγωγής: κατηγορία από τεκμήρια"
     },
@@ -1632,6 +1633,35 @@
     }
    ],
    "updatedAt": "2026-10-20T07:03:06+03:00",
+   "shots": {}
+  },
+  {
+   "route": "/admin/catalog/templates/kentro",
+   "slug": "catalog.templates.kentro",
+   "file": "app/admin/(shell)/catalog/templates/kentro/page.tsx",
+   "title": "Κέντρο εισαγωγής",
+   "doc": "Κέντρο εισαγωγής: ένα σημείο για κάθε αρχείο — ανέβασμα, αυτόματη αναγνώριση, «Τι θέλεις να κάνεις», συνέχεια στον σωστό οδηγό.",
+   "perm": "catalog.products.write",
+   "nav": null,
+   "dynamic": false,
+   "helpKeys": [
+    "hub.upload",
+    "hub.detected",
+    "hub.intent"
+   ],
+   "changes": [
+    {
+     "hash": "e31e1e4",
+     "date": "2026-12-02T17:10:35+02:00",
+     "text": "Κέντρο εισαγωγής: λίστα κλειδιών μόνο όταν ΟΛΕΣ οι στήλες είναι κλειδιά (όχι τιμή/όνομα), περισσότερα tests αναγνώρισης"
+    },
+    {
+     "hash": "0661df5",
+     "date": "2026-12-02T17:08:39+02:00",
+     "text": "Κέντρο εισαγωγής: αυτόματη αναγνώριση αρχείου (template / λίστα κλειδιών / ξένο) και route inspect"
+    }
+   ],
+   "updatedAt": "2026-12-02T17:10:35+02:00",
    "shots": {}
   },
   {
@@ -5457,7 +5487,7 @@
  ],
  "recent": [
   {
-   "hash": "8595a0d",
+   "hash": "e6c970e",
    "date": "2026-12-02T17:50:23+02:00",
    "text": "Κέντρο εισαγωγής: κατηγορία από τεκμήρια",
    "routes": []
@@ -5975,6 +6005,9 @@
   ],
   "pending.filters": [
    "app/admin/(shell)/catalog/templates/nea-eidi/page.tsx"
+  ],
+  "templates.hub": [
+   "app/admin/(shell)/catalog/templates/page.tsx"
   ],
   "templates.foreign": [
    "app/admin/(shell)/catalog/templates/page.tsx"
@@ -6737,6 +6770,15 @@
   ],
   "specs.layers": [
    "components/admin/catalog/SpecManager.tsx"
+  ],
+  "hub.upload": [
+   "components/admin/catalog/import-hub/ImportHub.tsx"
+  ],
+  "hub.detected": [
+   "components/admin/catalog/import-hub/ImportHub.tsx"
+  ],
+  "hub.intent": [
+   "components/admin/catalog/import-hub/ImportHub.tsx"
   ],
   "keyvoto.setup": [
    "components/admin/catalog/keyvoto/KeyvotoExplorer.tsx"

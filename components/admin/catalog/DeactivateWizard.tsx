@@ -5,6 +5,8 @@ import { AlertTriangle, ArrowLeft, Check, CircleAlert, EyeOff, Loader2, PowerOff
 import { runDeactivation } from "@/app/admin/(shell)/catalog/templates/apenergopoiisi/actions";
 import { deactApplies, DEACT_LABEL, type DeactMode, type DeactState } from "@/lib/catalog/deactivate-core";
 import type { DeactRow } from "@/lib/catalog/deactivate";
+import type { HubHandoff } from "@/lib/catalog/import-hub/hub-file";
+import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoader";
 
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 const secondary = `${btn} border-2 border-eu-navy text-eu-navy hover:bg-eu-chip`;
@@ -27,7 +29,7 @@ const HINT: Record<DeactState, string> = { live: "θα φύγουν", "web-off":
  * Απενεργοποίηση από Excel: 1 αρχείο · 2 τι βρήκα (και από πού φεύγουν) · 3 αποτέλεσμα. Το αρχείο μένει στον browser· ο
  * server απαντά ποιο είδος είναι κάθε γραμμή και τι είναι σήμερα. Τίποτα δεν αλλάζει πριν από το κουμπί της εκτέλεσης.
  */
-export function DeactivateWizard() {
+export function DeactivateWizard({ hub }: { /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null } = {}) {
   const [step, setStep] = useState<Step>(1);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -94,6 +96,7 @@ export function DeactivateWizard() {
         ))}
       </ol>
 
+      {hub && <HubFileLoader job={hub.job} onFile={upload} onError={setErr} />}
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
 
       {step === 1 && (

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Loader2, PackagePlus, Play, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Loader2, PackagePlus, Play, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
 import { suggestTarget, unknownHeader, configForHeaders, toRows, composeValue, mergeMedia, type ComposeField, type ForeignRow, type MappingConfig, type Target } from "@/lib/catalog/foreign-import/core";
 import { ComposeBuilder, LivePreview, destLabel, type LiveInfo } from "@/components/admin/catalog/ForeignColumns";
 import { encodeTarget, decodeTarget, valuesAfter, autoMatch, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
@@ -17,6 +17,8 @@ import type { CategorySpecs } from "@/lib/catalog/foreign-import/server";
 import { CategoryProposals } from "@/components/admin/catalog/CategoryProposals";
 import type { Settings } from "@/lib/cms/settings";
 import { CardPeek } from "@/components/admin/catalog/CardPeek";
+import type { HubHandoff } from "@/lib/catalog/import-hub/hub-file";
+import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoader";
 
 type Brand = { id: string; name: string; s1: boolean };
 type Category = { id: string; name: string; path: string };
@@ -88,7 +90,7 @@ const JOB_STATUS: Record<string, string> = { draft: "Προεπισκόπηση"
 const when = new Intl.DateTimeFormat("el-GR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Athens" }); // ίδια ώρα σε server και browser (hydration)
 
 /** Οδηγός εισαγωγής από ξένο Excel: 1 αρχείο · 2 στήλες (με ερωτήσεις για ό,τι δεν αναγνωρίστηκε) · 3 τιμή & τιμές μάρκας/κατηγορίας · 4 προεπισκόπηση & εκτέλεση · 5 δημιουργία νέων ειδών & όσα λείπουν από το αρχείο. */
-export function ForeignImportWizard({ brands, categories, writeOn, canSync, recent, settings }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; recent: RecentJob[]; settings: Settings }) {
+export function ForeignImportWizard({ brands, categories, writeOn, canSync, recent, settings, hub }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(1);
   const [file, setFile] = useState<File | null>(null);
@@ -364,6 +366,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
       if (saveAs.trim()) body.set("saveAs", saveAs.trim());
       if (usedMapping) body.set("mappingId", usedMapping.id);
       if (mediaFile) body.set("mediaFile", mediaFile);
+      if (hub?.noCreate) body.set("noCreate", "1");
+      if (hub?.enrich) body.set("enrich", hub.enrich);
       const r = await fetch("/api/admin/catalog/foreign-import/plan", { method: "POST", body });
       const j = await r.json().catch(() => ({ error: "Η προεπισκόπηση απέτυχε." }));
       if (!r.ok) throw new Error(j.error ?? "Η προεπισκόπηση απέτυχε.");
@@ -404,6 +408,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
         ))}
       </ol>
 
+      {hub && <HubFileLoader job={hub.job} onFile={inspect} onError={setErr} />}
+      {hub?.noCreate && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
 
       {step === 1 && (

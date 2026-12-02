@@ -43,6 +43,8 @@ export interface ImportOptions {
   extraItems?: ExtraItem[];
   /** Έγκριση νέου είδους: ό,τι υπάρχει ήδη στο SoftOne είναι σφάλμα, ποτέ «συμπλήρωση» */
   createOnly?: boolean;
+  /** «Μόνο συμπλήρωση» (Κέντρο εισαγωγής): όσα δεν υπάρχουν στο SoftOne μένουν «καμία αλλαγή» με σημείωση, δεν δημιουργούνται */
+  noCreate?: boolean;
   /** Έναρξη του αιτήματος (Date.now()) ώστε το parse του αρχείου να μετρά στο όριο χρόνου της παρτίδας */
   startedAt?: number;
   /** Τιμή web του αρχείου ανά κλειδί γραμμής (`φύλλο#γραμμή`): συμπληρώνεται στο MTREXTRA.NUM04 μόνο όταν το SoftOne δεν έχει τιμή */
@@ -148,7 +150,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
     const input: EnrichRow[] = [];
     prows.forEach((r, i) => {
       const key = `${r.sheet}#${r.rowNo}`, m = matches[i];
-      if ((want && !want.has(key)) || (m.mtrl == null && m.problem)) return;
+      if ((want && !want.has(key)) || (m.mtrl == null && (m.problem || opts.noCreate))) return; // «Μόνο συμπλήρωση»: τα νέα δεν ψάχνονται
       const it = m.mtrl != null ? itemOf.get(m.mtrl) : undefined;
       input.push({ key, ean: t(r.fields.barcode) || it?.barcode || null, code: codeOf(r) || it?.code || "", model: t(r.fields.factoryCode) || it?.factoryCode || null, brand: brand?.name ?? "", title: t(r.fields.name) || it?.name || "", groupS1Id: r.groupS1Id, productId: m.mtrl != null ? productOf.get(String(m.mtrl))?.id ?? null : null });
     });
@@ -181,8 +183,9 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
       if (unchecked > 0) out.warnings.push(uncheckedWarning(unchecked));
       if (probeFailed > 0) out.warnings.push(probeFailedWarning(probeFailed));
     }
-    const d = match == null && m.problem ? { action: "error" as const, policy: "changed" as const, entersEshop: false, error: m.problem } : classifyRow(kindOf(r), r.fields.mtrl, match, dups[i] && { ...dups[i]!, sheet: multiSheet ? dups[i]!.sheet : undefined }, { createOnly: opts.createOnly, brandS1Id: brand?.s1Id ? Number(brand.s1Id) : null });
+    const d = match == null && m.problem ? { action: "error" as const, policy: "changed" as const, entersEshop: false, error: m.problem } : classifyRow(kindOf(r), r.fields.mtrl, match, dups[i] && { ...dups[i]!, sheet: multiSheet ? dups[i]!.sheet : undefined }, { createOnly: opts.createOnly, noCreate: opts.noCreate, brandS1Id: brand?.s1Id ? Number(brand.s1Id) : null });
     out.entersEshop = d.entersEshop;
+    if (d.action === "unchanged") { out.action = "unchanged"; out.notes = [...(out.notes ?? []), d.note!]; return out; }
     if (d.note) out.warnings.push(d.note);
     if (d.action === "error") { out.action = "error"; out.errors.push(d.error!); return out; }
     const mtrl = d.mtrl ?? null;

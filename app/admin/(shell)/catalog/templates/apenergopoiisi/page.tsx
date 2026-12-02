@@ -2,12 +2,13 @@ import Link from "next/link";
 import { ArrowLeft, PowerOff } from "lucide-react";
 import { requirePermission } from "@/lib/rbac/guard";
 import { DeactivateWizard } from "@/components/admin/catalog/DeactivateWizard";
+import { hubFromParams } from "@/lib/catalog/import-hub/hub-file";
 
 export const metadata = { title: "Απενεργοποίηση από Excel" };
 export const dynamic = "force-dynamic";
 
 /** Απενεργοποίηση προϊόντων από excel/csv που απαριθμεί είδη: αρχείο → τι βρέθηκε και τι είναι σήμερα κάθε είδος → εκτέλεση («μόνο από το eshop» με Εξαίρεση Web, ή «και από το SoftOne» ως ανενεργό είδος). */
-export default async function DeactivatePage() {
+export default async function DeactivatePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requirePermission("catalog.products.write");
   return (
     <div className="grid gap-4 min-w-0">
@@ -17,7 +18,7 @@ export default async function DeactivatePage() {
         <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-24)]">Απενεργοποίηση από Excel</h2>
         <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] max-w-[70ch]">Ανέβασε μια λίστα με τα προϊόντα που πρέπει να φύγουν (π.χ. όσα κατάργησε ο προμηθευτής). Βλέπεις ποιο είδος είναι το καθένα και τι είναι σήμερα, διαλέγεις αν φεύγουν μόνο από το eshop ή και από το SoftOne, και εκτελείς.</p>
       </div>
-      <DeactivateWizard />
+      <DeactivateWizard hub={hubFromParams(await searchParams)} />
     </div>
   );
 }

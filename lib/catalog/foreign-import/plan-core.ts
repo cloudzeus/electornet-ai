@@ -3,6 +3,7 @@ import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 import { previewGroups, addChanges, diffOf, targetsOf, MATCHED, NEW_HIDDEN_NOTE, PRICE_LABEL, FLAG_LABEL, SOFTONE, ESHOP } from "@/lib/catalog/supplier-import-preview";
 import { labelKey, normEan, barcodeKey, type ForeignRow, type MatchKind } from "@/lib/catalog/foreign-import/core";
 import { parseMoney, priceFrom, type Rounding } from "@/lib/catalog/pricing/markup";
+import { NO_CREATE_NOTE } from "@/lib/catalog/supplier-import-core";
 
 /**
  * Σχέδιο εισαγωγής από ξένο Excel — καθαρές αποφάσεις (χωρίς βάση): κατάσταση γραμμής, διπλά νέα είδη, χαρακτηριστικά με
@@ -51,6 +52,10 @@ export type ForeignPlanRow = {
 
 /** Νέα γραμμή που ο προμηθευτής δηλώνει καταργημένη: δεν γίνεται νέο είδος. */
 export const OBSOLETE_NEW = "Καταργημένο από τον προμηθευτή — δεν δημιουργείται";
+/** Νέα γραμμή (χωρίς είδος στο SoftOne) που δεν γίνεται είδος: καταργημένη από τον προμηθευτή, ή ο χρήστης διάλεξε «Μόνο συμπλήρωση». Η σημείωση της γραμμής, αλλιώς null. */
+export function skipNewNote(supplierStatus: string | undefined | null, noCreate: boolean | undefined): string | null {
+  return supplierStatus === "obsolete" ? OBSOLETE_NEW : noCreate ? NO_CREATE_NOTE : null;
+}
 /** Υπάρχον είδος που ο προμηθευτής δηλώνει καταργημένο: μπαίνει στη λίστα απενεργοποίησης του τελικού βήματος (ποτέ αυτόματα). */
 export const OBSOLETE_EXISTING = "Καταργημένο από τον προμηθευτή — προτείνεται απενεργοποίηση στο τελικό βήμα.";
 

@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Check, CircleAlert, Download, FileArchive, FileSpreadsheet, FileUp, Images, Loader2, Plus, Search, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, CircleAlert, Download, FileArchive, FileSpreadsheet, FileUp, Images, Info, Loader2, Plus, Search, Upload, X } from "lucide-react";
 import { loadBrandOverview } from "@/app/admin/(shell)/catalog/templates/actions";
 import type { BrandOverview } from "@/lib/catalog/supplier-sheet";
 import type { Plan, PlanRow, ApplyResult } from "@/lib/catalog/supplier-import";
+import type { HubHandoff } from "@/lib/catalog/import-hub/hub-file";
+import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoader";
 
 type BrandOpt = { id: string; name: string; products: number; s1: boolean };
 type GroupOpt = { id: number; name: string };
@@ -16,8 +18,8 @@ const input = "w-full rounded-lg border border-eu-line bg-white px-3 min-h-11 te
 const chip = "rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-12)] tabular-nums";
 
 /** Templates προμηθευτών (λήψη) και εισαγωγή excel, σε δύο καρτέλες. */
-export function SupplierSheets({ brands, groups, canWrite, canErp, writeOn }: { brands: BrandOpt[]; groups: GroupOpt[]; canWrite: boolean; canErp: boolean; writeOn: boolean }) {
-  const [tab, setTab] = useState<"templates" | "import">("templates");
+export function SupplierSheets({ brands, groups, canWrite, canErp, writeOn, hub }: { brands: BrandOpt[]; groups: GroupOpt[]; canWrite: boolean; canErp: boolean; writeOn: boolean; /** template από το Κέντρο εισαγωγής: ανοίγει η «Εισαγωγή» με το αρχείο ήδη ανεβασμένο */ hub?: HubHandoff | null }) {
+  const [tab, setTab] = useState<"templates" | "import">(hub && canWrite ? "import" : "templates");
   return (
     <div className="grid gap-4 min-w-0 @container">
       <div role="tablist" aria-label="Ενότητες" className="flex flex-wrap gap-1 rounded-full bg-eu-surface p-1 w-fit max-w-full">
@@ -26,7 +28,7 @@ export function SupplierSheets({ brands, groups, canWrite, canErp, writeOn }: { 
             className={`${btn} ${tab === k ? "bg-white text-eu-navy shadow-sm" : "text-eu-ink-3 hover:text-eu-navy"}`}><Icon className="size-4" aria-hidden /> {l}</button>
         ))}
       </div>
-      {tab === "templates" ? <Templates brands={brands} groups={groups} /> : <Import brands={brands} canErp={canErp} writeOn={writeOn} />}
+      {tab === "templates" ? <Templates brands={brands} groups={groups} /> : <Import brands={brands} canErp={canErp} writeOn={writeOn} hub={hub} />}
     </div>
   );
 }
@@ -201,7 +203,7 @@ const ACTION: Record<PlanRow["action"], { label: string; cls: string }> = {
 };
 const BATCH = 10;
 
-function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boolean; writeOn: boolean }) {
+function Import({ brands, canErp, writeOn, hub }: { brands: BrandOpt[]; canErp: boolean; writeOn: boolean; hub?: HubHandoff | null }) {
   const [file, setFile] = useState<File | null>(null);
   const [brandId, setBrandId] = useState("");
   const [toSoftone, setToSoftone] = useState(false);
@@ -219,6 +221,8 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
   const reset = () => { setPlan(null); setResults({}); setProgress(null); setErr(null); };
   const form = (extra?: Record<string, string>, rep = replace) => {
     const f = new FormData(); f.set("file", file!); f.set("brandId", brandId); f.set("toSoftone", toSoftone ? "1" : "0"); f.set("activate", activate ? "1" : "0"); f.set("replace", rep ? "1" : "0");
+    if (hub?.noCreate) f.set("noCreate", "1");
+    if (hub?.enrich) f.set("enrich", hub.enrich);
     for (const [k, v] of Object.entries(extra ?? {})) f.set(k, v);
     return f;
   };
@@ -261,6 +265,8 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
           <h3 id="i-file" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Αρχείο</h3>
           <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Ένα template από την καρτέλα «Templates», συμπληρωμένο. Πρώτα γίνεται έλεγχος — τίποτα δεν γράφεται πριν πατήσεις «Εφαρμογή».</p>
         </div>
+        {hub && <HubFileLoader job={hub.job} onFile={setFile} onError={setErr} />}
+        {hub?.noCreate && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
         <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { setFile(f); reset(); } }}
           className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-dashed border-eu-line-2 bg-eu-surface/50 p-4 cursor-pointer hover:border-eu-blue">
           <Upload className="size-6 text-eu-blue shrink-0" aria-hidden />

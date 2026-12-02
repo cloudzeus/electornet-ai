@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     await ensureFreshSpecGroups();
     const pm = (price as { priceMode?: unknown } | null)?.priceMode;
     // «Συμπλήρωση από Icecat και EPREL» (JSON `{icecat, eprel}`): απουσία = και τα δύο
-    const opts = { policy: normPolicy(price), priceMode: pm === "retail" ? ("retail" as const) : ("cost" as const), enrich: parseEnrich(form.get("enrich")), webExcluded: parseWebExcluded(rawJson(form.get("webExcluded"))) };
+    const opts = { policy: normPolicy(price), priceMode: pm === "retail" ? ("retail" as const) : ("cost" as const), enrich: parseEnrich(form.get("enrich")), webExcluded: parseWebExcluded(rawJson(form.get("webExcluded"))), noCreate: form.get("noCreate") === "1" };
     // Προαιρετικό δεύτερο αρχείο μόνο με φωτογραφίες / βίντεο: δένει με τις γραμμές από τον κωδικό, το barcode ή το MTRL
     const mediaFile = form.get("mediaFile");
     let extraMedia: ReturnType<typeof mediaRows> | undefined;

@@ -13,7 +13,7 @@ import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
 import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, type ForeignRow, type MappingConfig, type SpecCellMap } from "@/lib/catalog/foreign-import/core";
-import { foreignRowPreview, priceApplies, wantedWebExcluded, type WebExcludedOpts, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_NEW, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
+import { foreignRowPreview, priceApplies, wantedWebExcluded, type WebExcludedOpts, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
@@ -39,7 +39,7 @@ export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/pla
 /** writeOn / priceOn = ο διακόπτης του SoftOne και η εγγραφή τιμής web (S1_WEB_PRICE_WRITE) τη στιγμή της προεπισκόπησης (ο χρήστης ενέκρινε αυτό που είδε) */
 /** Τι επιτρέπεται να αλλάξει σε υπάρχοντα είδη και πώς βγαίνει η τιμή (XML προμηθευτές)· χωρίς αυτό = «μόνο κενά» και κόστος × markup, όπως στο Excel. */
 /** `enrich`: «Συμπλήρωση από Icecat και EPREL» — απουσία = και τα δύο ανοιχτά */
-export type EngineOpts = { policy: UpdatePolicy; priceMode: "cost" | "retail"; enrich?: EnrichOpts; /** «Εξαίρεση Web» ειδών που υπάρχουν ήδη· απουσία = καμία αλλαγή */ webExcluded?: WebExcludedOpts };
+export type EngineOpts = { policy: UpdatePolicy; priceMode: "cost" | "retail"; enrich?: EnrichOpts; /** «Εξαίρεση Web» ειδών που υπάρχουν ήδη· απουσία = καμία αλλαγή */ webExcluded?: WebExcludedOpts; /** «Μόνο συμπλήρωση»: τα νέα μένουν «καμία αλλαγή» */ noCreate?: boolean };
 const DEFAULT_OPTS: EngineOpts = { policy: DEFAULT_POLICY, priceMode: "cost" };
 type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number; config: MappingConfig; writeOn?: boolean; priceOn?: boolean; results?: Record<number, string>; opts?: EngineOpts;
   /** ό,τι βρήκαν Icecat / EPREL στην προεπισκόπηση, ανά γραμμή: η εκτέλεση γράφει αυτό (δεν ξαναψάχνει)· `later` = ψάχνεται στην εκτέλεση */
@@ -314,7 +314,9 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     }
     const c: Ctx = { row, plan, mtrl: m.mtrl, groupS1Id, specs: rk.specs, ...(extra ? { extra } : {}) };
     // πρόβλημα αντιστοίχισης (π.χ. άγνωστο MTRL, κλειδιά σε άλλα είδη) μένει ορατό — δεν κρύβεται πίσω από το «καταργημένο»
-    if (!it && !m.problem && row.supplierStatus === "obsolete") { plan.warnings = []; plan.notes = [OBSOLETE_NEW]; c.obsolete = true; return c; }
+    // καταργημένη ή «Μόνο συμπλήρωση»: καμία αλλαγή, κανένα Icecat/EPREL (ίδια διαδρομή με το `obsolete`)
+    const skip = !it && !m.problem ? skipNewNote(row.supplierStatus, opts.noCreate) : null;
+    if (skip) { plan.warnings = []; plan.notes = [skip]; c.obsolete = true; return c; }
     if (it && row.supplierStatus === "obsolete") plan.warnings.push(OBSOLETE_EXISTING);
     if (problem) { plan.problem = problem; return c; }
     if (it) {
@@ -553,7 +555,8 @@ export const toPreview = (rows: ForeignPlanRow[], sw: { priceOn: boolean; flagOn
 
 /** Οι τελευταίες εισαγωγές (για «Πρόσφατες εισαγωγές» → «Νέα προεπισκόπηση»). */
 export async function recentForeignJobs(take = 10): Promise<RecentJob[]> {
-  const jobs = await db.importJob.findMany({ orderBy: { createdAt: "desc" }, take, select: { id: true, fileName: true, status: true, counts: true, createdAt: true } });
+  // «upload» = αρχείο του Κέντρου εισαγωγής που περιμένει τον οδηγό, όχι εισαγωγή
+  const jobs = await db.importJob.findMany({ where: { status: { not: "upload" } }, orderBy: { createdAt: "desc" }, take, select: { id: true, fileName: true, status: true, counts: true, createdAt: true } });
   return jobs.map((j) => {
     const c = (j.counts ?? {}) as Partial<Record<RowStatus, number>> & { applied?: { done?: number; waiting?: number; pending?: number; errors?: number } };
     const n = (k: RowStatus) => (typeof c[k] === "number" ? c[k]! : 0);

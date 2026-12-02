@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision } from "./supplier-import-core";
+import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, NO_CREATE_NOTE } from "./supplier-import-core";
 import type { FoundItem } from "./import-hub/resolve-core";
 
 const item = (source: FoundItem["source"], onWeb = true): FoundItem => ({
@@ -80,4 +80,14 @@ test("retryDecision: τίποτα → create· βρέθηκε → fill του ί
   assert.equal(retryDecision(null), "create");
   assert.deepEqual(retryDecision({ ...item("inactive", false), mtrl: 9 }), { fill: 9 });
   assert.deepEqual(retryDecision({ ...item("mirror"), mtrl: 12 }), { fill: 12 });
+});
+
+test("«Μόνο συμπλήρωση» (noCreate): νέο χωρίς match → unchanged με σημείωση, τα υπάρχοντα ίδια", () => {
+  const d = classifyRow("new", undefined, null, null, { noCreate: true });
+  assert.deepEqual([d.action, d.note, d.entersEshop], ["unchanged", NO_CREATE_NOTE, false]);
+  assert.equal(NO_CREATE_NOTE, "Δεν υπάρχει στο SoftOne — δεν δημιουργείται (διάλεξες μόνο συμπλήρωση)");
+  assert.equal(classifyRow("new", undefined, item("mirror"), null, { noCreate: true }).action, "fill");
+  // διπλή γραμμή μένει σφάλμα· existing χωρίς match μένει σφάλμα
+  assert.equal(classifyRow("new", undefined, null, 3, { noCreate: true }).action, "error");
+  assert.equal(classifyRow("existing", "9", null, null, { noCreate: true }).action, "error");
 });
