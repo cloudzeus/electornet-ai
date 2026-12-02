@@ -23,7 +23,7 @@ import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoad
 type Brand = { id: string; name: string; s1: boolean };
 type Category = { id: string; name: string; path: string };
 /** reopened = όνομα αρχείου όταν η προεπισκόπηση άνοιξε από τις «Πρόσφατες εισαγωγές» (χωρίς αρχείο στον browser) */
-type Plan = { jobId: string; rows: ForeignPlanRow[]; writeOn: boolean; reopened?: string; /** δεύτερο αρχείο φωτογραφιών: πόσες γραμμές του βρήκαν προϊόν */ mediaMatch?: { matched: number; total: number; file: string } };
+type Plan = { jobId: string; rows: ForeignPlanRow[]; writeOn: boolean; reopened?: string; /** «Μόνο συμπλήρωση» (από το Κέντρο ή από την αποθηκευμένη εισαγωγή) */ noCreate?: boolean; /** δεύτερο αρχείο φωτογραφιών: πόσες γραμμές του βρήκαν προϊόν */ mediaMatch?: { matched: number; total: number; file: string } };
 type Step = 1 | 2 | 3 | 4 | 5;
 
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
@@ -371,7 +371,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
       const r = await fetch("/api/admin/catalog/foreign-import/plan", { method: "POST", body });
       const j = await r.json().catch(() => ({ error: "Η προεπισκόπηση απέτυχε." }));
       if (!r.ok) throw new Error(j.error ?? "Η προεπισκόπηση απέτυχε.");
-      setPlan({ jobId: j.jobId, rows: j.rows, writeOn: j.writeOn, ...(j.mediaMatch && mediaFile ? { mediaMatch: { ...j.mediaMatch, file: mediaFile.name } } : {}) });
+      setPlan({ jobId: j.jobId, rows: j.rows, writeOn: j.writeOn, ...(hub?.noCreate ? { noCreate: true } : {}), ...(j.mediaMatch && mediaFile ? { mediaMatch: { ...j.mediaMatch, file: mediaFile.name } } : {}) });
       // Μόλις αποθηκεύτηκε: ξαναδιαβάζεται, ώστε να φαίνεται ως η αντιστοίχιση σε χρήση
       if (saveAs.trim()) { setSaveAs(""); lookupMapping(headers).then((m) => { if (m) { setSaved(m); setUsedMapping(m); } }).catch(() => {}); }
       setStep(4);
@@ -385,7 +385,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
       const r = await replanJob(job.id);
       if ("error" in r) throw new Error(r.error);
       setFile(null); setSheets(null); setSaveAs("");
-      setPlan({ jobId: r.jobId, rows: r.rows, writeOn: r.writeOn, reopened: r.fileName });
+      setPlan({ jobId: r.jobId, rows: r.rows, writeOn: r.writeOn, reopened: r.fileName, ...(r.noCreate ? { noCreate: true } : {}) });
       setStep(4);
       router.refresh(); // οι μετρητές της λίστας
     } catch (e) { setErr((e as Error).message || "Η νέα προεπισκόπηση απέτυχε."); } finally { setBusy(null); }
@@ -408,8 +408,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
         ))}
       </ol>
 
-      {hub && <HubFileLoader job={hub.job} onFile={inspect} onError={setErr} />}
-      {hub?.noCreate && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
+      {hub && <HubFileLoader token={hub.token} onFile={inspect} onError={setErr} />}
+      {(plan ? plan.noCreate : hub?.noCreate) && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
 
       {step === 1 && (

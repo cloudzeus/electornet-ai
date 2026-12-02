@@ -10,7 +10,8 @@ import { EnrichSources } from "@/components/data-import/EnrichSources";
 import { BTN } from "@/components/data-import/tokens";
 import { Button } from "@/components/ui/button";
 import { suggestIntent, type FileKind } from "@/lib/data-import/detect";
-import { detectedCard, hubTarget, type HubIntent } from "@/lib/catalog/import-hub/hub-core";
+import { detectedCard, hubTarget, HUB_MAX_MB, type HubIntent } from "@/lib/catalog/import-hub/hub-core";
+import { handOff } from "@/lib/catalog/import-hub/hub-file";
 
 type Inspected = { file: File; kind: FileKind; savedMapping: { id: string; name: string } | null };
 
@@ -24,8 +25,8 @@ const SOURCES = [{ key: "icecat", label: "Icecat", hint: "Χαρακτηριστ
 
 /**
  * Κέντρο εισαγωγής (Euronics): λεπτός προσαρμογέας πάνω στα γενικά components του `components/data-import`. Ανέβασμα →
- * αναγνώριση (route inspect) → κάρτα → «Τι θέλεις να κάνεις» → το αρχείο κρατιέται (ImportJob «upload») και ανοίγει ο οδηγός
- * του σκοπού χωρίς δεύτερο ανέβασμα. Καμία εγγραφή σε SoftOne ή κατάστημα από εδώ.
+ * αναγνώριση (route inspect) → κάρτα → «Τι θέλεις να κάνεις» → ο οδηγός του σκοπού παίρνει το ίδιο αρχείο από τη μνήμη του
+ * browser (`handOff`), χωρίς δεύτερο ανέβασμα και χωρίς να αποθηκευτεί πουθενά. Καμία εγγραφή σε SoftOne, βάση ή κατάστημα από εδώ.
  */
 export function ImportHub() {
   const router = useRouter();
@@ -48,16 +49,10 @@ export function ImportHub() {
     } catch (e) { setErr((e as Error).message || "Η σύνδεση διακόπηκε — ξαναδοκίμασε."); } finally { setBusy(null); }
   };
 
-  const go = async () => {
+  const go = () => {
     if (!got) return;
     setBusy("go"); setErr(null);
-    try {
-      const body = new FormData(); body.set("file", got.file);
-      const r = await fetch("/api/admin/catalog/import-hub/file", { method: "POST", body });
-      const j = await r.json().catch(() => ({ error: "Το αρχείο δεν κρατήθηκε." }));
-      if (!r.ok) throw new Error(j.error ?? "Το αρχείο δεν κρατήθηκε.");
-      router.push(hubTarget(got.kind.kind, intent, j.jobId, { icecat: !!enrich.icecat, eprel: !!enrich.eprel }));
-    } catch (e) { setErr((e as Error).message || "Η σύνδεση διακόπηκε — ξαναδοκίμασε."); setBusy(null); }
+    router.push(hubTarget(got.kind.kind, intent, handOff(got.file), { icecat: !!enrich.icecat, eprel: !!enrich.eprel }));
   };
 
   const kind = got?.kind.kind ?? null;
@@ -81,7 +76,7 @@ export function ImportHub() {
       steps={stepsOf(kind, intent)} current={step}>
       {step === 0 ? (
         <>
-          <div data-help="hub.upload"><FileDrop onFile={inspect} busy={busy === "inspect"} fileName={got?.file.name} error={err} /></div>
+          <div data-help="hub.upload"><FileDrop onFile={inspect} maxMb={HUB_MAX_MB} busy={busy === "inspect"} fileName={got?.file.name} error={err} /></div>
           {got && card && (
             <div data-help="hub.detected" className="max-w-[40rem]">
               <DetectedFileCard kind={got.kind.kind} title={card.title} meta={card.meta} memory={card.memory} checks={card.checks} next={card.next}

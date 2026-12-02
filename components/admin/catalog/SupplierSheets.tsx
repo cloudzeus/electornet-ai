@@ -265,7 +265,7 @@ function Import({ brands, canErp, writeOn, hub }: { brands: BrandOpt[]; canErp: 
           <h3 id="i-file" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Αρχείο</h3>
           <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Ένα template από την καρτέλα «Templates», συμπληρωμένο. Πρώτα γίνεται έλεγχος — τίποτα δεν γράφεται πριν πατήσεις «Εφαρμογή».</p>
         </div>
-        {hub && <HubFileLoader job={hub.job} onFile={setFile} onError={setErr} />}
+        {hub && <HubFileLoader token={hub.token} onFile={setFile} onError={setErr} />}
         {hub?.noCreate && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
         <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { setFile(f); reset(); } }}
           className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-dashed border-eu-line-2 bg-eu-surface/50 p-4 cursor-pointer hover:border-eu-blue">

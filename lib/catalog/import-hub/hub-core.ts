@@ -4,15 +4,17 @@ import type { FileKind } from "@/lib/data-import/detect";
 export type HubIntent = "upsert" | "fill" | "deactivate";
 export type Check = { tone: "ok" | "info" | "warn"; text: string };
 export type EnrichChoice = { icecat: boolean; eprel: boolean };
+/** Ίδιο όριο στο ανέβασμα του Κέντρου (FileDrop) και στο route αναγνώρισης. */
+export const HUB_MAX_MB = 20;
 
 const BASE = "/admin/catalog/templates";
 
 /**
  * Πού συνεχίζει: απενεργοποίηση → οδηγός απενεργοποίησης· template → η «Εισαγωγή» των templates (μέχρι την προεπισκόπηση
- * του Task 13)· ξένο ή λίστα κλειδιών → οδηγός ξένου Excel. Το αρχείο πάει ως `job` (ImportJob «upload»).
+ * του Task 13)· ξένο ή λίστα κλειδιών → οδηγός ξένου Excel. Το αρχείο το βρίσκει ο οδηγός με το `hub` (token του `handOff`).
  */
-export function hubTarget(kind: FileKind["kind"], intent: HubIntent, job: string, enrich: EnrichChoice): string {
-  const q = new URLSearchParams({ job });
+export function hubTarget(kind: FileKind["kind"], intent: HubIntent, hub: string, enrich: EnrichChoice): string {
+  const q = new URLSearchParams({ hub });
   if (intent === "deactivate") return `${BASE}/apenergopoiisi?${q}`;
   q.set("intent", intent);
   q.set("enrich", JSON.stringify(enrich));

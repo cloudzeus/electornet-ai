@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, NO_CREATE_NOTE } from "./supplier-import-core";
+import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, rowFieldErrors, NO_CREATE_NOTE } from "./supplier-import-core";
 import type { FoundItem } from "./import-hub/resolve-core";
 
 const item = (source: FoundItem["source"], onWeb = true): FoundItem => ({
@@ -90,4 +90,11 @@ test("«Μόνο συμπλήρωση» (noCreate): νέο χωρίς match → 
   // διπλή γραμμή μένει σφάλμα· existing χωρίς match μένει σφάλμα
   assert.equal(classifyRow("new", undefined, null, 3, { noCreate: true }).action, "error");
   assert.equal(classifyRow("existing", "9", null, null, { noCreate: true }).action, "error");
+});
+
+test("rowFieldErrors: γραμμή «Χωρίς αλλαγή» (π.χ. «Μόνο συμπλήρωση») δεν κρατά σφάλματα πεδίων· οι άλλες τα κρατούν", () => {
+  const errs = ["Το όνομα έχει 140 χαρακτήρες (έως 128)."];
+  assert.deepEqual(rowFieldErrors(classifyRow("new", undefined, null, null, { noCreate: true }), errs), []);
+  assert.deepEqual(rowFieldErrors(classifyRow("new", undefined, null, null), errs), errs);
+  assert.deepEqual(rowFieldErrors(classifyRow("new", undefined, item("mirror"), null, { noCreate: true }), errs), errs);
 });

@@ -4,11 +4,11 @@ import { hubTarget, detectedCard } from "./hub-core";
 
 const E = { icecat: true, eprel: false };
 test("hubTarget: απενεργοποίηση, template, ξένο/κλειδιά", () => {
-  assert.equal(hubTarget("keys", "deactivate", "j1", E), "/admin/catalog/templates/apenergopoiisi?job=j1");
-  assert.equal(hubTarget("foreign", "deactivate", "j1", E), "/admin/catalog/templates/apenergopoiisi?job=j1");
+  assert.equal(hubTarget("keys", "deactivate", "j1", E), "/admin/catalog/templates/apenergopoiisi?hub=j1");
+  assert.equal(hubTarget("foreign", "deactivate", "j1", E), "/admin/catalog/templates/apenergopoiisi?hub=j1");
   const t = new URL(hubTarget("template", "fill", "j2", E), "http://x");
   assert.equal(t.pathname, "/admin/catalog/templates");
-  assert.deepEqual([t.searchParams.get("job"), t.searchParams.get("intent"), JSON.parse(t.searchParams.get("enrich")!)], ["j2", "fill", E]);
+  assert.deepEqual([t.searchParams.get("hub"), t.searchParams.get("intent"), JSON.parse(t.searchParams.get("enrich")!)], ["j2", "fill", E]);
   assert.equal(new URL(hubTarget("foreign", "upsert", "j3", E), "http://x").pathname, "/admin/catalog/templates/import");
   assert.equal(new URL(hubTarget("keys", "fill", "j3", E), "http://x").pathname, "/admin/catalog/templates/import");
 });

@@ -555,8 +555,7 @@ export const toPreview = (rows: ForeignPlanRow[], sw: { priceOn: boolean; flagOn
 
 /** Οι τελευταίες εισαγωγές (για «Πρόσφατες εισαγωγές» → «Νέα προεπισκόπηση»). */
 export async function recentForeignJobs(take = 10): Promise<RecentJob[]> {
-  // «upload» = αρχείο του Κέντρου εισαγωγής που περιμένει τον οδηγό, όχι εισαγωγή
-  const jobs = await db.importJob.findMany({ where: { status: { not: "upload" } }, orderBy: { createdAt: "desc" }, take, select: { id: true, fileName: true, status: true, counts: true, createdAt: true } });
+  const jobs = await db.importJob.findMany({ orderBy: { createdAt: "desc" }, take, select: { id: true, fileName: true, status: true, counts: true, createdAt: true } });
   return jobs.map((j) => {
     const c = (j.counts ?? {}) as Partial<Record<RowStatus, number>> & { applied?: { done?: number; waiting?: number; pending?: number; errors?: number } };
     const n = (k: RowStatus) => (typeof c[k] === "number" ? c[k]! : 0);
@@ -569,7 +568,7 @@ export async function recentForeignJobs(take = 10): Promise<RecentJob[]> {
  * τωρινά δεδομένα (π.χ. οι «Σε αναμονή» όταν άνοιξε η εγγραφή στο SoftOne) και ενημερώνει το σχέδιο, τον αποθηκευμένο διακόπτη
  * και τους μετρητές. Το ιστορικό εκτέλεσης (results) μένει. Καμία εγγραφή εκτός από το ImportJob.
  */
-export async function replanForeign(jobId: string): Promise<{ jobId: string; fileName: string; rows: ForeignPlanRow[]; writeOn: boolean }> {
+export async function replanForeign(jobId: string): Promise<{ jobId: string; fileName: string; rows: ForeignPlanRow[]; writeOn: boolean; /** «Μόνο συμπλήρωση» της αρχικής προεπισκόπησης */ noCreate?: boolean }> {
   const job = await db.importJob.findUnique({ where: { id: jobId } });
   if (!job) throw new UserError("Η εισαγωγή δεν βρέθηκε.");
   const stored = job.rows as unknown as Stored;
@@ -584,7 +583,7 @@ export async function replanForeign(jobId: string): Promise<{ jobId: string; fil
   const rows = ctx.map((c) => c.plan);
   const prev = (job.counts ?? {}) as { applied?: unknown };
   await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, plan: rows, writeOn, priceOn, enriched: enrichedOf(ctx) } as object, counts: { ...countStatus(rows), ...(prev.applied ? { applied: prev.applied } : {}) } as object } });
-  return { jobId, fileName: job.fileName, rows, writeOn };
+  return { jobId, fileName: job.fileName, rows, writeOn, ...(stored.opts?.noCreate ? { noCreate: true } : {}) };
 }
 
 /**
@@ -838,7 +837,7 @@ export async function rowsWithoutCategory(jobId: string): Promise<{ rowNo: numbe
  * Κατηγορία site ανά γραμμή (όσες δέχτηκε ο χρήστης από τις προτάσεις): γράφεται στις γραμμές της εισαγωγής και το σχέδιο
  * ξαναϋπολογίζεται, ώστε να βγουν ομάδα χαρακτηριστικών, ΦΠΑ και κανόνας τιμής. Αγγίζει μόνο το ImportJob.
  */
-export async function setRowCategories(jobId: string, picks: Record<number, string>): Promise<{ jobId: string; fileName: string; rows: ForeignPlanRow[]; writeOn: boolean }> {
+export async function setRowCategories(jobId: string, picks: Record<number, string>): ReturnType<typeof replanForeign> {
   const job = await db.importJob.findUnique({ where: { id: jobId } });
   const stored = job?.rows as unknown as Stored | undefined;
   if (!job || !stored || !Array.isArray(stored.foreign)) throw new UserError("Η εισαγωγή δεν βρέθηκε — ξανακάνε προεπισκόπηση.");

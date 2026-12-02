@@ -96,7 +96,7 @@ export function DeactivateWizard({ hub }: { /** ανοίχτηκε από το �
         ))}
       </ol>
 
-      {hub && <HubFileLoader job={hub.job} onFile={upload} onError={setErr} />}
+      {hub && <HubFileLoader token={hub.token} onFile={upload} onError={setErr} />}
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
 
       {step === 1 && (

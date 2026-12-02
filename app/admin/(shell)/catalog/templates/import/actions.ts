@@ -46,7 +46,7 @@ export async function saveDraftMapping(headers: string[], rawConfig: unknown, ra
 
 export type RunResult = { done: number; waiting: number; pending: number; errors: { rowNo: number; error: string }[]; notes: { rowNo: number; note: string }[] } | { error: string };
 
-export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; writeOn: boolean } | { error: string };
+export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; writeOn: boolean; noCreate?: boolean } | { error: string };
 
 /**
  * «Νέα προεπισκόπηση» μιας εισαγωγής από τις «Πρόσφατες εισαγωγές»: ξαναϋπολογίζει όλες τις γραμμές της με τον τωρινό

@@ -20,7 +20,7 @@ import { readEshopPresence, readGapCurrent } from "@/lib/catalog/import-hub/esho
 import { wantedWebExcluded, type WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import { eshopGaps, eshopTableGaps, eshopTags, writable, EXCLUDED_NOTE, type EshopFill, type EshopTag } from "@/lib/catalog/import-hub/eshop-gaps-core";
 import { uncheckedWarning, probeFailedWarning, mapLimit, type FoundItem } from "@/lib/catalog/import-hub/resolve-core";
-import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, type RowKind } from "@/lib/catalog/supplier-import-core";
+import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, rowFieldErrors, type RowKind } from "@/lib/catalog/supplier-import-core";
 import { stdFollowCcc } from "@/lib/catalog/dims-missing-core";
 import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, ENRICH_DEFAULT, SKIPPED_NOTE, LATE_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
 import { loadValueMemory, type ValueMemory } from "@/lib/catalog/import-hub/value-memory";
@@ -170,10 +170,11 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
     // Χαρακτηριστικά του αρχείου + όσα κενά συμπληρώνουν Icecat / EPREL (με τις τρέχουσες τιμές του είδους, όταν υπάρχει)
     const filled = (current: Record<string, string>) => { const f = fillFrom(current, r.specs, en, g.specs, valueMem[g.s1Id]); out.warnings.push(...f.warnings); return { specs: { ...r.specs, ...f.add }, from: f.from }; };
     const src = (from: Record<string, Source>, k: string) => (from[k] ? { source: from[k] } : {});
+    const fieldErrs: string[] = [];
     for (const k of ["guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg"] as FieldKey[]) {
-      const v = r.fields[k]; if (v && (!Number.isFinite(toNum(v)) || toNum(v) < 0)) out.errors.push(`«${LABEL[k]}»: «${v}» δεν είναι αριθμός.`);
+      const v = r.fields[k]; if (v && (!Number.isFinite(toNum(v)) || toNum(v) < 0)) fieldErrs.push(`«${LABEL[k]}»: «${v}» δεν είναι αριθμός.`);
     }
-    if ((r.fields.name ?? "").length > 128) out.errors.push(`Το όνομα έχει ${r.fields.name!.length} χαρακτήρες (έως 128).`);
+    if ((r.fields.name ?? "").length > 128) fieldErrs.push(`Το όνομα έχει ${r.fields.name!.length} χαρακτήρες (έως 128).`);
     const m = matches[i], match = m.mtrl != null ? foundOf.get(m.mtrl) ?? null : null;
     if (match && m.matchedBy && m.matchedBy !== "factory") out.matchedBy = m.matchedBy;
     if (lostOf[i]) out.warnings.push(lostOf[i]!);
@@ -185,6 +186,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
     }
     const d = match == null && m.problem ? { action: "error" as const, policy: "changed" as const, entersEshop: false, error: m.problem } : classifyRow(kindOf(r), r.fields.mtrl, match, dups[i] && { ...dups[i]!, sheet: multiSheet ? dups[i]!.sheet : undefined }, { createOnly: opts.createOnly, noCreate: opts.noCreate, brandS1Id: brand?.s1Id ? Number(brand.s1Id) : null });
     out.entersEshop = d.entersEshop;
+    out.errors.push(...rowFieldErrors(d, fieldErrs));
     if (d.action === "unchanged") { out.action = "unchanged"; out.notes = [...(out.notes ?? []), d.note!]; return out; }
     if (d.note) out.warnings.push(d.note);
     if (d.action === "error") { out.action = "error"; out.errors.push(d.error!); return out; }

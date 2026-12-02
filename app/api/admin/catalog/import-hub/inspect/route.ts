@@ -3,18 +3,19 @@ import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac/permissions";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { inspectUpload } from "@/lib/catalog/import-hub/detect";
+import { HUB_MAX_MB } from "@/lib/catalog/import-hub/hub-core";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-/** Κέντρο εισαγωγής — αναγνώριση αρχείου (multipart: `file`, έως 20 MB). Μόνο ανάγνωση, καμία εγγραφή. */
+/** Κέντρο εισαγωγής — αναγνώριση αρχείου (multipart: `file`, έως HUB_MAX_MB). Μόνο ανάγνωση, καμία εγγραφή. */
 export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user || !can(session.user.permissions, "catalog.products.write")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "Δεν ήρθε αρχείο." }, { status: 400 });
-  if (file.size > 20 * 1024 * 1024) return NextResponse.json({ error: "Μέγιστο μέγεθος 20 MB." }, { status: 413 });
+  if (file.size > HUB_MAX_MB * 1024 * 1024) return NextResponse.json({ error: `Μέγιστο μέγεθος ${HUB_MAX_MB} MB.` }, { status: 413 });
   try {
     return NextResponse.json(await inspectUpload(file));
   } catch (e) {

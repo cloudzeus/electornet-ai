@@ -14,6 +14,9 @@ export interface ClassifyOpts { createOnly?: boolean; brandS1Id?: number | null;
 /** Γραμμή που θα γινόταν νέο είδος, ενώ ο χρήστης διάλεξε «Μόνο συμπλήρωση» (Κέντρο εισαγωγής). */
 export const NO_CREATE_NOTE = "Δεν υπάρχει στο SoftOne — δεν δημιουργείται (διάλεξες μόνο συμπλήρωση)";
 
+/** Σφάλματα πεδίων του αρχείου (π.χ. όνομα > 128): μια γραμμή που μένει «Χωρίς αλλαγή» δεν γράφεται, άρα δεν τα κρατά. */
+export const rowFieldErrors = (d: Pick<RowDecision, "action">, errors: string[]): string[] => (d.action === "unchanged" ? [] : errors);
+
 export function classifyRow(kind: RowKind, _mtrlCell: string | undefined, match: FoundItem | null, dupOf: DupRef | number | null, o: ClassifyOpts = {}): RowDecision {
   const entersEshop = match != null && match.source !== "inactive" && !match.onWeb;
   if (dupOf != null) {
