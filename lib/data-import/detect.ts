@@ -25,7 +25,7 @@ export function detectKind(input: { sheetNames: string[]; meta: unknown | null; 
   const head = (sheet[headerRow] ?? []).map((c) => String(c ?? "").trim());
   const cols = head.filter(Boolean);
   const rows = sheet.slice(headerRow + 1).filter(filled).length;
-  if (cols.length >= 1 && cols.length <= 3 && cols.some((c) => KEY_HEADER.test(c))) return { kind: "keys", rows, keyColumn: cols.find((c) => KEY_HEADER.test(c))! };
+  if (cols.length >= 1 && cols.length <= 3 && cols.every((c) => KEY_HEADER.test(c))) return { kind: "keys", rows, keyColumn: cols[0] };
   return { kind: "foreign", rows, headerRow, sheets: input.sheetNames.filter((n) => !RESERVED.has(n)) };
 }
 

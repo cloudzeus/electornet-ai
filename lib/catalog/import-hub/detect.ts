@@ -1,12 +1,10 @@
 import "server-only";
 import ExcelJS from "exceljs";
-import { cellText } from "@/lib/catalog/supplier-sheet";
+import { cellText, RESERVED } from "@/lib/catalog/supplier-sheet";
 import { readWorkbook, findMapping } from "@/lib/catalog/foreign-import/read";
 import { detectKind, type FileKind } from "@/lib/data-import/detect";
 
 export type SavedMappingRef = { id: string; name: string };
-
-const RESERVED = new Set(["Οδηγίες", "_meta", "_lists"]);
 
 /** Αναγνωρίζει το ανεβασμένο αρχείο (template / λίστα κλειδιών / ξένο) και βρίσκει την αποθηκευμένη αντιστοίχιση στηλών αν είναι ξένο. Καμία εγγραφή. */
 export async function inspectUpload(file: File): Promise<{ kind: FileKind; savedMapping: SavedMappingRef | null }> {

@@ -24,3 +24,26 @@ test("χαλασμένο meta → foreign, όχι σφάλμα", () => {
   const k = detectKind({ sheetNames: ["A"], meta: "{", firstSheet: [["a", "b", "c", "d"], ["1", "2", "3", "4"]] });
   assert.equal(k.kind, "foreign");
 });
+
+test("«Κωδικός | Τιμή» με τιμές → foreign/upsert (όχι deactivate)", () => {
+  const k = detectKind({ sheetNames: ["A"], meta: null, firstSheet: [["Κωδικός", "Τιμή"], ["A1", "12,50"], ["A2", "9,90"]] });
+  assert.equal(k.kind, "foreign");
+  assert.equal(suggestIntent(k), "upsert");
+});
+test("«SKU | Όνομα | Τιμή» → foreign", () => {
+  assert.equal(detectKind({ sheetNames: ["A"], meta: null, firstSheet: [["SKU", "Όνομα", "Τιμή"], ["A1", "Φούρνος", "100"]] }).kind, "foreign");
+});
+test("«Κωδικός | EAN» → keys/deactivate", () => {
+  const k = detectKind({ sheetNames: ["A"], meta: null, firstSheet: [["Κωδικός", "EAN"], ["A1", "4006381333931"], ["A2", "4006381333932"]] });
+  assert.deepEqual(k, { kind: "keys", rows: 2, keyColumn: "Κωδικός" });
+  assert.equal(suggestIntent(k), "deactivate");
+});
+test("template existing / media και totalRows", () => {
+  const fs = [["Κωδικός"], ["1"]];
+  const e = detectKind({ sheetNames: ["x"], meta: { ...meta, kind: "existing" }, firstSheet: fs, totalRows: 57 });
+  assert.equal(e.kind === "template" && e.sub, "existing");
+  assert.equal(e.kind === "template" && e.rows, 57);
+  const m = detectKind({ sheetNames: ["x"], meta: JSON.stringify({ ...meta, kind: "media" }), firstSheet: fs });
+  assert.equal(m.kind === "template" && m.sub, "media");
+  assert.equal(m.kind === "template" && m.rows, 1);
+});
