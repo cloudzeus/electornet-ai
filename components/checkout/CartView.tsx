@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Minus, Plus, Trash2, Heart, ShieldCheck, Truck, RotateCcw, Store as StoreIcon, Compass, Tag, Check, ChevronRight, Gift } from "lucide-react";
+import { Plus, Trash2, Heart, ShieldCheck, Truck, RotateCcw, Store as StoreIcon, Compass, Tag, Check, ChevronRight, Gift } from "lucide-react";
 import type { Product, Service } from "@/lib/data/types";
 import { instalmentLine, priceLong, priceShort, weekday } from "@/lib/format";
 import { EXTENSION_SLUG } from "@/lib/warranty/policy";
@@ -13,6 +13,7 @@ import { Stepper } from "./Stepper";
 import { ProductCard } from "@/components/commerce/ProductCard";
 import { CardCarousel } from "@/components/commerce/CardCarousel";
 import { ProductImage } from "@/components/commerce/ProductImage";
+import { Qty } from "./Qty";
 import { CartAdvisorTip } from "./CartAdvisorTip";
 import { useServerQuote, quoteLineOf, savedCoupon, saveCoupon } from "./useServerQuote";
 import { GiftLines, PromoHints } from "./PromoPerks";
@@ -313,20 +314,6 @@ export function CartView({ services: catalog, crossSell }: { services: Service[]
           ))}
         </CardCarousel>
       </section>
-    </div>
-  );
-}
-
-function Qty({ qty, onChange }: { qty: number; onChange: (q: number) => void }) {
-  return (
-    <div className="inline-flex items-center border-2 border-eu-line rounded-full bg-white">
-      <button type="button" aria-label={c.ligotera} onClick={() => onChange(qty - 1)} className="size-11 inline-flex items-center justify-center rounded-l-full hover:bg-eu-surface">
-        <Minus className="size-4" aria-hidden />
-      </button>
-      <span className="w-8 text-center font-extrabold tabular-nums text-[length:var(--fs-16)]">{qty}</span>
-      <button type="button" aria-label={c.perissotera} onClick={() => onChange(qty + 1)} className="size-11 inline-flex items-center justify-center rounded-r-full hover:bg-eu-surface">
-        <Plus className="size-4" aria-hidden />
-      </button>
     </div>
   );
 }

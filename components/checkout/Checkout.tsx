@@ -7,7 +7,7 @@ import { PickupStorePicker } from "@/components/pdp/PickupStorePicker";
 import { readPickup, savePickup } from "@/lib/geo/pickup-pref";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CreditCard, Landmark, Banknote, Smartphone, Wallet as Wallet2, ExternalLink, Store as StoreIcon, Truck, Container, CalendarClock, ShieldCheck, Lock, RotateCcw, Pencil, Recycle, Check, Tag, Home, Zap, Loader2, Phone, MapPinOff, MapPin } from "lucide-react";
+import { CreditCard, Landmark, Banknote, Smartphone, Wallet as Wallet2, ExternalLink, Store as StoreIcon, Truck, Container, CalendarClock, ShieldCheck, Lock, RotateCcw, Pencil, Recycle, Check, Tag, Home, Zap, Loader2, Phone, MapPinOff, MapPin, Trash2 } from "lucide-react";
 import { StoreMapClient } from "@/components/admin/stores/StoreMapClient";
 import { instalment, maxInstalments, priceLong } from "@/lib/format";
 import { InstalmentSelect } from "@/components/commerce/InstalmentSelect";
@@ -21,11 +21,13 @@ import { DELIVERY_HOURS } from "@/lib/checkout/slots";
 import { useServerQuote, quoteLineOf, savedCoupon, saveCoupon, type ServerQuote } from "./useServerQuote";
 import { FreeShippingNote, GiftLines, PromoHints } from "./PromoPerks";
 import { BoxNowPicker, type Locker } from "./BoxNowPicker";
+import { Qty } from "./Qty";
 import { carrierDef, noPriceArea } from "@/lib/shipping/carriers";
 import { DISTRICTS, districtByZip } from "@/lib/geo/regions";
 import { phoneDigits } from "@/lib/orders/contact";
 
 const c = copyOf("checkout");
+const cartCopy = copyOf("cart");
 
 type StoreLite = { id: string; slug: string; name: string; member?: string; city: string; address: string; zip: string; region: string; distanceKm: number; openUntil: string; lat: number; lng: number };
 type Pay = "later" | "card" | "no-card" | "iris" | "bank" | "cod" | "store" | "apple" | "google" | "revolut" | "paypal" | "klarna" | "tbi";
@@ -63,7 +65,7 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
   const viaKlarna = (p: string) => klarnaDirect && p === "klarna";
   const KLARNA_OPT = { v: "klarna" as Pay, icon: Smartphone, t: "Klarna", sub: "Σε 3 άτοκες δόσεις, χωρίς πιστωτική κάρτα" };
   const router = useRouter();
-  const { lines, subtotal, addonsTotal, hydrated, clear } = useCart();
+  const { lines, subtotal, addonsTotal, hydrated, clear, setQty, remove } = useCart();
   const [step, setStep] = useState<2 | 3>(2);
   const [f, setF] = useState({ firstName: "", lastName: "", email: "", phone: "", street: "", number: "", floor: "", city: "", zip: "", region: "Αττική", notes: "", invoice: false, vat: "", company: "", doy: "", activity: "", createAccount: false, password: "", newsletter: false, terms: false, recycle: false });
   const [fulPick, setFul] = useState<Fulfilment>("courier");
@@ -797,6 +799,13 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
                       <Check className="size-3.5" aria-hidden /> {a.title} · {a.price ? priceLong(a.price / 100) : a.free ? <>δωρεάν <s className="text-eu-muted-2">{priceLong(a.value / 100)}</s></> : "δωρεάν"}
                     </div>
                   ))}
+                  {/* αλλαγή ποσότητας / αφαίρεση και εδώ, χωρίς επιστροφή στο καλάθι· το quote ξαναϋπολογίζει μεταφορικά και θυρίδα */}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Qty qty={l.qty} onChange={(q) => setQty(l.product.id, q)} />
+                    <button type="button" onClick={() => remove(l.product.id)} className="inline-flex items-center gap-1 min-h-11 text-eu-muted hover:text-eu-red text-[length:var(--fs-14)] cursor-pointer">
+                      <Trash2 className="size-4" aria-hidden /> {cartCopy.afairesi}
+                    </button>
+                  </div>
                 </div>
                 <div className="font-extrabold text-eu-ink text-[length:var(--fs-15)] shrink-0">{(() => { const ql = quoteLineOf(quote, l.product.id); return priceLong(ql ? (ql.total + ql.addons.reduce((n, a) => n + a.price, 0) * ql.qty) / 100 : l.qty * (l.product.price + l.addons.reduce((n, a) => n + a.price, 0))); })()}</div>
               </li>
