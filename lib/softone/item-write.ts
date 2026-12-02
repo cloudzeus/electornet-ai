@@ -286,9 +286,9 @@ export interface NewItem {
     erp?: ItemErpRefs };
 }
 /** Πεδία του ERP που έχουν σχεδόν όλα τα είδη (μέτρηση 11/11/2026: MTRSUP/BUSUNITS/MTRACN 100%, EXPVAL1 81%). */
-export interface ItemErpRefs { supplier?: number | null; busUnit?: number | null; acn?: number | null; acnMsk?: string | null; acnMsk1?: string | null; expn1?: number | null; expval1?: number | null }
-const ERP_COLS = { supplier: "MTRSUP", busUnit: "BUSUNITS", acn: "MTRACN", acnMsk: "ACNMSK", acnMsk1: "ACNMSK1", expn1: "EXPN1", expval1: "EXPVAL1" } as const;
-const ERP_LABEL: Record<keyof ItemErpRefs, string> = { supplier: "συνήθης προμηθευτής", busUnit: "business unit", acn: "λογιστική κατηγορία", acnMsk: "λογαριασμός αγορών", acnMsk1: "λογαριασμός πωλήσεων", expn1: "είδος εξόδου 1", expval1: "φόρος ανακύκλωσης" };
+export interface ItemErpRefs { supplier?: number | null; busUnit?: number | null; acn?: number | null; acnMsk?: string | null; acnMsk1?: string | null; expn1?: number | null; expval1?: number | null; snUse?: number | null; uniqSub?: number | null }
+const ERP_COLS = { supplier: "MTRSUP", busUnit: "BUSUNITS", acn: "MTRACN", acnMsk: "ACNMSK", acnMsk1: "ACNMSK1", expn1: "EXPN1", expval1: "EXPVAL1", snUse: "MTRSNUSE", uniqSub: "UNIQSUB" } as const;
+const ERP_LABEL: Record<keyof ItemErpRefs, string> = { supplier: "συνήθης προμηθευτής", busUnit: "business unit", acn: "λογιστική κατηγορία", acnMsk: "λογαριασμός αγορών", acnMsk1: "λογαριασμός πωλήσεων", expn1: "είδος εξόδου 1", expval1: "φόρος ανακύκλωσης", snUse: "SN (σειριακοί αριθμοί)", uniqSub: "μοναδικότητα εναλλακτικού κωδικού" };
 
 /**
  * Νέο είδος στο SoftOne με setData ITEM χωρίς KEY (εισαγωγή). Ο κωδικός ελέγχεται πρώτα ότι είναι ελεύθερος· μετά την

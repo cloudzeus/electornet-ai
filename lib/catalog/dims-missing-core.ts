@@ -69,3 +69,23 @@ export function resolveDims(live: Record<S1DimField, unknown>, eshop: { dims?: {
   return { dims: triple(v("lengthCm"), v("widthCm"), v("heightCm")) ?? triple(v("dim1"), v("dim2"), v("dim3")) ?? eshop.dims ?? null, kg: v("weightKg") ?? v("mass") ?? eshop.kg ?? null };
 }
 export const s1SyncChanges = (live: Record<S1DimField, unknown>, eshop: Parameters<typeof resolveDims>[1]) => s1Changes(live, resolveDims(live, eshop));
+
+type Ccc = Partial<Record<"weightKg" | "lengthCm" | "widthCm" | "heightCm", unknown>>;
+/**
+ * Εισαγωγή Excel: τα τυπικά πεδία (Μάζα, Διάσταση 1-3) ακολουθούν τα CCC που γράφει η εισαγωγή — μόνο όπου είναι κενά ή ίσα με
+ * την ΠΑΛΙΑ τιμή CCC (δηλαδή σε συγχρονισμό)· άλλη τιμή (π.χ. μικτό βάρος) μένει. Οι τρεις διαστάσεις μόνο μαζί και μόνο πλήρεις.
+ * Νέο είδος: `live` και `before` κενά.
+ */
+export function stdFollowCcc(live: Partial<Record<"mass" | "dim1" | "dim2" | "dim3", unknown>>, before: Ccc, after: Ccc) {
+  const n = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".")); return x > 0 ? Math.round(x * 1000) / 1000 : null; };
+  const out: Partial<Record<"mass" | "dim1" | "dim2" | "dim3", { from: number | null; to: number }>> = {};
+  const kg = n(after.weightKg) ?? n(before.weightKg);
+  if (kg != null && kg !== n(before.weightKg) && (n(live.mass) == null || n(live.mass) === n(before.weightKg)) && n(live.mass) !== kg) out.mass = { from: n(live.mass), to: kg };
+  const was = [n(before.lengthCm), n(before.widthCm), n(before.heightCm)];
+  const now = [n(after.lengthCm) ?? was[0], n(after.widthCm) ?? was[1], n(after.heightCm) ?? was[2]];
+  const std = [n(live.dim1), n(live.dim2), n(live.dim3)];
+  const same = (a: (number | null)[], b: (number | null)[]) => a.every((x, i) => x === b[i]);
+  if (now.every((x) => x != null) && !same(now, was) && (std.every((x) => x == null) || same(std, was)) && !same(std, now))
+    (["dim1", "dim2", "dim3"] as const).forEach((k, i) => { out[k] = { from: std[i], to: now[i]! }; });
+  return out;
+}

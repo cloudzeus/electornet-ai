@@ -6,12 +6,13 @@ import { slugify } from "@/lib/slug";
 import { parseDescription } from "@/lib/softone/describe";
 import { syncItem, type mapItem } from "@/lib/softone/catalog";
 import { projectItem, projectFacetValues } from "@/lib/softone/project";
-import { writeItem, createItem, type ItemChanges, type ItemField, type ItemErpRefs } from "@/lib/softone/item-write";
+import { writeItem, createItem, readFields, type ItemChanges, type ItemField, type ItemErpRefs } from "@/lib/softone/item-write";
 import { getTable } from "@/lib/softone/lookups";
 import { FIELDS, plain, itemValues, loadGroups, composeMemo, memoIsHtml, type FieldKey, type ParsedFile, type ParsedRow } from "@/lib/catalog/supplier-sheet";
 import { webNameOf, leadSentence } from "@/lib/catalog/foreign-import/pending-core";
 import { draftShortDesc } from "@/lib/catalog/marketing-copy";
 import { blankOnly, newSpecs, fillBlankMemo, eanVariants, sameEan } from "@/lib/catalog/foreign-import/core";
+import { stdFollowCcc } from "@/lib/catalog/dims-missing-core";
 
 /**
  * Μαζική εισαγωγή από template προμηθευτή. Δύο βήματα, και τα δύο υπολογίζονται από το ίδιο το αρχείο (τίποτα δεν
@@ -172,6 +173,7 @@ export async function planImport(file: ParsedFile, opts: ImportOptions): Promise
 export interface ApplyResult { key: string; ok: boolean; message: string; mtrl?: number; productId?: string; warnings?: string[] }
 
 const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg" };
+const DIM_KEYS = ["weightKg", "lengthCm", "widthCm", "heightCm"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: string[]): Promise<ApplyResult[]> {
@@ -210,12 +212,17 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
   }
   for (const [k, f] of Object.entries(FIELD_TO_ITEM) as [FieldKey, ItemField][]) if (r.fieldTo[k] != null) changes[f] = { from: (it as unknown as Record<string, string | number | null>)[f] ?? null, to: KIND[k] === "text" ? r.fieldTo[k]! : toNum(r.fieldTo[k]!) };
   if (r.memo != null) changes.longDesc = { from: it.longDesc, to: r.memo };
+  // τυπικά Μάζα / Διάσταση 1-3 ακολουθούν τα CCC (σύμβαση 17/11/2026) — ο καθρέφτης δεν τα κρατά, άρα ζωντανή ανάγνωση
+  const ccc = DIM_KEYS.filter((k) => changes[k]);
+  const live = ccc.length ? await readFields(it.mtrl, ["mass", "dim1", "dim2", "dim3"]) : null;
+  const std = live ? stdFollowCcc(live, it, Object.fromEntries(ccc.map((k) => [k, changes[k]!.to]))) : {};
+  Object.assign(changes, std);
   const w = await writeItem(it.mtrl, changes);
   if (!w.ok) return { ok: false, mtrl: it.mtrl, message: w.error ?? "Δεν γράφτηκε." };
   // με νέα web ομάδα το είδος μπαίνει τώρα στο WEB_FILTER: το syncItem το προσθέτει στον καθρέφτη και η προβολή φτιάχνει προϊόν
   await syncItem(it.mtrl, "manual");
   const p = await projectItem(it.mtrl);
-  return { ok: true, mtrl: it.mtrl, productId: p.productId, message: `Γράφτηκαν στο SoftOne και στο κατάστημα: ${r.changes.map((c) => c.label).join(", ")}.${w.specTable ? ` ${w.specTable}` : ""}` };
+  return { ok: true, mtrl: it.mtrl, productId: p.productId, message: `Γράφτηκαν στο SoftOne και στο κατάστημα: ${r.changes.map((c) => c.label).join(", ")}${Object.keys(std).length ? " (και στα τυπικά πεδία Μάζα / Διάσταση 1-3)" : ""}.${w.specTable ? ` ${w.specTable}` : ""}` };
 }
 
 async function updateEshopOnly(r: Decided) {
@@ -258,6 +265,7 @@ async function createInSoftone(r: Decided, brand: { id: string; s1Id: string | n
   const fields: Partial<Record<ItemField, string | number | boolean | null>> = { active: opts.activate };
   for (const [k, f] of Object.entries(FIELD_TO_ITEM) as [FieldKey, ItemField][]) if (r.fieldTo[k] != null) fields[f] = KIND[k] === "text" ? r.fieldTo[k]! : toNum(r.fieldTo[k]!);
   if (r.memo) fields.longDesc = r.memo;
+  for (const [k, v] of Object.entries(stdFollowCcc({}, {}, fields))) fields[k as ItemField] = v!.to;
   // Πεδία που η πηγή δεν δίνει αλλά το ERP τα θέλει σε κάθε είδος web: «Περιγραφή για Web» και σύντομη περιγραφή
   if (typeof fields.name === "string") fields.webName = webNameOf(fields.name, 64, { brand: (await db.brand.findUnique({ where: { id: brand.id }, select: { name: true } }))?.name, model: r.code });
   if (!fields.shortDesc && r.fieldTo.descText) { const short = (await draftShortDesc(String(fields.name ?? ""), r.fieldTo.descText)) ?? leadSentence(r.fieldTo.descText); if (short) fields.shortDesc = short; }
@@ -280,7 +288,8 @@ async function createInSoftone(r: Decided, brand: { id: string; s1Id: string | n
 const definedOnly = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)) as Partial<T>;
 
 /**
- * Συνήθης προμηθευτής, business unit, λογιστική κατηγορία (+ λογαριασμοί) και φόρος ανακύκλωσης από αδελφό είδος της ομάδας.
+ * Συνήθης προμηθευτής, business unit, λογιστική κατηγορία (+ λογαριασμοί), φόρος ανακύκλωσης, SN (MTRSNUSE) και μοναδικότητα
+ * εναλλακτικού κωδικού (UNIQSUB) από αδελφό είδος της ομάδας.
  * Ο καθρέφτης δεν τα κρατά: ΜΙΑ ανάγνωση (GetTable) για όλα τα κλειδιά. Υποψήφια τα 6 πιο πρόσφατα της ίδιας μάρκας και τα 6 της
  * ομάδας· κερδίζει το πρώτο που ΕΧΕΙ business unit ή λογιστική κατηγορία — όχι ένα δικό μας νέο είδος με κενά (όπως τα πρώτα
  * 158980/158995–7). Το GetTable δεν βλέπει ανενεργά, άρα ούτε τα ανενεργά νέα μας. Ο προμηθευτής μόνο από είδος της ίδιας μάρκας.
@@ -299,10 +308,10 @@ export async function siblingErpMany(keys: string[]): Promise<Map<string, ItemEr
   })));
   const ids = [...new Set([...cands.values()].flat().map((c) => c.mtrl))];
   if (!ids.length) return out;
-  const rows = await getTable("MTRL", ["MTRL", "MTRSUP", "BUSUNITS", "MTRACN", "ACNMSK", "ACNMSK1", "EXPN1", "EXPVAL1"], `MTRL IN (${ids.join(",")})`).catch(() => [] as string[][]);
+  const rows = await getTable("MTRL", ["MTRL", "MTRSUP", "BUSUNITS", "MTRACN", "ACNMSK", "ACNMSK1", "EXPN1", "EXPVAL1", "MTRSNUSE", "UNIQSUB"], `MTRL IN (${ids.join(",")})`).catch(() => [] as string[][]);
   const n = (v: string) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : null; };
   const t = (v: string) => (v ?? "").trim() || null;
-  const byId = new Map(rows.map((r) => [Number(r[0]), { supplier: n(r[1]), busUnit: n(r[2]), acn: n(r[3]), acnMsk: t(r[4]), acnMsk1: t(r[5]), expn1: n(r[6]), expval1: r[7] === "" ? null : Number(r[7]) || 0 }]));
+  const byId = new Map(rows.map((r) => [Number(r[0]), { supplier: n(r[1]), busUnit: n(r[2]), acn: n(r[3]), acnMsk: t(r[4]), acnMsk1: t(r[5]), expn1: n(r[6]), expval1: r[7] === "" ? null : Number(r[7]) || 0, snUse: n(r[8]), uniqSub: n(r[9]) }]));
   for (const [k, list] of cands) {
     const full = list.map((c) => ({ c, e: byId.get(c.mtrl) })).filter((x) => x.e && (x.e.busUnit || x.e.acn));
     const pick = full[0];

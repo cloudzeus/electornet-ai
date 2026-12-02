@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { s1Changes, s1SyncChanges, toRowProposal } from "./dims-missing-core";
+import { s1Changes, s1SyncChanges, stdFollowCcc, toRowProposal } from "./dims-missing-core";
 import { proposeFromContent } from "./dims-from-content-core";
 
 const live = (o: Record<string, unknown> = {}) => ({ weightKg: "0", lengthCm: "", widthCm: "0", heightCm: "0", mass: "0", dim1: "0", dim2: "0", dim3: "0", ...o });
@@ -34,4 +34,20 @@ test("s1SyncChanges: τυπικά → CCC, CCC → τυπικά, eshop όπου 
   assert.deepEqual(to(s1SyncChanges(live({ weightKg: "5", lengthCm: "40", widthCm: "30", heightCm: "20" }), {})), { dim1: 40, dim2: 30, dim3: 20, mass: 5 });
   assert.deepEqual(to(s1SyncChanges(live(), { dims: { w: 60, h: 85, d: 55 }, kg: 70 })), { lengthCm: 55, widthCm: 60, heightCm: 85, dim1: 55, dim2: 60, dim3: 85, weightKg: 70, mass: 70 });
   assert.deepEqual(s1SyncChanges(live(), {}), {});
+});
+
+test("stdFollowCcc: νέο είδος παίρνει μάζα και διαστάσεις· μισές διαστάσεις όχι", () => {
+  const to = (c: ReturnType<typeof stdFollowCcc>) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v!.to]));
+  assert.deepEqual(to(stdFollowCcc({}, {}, { weightKg: "70", lengthCm: "55", widthCm: "60", heightCm: "85" })), { mass: 70, dim1: 55, dim2: 60, dim3: 85 });
+  assert.deepEqual(to(stdFollowCcc({}, {}, { widthCm: "60", heightCm: "85" })), {});
+});
+test("stdFollowCcc: ενημέρωση ακολουθεί τα CCC μόνο όταν τα τυπικά ήταν κενά ή ίδια με τα παλιά CCC", () => {
+  const before = { weightKg: 5, lengthCm: 40, widthCm: 30, heightCm: 20 };
+  // σε συγχρονισμό → ακολουθούν· νέο πλάτος ολοκληρώνει την τριάδα με τις παλιές τιμές
+  assert.deepEqual(Object.keys(stdFollowCcc({ mass: "5", dim1: "40", dim2: "30", dim3: "20" }, before, { weightKg: "6", widthCm: "31" })), ["mass", "dim1", "dim2", "dim3"]);
+  assert.equal(stdFollowCcc({ mass: "5", dim1: "40", dim2: "30", dim3: "20" }, before, { widthCm: "31" }).dim2?.to, 31);
+  // άλλη τιμή στα τυπικά (μικτό βάρος, άλλες διαστάσεις) → δεν αγγίζονται
+  assert.deepEqual(stdFollowCcc({ mass: "6.5", dim1: "45", dim2: "35", dim3: "25" }, before, { weightKg: "6", widthCm: "31" }), {});
+  // καμία αλλαγή στα CCC → τίποτα
+  assert.deepEqual(stdFollowCcc({}, before, {}), {});
 });
