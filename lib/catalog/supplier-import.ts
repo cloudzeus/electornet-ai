@@ -13,7 +13,7 @@ import { webNameOf, leadSentence } from "@/lib/catalog/foreign-import/pending-co
 import { draftShortDesc } from "@/lib/catalog/marketing-copy";
 import { blankOnly, newSpecs, fillBlankMemo, sameEan, buildMatchIndex, resolveMatches, type ForeignRow } from "@/lib/catalog/foreign-import/core";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
-import { readEshopPresence, readGapCurrent, invalidatePresence } from "@/lib/catalog/import-hub/eshop-presence";
+import { readEshopPresence, readGapCurrent } from "@/lib/catalog/import-hub/eshop-presence";
 import { eshopGaps, eshopTableGaps, eshopTags, writable, EXCLUDED_NOTE, type EshopFill, type EshopTag } from "@/lib/catalog/import-hub/eshop-gaps-core";
 import { uncheckedWarning, probeFailedWarning, mapLimit, type FoundItem } from "@/lib/catalog/import-hub/resolve-core";
 import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, type RowKind } from "@/lib/catalog/supplier-import-core";
@@ -324,7 +324,6 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
   for (const [k, c] of Object.entries(r.gaps) as [ItemField, NonNullable<ItemChanges[ItemField]>][]) if (!changes[k]) changes[k] = c;
   // 1. πεδία MTRL
   const w = await writeItem(it.mtrl, changes);
-  invalidatePresence(it.mtrl);
   if (!w.ok) return { ok: false, mtrl: it.mtrl, message: w.error ?? "Δεν γράφτηκε." };
   // 2-3. πίνακες eshop: κάθε αποτυχία γίνεται προειδοποίηση της γραμμής, ποτέ εξαίρεση
   const warnings: string[] = [];
@@ -341,9 +340,8 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
   if (r.tableFills.some((f) => f.field === "specTable" && writable(f)) && !w.written.includes("webGroup") && !w.written.includes("longDesc")) {
     const sp = await writeSpecTable(it.mtrl, r.memo ?? null);
     // ok με κενή σημείωση = τίποτα δεν ταίριαξε στην ομάδα
-    if (sp.ok && sp.note) written.add(TABLE_LABEL); else warnings.push(sp.note || "Χαρακτηριστικά: δεν γράφτηκε κανένα χαρακτηριστικό.");
+    if (sp.ok && (sp.written ?? 0) > 0) written.add(TABLE_LABEL); else warnings.push(sp.note || "Χαρακτηριστικά: δεν γράφτηκε κανένα χαρακτηριστικό.");
   }
-  invalidatePresence(it.mtrl);
   // με νέα web ομάδα το είδος μπαίνει τώρα στο WEB_FILTER: το syncItem το προσθέτει στον καθρέφτη και η προβολή φτιάχνει προϊόν
   await syncItem(it.mtrl, "manual");
   const p = await projectItem(it.mtrl);

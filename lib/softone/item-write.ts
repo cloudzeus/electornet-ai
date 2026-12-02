@@ -6,6 +6,7 @@ import { matchSpecTable } from "@/lib/softone/spec-table-core";
 import { getTable, selectorRows } from "@/lib/softone/lookups";
 import { getSetting } from "@/lib/settings/store";
 import { EXTRA_FIELDS, pickExtraRow, extraDiff, expectError, type ExtraRow } from "@/lib/softone/web-price-core";
+import { invalidateEshopPresence } from "@/lib/softone/eshop-cache";
 import { toCp1253, unsupportedCp1253 } from "@/lib/softone/cp1253";
 
 /**
@@ -114,7 +115,8 @@ export interface WriteResult {
  * iSite (εξαίρεση με έγκριση 11/11/2026: τα επίσημα services κρατούν μόνο την τελευταία γραμμή). Γράφει μόνο τα
  * χαρακτηριστικά της ομάδας του είδους που έχουν τιμή· τα υπόλοιπα δεν τα αγγίζει. Επιστρέφει σημείωση για τον χρήστη.
  */
-export async function writeSpecTable(mtrl: number, memo?: string | null): Promise<{ ok: boolean; note: string }> {
+export async function writeSpecTable(mtrl: number, memo?: string | null): Promise<{ ok: boolean; note: string; /** πόσες γραμμές γράφτηκαν */ written?: number }> {
+  invalidateEshopPresence(mtrl);
   try {
     const row = await itemRow(mtrl, ["CCCWEBGRSPECS", ...(memo == null ? ["CCCWREMARKS"] : [])]);
     const group = Number(row?.CCCWEBGRSPECS);
@@ -128,13 +130,14 @@ export async function writeSpecTable(mtrl: number, memo?: string | null): Promis
     const got = new Map((r as { acode: string; strval: string | null }[]).map((x) => [Number(x.acode), (x.strval ?? "").trim()]));
     const bad = rows.filter((x) => got.get(x.ACODE) !== x.STRVAL).length;
     if (bad) return { ok: false, note: `Χαρακτηριστικά: ${bad} από ${rows.length} δεν επαληθεύτηκαν στο SoftOne.` };
-    return { ok: true, note: `Χαρακτηριστικά: ${rows.length} γράφτηκαν στον πίνακα του SoftOne${extra ? ` (${extra})` : ""}.` };
+    return { ok: true, written: rows.length, note: `Χαρακτηριστικά: ${rows.length} γράφτηκαν στον πίνακα του SoftOne${extra ? ` (${extra})` : ""}.` };
   } catch (e) {
     return { ok: false, note: `Χαρακτηριστικά: ${(e as Error).message}` };
   }
 }
 
 export async function writeItem(mtrl: number, changes: ItemChanges): Promise<WriteResult> {
+  invalidateEshopPresence(mtrl);
   const keys = (Object.keys(changes) as ItemField[]).filter((k) => ITEM_FIELDS[k] && norm(ITEM_FIELDS[k].kind, changes[k]!.from) !== norm(ITEM_FIELDS[k].kind, changes[k]!.to));
   const empty: WriteResult = { ok: true, written: [], conflicts: [], mismatches: [] };
   if (!keys.length) return empty;
@@ -192,6 +195,7 @@ const num04 = (row: ExtraRow | null) => { if (!row) return null; const n = Numbe
  */
 export async function writeWebPrice(mtrl: number, price: number, opts?: { onlyIfBlank?: boolean; /** `higher`: γράφει όταν δεν υπάρχει τιμή ή η νέα είναι μεγαλύτερη (ζωντανή ανάγνωση)· `any`: όποτε διαφέρει */ mode?: "higher" | "any"; /** η τιμή web που είδε η προεπισκόπηση: αν η ζωντανή διαφέρει (±0,005), αποτυχία χωρίς εγγραφή */ expect?: number }): Promise<WriteResult> {
   const fail = (error: string): WriteResult => ({ ok: false, written: [], conflicts: [], mismatches: [], error });
+  invalidateEshopPresence(mtrl);
   if (!webPriceWriteEnabled()) return fail(WEB_PRICE_OFF);
   if (!(await itemWriteEnabled())) return fail("Η εγγραφή στο SoftOne είναι κλειστή (Ρυθμίσεις → SoftOne → Αλλαγές προϊόντων προς SoftOne).");
   if (!Number.isInteger(mtrl) || mtrl <= 0) return fail("Μη έγκυρο είδος.");
@@ -242,6 +246,7 @@ export const WEB_FLAG_OFF = "Η εγγραφή της «Εξαίρεσης Web»
  */
 export async function writeWebExcluded(mtrl: number, excluded: boolean): Promise<WriteResult> {
   const fail = (error: string): WriteResult => ({ ok: false, written: [], conflicts: [], mismatches: [], error });
+  invalidateEshopPresence(mtrl);
   if (!webFlagWriteEnabled()) return fail(WEB_FLAG_OFF);
   if (!(await itemWriteEnabled())) return fail("Η εγγραφή στο SoftOne είναι κλειστή (Ρυθμίσεις → SoftOne → Αλλαγές προϊόντων προς SoftOne).");
   if (!Number.isInteger(mtrl) || mtrl <= 0) return fail("Μη έγκυρο είδος.");

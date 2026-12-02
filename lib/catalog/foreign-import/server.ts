@@ -226,7 +226,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
         else c.parsed = { sheet: SHEET, rowNo: row.rowNo, groupS1Id: groupS1Id!, fields: { mtrl: String(it.mtrl) }, specs: {}, assignWebGroup: true };
       }
       // Κάθε υπάρχον είδος περνά από τη μηχανή του template και χωρίς αλλαγές στο αρχείο: εκεί ελέγχεται τι λείπει για το eshop (πεδία MTRL, πίνακες SoftOne)
-      if (!c.parsed && !c.parsedOver) c.parsed = { sheet: SHEET, rowNo: row.rowNo, groupS1Id: groupS1Id!, fields: { mtrl: String(it.mtrl) }, specs: {} };
+      if (!c.parsed) c.parsed = { sheet: SHEET, rowNo: row.rowNo, groupS1Id: groupS1Id!, fields: { mtrl: String(it.mtrl) }, specs: {} };
       if (mediaCount(row)) c.media = { sheet: SHEET, rowNo: row.rowNo, groupS1Id, ids: { mtrl: String(it.mtrl) }, image: row.media.image, banner: row.media.banner, video: row.media.video };
       // διαθεσιμότητα του προμηθευτή: μόνο στο κατάστημα (συνθήκη στους κανόνες διαθεσιμότητας), ποτέ στο SoftOne
       if (row.supplierAvail !== undefined) {
