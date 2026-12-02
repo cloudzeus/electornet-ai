@@ -192,8 +192,8 @@ async function approveOne(id: string, staffId: string, opts: ApproveOpts): Promi
     if (r?.ok && r.mtrl) { mtrl = r.mtrl; return await finish(q, staffId, r.mtrl, r.productId ?? null, [...sp.warnings, ...(r.warnings ?? [])], true, opts); }
     // Αποτυχία — αλλά το createItem μπορεί να έγραψε και να απέτυχε μετά (επαλήθευση/συγχρονισμός): ο κωδικός το ξέρει
     const msg = r?.message || "Η γραμμή δεν εκτελέστηκε.";
-    // Το είδος υπήρχε ήδη πριν τη δημιουργία (το βρήκε ο έλεγχος της μηχανής): δεν είναι δικό μας — ποτέ σύνδεση
-    const made = r?.existing ? null : await itemCodeTaken(code).catch(() => null);
+    // Το είδος υπήρχε ήδη πριν τη δημιουργία, ή η δημιουργία δεν επιχειρήθηκε: δεν είναι δικό μας — ποτέ σύνδεση (το «error» μένει εγκρίσιμο)
+    const made = r?.existing || r?.notAttempted ? null : await itemCodeTaken(code).catch(() => null);
     if (made) { mtrl = made; return await finish(q, staffId, made, null, [`Δημιουργήθηκε στο SoftOne αλλά: ${msg}`], false, opts); }
     return await fail(r?.mtrl && !r.existing ? `${msg} (το SoftOne ανέφερε MTRL ${r.mtrl}, αλλά ο κωδικός δεν βρέθηκε εκεί)` : msg);
   } catch (e) {

@@ -18,6 +18,7 @@ export const maxDuration = 300;
  *   με `keys` (JSON) → εκτελεί αυτές τις γραμμές (η οθόνη στέλνει μικρές παρτίδες για να δείχνει πρόοδο)
  */
 export async function POST(req: Request) {
+  const startedAt = Date.now();
   const session = await auth();
   if (!session?.user || !can(session.user.permissions, "catalog.products.write")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const form = await req.formData();
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
     if (!parsed.rows.length) return NextResponse.json({ error: "Το αρχείο δεν έχει καμία συμπληρωμένη γραμμή σε φύλλο κατηγορίας." }, { status: 422 });
     if (!keysRaw) return NextResponse.json(await planImport(parsed, opts));
     const keys = (JSON.parse(String(keysRaw)) as string[]).slice(0, 25);
-    const results = await applyImport(parsed, opts, keys);
+    const results = await applyImport(parsed, { ...opts, startedAt }, keys);
     resetCatalogCache();
     await audit(session.user.id, "catalog.import.apply", "Brand", parsed.meta?.brandId ?? opts.brandId ?? null, null, { file: file.name, toSoftone: opts.toSoftone, activate: opts.activate, results: results.map((r) => ({ key: r.key, ok: r.ok, mtrl: r.mtrl, productId: r.productId })) });
     return NextResponse.json({ results });
