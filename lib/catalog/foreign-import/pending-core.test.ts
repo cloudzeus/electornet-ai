@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pendingMissing, pendingRow, pendingMedia, pendingSpecs, isStaleCreating, canApprove, STALE_MIN, pendingErp } from "./pending-core";
+import { pendingMissing, pendingRow, pendingMedia, pendingSpecs, isStaleCreating, canApprove, STALE_MIN, pendingErp, newItemActivation, FLAG_OFF_NOTE, flagFailNote, activateFailNote } from "./pending-core";
 
 const ok = { code: "ABC-1", fields: { name: "Ψυγείο" }, brandId: "b1", brandS1Id: "77", specGroupS1Id: 12, webCategoryId: "c1" };
 
@@ -122,4 +122,13 @@ test("pendingErp: μόνο έγκυροι αριθμοί από το fields._erp
   const r = pendingRow({ rowNo: 1, code: "A", fields: { name: "Χ", _erp: { supplier: 819, expval1: 0.5 } }, specs: {} }, "Νέα είδη", 12, { unit: 1 });
   assert.deepEqual(r.fields, { name: "Χ", code: "A" });
   assert.deepEqual(r.refs, { unit: 1, erp: { supplier: 819, expval1: 0.5 } });
+});
+
+test("newItemActivation: ενεργοποίηση μόνο με επιβεβαιωμένη «Εξαίρεση Web» και αν ζητήθηκε", () => {
+  assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: true }), { activate: false, note: FLAG_OFF_NOTE });
+  assert.deepEqual(newItemActivation({ flagOn: true, flag: { ok: false, error: "Σφάλμα Χ." }, activate: true }), { activate: false, note: flagFailNote("Σφάλμα Χ.") });
+  assert.match(flagFailNote(undefined), /δεν γράφτηκε\. Το είδος έμεινε ανενεργό/);
+  assert.deepEqual(newItemActivation({ flagOn: true, flag: { ok: true }, activate: true }), { activate: true });
+  assert.deepEqual(newItemActivation({ flagOn: true, flag: { ok: true }, activate: false }), { activate: false });
+  assert.match(activateFailNote("Χ."), /^Ενεργοποίηση: Χ\. Το είδος έμεινε ανενεργό στο SoftOne\.$/);
 });

@@ -5,7 +5,7 @@ import { parseDescription } from "@/lib/softone/describe";
 import { matchSpecTable } from "@/lib/softone/spec-table-core";
 import { getTable, selectorRows } from "@/lib/softone/lookups";
 import { getSetting } from "@/lib/settings/store";
-import { EXTRA_FIELDS, pickExtraRow, extraDiff, expectError, type ExtraRow } from "@/lib/softone/web-price-core";
+import { EXTRA_FIELDS, pickExtraRow, extraDiff, expectError, WEB_FLAG_OFF, type ExtraRow } from "@/lib/softone/web-price-core";
 import { invalidateEshopPresence } from "@/lib/softone/eshop-cache";
 import { afterTimeout, isTimeoutError, ambiguousMessage, ABSENT_MESSAGE, RECHECK_DELAYS_MS } from "@/lib/softone/item-create-core";
 import { toCp1253, unsupportedCp1253 } from "@/lib/softone/cp1253";
@@ -241,7 +241,7 @@ export async function writeWebPrice(mtrl: number, price: number, opts?: { onlyIf
  * ITEEXTRA με την τιμή web· δοκιμάστηκε μαζί της στις 10/11/2026 (MTRL 111750: 1 → 0 → 1, κανένα άλλο πεδίο δεν άλλαξε).
  */
 export const webFlagWriteEnabled = () => process.env.S1_WEB_FLAG_WRITE === "1";
-export const WEB_FLAG_OFF = "Η εγγραφή της «Εξαίρεσης Web» στο SoftOne δεν έχει ενεργοποιηθεί ακόμη.";
+export { WEB_FLAG_OFF };
 
 /**
  * «Εξαίρεση Web» ενός είδους (το πεδίο που ορίζει αν ανεβαίνει στο site): setData ITEM / ITEEXTRA με μόνο το BOOL04.

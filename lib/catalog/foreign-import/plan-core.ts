@@ -1,4 +1,5 @@
 import type { CatHow, Source, PreviewRow, RowStatus as PreviewStatus } from "@/lib/data-import";
+import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 import { previewGroups, addChanges, diffOf, targetsOf, MATCHED, NEW_HIDDEN_NOTE, PRICE_LABEL, FLAG_LABEL, SOFTONE, ESHOP } from "@/lib/catalog/supplier-import-preview";
 import { labelKey, normEan, barcodeKey, type ForeignRow, type MatchKind } from "@/lib/catalog/foreign-import/core";
 import { parseMoney, priceFrom, type Rounding } from "@/lib/catalog/pricing/markup";
@@ -240,12 +241,16 @@ export function wantedWebExcluded(current: boolean | null, file: WebExcludedChoi
 /** Γραμμή «Σε αναμονή» (κλειστή εγγραφή στο SoftOne): στην προεπισκόπηση είναι ενημέρωση με τα επίπεδα SoftOne σε αναμονή. */
 export const WAITING_NOTE = "Σε αναμονή: η εγγραφή στο SoftOne είναι κλειστή — όσα γράφονται εκεί δεν γράφονται τώρα.";
 const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
-const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", ai: "πρόταση AI", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου" };
+const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου" };
 const eur = (n: number) => `${n.toLocaleString("el-GR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;
 const yesNo = (b: boolean) => (b ? "Ναι" : "Όχι");
 
-/** Μία γραμμή του ξένου Excel (`previewForeign` / `planForeign`) → γραμμή προεπισκόπησης. `fieldLabels`: ετικέτες πεδίων του είδους (τα υπόλοιπα είναι χαρακτηριστικά). */
-export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>): PreviewRow {
+/**
+ * Μία γραμμή του ξένου Excel (`previewForeign` / `planForeign`) → γραμμή προεπισκόπησης. `fieldLabels`: ετικέτες πεδίων του
+ * είδους (τα υπόλοιπα είναι χαρακτηριστικά). `priceOn` / `flagOn`: διακόπτες εγγραφής τιμής web / «Εξαίρεσης Web» — κλειστός
+ * = η ομάδα φαίνεται σε αναμονή, όχι σαν να γράφεται.
+ */
+export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>, sw: { priceOn: boolean; flagOn: boolean }): PreviewRow {
   const isNew = r.status === "new", g = previewGroups(), T = targetsOf(true);
   addChanges(g, r.changes, fieldLabels, T, isNew);
   if (r.price) {
@@ -255,8 +260,11 @@ export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>): 
   if (r.webFlag) g.get("webFlag").diffs.push({ field: "webFlag", label: FLAG_LABEL, before: yesNo(r.webFlag.from), after: yesNo(r.webFlag.to), targets: T.webFlag, reason: "changed" });
   if (r.media > 0) g.get("photos").diffs.push({ field: "media", label: "Φωτογραφίες και πολυμέσα", before: "", after: `${r.media} νέα`, targets: T.photos, reason: isNew ? "new" : "blank" });
   for (const s of r.shop ?? []) g.get("eshop").diffs.push(diffOf(s, T.eshop, isNew));
+  const off = (k: "webPrice" | "webFlag", note: string) => { const x = g.list().find((y) => y.key === k); if (x) { x.state = "pending"; x.stateNote = note; } };
+  if (!sw.priceOn) off("webPrice", PRICE_OFF_NOTE);
+  if (!sw.flagOn) off("webFlag", WEB_FLAG_OFF);
   const out = g.list();
-  if (r.status === "waiting") for (const x of out) if (x.diffs.some((d) => d.targets.includes(SOFTONE))) { x.state = "pending"; x.stateNote = WAITING_NOTE; }
+  if (r.status === "waiting") for (const x of out) if (!x.state && x.diffs.some((d) => d.targets.includes(SOFTONE))) { x.state = "pending"; x.stateNote = WAITING_NOTE; }
   return {
     key: String(r.rowNo), rowNo: r.rowNo, title: r.title,
     ...(r.fileName ? { subtitle: `Στο αρχείο: ${r.fileName}` } : r.code ? { subtitle: `Κωδικός ${r.code}` } : {}),

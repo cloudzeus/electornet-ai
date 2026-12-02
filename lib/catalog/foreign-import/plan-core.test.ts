@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { foreignRowPreview, WAITING_NOTE, OBSOLETE_NEW, type ForeignPlanRow, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory } from "./plan-core";
+import { foreignRowPreview, WAITING_NOTE, OBSOLETE_NEW, PRICE_OFF_NOTE, type ForeignPlanRow, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory } from "./plan-core";
 import type { ForeignRow } from "./core";
 import { NEW_HIDDEN_NOTE } from "../supplier-import-preview";
+import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 
 const row = (rowNo: number, f: ForeignRow["fields"] = {}): ForeignRow => ({ rowNo, fields: f, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null });
 
@@ -184,6 +185,8 @@ test("wantedWebExcluded: keep/ήδη ίδιο/άγνωστο → null, αλλι�
   assert.equal(wantedWebExcluded(null, "hide"), null);
 });
 
+const ON = { priceOn: true, flagOn: true };
+
 test("foreignRowPreview: υπάρχον — αλλαγές, τιμή, Εξαίρεση Web, φωτογραφίες, μόνο eshop, αναμονή", () => {
   const FIELD_LABELS = new Set(["Όνομα", "Σύντομη περιγραφή"]);
   const r: ForeignPlanRow = {
@@ -193,7 +196,7 @@ test("foreignRowPreview: υπάρχον — αλλαγές, τιμή, Εξαίρ
     media: 3, price: { cost: 300, price: 449, rule: "Γενικός 30%", capped: false, margin: 0.3, was: 429 },
     webFlag: { from: true, to: false }, warnings: ["Τιμή αμφίσημη"], notes: ["EPREL: βρέθηκε (μοντέλο X)"],
   };
-  const p = foreignRowPreview(r, FIELD_LABELS);
+  const p = foreignRowPreview(r, FIELD_LABELS, ON);
   assert.equal(p.key, "7"); assert.equal(p.status, "update");
   assert.deepEqual(p.ref, { label: "MTRL 900002" });
   assert.equal(p.matchedBy, "κωδικό"); assert.equal(p.subtitle, "Στο αρχείο: TEST TV 55 INCH");
@@ -213,13 +216,28 @@ test("foreignRowPreview: υπάρχον — αλλαγές, τιμή, Εξαίρ
 
 test("foreignRowPreview: νέο με κατηγορία από μνήμη και πρόβλημα / καταργημένο", () => {
   const n: ForeignPlanRow = { rowNo: 3, title: "Νέο", status: "new", code: "N-1", categoryHow: "memory", card: { brand: "Δοκιμή", images: [], category: "Ψυγεία" }, changes: [{ label: "Όνομα", from: "—", to: "Νέο" }], media: 0, price: { cost: 100, price: 159, rule: "Γενικός 30%", capped: true, margin: 0.3 }, warnings: [] };
-  const p = foreignRowPreview(n, new Set(["Όνομα"]));
+  const p = foreignRowPreview(n, new Set(["Όνομα"]), ON);
   assert.equal(p.status, "create"); assert.deepEqual(p.category, { label: "Ψυγεία", source: "μνήμη" });
   assert.deepEqual(p.groups.flatMap((g) => g.diffs.map((d) => [d.label, d.reason])), [["Όνομα", "new"], ["Τιμή web", "new"]]);
   assert.match(p.groups[1].diffs[0].note!, /ΤΛΤ/);
   assert.ok(p.notes.includes(NEW_HIDDEN_NOTE));
-  const bad = foreignRowPreview({ rowNo: 4, title: "Χ", status: "problem", problem: "Διπλό EAN", changes: [], media: 0, warnings: [] }, new Set());
+  const bad = foreignRowPreview({ rowNo: 4, title: "Χ", status: "problem", problem: "Διπλό EAN", changes: [], media: 0, warnings: [] }, new Set(), ON);
   assert.equal(bad.status, "problem"); assert.deepEqual(bad.errors, ["Διπλό EAN"]);
-  const obs = foreignRowPreview({ rowNo: 5, title: "Παλιό", status: "unchanged", changes: [], media: 0, warnings: [], notes: [OBSOLETE_NEW] }, new Set());
+  const obs = foreignRowPreview({ rowNo: 5, title: "Παλιό", status: "unchanged", changes: [], media: 0, warnings: [], notes: [OBSOLETE_NEW] }, new Set(), ON);
   assert.equal(obs.status, "unchanged"); assert.deepEqual(obs.notes, [OBSOLETE_NEW]);
+});
+
+test("foreignRowPreview: κλειστοί διακόπτες → Τιμή web / Εξαίρεση Web σε αναμονή με την εξήγηση", () => {
+  const r: ForeignPlanRow = { rowNo: 9, title: "Χ", status: "update", mtrl: 900003, changes: [], media: 0, warnings: [], price: { cost: 10, price: 15, rule: "Γενικός 30%", capped: false, margin: 0.3 }, webFlag: { from: false, to: true } };
+  const off = foreignRowPreview(r, new Set(), { priceOn: false, flagOn: false });
+  const [price, flag] = off.groups;
+  assert.deepEqual([price.title, price.state, price.stateNote], ["Τιμή web", "pending", PRICE_OFF_NOTE]);
+  assert.deepEqual([flag.title, flag.state, flag.stateNote], ["Εξαίρεση Web", "pending", WEB_FLAG_OFF]);
+  const on = foreignRowPreview(r, new Set(), ON);
+  assert.deepEqual(on.groups.map((g) => g.state), [undefined, undefined]);
+});
+
+test("foreignRowPreview: κατηγορία από AI που εφαρμόστηκε ≠ «πρόταση»", () => {
+  const p = foreignRowPreview({ rowNo: 2, title: "Ν", status: "new", categoryHow: "ai", card: { brand: "", images: [], category: "Ψυγεία" }, changes: [], media: 0, warnings: [] }, new Set(), ON);
+  assert.deepEqual(p.category, { label: "Ψυγεία", source: "AI (το διάλεξες)" });
 });

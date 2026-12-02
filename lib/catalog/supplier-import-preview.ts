@@ -1,5 +1,6 @@
 import type { DiffGroup, FieldDiff, PreviewRow, RowStatus, Source } from "@/lib/data-import";
 import type { Change, PlanRow } from "@/lib/catalog/supplier-import";
+import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 
 /**
  * Euronics → γενικές γραμμές «πριν → μετά» (`lib/data-import/diff`). Καθαρό (χωρίς βάση/SoftOne): το καλούν οι μηχανές
@@ -51,16 +52,17 @@ export function addChanges(g: ReturnType<typeof previewGroups>, changes: Change[
 
 const STATUS: Record<PlanRow["action"], RowStatus> = { create: "create", update: "update", fill: "fill", unchanged: "unchanged", error: "problem" };
 
-/** Μία γραμμή του template (`planImport`) → γραμμή προεπισκόπησης. */
-export function planRowPreview(r: PlanRow, fieldLabels: Set<string>, toSoftone: boolean): PreviewRow {
+/** Μία γραμμή του template (`planImport`) → γραμμή προεπισκόπησης. `flagOn`: διακόπτης εγγραφής «Εξαίρεσης Web» (κλειστός = σε αναμονή). */
+export function planRowPreview(r: PlanRow, fieldLabels: Set<string>, toSoftone: boolean, flagOn = true): PreviewRow {
   const isNew = r.action === "create", status = STATUS[r.action], g = previewGroups();
   addChanges(g, r.changes, fieldLabels, targetsOf(toSoftone), isNew);
   for (const t of r.eshopFill ?? []) { const x = g.get(t.level); x.state = t.pending ? "pending" : "fill"; if (t.note) x.stateNote = t.note; }
+  if (!flagOn) { const x = g.list().find((y) => y.key === "webFlag"); if (x) { x.state = "pending"; x.stateNote = WEB_FLAG_OFF; } }
   return {
     key: r.key, rowNo: r.rowNo, title: r.title, ...(r.code ? { subtitle: `Κωδικός ${r.code}` } : {}), status,
     ...(r.mtrl != null ? { ref: { label: `MTRL ${r.mtrl}`, ...(r.productId ? { href: `/admin/catalog/${r.productId}` } : {}) } } : {}),
     ...(r.matchedBy ? { matchedBy: MATCHED[r.matchedBy] } : {}),
-    category: { label: r.group, source: "φύλλο του αρχείου" },
+    ...(r.group ? { category: { label: r.group, source: "φύλλο του αρχείου" } } : {}),
     ...(r.entersEshop && (status === "fill" || status === "update") ? { highlight: ENTERS_ESHOP } : {}),
     groups: g.list(), notes: [...(r.notes ?? []), ...(isNew ? [NEW_HIDDEN_NOTE] : [])], warnings: r.warnings, errors: r.errors,
   };

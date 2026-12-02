@@ -237,7 +237,7 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
     if (!plan || !todo.length) return;
     const media = plan.kind === "media";
     const where = media ? "— οι φωτογραφίες και τα βίντεο θα κατέβουν, θα μετατραπούν και θα ανέβουν στο Bunny" : toSoftone ? "στο SoftOne ΚΑΙ στο κατάστημα" : "μόνο στο κατάστημα";
-    if (!confirm(`Θα γραφτούν ${todo.length} ${todo.length === 1 ? "γραμμή" : "γραμμές"} ${where}${!media && activate ? " — τα νέα θα είναι ενεργά" : ""}${media && replace ? " — ό,τι δεν είναι στο αρχείο θα κρυφτεί" : ""}. Συνέχεια;`)) return;
+    if (!confirm(`Θα γραφτούν ${todo.length} ${todo.length === 1 ? "γραμμή" : "γραμμές"} ${where}${!media && activate && toSoftone ? " — τα νέα θα είναι ενεργά στο SoftOne, κρυφά στο eshop (Εξαίρεση Web)" : ""}${media && replace ? " — ό,τι δεν είναι στο αρχείο θα κρυφτεί" : ""}. Συνέχεια;`)) return;
     const size = media ? 2 : BATCH;
     setErr(null); setProgress({ done: 0, total: todo.length });
     const keys = todo.map((r) => r.key);
@@ -289,8 +289,8 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
             <label className="flex gap-3 items-start rounded-xl border border-eu-line p-3 cursor-pointer">
               <input type="checkbox" checked={activate} onChange={(e) => { setActivate(e.target.checked); reset(); }} className="size-5 mt-0.5 accent-eu-navy shrink-0" />
               <span className="grid gap-0.5">
-                <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Τα νέα προϊόντα ενεργά</span>
-                <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">Αλλιώς μπαίνουν ανενεργά, για να τους προσθέσεις τιμή και φωτογραφίες πριν φανούν στο κατάστημα.</span>
+                <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Τα νέα είδη ενεργά στο SoftOne</span>
+                <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">Τα νέα μπαίνουν πάντα κρυφά στο eshop («Εξαίρεση Web») μέχρι να τα ελέγξεις. Με αυτό ενεργοποιούνται στο SoftOne, μόνο αφού γραφτεί επιβεβαιωμένα η Εξαίρεση Web· αλλιώς μένουν ανενεργά. Χωρίς «Και στο SoftOne» τα νέα προϊόντα του καταστήματος μένουν πάντα ανενεργά.</span>
               </span>
             </label>
           </div>

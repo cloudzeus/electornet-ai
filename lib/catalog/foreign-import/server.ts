@@ -477,7 +477,7 @@ export async function previewForeign(input: { sheet: string[][]; headerRow: numb
 }
 
 /** Οι γραμμές του σχεδίου → γενικές γραμμές «πριν → μετά» της κοινής προεπισκόπησης. */
-export const toPreview = (rows: ForeignPlanRow[]): PreviewRow[] => rows.map((r) => foreignRowPreview(r, FIELD_LABELS));
+export const toPreview = (rows: ForeignPlanRow[], sw: { priceOn: boolean; flagOn: boolean }): PreviewRow[] => rows.map((r) => foreignRowPreview(r, FIELD_LABELS, sw));
 
 /** Οι τελευταίες εισαγωγές (για «Πρόσφατες εισαγωγές» → «Νέα προεπισκόπηση»). */
 export async function recentForeignJobs(take = 10): Promise<RecentJob[]> {

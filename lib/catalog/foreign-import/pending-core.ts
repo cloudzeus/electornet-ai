@@ -151,3 +151,18 @@ export function renameSpec(specs: unknown, from: string, to: string, keyOf: (s: 
   if (!e.some(([k]) => k !== hit[0] && keyOf(k) === keyOf(to))) out[to] = hit[1];
   return out;
 }
+
+/** Νέο είδος: «Εξαίρεση Web» ζητήθηκε αλλά η εγγραφή της είναι κλειστή — μένει ανενεργό. */
+export const FLAG_OFF_NOTE = "Ζήτησες «Εξαίρεση Web» αλλά η εγγραφή της δεν έχει ενεργοποιηθεί — το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne και ενεργοποίησέ το.";
+export const flagFailNote = (error?: string) => `«Εξαίρεση Web»: ${error ?? "δεν γράφτηκε."} Το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne πριν το ενεργοποιήσεις.`;
+export const activateFailNote = (error?: string) => `Ενεργοποίηση: ${error ?? "δεν έγινε."} Το είδος έμεινε ανενεργό στο SoftOne.`;
+
+/**
+ * Νέο είδος (δημιουργείται ανενεργό): ενεργοποιείται ΜΟΝΟ με επιβεβαιωμένη «Εξαίρεση Web» και μόνο αν ζητήθηκε — ενεργό
+ * χωρίς εξαίρεση θα έβγαινε στο web χωρίς έλεγχο. `flag`: αποτέλεσμα της εγγραφής BOOL04 (null = δεν επιχειρήθηκε).
+ */
+export function newItemActivation(a: { flagOn: boolean; flag: { ok: boolean; error?: string } | null; activate: boolean }): { activate: boolean; note?: string } {
+  if (!a.flagOn) return { activate: false, note: FLAG_OFF_NOTE };
+  if (!a.flag?.ok) return { activate: false, note: flagFailNote(a.flag?.error) };
+  return { activate: a.activate };
+}

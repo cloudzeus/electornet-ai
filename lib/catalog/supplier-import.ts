@@ -11,7 +11,7 @@ import { getTable } from "@/lib/softone/lookups";
 import { applyMedia } from "@/lib/catalog/supplier-media";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
 import { FIELDS, plain, itemValues, loadGroups, composeMemo, memoIsHtml, type FieldKey, type ParsedFile, type ParsedRow } from "@/lib/catalog/supplier-sheet";
-import { webNameOf, leadSentence } from "@/lib/catalog/foreign-import/pending-core";
+import { webNameOf, leadSentence, newItemActivation, activateFailNote } from "@/lib/catalog/foreign-import/pending-core";
 import { draftShortDesc } from "@/lib/catalog/marketing-copy";
 import { blankOnly, newSpecs, fillBlankMemo, sameEan, buildMatchIndex, resolveMatches, type ForeignRow } from "@/lib/catalog/foreign-import/core";
 import { tryLock, unlock, type LockMap, BATCH_CREATE_DEADLINE_MS, BATCH_DEADLINE_MESSAGE } from "@/lib/softone/item-create-core";
@@ -323,7 +323,7 @@ export async function planImport(file: ParsedFile, opts: ImportOptions): Promise
 /** Ετικέτες πεδίων του είδους (στήλες του template + πεδία SoftOne + web κατηγορία): στην προεπισκόπηση ό,τι άλλο είναι χαρακτηριστικό. */
 export const FIELD_LABELS = new Set([...FIELDS.map((f) => f.header), ...Object.values(ITEM_FIELDS).map((f) => f.label), WEB_GROUP_LABEL]);
 /** Το σχέδιο → γενικές γραμμές «πριν → μετά» της κοινής προεπισκόπησης. */
-export const toPreview = (plan: Plan, toSoftone: boolean): PreviewRow[] => plan.rows.map((r) => planRowPreview(r, FIELD_LABELS, toSoftone));
+export const toPreview = (plan: Plan, toSoftone: boolean): PreviewRow[] => plan.rows.map((r) => planRowPreview(r, FIELD_LABELS, toSoftone, webFlagWriteEnabled()));
 
 // ---------- Εκτέλεση ----------
 
@@ -376,7 +376,7 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
       }
       const res: ApplyResult = { key: r.key, ...(r.action === "update" || r.action === "fill"
         ? (opts.toSoftone ? await updateInSoftone(r, groups.get(r.groupS1Id)!) : await updateEshopOnly(r))
-        : (opts.toSoftone ? await createInSoftone(r, d.brand!, groups.get(r.groupS1Id)!, opts) : await createEshopOnly(r, d.brand!, opts))) };
+        : (opts.toSoftone ? await createInSoftone(r, d.brand!, groups.get(r.groupS1Id)!, opts) : await createEshopOnly(r, d.brand!))) };
       // τα στοιχεία γράφτηκαν ήδη: αποτυχία εδώ δεν κάνει τη γραμμή σφάλμα· μετά το όριο της παρτίδας δεν ξεκινά (λήψεις + EPREL)
       if (res.ok && (r.images?.length || r.eprelModel) && pastDeadline(t0)) res.warnings = [...(res.warnings ?? []), LATE_NOTE];
       else if (res.ok) await afterEnrich(r, res).catch((e: Error) => { res.warnings = [...(res.warnings ?? []), `Icecat/EPREL: ${e.message}`]; });
@@ -516,7 +516,8 @@ async function createInSoftone(r: Decided, brand: { id: string; s1Id: string | n
   const sib = await db.s1Item.findFirst({ where: { specGroupS1Id: g.s1Id, manufacturerS1Id: manufacturer, missing: false }, orderBy: { mtrl: "desc" } })
     ?? await db.s1Item.findFirst({ where: { specGroupS1Id: g.s1Id, missing: false }, orderBy: { mtrl: "desc" } });
   if (!sib) return { ok: false, message: "Η κατηγορία δεν έχει κανένα είδος στο SoftOne για να πάρουμε ΦΠΑ / μονάδα / ομάδα — δημιούργησε το πρώτο στο ERP." };
-  const fields: Partial<Record<ItemField, string | number | boolean | null>> = { active: opts.activate };
+  // Νέο είδος: ΠΑΝΤΑ ανενεργό στη δημιουργία· ενεργοποιείται μόνο μετά από επιβεβαιωμένη «Εξαίρεση Web» (όπως η έγκριση του ξένου Excel)
+  const fields: Partial<Record<ItemField, string | number | boolean | null>> = { active: false };
   for (const [k, f] of Object.entries(FIELD_TO_ITEM) as [FieldKey, ItemField][]) if (r.fieldTo[k] != null) fields[f] = KIND[k] === "text" ? r.fieldTo[k]! : toNum(r.fieldTo[k]!);
   if (r.memo) fields.longDesc = r.memo;
   for (const [k, v] of Object.entries(stdFollowCcc({}, {}, fields))) fields[k as ItemField] = v!.to;
@@ -534,9 +535,15 @@ async function createInSoftone(r: Decided, brand: { id: string; s1Id: string | n
   if (erp.expval1 != null && erp.expn1 == null) erp.expn1 = 1;
   const c = await createItem({ code: r.code!, fields, refs: { manufacturer, specGroup: g.s1Id, webCat1: g.cat1, webCat2: g.cat2, vat: sib.vatS1Id, unit: own.unit ?? sib.unitS1Id, itemGroup: sib.itemGroup, commCategory: sib.commCategory, mark: own.mark ?? (sib.manufacturerS1Id === manufacturer ? sib.markS1Id : null), erp } });
   if (!c.ok) return { ok: false, mtrl: c.mtrl, message: c.error ?? "Δεν δημιουργήθηκε." };
+  // «Εξαίρεση Web» πριν από συγχρονισμό/προβολή, ώστε ο καθρέφτης να τη διαβάσει στο ίδιο πέρασμα
+  const flagOn = webFlagWriteEnabled();
+  const act = newItemActivation({ flagOn, flag: flagOn ? await writeWebExcluded(c.mtrl!, true).catch((e: Error) => ({ ok: false, error: e.message })) : null, activate: opts.activate });
+  const warnings = [...(c.warnings ?? []), ...(act.note ? [act.note] : [])];
+  let active = false;
+  if (act.activate) { const a = await writeItem(c.mtrl!, { active: { from: false, to: true } }).catch((e: Error) => ({ ok: false, error: e.message })); if (a.ok) active = true; else warnings.push(activateFailNote(a.error)); }
   await syncItem(c.mtrl!, "manual");
   const p = await projectItem(c.mtrl!);
-  return { ok: true, mtrl: c.mtrl, productId: p.productId, warnings: c.warnings, message: `Νέο είδος στο SoftOne (MTRL ${c.mtrl}, κωδικός ${r.code})${p.productId ? " και στο κατάστημα" : " — το κατάστημα θα το πάρει στον επόμενο συγχρονισμό"}${opts.activate ? "" : " · ανενεργό μέχρι να το ενεργοποιήσεις"}.${c.warnings?.length ? ` ${c.warnings.join(" ")}` : ""}` };
+  return { ok: true, mtrl: c.mtrl, productId: p.productId, warnings, message: `Νέο είδος στο SoftOne (MTRL ${c.mtrl}, κωδικός ${r.code})${p.productId ? " και στο κατάστημα" : " — το κατάστημα θα το πάρει στον επόμενο συγχρονισμό"}${active ? " · με «Εξαίρεση Web» (κρυφό στο eshop)" : " · ανενεργό μέχρι να το ενεργοποιήσεις"}.${warnings.length ? ` ${warnings.join(" ")}` : ""}` };
 }
 
 const definedOnly = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)) as Partial<T>;
@@ -576,7 +583,9 @@ export async function siblingErpMany(keys: string[]): Promise<Map<string, ItemEr
   return out;
 }
 
-async function createEshopOnly(r: Decided, brand: { id: string; name: string }, opts: ImportOptions) {
+/** Νέο προϊόν μόνο στο κατάστημα: πάντα ανενεργό (ανεξάρτητα από το «ενεργοποίηση»), ώστε να ελεγχθεί πριν φανεί. */
+const ESHOP_ONLY_INACTIVE = "Ανενεργό μέχρι να το ελέγξεις";
+async function createEshopOnly(r: Decided, brand: { id: string; name: string }) {
   const cat = await db.category.findUnique({ where: { erpCode: `s1:g:${r.groupS1Id}` }, select: { id: true } });
   if (!cat) return { ok: false, message: "Η κατηγορία δεν υπάρχει ακόμη στο κατάστημα." };
   const name = r.fieldTo.name!;
@@ -587,9 +596,9 @@ async function createEshopOnly(r: Decided, brand: { id: string; name: string }, 
   const parsed = parseDescription(r.memo ?? "");
   const w = r.fieldTo.widthCm ? toNum(r.fieldTo.widthCm) : 0, h = r.fieldTo.heightCm ? toNum(r.fieldTo.heightCm) : 0, dd = r.fieldTo.lengthCm ? toNum(r.fieldTo.lengthCm) : 0;
   const p = await db.product.create({ data: {
-    erpCode: `imp-${randomUUID()}`, slug, sku, title, ean: r.fieldTo.barcode ?? null, brandId: brand.id, categoryId: cat.id, summary: r.fieldTo.shortDesc ?? null, description: parsed.text || null, active: opts.activate, source: "import",
+    erpCode: `imp-${randomUUID()}`, slug, sku, title, ean: r.fieldTo.barcode ?? null, brandId: brand.id, categoryId: cat.id, summary: r.fieldTo.shortDesc ?? null, description: parsed.text || null, active: false, source: "import",
     specs: { create: r.specTo.map((s, i) => ({ groupName: "Τεχνικά χαρακτηριστικά", key: s.label, value: s.value, sortNo: i, source: "import" })) },
     ...(w && h && dd ? { dimensions: { create: { source: "manual", w, h, d: dd, rawKey: "Εισαγωγή excel" } } } : {}),
   }, select: { id: true } });
-  return { ok: true, productId: p.id, message: `Νέο προϊόν μόνο στο κατάστημα${opts.activate ? "" : " (ανενεργό)"} — δεν έχει τιμή ούτε απόθεμα μέχρι να δημιουργηθεί και στο SoftOne.` };
+  return { ok: true, productId: p.id, message: `Νέο προϊόν μόνο στο κατάστημα — ${ESHOP_ONLY_INACTIVE}· δεν έχει τιμή ούτε απόθεμα μέχρι να δημιουργηθεί και στο SoftOne.` };
 }

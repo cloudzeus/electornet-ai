@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planRowPreview, NEW_HIDDEN_NOTE, ENTERS_ESHOP } from "./supplier-import-preview";
 import type { PlanRow } from "./supplier-import";
+import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 
 // Ψεύτικα δεδομένα: όνομα, βάρος, web κατηγορία = πεδία· «Χωρητικότητα» = χαρακτηριστικό της ομάδας
 const FIELD_LABELS = new Set(["Όνομα", "Βάρος (kg)", "Web κατηγορία", "Περιγραφή για Web"]);
@@ -53,4 +54,11 @@ test("planRowPreview: νέο είδος — reason «new», σημείωση «�
 test("planRowPreview: σφάλμα → problem με τα errors", () => {
   const p = planRowPreview({ ...base, action: "error", errors: ["Λείπει το όνομα."] }, FIELD_LABELS, true);
   assert.equal(p.status, "problem"); assert.deepEqual(p.errors, ["Λείπει το όνομα."]); assert.deepEqual(p.groups, []);
+});
+
+test("planRowPreview: χωρίς ομάδα → χωρίς κατηγορία· κλειστή εγγραφή Εξαίρεσης Web → σε αναμονή", () => {
+  const p = planRowPreview({ ...base, group: "", mtrl: 900004, action: "update", changes: [{ label: "Εξαίρεση Web", from: "Όχι", to: "Ναι" }] }, FIELD_LABELS, true, false);
+  assert.equal(p.category, undefined);
+  assert.deepEqual([p.groups[0].title, p.groups[0].state, p.groups[0].stateNote], ["Εξαίρεση Web", "pending", WEB_FLAG_OFF]);
+  assert.equal(planRowPreview({ ...base, changes: [{ label: "Εξαίρεση Web", from: "Όχι", to: "Ναι" }] }, FIELD_LABELS, true).groups[0].state, undefined);
 });

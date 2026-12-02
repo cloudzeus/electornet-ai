@@ -11,7 +11,7 @@ import { projectItem } from "@/lib/softone/project";
 import { itemWriteEnabled, itemCodeTaken, writeItem, writeWebPrice, webPriceWriteEnabled, writeWebExcluded, webFlagWriteEnabled } from "@/lib/softone/item-write";
 import type { ItemErpRefs } from "@/lib/softone/item-write";
 import { acnOptions } from "@/lib/catalog/foreign-import/options";
-import { OPEN, pendingErp, erpValueOk, ERP_KEYS, type PendingErp, pendingMissing, pendingRow, pendingMedia, pendingFields, pendingSpecs, isStaleCreating, canApprove, staleBefore, missingSpecs, renameSpec, type MissingSpec, type PendingFields } from "@/lib/catalog/foreign-import/pending-core";
+import { OPEN, pendingErp, erpValueOk, ERP_KEYS, type PendingErp, pendingMissing, pendingRow, pendingMedia, pendingFields, pendingSpecs, isStaleCreating, canApprove, staleBefore, missingSpecs, renameSpec, type MissingSpec, type PendingFields, newItemActivation, activateFailNote } from "@/lib/catalog/foreign-import/pending-core";
 import { UserError, labelKey } from "@/lib/catalog/foreign-import/core";
 import { changeSpecGroup } from "@/lib/softone/spec-write";
 import type { RowRefs } from "@/lib/catalog/supplier-sheet";
@@ -216,12 +216,10 @@ async function finish(p: PendingItem, staffId: string, mtrl: number, productId: 
   // Με επιβεβαιωμένη εξαίρεση το είδος ΕΝΕΡΓΟΠΟΙΕΙΤΑΙ στο ERP (χρησιμοποιείται κανονικά, απλώς δεν ανεβαίνει στο site).
   // Αν η εξαίρεση δεν γράφτηκε, μένει ανενεργό: ενεργό χωρίς εξαίρεση θα έβγαινε στο web χωρίς έλεγχο.
   if (opts.webExcluded) {
-    if (!webFlagWriteEnabled()) notes.push("Ζήτησες «Εξαίρεση Web» αλλά η εγγραφή της δεν έχει ενεργοποιηθεί — το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne και ενεργοποίησέ το.");
-    else {
-      const w = await writeWebExcluded(mtrl, true);
-      if (!w.ok) notes.push(`«Εξαίρεση Web»: ${w.error ?? "δεν γράφτηκε."} Το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne πριν το ενεργοποιήσεις.`);
-      else { const a = await writeItem(mtrl, { active: { from: false, to: true } }); if (!a.ok) notes.push(`Ενεργοποίηση: ${a.error ?? "δεν έγινε."} Το είδος έμεινε ανενεργό στο SoftOne.`); }
-    }
+    const flagOn = webFlagWriteEnabled();
+    const d = newItemActivation({ flagOn, flag: flagOn ? await writeWebExcluded(mtrl, true) : null, activate: true });
+    if (d.note) notes.push(d.note);
+    if (d.activate) { const a = await writeItem(mtrl, { active: { from: false, to: true } }); if (!a.ok) notes.push(activateFailNote(a.error)); }
   }
   if (!productId) { await syncItem(mtrl, "manual"); productId = (await projectItem(mtrl)).productId ?? null; }
 
