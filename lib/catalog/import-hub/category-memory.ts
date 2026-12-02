@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { categoryMemoryKey, type CatNode, type Sibling } from "@/lib/data-import";
+import { categoryMemoryKey, labelNorm, tallyVotes, type CatContext } from "@/lib/data-import";
 import { isTableMissing } from "./spec-memory-core";
+import { loadLabelMemory } from "./spec-memory";
 
 let warned = false;
 /** Λείπει ο πίνακας → null (και μία προειδοποίηση)· κάθε άλλο σφάλμα ξαναπετιέται. */
@@ -12,15 +13,18 @@ function swallowMissing(e: unknown): null {
 }
 
 /**
- * Ό,τι χρειάζεται ο καταρράκτης κατηγορίας: κόμβοι (διαδρομή ρίζα → φύλλο, ομάδα από το erpCode «s1:g:N»), μνήμη και τα είδη
- * μας των ίδιων μαρκών (μάρκα + κωδικός κατασκευαστή/SKU + κατηγορία). Μόνο ανάγνωση· χωρίς πίνακα μνήμης: memory {}.
+ * Ό,τι χρειάζεται η κατηγορία από τεκμήρια: κόμβοι (διαδρομή ρίζα → φύλλο, ομάδα από το erpCode «s1:g:N»), μνήμη, τα είδη μας των
+ * ίδιων μαρκών (μάρκα + κωδικός κατασκευαστή/SKU + όνομα + κατηγορία), οι ετικέτες κάθε ομάδας χαρακτηριστικών (καθρέφτης SoftOne +
+ * μνήμη ετικετών) και ομάδα EPREL → κατηγορία από τα προϊόντα μας που είναι δεμένα με καταχώριση EPREL. Μόνο ανάγνωση· χωρίς
+ * πίνακα μνήμης: memory {}.
  */
-export async function loadCategoryContext(brandIds: string[]): Promise<{ nodes: CatNode[]; memory: Record<string, string | null>; siblings: Sibling[] }> {
+export async function loadCategoryContext(brandIds: string[]): Promise<CatContext> {
   const ids = [...new Set(brandIds.filter(Boolean))];
-  const [cats, aliases, prods] = await Promise.all([
+  const [cats, aliases, prods, energy] = await Promise.all([
     db.category.findMany({ select: { id: true, name: true, parentId: true, erpCode: true } }),
     db.categoryAlias.findMany({ select: { value: true, categoryId: true } }).catch((e) => (swallowMissing(e), [])),
-    ids.length ? db.product.findMany({ where: { brandId: { in: ids } }, select: { modelCode: true, sku: true, categoryId: true, brand: { select: { name: true } } } }) : [],
+    ids.length ? db.product.findMany({ where: { brandId: { in: ids } }, select: { modelCode: true, sku: true, title: true, categoryId: true, brand: { select: { name: true } } } }) : [],
+    db.energyLabel.findMany({ where: { eprel: { isNot: null } }, select: { eprel: { select: { groupUrlCode: true } }, product: { select: { categoryId: true } } } }),
   ]);
   const by = new Map(cats.map((c) => [c.id, c]));
   const nodes = cats.map((c) => {
@@ -29,10 +33,37 @@ export async function loadCategoryContext(brandIds: string[]): Promise<{ nodes: 
     const g = /^s1:g:(\d+)$/.exec(c.erpCode ?? "");
     return { id: c.id, path, groupS1Id: g ? Number(g[1]) : null };
   });
+  const groupIds = [...new Set(nodes.map((n) => n.groupS1Id).filter((g): g is number => g != null))];
+  const [defs, labelMem] = await Promise.all([
+    db.s1SpecDef.findMany({ where: { groupS1Id: { in: groupIds }, missing: false, active: true }, select: { groupS1Id: true, name: true } }),
+    loadLabelMemory(groupIds),
+  ]);
+  const groupLabels: Record<number, string[]> = {};
+  for (const d of defs) (groupLabels[d.groupS1Id] ??= []).push(d.name);
+  // ετικέτες του προμηθευτή που ο χρήστης έχει ήδη αντιστοιχίσει σε χαρακτηριστικό της ομάδας
+  for (const [g, m] of Object.entries(labelMem)) for (const [label, to] of Object.entries(m)) if (to !== "ignore") (groupLabels[Number(g)] ??= []).push(label);
   return {
     nodes,
     memory: Object.fromEntries(aliases.map((a) => [a.value, a.categoryId])),
-    siblings: prods.flatMap((p) => { const model = (p.modelCode || p.sku || "").trim(); return model ? [{ brand: p.brand.name, model, categoryId: p.categoryId }] : []; }),
+    siblings: prods.flatMap((p) => { const model = (p.modelCode || p.sku || "").trim(); return model ? [{ brand: p.brand.name, model, title: p.title, categoryId: p.categoryId }] : []; }),
+    groupLabels,
+    eprelVotes: tallyVotes(energy.map((e) => ({ key: e.eprel?.groupUrlCode, categoryId: e.product.categoryId }))),
+  };
+}
+
+/**
+ * Ομάδα EPREL ανά (μάρκα, μοντέλο) από τον καθρέφτη EPREL της βάσης (καμία κλήση στο EPREL): ίδιο μοντέλο και ίδια μάρκα/εμπορικό
+ * σήμα. Μοντέλο με καταχωρίσεις σε 2+ ομάδες δεν δίνει τίποτα.
+ */
+export async function eprelGroupOfModels(items: { brand: string; model: string }[]): Promise<(brand: string, model: string) => string | undefined> {
+  const models = [...new Set(items.flatMap((i) => { const m = i.model.trim(); return m.length >= 4 ? [m, m.toUpperCase()] : []; }))];
+  if (!models.length) return () => undefined;
+  const rows = await db.eprelProduct.findMany({ where: { modelIdentifier: { in: models } }, select: { modelIdentifier: true, supplierOrTrademark: true, trademarkOwner: true, groupUrlCode: true } });
+  const sameBrand = (a: string, b: string) => { const x = labelNorm(a), y = labelNorm(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+  return (brand, model) => {
+    const m = model.trim().toUpperCase();
+    const gs = new Set(rows.filter((r) => r.modelIdentifier.toUpperCase() === m && (sameBrand(r.supplierOrTrademark, brand) || (!!r.trademarkOwner && sameBrand(r.trademarkOwner, brand)))).map((r) => r.groupUrlCode));
+    return gs.size === 1 ? [...gs][0] : undefined;
   };
 }
 

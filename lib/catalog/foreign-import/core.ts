@@ -55,6 +55,8 @@ export type ForeignRow = {
   supplierStatus?: "active" | "obsolete" | null;
   /** προειδοποιήσεις της ανάγνωσης (αμφίσημο ποσό, διαστάσεις με υποθετική σειρά/μονάδα) — περνούν στη γραμμή του σχεδίου */
   warnings?: string[];
+  /** γραμμή χωρίς κατηγορία: τα κελιά χαρακτηριστικών (και «Ετικέτα: τιμή» της περιγραφής, `desc`) περιμένουν την κατηγορία του καταρράκτη (`applyCellsLater`) */
+  cellsLater?: { cells: string[]; desc?: true };
 };
 
 /** Γραμμή του σχεδίου για ποσό «1.299» / «1,299»: διαβάζεται όπως πάντα (parseMoney), αλλά δεν αποφασίζεται σιωπηλά. */
@@ -295,6 +297,8 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
     }
     // Τελευταία προτεραιότητα: δική της στήλη > κελί χαρακτηριστικών > περιγραφή
     if (config.specsFromDesc && row.fields.descText) applySpecCells(row, [row.fields.descText], config.specCellMap, groupOf, true);
+    // Χωρίς κατηγορία δεν υπάρχει ομάδα: τα κελιά περνούν όταν τη βρει ο καταρράκτης (και δίνουν τις ετικέτες του αποτυπώματος)
+    if (!row.categoryId && (specCells.length || (config.specsFromDesc && row.fields.descText))) row.cellsLater = { cells: specCells, ...(config.specsFromDesc ? { desc: true as const } : {}) };
     out.push(row);
   }
   return out;
@@ -312,6 +316,28 @@ function applySpecCells(row: ForeignRow, cells: string[], map: SpecCellMap | und
     else if (to.startsWith("field:")) labelField(row, to.slice(6), label, v);
     else if (!row.specs[to]) row.specs[to] = v;
   }
+}
+
+/** Η κατηγορία βγήκε μετά το toRows (καταρράκτης): τα κελιά της γραμμής περνούν τώρα στην ομάδα της — σε αντίγραφο της γραμμής. */
+export function applyCellsLater(row: ForeignRow, groupS1Id: number, map: Record<string, string>): ForeignRow {
+  if (!row.cellsLater || !row.categoryId) return row;
+  const r: ForeignRow = { ...row, fields: { ...row.fields }, specs: { ...row.specs } }, m = { [String(groupS1Id)]: map }, g = () => groupS1Id;
+  if (row.cellsLater.cells.length) applySpecCells(r, row.cellsLater.cells, m, g);
+  if (row.cellsLater.desc && r.fields.descText) applySpecCells(r, [r.fields.descText], m, g, true);
+  return r;
+}
+
+/** Οι ετικέτες της γραμμής χωρίς κατηγορία (κελιά χαρακτηριστικών + «Ετικέτα: τιμή» της περιγραφής) — για το αποτύπωμα κατηγορίας. */
+export const cellLabels = (row: ForeignRow): string[] => [...(row.cellsLater?.cells ?? []), row.fields.descText ?? ""].flatMap((c) => parseSpecCell(c).pairs.map((p) => p.label.trim())).filter(Boolean);
+
+/**
+ * Αντιστοίχιση ετικετών για ομάδα που ο χρήστης δεν είδε στο βήμα 3 (η κατηγορία βγήκε στον καταρράκτη): μόνο οι βέβαιες —
+ * μνήμη, ίδιο όνομα, συνώνυμο — όχι οι «παρόμοιες», που θέλουν έγκριση.
+ */
+export function autoCellMap(labels: string[], specNames: string[], memory: Record<string, string | "ignore">): Record<string, string> {
+  const specs: TargetDef[] = specNames.map((n) => ({ key: n, name: n }));
+  const ms = matchLabels(labels.map((label) => ({ label, count: 1, samples: [] })), [...specs, ...fieldLabelDefs(specs)], memory);
+  return Object.fromEntries(ms.flatMap((m, i) => (m.how === "memory" || m.how === "exact" || m.how === "alias") ? [[labelNorm(labels[i]), m.key ?? "ignore"]] : []));
 }
 
 /**

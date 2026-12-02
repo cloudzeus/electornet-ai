@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { matchCategory, splitCategoryPath, categoryMemoryKey, agreedCategories, type CatNode, type CatContext } from "./category-match";
+import { labelNorm } from "./label-match";
 
 const nodes: CatNode[] = [
   { id: "wm", path: ["Οικιακές συσκευές", "Πλυντήρια ρούχων"], groupS1Id: 1 },
@@ -82,4 +83,108 @@ test("ακριβές φύλλο πριν από πρόθεμα: «CPU» → «CP
   const nodes: CatNode[] = [{ id: "cpu", path: ["Υπολογιστές", "CPU"], groupS1Id: 1 }, { id: "cpus", path: ["Υπολογιστές", "CPUs"], groupS1Id: 2 }];
   const r = matchCategory({ value: "Υπολογιστές > CPU", name: "x" }, { nodes, memory: {}, siblings: [] });
   assert.equal(r?.categoryId, "cpu"); assert.equal(r?.sure, true);
+});
+
+// ---------- Task 18b: κατηγορία από τεκμήρια (βάρη, όχι πρώτο-εύρημα) ----------
+import { scoreCategories, tallyVotes } from "./category-match";
+
+const ev: CatNode[] = [
+  { id: "K", path: ["Ήχος", "Ακουστικά"], groupS1Id: 10 },
+  { id: "L", path: ["Κινητή", "Θήκες"], groupS1Id: 20 },
+  { id: "M", path: ["Οικιακές", "Ψυγεία"], groupS1Id: 30 },
+];
+const ectx = (o: Partial<CatContext> = {}): CatContext => ({ nodes: ev, memory: {}, siblings: [], ...o });
+const PATH = "Κινητή Τηλεφωνία > Αξεσουάρ Ήχου > Ακουστικά Κεφαλής";
+
+test("αρχείο: 9/10 γνωστά της ίδιας διαδρομής στο K → νέο είδος K, sure, how file", () => {
+  const known = [...Array(9).fill("K"), "L"].map((categoryId) => ({ key: PATH, categoryId }));
+  const r = scoreCategories({ value: PATH, name: "Κάτι" }, ectx({ fileVotes: tallyVotes(known, categoryMemoryKey) }));
+  assert.equal(r.pick?.categoryId, "K"); assert.equal(r.pick?.how, "file"); assert.equal(r.pick?.sure, true);
+  assert.match(r.pick!.why, /9 από τα 10 είδη της διαδρομής/);
+  assert.equal(r.candidates[0].categoryId, "K"); assert.ok(r.candidates.some((c) => c.categoryId === "L"));
+});
+test("αρχείο: μόνο 2 γνωστά → πρόταση, όχι sure", () => {
+  const known = [{ key: PATH, categoryId: "K" }, { key: PATH, categoryId: "K" }];
+  const r = scoreCategories({ value: PATH, name: "Κάτι" }, ectx({ fileVotes: tallyVotes(known, categoryMemoryKey) }));
+  assert.equal(r.pick?.categoryId, "K"); assert.equal(r.pick?.sure, false);
+});
+test("αρχείο: «A > B» και «A/B» είναι η ίδια διαδρομή", () => {
+  const known = Array(3).fill({ key: "Ήχος/Ακουστικά Κεφαλής", categoryId: "K" });
+  const r = scoreCategories({ value: "Ήχος > Ακουστικά Κεφαλής", name: "x" }, ectx({ fileVotes: tallyVotes(known, categoryMemoryKey) }));
+  assert.equal(r.pick?.categoryId, "K"); assert.equal(r.pick?.sure, true);
+});
+
+const groupLabels = { 10: ["Συνδεσιμότητα", "Μικρόφωνο", "Ακύρωση θορύβου", "Χρώμα", "Βάρος"], 30: ["Χρώμα", "Βάρος", "Ενεργειακή κλάση"] };
+test("αποτύπωμα: ετικέτες ακουστικών → ομάδα 10 (K) πρώτη, how specs", () => {
+  const r = scoreCategories({ name: "x", labels: ["Συνδεσιμότητα", "Μικρόφωνο:", "Ακύρωση Θορύβου", "Χρώμα"] }, ectx({ groupLabels }));
+  assert.equal(r.pick?.categoryId, "K"); assert.equal(r.pick?.how, "specs"); assert.equal(r.pick?.sure, false);
+  assert.match(r.pick!.why, /Ίδια χαρακτηριστικά με την ομάδα «Ακουστικά» \(Συνδεσιμότητα, Μικρόφωνο, Ακύρωση Θορύβου\)/);
+});
+test("αποτύπωμα: μόνο γενικές ετικέτες (Χρώμα, Βάρος) → καμία ψήφος", () => {
+  const r = scoreCategories({ name: "x", labels: ["Χρώμα", "Weight"] }, ectx({ groupLabels }));
+  assert.equal(r.pick, null); assert.deepEqual(r.candidates, []);
+});
+test("αποτύπωμα + αρχείο συμφωνούν → sure (2 ανεξάρτητα τεκμήρια)", () => {
+  const known = [{ key: PATH, categoryId: "K" }, { key: PATH, categoryId: "K" }];
+  const r = scoreCategories({ value: PATH, name: "x", labels: ["Συνδεσιμότητα", "Μικρόφωνο"] }, ectx({ groupLabels, fileVotes: tallyVotes(known, categoryMemoryKey) }));
+  assert.equal(r.pick?.categoryId, "K"); assert.equal(r.pick?.sure, true);
+  assert.equal(r.candidates[0].evidence.length, 2);
+});
+
+test("μάρκα + όνομα: «Marshall Major V Black» ~ «Marshall Major IV Bluetooth» στο K → ψήφος K", () => {
+  const siblings = [{ brand: "MARSHALL", model: "1005773", categoryId: "K", title: "Marshall Major IV Bluetooth Ακουστικά" }, { brand: "Marshall", model: "1006", categoryId: "M", title: "Marshall Mini Fridge" }];
+  const r = scoreCategories({ name: "Marshall Major V Black", brand: "Marshall", model: "1006832" }, ectx({ siblings }));
+  assert.equal(r.pick?.categoryId, "K"); assert.equal(r.pick?.how, "sibling"); assert.equal(r.pick?.sure, false);
+  assert.match(r.pick!.why, /Μοιάζει με το Marshall Major IV Bluetooth Ακουστικά/);
+  assert.ok(!r.candidates.some((c) => c.categoryId === "M"));
+});
+test("μάρκα + όνομα: άλλη μάρκα δεν ψηφίζει", () => {
+  const siblings = [{ brand: "Sony", model: "X", categoryId: "K", title: "Sony Major Headphones" }];
+  assert.equal(scoreCategories({ name: "Marshall Major V", brand: "Marshall" }, ectx({ siblings })).pick, null);
+});
+
+test("μνήμη υπερισχύει σε όλα τα τεκμήρια", () => {
+  const known = Array(5).fill({ key: PATH, categoryId: "K" });
+  const r = scoreCategories({ value: PATH, name: "x", labels: ["Συνδεσιμότητα", "Μικρόφωνο"] }, ectx({ groupLabels, fileVotes: tallyVotes(known, categoryMemoryKey), memory: { [categoryMemoryKey(PATH)]: "L" } }));
+  assert.equal(r.pick?.categoryId, "L"); assert.equal(r.pick?.how, "memory"); assert.equal(r.pick?.sure, true);
+});
+test("μνήμη «χωρίς κατηγορία» (null) → τίποτα, ό,τι κι αν λένε τα άλλα", () => {
+  const known = Array(5).fill({ key: PATH, categoryId: "K" });
+  assert.equal(scoreCategories({ value: PATH, name: "x" }, ectx({ fileVotes: tallyVotes(known, categoryMemoryKey), memory: { [categoryMemoryKey(PATH)]: null } })).pick, null);
+});
+test("ισοβαθμία δύο κατηγοριών → όχι sure", () => {
+  // αρχείο 3/3 στο K (βέβαιο) και EPREL 3/3 στο M (βέβαιο): ίσα βάρη → κανένα προβάδισμα
+  const r = scoreCategories({ value: PATH, name: "x", eprel: "fridges2019" }, ectx({
+    fileVotes: tallyVotes(Array(3).fill({ key: PATH, categoryId: "K" }), categoryMemoryKey),
+    eprelVotes: tallyVotes(Array(3).fill({ key: "fridges2019", categoryId: "M" })),
+  }));
+  assert.equal(r.pick?.sure, false);
+  assert.equal(r.candidates.length, 2);
+});
+test("EPREL: ομάδα με ≥ 3 δικά μας στην ίδια κατηγορία → sure, how eprel", () => {
+  const r = scoreCategories({ name: "x", eprel: "fridges2019" }, ectx({ eprelVotes: tallyVotes([...Array(4).fill({ key: "fridges2019", categoryId: "M" })]) }));
+  assert.equal(r.pick?.categoryId, "M"); assert.equal(r.pick?.how, "eprel"); assert.equal(r.pick?.sure, true);
+  assert.match(r.pick!.why, /EPREL/);
+});
+test("Icecat: ψήφος με βάρος, μόνη της όχι sure· η κατηγορία Icecat συγκρίνεται χωρίς τόνους/πεζά", () => {
+  const icecatVotes = tallyVotes(Array(32).fill({ key: "Headphones & Headsets", categoryId: "K" }), labelNorm);
+  const r = scoreCategories({ name: "x", icecat: "HEADPHONES & HEADSETS" }, ectx({ icecatVotes }));
+  assert.equal(r.pick?.categoryId, "K"); assert.equal(r.pick?.how, "icecat"); assert.equal(r.pick?.sure, false);
+  assert.match(r.pick!.why, /Το Icecat το έχει στα «HEADPHONES & HEADSETS» → «Ακουστικά» \(32 δικά μας/);
+});
+test("τα λέξεις του ονόματος δεν μετρούν ως ανεξάρτητο τεκμήριο", () => {
+  const n: CatNode[] = [{ id: "wm", path: ["Οικιακές", "Πλυντήρια ρούχων"], groupS1Id: 1 }, { id: "x", path: ["Οικιακές", "Αξεσ"], groupS1Id: 2 }];
+  const known = [{ key: "Λευκά > Πλυντ.", categoryId: "wm" }, { key: "Λευκά > Πλυντ.", categoryId: "wm" }];
+  const r = scoreCategories({ value: "Λευκά > Πλυντ.", name: "Πλυντήριο Ρούχων 9kg" }, { nodes: n, memory: {}, siblings: [], fileVotes: tallyVotes(known, categoryMemoryKey) });
+  assert.equal(r.pick?.categoryId, "wm"); assert.equal(r.pick?.sure, false);
+});
+test("κατηγορία που δεν υπάρχει πια στους κόμβους δεν προτείνεται", () => {
+  const r = scoreCategories({ value: PATH, name: "x" }, ectx({ fileVotes: tallyVotes(Array(5).fill({ key: PATH, categoryId: "gone" }), categoryMemoryKey) }));
+  assert.equal(r.pick, null);
+});
+test("αρχείο: λίγα γνωστά σε μεγάλη διαδρομή (3 από 2.694 γραμμές) → κανένα τεκμήριο (ούτε πρόταση)· με ≥ 10% γνωστά → sure", () => {
+  const fileVotes = tallyVotes(Array(3).fill({ key: "Κινητή Τηλεφωνία", categoryId: "K" }), categoryMemoryKey);
+  const key = categoryMemoryKey("Κινητή Τηλεφωνία");
+  assert.equal(scoreCategories({ value: "Κινητή Τηλεφωνία", name: "x" }, ectx({ fileVotes, fileRows: { [key]: 2694 } })).pick, null);
+  assert.equal(scoreCategories({ value: "Κινητή Τηλεφωνία", name: "x" }, ectx({ fileVotes, fileRows: { [key]: 30 } })).pick?.sure, true);
 });

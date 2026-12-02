@@ -665,3 +665,31 @@ test("βάρος σε κιλά: ένας διαχωριστής = υποδιασ
   assert.deepEqual(one("Διαστάσεις : 10 x 20 x 30").warnings, [DIMS_ASSUMED]);
   assert.equal(one("Διαστάσεις : 350(W)x201(D)x405(H) mm.").warnings, undefined);
 });
+
+// ---------- Task 18b: κατηγορία πρώτα, μετά το κελί χαρακτηριστικών ----------
+import { applyCellsLater, autoCellMap, cellLabels } from "./core";
+
+const CELL_COLS = { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" }, 2: { kind: "field", key: "descText" } } as Record<number, Target>;
+test("toRows: γραμμή χωρίς κατηγορία κρατά τα κελιά χαρακτηριστικών για μετά (cellsLater), με κατηγορία όχι", () => {
+  const m = [["k", "attr", "d"], ["A", "Συνδεσιμότητα: Bluetooth; Μικρόφωνο: Ναι", "Ακύρωση θορύβου: Ναι"]];
+  const [r] = toRows(m, 0, { columns: CELL_COLS, brandMap: {}, categoryMap: {}, specsFromDesc: true }, undefined, () => 7);
+  assert.deepEqual(r.cellsLater, { cells: ["Συνδεσιμότητα: Bluetooth; Μικρόφωνο: Ναι"], desc: true });
+  assert.deepEqual(r.specs, {});
+  assert.deepEqual(cellLabels(r), ["Συνδεσιμότητα", "Μικρόφωνο", "Ακύρωση θορύβου"]);
+  const [c] = toRows(m, 0, { columns: CELL_COLS, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "7": {} } }, undefined, () => 7);
+  assert.equal(c.cellsLater, undefined);
+});
+test("applyCellsLater: η κατηγορία του καταρράκτη δίνει ομάδα → τα κελιά περνούν στα χαρακτηριστικά της (αντίγραφο, το αρχικό μένει)", () => {
+  const m = [["k", "attr", "d"], ["A", "Συνδεσιμότητα: Bluetooth; Βάρος: 250 gr", "Ακύρωση θορύβου: Ναι"]];
+  const [r] = toRows(m, 0, { columns: CELL_COLS, brandMap: {}, categoryMap: {}, specsFromDesc: true }, undefined, () => 7);
+  const map = { [labelNorm("Συνδεσιμότητα")]: "Συνδεσιμότητα", [labelNorm("Ακύρωση θορύβου")]: "ANC", [labelNorm("Βάρος")]: "field:weightKg" };
+  const x = applyCellsLater({ ...r, categoryId: "K" }, 7, map);
+  assert.deepEqual(x.specs, { "Συνδεσιμότητα": "Bluetooth", ANC: "Ναι" });
+  assert.equal(x.fields.weightKg, "0.25");
+  assert.deepEqual(r.specs, {}); assert.equal(r.fields.weightKg, undefined);
+});
+test("autoCellMap: μόνο βέβαιες αντιστοιχίσεις (μνήμη, ίδιο όνομα, συνώνυμο, πεδία) — όχι «παρόμοιες»", () => {
+  const map = autoCellMap(["Συνδεσιμότητα", "Colour", "Μικροφ", "Weight", "Brand"], ["Συνδεσιμότητα", "Χρώμα", "Μικρόφωνο"], {});
+  assert.deepEqual(map, { [labelNorm("Συνδεσιμότητα")]: "Συνδεσιμότητα", [labelNorm("Colour")]: "Χρώμα", [labelNorm("Weight")]: "field:weightKg", [labelNorm("Brand")]: "ignore" });
+  assert.deepEqual(autoCellMap(["Μικροφ"], ["Μικρόφωνο"], { [labelNorm("Μικροφ")]: "Μικρόφωνο" }), { [labelNorm("Μικροφ")]: "Μικρόφωνο" });
+});

@@ -12,14 +12,14 @@ import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/r
 import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
-import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
+import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, type ForeignRow, type MappingConfig, type SpecCellMap } from "@/lib/catalog/foreign-import/core";
 import { foreignRowPreview, priceApplies, wantedWebExcluded, type WebExcludedOpts, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_NEW, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
 import { categoryOptions } from "@/lib/catalog/foreign-import/options";
-import { loadCategoryContext, rememberCategories } from "@/lib/catalog/import-hub/category-memory";
-import { matchCategory, agreedCategories, type CatHow, type CatPick } from "@/lib/data-import";
+import { loadCategoryContext, rememberCategories, eprelGroupOfModels } from "@/lib/catalog/import-hub/category-memory";
+import { matchCategory, agreedCategories, tallyVotes, categoryMemoryKey, type CatHow, type CatPick } from "@/lib/data-import";
 import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
@@ -72,16 +72,25 @@ export async function assertConfigIds(config: MappingConfig): Promise<void> {
   if (nm !== ids.marks.length) throw new UserError("Κάποια εμπορική σήμανση της αντιστοίχισης δεν υπάρχει πια — ξαναδιάλεξέ τη.");
 }
 
-/** Ο καταρράκτης κατηγορίας για γραμμές χωρίς κατηγορία: rowNo → πρόταση. Μόνο ανάγνωση. */
-async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => string | undefined): Promise<Map<number, CatPick>> {
-  const ctx = await loadCategoryContext(rows.map((r) => r.brandId).filter((x): x is string => !!x));
+/**
+ * Κατηγορία από τεκμήρια για γραμμές χωρίς κατηγορία: rowNo → πρόταση. `known` = διαδρομή του αρχείου → κατηγορία των ειδών του
+ * ίδιου αρχείου που υπάρχουν ήδη. EPREL μόνο από τον καθρέφτη της βάσης· Icecat όχι εδώ (θα ήθελε κλήση για κάθε νέα γραμμή). Μόνο ανάγνωση.
+ */
+async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => string | undefined, known: { key?: string; categoryId: string }[], /** διαδρομή → γραμμές του αρχείου */ fileRows?: Record<string, number>): Promise<Map<number, CatPick>> {
+  const brandOf = (r: ForeignRow) => (r.brandId && brandName(r.brandId)) || undefined;
+  const modelOf = (r: ForeignRow) => (r.fields.factoryCode || r.fields.code || "").trim() || undefined;
+  const [ctx, eprelOf] = await Promise.all([
+    loadCategoryContext(rows.map((r) => r.brandId).filter((x): x is string => !!x)),
+    eprelGroupOfModels(rows.flatMap((r) => { const brand = brandOf(r), model = modelOf(r); return brand && model ? [{ brand, model }] : []; })),
+  ]);
+  const full = { ...ctx, fileVotes: tallyVotes(known, categoryMemoryKey), fileRows };
   const out = new Map<number, CatPick>();
   for (const r of rows) {
-    const f = r.fields;
+    const f = r.fields, brand = brandOf(r), model = modelOf(r);
     const pick = matchCategory({
-      value: r.categoryRaw, name: (f.name || f.shortDesc || f.code || f.factoryCode || "").trim(),
-      brand: (r.brandId && brandName(r.brandId)) || undefined, model: (f.factoryCode || f.code || "").trim() || undefined,
-    }, ctx);
+      value: r.categoryRaw, name: (f.name || f.shortDesc || f.code || f.factoryCode || "").trim(), brand, model,
+      labels: cellLabels(r), eprel: brand && model ? eprelOf(brand, model) : undefined,
+    }, full);
     if (pick) out.set(r.rowNo, pick);
   }
   return out;
@@ -109,7 +118,8 @@ async function inChunks<T, R>(values: T[], fn: (part: T[]) => Promise<R[]>): Pro
  * αποθηκευμένο σχέδιο για τις γραμμές που δεν ξαναϋπολογίζονται.
  */
 /** `enrich.done`: αποτελέσματα Icecat/EPREL της προεπισκόπησης (επαναχρησιμοποιούνται)· `enrich.applyBudgetMs`: εκτέλεση — όριο χρόνου για όσες δεν ψάχτηκαν */
-async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }): Promise<Ctx[]> {
+/** `cellMap`: η αντιστοίχιση ετικετών του βήματος 3 — για τα κελιά χαρακτηριστικών των γραμμών που παίρνουν κατηγορία εδώ */
+async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }, cellMap?: SpecCellMap): Promise<Ctx[]> {
   const { policy } = opts;
   let foreign = only ? all.filter((r) => only.rowNos.has(r.rowNo)) : all;
   // ---- αντιστοίχιση με το SoftOne ----
@@ -133,20 +143,26 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   const index = buildMatchIndex(items.map((i) => ({ ...i, brandId: i.manufacturerS1Id != null ? brandOfS1.get(String(i.manufacturerS1Id)) ?? null : null })));
   const matches = resolveMatches(foreign, index);
   const mtrlOf = new Map(matches.map((m) => [m.rowNo, m.mtrl]));
-  // Νέα είδη χωρίς κατηγορία από στήλη/φύλλο: καταρράκτης μνήμη → διαδρομή → αδελφό → λέξεις (σε αντίγραφα — το αποθηκευμένο αρχείο δεν αλλάζει)
+  // Έλεγχοι ανάμεσα σε γραμμές σε όλο το αρχείο: φρέσκια αντιστοίχιση για όσες ξαναϋπολογίζονται, αποθηκευμένη για τις άλλες
+  const allMtrl = new Map<number, number | null>(all.map((r) => [r.rowNo, null]));
+  for (const p of only?.stored ?? []) if (allMtrl.has(p.rowNo)) allMtrl.set(p.rowNo, p.mtrl ?? null);
+  for (const [n, m] of mtrlOf) allMtrl.set(n, m);
+  // Νέα είδη χωρίς κατηγορία από στήλη/φύλλο: κατηγορία από τεκμήρια (σε αντίγραφα — το αποθηκευμένο αρχείο δεν αλλάζει)
   const catHow = new Map<number, CatHow>(), catHint = new Map<number, { categoryId: string; how: CatHow; why: string }>();
   const noCat = foreign.filter((r) => !r.categoryId && mtrlOf.get(r.rowNo) == null);
   if (noCat.length) {
-    const picks = await cascadeCategories(noCat, (id) => brandName.get(id));
+    // Τα είδη ΟΛΟΥ του αρχείου που υπάρχουν ήδη έχουν κατηγορία: «η διαδρομή Χ του προμηθευτή = η δική μας Υ»
+    const knownRows = all.filter((r) => r.categoryRaw && allMtrl.get(r.rowNo) != null);
+    const catOf = new Map((await inChunks([...new Set(knownRows.map((r) => String(allMtrl.get(r.rowNo))))], (p) => db.product.findMany({ where: { erpCode: { in: p } }, select: { erpCode: true, categoryId: true } }))).map((p) => [p.erpCode, p.categoryId]));
+    const known = knownRows.flatMap((r) => { const c = catOf.get(String(allMtrl.get(r.rowNo))); return c ? [{ key: r.categoryRaw, categoryId: c }] : []; });
+    const fileRows: Record<string, number> = {};
+    for (const r of all) if (r.categoryRaw) { const k = categoryMemoryKey(r.categoryRaw); fileRows[k] = (fileRows[k] ?? 0) + 1; }
+    const picks = await cascadeCategories(noCat, (id) => brandName.get(id), known, fileRows);
     // Εφαρμόζονται ΜΟΝΟ οι σίγουρες· οι αβέβαιες μένουν υπόδειξη στη γραμμή (καθορίζουν ομάδα, ΦΠΑ και τιμή — δεν γράφονται από μαντεψιά)
     for (const [n, p] of picks) if (p.sure) catHow.set(n, p.how); else catHint.set(n, { categoryId: p.categoryId, how: p.how, why: p.why });
     if (catHow.size) foreign = foreign.map((r) => (catHow.has(r.rowNo) ? { ...r, categoryId: picks.get(r.rowNo)!.categoryId } : r));
   }
   const itemOf = new Map(items.map((i) => [i.mtrl, i]));
-  // Έλεγχοι ανάμεσα σε γραμμές σε όλο το αρχείο: φρέσκια αντιστοίχιση για όσες ξαναϋπολογίζονται, αποθηκευμένη για τις άλλες
-  const allMtrl = new Map<number, number | null>(all.map((r) => [r.rowNo, null]));
-  for (const p of only?.stored ?? []) if (allMtrl.has(p.rowNo)) allMtrl.set(p.rowNo, p.mtrl ?? null);
-  for (const [n, m] of mtrlOf) allMtrl.set(n, m);
   const dups = newDuplicates(all, allMtrl), same = sameItemRows(allMtrl);
 
   // ---- προϊόντα του καταστήματος, κατηγορίες, ομάδες χαρακτηριστικών ----
@@ -180,6 +196,16 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   for (const m of matches) { const g = m.mtrl != null ? itemOf.get(m.mtrl)?.specGroupS1Id : null; if (g != null) groupIds.add(g); }
   for (const g of groupOfCat.values()) if (g != null) groupIds.add(g);
   const [groups, valueMem] = await Promise.all([loadGroups([...groupIds]), loadValueMemory([...groupIds])]);
+  // Κατηγορία πρώτα, μετά το κελί: όσες γραμμές πήραν κατηγορία εδώ περνούν τώρα τα κελιά χαρακτηριστικών στην ομάδα της
+  // (με την αντιστοίχιση του βήματος 3 αν ο χρήστης είδε την ομάδα, αλλιώς μόνο οι βέβαιες αντιστοιχίσεις)
+  const later = foreign.flatMap((r, i) => (catHow.has(r.rowNo) && r.cellsLater ? [i] : []));
+  if (later.length) {
+    const mem = await loadLabelMemory([...new Set(later.map((i) => groupOfCat.get(foreign[i].categoryId!)).filter((g): g is number => g != null))]);
+    for (const i of later) {
+      const r = foreign[i], g = groupOfCat.get(r.categoryId!), grp = g != null ? groups.get(g) : undefined;
+      if (grp) foreign[i] = applyCellsLater(r, g!, cellMap?.[String(g)] ?? autoCellMap(cellLabels(r), grp.specs.map((x) => x.name), mem[g!] ?? {}));
+    }
+  }
   // ΦΠΑ για νέα είδη: ο συχνότερος συντελεστής των ειδών της ίδιας ομάδας (όπως το createInSoftone παίρνει ΦΠΑ από αδελφό είδος)
   const newGroups = [...new Set([...groupOfCat.values()].filter((g): g is number => g != null))];
   const vatPairs = newGroups.length ? await db.s1Item.groupBy({ by: ["specGroupS1Id", "vatS1Id"], where: { specGroupS1Id: { in: newGroups }, missing: false }, _count: { _all: true } }) : [];
@@ -459,7 +485,7 @@ export async function planForeign(
   // Πριν από το σχέδιο: έτσι οι φωτογραφίες του δεύτερου αρχείου αποθηκεύονται με τις γραμμές και ακολουθούν ό,τι και οι δικές τους
   const mediaMatch = input.extraMedia ? mergeMedia(foreign, input.extraMedia) : undefined;
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
-  const ctx = await compute(foreign, writeOn, priceOn, undefined, input.opts);
+  const ctx = await compute(foreign, writeOn, priceOn, undefined, input.opts, undefined, input.config.specCellMap);
   const rows = ctx.map((c) => c.plan);
   const stored: Stored = { foreign, plan: rows, headerRow: input.headerRow, config: input.config, writeOn, priceOn, ...(input.opts ? { opts: input.opts } : {}), enriched: enrichedOf(ctx) };
   const job = await db.importJob.create({ data: { fileName: input.fileName, mappingId: input.mappingId ?? null, rows: stored as object, counts: countStatus(rows), status: "draft", createdById: staffId }, select: { id: true } });
@@ -473,7 +499,7 @@ export async function planForeign(
 export async function previewForeign(input: { sheet: string[][]; headerRow: number; config: MappingConfig; opts?: EngineOpts }): Promise<{ rows: ForeignPlanRow[]; writeOn: boolean; priceOn: boolean }> {
   const foreign = toRows(input.sheet, input.headerRow, input.config, await brandNamesFor(input.config), await groupOfFor(input.config));
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
-  return { rows: (await compute(foreign, writeOn, priceOn, undefined, input.opts)).map((c) => c.plan), writeOn, priceOn };
+  return { rows: (await compute(foreign, writeOn, priceOn, undefined, input.opts, undefined, input.config.specCellMap)).map((c) => c.plan), writeOn, priceOn };
 }
 
 /** Οι γραμμές του σχεδίου → γενικές γραμμές «πριν → μετά» της κοινής προεπισκόπησης. */
@@ -505,7 +531,7 @@ export async function replanForeign(jobId: string): Promise<{ jobId: string; fil
   const [nb, nc] = await Promise.all([brands.length ? db.brand.count({ where: { id: { in: brands } } }) : 0, cats.length ? db.category.count({ where: { id: { in: cats } } }) : 0]);
   if (nb !== brands.length || nc !== cats.length) throw new UserError("Κάποια μάρκα ή κατηγορία της εισαγωγής δεν υπάρχει πια — ανέβασε ξανά το αρχείο.");
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
-  const ctx = await compute(stored.foreign, writeOn, priceOn, undefined, stored.opts, { done: stored.enriched });
+  const ctx = await compute(stored.foreign, writeOn, priceOn, undefined, stored.opts, { done: stored.enriched }, stored.config.specCellMap);
   const rows = ctx.map((c) => c.plan);
   const prev = (job.counts ?? {}) as { applied?: unknown };
   await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, plan: rows, writeOn, priceOn, enriched: enrichedOf(ctx) } as object, counts: { ...countStatus(rows), ...(prev.applied ? { applied: prev.applied } : {}) } as object } });
@@ -533,13 +559,15 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   const want = new Set(rowNos);
   // Εισαγωγή από πριν την επιλογή Icecat/EPREL (χωρίς `enriched`): η προεπισκόπηση δεν έδειξε συμπλήρωση — δεν γίνεται ούτε τώρα
   const eopts: EngineOpts | undefined = stored.enriched === undefined ? { ...(stored.opts ?? DEFAULT_OPTS), enrich: ENRICH_OFF } : stored.opts;
-  const ctx = await compute(stored.foreign, writeOn, priceOn, { rowNos: want, stored: stored.plan }, eopts, { done: stored.enriched, applyBudgetMs: applyBudget(startedAt) });
+  const ctx = await compute(stored.foreign, writeOn, priceOn, { rowNos: want, stored: stored.plan }, eopts, { done: stored.enriched, applyBudgetMs: applyBudget(startedAt) }, stored.config.specCellMap);
   const errors: { rowNo: number; error: string }[] = [];
   for (const n of want) if (!ctx.some((c) => c.row.rowNo === n)) errors.push({ rowNo: n, error: "Η γραμμή δεν υπάρχει στην εισαγωγή." });
   const results: Record<number, string> = { ...(stored.results ?? {}) };
   // Ο χρήστης ενέκρινε ό,τι είδε στον έλεγχο: αν η φρέσκια αντιστοίχιση είναι άλλη, η γραμμή δεν αγγίζεται
   const changed = new Set(ctx.filter((c) => matchChanged(storedPlan.get(c.row.rowNo), c.plan)).map((c) => c.row.rowNo));
   const sel = ctx.filter((c) => !changed.has(c.row.rowNo));
+  // «Η διαδρομή Χ του προμηθευτή = η δική μας Υ» (από τα γνωστά είδη του αρχείου): ο χρήστης την είδε στην προεπισκόπηση και την εκτελεί → μνήμη
+  await rememberCategories(agreedCategories(sel.filter((c) => c.plan.categoryHow === "file" && !c.plan.problem && c.row.categoryId).map((c) => ({ value: c.row.categoryRaw, categoryId: c.row.categoryId! }))));
   const rowErr = new Map<number, string[]>();
   const fail = (rowNo: number, msg: string) => rowErr.set(rowNo, [...(rowErr.get(rowNo) ?? []), msg]);
   const notes: { rowNo: number; note: string }[] = [];
@@ -740,7 +768,7 @@ export async function rowsWithoutCategory(jobId: string): Promise<{ rowNo: numbe
   if (!stored || !Array.isArray(stored.foreign) || !Array.isArray(stored.plan)) throw new UserError("Η εισαγωγή δεν βρέθηκε — ξανακάνε προεπισκόπηση.");
   const isNew = new Set(stored.plan.filter((p) => p.status === "new").map((p) => p.rowNo));
   const planOf = new Map(stored.plan.map((p) => [p.rowNo, p]));
-  const applied = new Set<string>(["memory", "path", "sibling", "keywords"]); // σίγουρη πρόταση καταρράκτη: εφαρμόζεται ήδη στο σχέδιο
+  const applied = new Set<string>(["memory", "path", "sibling", "keywords", "file", "specs", "icecat", "eprel"]); // σίγουρη πρόταση καταρράκτη: εφαρμόζεται ήδη στο σχέδιο
   const rows = stored.foreign.filter((r) => isNew.has(r.rowNo) && !r.categoryId && !applied.has(planOf.get(r.rowNo)?.categoryHow ?? ""));
   const brands = new Map((await db.brand.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.brandId).filter((x): x is string => !!x))] } }, select: { id: true, name: true } })).map((b) => [b.id, b.name]));
   // Οι υποδείξεις γίνονται προτάσεις με διαδρομή και ομάδα (σαν του AI)· υπόδειξη σε κατηγορία χωρίς ομάδα αγνοείται
@@ -814,7 +842,7 @@ export async function guessFileCategories(matrix: string[][], headerRow: number,
   const brands = new Map((await db.brand.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((b) => [b.id, b.name]));
   const label = (r: ForeignRow) => (r.fields.name || r.fields.shortDesc || r.fields.code || r.fields.factoryCode || "").trim();
   // Πρώτα ο καταρράκτης· στο AI πάνε μόνο όσες γραμμές μένουν
-  const cascaded = await cascadeCategories(todo, (id) => brands.get(id));
+  const cascaded = await cascadeCategories(todo, (id) => brands.get(id), []); // χωρίς αντιστοίχιση με το SoftOne εδώ: τα γνωστά του αρχείου μετρούν στην προεπισκόπηση
   const nameOf0 = new Map(todo.map((r) => [String(r.rowNo), label(r)]));
   const own: FileCategoryGuess[] = [...cascaded].map(([rowNo, p]) => ({ rowNo, label: nameOf0.get(String(rowNo)) ?? "", categoryId: p.categoryId, sure: p.sure, how: p.how }));
   const rest = todo.filter((r) => !cascaded.has(r.rowNo));

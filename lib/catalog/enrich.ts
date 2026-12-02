@@ -31,7 +31,7 @@ import { suggestFromResult } from "./enrich-suggestions";
  * ώστε ο διαχειριστής να βλέπει από πού προήλθε κάθε στοιχείο και η διαδικασία να συνεχίζει από εκεί που σταμάτησε.
  */
 export type EnrichSource = "icecat" | "channel3" | "web" | "shop" | "kotsovolos";
-export interface EnrichResult { source: EnrichSource; status: "found" | "none" | "failed"; url?: string; sourceName?: string; specs: { group: string; key: string; value: string }[]; images?: string[]; /** HTML σελίδα του προϊόντος για φωτογραφίες, όταν η πηγή είναι PDF */ pageUrl?: string; /** ενεργειακή ετικέτα που δημοσιεύει η σελίδα του προϊόντος */ labelUrl?: string; confidence?: number; costUsd: number; error?: string }
+export interface EnrichResult { source: EnrichSource; status: "found" | "none" | "failed"; url?: string; sourceName?: string; specs: { group: string; key: string; value: string }[]; images?: string[]; /** HTML σελίδα του προϊόντος για φωτογραφίες, όταν η πηγή είναι PDF */ pageUrl?: string; /** ενεργειακή ετικέτα που δημοσιεύει η σελίδα του προϊόντος */ labelUrl?: string; confidence?: number; costUsd: number; error?: string; /** Icecat: η κατηγορία του προϊόντος (τεκμήριο κατηγορίας στην εισαγωγή) */ category?: string }
 
 const ICECAT = () => ({ shop: process.env.ICECAT_SHOPNAME || "openIcecat-live", key: process.env.ICECAT_APP_KEY || "" });
 const clean = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -40,7 +40,7 @@ const USELESS = /^(ναι|yes|y|-|—|n\/a|na|null|0|όχι|no)$/i;
 
 // ---------- Icecat ----------
 
-interface IcecatData { GeneralInfo?: { Title?: string; Brand?: string; ProductName?: string; IcecatId?: number; Description?: { LongDesc?: string }; SummaryDescription?: { ShortSummaryDescription?: string } }; FeaturesGroups?: { FeatureGroup?: { Name?: { Value?: string } }; Features?: { Feature?: { Name?: { Value?: string } }; PresentationValue?: string; Value?: string }[] }[]; Gallery?: { Pic?: string; Pic500x500?: string }[] }
+interface IcecatData { GeneralInfo?: { Category?: { Name?: { Value?: string } }; Title?: string; Brand?: string; ProductName?: string; IcecatId?: number; Description?: { LongDesc?: string }; SummaryDescription?: { ShortSummaryDescription?: string } }; FeaturesGroups?: { FeatureGroup?: { Name?: { Value?: string } }; Features?: { Feature?: { Name?: { Value?: string } }; PresentationValue?: string; Value?: string }[] }[]; Gallery?: { Pic?: string; Pic500x500?: string }[] }
 
 async function icecatFetch(params: Record<string, string>): Promise<{ status: number; data: IcecatData | null; msg?: string }> {
   const { shop, key } = ICECAT();
@@ -75,7 +75,7 @@ export async function enrichFromIcecat(p: { ean: string | null; sku: string; mod
   }
   const images = icecatImages(d.Gallery);
   const id = d.GeneralInfo?.IcecatId;
-  return { source: "icecat", status: specs.length || images.length ? "found" : "none", url: id ? `https://icecat.biz/p/${id}.html` : `https://icecat.biz/`, sourceName: `Icecat · ${clean(d.GeneralInfo?.Brand) || p.brand}`, specs, images, confidence: 1, costUsd: 0 };
+  return { source: "icecat", status: specs.length || images.length ? "found" : "none", url: id ? `https://icecat.biz/p/${id}.html` : `https://icecat.biz/`, sourceName: `Icecat · ${clean(d.GeneralInfo?.Brand) || p.brand}`, specs, images, confidence: 1, costUsd: 0, ...(clean(d.GeneralInfo?.Category?.Name?.Value) ? { category: clean(d.GeneralInfo?.Category?.Name?.Value) } : {}) };
 }
 
 // ---------- Web (επίσημος ιστότοπος) ----------

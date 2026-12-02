@@ -142,3 +142,9 @@ test("applyBudget: έως 60 s και πάντα 30 s πριν από το όρ�
   assert.deepEqual(shortfalls(["Icecat: 3 χαρακτηριστικά, 2 φωτογραφίες", "EPREL: βρέθηκε (μοντέλο X)", "EPREL: δεν βρέθηκε", "Icecat: σφάλμα — x", LATER_NOTE]), ["EPREL: δεν βρέθηκε", "Icecat: σφάλμα — x", LATER_NOTE]);
   assert.deepEqual(shortfalls(undefined), []);
 });
+
+test("enrichRows: η κατηγορία του Icecat (ίδια απάντηση, καμία νέα κλήση) κρατιέται ως τεκμήριο κατηγορίας", async () => {
+  const { deps } = fakes({ icecat: async () => ({ status: "found", specs: [], category: "Washing Machines" }) });
+  const e = (await enrichRows([row("a")], { icecat: true, eprel: false }, deps)).get("a")!;
+  assert.equal(e.icecatCategory, "Washing Machines");
+});

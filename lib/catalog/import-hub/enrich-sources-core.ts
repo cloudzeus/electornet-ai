@@ -27,9 +27,9 @@ export const SKIPPED_NOTE = "Icecat/EPREL: δεν έγινε (όριο χρόν�
 
 export interface EnrichRow { key: string; ean: string | null; code: string; model: string | null; brand: string; title: string; groupS1Id: number | null; /** υπάρχον προϊόν: για την cache (ProductEnrichment / EPREL) */ productId?: string | null; /** το είδος έχει ήδη φωτογραφίες (ή τις φέρνει το αρχείο): του Icecat δεν προστίθενται */ hasImages?: boolean }
 /** `later`: δεν έγινε ακόμη (όριο γραμμών ή χρόνου)· `eprelModel`: βρέθηκε ΤΩΡΑ στο EPREL (όχι από cache) — η ετικέτα δένεται στο προϊόν μετά την εκτέλεση */
-export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; groupS1Id: number | null; eprelModel?: string; later?: boolean }
+export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; groupS1Id: number | null; eprelModel?: string; later?: boolean; /** η κατηγορία του προϊόντος στο Icecat (τεκμήριο κατηγορίας) */ icecatCategory?: string }
 
-export type IcecatHit = { status: "found" | "none" | "failed"; specs: { key: string; value: string }[]; images?: string[]; error?: string };
+export type IcecatHit = { status: "found" | "none" | "failed"; specs: { key: string; value: string }[]; images?: string[]; error?: string; category?: string };
 export type EprelHit = { status: "matched" | "ambiguous" | "none"; model: string | null; energyClass?: string | null };
 export type Cached = { icecat?: IcecatHit; eprel?: EprelHit };
 export interface EnrichDeps {
@@ -91,6 +91,7 @@ export async function runEnrich(rows: EnrichRow[], opts: EnrichOpts, d: EnrichDe
       try {
         const hit = c?.icecat ?? (await d.icecat({ ean: r.ean, sku: r.code, modelCode: r.model, brand: r.brand }));
         if (hit.status === "found") {
+          if (hit.category) e.icecatCategory = hit.category;
           const defs = g.specs.map((s) => ({ key: s.name, name: s.name }));
           const m = matchLabels(hit.specs.map((s) => ({ label: s.key, count: 1, samples: [s.value] })), defs, memory[r.groupS1Id!] ?? {});
           const specs: Record<string, string> = {};
