@@ -165,7 +165,7 @@ test("guessCategory: προτείνει την κατηγορία που μοι�
 test("rowStatus: νέα γραμμή καταργημένη από τον προμηθευτή → unchanged (ακόμη και με πρόβλημα)· υπάρχουσα κανονικά", () => {
   const base = { problem: false, changes: 2, price: true, photos: 0, writeOn: true };
   assert.equal(rowStatus({ ...base, mtrl: null, obsolete: true }), "unchanged");
-  assert.equal(rowStatus({ ...base, mtrl: null, obsolete: true, problem: true }), "unchanged");
+  assert.equal(rowStatus({ ...base, mtrl: null, obsolete: true, problem: true }), "problem"); // το πρόβλημα αντιστοίχισης μένει ορατό
   assert.equal(rowStatus({ ...base, mtrl: 5, obsolete: true }), "update");
   assert.equal(rowStatus({ ...base, mtrl: null }), "new");
 });

@@ -51,12 +51,12 @@ export const OBSOLETE_NEW = "Καταργημένο από τον προμηθε
 export const OBSOLETE_EXISTING = "Καταργημένο από τον προμηθευτή — προτείνεται απενεργοποίηση στο τελικό βήμα.";
 
 /**
- * Προτεραιότητα: (νέο καταργημένο από τον προμηθευτή → καμία αλλαγή) > πρόβλημα > νέο > αναμονή (SoftOne κλειστό και
+ * Προτεραιότητα: πρόβλημα > (νέο καταργημένο από τον προμηθευτή → καμία αλλαγή) > νέο > αναμονή (SoftOne κλειστό και
  * υπάρχουν στοιχεία ή τιμή) > ενημέρωση > καμία αλλαγή. Οι φωτογραφίες μόνες είναι «ενημέρωση» ακόμη και με κλειστό SoftOne.
  */
 export function rowStatus(r: { problem: boolean; mtrl: number | null; changes: number; price: boolean; photos: number; writeOn: boolean; shop?: number; obsolete?: boolean }): RowStatus {
-  if (r.obsolete && r.mtrl == null) return "unchanged";
   if (r.problem) return "problem";
+  if (r.obsolete && r.mtrl == null) return "unchanged";
   if (r.mtrl == null) return "new";
   if (!r.writeOn && (r.changes > 0 || r.price)) return "waiting";
   return r.changes > 0 || r.price || r.photos > 0 || (r.shop ?? 0) > 0 ? "update" : "unchanged";

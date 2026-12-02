@@ -7,6 +7,18 @@ const digits = (s: string) => String(s ?? "").replace(/[^\d.,-]/g, "");
 /** «1.234» / «12,500» / «1.234.567»: ένας διαχωριστής με ομάδες ακριβώς 3 ψηφίων — μπορεί να είναι χιλιάδες ή υποδιαστολή. */
 const AMBIGUOUS = /^-?\d{1,3}([.,])\d{3}(\1\d{3})*$/;
 
+/** Ποσό με ΕΝΑΝ διαχωριστή και ακριβώς 3 ψηφία μετά («1.299», «1,299»): χιλιάδες ή υποδιαστολή — δεν αποφασίζεται σιωπηλά. */
+export const ambiguousAmount = (s: string): boolean => /^-?\d{1,3}[.,]\d{3}$/.test(digits(s));
+
+/**
+ * Μέγεθος με μονάδα (βάρος, διαστάσεις — όχι ποσά): ΕΝΑΣ διαχωριστής είναι πάντα υποδιαστολή («2,350 kg» = 2,35, «1.009 kg»
+ * = 1,009· χιλιάδες κιλών δεν υπάρχουν)· με δύο, ο τελευταίος. Χωρίς αριθμό → null.
+ */
+export function parseMeasure(s: string): number | null {
+  const d = digits(s);
+  return /^\d+[.,]\d+$/.test(d) ? Number(d.replace(",", ".")) : parseNumber(s, "en");
+}
+
 /** Ψήφος ενός δείγματος: "el"/"en" όταν είναι σαφές, null όταν δεν λέει τίποτα («80», «1.234»). */
 export function numVote(s: string): NumFormat | null {
   const d = digits(s), dot = d.lastIndexOf("."), comma = d.lastIndexOf(",");

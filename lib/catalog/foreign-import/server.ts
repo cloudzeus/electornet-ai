@@ -202,7 +202,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     const m = matches[i];
     const it = m.mtrl != null ? itemOf.get(m.mtrl) : undefined;
     const code = t(row.fields.code) || t(row.fields.factoryCode);
-    const plan: ForeignPlanRow = { rowNo: row.rowNo, title: it?.name ?? (t(row.fields.name) || code), status: "unchanged", mtrl: m.mtrl ?? undefined, code: it?.code ?? (code || undefined), ...(catHow.has(row.rowNo) ? { categoryHow: catHow.get(row.rowNo) } : row.categorySrc ? { categoryHow: row.categorySrc } : {}), ...(catHint.has(row.rowNo) ? { categoryHint: catHint.get(row.rowNo) } : {}), changes: [], media: 0, warnings: [] };
+    const plan: ForeignPlanRow = { rowNo: row.rowNo, title: it?.name ?? (t(row.fields.name) || code), status: "unchanged", mtrl: m.mtrl ?? undefined, code: it?.code ?? (code || undefined), ...(catHow.has(row.rowNo) ? { categoryHow: catHow.get(row.rowNo) } : row.categorySrc ? { categoryHow: row.categorySrc } : {}), ...(catHint.has(row.rowNo) ? { categoryHint: catHint.get(row.rowNo) } : {}), changes: [], media: 0, warnings: [...(row.warnings ?? [])] };
     if (it) {
       // Λάθος ταίριασμα πρέπει να φαίνεται: το όνομα του αρχείου δίπλα στο δικό μας και με ποιο κλειδί βρέθηκε
       if (t(row.fields.name)) plan.fileName = t(row.fields.name);
@@ -256,7 +256,8 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       else if (def.isFilter) plan.warnings.push(`Η τιμή “${v}” δεν είναι στις επιλογές του φίλτρου “${def.name}”`);
     }
     const c: Ctx = { row, plan, mtrl: m.mtrl, groupS1Id, specs: rk.specs, ...(extra ? { extra } : {}) };
-    if (!it && row.supplierStatus === "obsolete") { plan.warnings = []; plan.notes = [OBSOLETE_NEW]; c.obsolete = true; return c; }
+    // πρόβλημα αντιστοίχισης (π.χ. άγνωστο MTRL, κλειδιά σε άλλα είδη) μένει ορατό — δεν κρύβεται πίσω από το «καταργημένο»
+    if (!it && !m.problem && row.supplierStatus === "obsolete") { plan.warnings = []; plan.notes = [OBSOLETE_NEW]; c.obsolete = true; return c; }
     if (it && row.supplierStatus === "obsolete") plan.warnings.push(OBSOLETE_EXISTING);
     if (problem) { plan.problem = problem; return c; }
     if (it) {

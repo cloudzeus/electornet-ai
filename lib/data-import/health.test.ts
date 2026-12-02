@@ -24,3 +24,8 @@ test("mixed-decimal και mostly-empty", () => {
 test("φωτογραφίες και αγνοημένες στήλες δεν μετρούν ως κενές", () => {
   assert.deepEqual(fileHealth(["Image5Link", "x"], [["", "a"], ["", "b"]], { 0: "media:image", 1: "ignore" }), []);
 });
+test("αμφίσημα ποσά «1.299» μετρούν στο mixed-decimal ακόμη και χωρίς ανάμειξη", () => {
+  const w = fileHealth(["timi"], [["12.50"], ["99.90"], ["1.299"]], { 0: "cost" });
+  assert.deepEqual(w.map((x) => [x.kind, x.rows, x.total]), [["mixed-decimal", 1, 3]]);
+  assert.deepEqual(fileHealth(["timi"], [["111,22"], ["80"]], { 0: "cost" }), []);
+});

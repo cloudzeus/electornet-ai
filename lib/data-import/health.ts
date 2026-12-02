@@ -1,5 +1,5 @@
 // Προειδοποιήσεις για όλο το αρχείο (όχι ανά γραμμή): barcode χαλασμένο από το Excel, ανάμικτη υποδιαστολή, στήλη σχεδόν κενή. Καθαρή TS.
-import { numVote } from "./numbers";
+import { ambiguousAmount, numVote } from "./numbers";
 import { normEan } from "./values";
 
 export interface FileWarning { column: string; kind: "ean-scientific" | "mixed-decimal" | "mostly-empty"; rows: number; total: number; message: string }
@@ -11,7 +11,8 @@ const SCIENTIFIC = /^\d+(?:[.,]\d+)?[eE]\+?\d+$/;
 /**
  * `targets`: στήλη → κωδικοποιημένος στόχος («field:barcode», «cost», «rrp», «ignore»…). Μετρά μόνο γραμμές με κάποια τιμή.
  * - ean-scientific: στήλη barcode με τιμές σε επιστημονική μορφή που έχασαν ψηφία (το normEan δεν τις δέχεται).
- * - mixed-decimal: στήλη τιμής με αριθμούς και με κόμμα και με τελεία ως υποδιαστολή (μετρά τη μειοψηφία).
+ * - mixed-decimal: στήλη τιμής με αριθμούς και με κόμμα και με τελεία ως υποδιαστολή (μετρά τη μειοψηφία) ή με αμφίσημα
+ *   ποσά «1.299» / «1,299» (χιλιάδες ή υποδιαστολή — μετρούν όλα).
  * - mostly-empty: αντιστοιχισμένη στήλη (όχι φωτογραφίες) κενή σε ≥ 80% των γραμμών.
  */
 export function fileHealth(headers: string[], rows: string[][], targets: Record<number, string>): FileWarning[] {
@@ -28,8 +29,9 @@ export function fileHealth(headers: string[], rows: string[][], targets: Record<
     if (t === "cost" || t === "rrp") {
       let el = 0, en = 0;
       for (const v of vals) { const x = numVote(v); if (x === "el") el++; else if (x === "en") en++; }
-      const few = Math.min(el, en);
-      if (few) out.push({ column, kind: "mixed-decimal", rows: few, total, message: `Η στήλη «${column}» έχει ποσά με κόμμα (${n(el)}) και με τελεία (${n(en)}) ως υποδιαστολή. Τα σαφή διαβάζονται σωστά· τα αμφίσημα (π.χ. «1.250») με τη συχνότερη μορφή — έλεγξέ τα.` });
+      const few = Math.min(el, en), amb = vals.filter(ambiguousAmount).length;
+      const parts = [few ? `ποσά με κόμμα (${n(el)}) και με τελεία (${n(en)}) ως υποδιαστολή` : "", amb ? `${n(amb)} αμφίσημα ποσά (π.χ. «1.299»: 1.299 ή 1299)` : ""].filter(Boolean);
+      if (few || amb) out.push({ column, kind: "mixed-decimal", rows: few + amb, total, message: `Η στήλη «${column}» έχει ${parts.join(" και ")}. Τα αμφίσημα διαβάζονται όπως πάντα (τελεία = χιλιάδες) και σημειώνονται στη γραμμή τους — έλεγξέ τα.` });
     }
     if (t !== "ignore" && !t.startsWith("media:")) {
       const empty = vals.filter((v) => !v).length;

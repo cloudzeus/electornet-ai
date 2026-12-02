@@ -29,7 +29,9 @@ const fromPath = (value: string, nodes: CatNode[]): CatPick | null => {
   const segs = splitCategoryPath(value);
   const leaf = wordsOf(segs[segs.length - 1] ?? "");
   if (!leaf.length) return null;
-  const cands = nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf, true));
+  // ακριβή πρώτα· το πρόθεμα κομμένης λέξης μόνο όταν δεν υπάρχει ακριβές («CPU» δεν πάει στο «CPUs»)
+  const exact = nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf));
+  const cands = exact.length ? exact : nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf, true));
   if (!cands.length) return null;
   const parents = segs.slice(0, -1).map(wordsOf);
   const score = (n: CatNode) => parents.filter((p) => n.path.slice(0, -1).some((a) => sameWords(wordsOf(a), p, true))).length;

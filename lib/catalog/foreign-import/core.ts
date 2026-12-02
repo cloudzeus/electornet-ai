@@ -1,5 +1,5 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
-import { parseSpecCell, labelNorm, matchLabels, guessFromValues, guessStatus, detectNumFormat, parseNumber, parseDims, type TargetDef, type ValueGuess } from "@/lib/data-import";
+import { parseSpecCell, labelNorm, matchLabels, guessFromValues, guessStatus, detectNumFormat, parseNumber, parseMeasure, ambiguousAmount, parseDims, type TargetDef, type ValueGuess } from "@/lib/data-import";
 import { norm, txt, headKey, detectHeaderRow, barcodeKey, normEan, labelKey, numCell } from "@/lib/data-import/values";
 import { applyTransform } from "@/lib/catalog/xml-import/transform-core";
 export { gs1Valid, normEan, gtin14, eanVariants, barcodeKey, sameEan, numCell, labelKey, detectDelimiter, parseCsv, detectHeaderRow, headerSignature, PREVIEW_CELL } from "@/lib/data-import/values";
@@ -53,7 +53,14 @@ export type ForeignRow = {
   supplierAvail?: string | null;
   /** κατάσταση του προμηθευτή μετά την αντιστοίχιση (`statusMap`, αλλιώς αυτόματη αναγνώριση) */
   supplierStatus?: "active" | "obsolete" | null;
+  /** προειδοποιήσεις της ανάγνωσης (αμφίσημο ποσό, διαστάσεις με υποθετική σειρά/μονάδα) — περνούν στη γραμμή του σχεδίου */
+  warnings?: string[];
 };
+
+/** Γραμμή του σχεδίου για ποσό «1.299» / «1,299»: διαβάζεται όπως πάντα (parseMoney), αλλά δεν αποφασίζεται σιωπηλά. */
+export const ambiguousPriceNote = (v: string) => `Η τιμή “${v}” είναι αμφίσημη (${v} ή ${v.replace(/[.,]/g, "")}) — έλεγξέ την`;
+export const DIMS_ASSUMED = "Διαστάσεις: η σειρά/μονάδα υποτέθηκε (Π×Υ×Β σε εκ.) — έλεγξέ τες";
+const warn = (row: ForeignRow, w: string) => { if (!row.warnings?.includes(w)) (row.warnings ??= []).push(w); };
 
 // ---------- Αποθηκευμένες αντιστοιχίσεις ----------
 
@@ -228,9 +235,14 @@ const urls = (cell: string) => cell.split(URL_SPLIT).filter((u) => /^https?:\/\/
 export function toRows(matrix: string[][], headerRow: number, config: MappingConfig, /** όνομα δικής μας μάρκας — για το κομμάτι «Μάρκα» των σύνθετων πεδίων */ brandName?: (id: string) => string | undefined, /** ομάδα χαρακτηριστικών (groupS1Id) μιας κατηγορίας — για τη στήλη `specCell`· χωρίς αυτήν το κελί αγνοείται */ groupOf?: (categoryId: string) => number | null | undefined): ForeignRow[] {
   const cols = Object.entries(config.columns).map(([i, t]) => [Number(i), t] as const).filter(([, t]) => t.kind !== "ignore").sort((a, b) => a[0] - b[0]);
   const out: ForeignRow[] = [];
-  // Μορφή αριθμών ανά στήλη τιμής (1.234,50 ή 1,234.50), από όλες τις γραμμές: το «1.250» διαβάζεται όπως οι υπόλοιπες της στήλης
+  // Μορφή αριθμών ανά στήλη τιμής (1.234,50 ή 1,234.50), από όλες τις γραμμές. Τα αμφίσημα «1.299» / «1,299» ΔΕΝ τα
+  // αποφασίζει η μορφή: μένουν όπως ήταν (το parseMoney τα διαβάζει όπως πάντα) και η γραμμή παίρνει προειδοποίηση.
   const fmt = new Map(cols.filter(([, t]) => t.kind === "cost" || t.kind === "rrp").map(([i]) => [i, detectNumFormat(matrix.slice(headerRow + 1).map((l) => txt(l?.[i])))]));
-  const money = (c: string, i: number) => { const n = parseNumber(c, fmt.get(i) ?? "el"); return n != null && n > 0 ? numCell(n) ?? c : c; };
+  const money = (row: ForeignRow, c: string, i: number) => {
+    if (ambiguousAmount(c)) { warn(row, ambiguousPriceNote(c.trim())); return c; }
+    const n = parseNumber(c, fmt.get(i) ?? "el");
+    return n != null && n > 0 ? numCell(n) ?? c : c;
+  };
   for (let r = headerRow + 1; r < matrix.length; r++) {
     const line = matrix[r] ?? [];
     const cells = cols.map(([i, t]) => [t, txt(line[i]), i] as const);
@@ -251,8 +263,8 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
         case "unit": row.unitId = (config.unitMap && Object.hasOwn(config.unitMap, c) ? config.unitMap[c] : null) ?? row.unitId; break;
         case "mark": row.markId = (config.markMap && Object.hasOwn(config.markMap, c) ? config.markMap[c] : null) ?? row.markId; break;
         case "specCell": specCells.push(c); break;
-        case "cost": row.cost = money(c, i); break;
-        case "rrp": row.rrp = money(c, i); break;
+        case "cost": row.cost = money(row, c, i); break;
+        case "rrp": row.rrp = money(row, c, i); break;
         case "supplierStatus": row.supplierStatus = (config.statusMap && Object.hasOwn(config.statusMap, c) ? config.statusMap[c] : guessStatus(c)) ?? null; break;
         // τιμή χωρίς αντιστοίχιση: η αυτόματη πρόταση (Διαθέσιμο / Μικρό απόθεμα / …), αλλιώς τίποτα
         case "availability": row.supplierAvail = (config.availMap && Object.hasOwn(config.availMap, c) ? config.availMap[c] : guessAvail(c)) ?? null; break;
@@ -325,10 +337,11 @@ const isNum = (s: string) => /^\d+(\.\d+)?$/.test(s);
 const grams = (label: string, v: string) => /\(\s*(g|gr|γρ)\.?\s*\)/i.test(label) || (/\d\s*(g|gr|γρ|γραμμ)/i.test(v) && !/kg|κιλ/i.test(v));
 const kilos = (label: string, v: string) => /kg|κιλ/i.test(`${label} ${v}`);
 const FIRST_NUM = /\d+(?:[.,]\d+)*/;
-const DIM_FIELD = { w: "widthCm", h: "heightCm", d: "lengthCm" } as const;
+const DIM_FIELD = { w: "widthCm", h: "heightCm", d: "lengthCm" } as const, DIM_KEYS = Object.values(DIM_FIELD);
 /**
  * Μία ετικέτα κελιού → πεδίο (μόνο αν δεν το έδωσε ήδη δική του στήλη): βάρος σε κιλά, εγγύηση σε μήνες, διαστάσεις σε εκ.
- * Βάρος μόνο με ρητή μονάδα: «1.009 kg» = 1,009 (κιλά με χιλιάδες δεν υπάρχουν), «1.250 gr» = 1.250 γραμμάρια· σκέτο «670» δεν μαντεύεται.
+ * Βάρος μόνο με ρητή μονάδα: κιλά με έναν διαχωριστή = υποδιαστολή («2,350 kg» = 2,35, «1.009 kg» = 1,009 — χιλιάδες κιλών
+ * δεν υπάρχουν)· γραμμάρια με «1.250 gr» = 1.250 γραμμάρια (χιλιάδες γραμμαρίων υπάρχουν)· σκέτο «670» δεν μαντεύεται.
  */
 function labelField(row: ForeignRow, key: string, label: string, v: string) {
   const set = (k: FieldKey, x: string | null | undefined) => { if (x && isNum(x) && !row.fields[k]) row.fields[k] = x; };
@@ -336,7 +349,7 @@ function labelField(row: ForeignRow, key: string, label: string, v: string) {
   if (key === "weightKg") {
     const g = grams(label, v);
     if (!g && !kilos(label, v)) return;
-    const n = parseNumber(first, g ? "el" : "en");
+    const n = g ? parseNumber(first, "el") : parseMeasure(first);
     if (n != null && n > 0) set("weightKg", applyTransform(numCell(n) ?? "", g ? "g_kg" : "none"));
   } else if (key === "guaranteeMonths") {
     const n = parseNumber(first, "el");
@@ -346,8 +359,9 @@ function labelField(row: ForeignRow, key: string, label: string, v: string) {
     const p = parseDims(v, label); // «Διαστάσεις (HxWxD, mm)»: σειρά και μονάδα από την ετικέτα
     if (!p) return;
     // shortcut: χωρίς σειρά αξόνων στο κείμενο → Π × Υ × Β· επιλογή σειράς από τον χρήστη όταν το ζητήσει αρχείο
-    const f = p.unit === "mm" ? 0.1 : 1;
+    const f = p.unit === "mm" ? 0.1 : 1, before = DIM_KEYS.filter((k) => row.fields[k]).length;
     (p.order ?? ["w", "h", "d"]).forEach((a, i) => set(DIM_FIELD[a], String(Math.round(p.dims[i] * f * 10000) / 10000)));
+    if ((!p.order || !p.unit) && DIM_KEYS.filter((k) => row.fields[k]).length > before) warn(row, DIMS_ASSUMED);
   }
 }
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { detectNumFormat, parseNumber, parseDims } from "./numbers";
+import { detectNumFormat, parseNumber, parseDims, parseMeasure, ambiguousAmount } from "./numbers";
 
 test("parseNumber: ελληνικό κόμμα, αγγλική τελεία", () => {
   assert.equal(parseNumber("111,22", "el"), 111.22);
@@ -32,4 +32,14 @@ test("parseDims: σειρά αξόνων από το κείμενο, μονάδ�
   assert.equal(parseDims("90(Π)x60(Β)x70(Υ) mm (με τη βάση), 90(Π)x10(Β)x50(Υ) mm (χωρίς τη βάση)"), null);
   assert.equal(parseDims("60 x 85"), null);
   assert.deepEqual(parseDims("40 x 30 x 20", "Διαστάσεις (HxWxD, mm)"), { dims: [40, 30, 20], order: ["h", "w", "d"], unit: "mm" });
+});
+test("parseMeasure: ένας διαχωριστής = υποδιαστολή· ambiguousAmount μόνο για «d.ddd»", () => {
+  assert.equal(parseMeasure("2,350"), 2.35);
+  assert.equal(parseMeasure("1.009"), 1.009);
+  assert.equal(parseMeasure("1.234,5"), 1234.5);
+  assert.equal(parseMeasure("670"), 670);
+  assert.equal(ambiguousAmount("1.299"), true);
+  assert.equal(ambiguousAmount("1,299 €"), true);
+  assert.equal(ambiguousAmount("12.50"), false);
+  assert.equal(ambiguousAmount("1.299,00"), false);
 });

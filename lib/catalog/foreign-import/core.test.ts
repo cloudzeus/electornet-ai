@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, type ForeignRow, type Target } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, DIMS_ASSUMED, type ForeignRow, type Target } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -596,9 +596,10 @@ test("suggestTarget από περιεχόμενο: PartNumber με EAN → barco
   assert.deepEqual(suggestTarget("barcode", ["5,21302E+12"]), { kind: "field", key: "barcode" }); // χαλασμένο barcode δεν αλλάζει στόχο
 });
 
-test("toRows: τιμή «1.250» σε στήλη με αγγλική μορφή = 1,25· ελληνικό κόμμα μένει σωστό", () => {
+test("toRows: αγγλική μορφή στήλης για σαφή ποσά· το αμφίσημο «1.250» δεν το αποφασίζει η στήλη (μένει 1250 + προειδοποίηση)", () => {
   const en = toRows([["cost"], ["3.10"], ["12.50"], ["1.250"]], 0, { columns: { 0: { kind: "cost" } }, brandMap: {}, categoryMap: {} });
-  assert.deepEqual(en.map((r) => parseMoney(r.cost!)), [3.1, 12.5, 1.25]);
+  assert.deepEqual(en.map((r) => parseMoney(r.cost!)), [3.1, 12.5, 1250]);
+  assert.equal(en[2].warnings?.length, 1);
   const el = toRows([["timi"], ["111,22"], ["1.250"]], 0, { columns: { 0: { kind: "rrp" } }, brandMap: {}, categoryMap: {} });
   assert.deepEqual(el.map((r) => parseMoney(r.rrp!)), [111.22, 1250]);
   assert.equal(toRows([["cost"], ["κατόπιν"]], 0, { columns: { 0: { kind: "cost" } }, brandMap: {}, categoryMap: {} })[0].cost, "κατόπιν");
@@ -644,4 +645,23 @@ test("ετικέτα → βάρος: «1.009 kg» = 1,009, «1.250 gr» = 1,25, 
   assert.equal(one("Εγγύηση : Χωρίς Εγγύηση").guaranteeMonths, undefined);
   assert.equal(one("Εγγύηση (έτη) : 2").guaranteeMonths, "24");
   assert.deepEqual(one("Dimensions (H x W x D, mm) : 400 x 300 x 200"), { code: "A", heightCm: "40", widthCm: "30", lengthCm: "20" });
+});
+
+test("αμφίσημη τιμή «1.299»: διαβάζεται όπως πάντα (1299) με προειδοποίηση· σαφείς τιμές χωρίς", () => {
+  const cfgP = { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "cost" } } as const, brandMap: {}, categoryMap: {}, sheetCategoryId: "c" };
+  const rows = toRows([["k", "p"], ["A", "12.50"], ["B", "99.90"], ["C", "1.299"]], 0, cfgP);
+  assert.deepEqual(rows.map((r) => parseMoney(r.cost ?? "")), [12.5, 99.9, 1299]);
+  assert.deepEqual(rows.map((r) => r.warnings ?? []), [[], [], ["Η τιμή “1.299” είναι αμφίσημη (1.299 ή 1299) — έλεγξέ την"]]);
+  const el = toRows([["k", "p"], ["A", "111,22"], ["B", "80"]], 0, cfgP);
+  assert.deepEqual(el.map((r) => parseMoney(r.cost ?? "")), [111.22, 80]);
+  assert.ok(el.every((r) => !r.warnings));
+});
+
+test("βάρος σε κιλά: ένας διαχωριστής = υποδιαστολή· διαστάσεις χωρίς σειρά/μονάδα → προειδοποίηση", () => {
+  const one = (attr: string) => toRows([["k", "a"], ["A", attr]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "1": { [labelNorm("Βάρος")]: "field:weightKg", [labelNorm("Διαστάσεις")]: "field:dims" } } }, undefined, () => 1)[0];
+  assert.equal(one("Βάρος : 2,350 kg").fields.weightKg, "2.35");
+  assert.equal(one("Βάρος : 1.009 kg").fields.weightKg, "1.009");
+  assert.equal(one("Βάρος : 670 gr").fields.weightKg, "0.67");
+  assert.deepEqual(one("Διαστάσεις : 10 x 20 x 30").warnings, [DIMS_ASSUMED]);
+  assert.equal(one("Διαστάσεις : 350(W)x201(D)x405(H) mm.").warnings, undefined);
 });

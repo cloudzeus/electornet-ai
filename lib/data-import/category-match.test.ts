@@ -78,3 +78,8 @@ test("κομμένο όνομα («Τηλεόραση & Περ») ταιριάζ
   assert.equal(matchCategory({ value: "Εικόνα > Τηλεόραση & Περ", name: "x" }, { nodes, memory: {}, siblings: [] })?.categoryId, "tvp");
   assert.equal(matchCategory({ value: "Εικόνα > Τηλεόραση & Περιφερι", name: "x" }, { nodes, memory: {}, siblings: [] })?.categoryId, "tvp");
 });
+test("ακριβές φύλλο πριν από πρόθεμα: «CPU» → «CPU» (όχι «CPUs»), σίγουρο", () => {
+  const nodes: CatNode[] = [{ id: "cpu", path: ["Υπολογιστές", "CPU"], groupS1Id: 1 }, { id: "cpus", path: ["Υπολογιστές", "CPUs"], groupS1Id: 2 }];
+  const r = matchCategory({ value: "Υπολογιστές > CPU", name: "x" }, { nodes, memory: {}, siblings: [] });
+  assert.equal(r?.categoryId, "cpu"); assert.equal(r?.sure, true);
+});
