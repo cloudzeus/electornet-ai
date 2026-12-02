@@ -38,3 +38,9 @@ test("collectLabels: πλήθος, 3 δείγματα, ταξινόμηση", ()
   assert.equal(r[0].label, "Βάρος"); assert.equal(r[0].count, 5); assert.equal(r[0].samples.length, 3);
   assert.equal(r[1].label, "Χρώμα");
 });
+test("κοντές ετικέτες δεν ταιριάζουν άσχετα· μακριά με ένα τυπογραφικό ναι", () => {
+  const d: TargetDef[] = [{ key: "weight", name: "Βάρος" }, { key: "width", name: "Πλάτος" }, { key: "cap", name: "Χωρητικότητα" }];
+  for (const l of ["Βάθος", "Πλάτη", "Βάρη"]) assert.equal(matchLabels(L(l), d, {})[0].how, "none", l);
+  const r = matchLabels(L("Χωριτικότητα"), d, {})[0];
+  assert.deepEqual([r.key, r.how], ["cap", "similar"]);
+});

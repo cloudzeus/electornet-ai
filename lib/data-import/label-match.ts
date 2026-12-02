@@ -48,9 +48,10 @@ function matchOne(c: string, defs: { def: TargetDef; name: string; aliases: stri
   if (al.length === 1) return { key: al[0].def.key, how: "alias", score: 1 };
   if (al.length > 1) return { key: null, how: "none", score: 0 };
   if (c.length <= 2) return { key: null, how: "none", score: 0 }; // πολύ μικρό για ασφαλή ομοιότητα
+  const len = fold(c).length, maxDist = len >= 8 ? 2 : len >= 6 ? 1 : 0; // κοντές ετικέτες: μόνο καθαρό πρόθεμα
   const scored = defs.map((d) => {
     const j = jaccard(c, d.name), dist = prefixDistance(fold(c), fold(d.name));
-    return { d, s: Math.max(j >= 0.6 ? j : 0, dist <= 2 ? 0.9 - 0.1 * dist : 0) };
+    return { d, s: Math.max(j >= 0.6 ? j : 0, dist <= maxDist ? 0.9 - 0.1 * dist : 0) };
   }).filter((x) => x.s > 0);
   if (!scored.length) return { key: null, how: "none", score: 0 };
   const top = Math.max(...scored.map((x) => x.s));
