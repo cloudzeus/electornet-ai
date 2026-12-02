@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { collectLabels, matchLabels, labelNorm, type LabelStat, type TargetDef } from "./label-match";
+
+const L = (...labels: string[]): LabelStat[] => labels.map((label) => ({ label, count: 1, samples: [] }));
+const defs: TargetDef[] = [
+  { key: "energy", name: "Ενεργειακή κλάση" }, { key: "weight", name: "Βάρος" },
+  { key: "cap", name: "Χωρητικότητα" }, { key: "color", name: "Χρώμα", aliases: ["Απόχρωση"] },
+];
+
+test("labelNorm: παρένθεση και «:» στο τέλος", () => {
+  assert.equal(labelNorm("Βάρος (kg):"), "βαροσ");
+  assert.equal(labelNorm("Μέγεθος (EU)"), "μεγεθοσ");
+});
+test("exact με μονάδα και χωρίς τόνους", () => {
+  const r = matchLabels(L("Ενεργειακή Κλάση (EU)", "Βάρος (kg)", "Χωρητικοτητα"), defs, {});
+  assert.deepEqual(r.map((x) => [x.key, x.how, x.score]), [["energy", "exact", 1], ["weight", "exact", 1], ["cap", "exact", 1]]);
+});
+test("memory νικά το exact, ignore → null, κλειδί με άλλη γραφή", () => {
+  assert.deepEqual(matchLabels(L("Βάρος"), defs, { "βάρος": "cap" })[0], { label: "Βάρος", key: "cap", how: "memory", score: 1 });
+  assert.equal(matchLabels(L("Χρώμα"), defs, { Χρώμα: "ignore" })[0].key, null);
+  assert.equal(matchLabels(L("ΒΑΡΟΣ (kg)"), defs, { Βάρος: "cap" })[0].how, "memory");
+});
+test("alias", () => assert.equal(matchLabels(L("Απόχρωση"), defs, {})[0].how, "alias"));
+test("δίγλωσσες ετικέτες", () => {
+  assert.deepEqual(matchLabels(L("Weight / Βάρος", "Colour / Χρώμα"), defs, {}).map((x) => [x.key, x.how]), [["weight", "exact"], ["color", "exact"]]);
+});
+test("similar με σκορ· ισοπαλία και πολύ μικρή ετικέτα → none", () => {
+  const r = matchLabels(L("Ενεργειακή κλάση A+++"), defs, {})[0];
+  assert.equal(r.how, "similar"); assert.ok(r.score > 0 && r.score < 1);
+  const tie: TargetDef[] = [{ key: "a", name: "Πλάτος συσκευής" }, { key: "b", name: "Πλάτος πόρτας" }];
+  assert.equal(matchLabels(L("Πλάτος"), tie, {})[0].how, "none");
+  assert.equal(matchLabels(L("Βα"), defs, {})[0].how, "none");
+});
+test("collectLabels: πλήθος, 3 δείγματα, ταξινόμηση", () => {
+  const cells = ["Βάρος: 5\nΧρώμα: Λευκό", "Βάρος: 6\nΧρώμα: Μαύρο", "Βάρος: 7", "Βάρος: 5", "Βάρος: 8"];
+  const r = collectLabels(cells);
+  assert.equal(r[0].label, "Βάρος"); assert.equal(r[0].count, 5); assert.equal(r[0].samples.length, 3);
+  assert.equal(r[1].label, "Χρώμα");
+});
