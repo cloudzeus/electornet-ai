@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyRow, dupOfRows, lostEanWarning } from "./supplier-import-core";
+import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan } from "./supplier-import-core";
 import type { FoundItem } from "./import-hub/resolve-core";
 
 const item = (source: FoundItem["source"], onWeb = true): FoundItem => ({
@@ -37,13 +37,33 @@ test("entersEshop όταν το είδος υπάρχει αλλά δεν είν
   assert.equal(classifyRow("new", undefined, item("live", false), null).entersEshop, true);
 });
 
-test("#4 ίδιος κωδικός δύο φορές: η δεύτερη γραμμή είναι διπλή· είδος που υπάρχει ήδη γίνεται fill, όχι σφάλμα", () => {
+test("#4 ίδιος κωδικός δύο φορές: η δεύτερη γραμμή είναι διπλή με παραπομπή· είδος που υπάρχει ήδη γίνεται fill, όχι σφάλμα", () => {
   const dups = dupOfRows([
-    { rowNo: 2, mtrl: null, code: "ABC-1" }, { rowNo: 3, mtrl: null, code: "abc-1" },
-    { rowNo: 4, mtrl: 7 }, { rowNo: 5, mtrl: 7 }, { rowNo: 6, mtrl: null, barcode: "4006381333931" }, { rowNo: 7, mtrl: null, barcode: "04006381333931" },
+    { rowNo: 2, sheet: "A", mtrl: null, code: "ABC-1" }, { rowNo: 3, sheet: "B", mtrl: null, code: "abc-1" },
+    { rowNo: 4, sheet: "A", mtrl: 7 }, { rowNo: 5, sheet: "A", mtrl: 7 }, { rowNo: 6, sheet: "A", mtrl: null, barcode: "4006381333931" }, { rowNo: 7, sheet: "A", mtrl: null, barcode: "04006381333931" },
   ]);
-  assert.deepEqual(dups, [null, 2, null, 4, null, 6]);
+  assert.deepEqual(dups, [null, { rowNo: 2, sheet: "A" }, null, { rowNo: 4, sheet: "A" }, null, { rowNo: 6, sheet: "A" }]);
+  assert.equal(classifyRow("new", undefined, null, dups[1]).error, "Το ίδιο είδος υπάρχει και στη γραμμή 2 του φύλλου «A»");
+  assert.equal(classifyRow("new", undefined, null, { rowNo: 2 }).error, "Το ίδιο είδος υπάρχει και στη γραμμή 2");
   assert.equal(classifyRow("new", undefined, item("mirror"), dups[0]).action, "fill");
+});
+test("createOnly: νέο που υπάρχει ήδη (και ανενεργό) είναι σφάλμα, όχι fill", () => {
+  for (const src of ["mirror", "inactive"] as const) {
+    const d = classifyRow("new", undefined, item(src), null, { createOnly: true });
+    assert.equal(d.action, "error"); assert.equal(d.error, "Υπάρχει ήδη στο SoftOne (MTRL 7)");
+  }
+  assert.equal(classifyRow("new", undefined, null, null, { createOnly: true }).action, "create");
+});
+test("fill σε είδος άλλης μάρκας → σφάλμα· ίδια μάρκα ή άγνωστη → fill", () => {
+  const other = { ...item("mirror"), manufacturerS1Id: 5 };
+  assert.match(classifyRow("new", undefined, other, null, { brandS1Id: 9 }).error!, /άλλης μάρκας/);
+  assert.equal(classifyRow("new", undefined, other, null, { brandS1Id: 5 }).action, "fill");
+  assert.equal(classifyRow("new", undefined, other, null, { brandS1Id: null }).action, "fill");
+  assert.equal(classifyRow("existing", "7", other, null, { brandS1Id: 9 }).action, "update");
+});
+test("withoutLostEan: χαλασμένο EAN φεύγει από τα πεδία, σωστό μένει", () => {
+  assert.deepEqual(withoutLostEan({ barcode: "5.90123E+12", name: "x" } as { barcode?: string; name: string }), { name: "x" });
+  assert.deepEqual(withoutLostEan({ barcode: "5901234123457" }), { barcode: "5901234123457" });
 });
 test("#5 ανενεργό (ISACTIVE=0) δεν αντιμετωπίζεται ως νέο", () => {
   assert.notEqual(classifyRow("new", undefined, item("inactive", false), null).action, "create");

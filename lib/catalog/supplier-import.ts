@@ -13,8 +13,8 @@ import { webNameOf, leadSentence } from "@/lib/catalog/foreign-import/pending-co
 import { draftShortDesc } from "@/lib/catalog/marketing-copy";
 import { blankOnly, newSpecs, fillBlankMemo, sameEan, buildMatchIndex, resolveMatches, type ForeignRow } from "@/lib/catalog/foreign-import/core";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
-import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/resolve-core";
-import { classifyRow, dupOfRows, lostEanWarning, type RowKind } from "@/lib/catalog/supplier-import-core";
+import { uncheckedWarning, probeFailedWarning, type FoundItem } from "@/lib/catalog/import-hub/resolve-core";
+import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, type RowKind } from "@/lib/catalog/supplier-import-core";
 import { stdFollowCcc } from "@/lib/catalog/dims-missing-core";
 
 /**
@@ -31,6 +31,8 @@ export interface ImportOptions {
   onlyBlank?: boolean;
   /** Είδη του SoftOne εκτός καθρέφτη (χωρίς web κατηγορία), όπως τα βρήκε ο έλεγχος — αλλιώς «Δεν βρέθηκε είδος με MTRL» */
   extraItems?: ExtraItem[];
+  /** Έγκριση νέου είδους: ό,τι υπάρχει ήδη στο SoftOne είναι σφάλμα, ποτέ «συμπλήρωση» */
+  createOnly?: boolean;
 }
 export type ExtraItem = NonNullable<ReturnType<typeof mapItem>>;
 type Item = Pick<S1Item, "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg">;
@@ -66,23 +68,37 @@ async function decide(file: ParsedFile, opts: ImportOptions) {
   const brand = brandId ? await db.brand.findUnique({ where: { id: brandId }, select: { id: true, name: true, s1Id: true } }) : null;
   const warnings = [...file.warnings];
   if (!brand) warnings.push("Δεν ξέρουμε σε ποια μάρκα ανήκει το αρχείο — διάλεξε μάρκα.");
-  const groups = await loadGroups([...new Set(file.rows.map((r) => r.groupS1Id))]);
+  const lostOf = file.rows.map((r) => lostEanWarning(r.fields.barcode));
+  // EAN που χάλασε από το Excel: μένει μόνο η προειδοποίηση — δεν γίνεται κλειδί αντιστοίχισης ούτε γράφεται
+  const prows = file.rows.map((r) => ({ ...r, fields: withoutLostEan(r.fields) }));
+  const groups = await loadGroups([...new Set(prows.map((r) => r.groupS1Id))]);
   const t = (x?: string) => (x ?? "").trim();
   const kindOf = (r: ParsedRow): RowKind => file.meta?.kind === "new" ? "new" : file.meta?.kind === "existing" ? "existing" : r.fields.mtrl ? "existing" : "new";
   // Στα νέα, ο κωδικός που θα πάρει το είδος (κωδικός ή κωδικός κατασκευαστή) είναι και το κλειδί αναζήτησης
   const codeOf = (r: ParsedRow) => t(r.fields.code) || (kindOf(r) === "new" ? t(r.fields.factoryCode) : "");
-  const keyMtrls = file.rows.map((r) => Number(r.fields.mtrl)).filter((n) => Number.isInteger(n) && n > 0);
+  // Είδη που ο καλών έδωσε ήδη (π.χ. foreign/XML): μπαίνουν στον εντοπισμό και δεν ξαναψάχνονται
+  const brandRows = await db.brand.findMany({ where: { s1Id: { not: null } }, select: { id: true, s1Id: true } });
+  const brandOfS1 = new Map(brandRows.map((b) => [b.s1Id!, b.id]));
+  const given: FoundItem[] = (opts.extraItems ?? []).map((o) => ({
+    mtrl: o.mtrl, code: o.code, name: o.name, barcode: o.barcode, factoryCode: o.factoryCode, brandId: o.manufacturerS1Id != null ? brandOfS1.get(String(o.manufacturerS1Id)) ?? null : null,
+    active: o.active, onWeb: false, webExcluded: false, specGroupS1Id: o.specGroupS1Id, webCat1: o.webCat1, webCat2: o.webCat2, source: o.active ? "live" : "inactive",
+    stock: 0, price: null, manufacturerS1Id: o.manufacturerS1Id, vatS1Id: o.vatS1Id, shortDesc: null, longDesc: null,
+  }));
+  const gMtrl = new Set(given.map((g) => g.mtrl)), gCode = new Set(given.flatMap((g) => [g.code, g.factoryCode ?? ""]).filter(Boolean).map((c) => c.toLowerCase()));
+  const keyMtrls = prows.map((r) => Number(r.fields.mtrl)).filter((n) => Number.isInteger(n) && n > 0 && !gMtrl.has(n));
   // Κοινός εντοπισμός (καθρέφτης, ενεργά εκτός web, ανενεργά): ένα είδος που υπάρχει ήδη δεν είναι ποτέ «νέο»
-  const { items: found, extra: resolved, unchecked, probeFailed } = await resolveItems({
-    mtrls: keyMtrls, codes: [...new Set(file.rows.map(codeOf).filter(Boolean))],
-    factoryCodes: [...new Set(file.rows.map((r) => t(r.fields.factoryCode)).filter(Boolean))],
-    barcodes: [...new Set(file.rows.map((r) => t(r.fields.barcode)).filter(Boolean))],
+  const { items: fromResolve, extra: resolved, unchecked, probeFailed } = await resolveItems({
+    mtrls: keyMtrls, codes: [...new Set(prows.map(codeOf).filter(Boolean))].filter((c) => !gCode.has(c.toLowerCase())),
+    factoryCodes: [...new Set(prows.map((r) => t(r.fields.factoryCode)).filter(Boolean))].filter((c) => !gCode.has(c.toLowerCase())),
+    barcodes: [...new Set(prows.map((r) => t(r.fields.barcode)).filter(Boolean))].filter((b) => !given.some((g) => sameEan(g.barcode, b))),
   }, { inactiveLimit: 40 });
+  const found = [...fromResolve, ...given.filter((g) => !fromResolve.some((f) => f.mtrl === g.mtrl))];
   const foundOf = new Map(found.map((i) => [i.mtrl, i]));
   const index = buildMatchIndex(found);
   // Μία γραμμή τη φορά: το resolveMatches διαβάζει μόνο rowNo, fields και brandId
-  const matches = file.rows.map((r) => resolveMatches([{ rowNo: r.rowNo, fields: { ...r.fields, code: codeOf(r) }, brandId: null } as unknown as ForeignRow], index)[0]);
-  const dups = dupOfRows(file.rows.map((r, i) => ({ rowNo: r.rowNo, mtrl: matches[i].mtrl, code: codeOf(r), barcode: r.fields.barcode, skip: matches[i].mtrl == null && !!matches[i].problem })));
+  const matches = prows.map((r) => resolveMatches([{ rowNo: r.rowNo, fields: { ...r.fields, code: codeOf(r) }, brandId: brand?.id ?? null } as unknown as ForeignRow], index)[0]);
+  const multiSheet = new Set(prows.map((r) => r.sheet)).size > 1;
+  const dups = dupOfRows(prows.map((r, i) => ({ rowNo: r.rowNo, sheet: r.sheet, mtrl: matches[i].mtrl, code: codeOf(r), barcode: r.fields.barcode, skip: matches[i].mtrl == null && !!matches[i].problem })));
   const matchedMtrls = [...new Set(matches.map((m) => m.mtrl).filter((x): x is number => x != null))];
   const [mirror, products] = await Promise.all([
     db.s1Item.findMany({ where: { mtrl: { in: matchedMtrls } } }),
@@ -95,7 +111,7 @@ async function decide(file: ParsedFile, opts: ImportOptions) {
   const productOf = new Map(products.map((p) => [p.erpCode, p]));
   const seenBarcode = new Map<string, string>();
 
-  const rows = file.rows.map((r, i) => {
+  const rows = prows.map((r, i) => {
     const g = groups.get(r.groupS1Id)!;
     const out: PlanRow & { raw: ParsedRow; item?: Item; memo?: string; webGroup?: boolean; fieldTo: Partial<Record<FieldKey, string>>; specTo: { label: string; value: string }[] } =
       { key: `${r.sheet}#${r.rowNo}`, sheet: r.sheet, rowNo: r.rowNo, groupS1Id: r.groupS1Id, group: g.name, action: "unchanged", title: r.fields.name ?? "", changes: [], errors: [], warnings: [], raw: r, fieldTo: {}, specTo: [] };
@@ -105,13 +121,14 @@ async function decide(file: ParsedFile, opts: ImportOptions) {
     if ((r.fields.name ?? "").length > 128) out.errors.push(`Το όνομα έχει ${r.fields.name!.length} χαρακτήρες (έως 128).`);
     const m = matches[i], match = m.mtrl != null ? foundOf.get(m.mtrl) ?? null : null;
     if (match && m.matchedBy && m.matchedBy !== "factory") out.matchedBy = m.matchedBy;
-    const lost = lostEanWarning(r.fields.barcode); if (lost) out.warnings.push(lost);
+    if (lostOf[i]) out.warnings.push(lostOf[i]!);
+    if (match && m.problem) out.warnings.push(m.problem);
     if (!match) {
       // Δεν ελέγχθηκαν όλα τα κλειδιά για ανενεργά: το είδος μπορεί να υπάρχει ήδη
       if (unchecked > 0) out.warnings.push(uncheckedWarning(unchecked));
       if (probeFailed > 0) out.warnings.push(probeFailedWarning(probeFailed));
     }
-    const d = match == null && m.problem ? { action: "error" as const, policy: "changed" as const, entersEshop: false, error: m.problem } : classifyRow(kindOf(r), r.fields.mtrl, match, dups[i]);
+    const d = match == null && m.problem ? { action: "error" as const, policy: "changed" as const, entersEshop: false, error: m.problem } : classifyRow(kindOf(r), r.fields.mtrl, match, dups[i] && { ...dups[i]!, sheet: multiSheet ? dups[i]!.sheet : undefined }, { createOnly: opts.createOnly, brandS1Id: brand?.s1Id ? Number(brand.s1Id) : null });
     out.entersEshop = d.entersEshop;
     if (d.note) out.warnings.push(d.note);
     if (d.action === "error") { out.action = "error"; out.errors.push(d.error!); return out; }
@@ -182,7 +199,7 @@ async function decide(file: ParsedFile, opts: ImportOptions) {
     out.action = out.errors.length ? "error" : "create";
     return out;
   });
-  return { brand, warnings, rows };
+  return { brand, warnings, rows, probeFailed };
 }
 
 export async function planImport(file: ParsedFile, opts: ImportOptions): Promise<Plan> {
@@ -209,6 +226,8 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
   for (const r of d.rows.filter((x) => want.has(x.key))) {
     if (r.action === "error") { out.push({ key: r.key, ok: false, message: r.errors.join(" ") }); continue; }
     if (r.action === "unchanged") { out.push({ key: r.key, ok: true, message: "Καμία αλλαγή." }); continue; }
+    // Αν ο έλεγχος ανενεργών απέτυχε τώρα, ένα είδος που υπάρχει μπορεί να φαίνεται «νέο» — δεν δημιουργούμε διπλό
+    if (r.action === "create" && d.probeFailed > 0) { out.push({ key: r.key, ok: false, message: "Ο έλεγχος στο SoftOne απέτυχε — δεν δημιουργήθηκε, ξαναδοκίμασε." }); continue; }
     try {
       if (r.action === "update" || r.action === "fill") out.push({ key: r.key, ...(opts.toSoftone ? await updateInSoftone(r, groups.get(r.groupS1Id)!) : await updateEshopOnly(r)) });
       else out.push({ key: r.key, ...(opts.toSoftone ? await createInSoftone(r, d.brand!, groups.get(r.groupS1Id)!, opts) : await createEshopOnly(r, d.brand!, opts)) });

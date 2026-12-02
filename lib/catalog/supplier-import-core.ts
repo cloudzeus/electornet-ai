@@ -7,9 +7,22 @@ export type RowKind = "existing" | "new"; // από το SheetMeta.kind
 export type WritePolicy = "changed" | "blanks";
 export interface RowDecision { action: "create" | "update" | "fill" | "error"; mtrl?: number; policy: WritePolicy; entersEshop: boolean; note?: string; error?: string }
 
-export function classifyRow(kind: RowKind, _mtrlCell: string | undefined, match: FoundItem | null, dupOf: number | null): RowDecision {
+/** `sheet` μόνο όταν το αρχείο έχει πολλά φύλλα (ο αριθμός γραμμής δεν αρκεί) */
+export type DupRef = { rowNo: number; sheet?: string };
+/** `createOnly`: έγκριση νέου είδους — ό,τι υπάρχει ήδη δεν συμπληρώνεται, είναι σφάλμα· `brandS1Id`: κατασκευαστής της μάρκας του αρχείου */
+export interface ClassifyOpts { createOnly?: boolean; brandS1Id?: number | null }
+
+export function classifyRow(kind: RowKind, _mtrlCell: string | undefined, match: FoundItem | null, dupOf: DupRef | number | null, o: ClassifyOpts = {}): RowDecision {
   const entersEshop = match != null && match.source !== "inactive" && !match.onWeb;
-  if (dupOf != null) return { action: "error", policy: "changed", entersEshop, error: `Το ίδιο είδος υπάρχει και στη γραμμή ${dupOf}` };
+  if (dupOf != null) {
+    const d = typeof dupOf === "number" ? { rowNo: dupOf } : dupOf;
+    return { action: "error", policy: "changed", entersEshop, error: `Το ίδιο είδος υπάρχει και στη γραμμή ${d.rowNo}${d.sheet ? ` του φύλλου «${d.sheet}»` : ""}` };
+  }
+  if (match && kind === "new") {
+    if (o.createOnly) return { action: "error", policy: "changed", entersEshop, error: `Υπάρχει ήδη στο SoftOne (MTRL ${match.mtrl})` };
+    const m = match.manufacturerS1Id;
+    if (m != null && o.brandS1Id != null && m !== o.brandS1Id) return { action: "error", policy: "changed", entersEshop, error: `Το είδος στο SoftOne (MTRL ${match.mtrl}) είναι άλλης μάρκας (κατασκευαστής ${m}) — έλεγξε κωδικό/EAN` };
+  }
   if (!match) {
     return kind === "existing"
       ? { action: "error", policy: "changed", entersEshop, error: "Δεν βρέθηκε στο SoftOne ούτε με κωδικό/EAN" }
@@ -26,15 +39,15 @@ export function classifyRow(kind: RowKind, _mtrlCell: string | undefined, match:
  * Για κάθε γραμμή, ο αριθμός της πρώτης προγενέστερης γραμμής που δείχνει στο ίδιο είδος: ίδιο MTRL όταν βρέθηκε είδος,
  * αλλιώς ίδιος κωδικός ή ίδιο EAN (νέα είδη που δεν υπάρχουν ακόμη). Γραμμή με πρόβλημα αντιστοίχισης δεν συμμετέχει.
  */
-export function dupOfRows(rows: { rowNo: number; mtrl: number | null; code?: string; barcode?: string; skip?: boolean }[]): (number | null)[] {
-  const seen = new Map<string, number>();
+export function dupOfRows(rows: { rowNo: number; sheet?: string; mtrl: number | null; code?: string; barcode?: string; skip?: boolean }[]): (DupRef | null)[] {
+  const seen = new Map<string, DupRef>();
   return rows.map((r) => {
     if (r.skip) return null;
     const code = r.code?.trim().toLowerCase();
     const ean = barcodeKey(r.barcode);
     const keys = r.mtrl != null ? [`m${r.mtrl}`] : [code && `c${code}`, ean && `e${ean}`].filter((k): k is string => !!k);
     const prev = keys.map((k) => seen.get(k)).find((n) => n != null);
-    for (const k of keys) if (!seen.has(k)) seen.set(k, r.rowNo);
+    for (const k of keys) if (!seen.has(k)) seen.set(k, { rowNo: r.rowNo, sheet: r.sheet });
     return prev ?? null;
   });
 }
@@ -43,4 +56,11 @@ export function dupOfRows(rows: { rowNo: number; mtrl: number | null; code?: str
 export function lostEanWarning(cell: string | undefined): string | null {
   const s = (cell ?? "").trim();
   return /^\d+(?:[.,]\d+)?[eE][+-]?\d+$/.test(s) && normEan(s) == null ? "Το EAN χάλασε από το Excel (επιστημονική μορφή): άλλαξε τη στήλη σε Κείμενο" : null;
+}
+
+/** Τα πεδία της γραμμής χωρίς το barcode όταν αυτό χάλασε από το Excel — ούτε κλειδί αντιστοίχισης ούτε τιμή προς εγγραφή. */
+export function withoutLostEan<T extends { barcode?: string }>(fields: T): T {
+  if (!lostEanWarning(fields.barcode)) return fields;
+  const { barcode: _b, ...rest } = fields;
+  return rest as T;
 }
