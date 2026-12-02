@@ -21,8 +21,9 @@ const n = (x: number) => x.toLocaleString("el-GR");
  * Κατηγορία ανά διαδρομή, όχι ανά είδος. `value`: κλειδί → id κατηγορίας, null = «Αφήνω χωρίς κατηγορία», απουσία = δεν
  * αποφασίστηκε. Οι βέβαιες τις προεπιλέγει το project (φαίνονται ως «Βέβαιη» και αλλάζουν)· οι αβέβαιες ποτέ χωρίς επιλογή.
  */
-export function PathCategoryMapper({ paths, value, onChange, options, memoryOn, labels = LABELS_EL }: {
-  paths: PathItem[]; value: Record<string, string | null>; onChange: (key: string, id: string | null) => void;
+export function PathCategoryMapper({ help, paths, value, onChange, options, memoryOn, confirmed, onAccept, labels = LABELS_EL }: {
+  /** κλειδί βοήθειας (data-help) */ help?: string; paths: PathItem[]; value: Record<string, string | null>; onChange: (key: string, id: string | null) => void;
+  /** διαδρομές που ο χρήστης επιβεβαίωσε ρητά · «Αποδοχή των βέβαιων» (όλες μαζί) */ confirmed?: Set<string>; onAccept?: (keys: string[]) => void;
   /** όλες οι κατηγορίες για ελεύθερη επιλογή */ options: Choice[]; /** false: η μνήμη δεν είναι ενεργή — οι επιλογές ισχύουν μόνο για αυτό το αρχείο */ memoryOn: boolean; labels?: ImportLabels;
 }) {
   const L = labels.paths;
@@ -41,8 +42,9 @@ export function PathCategoryMapper({ paths, value, onChange, options, memoryOn, 
   const open = states.filter(([, s]) => s === "maybe" || s === "none");
   const count = (s: State) => states.filter(([, x]) => x === s);
   const shown = onlyOpen ? open : states;
+  const unconfirmed = count("sure").filter(([p]) => !confirmed?.has(p.key)).map(([p]) => p.key);
   return (
-    <div data-help="foreign.pathcats" className="grid gap-4 min-w-0">
+    <div data-help={help} className="grid gap-4 min-w-0">
       <div className="grid gap-1">
         <h4 className="m-0 flex items-center gap-2 font-semibold text-foreground text-[length:var(--fs-18)]"><FolderTree className="size-[18px] text-[var(--di-accent,var(--primary))]" aria-hidden />{L.title}</h4>
         <p className="m-0 text-muted-foreground text-[length:var(--fs-14)] max-w-[75ch]">{L.hint}</p>
@@ -61,11 +63,16 @@ export function PathCategoryMapper({ paths, value, onChange, options, memoryOn, 
         </ul>
       </div>
       <Notice tone="info">{memoryOn ? L.memoryNote : L.memoryOff}</Notice>
+      <div className="flex flex-wrap items-center justify-between gap-2">
       <div role="radiogroup" aria-label={L.title} className="flex flex-wrap gap-2">
         {[{ v: false, t: fmt(L.showAll, { n: paths.length }) }, { v: true, t: fmt(L.onlyOpen, { n: open.length }) }].map((o) => (
           <button key={String(o.v)} type="button" role="radio" aria-checked={onlyOpen === o.v} onClick={() => setOnlyOpen(o.v)}
             className={`min-h-11 rounded-[10px] border px-3.5 text-[length:var(--fs-14)] ${onlyOpen === o.v ? "font-semibold border-[var(--di-accent,var(--primary))] shadow-[inset_0_0_0_1px_var(--di-accent,var(--primary))]" : ""}`}>{o.t}</button>
         ))}
+      </div>
+      {onAccept && unconfirmed.length > 0 && (
+        <button type="button" onClick={() => onAccept(unconfirmed)} className="min-h-11 inline-flex items-center gap-1.5 rounded-[10px] px-3.5 font-semibold text-white bg-[var(--di-accent,var(--primary))] text-[length:var(--fs-14)]"><Check className="size-4" aria-hidden />{unconfirmed.length === 1 ? L.acceptSureOne : fmt(L.acceptSure, { n: unconfirmed.length })}</button>
+      )}
       </div>
       {!shown.length && <p className="m-0 text-muted-foreground text-[length:var(--fs-14)]">{L.empty}</p>}
       <ul className="m-0 p-0 list-none grid gap-2.5 min-w-0">
@@ -85,6 +92,7 @@ export function PathCategoryMapper({ paths, value, onChange, options, memoryOn, 
                 <ChoiceSelect label={fmt(L.target, { p: p.trail.join(" › ") })} value={v ?? ""} onChange={(id) => onChange(p.key, id)} choices={choices} placeholder={L.choose} />
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Tag tone={TONE[s]}>{L.tag[s]}</Tag>
+                  {s === "sure" && confirmed?.has(p.key) && <Tag tone="sure"><Check className="size-3.5" aria-hidden />{L.confirmed}</Tag>}
                   {shownCand && shownCand.evidence.map((e) => <Tag key={e} tone="muted">{e}</Tag>)}
                   {shownCand && <span className="text-muted-foreground text-[length:var(--fs-13)] tabular-nums">{fmt(L.share, { p: Math.round(shownCand.share * 100) })}</span>}
                 </div>
@@ -92,7 +100,7 @@ export function PathCategoryMapper({ paths, value, onChange, options, memoryOn, 
                 {second && (s === "maybe" || s === "sure") && <p className="m-0 text-muted-foreground text-[length:var(--fs-13)] [overflow-wrap:anywhere]">{fmt(L.second, { c: second.label })}</p>}
               </div>
               <div className="flex flex-wrap gap-2 md:flex-col md:items-stretch">
-                {s === "maybe" && top && <button type="button" onClick={() => onChange(p.key, top.id)} className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-[10px] border px-3.5 font-semibold text-[length:var(--fs-14)]"><Check className="size-4" aria-hidden />{L.accept}</button>}
+                {(s === "maybe" || (s === "sure" && onAccept && !confirmed?.has(p.key))) && top && <button type="button" onClick={() => onChange(p.key, top.id)} className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-[10px] border px-3.5 font-semibold text-[length:var(--fs-14)]"><Check className="size-4" aria-hidden />{L.accept}</button>}
                 {s !== "skipped" && <button type="button" onClick={() => onChange(p.key, null)} className="flex-1 min-h-11 rounded-[10px] border px-3.5 text-[length:var(--fs-14)]">{L.skip}</button>}
               </div>
             </li>

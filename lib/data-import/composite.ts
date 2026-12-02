@@ -79,7 +79,7 @@ const round = (n: number) => String(Math.round(n * 10000) / 10000);
 
 /**
  * Ένα κελί με την αποκωδικοποίηση του χρήστη → τιμές ανά στόχο. `targetUnits`: η μονάδα κάθε στόχου (π.χ. "cm", "kg")· στόχος
- * χωρίς μονάδα (χαρακτηριστικό) παίρνει το κομμάτι όπως είναι. Μονάδα του κελιού > του χρήστη > `defaultUnit`. Διαφορετικό
+ * χωρίς μονάδα (χαρακτηριστικό) παίρνει το κομμάτι όπως είναι. Μονάδα του κελιού > του χρήστη > `defaultUnit`· καμία → τίποτα. Διαφορετικό
  * πλήθος κομματιών ή άγνωστο κελί → προειδοποίηση και κανένα πεδίο.
  */
 export function decodeComposite(cell: string, decode: CompositeDecode, targetUnits: Record<string, string> = {}): { values: Record<string, string>; warnings: string[] } {
@@ -92,7 +92,7 @@ export function decodeComposite(cell: string, decode: CompositeDecode, targetUni
     if (!part.target || part.target === "ignore") return;
     if (!base) { values[part.target] = p.text; return; }
     const unit = p.unit ?? unitOf(part.unit) ?? unitOf(decode.defaultUnit);
-    if (!unit) { values[part.target] = round(p.num); return; }
+    if (!unit) { warnings.push(`Το «${p.text}» δεν λέει μονάδα (θέλει ${base}) — δεν γράφτηκε`); return; }
     const f = factor(unit, base);
     if (f == null) warnings.push(`Το «${p.text}» είναι σε ${unit}, δεν γίνεται ${base} — δεν γράφτηκε`);
     else values[part.target] = round(p.num * f);

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T17:24:37.911Z",
+ "generatedAt": "2026-12-02T17:43:38.162Z",
  "routes": [
   {
    "route": "/admin",
@@ -1567,6 +1567,11 @@
    ],
    "changes": [
     {
+     "hash": "004631c",
+     "date": "2026-12-02T19:25:32+02:00",
+     "text": "Κέντρο εισαγωγής: έξυπνο βήμα «Στήλες» (Task 14)"
+    },
+    {
      "hash": "3202393",
      "date": "2026-12-02T19:10:44+02:00",
      "text": "Κέντρο εισαγωγής: πυρήνας του βήματος «Στήλες» (Task 14)"
@@ -1610,14 +1615,9 @@
      "hash": "93d41a7",
      "date": "2026-12-02T17:14:19+02:00",
      "text": "Κέντρο εισαγωγής: γενικές γραμμές προεπισκόπησης «πριν → μετά» (lib/data-import/diff) και toPreview για template και ξένο Excel"
-    },
-    {
-     "hash": "286673d",
-     "date": "2026-12-02T17:06:26+02:00",
-     "text": "Εισαγωγή αρχείου: «Εξαίρεση Web» ως επιλογή του χρήστη για υπάρχοντα είδη (κρύψε/εμφάνισε, ανά αρχείο ή γραμμή), με οδηγό βοήθειας"
     }
    ],
-   "updatedAt": "2026-12-02T19:10:44+02:00",
+   "updatedAt": "2026-12-02T19:25:32+02:00",
    "shots": {}
   },
   {
@@ -5510,14 +5510,8 @@
    },
    "dynamic": false,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "8fc17d3",
-     "date": "2026-10-10T19:26:28+03:00",
-     "text": "Υπηρεσίες στη διαχείριση (Εμπόριο → Υπηρεσίες): ένας κατάλογος για όλο το site (σελίδες, πρόσθετες υπηρεσίες σε προϊόν/checkout/παράδοση, αρχική, hero, προσφορές, Ερμής)"
-    }
-   ],
-   "updatedAt": "2026-10-10T19:26:28+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {
     "desktop": "/api/help-shot/ypiresies-d.jpg",
     "mobile": "/api/help-shot/ypiresies-m.jpg"
@@ -5525,6 +5519,12 @@
   }
  ],
  "recent": [
+  {
+   "hash": "004631c",
+   "date": "2026-12-02T19:25:32+02:00",
+   "text": "Κέντρο εισαγωγής: έξυπνο βήμα «Στήλες» (Task 14)",
+   "routes": []
+  },
   {
    "hash": "3202393",
    "date": "2026-12-02T19:10:44+02:00",
@@ -5794,12 +5794,6 @@
    "hash": "f0a318a",
    "date": "2026-12-02T14:37:36+02:00",
    "text": "Κοινός εντοπισμός: ανενεργά στο extra + προειδοποίηση, χωριστά factoryCodes, όριο ελέγχων ανά καλούντα, παράλληλοι έλεγχοι (4) με unchecked/probeFailed, έλεγχος MTRL ανενεργών",
-   "routes": []
-  },
-  {
-   "hash": "1a36660",
-   "date": "2026-12-02T14:35:50+02:00",
-   "text": "Σχέδιο: Task 4β",
    "routes": []
   }
  ],
@@ -6671,7 +6665,7 @@
   ],
   "foreign.composite": [
    "components/admin/catalog/ForeignImportWizard.tsx",
-   "components/data-import/CompositeDecoder.tsx"
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
   ],
   "foreign.sheet-defaults": [
    "components/admin/catalog/ForeignImportWizard.tsx"
@@ -6855,6 +6849,12 @@
   ],
   "hub.intent": [
    "components/admin/catalog/import-hub/ImportHub.tsx"
+  ],
+  "foreign.pathcats": [
+   "components/admin/catalog/import-hub/PathCategories.tsx"
+  ],
+  "foreign.speccell": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
   ],
   "keyvoto.setup": [
    "components/admin/catalog/keyvoto/KeyvotoExplorer.tsx"
@@ -7720,12 +7720,6 @@
   ],
   "s1log.list": [
    "components/admin/softone/S1LogView.tsx"
-  ],
-  "foreign.speccell": [
-   "components/data-import/CellMapper.tsx"
-  ],
-  "foreign.pathcats": [
-   "components/data-import/PathCategoryMapper.tsx"
   ],
   "hub.summary": [
    "components/data-import/PreviewSummary.tsx"

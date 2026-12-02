@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UserError } from "./core";
-import { inspectSheet, valuesAfter, countsAfter, encodeTarget, decodeTarget, parseConfig, configIds, autoMatch, nameKey, suggestBrands, MAX_VALUES } from "./ui-core";
+import { inspectSheet, valuesAfter, countsAfter, encodeTarget, decodeTarget, parseConfig, configIds, autoMatch, nameKey, suggestBrands, categoryMapFor, MAX_VALUES } from "./ui-core";
 
 test("inspectSheet: επικεφαλίδα, πλήθος γραμμών, τιμές στήλης με τελευταία γραμμή", () => {
   const m = [["Τιμοκατάλογος 2026"], [], ["Κωδικός", "Μάρκα", "Τιμή"], ["A1", "LG", "10"], ["A2", "Bosch", "12"], ["A3", "LG", "9"]];
@@ -114,4 +114,18 @@ test("parseConfig: σύνθετη στήλη — αποκωδικοποίηση 
   assert.throws(() => parseConfig({ columns: { 1: { kind: "composite", decode: { separator: "?", parts: [{ target: "ignore" }] } } } }), UserError);
   assert.equal(encodeTarget({ kind: "composite", decode }), "composite");
   assert.deepEqual(decodeTarget("composite"), { kind: "composite" });
+});
+
+test("parseConfig: specCellDecode ελέγχεται όπως η αποκωδικοποίηση στήλης", () => {
+  const d = { separator: "x", parts: [{ target: "field:widthCm", unit: "mm" }, { target: "ignore" }] };
+  assert.deepEqual(parseConfig({ columns: {}, specCellDecode: { "διαστασεις": d } }).specCellDecode, { "διαστασεις": d });
+  assert.throws(() => parseConfig({ columns: {}, specCellDecode: { "διαστασεις": { separator: "?", parts: [] } } }));
+});
+
+test("categoryMapFor: με φορτωμένες διαδρομές κρατά τιμές στηλών + γραφές διαδρομών· χωρίς αυτές δεν πετά τις αποθηκευμένες αποφάσεις", () => {
+  const map = { "TV": "c1", "Ήχος > Ηχεία": "c2", "Ήχος>Ηχεία": "c2", "Παλιό > Χ": null, "Άγνωστο": "c9" };
+  // φορτωμένες: μόνο ό,τι υπάρχει στο φύλλο, και οι τιμές χωρίς επιλογή ως null
+  assert.deepEqual(categoryMapFor(map, ["TV", "Νέο"], new Set(["Ήχος > Ηχεία", "Ήχος>Ηχεία"])), { "TV": "c1", "Νέο": null, "Ήχος > Ηχεία": "c2", "Ήχος>Ηχεία": "c2" });
+  // δεν φορτώθηκαν (null): όλες οι αποθηκευμένες γραφές πάνε αφιλτράριστες, μαζί με τις τιμές των στηλών
+  assert.deepEqual(categoryMapFor(map, ["TV", "Νέο"], null), { ...map, "Νέο": null });
 });

@@ -68,10 +68,13 @@ test("decodeComposite: ασύμβατη μονάδα (W σε εκ.) → προε
   assert.equal(r.warnings.length, 1);
 });
 
-test("decodeComposite: χωρίς μονάδα πουθενά → defaultUnit, αλλιώς η τιμή περνά χωρίς μετατροπή", () => {
+test("decodeComposite: χωρίς μονάδα στο κελί → defaultUnit· χωρίς καμία μονάδα σε στόχο με μονάδα → προειδοποίηση, τίποτα (όχι σιωπηλή υπόθεση)", () => {
   const d: CompositeDecode = { separator: "x", parts: [{ target: "field:widthCm" }, { target: "field:heightCm" }, { target: "ignore" }], defaultUnit: "mm" };
   assert.deepEqual(decodeComposite("100 x 50 x 1", d, UNITS).values, { "field:widthCm": "10", "field:heightCm": "5" });
-  assert.deepEqual(decodeComposite("10 x 5 x 1", { ...d, defaultUnit: undefined }, UNITS).values, { "field:widthCm": "10", "field:heightCm": "5" });
+  const r = decodeComposite("10 x 5 x 1", { ...d, defaultUnit: undefined }, UNITS);
+  assert.deepEqual(r.values, {});
+  assert.equal(r.warnings.length, 2);
+  assert.match(r.warnings[0], /μονάδα/);
 });
 
 test("suggestDecode: σειρά αξόνων και μονάδα από επικεφαλίδα/δείγματα· χωρίς ένδειξη → κενοί στόχοι", () => {

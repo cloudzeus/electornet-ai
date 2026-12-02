@@ -93,6 +93,8 @@ export type MappingConfig = {
   specsFromDesc?: boolean;
   /** κατηγορία από πολλές στήλες (π.χ. Group / Category / SubCategory1 / SubCategory2), με τη σειρά τους → «A > B > C» */
   pathColumns?: number[];
+  /** ετικέτα του κελιού (labelNorm) με σύνθετη τιμή («Διαστάσεις: 10 x 20 x 30») → η αποκωδικοποίηση που επιβεβαίωσε ο χρήστης */
+  specCellDecode?: Record<string, CompositeDecode>;
 } & ValueMaps & SheetDefaults;
 /** Ομάδα (groupS1Id) → labelNorm ετικέτας → όνομα χαρακτηριστικού | "ignore" (παράλειψη) | "desc" (γραμμή «Ετικέτα: τιμή» στην περιγραφή). */
 export type SpecCellMap = Record<string, Record<string, string | "ignore" | "desc">>;
@@ -101,7 +103,7 @@ export type SpecCellMap = Record<string, Record<string, string | "ignore" | "des
 export type SavedPrice = { priceMode: "cost" | "retail"; vatIncluded: boolean; markupPercent: number | null };
 /** Στο αποθηκευμένο σύνθετο πεδίο η στήλη είναι κλειδί επικεφαλίδας (όχι θέση), όπως στο `columns`. */
 type SavedPart = { kind: "col"; col: string } | { kind: "brand" } | { kind: "text"; text: string };
-export type SavedConfig = { columns: Record<string, Target>; compose?: { target: ComposeField["target"]; parts: SavedPart[] }[]; catSpecs?: Record<string, Record<string, string>>; specCellMap?: SpecCellMap; specsFromDesc?: boolean; pathColumns?: string[] } & ValueMaps & SheetDefaults & { price?: SavedPrice };
+export type SavedConfig = { columns: Record<string, Target>; compose?: { target: ComposeField["target"]; parts: SavedPart[] }[]; catSpecs?: Record<string, Record<string, string>>; specCellMap?: SpecCellMap; specCellDecode?: Record<string, CompositeDecode>; specsFromDesc?: boolean; pathColumns?: string[] } & ValueMaps & SheetDefaults & { price?: SavedPrice };
 const sheetDefaults = (c: SheetDefaults): SheetDefaults => ({ ...(c.sheetBrandId ? { sheetBrandId: c.sheetBrandId } : {}), ...(c.sheetCategoryId ? { sheetCategoryId: c.sheetCategoryId } : {}), ...(c.sheetUnitId ? { sheetUnitId: c.sheetUnitId } : {}), ...(c.sheetMarkId ? { sheetMarkId: c.sheetMarkId } : {}) });
 /** Οι χάρτες τιμών όπως ταξιδεύουν μαζί (αποθήκευση ↔ χρήση)· μόνο όσοι έχουν περιεχόμενο αποθηκεύονται. */
 const valueMaps = (c: ValueMaps): ValueMaps => ({ brandMap: c.brandMap ?? {}, categoryMap: c.categoryMap ?? {}, ...(c.unitMap && Object.keys(c.unitMap).length ? { unitMap: c.unitMap } : {}), ...(c.markMap && Object.keys(c.markMap).length ? { markMap: c.markMap } : {}), ...(c.availMap && Object.keys(c.availMap).length ? { availMap: c.availMap } : {}), ...(c.statusMap && Object.keys(c.statusMap).length ? { statusMap: c.statusMap } : {}) });
@@ -126,7 +128,7 @@ export function configToSaved(config: MappingConfig, headers: string[]): SavedCo
   const compose = (config.compose ?? []).map((f) => ({ target: f.target, parts: f.parts.flatMap((p): SavedPart[] => (p.kind !== "col" ? [p] : keys[p.col] ? [{ kind: "col", col: keys[p.col]! }] : [])) }));
   const catSpecs = Object.entries(config.catSpecs ?? {}).map(([cat, m]) => [cat, Object.fromEntries(Object.entries(m).flatMap(([i, l]) => (keys[Number(i)] ? [[keys[Number(i)]!, l]] : [])))] as const).filter(([, m]) => Object.keys(m).length);
   const path = (config.pathColumns ?? []).flatMap((i) => (keys[i] ? [keys[i]!] : []));
-  return { columns, ...(compose.length ? { compose } : {}), ...(catSpecs.length ? { catSpecs: Object.fromEntries(catSpecs) } : {}), ...(config.specCellMap && Object.keys(config.specCellMap).length ? { specCellMap: config.specCellMap } : {}), ...(config.specsFromDesc ? { specsFromDesc: true } : {}), ...(path.length ? { pathColumns: path } : {}), ...valueMaps(config), ...sheetDefaults(config) };
+  return { columns, ...(compose.length ? { compose } : {}), ...(catSpecs.length ? { catSpecs: Object.fromEntries(catSpecs) } : {}), ...(config.specCellMap && Object.keys(config.specCellMap).length ? { specCellMap: config.specCellMap } : {}), ...(config.specCellDecode && Object.keys(config.specCellDecode).length ? { specCellDecode: config.specCellDecode } : {}), ...(config.specsFromDesc ? { specsFromDesc: true } : {}), ...(path.length ? { pathColumns: path } : {}), ...valueMaps(config), ...sheetDefaults(config) };
 }
 
 /** Αποθηκευμένη αντιστοίχιση → δείκτες στηλών για τις επικεφαλίδες ΑΥΤΟΥ του αρχείου· άγνωστες επικεφαλίδες μένουν χωρίς στόχο. */
@@ -139,7 +141,7 @@ export function configForHeaders(saved: SavedConfig, headers: string[]): Mapping
   const catSpecs = Object.entries(saved.catSpecs ?? {}).map(([cat, m]) => [cat, Object.fromEntries(Object.entries(m).flatMap(([k, l]) => (keys.includes(k) ? [[keys.indexOf(k), l]] : [])))] as const).filter(([, m]) => Object.keys(m).length);
   // διαδρομή κατηγορίας: κρατιέται μόνο αν υπάρχουν ΟΛΕΣ οι στήλες της (μισή διαδρομή θα έδινε άλλα κλειδιά στο categoryMap)
   const path = (saved.pathColumns ?? []).map((k) => keys.indexOf(k));
-  return { columns, ...(compose.length ? { compose } : {}), ...(catSpecs.length ? { catSpecs: Object.fromEntries(catSpecs) } : {}), ...(saved.specCellMap && Object.keys(saved.specCellMap).length ? { specCellMap: saved.specCellMap } : {}), ...(saved.specsFromDesc ? { specsFromDesc: true } : {}), ...(path.length && !path.includes(-1) ? { pathColumns: path } : {}), ...valueMaps(saved), ...sheetDefaults(saved) };
+  return { columns, ...(compose.length ? { compose } : {}), ...(catSpecs.length ? { catSpecs: Object.fromEntries(catSpecs) } : {}), ...(saved.specCellMap && Object.keys(saved.specCellMap).length ? { specCellMap: saved.specCellMap } : {}), ...(saved.specCellDecode && Object.keys(saved.specCellDecode).length ? { specCellDecode: saved.specCellDecode } : {}), ...(saved.specsFromDesc ? { specsFromDesc: true } : {}), ...(path.length && !path.includes(-1) ? { pathColumns: path } : {}), ...valueMaps(saved), ...sheetDefaults(saved) };
 }
 
 /** Μοτίβα ανά στόχο, με σειρά: τα πιο ειδικά πρώτα. `w` = ολόκληρη λέξη (λατινικά/σύντομα), `s` = υπο-συμβολοσειρά. */
@@ -259,7 +261,6 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
     const cells = cols.map(([i, t]) => [t, txt(line[i]), i] as const);
     if (cells.every(([, c]) => !c) && !config.compose?.some((f) => f.parts.some((p) => p.kind === "col" && txt(line[p.col])))) continue;
     const row: ForeignRow = { rowNo: r + 1, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: config.sheetBrandId ?? null, categoryId: config.sheetCategoryId ?? null, ...(config.sheetCategoryId ? { categorySrc: "sheet" as const } : {}), unitId: config.sheetUnitId ?? null, markId: config.sheetMarkId ?? null, cost: null, rrp: null };
-    let fromCol = false;
     const specCells: string[] = [];
     for (const [t, c, i] of cells) {
       if (!c) continue;
@@ -268,19 +269,14 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
         case "field": if (!row.fields[t.key] && !(t.key === "barcode" && brokenBarcode(c))) row.fields[t.key] = c; break;
         case "composite": {
           if (!t.decode) { warn(row, decodeNote(head(i))); break; }
-          const d = decodeComposite(c, t.decode, COMPOSITE_UNITS);
-          for (const w of d.warnings) warn(row, `${head(i)}: ${w}`);
-          for (const [k, v] of Object.entries(d.values)) {
-            if (k.startsWith("spec:")) { if (!row.specs[k.slice(5)]) row.specs[k.slice(5)] = v; }
-            else if (k.startsWith("field:") && !row.fields[k.slice(6) as FieldKey]) row.fields[k.slice(6) as FieldKey] = v;
-          }
+          writeDecoded(row, head(i), c, t.decode);
           break;
         }
         case "spec": row.specs[t.label] = c; break;
         case "media": row.media[t.type].push(...urls(c)); break;
         // Object.hasOwn: τιμή «constructor» / «toString» δεν είναι ιδιότητα του prototype
         case "brand": row.brandId = Object.hasOwn(config.brandMap, c) ? config.brandMap[c] ?? null : null; break;
-        case "category": row.categoryId = Object.hasOwn(config.categoryMap, c) ? config.categoryMap[c] ?? null : null; row.categoryRaw = c; row.categorySrc = row.categoryId ? "column" : undefined; fromCol = true; break;
+        case "category": row.categoryId = Object.hasOwn(config.categoryMap, c) ? config.categoryMap[c] ?? null : null; row.categoryRaw = c; row.categorySrc = row.categoryId ? "column" : undefined; break;
         // Μονάδα / σήμανση: τιμή χωρίς αντιστοίχιση ΔΕΝ ακυρώνει την επιλογή του φύλλου — είναι συμπλήρωμα, όχι κλειδί
         case "unit": row.unitId = (config.unitMap && Object.hasOwn(config.unitMap, c) ? config.unitMap[c] : null) ?? row.unitId; break;
         case "mark": row.markId = (config.markMap && Object.hasOwn(config.markMap, c) ? config.markMap[c] : null) ?? row.markId; break;
@@ -304,19 +300,19 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
     }
     if (config.pathColumns?.length) {
       const raw = config.pathColumns.map((i) => txt(line[i])).filter(Boolean).join(" > ");
-      if (raw) { row.categoryId = Object.hasOwn(config.categoryMap, raw) ? config.categoryMap[raw] ?? null : null; row.categoryRaw = raw; row.categorySrc = row.categoryId ? "column" : undefined; fromCol = true; }
+      if (raw) { row.categoryId = Object.hasOwn(config.categoryMap, raw) ? config.categoryMap[raw] ?? null : null; row.categoryRaw = raw; row.categorySrc = row.categoryId ? "column" : undefined; }
     }
-    // Κατηγορία ανά γραμμή (πρόταση AI που δέχτηκε ο χρήστης): υπερισχύει της κατηγορίας του φύλλου, όχι της στήλης κατηγορίας
-    if (!fromCol && config.rowCats?.[row.rowNo]) { row.categoryId = config.rowCats[row.rowNo]; row.categorySrc = undefined; }
+    // Κατηγορία ανά είδος (επιλογή του χρήστη ή βέβαιη πρόταση AI που δέχτηκε): υπερισχύει φύλλου, στήλης και διαδρομής — η πιο ειδική απόφαση κερδίζει
+    if (config.rowCats?.[row.rowNo]) { row.categoryId = config.rowCats[row.rowNo]; row.categorySrc = undefined; }
     for (const [i, label] of Object.entries((row.categoryId && config.catSpecs?.[row.categoryId]) || {})) { const v = txt(line[Number(i)]); if (v && label) row.specs[label] = v; }
     if (specCells.length) {
       // <li> χωρίς ετικέτα («Ιδανικό για gaming») → γραμμές της περιγραφής
       const text = specCells.flatMap((c) => parseSpecCell(c).text);
       if (text.length) row.fields.descText = [row.fields.descText, ...text].filter(Boolean).join("\n");
-      applySpecCells(row, specCells, config.specCellMap, groupOf);
+      applySpecCells(row, specCells, config.specCellMap, groupOf, false, config.specCellDecode);
     }
     // Τελευταία προτεραιότητα: δική της στήλη > κελί χαρακτηριστικών > περιγραφή
-    if (config.specsFromDesc && row.fields.descText) applySpecCells(row, [row.fields.descText], config.specCellMap, groupOf, true);
+    if (config.specsFromDesc && row.fields.descText) applySpecCells(row, [row.fields.descText], config.specCellMap, groupOf, true, config.specCellDecode);
     // Χωρίς κατηγορία δεν υπάρχει ομάδα: τα κελιά περνούν όταν τη βρει ο καταρράκτης (και δίνουν τις ετικέτες του αποτυπώματος)
     if (!row.categoryId && (specCells.length || (config.specsFromDesc && row.fields.descText))) row.cellsLater = { cells: specCells, ...(config.specsFromDesc ? { desc: true as const } : {}) };
     out.push(row);
@@ -325,25 +321,37 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
 }
 
 /** Κελιά πολλών χαρακτηριστικών → `specs` (μόνο όπου δεν υπάρχει τιμή από δική της στήλη) ή γραμμές στην περιγραφή. */
-function applySpecCells(row: ForeignRow, cells: string[], map: SpecCellMap | undefined, groupOf: ((categoryId: string) => number | null | undefined) | undefined, fromDesc = false) {
+/** Σύνθετη τιμή με την αποκωδικοποίηση του χρήστη → πεδία (μόνο κενά) και χαρακτηριστικά· οι προειδοποιήσεις με το όνομα της πηγής. */
+function writeDecoded(row: ForeignRow, name: string, cell: string, decode: CompositeDecode) {
+  const d = decodeComposite(cell, decode, COMPOSITE_UNITS);
+  for (const w of d.warnings) warn(row, `${name}: ${w}`);
+  for (const [k, v] of Object.entries(d.values)) {
+    if (k.startsWith("spec:")) { if (!row.specs[k.slice(5)]) row.specs[k.slice(5)] = v; }
+    else if (k.startsWith("field:") && !row.fields[k.slice(6) as FieldKey]) row.fields[k.slice(6) as FieldKey] = v;
+  }
+}
+
+function applySpecCells(row: ForeignRow, cells: string[], map: SpecCellMap | undefined, groupOf: ((categoryId: string) => number | null | undefined) | undefined, fromDesc = false, decodes?: Record<string, CompositeDecode>) {
   const g = row.categoryId ? groupOf?.(row.categoryId) : null;
   const m = g != null ? map?.[String(g)] : undefined;
   if (!m) return;
   for (const cell of cells) for (const { label, value } of parseSpecCell(cell).pairs) {
     const to = m[labelNorm(label)], v = txt(value);
     if (!to || to === "ignore" || !v || !Object.hasOwn(m, labelNorm(label))) continue;
-    if (to === "desc") { if (!fromDesc) row.fields.descText = [row.fields.descText, `${label.trim()}: ${v}`].filter(Boolean).join("\n"); }
+    const dec = to !== "desc" ? decodes?.[labelNorm(label)] : undefined;
+    if (dec) writeDecoded(row, label.trim(), v, dec);
+    else if (to === "desc") { if (!fromDesc) row.fields.descText = [row.fields.descText, `${label.trim()}: ${v}`].filter(Boolean).join("\n"); }
     else if (to.startsWith("field:")) labelField(row, to.slice(6), label, v);
     else if (!row.specs[to]) row.specs[to] = v;
   }
 }
 
 /** Η κατηγορία βγήκε μετά το toRows (καταρράκτης): τα κελιά της γραμμής περνούν τώρα στην ομάδα της — σε αντίγραφο της γραμμής. */
-export function applyCellsLater(row: ForeignRow, groupS1Id: number, map: Record<string, string>): ForeignRow {
+export function applyCellsLater(row: ForeignRow, groupS1Id: number, map: Record<string, string>, decodes?: Record<string, CompositeDecode>): ForeignRow {
   if (!row.cellsLater || !row.categoryId) return row;
   const r: ForeignRow = { ...row, fields: { ...row.fields }, specs: { ...row.specs } }, m = { [String(groupS1Id)]: map }, g = () => groupS1Id;
-  if (row.cellsLater.cells.length) applySpecCells(r, row.cellsLater.cells, m, g);
-  if (row.cellsLater.desc && r.fields.descText) applySpecCells(r, [r.fields.descText], m, g, true);
+  if (row.cellsLater.cells.length) applySpecCells(r, row.cellsLater.cells, m, g, false, decodes);
+  if (row.cellsLater.desc && r.fields.descText) applySpecCells(r, [r.fields.descText], m, g, true, decodes);
   return r;
 }
 

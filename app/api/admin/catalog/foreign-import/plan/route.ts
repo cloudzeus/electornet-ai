@@ -5,7 +5,6 @@ import { UserError, mediaRows } from "@/lib/catalog/foreign-import/core";
 import { ensureFreshSpecGroups } from "@/lib/catalog/supplier-sheet";
 import { readWorkbook, autosaveMapping } from "@/lib/catalog/foreign-import/read";
 import { planForeign, assertConfigIds } from "@/lib/catalog/foreign-import/server";
-import { rememberCategories } from "@/lib/catalog/import-hub/category-memory";
 import { parseConfig, parsePrice, parseWebExcluded, PREVIEW_ROWS } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 import { parseEnrich } from "@/lib/catalog/import-hub/enrich-sources";
@@ -66,8 +65,7 @@ export async function POST(req: Request) {
       if (!extraMedia.length) throw new UserError(`Στο «${mediaFile.name}» δεν βρήκα φωτογραφίες: χρειάζεται στήλη-κλειδί (κωδικός, barcode ή MTRL) και στήλες με διευθύνσεις φωτογραφιών / βίντεο (π.χ. «Φωτογραφία 1»).`);
     }
     const plan = await planForeign({ fileName: file.name, sheet: sheet.matrix, headerRow, config, mappingId, opts, extraMedia }, session.user.id);
-    // Στην προεπισκόπηση ο χρήστης έχει ήδη δει το βήμα 3: οι τιμές κατηγορίας που αντιστοίχισε γίνονται μνήμη (μία φορά, μη μηδενικές)
-    await rememberCategories(Object.fromEntries(Object.entries(config.categoryMap ?? {}).filter(([, v]) => v)));
+    // Καμία μνήμη εδώ: το categoryMap έχει και προεπιλογές που ο χρήστης δεν επιβεβαίωσε· μνήμη μόνο από ρητές επιλογές (rememberPathCats)
     return NextResponse.json({ ...plan, mappingId });
   } catch (e) {
     // Μόνο τα δικά μας ελληνικά μηνύματα φτάνουν στον χρήστη· τα υπόλοιπα (βάση, βιβλιοθήκες) μένουν στο log

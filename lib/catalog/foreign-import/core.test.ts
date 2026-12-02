@@ -528,17 +528,18 @@ test("σύνθετο πεδίο: αποθηκεύεται με κλειδιά ε
   assert.deepEqual(configForHeaders(saved, ["Μοντέλο"]).compose?.[0].parts, [{ kind: "brand" }, { kind: "text", text: "-" }, { kind: "col", col: 0 }]);
 });
 
-test("toRows: χαρακτηριστικά ανά κατηγορία — η ίδια στήλη πάει σε άλλο χαρακτηριστικό ανά κατηγορία, η πρόταση AI υπερισχύει του φύλλου όχι της στήλης", () => {
+test("toRows: χαρακτηριστικά ανά κατηγορία — η ίδια στήλη πάει σε άλλο χαρακτηριστικό ανά κατηγορία, η κατηγορία ανά είδος υπερισχύει φύλλου και στήλης", () => {
   const m = [["Κωδικός", "Κατηγορία", "Λίτρα", "Τύπος"], ["A", "", "160", "Επιλεκτικός"], ["B", "", "100", "Ηλεκτρικός"], ["C", "Boiler", "80", "Ηλεκτρικός"]];
   const rows = toRows(m, 0, {
     columns: { 0: { kind: "field", key: "code" }, 1: { kind: "category" } }, brandMap: {}, categoryMap: { Boiler: "cB" }, sheetCategoryId: "cX",
     rowCats: { 2: "cS", 3: "cB", 4: "cS" },
     catSpecs: { cS: { 2: "Χωρητικότητα σε lt", 3: "Τύπος Συλλέκτη" }, cB: { 2: "Χωρητικότητα" } },
   });
-  assert.deepEqual(rows.map((r) => r.categoryId), ["cS", "cB", "cB"]); // γραμμή 4: η στήλη κατηγορίας κερδίζει την πρόταση
+  assert.equal(rows[2].categoryRaw, "Boiler"); // η διαδρομή μένει γνωστή (μνήμη / προτάσεις), μόνο η κατηγορία αλλάζει
+  assert.deepEqual(rows.map((r) => r.categoryId), ["cS", "cB", "cS"]); // γραμμή 4: η επιλογή ανά είδος κερδίζει και τη στήλη / διαδρομή
   assert.deepEqual(rows[0].specs, { "Χωρητικότητα σε lt": "160", "Τύπος Συλλέκτη": "Επιλεκτικός" });
   assert.deepEqual(rows[1].specs, { "Χωρητικότητα": "100" });
-  assert.deepEqual(rows[2].specs, { "Χωρητικότητα": "80" });
+  assert.deepEqual(rows[2].specs, { "Χωρητικότητα σε lt": "80", "Τύπος Συλλέκτη": "Ηλεκτρικός" });
 });
 
 test("configToSaved / configForHeaders: τα χαρακτηριστικά ανά κατηγορία ακολουθούν τις επικεφαλίδες, όχι τη θέση· οι προτάσεις ανά γραμμή δεν αποθηκεύονται", () => {
@@ -732,4 +733,20 @@ test("αποθηκευμένη αντιστοίχιση κρατά την απο
   const decode = { separator: "/", parts: [{ target: "field:weightKg", unit: "kg" }, { target: "ignore" }] };
   const saved = configToSaved({ columns: { 1: { kind: "composite", decode } }, brandMap: {}, categoryMap: {} }, ["SKU", "Weights"]);
   assert.deepEqual(configForHeaders(saved, ["Weights", "SKU"]).columns, { 0: { kind: "composite", decode } });
+});
+
+// ---------- Task 14, γύρος 1: ετικέτα του κελιού με σύνθετη τιμή, αποκωδικοποιημένη από τον χρήστη ----------
+test("κελί χαρακτηριστικών: ετικέτα «Διαστάσεις» με αποκωδικοποίηση (specCellDecode) → πεδία· χωρίς → θέλει αποκωδικοποίηση· ταξιδεύει στην αποθήκευση", () => {
+  const specCellDecode = { [labelNorm("Διαστάσεις")]: { separator: "x", parts: [{ target: "field:heightCm", unit: "mm" }, { target: "field:widthCm", unit: "mm" }, { target: "ignore" }] } };
+  const cfg: import("./core").MappingConfig = { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "1": { [labelNorm("Διαστάσεις")]: "field:dims" } }, specCellDecode };
+  const [r] = toRows([["k", "a"], ["A", "Διαστάσεις : 100 x 250 x 30"]], 0, cfg, undefined, () => 1);
+  assert.deepEqual(r.fields, { code: "A", heightCm: "10", widthCm: "25" });
+  assert.equal(r.warnings, undefined);
+  const [bad] = toRows([["k", "a"], ["A", "Διαστάσεις : 100 x 250"]], 0, cfg, undefined, () => 1);
+  assert.equal(bad.fields.widthCm, undefined);
+  assert.match(bad.warnings?.[0] ?? "", /Διαστάσεις/);
+  const saved = configToSaved(cfg, ["k", "a"]);
+  assert.deepEqual(configForHeaders(saved, ["k", "a"]).specCellDecode, specCellDecode);
+  const later = toRows([["k", "a"], ["A", "Διαστάσεις : 100 x 250 x 30"]], 0, { ...cfg, sheetCategoryId: null }, undefined, () => 1)[0];
+  assert.equal(applyCellsLater({ ...later, categoryId: "c" }, 1, { [labelNorm("Διαστάσεις")]: "field:dims" }, specCellDecode).fields.widthCm, "25");
 });

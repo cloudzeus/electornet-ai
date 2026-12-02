@@ -18,7 +18,8 @@ const SHOW = 30;
  * Ετικέτες κελιού → στόχοι, ανά ομάδα. Η πρόταση φαίνεται με την πηγή της· η «παρόμοια» δεν εφαρμόζεται χωρίς «Δέξου».
  * `value`: ομάδα → κλειδί ετικέτας → κλειδί στόχου (ή extraChoice). Ό,τι λείπει από το `value` δεν αντιστοιχίστηκε.
  */
-export function CellMapper({ groups, extraChoices, value, onChange, labels = LABELS_EL }: {
+export function CellMapper({ help, groups, extraChoices, value, onChange, labels = LABELS_EL }: {
+  /** κλειδί βοήθειας (data-help) */ help?: string;
   groups: CellGroup[]; /** ειδικές επιλογές για κάθε ετικέτα, π.χ. «Αγνόηση», «Στην περιγραφή» */ extraChoices: Choice[];
   value: Record<string, Record<string, string>>; onChange: (group: string, label: string, target: string) => void; labels?: ImportLabels;
 }) {
@@ -27,7 +28,7 @@ export function CellMapper({ groups, extraChoices, value, onChange, labels = LAB
   const all = groups.reduce((n, g) => n + g.labels.length, 0);
   const done = groups.reduce((n, g) => n + g.labels.filter((l) => value[g.key]?.[l.key]).length, 0);
   return (
-    <div data-help="foreign.speccell" className="grid gap-3 min-w-0">
+    <div data-help={help} className="grid gap-3 min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h4 className="m-0 flex items-center gap-2 font-semibold text-foreground text-[length:var(--fs-18)]"><ListChecks className="size-[18px] text-[var(--di-accent,var(--primary))]" aria-hidden />{L.title}</h4>
         <span className="font-semibold text-[length:var(--fs-14)] tabular-nums" aria-live="polite">{fmt(L.counter, { done, all })}</span>

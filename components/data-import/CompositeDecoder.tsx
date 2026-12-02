@@ -6,10 +6,11 @@ import { Notice } from "./ColumnQuestions";
 import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
 
 // Ένα χρώμα ανά κομμάτι: ίδιο στο δείγμα και στη θέση του (πάντα με αριθμό «1η / 2η τιμή», όχι μόνο χρώμα)
+const tone = (line: string, soft: string) => ({ line, soft, slot: soft, slotLine: `color-mix(in srgb, ${line} 35%, transparent)` });
 const PART = [
-  { line: "#3663b4", soft: "#eef2f9", slot: "#f5f8fd", slotLine: "#c9d6ee" },
-  { line: "#2f8f5b", soft: "#e6f2ea", slot: "#f3f9f5", slotLine: "#c5e0cf" },
-  { line: "#b5761a", soft: "#fbf0db", slot: "#fdf8ee", slotLine: "#ecd6ad" },
+  tone("var(--di-accent, #3663b4)", "var(--di-accent-soft, #eef2f9)"),
+  tone("var(--di-ok, #2f8f5b)", "var(--di-ok-soft, #e6f2ea)"),
+  tone("var(--di-warn, #b5761a)", "var(--di-warn-soft, #fbf0db)"),
 ];
 const part = (i: number) => PART[i % PART.length];
 
@@ -17,17 +18,18 @@ const part = (i: number) => PART[i % PART.length];
  * «Πες μου πώς διαβάζεται»: κελί με πολλές τιμές. Τα δείγματα σπάνε σε κουτάκια ανά κομμάτι· για κάθε κομμάτι στόχος (+ μονάδα
  * όταν το κελί δεν τη γράφει), με ζωντανή προεπισκόπηση. Τίποτα δεν γράφεται πριν από «Αυτή είναι η σειρά» ή «Αγνόησέ τη».
  */
-export function CompositeDecoder({ column, samples, cellUnits, coverage, targets, unitsFor, value, confirmed, onChange, onConfirm, onIgnore, preview, note, labels = LABELS_EL }: {
-  column: string; /** τα δείγματα σπασμένα σε κομμάτια */ samples: { cell: string; pieces: string[] }[]; /** η μονάδα κάθε κομματιού όταν τη γράφει το κελί */ cellUnits: (string | undefined)[];
+export function CompositeDecoder({ help, column, samples, cellUnits, coverage, targets, unitsFor, value, confirmed, onChange, onConfirm, onIgnore, preview, note, labels = LABELS_EL }: {
+  /** κλειδί βοήθειας (data-help) της οθόνης που το φιλοξενεί */ help?: string; column: string; /** τα δείγματα σπασμένα σε κομμάτια */ samples: { cell: string; pieces: string[] }[]; /** η μονάδα κάθε κομματιού όταν τη γράφει το κελί */ cellUnits: (string | undefined)[];
   /** π.χ. «2.812 από 2.876 κελιά έχουν 3 τιμές» */ coverage?: string; targets: Choice[]; /** μονάδες για έναν στόχο ([] = καμία επιλογή μονάδας) */ unitsFor: (target: string) => { key: string; label: string }[];
   value: CompositeDecode; confirmed: boolean; onChange: (d: CompositeDecode) => void; onConfirm: () => void; onIgnore: () => void;
   /** ζωντανή προεπισκόπηση: κελί → «Πλάτος 10,6 εκ. · …» */ preview: (d: CompositeDecode) => { cell: string; result: string }[]; /** π.χ. «το όνομα λέει Package…» */ note?: string; labels?: ImportLabels;
 }) {
   const L = labels.composite;
-  const ready = value.parts.every((p) => p.target);
+  // κάθε κομμάτι θέλει στόχο· και μονάδα όταν ο στόχος έχει μονάδες και το κελί δεν τη γράφει (καμία σιωπηλή υπόθεση)
+  const ready = value.parts.every((p, i) => p.target && (p.target === "ignore" || cellUnits[i] || !unitsFor(p.target).length || p.unit));
   const setPart = (i: number, patch: Partial<CompositeDecode["parts"][number]>) => onChange({ ...value, parts: value.parts.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   return (
-    <section data-help="foreign.composite" className="grid gap-4 rounded-[14px] border bg-background p-4 min-w-0" aria-label={fmt(L.title, { col: column, n: value.parts.length })}>
+    <section data-help={help} className="grid gap-4 rounded-[14px] border bg-background p-4 min-w-0" aria-label={fmt(L.title, { col: column, n: value.parts.length })}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h4 className="m-0 flex flex-wrap items-center gap-2 font-semibold text-foreground text-[length:var(--fs-18)]">
           <Puzzle className="size-[18px] text-[var(--di-accent,var(--primary))]" aria-hidden />

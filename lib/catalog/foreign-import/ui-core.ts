@@ -92,6 +92,14 @@ export function decodeTarget(s: string, label = ""): Target {
 }
 
 /** Στήλες με στόχο «Κωδικός είδους» όταν είναι ≥ 2: ο οδηγός ρωτά ποια είναι ο δικός μας κωδικός (αλλιώς κερδίζει σιωπηλά η πρώτη). */
+/**
+ * categoryMap που στέλνεται: οι τιμές της στήλης κατηγορίας + οι γραφές των διαδρομών του φύλλου. `pathRaws` null = οι διαδρομές δεν
+ * φορτώθηκαν ακόμη (π.χ. η καρτέλα δεν άνοιξε): οι αποθηκευμένες αποφάσεις πάνε όλες, αλλιώς θα χάνονταν σιωπηλά.
+ */
+export function categoryMapFor(map: Record<string, string | null>, vals: string[], pathRaws: Set<string> | null): Record<string, string | null> {
+  const pick = (vs: Iterable<string>) => Object.fromEntries([...vs].map((v) => [v, map[v] ?? null]));
+  return pathRaws ? pick(new Set([...vals, ...pathRaws])) : { ...map, ...pick(vals) };
+}
 export const codeQuestion = (cols: Record<number, string>): number[] => { const c = Object.entries(cols).filter(([, t]) => t === "field:code").map(([i]) => Number(i)); return c.length >= 2 ? c : []; };
 /** Απάντηση: η `keep` μένει κωδικός, οι άλλες στήλες-κωδικοί αγνοούνται (κωδικός του προμηθευτή)· null = καμία (εύρεση με μάρκα + κωδικό κατασκευαστή). */
 export const answerCodes = (cols: Record<number, string>, keep: number | null): Record<number, string> => Object.fromEntries(Object.entries(cols).map(([i, t]) => [i, t === "field:code" && Number(i) !== keep ? "ignore" : t]));
@@ -130,6 +138,13 @@ function parseDecode(v: unknown): CompositeDecode {
   });
   const d = unit(v.defaultUnit);
   return { separator: v.separator as string, parts, ...(d ? { defaultUnit: d } : {}) };
+}
+
+/** Ετικέτα κελιού (labelNorm) → αποκωδικοποίηση σύνθετης τιμής· έως 200 ετικέτες. */
+function parseCellDecode(v: unknown): Record<string, CompositeDecode> {
+  if (v == null) return {};
+  if (!isObj(v) || Object.keys(v).length > 200) throw new UserError("Μη έγκυρη αποκωδικοποίηση ετικετών.");
+  return Object.fromEntries(Object.entries(v).filter(([k]) => k.trim() && k.length <= 120).map(([k, d]) => [k, parseDecode(d)]));
 }
 
 function parseMap(v: unknown): Record<string, string | null> {
@@ -194,6 +209,7 @@ export function parseConfig(raw: unknown): MappingConfig {
     columns, ...(Object.keys(specCellMap).length ? { specCellMap } : {}), ...(raw.specsFromDesc === true ? { specsFromDesc: true } : {}), ...(compose.length ? { compose } : {}), ...(Object.keys(catSpecs).length ? { catSpecs } : {}), ...(Object.keys(rowCats).length ? { rowCats } : {}),
     ...(parsePath(raw.pathColumns).length ? { pathColumns: parsePath(raw.pathColumns) } : {}),
     ...(Object.keys(parseStatusMap(raw.statusMap)).length ? { statusMap: parseStatusMap(raw.statusMap) } : {}),
+    ...(Object.keys(parseCellDecode(raw.specCellDecode)).length ? { specCellDecode: parseCellDecode(raw.specCellDecode) } : {}),
     brandMap: parseMap(raw.brandMap), categoryMap: parseMap(raw.categoryMap), unitMap: parseMap(raw.unitMap), markMap: parseMap(raw.markMap),
     sheetBrandId: idOrNull(raw.sheetBrandId), sheetCategoryId: idOrNull(raw.sheetCategoryId), sheetUnitId: idOrNull(raw.sheetUnitId), sheetMarkId: idOrNull(raw.sheetMarkId),
   };
