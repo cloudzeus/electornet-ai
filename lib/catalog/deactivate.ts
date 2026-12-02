@@ -1,10 +1,10 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { buildMatchIndex, eanVariants, keyRows, resolveMatches, UserError, type ForeignRow } from "@/lib/catalog/foreign-import/core";
-import { findOffWebItems, syncItem } from "@/lib/softone/catalog";
+import { buildMatchIndex, keyRows, resolveMatches, UserError, type ForeignRow } from "@/lib/catalog/foreign-import/core";
+import { syncItem } from "@/lib/softone/catalog";
 import { projectItem } from "@/lib/softone/project";
 import { itemWriteEnabled, webFlagWriteEnabled, writeItem, writeWebExcluded } from "@/lib/softone/item-write";
-import { selectorRows } from "@/lib/softone/lookups";
+import { resolveItems } from "@/lib/catalog/import-hub/resolve";
 import { deactApplies, deactState, type DeactMode, type DeactState } from "@/lib/catalog/deactivate-core";
 
 /**
@@ -34,23 +34,16 @@ export async function planDeactivation(sheets: { name: string; matrix: string[][
 
   const mtrls = rows.map((r) => Number(t(r.fields.mtrl))).filter((n) => Number.isInteger(n) && n > 0);
   const codes = [...new Set(rows.flatMap((r) => [t(r.fields.code), t(r.fields.factoryCode)]).filter(Boolean))];
-  const eans = [...new Set(rows.flatMap((r) => { const v = eanVariants(r.fields.barcode); return v.length ? v : t(r.fields.barcode) ? [t(r.fields.barcode)] : []; }))];
-  const select = { mtrl: true, code: true, name: true, barcode: true, factoryCode: true, active: true, webExcluded: true, stockCentral: true, eshopPrice: true } as const;
-  const mirrored = await db.s1Item.findMany({ where: { missing: false, OR: [{ mtrl: { in: mtrls } }, { code: { in: codes, mode: "insensitive" } }, { barcode: { in: eans } }, { factoryCode: { in: codes, mode: "insensitive" } }] }, select });
-  // είδη του ERP εκτός καθρέφτη (χωρίς web κατηγορία): ενεργά, αλλά στο eshop δεν φαίνονται
-  const hasCode = new Set(mirrored.flatMap((i) => [i.code, i.factoryCode].filter((x): x is string => !!x).map((x) => x.toLowerCase())));
-  const off = await findOffWebItems({ codes: codes.filter((c) => !hasCode.has(c.toLowerCase())), barcodes: eans.filter((e) => !mirrored.some((i) => i.barcode === e)) });
+  const barcodes = [...new Set(rows.map((r) => t(r.fields.barcode)).filter(Boolean))];
+  // Κοινός εντοπισμός: καθρέφτης, ενεργά εκτός web, και ανενεργά (δεν τα βλέπουν ούτε ο καθρέφτης ούτε το GetTable)
+  const { items: found } = await resolveItems({ mtrls, codes, barcodes });
   type It = { mtrl: number; code: string; name: string; barcode: string | null; factoryCode: string | null; active: boolean; webExcluded: boolean; onWeb: boolean; stock: number; price: number | null };
-  const items: It[] = [
-    ...mirrored.map((i) => ({ mtrl: i.mtrl, code: i.code, name: i.name, barcode: i.barcode, factoryCode: i.factoryCode, active: i.active, webExcluded: i.webExcluded, onWeb: true, stock: Number(i.stockCentral ?? 0), price: i.eshopPrice })),
-    ...off.filter((o) => !mirrored.some((i) => i.mtrl === o.mtrl)).map((o) => ({ mtrl: o.mtrl, code: o.code, name: o.name, barcode: o.barcode, factoryCode: o.factoryCode, active: true, webExcluded: false, onWeb: false, stock: 0, price: null })),
-  ];
+  const items: It[] = found.map((i) => ({ mtrl: i.mtrl, code: i.code, name: i.name, barcode: i.barcode, factoryCode: i.factoryCode, active: i.active, webExcluded: i.webExcluded, onWeb: i.onWeb, stock: i.stock ?? 0, price: i.price ?? null }));
   const itemOf = new Map(items.map((i) => [i.mtrl, i]));
   // ο κωδικός κατασκευαστή ταιριάζει μόνο μαζί με μάρκα, και εδώ δεν υπάρχει μάρκα: κλειδιά είναι MTRL, κωδικός, barcode
   const matches = resolveMatches(rows as ForeignRow[], buildMatchIndex(items.map((i) => ({ mtrl: i.mtrl, code: i.code, barcode: i.barcode, factoryCode: null, brandId: null }))));
 
   const out: DeactRow[] = [];
-  let lookups = 0;
   const seen = new Map<number, string>();
   for (const [n, row] of rows.entries()) {
     const where = sheetOf.get(row.rowNo)!;
@@ -62,12 +55,7 @@ export async function planDeactivation(sheets: { name: string; matrix: string[][
       if (!first) seen.set(id, `${where.sheet}, γραμμή ${where.line}`);
     }
     const key = t(row.fields.mtrl) ? `MTRL ${t(row.fields.mtrl)}` : t(row.fields.code) || t(row.fields.barcode) || t(row.fields.factoryCode);
-    let it: It | null = m.mtrl != null ? itemOf.get(m.mtrl) ?? null : null;
-    // Δεν βρέθηκε πουθενά: ίσως είναι ήδη ανενεργό — τα ανενεργά δεν τα βλέπουν ούτε ο καθρέφτης ούτε το GetTable
-    if (!it && !m.problem && t(row.fields.code) && lookups++ < 300) {
-      const h = (await selectorRows("MTRL", "CODE", t(row.fields.code), ["MTRL", "CODE", "NAME", "ISACTIVE", "SODTYPE"]).catch(() => [])).find((x) => t(x.CODE).toLowerCase() === t(row.fields.code).toLowerCase() && (!x.SODTYPE || Number(x.SODTYPE) === 51));
-      if (h) it = { mtrl: Number(h.MTRL), code: t(h.CODE), name: t(h.NAME), barcode: null, factoryCode: null, active: /^(1|true)$/i.test(t(h.ISACTIVE)), webExcluded: false, onWeb: false, stock: 0, price: null };
-    }
+    const it: It | null = m.mtrl != null ? itemOf.get(m.mtrl) ?? null : null;
     out.push({
       rowNo: row.rowNo, sheet: where.sheet, line: where.line, key, fileName: t(row.fields.name),
       state: deactState(it, m.problem), ...(m.problem ? { problem: m.problem } : {}),
