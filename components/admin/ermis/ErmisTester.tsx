@@ -1,14 +1,19 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { ExternalLink, Loader2, RotateCcw, Send, Sparkles, ListChecks, Timer } from "lucide-react";
+import { Brain, ExternalLink, Loader2, RotateCcw, Send, Sparkles, ListChecks, Timer } from "lucide-react";
 import { askErmis, type TestReply } from "@/app/admin/(shell)/ermis/actions";
 import type { AdvisorReply, AdvisorState, Turn } from "@/lib/advisor/engine";
+import { SetChecklist } from "@/components/advisor/SetChecklist";
+import { ClarifyCard } from "@/components/advisor/ClarifyCard";
 
 type Msg = { role: "user"; text: string } | { role: "advisor"; r: TestReply; ai: boolean };
 
 const SAMPLES = [
   "Θέλω πλυντήριο ρούχων 9 κιλών έως 500 €",
+  "Θέλω να εξοπλίσω ένα φοιτητικό σπίτι με το χαμηλότερο κόστος",
+  "Θέλω πλυντήριο ρούχων",
+  "Τι καιρό θα κάνει αύριο;",
   "Κλιματιστικό για σαλόνι 30 τ.μ., οικονομικό στο ρεύμα",
   "Τηλεόραση 55 ιντσών για PlayStation 5",
   "Πόσο κοστίζουν τα μεταφορικά για Τ.Κ. 26221;",
@@ -26,7 +31,7 @@ function Speed({ ms }: { ms: number }) {
   return <span className={`inline-flex items-center gap-1 ${cls}`}><Timer className="size-4" aria-hidden />{s.toLocaleString("el-GR", { maximumFractionDigits: 1 })}″ · {word}</span>;
 }
 
-function Answer({ r, ai }: { r: AdvisorReply; ai: boolean }) {
+function Answer({ r, ai, onAsk, busy }: { r: AdvisorReply; ai: boolean; onAsk: (q: string, fresh?: boolean) => void; busy: boolean }) {
   const links = [...(r.href ? [r.href] : []), ...(r.links ?? [])];
   return (
     <div className="grid gap-3">
@@ -46,6 +51,8 @@ function Answer({ r, ai }: { r: AdvisorReply; ai: boolean }) {
           ))}
         </ul>
       )}
+      {r.checklist && <div data-help="ermis.checklist"><SetChecklist list={r.checklist} onAsk={(q) => onAsk(q, true)} disabled={busy} /></div>}
+      {r.clarify && <div data-help="ermis.clarify"><ClarifyCard c={r.clarify} onAsk={(q) => onAsk(q, true)} disabled={busy} /></div>}
       {links.length > 0 && (
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {links.map((l) => <a key={l.href + l.label} href={l.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-eu-blue font-bold text-[length:var(--fs-13)] hover:underline">{l.label} <ExternalLink className="size-3.5" aria-hidden /></a>)}
@@ -70,12 +77,13 @@ export function ErmisTester({ aiAvailable }: { aiAvailable: boolean }) {
   const ctx = useRef<{ thread: Turn[]; shown: string[]; state: AdvisorState | null }>({ thread: [], shown: [], state: null });
   const end = useRef<HTMLDivElement>(null);
 
-  const send = (text: string) => {
+  /** fresh: πλήρης ερώτηση από λίστα/διευκρινίσεις — χωρίς νήμα, όπως στο site */
+  const send = (text: string, fresh = false) => {
     const question = text.trim();
     if (!question || pending) return;
     setQ("");
     setMsgs((m) => [...m, { role: "user", text: question }]);
-    const c = ctx.current;
+    const c = fresh ? { thread: [], shown: [], state: null } : ctx.current;
     start(async () => {
       const r = await askErmis({ q: question, thread: c.thread, shown: c.shown, state: c.state, ai });
       if (r.ok) ctx.current = { thread: [...c.thread, { role: "user", text: question }, { role: "advisor", text: r.reply.text, products: r.reply.products.map((p) => p.id) }], shown: r.reply.shown, state: r.reply.state };
@@ -106,8 +114,9 @@ export function ErmisTester({ aiAvailable }: { aiAvailable: boolean }) {
                   <span className="font-bold text-eu-ink-2">Ερμής</span>
                   <span>{m.ai ? "με AI" : "με έτοιμους κανόνες"}</span>
                   <Speed ms={m.r.ms} />
+                  {m.r.ok && m.r.reply.fromMemory && <span className="inline-flex items-center gap-1 text-eu-blue"><Brain className="size-4" aria-hidden />{m.r.reply.fromMemory === "answer" ? "από τη μνήμη (ίδια ερώτηση, ίδιες τιμές)" : "κατανόηση από τη μνήμη"}</span>}
                 </div>
-                {m.r.ok ? <Answer r={m.r.reply} ai={m.ai} /> : <p role="alert" className="m-0 text-eu-red text-[length:var(--fs-14)]">Δεν απάντησε: {m.r.error}</p>}
+                {m.r.ok ? <Answer r={m.r.reply} ai={m.ai} onAsk={send} busy={pending} /> : <p role="alert" className="m-0 text-eu-red text-[length:var(--fs-14)]">Δεν απάντησε: {m.r.error}</p>}
               </li>
             ))}
           {pending && <li className="flex items-center gap-2 text-eu-ink-3 text-[length:var(--fs-14)]"><Loader2 className="size-4 animate-spin" aria-hidden />Ο Ερμής ψάχνει στον κατάλογο…</li>}

@@ -3,6 +3,8 @@
  * μετά όσα είναι σε προσφορά, μετά τα άμεσα διαθέσιμα, μετά τα υπόλοιπα. Μέσα σε κάθε ομάδα: σχετικότητα με την ερώτηση
  * (ή η προτεραιότητα του πελάτη: τιμή / θόρυβος / κατανάλωση / ποιότητα). Σε γενική ερώτηση («θέλω πλυντήριο»)
  * οι υποψήφιοι κάθε ομάδας μοιράζονται σε φθηνά / μεσαία / ακριβά, ώστε η έρευνα να βλέπει όλο το εύρος.
+ * Εξαίρεση: όταν ο πελάτης ζητά το φθηνότερο (priority "price"), η προσφορά δεν προηγείται — μετρά μόνο αν είναι
+ * άμεσα διαθέσιμο, και μετά η χαμηλότερη τιμή.
  */
 export interface RankCand { id: string; brandId: string; price: number | null; stock: number; sim: number; offer: boolean; energy: boolean; noise: number | null; kwh: number | null; cls: string | null }
 export type Priority = "price" | "quiet" | "energy" | "quality" | null | undefined;
@@ -34,8 +36,9 @@ export function rankCandidates(cands: RankCand[], o: { take: number; priority?: 
   const prices = cands.map((c) => c.price ?? 0).filter((p) => p > 0).sort((a, b) => a - b);
   const cuts: [number, number] = [prices[Math.floor(prices.length / 3)] ?? 0, prices[Math.floor((2 * prices.length) / 3)] ?? 0];
   const ordered: RankCand[] = [];
+  const tier = o.priority === "price" ? (c: RankCand) => (c.stock > 0 ? 1 : 0) : tierOf;
   for (const t of [3, 2, 1, 0]) {
-    const group = cands.filter((c) => tierOf(c) === t).sort(cmp);
+    const group = cands.filter((c) => tier(c) === t).sort(cmp);
     ordered.push(...(o.generic && !o.priority ? spread(group, cuts) : group));
   }
   // εύρος, όχι παραλλαγές της ίδιας σειράς: έως 4 ανά μάρκα (εκτός αν ζητήθηκε συγκεκριμένη μάρκα)

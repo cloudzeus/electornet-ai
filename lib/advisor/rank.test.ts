@@ -26,3 +26,8 @@ test("έως 4 ανά μάρκα, εκτός αν ζητήθηκε μάρκα", 
   assert.equal(rankCandidates(list, { take: 10 }).filter((x) => x.startsWith("s")).length, 4);
   assert.equal(rankCandidates(list, { take: 10, brandLock: true }).filter((x) => x.startsWith("s")).length, 6);
 });
+
+test("«το φθηνότερο»: η προσφορά δεν προηγείται, μόνο η διαθεσιμότητα και μετά η τιμή", () => {
+  const list = [c("offer", { offer: true, stock: 1, price: 400 }), c("cheap", { stock: 2, price: 250 }), c("cheapNoStock", { price: 150 })];
+  assert.deepEqual(rankCandidates(list, { take: 3, priority: "price" }), ["cheap", "offer", "cheapNoStock"]);
+});

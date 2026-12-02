@@ -16,6 +16,10 @@ export interface AdvisorAnswer {
   links?: { label: string; href: string }[];
   /** χάρτης: η διεύθυνση του πελάτη και τα κοντινότερα καταστήματα */
   map?: AdvisorMap;
+  /** σετ συσκευών: λίστα με checkboxes για να προσθέσει/αφαιρέσει συσκευές και να ξαναρωτήσει (μόνο ετικέτες — η ερώτηση φτιάχνεται στον browser) */
+  checklist?: { items: { label: string; on: boolean }[]; cheapest: boolean };
+  /** γενική ερώτηση («θέλω πλυντήριο»): έτοιμες διευκρινιστικές ερωτήσεις της κατηγορίας με απαντήσεις-κουμπιά (lib/advisor/clarify.ts) */
+  clarify?: { noun: string; qs: { q: string; options: { label: string; say: string }[] }[] };
 }
 export interface AdvisorMap { home: { lat: number; lng: number; label: string }; stores: { name: string; address: string; city: string; phone: string | null; km: number; today: string; slug: string; lat: number; lng: number }[] }
 

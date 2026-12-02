@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T04:55:25.812Z",
+ "generatedAt": "2026-12-02T05:35:45.348Z",
  "routes": [
   {
    "route": "/admin",
@@ -25,6 +25,11 @@
     "dash.trend"
    ],
    "changes": [
+    {
+     "hash": "6eb86ca",
+     "date": "2026-12-02T07:01:28+02:00",
+     "text": "Dashboard: νέος σχεδιασμός με ανάλυση πωλήσεων, λειτουργίας και αποστολών ανά περίοδο"
+    },
     {
      "hash": "aaed998",
      "date": "2026-11-02T10:17:01+02:00",
@@ -71,7 +76,7 @@
      "text": "Σελίδες μαρκών με την ίδια εμπειρία με τις Ζώνες αρχικής: χάρτης της σελίδας πάντα ορατός (Ρυθμίσεις σελίδας: Ταυτότητα & Google, Χρώματα"
     }
    ],
-   "updatedAt": "2026-11-02T10:17:01+02:00",
+   "updatedAt": "2026-12-02T07:01:28+02:00",
    "shots": {
     "desktop": "/api/help-shot/dashboard-d.jpg",
     "mobile": "/api/help-shot/dashboard-m.jpg"
@@ -2821,6 +2826,8 @@
    "dynamic": false,
    "helpKeys": [
     "ermis.status",
+    "ermis.checklist",
+    "ermis.clarify",
     "ermis.chat",
     "ermis.mode",
     "ermis.samples"
@@ -5432,6 +5439,14 @@
  ],
  "recent": [
   {
+   "hash": "6eb86ca",
+   "date": "2026-12-02T07:01:28+02:00",
+   "text": "Dashboard: νέος σχεδιασμός με ανάλυση πωλήσεων, λειτουργίας και αποστολών ανά περίοδο",
+   "routes": [
+    "/admin"
+   ]
+  },
+  {
    "hash": "d77fa40",
    "date": "2026-12-02T06:39:22+02:00",
    "text": "Ερμής: σετ πολλών συσκευών",
@@ -5732,12 +5747,6 @@
     "/admin/apostoles",
     "/admin/apostoles/timokatalogoi"
    ]
-  },
-  {
-   "hash": "c095aff",
-   "date": "2026-11-24T20:56:50+02:00",
-   "text": "Βιτρίνα: αφαίρεση της γραμμής «Χαμηλότερη τιμή 30 ημερών» από κάρτα και σελίδα προϊόντος",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -7152,6 +7161,12 @@
   ],
   "dash.trend": [
    "components/admin/dashboard/Visuals.tsx"
+  ],
+  "ermis.checklist": [
+   "components/admin/ermis/ErmisTester.tsx"
+  ],
+  "ermis.clarify": [
+   "components/admin/ermis/ErmisTester.tsx"
   ],
   "ermis.chat": [
    "components/admin/ermis/ErmisTester.tsx"

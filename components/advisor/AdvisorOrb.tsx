@@ -18,7 +18,9 @@ import { fitVerdict } from "@/lib/space/fit";
 import { StoreHandoff } from "./StoreHandoff";
 import { copyOf } from "@/lib/cms/copy";
 import { NearbyMapPreview, NearbyMapDialog } from "./NearbyMap";
-import type { AdvisorMap } from "@/lib/advisor/answer";
+import type { AdvisorAnswer, AdvisorMap } from "@/lib/advisor/answer";
+import { SetChecklist } from "./SetChecklist";
+import { ClarifyCard } from "./ClarifyCard";
 
 const c = copyOf("advisorOrb");
 
@@ -30,8 +32,12 @@ interface Msg {
   products?: string[];
   /** χάρτης με τη διεύθυνση του πελάτη και τα κοντινότερα καταστήματα */
   map?: AdvisorMap;
+  /** σετ συσκευών: λίστα με checkboxes για να ξαναρωτήσει */
+  checklist?: AdvisorAnswer["checklist"];
+  /** έτοιμες διευκρινιστικές ερωτήσεις της κατηγορίας */
+  clarify?: AdvisorAnswer["clarify"];
 }
-type AnswerLike = { text: string; products: { id?: string; slug: string; brand: string; title: string; price: number; fit?: string }[]; href?: { label: string; href: string }; links?: { label: string; href: string }[]; map?: AdvisorMap };
+type AnswerLike = { text: string; products: { id?: string; slug: string; brand: string; title: string; price: number; fit?: string }[]; href?: { label: string; href: string }; links?: { label: string; href: string }[]; map?: AdvisorMap; checklist?: AdvisorAnswer["checklist"]; clarify?: AdvisorAnswer["clarify"] };
 const CHAT_KEY = "eu-aris-chat";
 const WELCOME_KEY = "eu-aris-welcomed";
 const chipsOf = (ans: AnswerLike) => [
@@ -244,7 +250,8 @@ export function AdvisorOrb() {
   // στη σελίδα προϊόντος: «χωράει;» μόνο όπου ο χώρος είναι κριτήριο, «πόσο ρεύμα;» μόνο όπου υπάρχει ενεργειακή ετικέτα
   const suggestions = product ? allSuggestions.filter((s) => (product.fit || !isFitQuestion(s.q)) && (product.energy || !isEnergyQuestion(s.q))) : allSuggestions;
 
-  const ask = (q: string, a?: () => Msg) => {
+  /** fresh: η ερώτηση είναι πλήρης μόνη της (λίστα σετ, διευκρινίσεις) — πάει χωρίς νήμα, ώστε να τη βρίσκει η μνήμη του Ερμή */
+  const ask = (q: string, a?: () => Msg, fresh = false) => {
     if (!a) {
       const hit = suggestions.find((s) => s.q === q);
       if (hit) a = hit.a;
@@ -267,7 +274,7 @@ export function AdvisorOrb() {
     // «το Toyotomi που είδα» έχουν νόημα, και η πρόταση δεν αλλάζει από γύρο σε γύρο χωρίς λόγο.
     const thread = msgs.filter((m) => !m.chips || m.role === "advisor" || m.role === "user").slice(-12).map((m) => ({ role: m.role, text: m.text, products: m.products }));
     const shown = [...new Set(msgs.flatMap((m) => m.products ?? []))].slice(-12);
-    fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q, thread, shown, state: advisorState.current, ...(product ? { pid: product.id } : {}), ...(space ? { door: space.door, ...(space.niche ? { niche: [space.niche.w, space.niche.h, space.niche.d] } : {}) } : {}) }) })
+    fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q, ...(fresh ? { thread: [], shown: [], state: null } : { thread, shown, state: advisorState.current, ...(product ? { pid: product.id } : {}) }), ...(space ? { door: space.door, ...(space.niche ? { niche: [space.niche.w, space.niche.h, space.niche.d] } : {}) } : {}) }) })
       .then((r) => (r.ok ? r.json() : null))
       .then((ans: (AnswerLike & { state?: unknown; saved?: { ids: string[] } }) | null) => {
         setTyping(false);
@@ -279,7 +286,7 @@ export function AdvisorOrb() {
         if (ans.state) advisorState.current = ans.state;
         // ο Ερμής αποθήκευσε (στον λογαριασμό ή, για επισκέπτη, μόνο εδώ): οι καρδιές της σελίδας το δείχνουν αμέσως
         if (ans.saved?.ids.length) mergeWishlist(ans.saved.ids);
-        setMsgs((m) => [...m, { role: "advisor", text: ans.text, chips: chipsOf(ans), map: ans.map, products: ans.products.map((p) => p.id).filter((x): x is string => !!x) }]);
+        setMsgs((m) => [...m, { role: "advisor", text: ans.text, chips: chipsOf(ans), map: ans.map, checklist: ans.checklist, clarify: ans.clarify, products: ans.products.map((p) => p.id).filter((x): x is string => !!x) }]);
         say(ans.text);
       })
       .catch(() => {
@@ -402,6 +409,8 @@ export function AdvisorOrb() {
                   className={`max-w-[88%] rounded-2xl px-4 py-3 text-[length:var(--fs-15)] leading-snug ${m.role === "user" ? "justify-self-end bg-eu-navy text-white rounded-br-md" : "justify-self-start bg-white border border-eu-line text-eu-ink rounded-bl-md"}`}
                 >
                   {m.text}
+                  {m.checklist && <SetChecklist list={m.checklist} onAsk={(q) => ask(q, undefined, true)} disabled={typing} />}
+                  {m.clarify && <ClarifyCard c={m.clarify} onAsk={(q) => ask(q, undefined, true)} disabled={typing} />}
                   {m.map && <NearbyMapPreview map={m.map} onOpen={() => setMapView(m.map!)} />}
                   {m.chips && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
