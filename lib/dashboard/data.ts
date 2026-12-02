@@ -8,7 +8,10 @@ import { snapStats } from "@/lib/snap/stats";
 import { can } from "@/lib/rbac/permissions";
 import { getFeatures } from "@/lib/admin/features";
 import { getSetting } from "@/lib/settings/store";
-import type { Tone, WidgetData } from "./catalog";
+import { widgetDef, type Tone, type WidgetData } from "./catalog";
+import { TZ, dayKey, dayStart, type Period } from "./period";
+import { delta, eur, num } from "./fmt";
+import { opsPack, recentTrend, salesPack, shipPack, todayKpis } from "./analytics";
 
 /**
  * Τα δεδομένα κάθε component του dashboard — όλα από τη βάση (καθόλου δείγματα). Κάθε loader είναι ανεξάρτητος:
@@ -19,16 +22,6 @@ export type DashUser = { id: string; roles: string[]; permissions: string[]; sto
 type Loader = (u: DashUser) => Promise<WidgetData>;
 
 /* ---------------- βοηθητικά ---------------- */
-const TZ = "Europe/Athens";
-const tzOffset = (d: Date) => new Date(d.toLocaleString("en-US", { timeZone: TZ })).getTime() - new Date(d.toLocaleString("en-US", { timeZone: "UTC" })).getTime();
-/** μεσάνυχτα Αθήνας, `daysAgo` ημέρες πριν */
-export function dayStart(daysAgo = 0): Date {
-  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).split("-").map(Number);
-  const utc = Date.UTC(y, m - 1, d - daysAgo);
-  return new Date(utc - tzOffset(new Date(utc)));
-}
-const eur = (n: number, digits = 0) => n.toLocaleString("el-GR", { style: "currency", currency: "EUR", maximumFractionDigits: digits, minimumFractionDigits: digits });
-const num = (n: number) => n.toLocaleString("el-GR");
 const ago = (d: Date) => {
   const m = Math.round((Date.now() - d.getTime()) / 60000);
   if (m < 1) return "μόλις τώρα";
@@ -40,14 +33,6 @@ const ago = (d: Date) => {
 };
 const when = (d: Date) => d.toLocaleString("el-GR", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const hours = (d: Date) => (Date.now() - d.getTime()) / 3_600_000;
-function delta(cur: number, prev: number, upIsGood = true): NonNullable<WidgetData["headline"]>["delta"] {
-  if (!prev && !cur) return undefined; // τίποτα για σύγκριση
-  if (!prev) return { text: "νέο", dir: "up", good: upIsGood };
-  const p = Math.round(((cur - prev) / prev) * 100);
-  const dir = p > 0 ? "up" : p < 0 ? "down" : "flat";
-  return { text: `${p > 0 ? "+" : ""}${p}%`, dir, good: dir === "flat" || (dir === "up") === upIsGood };
-}
-const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 /** ημερήσια σειρά N ημερών (ώρα Αθήνας) από γραμμές με ημερομηνία και προαιρετική τιμή */
 function daily(rows: { at: Date; v?: number }[], days: number, show: (v: number) => string) {
   const list = Array.from({ length: days }, (_, i) => dayStart(days - 1 - i));
@@ -56,9 +41,9 @@ function daily(rows: { at: Date; v?: number }[], days: number, show: (v: number)
   return list.map((d) => ({ label: d.toLocaleDateString("el-GR", { timeZone: TZ, day: "numeric", month: "numeric" }), value: by.get(dayKey(d))!, display: show(by.get(dayKey(d))!) }));
 }
 const has = (u: DashUser, ...keys: string[]) => keys.some((k) => can(u.permissions, k));
+type Todo = NonNullable<WidgetData["todo"]>[number];
 /** υπάλληλος καταστήματος: μόνο ό,τι αφορά το κατάστημά του */
 const scoped = (u: DashUser) => !!u.storeId && !has(u, "orders.write") ? u.storeId! : null;
-const LIVE = ["paid", "processing", "shipped", "ready-for-pickup", "delivered"];
 const FUL: Record<string, string> = { courier: "Courier", freight: "Μεταφορική", "click-collect": "Παραλαβή", appointment: "Ραντεβού" };
 const STATUS: Record<string, string> = { pending: "Νέα", paid: "Πληρωμένη", processing: "Σε επεξεργασία", shipped: "Στάλθηκε", "ready-for-pickup": "Έτοιμη για παραλαβή", delivered: "Παραδόθηκε", cancelled: "Ακυρώθηκε", returned: "Επιστροφή" };
 const customerName = (o: { customer: { firstName: string; lastName: string } | null; guestEmail: string | null }) => (o.customer ? `${o.customer.firstName} ${o.customer.lastName}`.trim() : o.guestEmail ?? "Επισκέπτης");
@@ -81,8 +66,12 @@ const L: Record<string, Loader> = {
       if (!r || !(has(u, "cms.publish") || r.by === u.id)) continue;
       rows.push({ title: `Σελίδα μάρκας ${b.key.toUpperCase()}`, sub: r.by === u.id ? "Το έστειλες — περιμένει έγκριση" : `${r.byName}: ${r.changes} αλλαγές${r.note ? ` — «${r.note}»` : ""}`, meta: ago(new Date(r.at)), tone: r.by === u.id ? "info" : "warn", href: `/admin/cms/brand-stores/${b.key}` });
     }
-    const mine = rows.filter((r) => r.tone !== "info").length;
-    return { rows: rows.slice(0, 8), total: rows.length, empty: "Τίποτα δεν περιμένει έγκριση.", badge: mine ? { n: mine, tone: "warn" } : undefined };
+    const mine = rows.filter((r) => r.tone !== "info");
+    const first = mine[0];
+    return {
+      rows: rows.slice(0, 8), total: rows.length, empty: "Τίποτα δεν περιμένει έγκριση.", badge: mine.length ? { n: mine.length, tone: "warn" } : undefined,
+      todo: first ? [{ tone: mine.some((r) => r.tone === "bad") ? "bad" : "warn", title: mine.length === 1 ? `${first.title}: περιμένει την έγκρισή σου` : `${mine.length} αλλαγές περιμένουν την έγκρισή σου`, sub: mine.length === 1 ? first.sub : mine.slice(0, 3).map((r) => r.title).join(" · "), href: first.href, cta: "Έλεγχος" }] : [],
+    };
   },
 
   async "orders-queue"(u) {
@@ -92,12 +81,17 @@ const L: Record<string, Loader> = {
       db.order.count({ where }),
       db.order.findMany({ where, orderBy: { createdAt: "asc" }, take: 7, select: { number: true, status: true, fulfilment: true, total: true, createdAt: true, customerId: true, guestEmail: true, customer: { select: { firstName: true, lastName: true } } } }),
     ]);
-    const late = await db.order.count({ where: { ...where, createdAt: { lt: new Date(Date.now() - 48 * 3_600_000) } } });
+    const [late, day] = await Promise.all([
+      db.order.count({ where: { ...where, status: { in: ["paid", "processing"] }, createdAt: { lt: new Date(Date.now() - 48 * 3_600_000) } } }),
+      db.order.count({ where: { ...where, status: { in: ["paid", "processing"] }, createdAt: { lt: new Date(Date.now() - 24 * 3_600_000) } } }),
+    ]);
     return {
       stats: [{ label: "Σε αναμονή", value: num(total), tone: total ? "info" : "ok" }, { label: "Πάνω από 48 ώρες", value: num(late), tone: late ? "bad" : "ok" }],
       rows: list.map((o) => ({ title: `#${o.number} · ${customerName(o)}`, sub: `${STATUS[o.status] ?? o.status} · ${FUL[o.fulfilment] ?? o.fulfilment} · ${eur(Number(o.total), 2)}`, meta: ago(o.createdAt), tone: hours(o.createdAt) > 48 ? "bad" : hours(o.createdAt) > 24 ? "warn" : "muted", href: o.customerId ? `/admin/customers/${o.customerId}` : undefined })),
       total, empty: store ? "Καμία παραγγελία σε αναμονή για το κατάστημά σου." : "Καμία παραγγελία σε αναμονή.", badge: late ? { n: late, tone: "bad" } : undefined,
-      note: "Η σελίδα παραγγελιών έρχεται σύντομα· κάθε γραμμή ανοίγει τον πελάτη.",
+      href: "/admin/orders?v=process", hrefLabel: "Παραγγελίες",
+      todo: late ? [{ tone: "bad", title: `${num(late)} πληρωμένες παραγγελίες περιμένουν πάνω από 48 ώρες`, sub: "Ο πελάτης περιμένει — στείλε ή ετοίμασε", href: "/admin/orders?v=process&sort=old", cta: "Εκτέλεση" }]
+        : day ? [{ tone: "warn", title: `${num(day)} πληρωμένες παραγγελίες περιμένουν πάνω από 24 ώρες`, href: "/admin/orders?v=process&sort=old", cta: "Εκτέλεση" }] : [],
     };
   },
 
@@ -122,6 +116,10 @@ const L: Record<string, Loader> = {
       parts: [{ label: "Παραδόθηκαν", value: grp(["delivered"]), tone: "ok" }, { label: "Στον δρόμο", value: grp(["created", "closed", "in-transit", "out-for-delivery"]), tone: "info" }, { label: "Πρόβλημα", value: grp(["attempted", "on-hold", "returning", "returned"]), tone: "bad" }],
       empty: "Καμία αποστολή με πρόβλημα.", href: "/admin/apostoles/vouchers", hrefLabel: "Vouchers",
       badge: problems.length ? { n: problems.length, tone: "bad" } : undefined,
+      todo: [
+        ...(problems.length ? [{ tone: "bad" as Tone, title: `${num(problems.length)} αποστολές με πρόβλημα`, sub: problems.slice(0, 2).map((s) => `#${s.order.number} ${s.error ? "σφάλμα" : P[s.status] ?? s.status}`).join(" · "), href: "/admin/apostoles/vouchers", cta: "Έλεγχος" }] : []),
+        ...(waiting ? [{ tone: "warn" as Tone, title: `${num(waiting)} παραγγελίες courier χωρίς voucher`, href: "/admin/orders?v=ship", cta: "Βγάλε voucher" }] : []),
+      ],
     };
   },
 
@@ -157,6 +155,10 @@ const L: Record<string, Loader> = {
       stats: [{ label: "Για ετοιμασία", value: num(prep), tone: prep ? "warn" : "ok" }, { label: "Περιμένουν τον πελάτη", value: num(ready), tone: "info" }, { label: "Πάνω από 5 ημέρες", value: num(waitingLong), tone: waitingLong ? "bad" : "ok" }],
       rows: list.map((o) => ({ title: `#${o.number} · ${customerName(o)}`, sub: `${STATUS[o.status]}${o.pickupStore && !store ? ` · ${o.pickupStore.name}` : ""} · ${eur(Number(o.total), 2)}`, meta: ago(o.status === "ready-for-pickup" ? o.updatedAt : o.createdAt), tone: o.status === "ready-for-pickup" ? (hours(o.updatedAt) > 120 ? "bad" : "info") : "warn", href: o.customerId ? `/admin/customers/${o.customerId}` : undefined })),
       empty: "Καμία παραλαβή σε εκκρεμότητα.", badge: prep ? { n: prep, tone: "warn" } : undefined,
+      todo: [
+        ...(prep ? [{ tone: "warn" as Tone, title: `${num(prep)} παραλαβές από κατάστημα για ετοιμασία`, href: "/admin/orders?v=process&ful=click-collect", cta: "Ετοιμασία" }] : []),
+        ...(waitingLong ? [{ tone: "info" as Tone, title: `${num(waitingLong)} έτοιμες παραγγελίες περιμένουν τον πελάτη πάνω από 5 ημέρες`, sub: "Κάλεσε τον πελάτη", href: "/admin/orders?v=pickup&sort=old", cta: "Λίστα" }] : []),
+      ],
     };
   },
 
@@ -177,6 +179,7 @@ const L: Record<string, Loader> = {
       rows: list.map((t) => ({ title: `${K[t.kind] ?? t.kind} · ${t.customer.firstName} ${t.customer.lastName}`, sub: `#${t.number} · ${S[t.status] ?? t.status}`, meta: t.scheduledAt ? when(t.scheduledAt) : ago(t.createdAt), tone: t.status === "new" ? "warn" : "muted", href: `/admin/service/${t.id}` })),
       href: "/admin/service", hrefLabel: "Ουρά service",
       empty: "Κανένα ανοιχτό αίτημα service.", badge: fresh ? { n: fresh, tone: "warn" } : undefined,
+      todo: fresh ? [{ tone: "warn", title: `${num(fresh)} νέα αιτήματα service χωρίς ραντεβού`, href: "/admin/service?view=new", cta: "Προγραμματισμός" }] : [],
     };
   },
 
@@ -188,6 +191,8 @@ const L: Record<string, Loader> = {
     return {
       rows: list.map((g) => { const days = Math.ceil((g.dueAt.getTime() - Date.now()) / 86_400_000); return { title: `${T[g.type] ?? g.type} · ${g.email}`, sub: `#${g.number}`, meta: days < 0 ? `εκπρόθεσμο ${-days} ημ.` : `σε ${days} ημ.`, tone: days < 0 ? "bad" : days <= 7 ? "warn" : "muted", href: "/admin/gdpr" }; }),
       total: count, empty: "Κανένα ανοιχτό αίτημα.", href: "/admin/gdpr", hrefLabel: "GDPR", badge: overdue ? { n: overdue, tone: "bad" } : count ? { n: count, tone: "info" } : undefined,
+      todo: overdue ? [{ tone: "bad", title: `${num(overdue)} αιτήματα GDPR είναι εκπρόθεσμα`, sub: "Η προθεσμία του νόμου είναι 30 ημέρες", href: "/admin/gdpr", cta: "Απάντηση" }]
+        : list.some((g) => g.dueAt.getTime() - Date.now() < 7 * 86_400_000) ? [{ tone: "warn", title: "Αίτημα GDPR λήγει σε λιγότερο από 7 ημέρες", href: "/admin/gdpr", cta: "Απάντηση" }] : [],
     };
   },
 
@@ -207,45 +212,16 @@ const L: Record<string, Loader> = {
         { label: "Σε ουρά για SoftOne", value: num(erpQueued), tone: "info" },
       ],
       badge: failed + erpFailed ? { n: failed + erpFailed, tone: "bad" } : undefined,
-    };
-  },
-
-  async sales() {
-    const t0 = dayStart(), y0 = dayStart(1), w0 = dayStart(7), p0 = dayStart(14);
-    const nowMs = Date.now(), sameTimeYesterday = new Date(nowMs - 86_400_000);
-    const agg = (gte: Date, lt: Date) => db.order.aggregate({ where: { status: { in: LIVE }, createdAt: { gte, lt } }, _sum: { total: true }, _count: { _all: true } });
-    const [today, yest, week, prevWeek] = await Promise.all([agg(t0, new Date(nowMs + 1)), agg(y0, sameTimeYesterday), agg(w0, new Date(nowMs + 1)), agg(p0, w0)]);
-    const v = (a: Awaited<ReturnType<typeof agg>>) => Number(a._sum.total ?? 0);
-    const aov = week._count._all ? v(week) / week._count._all : 0;
-    const dDay = delta(v(today), v(yest)), dWeek = delta(v(week), v(prevWeek));
-    const last14 = await db.order.findMany({ where: { status: { in: LIVE }, createdAt: { gte: dayStart(13) } }, select: { createdAt: true, total: true } });
-    return {
-      headline: { value: eur(v(today)), label: `σήμερα · ${num(today._count._all)} παραγγελίες`, delta: dDay && { ...dDay, text: `${dDay.text} από χθες ίδια ώρα` } },
-      stats: [
-        { label: "7 ημέρες", value: eur(v(week)) },
-        { label: "έναντι προηγούμενου 7ημέρου", value: dWeek?.text ?? "—", tone: dWeek ? (dWeek.good ? "ok" : "warn") : undefined },
-        { label: "Μέση παραγγελία", value: eur(aov) },
-        { label: "Παραγγελίες 7 ημερών", value: num(week._count._all) },
+      todo: [
+        ...(erpFailed ? [{ tone: "bad" as Tone, title: `${num(erpFailed)} παραγγελίες δεν πέρασαν στο SoftOne`, sub: "Χωρίς παραστατικό δεν εκτελούνται", href: "/admin/orders?v=problems", cta: "Έλεγχος" }] : []),
+        ...(stuck ? [{ tone: "warn" as Tone, title: `${num(stuck)} πληρωμές κρέμονται πάνω από 1 ώρα`, href: "/admin/orders?v=new", cta: "Έλεγχος" }] : []),
       ],
-      series: daily(last14.map((o) => ({ at: o.createdAt, v: Number(o.total) })), 14, (x) => eur(x)),
-      note: "Πληρωμένες, σε εξέλιξη και παραδομένες (όχι ακυρωμένες).",
     };
   },
 
-  async "orders-trend"() {
-    const from = dayStart(13);
-    const rows = await db.order.findMany({ where: { status: { in: LIVE }, createdAt: { gte: from } }, select: { createdAt: true, total: true } });
-    const key = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-    const days = Array.from({ length: 14 }, (_, i) => dayStart(13 - i));
-    const by = new Map(days.map((d) => [key(d), { n: 0, v: 0 }]));
-    for (const r of rows) { const b = by.get(key(r.createdAt)); if (b) { b.n++; b.v += Number(r.total); } }
-    const total = rows.length;
-    return {
-      bars: days.map((d) => { const b = by.get(key(d))!; return { label: d.toLocaleDateString("el-GR", { timeZone: TZ, day: "numeric", month: "numeric" }), value: b.n, display: `${b.n} παραγγελίες · ${eur(b.v)}` }; }),
-      stats: [{ label: "Σύνολο 14 ημερών", value: num(total) }, { label: "Τζίρος", value: eur(rows.reduce((s, r) => s + Number(r.total), 0)) }],
-      empty: total ? undefined : "Καμία παραγγελία τις τελευταίες 14 ημέρες.",
-    };
-  },
+  async sales(u) { return todayKpis(scoped(u)); },
+
+  async "orders-trend"(u) { return recentTrend(scoped(u)); },
 
   async promos() {
     const now = new Date(), in48 = new Date(Date.now() + 48 * 3_600_000), in7 = new Date(Date.now() + 7 * 86_400_000);
@@ -267,6 +243,11 @@ const L: Record<string, Loader> = {
       ],
       parts: [{ label: "Ενεργές", value: pc("active"), tone: "ok" }, { label: "Προγραμματισμένες", value: pc("scheduled"), tone: "info" }, { label: "Σε παύση", value: pc("paused"), tone: "warn" }, { label: "Πρόχειρα", value: pc("draft"), tone: "muted" }],
       empty: "Τίποτα δεν λήγει ή ξεκινά σύντομα.", href: "/admin/prosfores/imerologio", hrefLabel: "Ημερολόγιο",
+      todo: [
+        ...starting.filter((p) => p.status === "draft").map((p) => ({ tone: "bad" as Tone, title: `Η προσφορά «${p.name}» ξεκινά ${when(p.startsAt!)} αλλά είναι ακόμη πρόχειρο`, href: `/admin/prosfores/${p.id}`, cta: "Ολοκλήρωση" })),
+        ...burning.map((p) => ({ tone: "bad" as Tone, title: `Το budget της «${p.name}» έφτασε ${Math.round((Number(p.spentEur) / Number(p.budgetEur)) * 100)}%`, href: `/admin/prosfores/${p.id}`, cta: "Budget" })),
+        ...(ending.length ? [{ tone: "warn" as Tone, title: ending.length === 1 ? `Η «${ending[0].name}» λήγει ${when(ending[0].endsAt!)}` : `${ending.length} προσφορές λήγουν σε 48 ώρες`, href: ending.length === 1 ? `/admin/prosfores/${ending[0].id}` : "/admin/prosfores/imerologio", cta: "Παράταση;" }] : []),
+      ],
     };
   },
 
@@ -335,6 +316,7 @@ const L: Record<string, Loader> = {
         { label: "Διαστάσεις σε σύγκρουση", value: num(dims), tone: t(dims), href: "/admin/catalog/dimensions?f=conflict", n: dims, of: total },
       ],
       href: "/admin/catalog", hrefLabel: "Κατάλογος",
+      todo: noPrice ? [{ tone: "warn", title: `${num(noPrice)} ενεργά προϊόντα χωρίς τιμή`, sub: "Δεν μπορούν να αγοραστούν", href: "/admin/catalog", cta: "Κατάλογος" }] : [],
     };
   },
 
@@ -364,6 +346,7 @@ const L: Record<string, Loader> = {
       headline: { value: num(live), label: "slides παίζουν τώρα" },
       stats: [{ label: "Έρχονται", value: num(n("soon")), tone: "info" }, { label: "Έληξαν", value: num(n("ended")), tone: n("ended") ? "warn" : "ok" }, { label: "Ανενεργά", value: num(n("off")), tone: "muted" }],
       href: "/admin/cms/slides", hrefLabel: "Hero slides", badge: live ? undefined : { n: 0, tone: "bad" }, empty: live ? undefined : "Κανένα slide δεν παίζει — το hero δείχνει μόνο την προσφορά ημέρας.",
+      todo: live ? [] : [{ tone: "warn", title: "Κανένα hero slide δεν παίζει στην αρχική", href: "/admin/cms/slides", cta: "Slides" }],
     };
   },
 
@@ -398,6 +381,7 @@ const L: Record<string, Loader> = {
       rows: runs.filter(Boolean).map((r) => ({ title: K[r!.kind] ?? r!.kind, sub: r!.ok ? `+${r!.created} νέα · ${r!.updated} ενημερώσεις` : `Σφάλμα: ${r!.error ?? "άγνωστο"}`, meta: ago(r!.at), tone: !r!.ok ? "bad" : hours(r!.at) > 26 ? "warn" : "ok", href: "/admin/softone/sync" })),
       stats: [{ label: "Πελάτες σε σύγκρουση", value: num(conflicts), tone: conflicts ? "warn" : "ok" }],
       empty: "Δεν έχει τρέξει ακόμη συγχρονισμός.", href: "/admin/softone/sync", hrefLabel: "Συγχρονισμός", badge: fails ? { n: fails, tone: "bad" } : undefined,
+      todo: fails ? [{ tone: "bad", title: `Ο συγχρονισμός SoftOne απέτυχε (${runs.filter((r) => r && !r.ok).map((r) => K[r!.kind] ?? r!.kind).join(", ")})`, href: "/admin/softone/sync", cta: "Έλεγχος" }] : [],
     };
   },
 
@@ -409,7 +393,7 @@ const L: Record<string, Loader> = {
       db.emailLog.count({ where: { status: "failed", at: { gte: since } } }),
     ]);
     const sent14 = await db.emailLog.findMany({ where: { status: "sent", at: { gte: dayStart(13) } }, select: { at: true } });
-    return { series: daily(sent14, 14, (x) => `${x} emails`), stats: [{ label: "Στάλθηκαν (24ω)", value: num(sent), tone: "ok" }, { label: "Απέτυχαν", value: num(failed), tone: failed ? "bad" : "ok" }], rows: failedList.map((e) => ({ title: e.template, sub: e.error ?? "Αποτυχία αποστολής", meta: ago(e.at), tone: "bad", href: "/admin/emails" })), href: "/admin/emails", hrefLabel: "Emails", badge: failed ? { n: failed, tone: "bad" } : undefined };
+    return { series: daily(sent14, 14, (x) => `${x} emails`), stats: [{ label: "Στάλθηκαν (24ω)", value: num(sent), tone: "ok" }, { label: "Απέτυχαν", value: num(failed), tone: failed ? "bad" : "ok" }], rows: failedList.map((e) => ({ title: e.template, sub: e.error ?? "Αποτυχία αποστολής", meta: ago(e.at), tone: "bad", href: "/admin/emails" })), href: "/admin/emails", hrefLabel: "Emails", badge: failed ? { n: failed, tone: "bad" } : undefined, todo: failed ? [{ tone: "warn", title: `${num(failed)} emails δεν στάλθηκαν το τελευταίο 24ωρο`, href: "/admin/emails", cta: "Έλεγχος" }] : [] };
   },
 
   async ai() {
@@ -428,9 +412,9 @@ const L: Record<string, Loader> = {
 
   async backups() {
     const last = await db.backupRun.findFirst({ where: { deletedAt: null }, orderBy: { at: "desc" }, select: { at: true, ok: true, bytes: true, error: true } });
-    if (!last) return { empty: "Δεν έχει γίνει κανένα backup.", badge: { n: 1, tone: "bad" }, href: "/admin/backups" };
+    if (!last) return { empty: "Δεν έχει γίνει κανένα backup.", badge: { n: 1, tone: "bad" }, href: "/admin/backups", todo: [{ tone: "bad", title: "Δεν έχει γίνει κανένα backup της βάσης", href: "/admin/backups", cta: "Backups" }] };
     const old = hours(last.at) > 26;
-    return { headline: { value: last.ok ? (old ? "Παλιό" : "Εντάξει") : "Απέτυχε", label: `${ago(last.at)}${last.bytes ? ` · ${(last.bytes / 1_048_576).toFixed(1)} MB` : ""}` }, rows: last.ok ? [] : [{ title: "Σφάλμα", sub: last.error ?? "άγνωστο", tone: "bad" }], href: "/admin/backups", hrefLabel: "Backups", badge: !last.ok || old ? { n: 1, tone: "bad" } : undefined };
+    return { headline: { value: last.ok ? (old ? "Παλιό" : "Εντάξει") : "Απέτυχε", label: `${ago(last.at)}${last.bytes ? ` · ${(last.bytes / 1_048_576).toFixed(1)} MB` : ""}` }, rows: last.ok ? [] : [{ title: "Σφάλμα", sub: last.error ?? "άγνωστο", tone: "bad" }], href: "/admin/backups", hrefLabel: "Backups", badge: !last.ok || old ? { n: 1, tone: "bad" } : undefined, todo: !last.ok ? [{ tone: "bad", title: "Το τελευταίο backup απέτυχε", sub: last.error ?? undefined, href: "/admin/backups", cta: "Έλεγχος" }] : old ? [{ tone: "bad", title: `Το τελευταίο backup είναι ${ago(last.at)}`, href: "/admin/backups", cta: "Έλεγχος" }] : [] };
   },
 
   async activity() {
@@ -445,6 +429,60 @@ const L: Record<string, Loader> = {
   },
 };
 
+/** Από πού μαζεύει το «Χρειάζονται εσένα» και πώς λέγεται κάθε πηγή όταν είναι εντάξει. */
+const TODO_SOURCES: [string, string][] = [
+  ["orders-queue", "Παραγγελίες"], ["payments", "Πληρωμές"], ["shipments", "Αποστολές"], ["pickups", "Παραλαβές"], ["approvals", "Εγκρίσεις"],
+  ["promos", "Προσφορές"], ["service", "Service"], ["gdpr", "GDPR"], ["erp", "SoftOne"], ["emails", "Emails"], ["backups", "Backup"], ["catalog-health", "Κατάλογος"], ["hero", "Hero"],
+];
+const TONE_ORDER: Tone[] = ["bad", "warn", "info", "ok", "muted"];
+
+L.todo = async (u) => {
+  const f = (await getFeatures().catch(() => ({}))) as Record<string, boolean>;
+  const mine = TODO_SOURCES.filter(([id]) => { const d = widgetDef(id)!; return (d.superOnly ? u.roles.includes("super-admin") : !d.perms.length || has(u, ...d.perms)) && (!d.feature || f[d.feature]); });
+  const got = await Promise.all(mine.map(async ([id, name]) => ({ id, name, d: await loadWidget(id, u) })));
+  const todo: Todo[] = [], okList: string[] = [];
+  for (const g of got) {
+    if (!g.d || g.d.error) { todo.push({ tone: "muted", title: `${g.name}: δεν φόρτωσε`, sub: g.d?.error }); continue; }
+    if (g.d.todo?.length) todo.push(...g.d.todo); else okList.push(g.name);
+  }
+  todo.sort((a, b) => TONE_ORDER.indexOf(a.tone) - TONE_ORDER.indexOf(b.tone));
+  const bad = todo.filter((t) => t.tone === "bad").length;
+  return { todo: todo.slice(0, 8), total: todo.length, okList, empty: "Τίποτα δεν περιμένει. Όλα εντάξει.", badge: bad ? { n: bad, tone: "bad" } : todo.length ? { n: todo.length, tone: "warn" } : undefined };
+};
+
+L.flow = async (u) => {
+  const store = scoped(u);
+  const w = store ? { pickupStoreId: store } : {};
+  const [g, deliveredToday] = await Promise.all([
+    db.order.groupBy({ by: ["status"], where: { ...w, status: { in: ["pending", "paid", "processing", "shipped", "ready-for-pickup"] } }, _count: { _all: true }, _min: { createdAt: true, updatedAt: true } }),
+    db.order.count({ where: { ...w, status: "delivered", updatedAt: { gte: dayStart() } } }),
+  ]);
+  const n = (...st: string[]) => g.filter((r) => st.includes(r.status)).reduce((s2, r) => s2 + r._count._all, 0);
+  const oldest = (field: "createdAt" | "updatedAt", ...st: string[]) => g.filter((r) => st.includes(r.status)).map((r) => r._min[field]).filter((d): d is Date => !!d).sort((a, b) => +a - +b)[0];
+  const step = (label: string, st: string[], field: "createdAt" | "updatedAt", href: string, warnH: number, badH: number) => {
+    const c = n(...st), o = c ? oldest(field, ...st) : undefined;
+    const h = o ? hours(o) : 0;
+    return { label, n: c, age: o ? `η παλαιότερη ${ago(o)}` : undefined, tone: (!c ? "muted" : h > badH ? "bad" : h > warnH ? "warn" : "info") as Tone, href };
+  };
+  return {
+    flow: [
+      step("Περιμένουν πληρωμή", ["pending"], "createdAt", "/admin/orders?v=new", 12, 24),
+      step("Για εκτέλεση", ["paid", "processing"], "createdAt", "/admin/orders?v=process&sort=old", 24, 48),
+      step("Στον δρόμο", ["shipped"], "updatedAt", "/admin/orders?v=transit&sort=old", 96, 168),
+      step("Έτοιμες στο κατάστημα", ["ready-for-pickup"], "updatedAt", "/admin/orders?v=pickup&sort=old", 72, 120),
+      { label: "Παραδόθηκαν σήμερα", n: deliveredToday, tone: (deliveredToday ? "ok" : "muted") as Tone, href: "/admin/orders?v=done" },
+    ],
+    href: "/admin/orders", hrefLabel: "Όλες οι παραγγελίες",
+  };
+};
+
+/** Components που αλλάζουν με την περίοδο: ένα πακέτο ανά καρτέλα, κοινό για όλες τις κάρτες της. */
+async function periodWidget(id: string, u: DashUser, p: Period): Promise<WidgetData | null> {
+  const store = scoped(u);
+  const pack = id.startsWith("sx-") ? await salesPack(p, store) : id.startsWith("ops-") ? await opsPack(p, store) : id.startsWith("ship-") ? await shipPack(p, store) : null;
+  return pack?.[id] ?? null;
+}
+
 /**
  * Κρυφή μνήμη ανά χρήστη και component: 30″ φρέσκο, έως 5′ σερβίρεται το παλιό με ανανέωση στο παρασκήνιο. Το
  * dashboard τρέχει ~26 components × 2–3 ερωτήματα με 8 συνδέσεις (κοινός Postgres) — χωρίς αυτό κάθε επιστροφή στην
@@ -453,12 +491,13 @@ const L: Record<string, Loader> = {
 const widgetCache = swrMap<WidgetData>(30_000, { maxStaleMs: 5 * 60_000, max: 2000 });
 
 /** Δεδομένα ενός component· ποτέ δεν ρίχνει σφάλμα (το component δείχνει τι πήγε στραβά). */
-export async function loadWidget(id: string, u: DashUser): Promise<WidgetData | null> {
-  const fn = L[id];
+export async function loadWidget(id: string, u: DashUser, p?: Period): Promise<WidgetData | null> {
+  const periodic = !!widgetDef(id)?.period;
+  const fn = periodic ? (p ? () => periodWidget(id, u, p) : null) : L[id] && (() => L[id](u));
   if (!fn) return null;
   try {
-    const key = `${id}:${u.id}:${u.storeId ?? ""}:${u.permissions.length}`;
-    return await Promise.race([widgetCache(key, () => fn(u)), new Promise<WidgetData>((_, rej) => setTimeout(() => rej(new Error("Αργή απάντηση της βάσης")), 8000))]);
+    const key = `${id}:${u.id}:${u.storeId ?? ""}:${u.permissions.length}${periodic ? `:${p!.id}` : ""}`;
+    return await Promise.race([widgetCache(key, async () => (await fn()) ?? { error: "Άγνωστο component" }), new Promise<WidgetData>((_, rej) => setTimeout(() => rej(new Error("Αργή απάντηση της βάσης")), periodic ? 15000 : 8000))]);
   } catch (e) {
     console.error(`[dashboard] ${id}`, e);
     return { error: e instanceof Error ? e.message : "Σφάλμα" };
