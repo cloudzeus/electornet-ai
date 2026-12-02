@@ -65,7 +65,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
 
 ## Φάση 1 — Κοινός εντοπισμός ειδών και upsert στο template
 
-### Εργασία 1: Πυρήνας `lib/data-import/` (μεταφορά γενικών βοηθών)
+### Task 1: Πυρήνας `lib/data-import/` (μεταφορά γενικών βοηθών)
 
 **Files:**
 - Create: `lib/data-import/values.ts` — μεταφέρονται από το `foreign-import/core.ts`: `gs1Valid`, `normEan`, `gtin14`,
@@ -92,7 +92,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
   κείμενο χωρίς απώλεια (`BigInt` από mantissa/εκθέτη).
 - [ ] **Step 4:** `npm test`. Αναμένεται PASS σε όλα, και στο `foreign-import/core.test.ts` χωρίς αλλαγές.
 
-### Εργασία 2: Κοινός ζωντανός εντοπισμός ειδών
+### Task 2: Κοινός ζωντανός εντοπισμός ειδών
 
 **Files:**
 - Modify: `lib/softone/catalog.ts:215`: το `findOffWebItems(keys: { codes: string[]; barcodes: string[]; mtrls?: number[] })`
@@ -126,7 +126,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
   (`planDeactivation`) καλούν το `resolveItems` αντί για το δικό τους μπλοκ καθρέφτη + `findOffWebItems`. Η συμπεριφορά
   μένει ίδια: τα υπάρχοντα tests περνούν.
 
-### Εργασία 3: Upsert στο template (ταξινόμηση γραμμής)
+### Task 3: Upsert στο template (ταξινόμηση γραμμής)
 
 **Files:**
 - Create: `lib/catalog/supplier-import-core.ts` (καθαρό) και `lib/catalog/supplier-import-core.test.ts`.
@@ -162,7 +162,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
   - το `opts.extraItems` μένει προαιρετικό, για συμβατότητα με το foreign.
 - [ ] **Step 4:** `npm test && npx tsc --noEmit`. Αναμένεται PASS.
 
-### Εργασία 4: Συμπλήρωση των πεδίων eshop στο SoftOne
+### Task 4: Συμπλήρωση των πεδίων eshop στο SoftOne
 
 **Files:**
 - Create: `lib/catalog/import-hub/eshop-gaps-core.ts` και `.test.ts`.
@@ -193,7 +193,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
   το είδος να μπει αμέσως στο eshop. Ο πίνακας χαρακτηριστικών γράφεται από τη `writeItem`, όταν αλλάζει `webGroup` ή
   `longDesc` (item-write.ts:169).
 
-### Εργασία 5: Ασφαλής επανάληψη δημιουργίας
+### Task 5: Ασφαλής επανάληψη δημιουργίας
 
 **Files:**
 - Modify: `lib/catalog/supplier-import.ts` (`createInSoftone`) και `lib/catalog/foreign-import/pending.ts`
@@ -214,7 +214,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
 
 ## Φάση 2 — Χαρακτηριστικά σε ένα κελί
 
-### Εργασία 6: Ανάλυση κελιού
+### Task 6: Ανάλυση κελιού
 
 **Files:** Create `lib/data-import/spec-cell.ts` και `lib/data-import/spec-cell.test.ts`.
 
@@ -248,7 +248,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
   ```
 - [ ] **Step 2:** FAIL → υλοποίηση → PASS.
 
-### Εργασία 7: Αντιστοίχιση ετικετών με μνήμη
+### Task 7: Αντιστοίχιση ετικετών με μνήμη
 
 **Files:** Create `lib/data-import/label-match.ts` και `.test.ts`.
 
@@ -278,7 +278,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
   - «Χωρητικοτητα» (χωρίς τόνο) → `exact`.
 - [ ] **Step 2:** FAIL → υλοποίηση → PASS.
 
-### Εργασία 8: Στόχος `specCell` στον οδηγό στηλών + μνήμη στη βάση
+### Task 8: Στόχος `specCell` στον οδηγό στηλών + μνήμη στη βάση
 
 **Files:**
 - Modify: `lib/catalog/foreign-import/core.ts:8-20`: προσθήκη `| { kind: "specCell" }` στο `Target`. Το `MappingConfig` και το
@@ -322,7 +322,7 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
 
 ## Φάση 3 — Αναγνώριση αρχείου και ένα σημείο εισόδου (λογική)
 
-### Εργασία 9: Αναγνώριση αρχείου
+### Task 9: Αναγνώριση αρχείου
 
 **Files:** Create `lib/data-import/detect.ts` και `.test.ts`. Create `lib/catalog/import-hub/detect.ts` (server, ανάγνωση
 workbook με exceljs + `_meta` + `lookupMapping`).
@@ -348,7 +348,7 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 - [ ] **Step 3:** Route `app/api/admin/catalog/import-hub/inspect/route.ts` (POST multipart, ≤ 20 MB, ίδιο auth με το
   `import/route.ts`). Επιστρέφει `inspectUpload`. Καμία εγγραφή.
 
-### Εργασία 10: Γραμμές προεπισκόπησης «πριν → μετά»
+### Task 10: Γραμμές προεπισκόπησης «πριν → μετά»
 
 **Files:** Create `lib/data-import/diff.ts` και `.test.ts`.
 
@@ -376,7 +376,7 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 
 ## Φάση 4 — UI (μόνο μετά από έγκριση mockup)
 
-### Εργασία 11: Mockup για έγκριση
+### Task 11: Mockup για έγκριση
 
 **Files:** Create `docs/mockups/kentro-eisagogis/index.html`: στατικό, ψεύτικα δεδομένα, χωρίς PII.
 
@@ -396,7 +396,7 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 - [ ] **Step 2:** Γράψε το mockup. Screenshot desktop και κινητό μέσα από το browser pane.
 - [ ] **Step 3:** **Στάση: έγκριση του χρήστη.** Καμία εργασία της Φάσης 4 δεν ξεκινά πριν από αυτήν.
 
-### Εργασία 12: Σημείο εισόδου «Κέντρο εισαγωγής»
+### Task 12: Σημείο εισόδου «Κέντρο εισαγωγής»
 
 **Files:**
 - Create: `app/admin/(shell)/catalog/templates/kentro/page.tsx` και `components/admin/catalog/import-hub/ImportHub.tsx`
@@ -416,7 +416,7 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 - [ ] **Step 2:** Οπτικός έλεγχος με την προσωρινή σελίδα εκτός `/admin` με ψεύτικα δεδομένα (μνήμη admin-visual-check), στα
   360 / 768 / 1440. Η σελίδα σβήνεται πριν από το commit.
 
-### Εργασία 13: Κοινή προεπισκόπηση και εκτέλεση
+### Task 13: Κοινή προεπισκόπηση και εκτέλεση
 
 **Files:**
 - Create: `components/admin/catalog/import-hub/PreviewSummary.tsx` (γράφημα + φίλτρα), `PreviewTable.tsx` (γραμμές,
@@ -435,7 +435,7 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 - [ ] **Step 1:** Υλοποίηση. Το κουμπί ξανατρεξίματος καλεί την υπάρχουσα εκτέλεση παρτίδας μόνο με τα `rowNos` σε `error`.
 - [ ] **Step 2:** Έλεγχος στο browser pane: καμία οριζόντια κύλιση, ένα κάθετο scrollbar, κινητό 360.
 
-### Εργασία 14: Αντιστοιχιστής χαρακτηριστικών κελιού
+### Task 14: Αντιστοιχιστής χαρακτηριστικών κελιού
 
 **Files:**
 - Create: `components/admin/catalog/import-hub/SpecCellMapper.tsx`.
@@ -455,7 +455,7 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 
 ## Φάση 5 — Utilities: αναφορές, αρχείο διορθώσεων, ιστορικό και αναίρεση
 
-### Εργασία 15: Αναφορά προεπισκόπησης και αρχείο διορθώσεων σε Excel
+### Task 15: Αναφορά προεπισκόπησης και αρχείο διορθώσεων σε Excel
 
 **Files:**
 - Create: `lib/data-import/report.ts` και `.test.ts`. Create
@@ -476,7 +476,7 @@ workbook με exceljs + `_meta` + `lookupMapping`).
   - το `fixRows` κρατά τις αρχικές τιμές κελιών ακέραιες και μόνο τα problem.
 - [ ] **Step 2:** FAIL → υλοποίηση → PASS. Route και κουμπιά «Λήψη προεπισκόπησης» / «Λήψη διορθώσεων» στο `PreviewSummary`.
 
-### Εργασία 16: Ιστορικό εκτελέσεων και αναίρεση
+### Task 16: Ιστορικό εκτελέσεων και αναίρεση
 
 **Files:**
 - Create: `lib/data-import/undo.ts` και `.test.ts`.
@@ -530,7 +530,7 @@ workbook με exceljs + `_meta` + `lookupMapping`).
 
 ## Φάση 6 — Skill για όλα τα projects
 
-### Εργασία 17: `~/.claude/skills/data-import/`
+### Task 17: `~/.claude/skills/data-import/`
 
 **Files:**
 - Create: `~/.claude/skills/data-import/SKILL.md`, με:
