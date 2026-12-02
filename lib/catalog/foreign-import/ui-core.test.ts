@@ -87,3 +87,11 @@ test("parseConfig: supplierStatus, statusMap, pathColumns", () => {
   assert.deepEqual(c.pathColumns, [2, 3]);
   assert.throws(() => parseConfig({ columns: {}, pathColumns: [1, 1] }), /διαδρομής/);
 });
+
+import { parseWebExcluded } from "./ui-core";
+test("parseWebExcluded: άγνωστο → keep, rowNo μόνο θετικοί ακέραιοι", () => {
+  assert.deepEqual(parseWebExcluded(null), { file: "keep" });
+  assert.deepEqual(parseWebExcluded("x"), { file: "keep" });
+  assert.deepEqual(parseWebExcluded({ file: "foo" }), { file: "keep" });
+  assert.deepEqual(parseWebExcluded({ file: "hide", rows: { "3": "show", "0": "hide", "-2": "hide", "1.5": "hide", "x": "hide", "4": "bogus" } }), { file: "hide", rows: { 3: "show" } });
+});

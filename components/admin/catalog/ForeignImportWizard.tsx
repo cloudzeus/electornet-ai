@@ -141,6 +141,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
   const [busy, setBusy] = useState<"inspect" | "plan" | `replan:${string}` | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [webExcl, setWebExcl] = useState<"keep" | "hide" | "show">("keep");
   const [priceOpts, setPriceOpts] = useState<PriceOpts>({ priceMode: "cost", vatIncluded: false, markupPercent: null });
   const lookupSeq = useRef(0);
 
@@ -359,7 +360,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
     setBusy("plan"); setErr(null); setPlan(null);
     try {
       const body = new FormData();
-      body.set("file", file); body.set("sheet", sheet.name); body.set("headerRow", String(headerRow)); body.set("config", JSON.stringify(config())); body.set("opts", JSON.stringify(priceOpts));
+      body.set("file", file); body.set("sheet", sheet.name); body.set("headerRow", String(headerRow)); body.set("config", JSON.stringify(config())); body.set("opts", JSON.stringify(priceOpts)); body.set("webExcluded", JSON.stringify({ file: webExcl }));
       if (saveAs.trim()) body.set("saveAs", saveAs.trim());
       if (usedMapping) body.set("mappingId", usedMapping.id);
       if (mediaFile) body.set("mediaFile", mediaFile);
@@ -656,6 +657,15 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, rece
                 <div><button type="button" className={secondary} onClick={() => setStep(2)}><ArrowLeft className="size-4" aria-hidden /> Να ορίσω στήλη τιμής</button></div>
               </div>
             ) : <PriceOptions value={priceOpts} onChange={(v) => { setPriceOpts(v); touch(); }} costCol={costCol} retailCol={retailCol} />}
+            <div data-help="foreign.webexcluded" className="grid gap-1.5 border-t border-eu-line pt-3">
+              <label htmlFor="f-webexcl" className="font-bold text-eu-ink text-[length:var(--fs-14)]">Εξαίρεση Web για είδη που υπάρχουν ήδη</label>
+              <select id="f-webexcl" value={webExcl} onChange={(e) => { setWebExcl(e.target.value as typeof webExcl); touch(); }} className={input}>
+                <option value="keep">Καμία αλλαγή</option>
+                <option value="hide">Κρύψ' τα από το eshop</option>
+                <option value="show">Εμφάνισέ τα στο eshop (αν περνούν τους κανόνες)</option>
+              </select>
+              <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Αλλάζει την «Εξαίρεση Web» στο SoftOne μόνο όπου διαφέρει. Τα νέα είδη μπαίνουν πάντα κρυφά μέχρι να τα ελέγξεις.</p>
+            </div>
           </section>
           <section data-help="foreign.category" className={card} aria-labelledby="f-cat">
             <div>
@@ -898,6 +908,7 @@ function PlanItem({ r, checked, onToggle, res, disabled, cardOpen, onCard, setti
               {r.changes.length > 8 && <li className="text-eu-muted">+{r.changes.length - 8} ακόμη</li>}
             </ul>
           )}
+          {r.webFlag && !problem && <p className="m-0 text-[length:var(--fs-13)]"><span className="text-eu-ink-3">Εξαίρεση Web:</span> <s className="text-eu-muted">{r.webFlag.from ? "Ναι" : "Όχι"}</s> → <strong className="text-eu-ink">{r.webFlag.to ? "Ναι" : "Όχι"}</strong></p>}
           {(r.media > 0 || r.price) && !problem && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[length:var(--fs-13)]">
               {r.media > 0 && <span className="inline-flex items-center gap-1 text-eu-ink-2"><Images className="size-3.5" aria-hidden /> {r.media} {r.media === 1 ? "νέο πολυμέσο" : "νέα πολυμέσα"}</span>}

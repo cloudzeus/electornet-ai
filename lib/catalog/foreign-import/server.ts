@@ -13,7 +13,7 @@ import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
 import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
-import { priceApplies, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_NEW, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
+import { priceApplies, wantedWebExcluded, type WebExcludedOpts, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_NEW, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
@@ -39,7 +39,7 @@ export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/pla
 /** writeOn / priceOn = ο διακόπτης του SoftOne και η εγγραφή τιμής web (S1_WEB_PRICE_WRITE) τη στιγμή της προεπισκόπησης (ο χρήστης ενέκρινε αυτό που είδε) */
 /** Τι επιτρέπεται να αλλάξει σε υπάρχοντα είδη και πώς βγαίνει η τιμή (XML προμηθευτές)· χωρίς αυτό = «μόνο κενά» και κόστος × markup, όπως στο Excel. */
 /** `enrich`: «Συμπλήρωση από Icecat και EPREL» — απουσία = και τα δύο ανοιχτά */
-export type EngineOpts = { policy: UpdatePolicy; priceMode: "cost" | "retail"; enrich?: EnrichOpts };
+export type EngineOpts = { policy: UpdatePolicy; priceMode: "cost" | "retail"; enrich?: EnrichOpts; /** «Εξαίρεση Web» ειδών που υπάρχουν ήδη· απουσία = καμία αλλαγή */ webExcluded?: WebExcludedOpts };
 const DEFAULT_OPTS: EngineOpts = { policy: DEFAULT_POLICY, priceMode: "cost" };
 type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number; config: MappingConfig; writeOn?: boolean; priceOn?: boolean; results?: Record<number, string>; opts?: EngineOpts;
   /** ό,τι βρήκαν Icecat / EPREL στην προεπισκόπηση, ανά γραμμή: η εκτέλεση γράφει αυτό (δεν ξαναψάχνει)· `later` = ψάχνεται στην εκτέλεση */
@@ -287,6 +287,8 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
           plan.shop = [{ label: "Διαθεσιμότητα προμηθευτή", from: cur ? AVAIL_LABEL[cur] ?? cur : "—", to: c.supplierAvail ? AVAIL_LABEL[c.supplierAvail] ?? c.supplierAvail : "—" }];
         }
       }
+      const wantFlag = wantedWebExcluded(it.webExcluded ?? null, opts.webExcluded?.file ?? "keep", opts.webExcluded?.rows?.[row.rowNo]);
+      if (wantFlag != null) plan.webFlag = { from: !!it.webExcluded, to: wantFlag };
       if (policy.price !== "off") {
         const p = productOf.get(String(it.mtrl));
         const pr = priceOf(row, row.brandId ?? p?.brandId ?? null, row.categoryId ?? p?.categoryId ?? null, (it.vatS1Id != null ? vatOf.get(String(it.vatS1Id)) : undefined) ?? 24);
@@ -378,7 +380,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   }
   // Τιμή με κλειστή εγγραφή τιμής web: φαίνεται με σημείωση, αλλά δεν μετρά ως αλλαγή (δεν θα γραφτεί)
   for (const c of ctx) if (c.plan.price && !priceOn && !c.plan.problem) c.plan.warnings.unshift(PRICE_OFF_NOTE);
-  for (const c of ctx) c.plan.status = rowStatus({ problem: !!c.plan.problem, mtrl: c.mtrl, changes: c.plan.changes.length, price: !!c.plan.price && priceOn, photos: c.plan.media, writeOn, shop: c.plan.shop?.length ?? 0, obsolete: c.obsolete });
+  for (const c of ctx) c.plan.status = rowStatus({ problem: !!c.plan.problem, mtrl: c.mtrl, changes: c.plan.changes.length, price: (!!c.plan.price && priceOn) || (!!c.plan.webFlag && webFlagWriteEnabled()), photos: c.plan.media, writeOn, shop: c.plan.shop?.length ?? 0, obsolete: c.obsolete });
   return ctx;
 }
 
@@ -566,6 +568,14 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
       try { await syncItem(c.mtrl!, "manual"); await projectItem(c.mtrl!); }
       catch (e) { console.error("[foreign-import/price-sync]", c.mtrl, e); notes.push({ rowNo: c.row.rowNo, note: "Η τιμή γράφτηκε στο SoftOne· το κατάστημα θα την πάρει στον επόμενο συγχρονισμό." }); }
     }
+  }
+  // «Εξαίρεση Web» (επιλογή του χρήστη): μόνο για γραμμές που άλλαξαν και πέρασαν· κλειστός διακόπτης → σημείωση, όχι σφάλμα
+  if (writeOn) for (const c of existing.filter((x) => x.plan.webFlag && !rowErr.has(x.row.rowNo))) {
+    if (!webFlagWriteEnabled()) { notes.push({ rowNo: c.row.rowNo, note: WEB_FLAG_OFF }); continue; }
+    const w = await writeWebExcluded(c.mtrl!, c.plan.webFlag!.to);
+    if (!w.ok) { fail(c.row.rowNo, `Εξαίρεση Web: ${w.error ?? "δεν γράφτηκε."}`); continue; }
+    try { await syncItem(c.mtrl!, "manual"); await projectItem(c.mtrl!); }
+    catch (e) { console.error("[foreign-import/flag-sync]", c.mtrl, e); notes.push({ rowNo: c.row.rowNo, note: "Η «Εξαίρεση Web» γράφτηκε στο SoftOne· το κατάστημα θα την πάρει στον επόμενο συγχρονισμό." }); }
   }
   // Φωτογραφίες: τρέχουν και με το SoftOne σε αναμονή (μόνο προσθήκη, ποτέ αντικατάσταση)· όχι σε γραμμή που απέτυχε στο SoftOne
   const withMedia = existing.filter((c) => c.media && !rowErr.has(c.row.rowNo));

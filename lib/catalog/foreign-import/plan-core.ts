@@ -39,6 +39,8 @@ export type ForeignPlanRow = {
   /** νέα πολυμέσα (υπάρχοντα: όσα δεν έχει ήδη το προϊόν· νέα: όλες οι διευθύνσεις) */
   media: number;
   price?: ForeignPrice;
+  /** «Εξαίρεση Web» υπάρχοντος είδους που θα αλλάξει (επιλογή του χρήστη): true = κρυφό */
+  webFlag?: { from: boolean; to: boolean };
   problem?: string;
   warnings: string[];
   /** σημειώσεις Icecat / EPREL («Icecat: 14 χαρακτηριστικά, 6 φωτογραφίες», «EPREL: βρέθηκε (μοντέλο X)», «Icecat/EPREL μετά την εκτέλεση») */
@@ -222,3 +224,14 @@ export function guessCategory(names: string[], options: { id: string; path: stri
 
 /** Σήμανση επιλογής κατηγορίας που δεν έχει ομάδα χαρακτηριστικών: φαίνεται στη λίστα επιλογών και ανάβει προειδοποίηση στο βήμα «Κατηγορίες». */
 export const NO_GROUP_HINT = "χωρίς ομάδα χαρακτηριστικών";
+
+/** «Εξαίρεση Web» υπάρχοντος είδους: keep = καμία αλλαγή, hide = κρύψ' το (BOOL04=1), show = εμφάνισέ το (BOOL04=0· οι κανόνες δημοσίευσης ισχύουν πάντα) */
+export type WebExcludedChoice = "keep" | "hide" | "show";
+export type WebExcludedOpts = { file: WebExcludedChoice; rows?: Record<number, WebExcludedChoice> };
+/** Η τιμή που πρέπει να γραφτεί (true = κρυφό) ή null όταν δεν χρειάζεται αλλαγή (keep, ίδια τιμή, άγνωστη τρέχουσα). Η παράκαμψη γραμμής υπερισχύει. */
+export function wantedWebExcluded(current: boolean | null, file: WebExcludedChoice, override?: WebExcludedChoice): boolean | null {
+  const c = override ?? file;
+  if (c === "keep" || current == null) return null;
+  const want = c === "hide";
+  return want === current ? null : want;
+}

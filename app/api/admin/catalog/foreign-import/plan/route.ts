@@ -6,10 +6,11 @@ import { ensureFreshSpecGroups } from "@/lib/catalog/supplier-sheet";
 import { readWorkbook, autosaveMapping } from "@/lib/catalog/foreign-import/read";
 import { planForeign, assertConfigIds } from "@/lib/catalog/foreign-import/server";
 import { rememberCategories } from "@/lib/catalog/import-hub/category-memory";
-import { parseConfig, parsePrice, PREVIEW_ROWS } from "@/lib/catalog/foreign-import/ui-core";
+import { parseConfig, parsePrice, parseWebExcluded, PREVIEW_ROWS } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 import { parseEnrich } from "@/lib/catalog/import-hub/enrich-sources";
 
+const rawJson = (v: FormDataEntryValue | null): unknown => { try { return JSON.parse(String(v ?? "null")); } catch { return null; } };
 export const runtime = "nodejs";
 const MAX_BODY = 16 * 1024 * 1024, MAX_FILE = 15 * 1024 * 1024;
 const TOO_BIG = "Το αρχείο ξεπερνά τα 15 MB.";
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
     await ensureFreshSpecGroups();
     const pm = (price as { priceMode?: unknown } | null)?.priceMode;
     // «Συμπλήρωση από Icecat και EPREL» (JSON `{icecat, eprel}`): απουσία = και τα δύο
-    const opts = { policy: normPolicy(price), priceMode: pm === "retail" ? ("retail" as const) : ("cost" as const), enrich: parseEnrich(form.get("enrich")) };
+    const opts = { policy: normPolicy(price), priceMode: pm === "retail" ? ("retail" as const) : ("cost" as const), enrich: parseEnrich(form.get("enrich")), webExcluded: parseWebExcluded(rawJson(form.get("webExcluded"))) };
     // Προαιρετικό δεύτερο αρχείο μόνο με φωτογραφίες / βίντεο: δένει με τις γραμμές από τον κωδικό, το barcode ή το MTRL
     const mediaFile = form.get("mediaFile");
     let extraMedia: ReturnType<typeof mediaRows> | undefined;

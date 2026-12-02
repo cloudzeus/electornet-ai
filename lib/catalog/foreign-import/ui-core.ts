@@ -1,5 +1,6 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
 import { detectHeaderRow, UserError, PREVIEW_CELL, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
+import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 
 /** Οι επιλογές τιμής του βήματος 3 όπως έρχονται από τον browser → έγκυρες (λάθος ή απουσία = προεπιλογές). */
@@ -252,4 +253,14 @@ export function suggestBrands(values: string[], options: { id: string; name: str
     }
   }
   return out;
+}
+
+const CHOICES = ["keep", "hide", "show"] as const;
+const choice = (v: unknown): WebExcludedChoice => ((CHOICES as readonly unknown[]).includes(v) ? (v as WebExcludedChoice) : "keep");
+/** «Εξαίρεση Web» ειδών που υπάρχουν ήδη, όπως έρχεται από τον browser: άγνωστη τιμή → keep, rowNo μόνο θετικοί ακέραιοι. */
+export function parseWebExcluded(raw: unknown): WebExcludedOpts {
+  const r = (raw && typeof raw === "object" ? raw : {}) as { file?: unknown; rows?: unknown };
+  const rows: Record<number, WebExcludedChoice> = {};
+  if (r.rows && typeof r.rows === "object") for (const [k, v] of Object.entries(r.rows)) { const n = Number(k); if (Number.isInteger(n) && n > 0 && /^\d+$/.test(k) && (CHOICES as readonly unknown[]).includes(v) && v !== "keep") rows[n] = v as WebExcludedChoice; }
+  return { file: choice(r.file), ...(Object.keys(rows).length ? { rows } : {}) };
 }

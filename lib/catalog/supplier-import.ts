@@ -6,7 +6,7 @@ import { slugify } from "@/lib/slug";
 import { parseDescription } from "@/lib/softone/describe";
 import { syncItem, type mapItem } from "@/lib/softone/catalog";
 import { projectItem, projectFacetValues } from "@/lib/softone/project";
-import { writeItem, createItem, readFields, writeSpecTable, writeWebPrice, webPriceWriteEnabled, ITEM_FIELDS, type ItemChanges, type ItemField, type ItemErpRefs } from "@/lib/softone/item-write";
+import { writeItem, createItem, readFields, writeSpecTable, writeWebPrice, webPriceWriteEnabled, writeWebExcluded, webFlagWriteEnabled, ITEM_FIELDS, type ItemChanges, type ItemField, type ItemErpRefs } from "@/lib/softone/item-write";
 import { getTable } from "@/lib/softone/lookups";
 import { applyMedia } from "@/lib/catalog/supplier-media";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
@@ -17,6 +17,7 @@ import { blankOnly, newSpecs, fillBlankMemo, sameEan, buildMatchIndex, resolveMa
 import { tryLock, unlock, type LockMap, BATCH_CREATE_DEADLINE_MS, BATCH_DEADLINE_MESSAGE } from "@/lib/softone/item-create-core";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
 import { readEshopPresence, readGapCurrent } from "@/lib/catalog/import-hub/eshop-presence";
+import { wantedWebExcluded, type WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import { eshopGaps, eshopTableGaps, eshopTags, writable, EXCLUDED_NOTE, type EshopFill, type EshopTag } from "@/lib/catalog/import-hub/eshop-gaps-core";
 import { uncheckedWarning, probeFailedWarning, mapLimit, type FoundItem } from "@/lib/catalog/import-hub/resolve-core";
 import { classifyRow, dupOfRows, lostEanWarning, withoutLostEan, retryDecision, type RowKind } from "@/lib/catalog/supplier-import-core";
@@ -49,6 +50,8 @@ export interface ImportOptions {
   eshopGaps?: boolean;
   /** «Συμπλήρωση από Icecat και EPREL» (μόνο κενά· το αρχείο έχει προτεραιότητα). Απουσία = και τα δύο ανοιχτά· οι μηχανές που καλούν αυτήν με δικό τους εμπλουτισμό δίνουν ENRICH_OFF */
   enrich?: EnrichOpts;
+  /** «Εξαίρεση Web» ειδών που υπάρχουν ήδη (keep/hide/show)· απουσία = καμία αλλαγή. Τα νέα είδη μπαίνουν πάντα κρυφά (το κάνει η έγκριση). */
+  webExcluded?: WebExcludedOpts;
   /** Εσωτερικό: η συμπλήρωση έγινε ήδη (επανάληψη «υπάρχει ήδη» μέσα στην ίδια εκτέλεση) — δεν ξαναψάχνει */
   preEnriched?: Map<string, Enriched>;
 }
@@ -158,7 +161,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
 
   const rows = prows.map((r, i) => {
     const g = groups.get(r.groupS1Id)!;
-    const out: PlanRow & { raw: ParsedRow; item?: Item; memo?: string; webGroup?: boolean; fieldTo: Partial<Record<FieldKey, string>>; specTo: { label: string; value: string }[]; decision?: "update" | "fill"; gaps: ItemChanges; tableFills: EshopFill[]; webPrice: number | null; images?: string[]; eprelModel?: string } =
+    const out: PlanRow & { raw: ParsedRow; item?: Item; memo?: string; webGroup?: boolean; fieldTo: Partial<Record<FieldKey, string>>; specTo: { label: string; value: string }[]; decision?: "update" | "fill"; gaps: ItemChanges; tableFills: EshopFill[]; webPrice: number | null; webFlagTo?: boolean; images?: string[]; eprelModel?: string } =
       { key: `${r.sheet}#${r.rowNo}`, sheet: r.sheet, rowNo: r.rowNo, groupS1Id: r.groupS1Id, group: g.name, action: "unchanged", title: r.fields.name ?? "", changes: [], errors: [], warnings: [], raw: r, fieldTo: {}, specTo: [], gaps: {}, tableFills: [], webPrice: null };
     const en = enriched.get(out.key);
     if (en) { out.notes = en.notes; if (en.images.length) out.images = en.images; if (en.eprelModel) out.eprelModel = en.eprelModel; }
@@ -295,6 +298,8 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
           }
           for (const f of fills.filter((x) => x.skip)) r.warnings.push(`Χαρακτηριστικά eshop: ${f.reason}`);
           if (presence.webExcluded) r.warnings.push(EXCLUDED_NOTE);
+          const wantFlag = wantedWebExcluded(presence.webExcluded ?? null, opts.webExcluded?.file ?? "keep");
+          if (wantFlag != null) { r.webFlagTo = wantFlag; r.changes.push({ label: "Εξαίρεση Web", from: presence.webExcluded ? "Ναι" : "Όχι", to: wantFlag ? "Ναι" : "Όχι" }); }
         }
         const fields = Object.keys(gaps).length > 0 || !!r.webGroup;
         r.eshopFill = eshopTags({ fields, fills, priceOn });
@@ -309,7 +314,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
 
 export async function planImport(file: ParsedFile, opts: ImportOptions): Promise<Plan> {
   const d = await decide(file, opts);
-  const rows: PlanRow[] = d.rows.map(({ raw, item, memo, webGroup, fieldTo, specTo, decision, gaps, tableFills, webPrice, images, eprelModel, ...r }) => (void raw, void item, void memo, void webGroup, void fieldTo, void specTo, void decision, void gaps, void tableFills, void webPrice, void images, void eprelModel, r));
+  const rows: PlanRow[] = d.rows.map(({ raw, item, memo, webGroup, fieldTo, specTo, decision, gaps, tableFills, webPrice, webFlagTo, images, eprelModel, ...r }) => (void raw, void webFlagTo, void item, void memo, void webGroup, void fieldTo, void specTo, void decision, void gaps, void tableFills, void webPrice, void images, void eprelModel, r));
   const counts = { create: 0, update: 0, fill: 0, unchanged: 0, error: 0 };
   for (const r of rows) counts[r.action]++;
   return { brand: d.brand, kind: file.meta?.kind ?? null, rows, warnings: d.warnings, counts };
@@ -436,7 +441,7 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
   for (const [k, c] of Object.entries(r.gaps) as [ItemField, NonNullable<ItemChanges[ItemField]>][]) if (!changes[k]) changes[k] = c;
   const priceFill = r.tableFills.find((f) => f.field === "webPrice" && writable(f));
   // μόνο φωτογραφίες Icecat: τίποτα για το SoftOne — καμία κλήση (ούτε εγγραφή ούτε συγχρονισμός)
-  if (!Object.keys(changes).length && !(priceFill && r.webPrice != null) && !r.tableFills.some((f) => f.field === "specTable" && writable(f)))
+  if (!Object.keys(changes).length && !(priceFill && r.webPrice != null) && r.webFlagTo == null && !r.tableFills.some((f) => f.field === "specTable" && writable(f)))
     return { ok: true, mtrl: it.mtrl, productId: r.productId, message: "Τίποτα για το SoftOne." };
   // 1. πεδία MTRL
   const w = await writeItem(it.mtrl, changes);
@@ -451,6 +456,13 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
       if (wp.ok) written.add("Τιμή web"); else warnings.push(`Τιμή web: ${wp.error ?? "δεν γράφτηκε."}`);
     }
   }
+  if (r.webFlagTo != null) {
+    if (!webFlagWriteEnabled()) warnings.push("Εξαίρεση Web: η εγγραφή είναι κλειστή — δεν άλλαξε.");
+    else {
+      const wf = await writeWebExcluded(it.mtrl, r.webFlagTo).catch((e: Error) => ({ ok: false, error: e.message }));
+      if (wf.ok) written.add("Εξαίρεση Web"); else warnings.push(`Εξαίρεση Web: ${wf.error ?? "δεν γράφτηκε."}`);
+    }
+  }
   // η νέα web ομάδα ή περιγραφή έχει ήδη γράψει τον πίνακα χαρακτηριστικών μέσα στη writeItem
   if (r.tableFills.some((f) => f.field === "specTable" && writable(f)) && !w.written.includes("webGroup") && !w.written.includes("longDesc")) {
     const sp = await writeSpecTable(it.mtrl, r.memo ?? null);
@@ -460,7 +472,7 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
   // με νέα web ομάδα το είδος μπαίνει τώρα στο WEB_FILTER: το syncItem το προσθέτει στον καθρέφτη και η προβολή φτιάχνει προϊόν
   await syncItem(it.mtrl, "manual");
   const p = await projectItem(it.mtrl);
-  return { ok: true, mtrl: it.mtrl, productId: p.productId, ...(warnings.length ? { warnings } : {}), message: `Γράφτηκαν στο SoftOne και στο κατάστημα: ${[...r.changes.map((c) => c.label).filter((l) => l !== "Τιμή web" && l !== TABLE_LABEL && l !== PHOTO_LABEL), ...written].join(", ")}${Object.keys(std).length ? " (και στα τυπικά πεδία Μάζα / Διάσταση 1-3)" : ""}.${w.specTable ? ` ${w.specTable}` : ""}${warnings.length ? ` Προσοχή: ${warnings.join(" ")}` : ""}` };
+  return { ok: true, mtrl: it.mtrl, productId: p.productId, ...(warnings.length ? { warnings } : {}), message: `Γράφτηκαν στο SoftOne και στο κατάστημα: ${[...r.changes.map((c) => c.label).filter((l) => l !== "Τιμή web" && l !== "Εξαίρεση Web" && l !== TABLE_LABEL && l !== PHOTO_LABEL), ...written].join(", ")}${Object.keys(std).length ? " (και στα τυπικά πεδία Μάζα / Διάσταση 1-3)" : ""}.${w.specTable ? ` ${w.specTable}` : ""}${warnings.length ? ` Προσοχή: ${warnings.join(" ")}` : ""}` };
 }
 
 async function updateEshopOnly(r: Decided) {

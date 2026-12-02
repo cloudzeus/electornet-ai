@@ -169,3 +169,16 @@ test("rowStatus: νέα γραμμή καταργημένη από τον προ
   assert.equal(rowStatus({ ...base, mtrl: 5, obsolete: true }), "update");
   assert.equal(rowStatus({ ...base, mtrl: null }), "new");
 });
+
+import { wantedWebExcluded } from "./plan-core";
+test("wantedWebExcluded: keep/ήδη ίδιο/άγνωστο → null, αλλιώς η νέα τιμή, το override υπερισχύει", () => {
+  assert.equal(wantedWebExcluded(true, "keep"), null);
+  assert.equal(wantedWebExcluded(true, "hide"), null);
+  assert.equal(wantedWebExcluded(false, "hide"), true);
+  assert.equal(wantedWebExcluded(true, "show"), false);
+  assert.equal(wantedWebExcluded(false, "show"), null);
+  assert.equal(wantedWebExcluded(false, "keep", "hide"), true);
+  assert.equal(wantedWebExcluded(false, "hide", "keep"), null);
+  assert.equal(wantedWebExcluded(null, "keep"), null);
+  assert.equal(wantedWebExcluded(null, "hide"), null);
+});
