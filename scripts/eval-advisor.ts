@@ -5,6 +5,7 @@
  *
  *   npx tsx --conditions=react-server scripts/eval-advisor.ts            # όλα
  *   npx tsx --conditions=react-server scripts/eval-advisor.ts --only 3   # μόνο η 3η, με πλήρη απάντηση
+ *   … --ai                                                               # με AI, ανεξάρτητα από τον διακόπτη του site
  */
 import "dotenv/config";
 import { db } from "../lib/db";
@@ -12,7 +13,7 @@ import { smartAdvisor, type Turn, type AdvisorState } from "../lib/advisor/engin
 import { defaultSettings } from "../lib/cms/settings";
 import { productPasses, titlePasses } from "../lib/advisor/spec-criteria";
 
-interface Case { q: string; prev?: string; /** η απάντηση μπορεί να μην έχει προϊόντα (ερώτηση για όσα ήδη είδε ή για πολιτική) */ optional?: boolean; /** συζήτηση πολλών γύρων: οι προηγούμενες ερωτήσεις τρέχουν πρώτα και το νήμα περνά στην τελευταία */ turns?: string[]; sameAsShown?: boolean; type?: RegExp; maxPrice?: number; brand?: RegExp; title?: RegExp; maxW?: number; none?: boolean; text?: RegExp; /** αριθμητικό κριτήριο: ΚΑΘΕ προτεινόμενο το πληροί (χαρακτηριστικό ή, για μνήμη, τίτλος) */ spec?: { key: RegExp; op: "gte" | "lte"; value: number } }
+interface Case { q: string; prev?: string; /** η απάντηση μπορεί να μην έχει προϊόντα (ερώτηση για όσα ήδη είδε ή για πολιτική) */ optional?: boolean; /** συζήτηση πολλών γύρων: οι προηγούμενες ερωτήσεις τρέχουν πρώτα και το νήμα περνά στην τελευταία */ turns?: string[]; sameAsShown?: boolean; type?: RegExp; /** σετ: ΚΑΘΕ τύπος πρέπει να έχει τουλάχιστον ένα προτεινόμενο */ types?: RegExp[]; maxPrice?: number; brand?: RegExp; title?: RegExp; maxW?: number; none?: boolean; text?: RegExp; /** αριθμητικό κριτήριο: ΚΑΘΕ προτεινόμενο το πληροί (χαρακτηριστικό ή, για μνήμη, τίτλος) */ spec?: { key: RegExp; op: "gte" | "lte"; value: number } }
 const CASES: Case[] = [
   { q: "θέλω ένα πλυντήριο ρούχων 9 κιλών μέχρι 500 ευρώ", type: /Πλυντήρια Ρούχων/, maxPrice: 500 },
   { q: "κάτι για να στεγνώνω τα ρούχα τον χειμώνα", type: /Στεγνωτήρια|αφυγραντ/i, title: /στεγνωτ/i }, // ο αφυγραντήρας είναι θεμιτή φθηνή εναλλακτική
@@ -22,6 +23,9 @@ const CASES: Case[] = [
   { q: "ψυγείο samsung", type: /Ψυγ|Side by Side/, brand: /samsung/i },
   { q: "iphone 17 256gb", type: /Smartphones/, title: /iphone 17/i },
   { q: "laptop για φοιτητή έως 700€", type: /Laptop/, maxPrice: 700 },
+  // σετ πολλών τύπων (2/12: «φοιτητικό σπίτι» έδειχνε μόνο ψυγεία)
+  { q: "θέλω να εξοπλίσω ένα φοιτητικό σπίτι με ψυγείο, πλυντήριο ρούχων και κουζίνα με το χαμηλότερο κόστος", types: [/Ψυγε/, /Πλυντήρια Ρούχων/, /ουζίν/] },
+  { q: "χρειάζομαι φριτέζα αέρος και ψυγείο για ένα δυάρι", types: [/Φριτέζ|Air/, /Ψυγε/] },
   { q: "σκούπα stick για σπίτι με σκύλο", type: /Σκούπες Stick|Ηλεκτρικές Σκούπες/ },
   { q: "μηχανή espresso για αρχάριο", type: /Espresso/ },
   { q: "αθόρυβο πλυντήριο πιάτων εντοιχιζόμενο", type: /Πλυντήρια Πιάτων/ },
@@ -91,7 +95,8 @@ const CASES: Case[] = [
 
 async function main() {
   const only = process.argv.includes("--only") ? Number(process.argv[process.argv.indexOf("--only") + 1]) : null;
-  const ctx = { name: defaultSettings.advisor.name, commerce: defaultSettings.site.commerce };
+  // --ai: με AI ακόμη κι αν οι «Απαντήσεις με AI» είναι κλειστές στο site (όπως η σελίδα δοκιμών /admin/ermis)
+  const ctx = { name: defaultSettings.advisor.name, commerce: defaultSettings.site.commerce, ...(process.argv.includes("--ai") ? { ai: true } : {}) };
   let pass = 0, n = 0; const t00 = Date.now(); const before = await db.aiUsage.aggregate({ _sum: { costUsd: true } });
   for (const [k, c] of CASES.entries()) {
     if (only !== null && k + 1 !== only) continue;
@@ -115,6 +120,7 @@ async function main() {
         if (c.brand && !c.brand.test(r.brand.name)) fails.push(`λάθος μάρκα: ${r.brand.name}`);
         if (c.maxW && r.dimensions.length && Math.min(...r.dimensions.map((d) => d.w)) > c.maxW) fails.push(`πλάτος > ${c.maxW}`);
       }
+      for (const t of c.types ?? []) if (!rows.some((r) => t.test(r.category.name))) fails.push(`λείπει τύπος ${t.source}`);
       if (c.spec) {
         const specs = await db.spec.findMany({ where: { productId: { in: a.products.map((p) => p.id) } }, select: { productId: true, key: true, value: true } });
         for (const r of rows) {

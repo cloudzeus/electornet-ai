@@ -294,10 +294,18 @@ async function retrieve(u: Understood, typeIds: string[], filters: FacetFilter[]
     ...(maxPrice ? [{ price: { gt: 0, lte: maxPrice } }] : []), ...(u.minPrice ? [{ price: { gte: u.minPrice } }] : []), ...(u.inStockOnly ? [{ stock: { gt: 0 } }] : []),
     ...fs.map((f) => ({ facetValues: { some: { facet: { label: { in: f.raw } }, value: { in: f.values } } } })),
   ] });
-  const select = { id: true, title: true, brandId: true, erpCode: true, price: true, stock: true, offer: { select: { price: true, listPrice: true, tags: true } }, energy: { select: { class: true, eprel: { select: { annualKwh: true, noise: true } } } }, dimensions: { select: { source: true, w: true, h: true, d: true } } } satisfies Prisma.ProductSelect;
+  const select = { id: true, title: true, brandId: true, categoryId: true, erpCode: true, price: true, stock: true, offer: { select: { price: true, listPrice: true, tags: true } }, energy: { select: { class: true, eprel: { select: { annualKwh: true, noise: true } } } }, dimensions: { select: { source: true, w: true, h: true, d: true } } } satisfies Prisma.ProductSelect;
   // όλος ο τύπος (π.χ. 457 πλυντήρια ρούχων) — η κατάταξη γίνεται παρακάτω (rankCandidates), όχι με κόφτη στη βάση
   const fetch = (w: Prisma.ProductWhereInput) => db.product.findMany({ where: w, take: 2000, orderBy: [{ stock: "desc" }, { price: "asc" }], select });
 
+  // σετ πολλών τύπων: ένα φίλτρο στενεύει κάθε τύπο ΧΩΡΙΣΤΑ και δεν σβήνει ποτέ ολόκληρο τύπο (το «ψυγείο» σε
+  // «ψυγείο, πλυντήριο, κουζίνα» κρατούσε μόνο ψυγεία)· με έναν τύπο ισχύει όπως πριν
+  const narrow = (rs: typeof rows, pass: (r: (typeof rows)[number]) => boolean, min: number) => {
+    if (typeIds.length < 2) { const k = rs.filter(pass); return k.length >= min ? k : null; }
+    let hit = false;
+    const out = [...new Set(rs.map((r) => r.categoryId))].flatMap((c) => { const g = rs.filter((r) => r.categoryId === c), k = g.filter(pass); if (k.length >= min) { hit = true; return k; } return g; });
+    return hit ? out : null;
+  };
   const active = [...filters];
   let maxPrice = u.maxPrice, rows = await fetch(build(active, maxPrice));
   // Ανάγκες που δεν είναι φίλτρα του ERP («120 Hz», «HDMI 2.1», «Dolby Vision», «SCOP», «R32») φιλτράρονται πάνω στα ΧΑΡΑΚΤΗΡΙΣΤΙΚΑ
@@ -309,15 +317,17 @@ async function retrieve(u: Understood, typeIds: string[], filters: FacetFilter[]
     const by = new Map<string, { key: string; value: string }[]>();
     for (const s of specs) by.set(s.productId, [...(by.get(s.productId) ?? []), s]);
     // χωρίς χαρακτηριστικό (π.χ. MacBook χωρίς δελτίο): RAM/αποθήκευση από τον τίτλο
-    const ok = rows.filter((r) => (productPasses(by.get(r.id) ?? [], c) ?? titlePasses(r.title, c)) === true);
+    const passes = (r: (typeof rows)[number]) => (productPasses(by.get(r.id) ?? [], c) ?? titlePasses(r.title, c)) === true;
+    const n = rows.filter(passes).length, ok = narrow(rows, passes, 1);
     // ο πελάτης έδωσε αριθμό: δείχνουμε ΜΟΝΟ όσα τον πληρούν, ακόμα κι αν είναι ένα-δύο (ο Ερμής λέει ότι είναι λίγα)
-    if (ok.length) { rows = ok; checked.push({ label: c.need, raw: [], values: [`${c.op} ${c.value}`], need: c.need }); if (ok.length < 3) relaxed.push(`μόνο ${ok.length} στον κατάλογο με «${c.need}»`); }
+    if (ok) { rows = ok; checked.push({ label: c.need, raw: [], values: [`${c.op} ${c.value}`], need: c.need }); if (n < 3) relaxed.push(`μόνο ${n} στον κατάλογο με «${c.need}»`); }
     else relaxed.push(`κανένα με «${c.need}» στα χαρακτηριστικά`);
   }
   for (const need of specNeeds) {
     const terms = specTerms(need); if (!terms.length) continue;
     const hit = await db.product.findMany({ where: { AND: [listed(), ...(typeIds.length ? [{ categoryId: { in: typeIds } }] : []), { id: { in: rows.map((r) => r.id) } }, { OR: terms.flatMap((t) => [{ title: { contains: t, mode: "insensitive" as const } }, { specs: { some: { OR: [{ value: { contains: t, mode: "insensitive" as const } }, { key: { contains: t, mode: "insensitive" as const } }] } } }]) }] }, select: { id: true } });
-    if (hit.length >= 3) { const ids = new Set(hit.map((h) => h.id)); rows = rows.filter((r) => ids.has(r.id)); active.push({ label: need, raw: [], values: terms, need }); }
+    const ids = new Set(hit.map((h) => h.id)), kept = narrow(rows, (r) => ids.has(r.id), 3);
+    if (kept) { rows = kept; active.push({ label: need, raw: [], values: terms, need }); }
     else relaxed.push(`λίγα ή κανένα με «${need}» στα καταγεγραμμένα χαρακτηριστικά`);
   }
   // Το όνομα της σειράς νικά όλα τα φίλτρα: αν ζητά «iPhone 17» και ΥΠΑΡΧΟΥΝ iPhone 17, μένουμε σε αυτά (και χαλαρώνουμε τα υπόλοιπα αν χρειαστεί)
@@ -325,7 +335,7 @@ async function retrieve(u: Understood, typeIds: string[], filters: FacetFilter[]
   if (names.length) {
     const byName = (rs: typeof rows, titles: Map<string, string>) => rs.filter((r) => { const t = norm(titles.get(r.id) ?? ""); return names.some((n) => t.includes(n) || t.includes(n.replace(" ", ""))); });
     const titled = await db.product.findMany({ where: { AND: [listed(), ...(typeIds.length ? [{ categoryId: { in: typeIds } }] : []), { OR: names.flatMap((n) => [{ title: { contains: n, mode: "insensitive" as const } }, { title: { contains: n.replace(" ", ""), mode: "insensitive" as const } }]) }] }, take: 2000, orderBy: [{ stock: "desc" }, { price: "asc" }], select });
-    if (titled.length) { const titles = new Map(titled.map((t) => [t.id, t.title])); const inRows = byName(rows, titles); rows = inRows.length ? inRows : titled; if (!inRows.length) { active.length = 0; relaxed.push(`κράτησα τα «${names.join(", ")}» και χαλάρωσα τα υπόλοιπα κριτήρια`); } }
+    if (titled.length) { const titles = new Map(titled.map((t) => [t.id, t.title])); const ids = new Set(byName(rows, titles).map((r) => r.id)), inRows = narrow(rows, (r) => ids.has(r.id), 1) ?? []; rows = inRows.length ? inRows : titled; if (!inRows.length) { active.length = 0; relaxed.push(`κράτησα τα «${names.join(", ")}» και χαλάρωσα τα υπόλοιπα κριτήρια`); } }
   }
   // Χαλάρωση, από το λιγότερο δεσμευτικό: τελευταία απαίτηση → … → προϋπολογισμός +15 % → μάρκα. Ο Ερμής το λέει στον πελάτη.
   while (rows.length < 3 && active.length && !checked.length) { const dropped = active.pop()!; relaxed.push(`δεν υπάρχει με «${dropped.need}»`); rows = await fetch(build(active, maxPrice)); }
@@ -343,8 +353,11 @@ async function retrieve(u: Understood, typeIds: string[], filters: FacetFilter[]
   // κανόνας καταστήματος: προσφορές και άμεσα διαθέσιμα πρώτα (lib/advisor/rank.ts)
   const onOffer = (o: (typeof rows)[number]["offer"]) => !!o && (Number(o.price) < Number(o.listPrice) || (Array.isArray(o.tags) && o.tags.length > 0));
   const generic = !u.needs.length && !specNeeds.length && !active.length && !u.priority && !u.maxPrice && !u.minPrice && !u.brands.length && !names.length;
-  const ids = rankCandidates(rows.map((r) => ({ id: r.id, brandId: r.brandId, price: r.price, stock: r.stock, sim: sims.get(r.erpCode ?? "") ?? 0, offer: onOffer(r.offer), energy: !!r.energy, noise: r.energy?.eprel?.noise ?? null, kwh: r.energy?.eprel?.annualKwh ?? null, cls: r.energy?.class ?? null })),
-    { take, priority: u.priority, generic, brandLock: u.brands.length > 0 });
+  const rank = (rs: typeof rows, n: number) => rankCandidates(rs.map((r) => ({ id: r.id, brandId: r.brandId, price: r.price, stock: r.stock, sim: sims.get(r.erpCode ?? "") ?? 0, offer: onOffer(r.offer), energy: !!r.energy, noise: r.energy?.eprel?.noise ?? null, kwh: r.energy?.eprel?.annualKwh ?? null, cls: r.energy?.class ?? null })),
+    { take: n, priority: u.priority, generic, brandLock: u.brands.length > 0 });
+  // σετ: κατάταξη ανά τύπο και εναλλάξ — αλλιώς με «φθηνό» οι φριτέζες γεμίζουν τις 30 θέσεις και χάνονται τα ψυγεία
+  const lanes = typeIds.length < 2 ? [rank(rows, take)] : typeIds.map((t) => rank(rows.filter((r) => r.categoryId === t), Math.ceil(take / typeIds.length)));
+  const ids: string[] = []; for (let k = 0; lanes.some((l) => l.length > k); k++) for (const l of lanes) if (l[k]) ids.push(l[k]);
   return { ids, total: rows.length, relaxed, applied: [...active, ...checked] };
 }
 
