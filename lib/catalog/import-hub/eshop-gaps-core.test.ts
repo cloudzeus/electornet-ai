@@ -34,6 +34,17 @@ test("dim1=0 και lengthCm=45 → dim1 {from:0,to:45}· μη κενό δεν �
   assert.equal(c.dim3, undefined);
 });
 
+test("το είδος με άλλη ομάδα από το φύλλο δεν παίρνει τις web κατηγορίες του φύλλου", () => {
+  const c = eshopGaps({ ...base, current: { webGroup: 999 } });
+  assert.equal(c.webCat1, undefined); assert.equal(c.webCat2, undefined);
+  assert.deepEqual(eshopGaps({ ...base, current: { webGroup: 1020 } }).webCat1, { from: null, to: 11 });
+});
+
+test("widthCm → dim2 και heightCm → dim3", () => {
+  const c = eshopGaps({ ...base, dims: { widthCm: 60, heightCm: 85 } });
+  assert.deepEqual(c.dim2, { from: null, to: 60 }); assert.deepEqual(c.dim3, { from: null, to: 85 });
+});
+
 const p = (o: Partial<EshopPresence>): EshopPresence => ({ extraRow: true, webPrice: null, specLines: 0, webGroup: null, ...o });
 
 test("χωρίς γραμμή MTREXTRA και με τιμή αρχείου → τιμή web, αλλά ΔΕΝ γράφεται (αναμένει δοκιμή)", () => {

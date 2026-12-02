@@ -20,7 +20,25 @@ export async function readGapCurrent(mtrl: number): Promise<GapInput["current"]>
  * Ποτέ το αντικείμενο `$CCCITEMWEBSPECSLNS` (το setData του ξαναγράφει ΟΛΟΝ τον πίνακα, 97k γραμμές).
  * `webGroup`: αν το έχει ήδη διαβάσει ο καλών (readGapCurrent), δεν ξαναδιαβάζεται.
  */
-export async function readEshopPresence(mtrl: number, webGroup?: string | number | null): Promise<EshopPresence> {
+// shortcut: cache ανά διεργασία (Map στη μνήμη, TTL 10')· αν τρέξουν πολλές instances να γίνει κοινή cache (π.χ. Redis/βάση)
+const TTL_MS = 10 * 60_000;
+const cache = new Map<number, { at: number; p: EshopPresence }>();
+/** Καλείται αμέσως μετά από κάθε εγγραφή στο είδος, ώστε η επόμενη ανάγνωση να είναι φρέσκια. */
+export const invalidatePresence = (mtrl: number) => { cache.delete(mtrl); };
+
+/** `fresh`: παρακάμπτει την cache (η εκτέλεση αποφασίζει πάντα με ζωντανά δεδομένα). */
+export async function readEshopPresence(mtrl: number, webGroup?: string | number | null, o: { fresh?: boolean } = {}): Promise<EshopPresence> {
+  const hit = cache.get(mtrl);
+  if (!o.fresh && hit && Date.now() - hit.at < TTL_MS) {
+    const g = webGroup === undefined ? hit.p.webGroup : Number(webGroup);
+    return { ...hit.p, webGroup: Number.isInteger(g) && (g as number) > 0 ? (g as number) : null };
+  }
+  const p = await readLive(mtrl, webGroup);
+  cache.set(mtrl, { at: Date.now(), p });
+  return p;
+}
+
+async function readLive(mtrl: number, webGroup?: string | number | null): Promise<EshopPresence> {
   const [extra, lines, group] = await Promise.all([
     readExtra(mtrl),
     getTable("CCCITEMWEBSPECSLNS", ["SOVAL", "STRSOVALUE"], `WEBMTRL=${mtrl}`),

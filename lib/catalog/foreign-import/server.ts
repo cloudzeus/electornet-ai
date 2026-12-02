@@ -262,7 +262,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     const pick = (c: Ctx) => (over ? c.parsedOver : c.parsed);
     const parsed = ctx.filter((c) => pick(c)).map((c) => pick(c)!);
     if (!parsed.length) continue;
-    const plan = await planImport({ meta: null, rows: parsed, warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx) });
+    const plan = await planImport({ meta: null, rows: parsed, warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx), eshopGaps: !over });
     const byRow = new Map(plan.rows.map((r) => [r.rowNo, r]));
     for (const c of ctx) {
       const r = pick(c) ? byRow.get(c.row.rowNo) : undefined;
@@ -400,8 +400,11 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
       const pick = (c: Ctx) => (over ? c.parsedOver : c.parsed);
       const withChanges = existing.filter((c) => pick(c) && c.plan.changes.length && !rowErr.has(c.row.rowNo));
       if (!withChanges.length) continue;
-      const res = await applyImport({ meta: null, rows: withChanges.map((c) => pick(c)!), warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx) }, withChanges.map((c) => keyOf(c.row.rowNo)));
-      for (const r of res) if (!r.ok) fail(Number(r.key.split("#")[1]), r.message);
+      const res = await applyImport({ meta: null, rows: withChanges.map((c) => pick(c)!), warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx), eshopGaps: !over }, withChanges.map((c) => keyOf(c.row.rowNo)));
+      for (const r of res) {
+        const rowNo = Number(r.key.split("#")[1]);
+        if (!r.ok) fail(rowNo, r.message); else for (const w of r.warnings ?? []) notes.push({ rowNo, note: w });
+      }
     }
     // Είδη που μόλις πήραν web κατηγορία έγιναν προϊόντα: τώρα περνούν και οι φωτογραφίες τους
     const later = existing.filter((c) => c.mediaLater && !rowErr.has(c.row.rowNo));

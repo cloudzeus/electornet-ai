@@ -341,7 +341,7 @@ function Import({ brands, canErp, writeOn }: { brands: BrandOpt[]; canErp: boole
                 )}
                 {r.eshopFill && r.eshopFill.length > 0 && r.action !== "error" && (
                   <div className="flex flex-wrap gap-1.5 text-[length:var(--fs-12)]">
-                    {r.eshopFill.map((t) => <span key={t.level} title={t.note} className={`rounded-full border px-2 py-0.5 ${t.pending ? "border-eu-line text-eu-muted" : "border-eu-green/50 text-eu-ink-3"}`}>{t.label}{t.pending ? " · σε αναμονή" : ""}{t.note ? <span className="block sm:inline sm:ml-1 text-eu-muted">{t.note}</span> : null}</span>)}
+                    {r.eshopFill.map((t) => <span key={t.level} title={t.note} className={`${t.note ? "rounded-lg" : "rounded-full"} border px-2 py-0.5 ${t.pending ? "border-eu-line text-eu-muted" : "border-eu-green/50 text-eu-ink-3"}`}>{t.label}{t.pending ? " · σε αναμονή" : ""}{t.note ? <span className="block sm:inline sm:ml-1 text-eu-muted">{t.note}</span> : null}</span>)}
                   </div>
                 )}
                 {r.errors.map((e, i) => <p key={i} className="m-0 flex gap-1.5 items-start text-eu-red text-[length:var(--fs-13)]"><CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden />{e}</p>)}

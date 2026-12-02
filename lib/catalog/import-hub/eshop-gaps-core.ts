@@ -30,8 +30,10 @@ export function eshopGaps(i: GapInput): ItemChanges {
   const out: ItemChanges = {};
   const put = (k: ItemField, to: ItemValue) => { out[k] = { from: i.current[k] ?? null, to }; };
   if (blank(i.current.webGroup) && pos(i.sheetGroupS1Id)) put("webGroup", i.sheetGroupS1Id);
-  if (blank(i.current.webCat1) && pos(i.webCat1)) put("webCat1", i.webCat1);
-  if (blank(i.current.webCat2) && pos(i.webCat2)) put("webCat2", i.webCat2);
+  // οι web κατηγορίες ανήκουν στην ομάδα: δεν μπαίνουν σε είδος που έχει ΑΛΛΗ ομάδα από το φύλλο
+  const sameGroup = blank(i.current.webGroup) || Number(i.current.webGroup) === i.sheetGroupS1Id;
+  if (sameGroup && blank(i.current.webCat1) && pos(i.webCat1)) put("webCat1", i.webCat1);
+  if (sameGroup && blank(i.current.webCat2) && pos(i.webCat2)) put("webCat2", i.webCat2);
   const webName = cutWords(i.name, 64);
   if (blank(i.current.webName) && webName) put("webName", webName);
   // σύμβαση 17/11/2026: τυπικά πεδία ακολουθούν τα CCC — μάζα = βάρος, διάσταση 1 = μήκος, 2 = πλάτος, 3 = ύψος
