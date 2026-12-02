@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enrichRows, fillFrom, parseEnrich, LATER_NOTE, type EnrichDeps, type Enriched } from "./enrich-sources";
+import { runEnrich, fillFrom, parseEnrich, applyBudget, shortfalls, LATER_NOTE, type EnrichDeps, type EnrichOpts, type EnrichRow, type EnrichLimits, type Enriched } from "./enrich-sources-core";
+
+const enrichRows = (rows: EnrichRow[], opts: EnrichOpts, deps: EnrichDeps, limits?: EnrichLimits) => runEnrich(rows, opts, deps, limits);
 
 // Ψεύτικες πηγές: καμία κλήση Icecat/EPREL/βάσης. Ομάδα 1 = πλυντήρια (έχει EPREL), ομάδα 2 = καφετιέρες (χωρίς).
 const GROUPS = new Map([
@@ -98,4 +100,45 @@ test("parseEnrich: απουσία → και τα δύο ανοιχτά· JSON �
   assert.deepEqual(parseEnrich("όχι json"), { icecat: true, eprel: true });
   assert.deepEqual(parseEnrich('{"icecat":false}'), { icecat: false, eprel: true });
   assert.deepEqual(parseEnrich({ icecat: true, eprel: false }), { icecat: true, eprel: false });
+});
+
+test("runEnrich: κλήση που δεν απαντά ποτέ → η γραμμή γίνεται «later» μόλις τελειώσει ο χρόνος (το όριο δεσμεύει τον πραγματικό χρόνο)", async () => {
+  const { deps } = fakes({ now: () => Date.now(), icecat: () => new Promise(() => {}), eprel: () => new Promise(() => {}) });
+  const t = Date.now();
+  const keys = ["a", "b", "c", "d", "e", "f"];
+  const m = await enrichRows(keys.map((k) => row(k)), { icecat: true, eprel: true }, deps, { budgetMs: 40, laterNote: "ΑΡΓΟΤΕΡΑ" });
+  assert.ok(Date.now() - t < 1000);
+  assert.deepEqual(keys.filter((k) => m.get(k)?.later), keys);
+  assert.deepEqual(m.get("a")!.notes, ["ΑΡΓΟΤΕΡΑ"]);
+});
+
+test("runEnrich: όριο ≤ 0 → καμία κλήση (ούτε βάση), όλες οι γραμμές «later»", async () => {
+  let n = 0;
+  const { deps, calls } = fakes({ groups: async () => { n++; return GROUPS; } });
+  const m = await enrichRows([row("a"), row("b")], { icecat: true, eprel: true }, deps, { budgetMs: 0 });
+  assert.deepEqual([calls.icecat, calls.eprel, n], [0, 0, 0]);
+  assert.equal(m.get("b")!.later, true);
+});
+
+test("runEnrich: η κλάση του EPREL μόνο στο κύριο χαρακτηριστικό (όχι SDR/HDR)", async () => {
+  const tv = new Map([[3, { name: "Τηλεοράσεις", specs: [{ name: "Ενεργειακή κλάση SDR" }, { name: "Ενεργειακή κλάση" }, { name: "Ενεργειακή κλάση HDR" }] }]]);
+  const { deps } = fakes({ groups: async () => tv });
+  const e = (await enrichRows([row("a", 3)], { icecat: false, eprel: true }, deps)).get("a")!;
+  assert.deepEqual(e.layers, [{ source: "eprel", specs: { "Ενεργειακή κλάση": "A" } }]);
+  const only = new Map([[3, { name: "Τηλεοράσεις", specs: [{ name: "Ενεργειακή κλάση SDR" }] }]]);
+  const { deps: d2 } = fakes({ groups: async () => only });
+  assert.deepEqual((await enrichRows([row("a", 3)], { icecat: false, eprel: true }, d2)).get("a")!.layers, []);
+});
+
+test("runEnrich: έως 4 φωτογραφίες Icecat ανά γραμμή", async () => {
+  const { deps } = fakes({ icecat: async () => ({ status: "found", specs: [], images: ["1", "2", "3", "4", "5", "6"] }) });
+  assert.deepEqual((await enrichRows([row("a")], { icecat: true, eprel: false }, deps)).get("a")!.images, ["1", "2", "3", "4"]);
+});
+
+test("applyBudget: έως 60 s και πάντα 30 s πριν από το όριο δημιουργίας (120 s)· shortfalls: μόνο ό,τι δεν συμπληρώθηκε", () => {
+  assert.equal(applyBudget(0, 0), 60_000);
+  assert.equal(applyBudget(0, 50_000), 40_000);
+  assert.ok(applyBudget(0, 95_000) <= 0);
+  assert.deepEqual(shortfalls(["Icecat: 3 χαρακτηριστικά, 2 φωτογραφίες", "EPREL: βρέθηκε (μοντέλο X)", "EPREL: δεν βρέθηκε", "Icecat: σφάλμα — x", LATER_NOTE]), ["EPREL: δεν βρέθηκε", "Icecat: σφάλμα — x", LATER_NOTE]);
+  assert.deepEqual(shortfalls(undefined), []);
 });

@@ -114,7 +114,8 @@ export async function buildMediaTemplate(brandId: string, groupIds: number[]): P
 
 // ---------- Ανάγνωση ----------
 
-export interface MediaRow { sheet: string; rowNo: number; groupS1Id: number | null; ids: Partial<Record<IdKey, string>>; image: string[]; banner: string[]; video: string[] }
+/** `productId`: το προϊόν είναι ήδη γνωστό (π.χ. μόλις δημιουργήθηκε μόνο στο κατάστημα, χωρίς MTRL) — υπερισχύει των `ids` */
+export interface MediaRow { sheet: string; rowNo: number; groupS1Id: number | null; ids: Partial<Record<IdKey, string>>; image: string[]; banner: string[]; video: string[]; productId?: string }
 
 export async function parseMediaWorkbook(wb: ExcelJS.Workbook, meta: SheetMeta | null): Promise<{ rows: MediaRow[]; warnings: string[] }> {
   const rows: MediaRow[] = [], warnings: string[] = [];
@@ -150,7 +151,9 @@ async function decideMedia(rows: MediaRow[], replace: boolean) {
   const mtrls = rows.map((r) => r.ids.mtrl).filter((x): x is string => !!x && /^\d+$/.test(x));
   const barcodes = rows.map((r) => r.ids.barcode).filter((x): x is string => !!x);
   const codes = rows.flatMap((r) => [r.ids.code, r.ids.factoryCode]).filter((x): x is string => !!x);
-  const [byErp, byEan, bySku, items] = await Promise.all([
+  const pids = rows.map((r) => r.productId).filter((x): x is string => !!x);
+  const [byId, byErp, byEan, bySku, items] = await Promise.all([
+    pids.length ? db.product.findMany({ where: { id: { in: pids } }, select: { id: true, title: true } }) : [],
     db.product.findMany({ where: { erpCode: { in: mtrls } }, select: { id: true, erpCode: true, title: true } }),
     db.product.findMany({ where: { ean: { in: barcodes } }, select: { id: true, ean: true, title: true, erpCode: true } }),
     db.product.findMany({ where: { sku: { in: codes } }, select: { id: true, sku: true, title: true, erpCode: true } }),
@@ -158,6 +161,7 @@ async function decideMedia(rows: MediaRow[], replace: boolean) {
   ]);
   const viaItem = await db.product.findMany({ where: { erpCode: { in: items.map((i) => String(i.mtrl)) } }, select: { id: true, erpCode: true, title: true } });
   const find = (r: MediaRow) => {
+    if (r.productId) return byId.find((p) => p.id === r.productId);
     if (r.ids.mtrl) return byErp.find((p) => p.erpCode === r.ids.mtrl);
     const b = r.ids.barcode, c = [r.ids.code, r.ids.factoryCode].filter(Boolean) as string[];
     const it = items.find((i) => (b && i.barcode === b) || c.some((x) => x === i.code || x === i.factoryCode));

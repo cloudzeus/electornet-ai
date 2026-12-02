@@ -11,6 +11,15 @@ const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
 
 /** Το χαρακτηριστικό της ενεργειακής κλάσης — ίδιος κανόνας με το `energyFromSpecs` (lib/softone/describe.ts). */
 export const isEnergyKey = (label: string) => { const k = plain(label); return /ενεργειακ/.test(k) && /(κλαση|ταξη|κατηγορια|σημανση)/.test(k); };
+/**
+ * Το ΚΥΡΙΟ χαρακτηριστικό ενεργειακής κλάσης μιας ομάδας — εκεί μπαίνει η κλάση του EPREL. Όσα έχουν προσδιορισμό
+ * («… SDR», «… HDR», «… στεγνώματος», «… ψύξης») παραλείπονται: η κλάση του EPREL είναι μία και δεν ξέρουμε σε ποιο αντιστοιχεί.
+ */
+export function primaryEnergyKey(labels: string[]): string | null {
+  const bare = (l: string) => !plain(l).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean)
+    .some((w) => !/^(ενεργειακ\p{L}*|κλαση|ταξη|κατηγορια|σημανση|αποδοσ\p{L}*|τησ|της)$/u.test(w));
+  return labels.find((l) => isEnergyKey(l) && bare(l)) ?? null;
+}
 // «Α» ελληνικό = «A» λατινικό, πεζά/κενά δεν μετρούν
 const classNorm = (v: string) => v.toUpperCase().replace(/[ΑΒΕ]/g, (c) => ({ Α: "A", Β: "B", Ε: "E" })[c]!).replace(/\s+/g, "");
 

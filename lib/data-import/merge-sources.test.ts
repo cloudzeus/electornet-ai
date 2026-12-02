@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSources, isEnergyKey } from "./merge-sources";
+import { mergeSources, isEnergyKey, primaryEnergyKey } from "./merge-sources";
 
 const KL = "Ενεργειακή κλάση";
 
@@ -60,4 +60,12 @@ test("mergeSources: μόνο Icecat → from = icecat", () => {
 test("isEnergyKey: οι ίδιες γραφές με το energyFromSpecs", () => {
   for (const k of ["Ενεργειακή κλάση", "Κλάση ενεργειακής απόδοσης", "Ενεργειακή Kλάση", "Τάξη ενεργειακής απόδοσης", "Ενεργειακή σήμανση"]) assert.equal(isEnergyKey(k), true, k);
   for (const k of ["Κλάση θορύβου", "Ενεργειακή κατανάλωση", "Χωρητικότητα"]) assert.equal(isEnergyKey(k), false, k);
+});
+
+test("primaryEnergyKey: μόνο το κύριο χαρακτηριστικό, χωρίς προσδιορισμό (SDR/HDR/στεγνώματος)", () => {
+  assert.equal(primaryEnergyKey(["Ενεργειακή κλάση SDR", "Ενεργειακή κλάση", "Ενεργειακή κλάση HDR"]), "Ενεργειακή κλάση");
+  assert.equal(primaryEnergyKey(["Χωρητικότητα", "Κλάση ενεργειακής απόδοσης"]), "Κλάση ενεργειακής απόδοσης");
+  assert.equal(primaryEnergyKey(["Ενεργειακή κλάση στεγνώματος", "Ενεργειακή κλάση πλύσης"]), null);
+  assert.equal(primaryEnergyKey(["Ενεργειακή κλάση (SDR)"]), null);
+  assert.equal(primaryEnergyKey([]), null);
 });

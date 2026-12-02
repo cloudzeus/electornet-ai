@@ -24,7 +24,7 @@ import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type Targe
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
 import { matchValue, type Source } from "@/lib/data-import";
-import { enrichRows, fillFrom, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_APPLY_BUDGET_MS, SKIPPED_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
+import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, ENRICH_DEFAULT, ENRICH_OFF, SKIPPED_NOTE, LATE_NOTE, type EnrichOpts, type EnrichRow, type Enriched } from "@/lib/catalog/import-hub/enrich-sources";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
 
 export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
@@ -106,8 +106,8 @@ async function inChunks<T, R>(values: T[], fn: (part: T[]) => Promise<R[]>): Pro
  * με αυτές, όχι με όλο το αρχείο)· οι έλεγχοι ανάμεσα σε γραμμές (ίδιο είδος, διπλά νέα) γίνονται σε ΟΛΟ το αρχείο, με το
  * αποθηκευμένο σχέδιο για τις γραμμές που δεν ξαναϋπολογίζονται.
  */
-/** `enrich.done`: αποτελέσματα Icecat/EPREL της προεπισκόπησης (επαναχρησιμοποιούνται)· `enrich.apply`: όριο χρόνου της εκτέλεσης */
-async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; apply?: boolean }): Promise<Ctx[]> {
+/** `enrich.done`: αποτελέσματα Icecat/EPREL της προεπισκόπησης (επαναχρησιμοποιούνται)· `enrich.applyBudgetMs`: εκτέλεση — όριο χρόνου για όσες δεν ψάχτηκαν */
+async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }): Promise<Ctx[]> {
   const { policy } = opts;
   let foreign = only ? all.filter((r) => only.rowNos.has(r.rowNo)) : all;
   // ---- αντιστοίχιση με το SoftOne ----
@@ -316,7 +316,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
         hasImages: c.row.media.image.length > 0 || (!!pid && mainImage.has(pid)),
       };
     });
-    const fresh = input.length ? await enrichRows(input, eo, undefined, enrich?.apply ? { budgetMs: ENRICH_APPLY_BUDGET_MS, cap: Infinity, laterNote: SKIPPED_NOTE } : {}) : new Map<string, Enriched>();
+    const fresh = input.length ? await enrichRows(input, eo, undefined, enrich?.applyBudgetMs !== undefined ? { budgetMs: enrich.applyBudgetMs, cap: Infinity, laterNote: SKIPPED_NOTE } : {}) : new Map<string, Enriched>();
     for (const c of todo) {
       const e = reuse(c) ?? fresh.get(keyOf(c.row.rowNo));
       if (!e) continue;
@@ -507,6 +507,7 @@ export async function replanForeign(jobId: string): Promise<{ jobId: string; fil
  * φωτογραφίες τους έχουν ήδη περάσει)· pending = νέα είδη στην αναμονή έγκρισης (ξανά-εκτέλεση δεν φτιάχνει δεύτερο PendingItem).
  */
 export async function applyForeign(jobId: string, rowNos: number[], staffId: string | null): Promise<{ done: number; waiting: number; pending: number; errors: { rowNo: number; error: string }[]; notes: { rowNo: number; note: string }[]; waitingRows: number[] }> {
+  const startedAt = Date.now();
   const job = await db.importJob.findUnique({ where: { id: jobId } });
   if (!job) throw new UserError("Η εισαγωγή δεν βρέθηκε.");
   const stored = job.rows as unknown as Stored;
@@ -518,7 +519,9 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   const priceOn = webPriceWriteEnabled();
   if (stored.priceOn !== undefined && stored.priceOn !== priceOn) throw new UserError("Η εγγραφή τιμής web άλλαξε από την προεπισκόπηση — ξανακάνε προεπισκόπηση.");
   const want = new Set(rowNos);
-  const ctx = await compute(stored.foreign, writeOn, priceOn, { rowNos: want, stored: stored.plan }, stored.opts, { done: stored.enriched, apply: true });
+  // Εισαγωγή από πριν την επιλογή Icecat/EPREL (χωρίς `enriched`): η προεπισκόπηση δεν έδειξε συμπλήρωση — δεν γίνεται ούτε τώρα
+  const eopts: EngineOpts | undefined = stored.enriched === undefined ? { ...(stored.opts ?? DEFAULT_OPTS), enrich: ENRICH_OFF } : stored.opts;
+  const ctx = await compute(stored.foreign, writeOn, priceOn, { rowNos: want, stored: stored.plan }, eopts, { done: stored.enriched, applyBudgetMs: applyBudget(startedAt) });
   const errors: { rowNo: number; error: string }[] = [];
   for (const n of want) if (!ctx.some((c) => c.row.rowNo === n)) errors.push({ rowNo: n, error: "Η γραμμή δεν υπάρχει στην εισαγωγή." });
   const results: Record<number, string> = { ...(stored.results ?? {}) };
@@ -565,6 +568,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   }
   // EPREL (βρέθηκε στην προεπισκόπηση): ετικέτα και δελτίο στο προϊόν, όπως σε κάθε προϊόν· χωρίς προϊόν ακόμη → μόνο σημείωση
   for (const c of existing.filter((x) => x.enriched?.eprelModel && !rowErr.has(x.row.rowNo))) {
+    if (pastDeadline(startedAt)) { notes.push({ rowNo: c.row.rowNo, note: LATE_NOTE }); continue; }
     const pid = (await db.product.findFirst({ where: { erpCode: String(c.mtrl) }, select: { id: true } }))?.id;
     const r = pid ? await matchProductEprel(pid).catch((e: Error) => ({ ok: false as const, error: e.message })) : null;
     if (!pid) notes.push({ rowNo: c.row.rowNo, note: `EPREL: μοντέλο ${c.enriched!.eprelModel} — η ετικέτα θα δεθεί όταν το είδος γίνει προϊόν του καταστήματος.` });
@@ -621,6 +625,9 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
     });
     if (data.length) await db.pendingItem.createMany({ data, skipDuplicates: true });
   }
+
+  // ό,τι δεν συμπλήρωσαν Icecat / EPREL (όριο χρόνου, σφάλμα, δεν βρέθηκε, διφορούμενο) φαίνεται στο αποτέλεσμα της γραμμής
+  for (const c of sel) if (!c.plan.problem) for (const note of shortfalls(c.plan.notes)) notes.push({ rowNo: c.row.rowNo, note });
 
   let done = 0, waiting = 0, pending = 0;
   const waitingRows: number[] = [];
