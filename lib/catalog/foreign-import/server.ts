@@ -12,7 +12,7 @@ import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/r
 import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
-import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
+import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
 import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
@@ -877,8 +877,7 @@ export async function setRowCategories(jobId: string, picks: Record<number, stri
   if (!job || !stored || !Array.isArray(stored.foreign)) throw new UserError("Η εισαγωγή δεν βρέθηκε — ξανακάνε προεπισκόπηση.");
   const ids = [...new Set(Object.values(picks))];
   const valid = new Set((await db.category.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id));
-  // χωρίς κατηγορία, ή με κατηγορία από στήλη / διαδρομή / φύλλο (επιλογή ανά είδος που υπερισχύει)· όχι πάνω σε πρόταση του καταρράκτη
-  const foreign = stored.foreign.map((r) => (picks[r.rowNo] && valid.has(picks[r.rowNo]) && (!r.categoryId || r.categorySrc) ? { ...r, categoryId: picks[r.rowNo], categorySrc: undefined } : r));
+  const foreign = pickRowCategories(stored.foreign, picks, valid);
   // Επιβεβαιωμένες από τον χρήστη: θυμόμαστε την τιμή της στήλης κατηγορίας (όχι τις προτάσεις AI που δεν επιβεβαιώθηκαν)
   await rememberCategories(agreedCategories(stored.foreign.filter((r) => picks[r.rowNo] && valid.has(picks[r.rowNo]) && !r.categoryId).map((r) => ({ value: r.categoryRaw, categoryId: picks[r.rowNo] }))));
   await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, foreign } as object } });

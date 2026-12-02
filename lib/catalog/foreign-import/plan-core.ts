@@ -28,7 +28,7 @@ export type ForeignPlanRow = {
   /** υπάρχον είδος: το όνομα της γραμμής στο αρχείο (δίπλα στο δικό μας) και με ποιο κλειδί βρέθηκε — για να φαίνεται λάθος ταίριασμα */
   fileName?: string; matchedBy?: MatchKind;
   /** πώς βρέθηκε η κατηγορία site ενός νέου είδους χωρίς κατηγορία στο αρχείο: καταρράκτης (μνήμη/διαδρομή/αδελφό/λέξεις) */
-  categoryHow?: CatHow | "ai" | "column" | "sheet";
+  categoryHow?: CatHow | "ai" | "column" | "sheet" | "row";
   /** αβέβαιη πρόταση του καταρράκτη (λέξεις/διαδρομή χωρίς μοναδικό ταίριασμα…): ΔΕΝ εφαρμόζεται — προτείνεται για αποδοχή */
   categoryHint?: { categoryId: string; how: CatHow; why: string; /** υποψήφιες για ρητή επιλογή στην προεπισκόπηση (καλύτερη πρώτη) */ candidates?: { categoryId: string; path: string; kinds: CatHow[] }[] };
   /** υπάρχον είδος με «Εξαίρεση Web» στο SoftOne (MTREXTRA.BOOL04): δεν ανεβαίνει στο site — μένει εκτός εισαγωγής εκτός αν το ζητήσει ο χρήστης */
@@ -250,7 +250,7 @@ export const mergeRowFlags = (cur: WebExcludedOpts | undefined, rows: Record<num
 /** Γραμμή «Σε αναμονή» (κλειστή εγγραφή στο SoftOne): στην προεπισκόπηση είναι ενημέρωση με τα επίπεδα SoftOne σε αναμονή. */
 export const WAITING_NOTE = "Σε αναμονή: η εγγραφή στο SoftOne είναι κλειστή — όσα γράφονται εκεί δεν γράφονται τώρα.";
 export const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
-export const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", file: "ίδια με γνωστά είδη του αρχείου", specs: "τα χαρακτηριστικά του", icecat: "Icecat", eprel: "EPREL", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου" };
+export const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", file: "ίδια με γνωστά είδη του αρχείου", specs: "τα χαρακτηριστικά του", icecat: "Icecat", eprel: "EPREL", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου", row: "το διάλεξες για αυτό το είδος" };
 /** Νέο είδος με αβέβαιη πρόταση κατηγορίας: δεν εφαρμόζεται χωρίς ρητή επιλογή από τις υποψήφιες. */
 export const NO_CATEGORY_YET = "Χωρίς κατηγορία: διάλεξε μία από τις προτάσεις";
 const eur = (n: number) => `${n.toLocaleString("el-GR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;

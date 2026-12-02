@@ -535,11 +535,10 @@ test("toRows: χαρακτηριστικά ανά κατηγορία — η ίδ
     rowCats: { 2: "cS", 3: "cB", 4: "cS" },
     catSpecs: { cS: { 2: "Χωρητικότητα σε lt", 3: "Τύπος Συλλέκτη" }, cB: { 2: "Χωρητικότητα" } },
   });
-  assert.equal(rows[2].categoryRaw, "Boiler"); // η διαδρομή μένει γνωστή (μνήμη / προτάσεις), μόνο η κατηγορία αλλάζει
-  assert.deepEqual(rows.map((r) => r.categoryId), ["cS", "cB", "cS"]); // γραμμή 4: η επιλογή ανά είδος κερδίζει και τη στήλη / διαδρομή
+  assert.deepEqual(rows.map((r) => r.categoryId), ["cS", "cB", "cB"]); // γραμμή 4: η στήλη κατηγορίας κερδίζει την πρόταση ανά είδος
   assert.deepEqual(rows[0].specs, { "Χωρητικότητα σε lt": "160", "Τύπος Συλλέκτη": "Επιλεκτικός" });
   assert.deepEqual(rows[1].specs, { "Χωρητικότητα": "100" });
-  assert.deepEqual(rows[2].specs, { "Χωρητικότητα σε lt": "80", "Τύπος Συλλέκτη": "Ηλεκτρικός" });
+  assert.deepEqual(rows[2].specs, { "Χωρητικότητα": "80" });
 });
 
 test("configToSaved / configForHeaders: τα χαρακτηριστικά ανά κατηγορία ακολουθούν τις επικεφαλίδες, όχι τη θέση· οι προτάσεις ανά γραμμή δεν αποθηκεύονται", () => {
@@ -749,4 +748,21 @@ test("κελί χαρακτηριστικών: ετικέτα «Διαστάσε
   assert.deepEqual(configForHeaders(saved, ["k", "a"]).specCellDecode, specCellDecode);
   const later = toRows([["k", "a"], ["A", "Διαστάσεις : 100 x 250 x 30"]], 0, { ...cfg, sheetCategoryId: null }, undefined, () => 1)[0];
   assert.equal(applyCellsLater({ ...later, categoryId: "c" }, 1, { [labelNorm("Διαστάσεις")]: "field:dims" }, specCellDecode).fields.widthCm, "25");
+});
+
+test("κατηγορία: η επιλογή διαδρομής κερδίζει παλιότερη πρόταση AI ανά είδος· η αλλαγή «μόνο για αυτό το είδος» κερδίζει και ξαναλλάζει", async () => {
+  const { pickRowCategories } = await import("./core");
+  const m = [["Κωδικός", "Ομάδα", "Υποομάδα"], ["A", "Audio", "Wireless"], ["B", "Audio", "Wireless"], ["C", "", ""]];
+  const base = { columns: { 0: { kind: "field", key: "code" } }, pathColumns: [1, 2], brandMap: {}, rowCats: { 2: "cAI", 4: "cAI2" } } as unknown as import("./core").MappingConfig;
+  // πριν: η διαδρομή αναπάντητη → η πρόταση AI δεν σκεπάζει τη διαδρομή, η γραμμή μένει χωρίς κατηγορία· χωρίς διαδρομή → η πρόταση AI ισχύει
+  assert.deepEqual(toRows(m, 0, { ...base, categoryMap: {} }).map((r) => r.categoryId), [null, null, "cAI2"]);
+  // ο χρήστης διάλεξε κατηγορία για τη διαδρομή: ισχύει για όλες τις γραμμές της, και για τη 2 που είχε πρόταση AI
+  const rows = toRows(m, 0, { ...base, categoryMap: { "Audio > Wireless": "cHP" } });
+  assert.deepEqual(rows.map((r) => r.categoryId), ["cHP", "cHP", "cAI2"]);
+  // αλλαγή στην προεπισκόπηση μόνο για τη γραμμή 3: κερδίζει τη διαδρομή, οι άλλες μένουν· και ξαναλλάζει
+  const once = pickRowCategories(rows, { 3: "cSP" }, new Set(["cSP", "cX"]));
+  assert.deepEqual(once.map((r) => [r.categoryId, r.categorySrc ?? null]), [["cHP", "column"], ["cSP", "row"], ["cAI2", null]]);
+  assert.equal(pickRowCategories(once, { 3: "cX" }, new Set(["cX"]))[1].categoryId, "cX");
+  // άγνωστη κατηγορία ή γραμμή με πρόταση AI του βήματος 2 (χωρίς πηγή): δεν αλλάζει
+  assert.deepEqual(pickRowCategories(once, { 2: "cZ", 4: "cX" }, new Set(["cX"])).map((r) => r.categoryId), ["cHP", "cSP", "cAI2"]);
 });

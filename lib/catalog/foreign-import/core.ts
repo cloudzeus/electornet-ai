@@ -44,7 +44,8 @@ export type ForeignRow = {
   /** η τιμή της στήλης κατηγορίας όπως ήταν στο αρχείο (για τον καταρράκτη και τη μνήμη κατηγοριών) */
   categoryRaw?: string;
   /** από πού ήρθε η κατηγορία: στήλη του αρχείου ή κατηγορία του φύλλου (όχι πρόταση που δέχτηκε ο χρήστης) */
-  categorySrc?: "column" | "sheet";
+  /** από πού ήρθε η κατηγορία: στήλη/διαδρομή, φύλλο, ή επιλογή ανά είδος στην προεπισκόπηση (ξαναλλάζει) */
+  categorySrc?: "column" | "sheet" | "row";
   /** Μονάδα μέτρησης (Unit) για νέα είδη· null = από αδελφό είδος της ομάδας */
   unitId: string | null;
   /** Εμπορική σήμανση (ItemMark / MTRMARK)· null = από αδελφό είδος της ίδιας μάρκας */
@@ -262,6 +263,7 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
     if (cells.every(([, c]) => !c) && !config.compose?.some((f) => f.parts.some((p) => p.kind === "col" && txt(line[p.col])))) continue;
     const row: ForeignRow = { rowNo: r + 1, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: config.sheetBrandId ?? null, categoryId: config.sheetCategoryId ?? null, ...(config.sheetCategoryId ? { categorySrc: "sheet" as const } : {}), unitId: config.sheetUnitId ?? null, markId: config.sheetMarkId ?? null, cost: null, rrp: null };
     const specCells: string[] = [];
+    let fromCol = false;
     for (const [t, c, i] of cells) {
       if (!c) continue;
       switch (t.kind) {
@@ -276,7 +278,7 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
         case "media": row.media[t.type].push(...urls(c)); break;
         // Object.hasOwn: τιμή «constructor» / «toString» δεν είναι ιδιότητα του prototype
         case "brand": row.brandId = Object.hasOwn(config.brandMap, c) ? config.brandMap[c] ?? null : null; break;
-        case "category": row.categoryId = Object.hasOwn(config.categoryMap, c) ? config.categoryMap[c] ?? null : null; row.categoryRaw = c; row.categorySrc = row.categoryId ? "column" : undefined; break;
+        case "category": row.categoryId = Object.hasOwn(config.categoryMap, c) ? config.categoryMap[c] ?? null : null; row.categoryRaw = c; row.categorySrc = row.categoryId ? "column" : undefined; fromCol = true; break;
         // Μονάδα / σήμανση: τιμή χωρίς αντιστοίχιση ΔΕΝ ακυρώνει την επιλογή του φύλλου — είναι συμπλήρωμα, όχι κλειδί
         case "unit": row.unitId = (config.unitMap && Object.hasOwn(config.unitMap, c) ? config.unitMap[c] : null) ?? row.unitId; break;
         case "mark": row.markId = (config.markMap && Object.hasOwn(config.markMap, c) ? config.markMap[c] : null) ?? row.markId; break;
@@ -300,10 +302,11 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
     }
     if (config.pathColumns?.length) {
       const raw = config.pathColumns.map((i) => txt(line[i])).filter(Boolean).join(" > ");
-      if (raw) { row.categoryId = Object.hasOwn(config.categoryMap, raw) ? config.categoryMap[raw] ?? null : null; row.categoryRaw = raw; row.categorySrc = row.categoryId ? "column" : undefined; }
+      if (raw) { row.categoryId = Object.hasOwn(config.categoryMap, raw) ? config.categoryMap[raw] ?? null : null; row.categoryRaw = raw; row.categorySrc = row.categoryId ? "column" : undefined; fromCol = true; }
     }
-    // Κατηγορία ανά είδος (επιλογή του χρήστη ή βέβαιη πρόταση AI που δέχτηκε): υπερισχύει φύλλου, στήλης και διαδρομής — η πιο ειδική απόφαση κερδίζει
-    if (config.rowCats?.[row.rowNo]) { row.categoryId = config.rowCats[row.rowNo]; row.categorySrc = undefined; }
+    // Κατηγορία ανά είδος (βήμα 2, AI): μόνο για γραμμές χωρίς στήλη/διαδρομή κατηγορίας — η ρητή επιλογή διαδρομής δεν σκεπάζεται από
+    // παλιότερη πρόταση AI. Η αλλαγή «μόνο για αυτό το είδος» της προεπισκόπησης γράφεται κατευθείαν στις γραμμές (setRowCategories).
+    if (!fromCol && config.rowCats?.[row.rowNo]) { row.categoryId = config.rowCats[row.rowNo]; row.categorySrc = undefined; }
     for (const [i, label] of Object.entries((row.categoryId && config.catSpecs?.[row.categoryId]) || {})) { const v = txt(line[Number(i)]); if (v && label) row.specs[label] = v; }
     if (specCells.length) {
       // <li> χωρίς ετικέτα («Ιδανικό για gaming») → γραμμές της περιγραφής
@@ -345,6 +348,13 @@ function applySpecCells(row: ForeignRow, cells: string[], map: SpecCellMap | und
     else if (!row.specs[to]) row.specs[to] = v;
   }
 }
+
+/**
+ * Κατηγορία «μόνο για αυτό το είδος» από την προεπισκόπηση: σε γραμμές χωρίς κατηγορία ή με κατηγορία από στήλη / διαδρομή / φύλλο /
+ * προηγούμενη τέτοια επιλογή («row», ώστε να ξαναλλάζει)· όχι πάνω σε πρόταση του καταρράκτη. `valid` = υπαρκτές κατηγορίες.
+ */
+export const pickRowCategories = (rows: ForeignRow[], picks: Record<number, string>, valid: Set<string>): ForeignRow[] =>
+  rows.map((r) => (picks[r.rowNo] && valid.has(picks[r.rowNo]) && (!r.categoryId || r.categorySrc) ? { ...r, categoryId: picks[r.rowNo], categorySrc: "row" as const } : r));
 
 /** Η κατηγορία βγήκε μετά το toRows (καταρράκτης): τα κελιά της γραμμής περνούν τώρα στην ομάδα της — σε αντίγραφο της γραμμής. */
 export function applyCellsLater(row: ForeignRow, groupS1Id: number, map: Record<string, string>, decodes?: Record<string, CompositeDecode>): ForeignRow {

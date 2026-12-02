@@ -278,6 +278,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       return x;
     });
   };
+  /** βέβαιες διαδρομές που μπήκαν αυτόματα και ο χρήστης δεν τις έχει δει/επιβεβαιώσει (όχι από μνήμη) — φαίνονται, δεν περνούν σιωπηλά */
+  const autoSure = (paths ?? []).filter((p) => p.sure && !p.memory && !pathTouched.has(p.key) && p.pick && pathValue[p.key] === p.pick);
   const codeQ = codeQuestion(cols);
   const statusCols = colsOf("supplierStatus"), compositeCols = colsOf("composite");
   const statusRows = sheet ? statusCols.flatMap((i) => statusValues(countsAfter(sheet.cols[i], headerRow) ?? [], statusMap)) : [];
@@ -793,6 +795,13 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
             </label>
           </section>
 
+          {catTab !== "cats" && autoSure.length > 0 && (
+            <p data-help="foreign.autosure" className="m-0 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-eu-chip/60 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]">
+              <Info className="size-4 text-eu-blue shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1">{autoSure.length === 1 ? "1 διαδρομή πήρε" : `${autoSure.length} διαδρομές πήραν`} βέβαιη κατηγορία αυτόματα ({autoSure.reduce((a, p) => a + p.rows, 0).toLocaleString("el-GR")} είδη). Δες τις πριν συνεχίσεις.</span>
+              <button type="button" className={secondary} onClick={() => setCatTab("cats")}><FolderTree className="size-4" aria-hidden />Δες τις</button>
+            </p>
+          )}
           <div className="flex flex-wrap justify-between gap-2">
             <button type="button" className={secondary} onClick={() => setStep(1)}><ArrowLeft className="size-4" aria-hidden /> Αρχείο</button>
             <span className="flex flex-wrap items-center gap-2">
@@ -1036,7 +1045,7 @@ function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned,
           const r = byNo.get(p.key);
           const existing = !!r?.mtrl && r.status !== "problem";
           return (
-            <RowDiffDrawer row={p} picking={rowBusy} override={r?.status === "new" && (r.categoryHow === "column" || r.categoryHow === "sheet") ? catChoices : undefined}
+            <RowDiffDrawer row={p} picking={rowBusy} override={r?.status === "new" && (r.categoryHow === "column" || r.categoryHow === "sheet" || r.categoryHow === "row") ? catChoices : undefined}
               onPickCategory={running ? undefined : (id) => void replanWith(id, () => applyJobCategories(plan.jobId, [{ rowNo: p.rowNo, categoryId: id }]))}
               choice={existing ? {
                 legend: "«Εξαίρεση Web» για αυτό το είδος", options: FLAG_ROW,
