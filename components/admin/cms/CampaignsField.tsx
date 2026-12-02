@@ -25,7 +25,7 @@ export function CampaignsField({ value, onChange, label, help }: { value: unknow
   const move = (from: number, to: number) => { const l = [...list]; const [x] = l.splice(from, 1); l.splice(to, 0, x); onChange(l); };
   const shown = list.filter((c) => !c.hidden).length;
   return (
-    <div className="grid gap-2">
+    <div data-help="home.campaigns" className="grid gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-bold text-eu-ink text-[length:var(--fs-14)]">{label}</span><span className="text-eu-muted text-[length:var(--fs-13)] tabular-nums">{shown} ορατές από {list.length}</span></div>
       {help && <span className="text-eu-muted text-[length:var(--fs-13)] -mt-1 leading-snug">{help}</span>}
       <ol className="m-0 p-0 list-none grid gap-1.5" onDragOver={(e) => e.preventDefault()}>

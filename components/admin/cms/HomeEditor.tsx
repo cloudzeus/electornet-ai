@@ -45,7 +45,7 @@ export type HomePlansInfo = { review: HomeReview | null; scheduled: { name: stri
 const whenShort = (iso: string) => new Date(iso).toLocaleString("el-GR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
 
-export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info: initInfo, canWrite, canPublish, categories, live, services, lists, health: initHealth, plans: initPlans, me }: { initial: HomeDoc; published: HomeDoc | null; savedAt: string | null; info: Record<string, PickProduct>; canWrite: boolean; canPublish: boolean; categories: CatOption[]; live: HomeLive; services: ServiceOption[]; lists: Record<string, { options: OrderOption[]; defaults: string[] }>; health: HomeHealth; plans: HomePlansInfo; me: string }) {
+export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info: initInfo, canWrite, canPublish, categories, live, services, lists, health: initHealth, plans: initPlans, me, focus }: { focus?: string; initial: HomeDoc; published: HomeDoc | null; savedAt: string | null; info: Record<string, PickProduct>; canWrite: boolean; canPublish: boolean; categories: CatOption[]; live: HomeLive; services: ServiceOption[]; lists: Record<string, { options: OrderOption[]; defaults: string[] }>; health: HomeHealth; plans: HomePlansInfo; me: string }) {
   const router = useRouter();
   const [doc, setDocRaw] = useState<HomeDoc>(initial);
   const [past, setPast] = useState<HomeDoc[]>([]);
@@ -55,7 +55,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
   const [save, setSave] = useState<"idle" | "pending" | "saving" | "error">("idle");
   const [savedAt, setSavedAt] = useState(initSavedAt);
   const [published, setPublished] = useState<HomeDoc | null>(pub);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(focus ?? null);
   // «δείξε μου»: hover/εστίαση σε γραμμή = προσωρινός κίτρινος τονισμός στην προεπισκόπηση, ◎ = μένει
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [pinKey, setPinKey] = useState<string | null>(null);
