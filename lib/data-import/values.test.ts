@@ -2,13 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { eanVariants, normEan, numCell, parseCsv, detectDelimiter, detectHeaderRow, headerSignature, gtin14, labelKey } from "./values";
 
-test("eanVariants: επιστημονική μορφή = ίδιο με το απλό", () => {
-  assert.deepEqual(eanVariants("5.20123E+12"), eanVariants("5201230000000"));
+test("eanVariants: επιστημονική μορφή = ίδιο με το απλό (έγκυρο EAN, μη κενό)", () => {
+  const v = eanVariants("5201230000005");
+  assert.ok(v.length > 0);
+  assert.deepEqual(eanVariants("5.201230000005E+12"), v);
   assert.deepEqual(eanVariants("5.901234123457E+12"), eanVariants("5901234123457"));
   assert.ok(eanVariants("5.901234123457E+12").includes("5901234123457"));
 });
+test("eanVariants: χαμένα ψηφία → [] (δεν μαντεύονται)", () => {
+  assert.deepEqual(eanVariants("5.20123E+12"), []);
+});
 test("eanVariants: αριστερά μηδενικά", () => {
-  assert.ok(eanVariants("0123456789012").includes("123456789012") || eanVariants("0123456789012").length === 0);
+  assert.ok(eanVariants("0123456789012").includes("123456789012"));
   assert.ok(eanVariants("5901234123457").includes("05901234123457"));
 });
 test("normEan: χαμένα ψηφία δεν μαντεύονται", () => {
