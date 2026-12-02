@@ -7,7 +7,7 @@ const HOMO: Record<string, string> = { α: "a", β: "b", ε: "e", κ: "k", μ: "
 export const valueNorm = (s: string): string =>
   fold(s)
     .replace(/[αβεκμνορτχ]/g, (c) => HOMO[c])
-    .replace(/(\d)\.(\d{3})(?![\d.])/g, "$1$2") // τελεία + ακριβώς 3 ψηφία = χιλιάδες («1.200 rpm»)· το κόμμα μένει πάντα υποδιαστολή
+    .replace(/(?<!\d)(?!0\.)(\d+)\.(\d{3})(?![\d.])/g, "$1$2") // τελεία + ακριβώς 3 ψηφία = χιλιάδες («1.200 rpm»), όχι με ακέραιο «0» («0.500 kg»)· το κόμμα μένει πάντα υποδιαστολή
     .replace(/(\d+)[.,](\d+)/g, (_, i: string, f: string) => { const t = f.replace(/0+$/, ""); return t ? `${i}.${t}` : i; })
     .replace(/(\d)(\p{L})/gu, "$1 $2")
     .replace(/\s+/g, " ")

@@ -28,3 +28,8 @@ test("matchValue: χιλιάδες και υποδιαστολή", () => {
   assert.equal(matchValue("2.000 W", ["2 W"], {}).how, "none");
   assert.equal(matchValue("9,5", ["9.5"], {}).option, "9.5");
 });
+test("matchValue: «0.500» δεν είναι χιλιάδες", () => {
+  assert.equal(matchValue("0.500 kg", ["0.5 kg"], {}).option, "0.5 kg");
+  assert.equal(matchValue("1.200 rpm", ["1200 rpm"], {}).option, "1200 rpm");
+  assert.equal(valueNorm("10.500"), "10500");
+});
