@@ -24,12 +24,12 @@ test("διπλή ετικέτα κρατά την πρώτη (χωρίς τόν�
   const p = parseSpecCell("Χρώμα: Λευκό\nΧΡΩΜΑ: Μαύρο").pairs;
   assert.equal(p.length, 1);
   assert.equal(p[0].value, "Λευκό");
+  assert.equal(parseSpecCell("Χρώμα: Λευκό\nΧΡΩΜΑ: Μαύρο").skipped, 1);
 });
 test("Globalsat: ' : ' και ' | ', N/A αφαιρείται", () => {
   const r = parseSpecCell(" Brand : Samsung | Warranty : 2 years | Weight : N/A | Colour : Black ");
-  assert.equal(r.pairs.length, 3);
+  assert.deepEqual(r.pairs, [{ label: "Brand", value: "Samsung" }, { label: "Warranty", value: "2 years" }, { label: "Colour", value: "Black" }]);
   assert.equal(r.skipped, 1);
-  assert.deepEqual(r.pairs[0], { label: "Brand", value: "Samsung" });
 });
 test("Braintrust: κεφαλαία tags, ετικέτα μέσα σε STRONG", () => {
   const r = parseSpecCell("<UL><LI><STRONG>Χρώμα:</STRONG> Μαύρο</LI><LI><STRONG>Weight / Βάρος:</STRONG> 1,2 kg</LI></UL>");
@@ -37,4 +37,25 @@ test("Braintrust: κεφαλαία tags, ετικέτα μέσα σε STRONG", (
 });
 test("entities", () => {
   assert.deepEqual(parseSpecCell("<p>Υλικό: Inox&nbsp;&amp;&nbsp;&quot;ABS&quot; &#8364;</p>").pairs[0], { label: "Υλικό", value: 'Inox & "ABS" €' });
+});
+test("| μέσα σε td/li δεν σπάει την τιμή", () => {
+  assert.deepEqual(parseSpecCell("<table><tr><th>A:</th><td>b|c</td></tr></table>").pairs, [{ label: "A", value: "b|c" }]);
+  assert.deepEqual(parseSpecCell("<li><b>Μοντέλο:</b> A|B; C</li>").pairs, [{ label: "Μοντέλο", value: "A|B; C" }]);
+});
+test("| σε <p> ή χωρίς δομή σπάει", () => {
+  assert.equal(parseSpecCell("<p>Χ: 1 | Ψ: 2</p>").pairs.length, 2);
+});
+test("«;» χωρίς γράμμα στην ετικέτα δεν σπάει", () => {
+  assert.deepEqual(parseSpecCell("Ανάλυση: 3840x2160; 16:9").pairs, [{ label: "Ανάλυση", value: "3840x2160; 16:9" }]);
+});
+test("κενές τιμές: –, n.a., n/a.", () => assert.deepEqual(parseSpecCell("A: –|B: n.a.|C: n/a."), { pairs: [], skipped: 3 }));
+test("entities σε απλό κείμενο", () => assert.equal(parseSpecCell("Υλικό: A &amp; B").pairs[0].value, "A & B"));
+test("όριο 7/8 λέξεων στην ετικέτα", () => {
+  assert.equal(parseSpecCell("α β γ δ ε ζ η: 1").pairs.length, 1);
+  assert.equal(parseSpecCell("α β γ δ ε ζ η θ: 1").pairs.length, 0);
+});
+test("tab, URL και ώρα", () => {
+  assert.deepEqual(parseSpecCell("Ισχύς\t2000 W").pairs[0], { label: "Ισχύς", value: "2000 W" });
+  assert.equal(parseSpecCell("Site: https://x.gr/a").pairs[0].value, "https://x.gr/a");
+  assert.deepEqual(parseSpecCell("Ώρα: 10:30").pairs[0], { label: "Ώρα", value: "10:30" });
 });
