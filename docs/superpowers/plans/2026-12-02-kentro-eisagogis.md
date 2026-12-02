@@ -447,26 +447,74 @@ Tailwind με tokens `--fs-*`, SoftOne WS μέσω `lib/softone/*`.
   - στήλη «Χρώμα» = «Μαύρο» νικά την περιγραφή.
 - [ ] **Step 2:** FAIL → υλοποίηση → PASS. Μοντέλο, SQL (δεν τρέχει), σύνδεση. `npm test` και `npx tsc --noEmit`.
 
-### Task 20: Ενεργειακά από EPREL μετά τη δημιουργία
+### Task 20: Επιλογή «Συμπλήρωση από Icecat και EPREL» στην εισαγωγή
+
+Αίτημα χρήστη (2/12): checkbox κατά την εισαγωγή, ώστε η εισαγωγή να βγαίνει ολοκληρωμένη.
 
 **Files:**
-- Modify: `lib/catalog/foreign-import/pending.ts` (`approvePending`, γρ. 108) και `lib/catalog/supplier-import.ts`
-  (`createInSoftone`).
-- Νέα επιλογή εκτέλεσης: `ImportOptions.eprel?: boolean` (προεπιλογή `true`).
+- Create: `lib/data-import/merge-sources.ts` και `.test.ts`.
+- Create: `lib/catalog/import-hub/enrich-sources.ts` (server).
+- Modify:
+  - `ImportOptions` (supplier-import.ts) και `EngineOpts` (foreign server): `enrich?: { icecat: boolean; eprel: boolean }`.
+    Προεπιλογή και τα δύο `true`.
+  - `planImport` / `previewForeign`: η αναζήτηση γίνεται **στην προεπισκόπηση**.
+  - `applyImport` / `applyForeign`: γράφουν ό,τι δείχνει η προεπισκόπηση.
 
 **Interfaces:**
-- Consumes: υπάρχον `matchProductEprel(productId)` (lib/catalog/eprel-match.ts:248).
-- Produces: σημείωση γραμμής «EPREL: βρέθηκε (μοντέλο X)» / «EPREL: δεν βρέθηκε» / «EPREL: διφορούμενο — έλεγξέ το στο
-  προϊόν».
-- **Κανόνας:**
-  - Μετά από επιτυχή δημιουργία και `projectItem`, αν το προϊόν ανήκει σε ομάδα με ενεργειακή σήμανση
-    (`eprelGroupsFor`), καλείται `matchProductEprel`.
-  - Τρέχει σειριακά, όπως η παρτίδα δημιουργίας.
-  - Ένα σφάλμα EPREL δεν αποτυγχάνει τη γραμμή.
+- Consumes:
+  - `enrichFromIcecat({ ean, sku, modelCode, brand })` (lib/catalog/enrich.ts:55), που επιστρέφει `EnrichResult` με
+    `specs` και `images`·
+  - `findInEprel({ sku, title }, null, brand)` (lib/catalog/eprel-match.ts:142) και `eprelGroupsFor`·
+  - `matchLabels` / `labelNorm` (Task 7) και η μνήμη ετικετών `loadLabelMemory` (Task 8).
+- Produces (core):
+  ```ts
+  export type Source = "file" | "icecat" | "eprel";
+  export interface SourcedSpecs { source: Source; specs: Record<string, string> }  // ήδη αντιστοιχισμένα σε δικά μας ονόματα
+  export function mergeSources(current: Record<string, string>, layers: SourcedSpecs[]):
+    { specs: Record<string, string>; from: Record<string, Source>; conflicts: { spec: string; file: string; eprel: string }[] }
+  ```
+- **Κανόνες `mergeSources`:**
+  - Προτεραιότητα: τρέχουσα μη κενή τιμή του είδους > αρχείο > EPREL > Icecat.
+  - **Εξαίρεση για την ενεργειακή κλάση και την κλίμακα:** το EPREL νικά το Icecat. Αν διαφέρει από το αρχείο, προκύπτει
+    `conflicts`, κρατιέται η τιμή του αρχείου και η γραμμή παίρνει προειδοποίηση.
+  - Όνομα χαρακτηριστικού ενεργειακής κλάσης: όπως το βρίσκει το `energyFromSpecs` (lib/softone/describe.ts).
+- Produces (server):
+  ```ts
+  enrichRows(rows: { key: string; ean: string | null; code: string; model: string | null; brand: string; title: string; groupS1Id: number | null }[],
+    opts: { icecat: boolean; eprel: boolean }):
+    Promise<Map<string, { layers: SourcedSpecs[]; images: string[]; notes: string[] }>>
+  ```
+- **Συμπεριφορά `enrichRows`:**
+  - **Icecat:**
+    - Οι ετικέτες του Icecat περνούν από `matchLabels` στα χαρακτηριστικά της ομάδας, με μνήμη. Όσες δεν αντιστοιχίζονται
+      αγνοούνται και μετριούνται στη σημείωση.
+    - Οι φωτογραφίες προστίθενται **μόνο** αν το είδος δεν έχει καμία, με τη ροή media που υπάρχει ήδη.
+  - **EPREL:** μόνο για ομάδες με ενεργειακή σήμανση (`eprelGroupsFor`).
+  - **Ταχύτητα:**
+    - ταυτόχρονες κλήσεις 4·
+    - επανάχρηση αποτελέσματος από τον πίνακα Enrichment, αν βρέθηκε τις τελευταίες 30 ημέρες·
+    - όριο 300 γραμμές ανά προεπισκόπηση. Οι υπόλοιπες γραμμές σημειώνονται «Icecat/EPREL μετά την εκτέλεση» και τρέχουν
+      στο apply.
+  - **Σφάλματα:** ένα σφάλμα πηγής δεν αποτυγχάνει τη γραμμή, γίνεται σημείωση.
+- **Προεπισκόπηση:**
+  - Κάθε `FieldDiff` (Task 10) αποκτά `source?: Source`. Το UI γράφει «από Icecat» / «από EPREL».
+  - Σημειώσεις γραμμής: «Icecat: 14 χαρακτηριστικά, 6 φωτογραφίες», «EPREL: βρέθηκε (μοντέλο X)», «EPREL: διφορούμενο —
+    έλεγξέ το», «EPREL: δεν βρέθηκε».
+- **Μετά τη δημιουργία:** αν βρέθηκε μοντέλο στο EPREL, καλείται `matchProductEprel(productId)`, ώστε να αποθηκευτούν η
+  ετικέτα και το δελτίο (fiche) όπως σε κάθε προϊόν.
+- **UI (Φάση 4):** checkbox «Συμπλήρωση κενών από Icecat και EPREL», με εξήγηση «Βρίσκει χαρακτηριστικά, φωτογραφίες και
+  ενεργειακή κλάση από τις επίσημες βάσεις. Συμπληρώνει μόνο ό,τι λείπει· το αρχείο σου έχει προτεραιότητα».
+  Δύο υπο-επιλογές, Icecat και EPREL. `data-help`: `hub.enrich`.
 
-- [ ] **Step 1:** Test καθαρής βοηθητικής `eprelNote(outcome: MatchOutcome["status"] | "error", model?: string): string`
-  στο `supplier-import-core.ts`. Τρεις καταστάσεις και το σφάλμα.
-- [ ] **Step 2:** FAIL → υλοποίηση → PASS, και σύνδεση. **Commit Φάσης 2β (με έγκριση).**
+- [ ] **Step 1:** Tests `mergeSources`:
+  - τρέχουσα τιμή νικά τα πάντα·
+  - αρχείο > Icecat·
+  - EPREL > Icecat στην ενεργειακή κλάση·
+  - αρχείο «A» και EPREL «B» → `conflicts` και κρατά «A»·
+  - Icecat μόνο → `from` = "icecat".
+- [ ] **Step 2:** FAIL → υλοποίηση → PASS.
+- [ ] **Step 3:** `enrich-sources.ts` και σύνδεση σε προεπισκόπηση και εκτέλεση. Καμία κλήση Icecat/EPREL στα tests.
+  `npm test` και `npx tsc --noEmit`. **Commit Φάσης 2β (με έγκριση).**
 
 ---
 
