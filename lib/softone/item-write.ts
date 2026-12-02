@@ -177,6 +177,7 @@ export async function writeItem(mtrl: number, changes: ItemChanges): Promise<Wri
 /** Ξεχωριστός διακόπτης για την τιμή web — ανοίγει μόνο με S1_WEB_PRICE_WRITE=1. Η εγγραφή ITEEXTRA δοκιμάστηκε σε πραγματικό είδος στις 10/11/2026 (MTRL 111750, με υπάρχουσα γραμμή MTREXTRA: γράφτηκε, διαβάστηκε πίσω, κανένα άλλο πεδίο δεν άλλαξε)· είδος ΧΩΡΙΣ γραμμή MTREXTRA δεν έχει δοκιμαστεί. */
 export const webPriceWriteEnabled = () => process.env.S1_WEB_PRICE_WRITE === "1";
 export const WEB_PRICE_OFF = "Η εγγραφή τιμής web στο SoftOne δεν έχει ενεργοποιηθεί ακόμη.";
+export const WEB_PRICE_NO_EXTRA = "Το είδος δεν έχει ακόμη γραμμή επιπλέον στοιχείων (MTREXTRA) στο SoftOne — η τιμή web δεν γράφεται σε τέτοια είδη μέχρι να δοκιμαστεί σε ένα. Βάλε την τιμή από το SoftOne.";
 
 /** Η γραμμή MTREXTRA του είδους με ΟΛΕΣ τις στήλες που διαβάζονται, για την εταιρεία της συνεδρίας (null = δεν έχει γραμμή). */
 export async function readExtra(mtrl: number): Promise<{ row: ExtraRow | null; error?: string }> {
@@ -211,6 +212,8 @@ export async function writeWebPrice(mtrl: number, price: number, opts?: { onlyIf
   let before: Awaited<ReturnType<typeof readExtra>>;
   try { before = await readExtra(mtrl); } catch { return fail("Δεν ήταν δυνατή η ανάγνωση της τιμής web από το SoftOne."); }
   if (before.error) return fail(before.error);
+  // απόφαση χρήστη 2/12/2026: είδος χωρίς γραμμή MTREXTRA δεν έχει δοκιμαστεί → καμία εγγραφή μέχρι δοκιμή σε ένα είδος
+  if (!before.row) return fail(WEB_PRICE_NO_EXTRA);
   const cur = num04(before.row);
   const changed = expectError(cur, opts?.expect);
   if (changed) return fail(changed);
