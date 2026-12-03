@@ -892,3 +892,6 @@ html:has(> body[style*="overflow: hidden"]) [data-advisor-orb] { opacity: 0; poi
    fill = γεμίζει τον γονέα (που έχει position relative/absolute)· το alt δεν φαίνεται όσο φορτώνει. */
 img[data-nimg] { color: transparent; }
 img[data-nimg="fill"] { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Χάρτης θυρίδων BOX NOW (popup): το widget βάζει position:fixed αλλά όχι z-index — πάνω από κεφαλίδα, sticky στήλες και chat. */
+#eu-boxnow-map > iframe { z-index: 2147483000; }

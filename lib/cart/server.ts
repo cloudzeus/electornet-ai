@@ -1,7 +1,8 @@
 import "server-only";
 import { carrierOffers, FREIGHT_DEFAULT, freightOffer, isAtticaZip, ON_REQUEST_ADDRESS, ON_REQUEST_REASON, noPriceArea, pickCarrier, pricedArea, pricedAreaRate, type CarrierId, type CarrierOffer, type FreightOffer } from "@/lib/shipping/carriers";
 import { basketCharge, classifyShipClass, BASE_CLASS_PRICES } from "@/lib/shipping/ship-class";
-import { shippingLimits } from "@/lib/shipping/bulky-server";
+import { getBulkyRules, shippingLimits } from "@/lib/shipping/bulky-server";
+import { LOCKER_MAX_VALUE } from "@/lib/shipping/bulky";
 import { asapCostQuote, atticaOffer, getAsapRules, type AtticaOffer } from "@/lib/shipping/asap-express-server";
 import { STANDARD_ETA } from "@/lib/shipping/asap-express";
 import { extAddonPrices } from "@/lib/warranty/server";
@@ -208,6 +209,7 @@ export async function quoteCart(input: QuoteInput = {}, cart?: Awaited<ReturnTyp
   const zipNeeded = !/^\d{5}$/.test((input.zip ?? "").trim());
   const areaHint = zipNeeded && (cart?.lines?.length ?? 0) > 0 ? await areaHintFromRequest().catch(() => null) : null;
   const limits = await shippingLimits(out.map((l) => l.productId));
+  const rulesLocker = await getBulkyRules();
   // κλάση Α–Ε ανά γραμμή (πολιτική 26/11/2026, §1-3)· χωρίς ρητή απόφαση διαχειριστή προς το παρόν (classifyShipClass το δέχεται)
   const classOf = new Map(out.map((l) => [l.key, classifyShipClass({ categoryPath: limits.get(l.productId)?.categoryPath ?? [], title: l.title, weightKg: limits.get(l.productId)?.weightKg ?? null, dimsCm: limits.get(l.productId)?.dimsCm ?? null })]));
   const classedItems = out.map((l) => ({ cls: classOf.get(l.key)!, qty: l.qty }));
@@ -295,7 +297,9 @@ export async function quoteCart(input: QuoteInput = {}, cart?: Awaited<ReturnTyp
   const asapFee = asapPrice && asapPrice !== "pending" ? asapPrice : null;
   const carriers = offers0.map((o) => { const r = rated(o.id); return r ? { ...o, fee: r.fee, baseFee: r.baseFee } : asapFee && viaAsap(o) ? { ...o, fee: asapFee.fee, baseFee: asapFee.fee } : asapPrice === "pending" && viaAsap(o) ? { ...o, pending: true } : o; }).map((o) =>
     !bulky.courier ? { ...o, available: false, reason: freight?.available ? "Το καλάθι έχει ογκώδη συσκευή: αποστολή με μεταφορική ή παραλαβή από κατάστημα" : "Το καλάθι έχει μεγάλη συσκευή: παράδοση από συνεργαζόμενο κατάστημα ή παραλαβή από κατάστημα" }
-    : o.kind === "locker" && !bulky.locker ? { ...o, available: false, reason: "Δεν χωράει σε θυρίδα (έως 20 κιλά, 36 × 45 × 60 εκ.)" } : o);
+    : o.kind === "locker" && !bulky.locker ? { ...o, available: false, reason: `Δεν χωράει σε θυρίδα (έως ${rulesLocker.lockerMaxKg} κιλά, ${rulesLocker.lockerBox.join(" × ")} εκ.)` }
+    // όριο BOX NOW: αξία δέματος έως 400 € (ό,τι πληρώνει ο πελάτης για τα προϊόντα)
+    : o.kind === "locker" && goods > LOCKER_MAX_VALUE ? { ...o, available: false, reason: `Σε θυρίδα έως ${LOCKER_MAX_VALUE / 100} € αξία δέματος` } : o);
   // το courier χρεώνεται πάντα· έως freeKm από το κατάστημα δεν προσφέρεται (το φέρνει δωρεάν το κατάστημα)
   const carriers2 = onRequest ? carriers.map((o) => ({ ...o, available: false, reason: ON_REQUEST_REASON })) : storeArea ? carriers.map((o) => ({ ...o, available: false, reason: `Έως ${lr.freeKm} χλμ σου το φέρνει δωρεάν το κατάστημα` })) : carriers;
   const carrier = pickCarrier(carriers2, input.carrier);

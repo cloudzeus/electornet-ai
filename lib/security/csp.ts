@@ -28,7 +28,7 @@ export function buildCsp({ nonce, dev }: { nonce: string; dev: boolean }): strin
     ["font-src", "'self'", "data:", "https://fonts.gstatic.com"],
     ["media-src", "'self'", "blob:", "https://euronics.b-cdn.net", "https://*.b-cdn.net"],
     ["connect-src", "'self'", ...ANALYTICS, ...(dev ? ["ws:", "wss:"] : [])],
-    ["frame-src", "'self'", "https://www.youtube.com", "https://www.youtube-nocookie.com", "https://player.vimeo.com", "https://www.googletagmanager.com", "https://td.doubleclick.net"],
+    ["frame-src", "'self'", "https://www.youtube.com", "https://www.youtube-nocookie.com", "https://player.vimeo.com", "https://www.googletagmanager.com", "https://td.doubleclick.net", "https://widget-v5.boxnow.gr"],
     ["worker-src", "'self'", "blob:"],
     ["manifest-src", "'self'"],
     ["object-src", "'none'"],

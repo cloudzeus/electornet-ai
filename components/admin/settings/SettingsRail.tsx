@@ -18,8 +18,8 @@ const DOT: Record<string, [string, string]> = {
  * Όλες οι ενότητες ρυθμίσεων δίπλα στη φόρμα (σε στενή οθόνη: αναδιπλούμενη λίστα επάνω), ανά σκοπό, με κουκκίδα κατάστασης
  * — αλλάζεις ενότητα χωρίς να γυρίσεις στην αρχική.
  */
-export function SettingsRail({ current, states }: { current: string; states: SectionState[] }) {
-  const all = [...SECTIONS.map((s) => ({ key: s.key, title: s.title, group: s.group as string })), ...EXTRA];
+export function SettingsRail({ current, states, markup }: { current: string; states: SectionState[]; markup: boolean }) {
+  const all = [...SECTIONS.map((s) => ({ key: s.key, title: s.title, group: s.group as string })), ...EXTRA.filter((x) => markup || x.key !== "ai-markup")];
   const cur = all.find((s) => s.key === current);
   const list = (
     <div className="grid gap-3">

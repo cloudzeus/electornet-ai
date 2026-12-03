@@ -17,6 +17,9 @@ export function BoxNowPicker({ partnerId, zip, value, onSelect }: { partnerId: s
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (!partnerId) return;
+    // ο χάρτης (iframe position:fixed) μπαίνει σε div απευθείας στο body: μέσα στη φόρμα τον σκέπαζαν η κεφαλίδα και η
+    // στήλη «Η παραγγελία σου» (δικά τους stacking contexts). Το z-index του iframe: app/globals.css (#eu-boxnow-map).
+    if (!document.getElementById("eu-boxnow-map")) { const m = document.createElement("div"); m.id = "eu-boxnow-map"; document.body.appendChild(m); }
     const w = window as unknown as { _bn_map_widget_config?: unknown };
     w._bn_map_widget_config = {
       partnerId: Number(partnerId) || partnerId, type: "popup", parentElement: "#eu-boxnow-map", buttonSelector: ".eu-boxnow-open", autoclose: true, gps: !zip, ...(zip ? { zip } : {}),
@@ -31,7 +34,6 @@ export function BoxNowPicker({ partnerId, zip, value, onSelect }: { partnerId: s
   if (!partnerId) return <p className="m-0 rounded-xl bg-eu-surface p-4 text-eu-ink-2 text-[length:var(--fs-15)]">Η παράδοση σε θυρίδα BOX NOW δεν είναι ακόμη διαθέσιμη. Διάλεξε άλλον courier.</p>;
   return (
     <div className="grid gap-3 rounded-xl bg-eu-surface p-4">
-      <div id="eu-boxnow-map" />
       {value?.id ? (
         <div className="flex items-start gap-3">
           <Package className="size-5 mt-0.5 shrink-0 text-eu-green" aria-hidden />

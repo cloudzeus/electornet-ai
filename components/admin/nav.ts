@@ -11,7 +11,7 @@ export interface AdminNavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** permission needed to see it (wildcards allowed) */
+  /** permission needed to see it (wildcards allowed) · "*" = κάθε συνδεδεμένος */
   perm: string;
   /** δεν έχει υλοποιηθεί ακόμη — δεν εμφανίζεται στο μενού */
   soon?: boolean;
@@ -126,8 +126,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     label: "Διαχείριση",
     items: [
-      { href: "/admin/settings", label: "Ρυθμίσεις & διασυνδέσεις", icon: Settings, perm: "*", superOnly: true },
-      { href: "/admin/settings/softone", label: "SoftOne · σύνδεση", icon: Database, perm: "*", superOnly: true },
+      { href: "/admin/settings", label: "Ρυθμίσεις & διασυνδέσεις", icon: Settings, perm: "settings.read" },
+      { href: "/admin/settings/softone", label: "SoftOne · σύνδεση", icon: Database, perm: "settings.read" },
       { href: "/admin/staff", label: "Χρήστες", icon: Users, perm: "staff.read" },
       { href: "/admin/staff/anafora", label: "Αναφορά δραστηριότητας", icon: Timer, perm: "*", superOnly: true },
       { href: "/admin/roles", label: "Ρόλοι & δικαιώματα", icon: ShieldCheck, perm: "staff.roles.write" },
@@ -142,6 +142,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
 export function visibleNav(user: { roles: string[]; permissions: string[] }, features: Partial<Record<Feature, boolean>>, can: (perms: string[], key: string) => boolean): AdminNavGroup[] {
   return ADMIN_NAV.map((g) => ({
     ...g,
-    items: g.items.filter((i) => !i.soon && (!i.feature || features[i.feature]) && (i.superOnly ? user.roles.includes("super-admin") : can(user.permissions, i.perm))),
+    items: g.items.filter((i) => !i.soon && (!i.feature || features[i.feature]) && (i.superOnly ? user.roles.includes("super-admin") : i.perm === "*" || can(user.permissions, i.perm))),
   })).filter((g) => g.items.length);
 }

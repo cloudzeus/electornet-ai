@@ -35,7 +35,7 @@ export function allowedScriptHosts(ids: Partial<Record<string, unknown>>): strin
 }
 
 /** Hosts επιτρεπτών iframes (ίδιοι με το frame-src του CSP — lib/security/csp.ts). */
-export const ALLOWED_FRAME_HOSTS: readonly string[] = ["youtube.com", "youtube-nocookie.com", "player.vimeo.com", "googletagmanager.com", "td.doubleclick.net"];
+export const ALLOWED_FRAME_HOSTS: readonly string[] = ["youtube.com", "youtube-nocookie.com", "player.vimeo.com", "googletagmanager.com", "td.doubleclick.net", "widget-v5.boxnow.gr"];
 
 /**
  * Επιπλέον hosts iframe που δέχεται ΜΟΝΟ η σάρωση περιεχομένου (scanContent: περιγραφές ERP, CMS κ.λπ.) — ΟΧΙ το CSP του

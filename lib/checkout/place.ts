@@ -97,7 +97,9 @@ export async function placeOrder(input: PlaceInput, _retry = 0) {
   const email = (me?.email ?? input.contact.email).trim().toLowerCase();
   const cart = await currentCart(false);
   if (!cart?.lines.length) return { ok: false as const, error: "Το καλάθι είναι άδειο." };
-  const zip = carrierDef(input.carrier)?.kind === "locker" ? input.locker?.zip ?? input.address?.zip ?? null : input.address?.zip ?? null;
+  // και με θυρίδα μετρά ο Τ.Κ. του πελάτη (ίδιος με το checkout): αυτός ορίζει ποιοι τρόποι προσφέρονται· ο Τ.Κ. της θυρίδας
+  // μόνο όταν ο πελάτης δεν έδωσε δικό του — αλλιώς η επιλογή θυρίδας άλλαζε τις επιλογές και έδειχνε «Δωρεάν» πριν διαλέξει
+  const zip = /^\d{5}$/.test(input.address?.zip ?? "") ? input.address!.zip! : carrierDef(input.carrier)?.kind === "locker" ? input.locker?.zip ?? null : input.address?.zip ?? null;
   // οι ώρες επικοινωνίας που διάλεξε ο πελάτης: μόνο ώρες του ωραρίου και μόνο για παράδοση από συνεργαζόμενο κατάστημα
   const slots = input.fulfilment === "appointment" ? cleanSlots(input.slots) : [];
   const q = await quoteCart({ coupon: input.coupon, payment: input.payment, delivery: input.fulfilment, storeId: input.storeId ?? null, localStoreId: input.localStoreId ?? null, zip, email, carrier: input.carrier ?? null, street: input.address?.street ?? null, number: input.address?.number ?? null, city: input.address?.city ?? null, settle: (input.fulfilment === "courier" && input.carrier === "asap") || input.fulfilment === "freight" || input.fulfilment === "appointment" }, cart);

@@ -82,7 +82,7 @@ export const WIDGETS: WidgetDef[] = [
   // ---- Σύστημα
   { id: "erp", title: "SoftOne", help: "Τελευταίοι συγχρονισμοί καταλόγου, αποτυχίες και πελάτες σε σύγκρουση.", icon: "refresh", category: "Σύστημα", perms: ["settings.integrations.write"], size: "s", feature: "softone" },
   { id: "emails", title: "Emails", help: "Αποστολές του τελευταίου 24ώρου και όσα απέτυχαν.", icon: "mail", category: "Σύστημα", perms: ["marketing.emails.write"], size: "s" },
-  { id: "ai", title: "Κόστος AI", help: "Χρέωση AI σήμερα και τον μήνα, ανά λειτουργία.", icon: "cpu", category: "Σύστημα", perms: ["reports.read"], size: "s" },
+  { id: "ai", title: "Κόστος AI", help: "Όλο το κόστος AI του μήνα σε € (Claude, Gemini, φωνή, αναζήτηση web…) με κλήσεις και tokens, ανά υπηρεσία.", icon: "cpu", category: "Σύστημα", perms: ["reports.read"], size: "m" },
   { id: "backups", title: "Αντίγραφα ασφαλείας", help: "Πότε έγινε το τελευταίο backup και αν πέτυχε.", icon: "database", category: "Σύστημα", perms: [], superOnly: true, size: "s" },
   { id: "activity", title: "Τελευταίες ενέργειες", help: "Ποιος έκανε τι στη διαχείριση (audit), σε πραγματικό χρόνο.", icon: "history", category: "Σύστημα", perms: ["audit.read"], size: "m" },
   { id: "staff", title: "Προσωπικό", help: "Ποιοι συνδέθηκαν σήμερα και πόσοι λογαριασμοί είναι ενεργοί.", icon: "user-cog", category: "Σύστημα", perms: ["staff.read"], size: "s" },
@@ -124,8 +124,8 @@ export const LAYOUT_V = 2;
 
 /** Τι καρφιτσώνει κάθε ρόλος στην Επισκόπηση (οι καρτέλες έχουν πάντα ό,τι επιτρέπουν τα δικαιώματα). */
 export const ROLE_PINS: Record<string, string[]> = {
-  "super-admin": ["todo", "flow", "approvals", "orders-queue", "sales", "orders-trend", "shipments", "payments", "promos", "catalog-health", "erp", "backups"],
-  admin: ["todo", "flow", "approvals", "orders-queue", "sales", "orders-trend", "shipments", "payments", "promos", "catalog-health", "erp"],
+  "super-admin": ["todo", "flow", "approvals", "orders-queue", "sales", "orders-trend", "shipments", "payments", "promos", "catalog-health", "ai", "erp", "backups"],
+  admin: ["todo", "flow", "approvals", "orders-queue", "sales", "orders-trend", "shipments", "payments", "promos", "catalog-health", "ai", "erp"],
   manager: ["todo", "flow", "orders-queue", "shipments", "pickups", "service", "sales", "orders-trend", "payments", "warranty", "gdpr"],
   marketer: ["todo", "approvals", "promos", "ads", "sales", "orders-trend", "customers", "cms", "ermis"],
   editor: ["todo", "approvals", "cms", "hero", "catalog-health", "ar"],

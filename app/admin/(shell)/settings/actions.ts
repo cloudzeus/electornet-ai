@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createHash, randomBytes } from "node:crypto";
-import { requireSuperAdmin } from "@/lib/rbac/guard";
+import { requirePermission, requireSuperAdmin } from "@/lib/rbac/guard";
 import { audit } from "@/lib/rbac/audit";
 import { db } from "@/lib/db";
 import { sectionByKey, isSecret } from "@/lib/settings/schema";
@@ -15,7 +15,7 @@ import { accountsForSave } from "@/lib/payments/bank-accounts";
 export type ActionResult = { ok: boolean; message: string; details?: Record<string, string | number | null> };
 
 export async function saveSection(section: string, fd: FormData): Promise<ActionResult> {
-  const user = await requireSuperAdmin();
+  const user = await requirePermission("settings.write");
   const def = sectionByKey(section);
   if (!def) return { ok: false, message: "Άγνωστη ενότητα." };
   const values: Record<string, string | number | boolean> = {};
@@ -55,7 +55,7 @@ export async function saveSection(section: string, fd: FormData): Promise<Action
 
 /** «Δοκιμή σύνδεσης» — uses the values in the form (unsaved) merged over stored secrets. */
 export async function testSection(section: string, fd: FormData): Promise<ActionResult> {
-  const user = await requireSuperAdmin();
+  const user = await requirePermission("settings.write");
   const def = sectionByKey(section);
   if (!def?.test) return { ok: false, message: "Δεν υπάρχει δοκιμή για την ενότητα." };
   const stored = await getSetting(section);
@@ -169,7 +169,7 @@ export async function testSection(section: string, fd: FormData): Promise<Action
 
 /** API keys: generated once, only the hash is stored. */
 export async function createApiKey(fd: FormData): Promise<ActionResult & { key?: string }> {
-  const user = await requireSuperAdmin();
+  const user = await requirePermission("settings.write");
   const name = String(fd.get("name") ?? "").trim();
   const scopes = String(fd.get("scopes") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (!name) return { ok: false, message: "Δώσε όνομα κλειδιού." };
@@ -182,7 +182,7 @@ export async function createApiKey(fd: FormData): Promise<ActionResult & { key?:
 }
 
 export async function toggleApiKey(id: string, active: boolean): Promise<ActionResult> {
-  const user = await requireSuperAdmin();
+  const user = await requirePermission("settings.write");
   const row = await db.apiKey.update({ where: { id }, data: { active } });
   await audit(user.id, active ? "apikey.enable" : "apikey.revoke", "ApiKey", id, null, { name: row.name, active });
   revalidatePath("/admin/settings/api-keys");
@@ -207,7 +207,7 @@ export async function saveMarkup(rows: { model: string; markupPct: number | null
 
 /** SoftOne step 1 (login) with the values in the form: returns the company / branch / module / refid combinations the user may pick. */
 export async function softoneObjects(fd: FormData): Promise<{ ok: true; objs: { company: string; companyName: string; branch: string; branchName: string; module: string; moduleName: string; refid: string; refidName: string }[]; version: string | null } | { ok: false; error: string }> {
-  await requireSuperAdmin();
+  await requirePermission("settings.write");
   const stored = await getSetting("softone");
   const val = (k: string) => String(fd.get(k) ?? stored.data[k] ?? "");
   const password = String(fd.get("password") || stored.secrets.password || "");
@@ -230,7 +230,7 @@ export async function softoneObjects(fd: FormData): Promise<{ ok: true; objs: { 
  * (και μη αποθηκευμένες) πάνω από τα αποθηκευμένα secrets. Δεν συνδέει κανέναν και δεν αποθηκεύει τίποτα.
  */
 export async function probeSocial(provider: string, fd: FormData): Promise<ActionResult> {
-  const user = await requireSuperAdmin();
+  const user = await requirePermission("settings.write");
   if (!PROVIDERS.includes(provider as OAuthProvider)) return { ok: false, message: "Άγνωστος πάροχος." };
   const p = provider as OAuthProvider;
   const c = { ...(await providerConfigs())[p] };

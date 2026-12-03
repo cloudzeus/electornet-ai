@@ -13,12 +13,13 @@ export const dynamic = "force-dynamic";
 
 /** Admin: the voice advisor's audio cache — preset phrases, dynamic phrases, hits, money saved, prewarm/test tools. */
 export default async function VoicePage() {
-  await requirePermission("reports.read");
+  const user = await requirePermission("reports.read");
+  const superAdmin = user.roles.includes("super-admin");
   const [cfg, ai, phrases, usage, lastFail, lastOk] = await Promise.all([
     getVoiceConfig(),
     getAi(),
     db.voicePhrase.findMany({ orderBy: [{ hits: "desc" }, { createdAt: "desc" }], take: 300 }),
-    db.aiUsage.groupBy({ by: ["feature"], where: { feature: { in: ["tts", "stt"] } }, _sum: { costUsd: true, billedEur: true, tokensIn: true }, _count: { _all: true } }),
+    db.aiUsage.groupBy({ by: ["feature"], where: { feature: { in: ["tts", "stt"] } }, _sum: { costUsd: true, billedUsd: true, billedEur: true, tokensIn: true }, _count: { _all: true } }),
     db.aiUsage.findFirst({ where: { feature: { in: ["tts", "stt"] }, ok: false }, orderBy: { createdAt: "desc" } }),
     db.aiUsage.findFirst({ where: { feature: { in: ["tts", "stt"] }, ok: true }, orderBy: { createdAt: "desc" } }),
   ]);
@@ -26,9 +27,11 @@ export default async function VoicePage() {
   const outage = lastFail && (!lastOk || lastFail.createdAt > lastOk.createdAt) ? lastFail : null;
   const enabled = cfg.enabled && !!ai;
   const tts = usage.find((u) => u.feature === "tts"), stt = usage.find((u) => u.feature === "stt");
+  // οι admins βλέπουν χρεωμένα ποσά: το κόστος φράσης (πάροχος) πολλαπλασιάζεται με το markup της εκφώνησης
+  const k = superAdmin || !tts?._sum.costUsd ? 1 : (tts._sum.billedUsd ?? 0) / tts._sum.costUsd;
   const hits = phrases.reduce((a, p) => a + p.hits, 0);
-  const avgCost = phrases.length ? phrases.reduce((a, p) => a + p.costUsd, 0) / phrases.length : 0;
-  const savedUsd = phrases.reduce((a, p) => a + p.hits * p.costUsd, 0);
+  const avgCost = phrases.length ? (phrases.reduce((a, p) => a + p.costUsd, 0) / phrases.length) * k : 0;
+  const savedUsd = phrases.reduce((a, p) => a + p.hits * p.costUsd, 0) * k;
   const bytes = phrases.reduce((a, p) => a + p.bytes, 0);
   const presets = PRESET_PHRASES.map((p) => ({ ...p, row: phrases.find((x) => x.key === p.key) ?? null }));
   const dynamic = phrases.filter((p) => !p.key);
@@ -52,9 +55,9 @@ export default async function VoicePage() {
         <StatTile label="Φράσεις στο cache" value={String(phrases.length)} sub={`${(bytes / 1024).toFixed(0)} KB ήχου`} accent />
         <StatTile label="Αναπαραγωγές από cache" value={hits.toLocaleString("el-GR")} sub="χωρίς κλήση API" />
         <StatTile label="Εξοικονόμηση" value={fmt(savedUsd)} sub={`≈ ${fmt(avgCost)} ανά φράση`} />
-        <StatTile label="Κόστος εκφώνησης" value={fmt(tts?._sum.costUsd ?? 0)} sub={`${tts?._count._all ?? 0} κλήσεις`} />
-        <StatTile label="Κόστος μικροφώνου" value={fmt(stt?._sum.costUsd ?? 0)} sub={secs < 60 ? `${secs} δευτ. ήχου` : `${(secs / 60).toFixed(1)} λεπτά ήχου`} />
-        <StatTile label="Χρεωμένο (με markup)" value={`${((tts?._sum.billedEur ?? 0) + (stt?._sum.billedEur ?? 0)).toFixed(3)} €`} />
+        <StatTile label={superAdmin ? "Κόστος εκφώνησης (πάροχος)" : "Κόστος εκφώνησης"} value={fmt((superAdmin ? tts?._sum.costUsd : tts?._sum.billedUsd) ?? 0)} sub={`${tts?._count._all ?? 0} κλήσεις`} />
+        <StatTile label={superAdmin ? "Κόστος μικροφώνου (πάροχος)" : "Κόστος μικροφώνου"} value={fmt((superAdmin ? stt?._sum.costUsd : stt?._sum.billedUsd) ?? 0)} sub={secs < 60 ? `${secs} δευτ. ήχου` : `${(secs / 60).toFixed(1)} λεπτά ήχου`} />
+        <StatTile label={superAdmin ? "Χρεωμένο (με markup)" : "Σύνολο φωνής σε €"} value={`${((tts?._sum.billedEur ?? 0) + (stt?._sum.billedEur ?? 0)).toFixed(3)} €`} />
       </div>
       <section className="rounded-2xl bg-white border border-eu-line p-5 grid gap-3">
         <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)]">Εργαλεία</h3>
@@ -94,8 +97,8 @@ export default async function VoicePage() {
                   <tr key={p.id} className="border-t border-eu-line-2">
                     <td className="py-2 pr-3 text-eu-ink max-w-[52ch]">{p.text}</td>
                     <td className="py-2 pr-3 text-right tabular-nums font-bold text-eu-navy">{p.hits}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-eu-ink-3">{fmt(p.costUsd)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-eu-green font-bold">{fmt(p.hits * p.costUsd)}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums text-eu-ink-3">{fmt(p.costUsd * k)}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums text-eu-green font-bold">{fmt(p.hits * p.costUsd * k)}</td>
                     <td className="py-2 pr-3 text-eu-ink-3 whitespace-nowrap">{p.lastUsedAt.toLocaleDateString("el-GR")}</td>
                     <td className="py-2"><PhraseRow id={p.id} url={p.url} /></td>
                   </tr>

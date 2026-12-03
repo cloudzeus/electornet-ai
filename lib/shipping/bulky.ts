@@ -8,7 +8,8 @@
  *     π.χ. τηλεοράσεις/λευκές συσκευές = όχι courier, ανεξάρτητα από βάρος/διαστάσεις
  *  3. παλιά, μικρότερη προεπιλογή (DEFAULT_STORE_ONLY) — μόνο για κατηγορίες εκτός της λίστας Euronics
  *  4. βάρος συσκευασίας / μέγεθος πάνω από τα όρια → μόνο από κατάστημα (παράδοση με ραντεβού ή παραλαβή)
- * Θυρίδα BOX NOW: επιπλέον ≤ 20 κιλά και να χωράει στο μεγάλο ντουλάπι 36 × 45 × 60 cm.
+ * Θυρίδα BOX NOW (όρια BOX NOW): ≤ 20 κιλά, να χωράει στο μεγάλο ντουλάπι 36 × 45 × 62 εκ. και αξία δέματος ≤ 400 €
+ * (LOCKER_MAX_VALUE, ελέγχεται στο καλάθι — lib/cart/server.ts).
  */
 import COURIER_ELIGIBILITY from "./courier-eligibility.json";
 
@@ -28,7 +29,9 @@ export const DEFAULT_STORE_ONLY: Record<string, ShipChoice> = {
   "iliakoi-thermosifones": "store",
   "psygeia-entoichizomena": "store", "set-entoichismoy-entoichizomena": "store",
 };
-export const DEFAULT_RULES: BulkyRules = { categories: {}, maxKg: 30, maxSideCm: 150, lockerMaxKg: 20, lockerBox: [36, 45, 60] };
+export const DEFAULT_RULES: BulkyRules = { categories: {}, maxKg: 30, maxSideCm: 150, lockerMaxKg: 20, lockerBox: [36, 45, 62] };
+/** Μέγιστη αξία δέματος σε θυρίδα BOX NOW, σε λεπτά. */
+export const LOCKER_MAX_VALUE = 40000;
 
 export interface ShipFacts { categoryPath: string[]; weightKg: number | null; dimsCm: [number, number, number] | null }
 /** freight = μπορεί να φύγει με μεταφορική (οι κατηγορίες «μεταφορική» και ό,τι φεύγει με courier, για μικτά καλάθια) */
@@ -75,6 +78,7 @@ export function normalizeBulkyRules(raw: unknown): BulkyRules {
     categories,
     maxKg: num(o.maxKg, DEFAULT_RULES.maxKg, 1, 200), maxSideCm: num(o.maxSideCm, DEFAULT_RULES.maxSideCm, 20, 400),
     lockerMaxKg: num(o.lockerMaxKg, DEFAULT_RULES.lockerMaxKg, 1, 50),
-    lockerBox: Array.isArray(o.lockerBox) && o.lockerBox.length === 3 && o.lockerBox.every((x) => Number(x) > 0) ? (o.lockerBox.map(Number) as [number, number, number]) : DEFAULT_RULES.lockerBox,
+    // προδιαγραφή του BOX NOW, όχι ρύθμιση: μια παλιά αποθηκευμένη τιμή (36 × 45 × 60) δεν υπερισχύει
+    lockerBox: DEFAULT_RULES.lockerBox,
   };
 }
