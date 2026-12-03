@@ -5,11 +5,9 @@ import { UserError, mediaRows } from "@/lib/catalog/foreign-import/core";
 import { ensureFreshSpecGroups } from "@/lib/catalog/supplier-sheet";
 import { readWorkbook, autosaveMapping } from "@/lib/catalog/foreign-import/read";
 import { planForeign, assertConfigIds } from "@/lib/catalog/foreign-import/server";
-import { parseConfig, parsePrice, parseWebExcluded, PREVIEW_ROWS } from "@/lib/catalog/foreign-import/ui-core";
+import { parseConfig, parsePrice, PREVIEW_ROWS } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
-import { parseEnrich } from "@/lib/catalog/import-hub/enrich-sources";
 
-const rawJson = (v: FormDataEntryValue | null): unknown => { try { return JSON.parse(String(v ?? "null")); } catch { return null; } };
 export const runtime = "nodejs";
 const MAX_BODY = 16 * 1024 * 1024, MAX_FILE = 15 * 1024 * 1024;
 const TOO_BIG = "Το αρχείο ξεπερνά τα 15 MB.";
@@ -55,8 +53,7 @@ export async function POST(req: Request) {
     catch (e) { if (saveAs || !(e instanceof UserError)) throw e; }
     await ensureFreshSpecGroups();
     const pm = (price as { priceMode?: unknown } | null)?.priceMode;
-    // «Συμπλήρωση από Icecat και EPREL» (JSON `{icecat, eprel}`): απουσία = και τα δύο
-    const opts = { policy: normPolicy(price), priceMode: pm === "retail" ? ("retail" as const) : ("cost" as const), enrich: parseEnrich(form.get("enrich")), webExcluded: parseWebExcluded(rawJson(form.get("webExcluded"))), noCreate: form.get("noCreate") === "1" };
+    const opts = { policy: normPolicy(price), priceMode: pm === "retail" ? ("retail" as const) : ("cost" as const) };
     // Προαιρετικό δεύτερο αρχείο μόνο με φωτογραφίες / βίντεο: δένει με τις γραμμές από τον κωδικό, το barcode ή το MTRL
     const mediaFile = form.get("mediaFile");
     let extraMedia: ReturnType<typeof mediaRows> | undefined;
@@ -65,7 +62,6 @@ export async function POST(req: Request) {
       if (!extraMedia.length) throw new UserError(`Στο «${mediaFile.name}» δεν βρήκα φωτογραφίες: χρειάζεται στήλη-κλειδί (κωδικός, barcode ή MTRL) και στήλες με διευθύνσεις φωτογραφιών / βίντεο (π.χ. «Φωτογραφία 1»).`);
     }
     const plan = await planForeign({ fileName: file.name, sheet: sheet.matrix, headerRow, config, mappingId, opts, extraMedia }, session.user.id);
-    // Καμία μνήμη εδώ: το categoryMap έχει και προεπιλογές που ο χρήστης δεν επιβεβαίωσε· μνήμη μόνο από ρητές επιλογές (rememberPathCats)
     return NextResponse.json({ ...plan, mappingId });
   } catch (e) {
     // Μόνο τα δικά μας ελληνικά μηνύματα φτάνουν στον χρήστη· τα υπόλοιπα (βάση, βιβλιοθήκες) μένουν στο log

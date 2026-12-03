@@ -5,9 +5,7 @@ import { parseDescription } from "@/lib/softone/describe";
 import { matchSpecTable } from "@/lib/softone/spec-table-core";
 import { getTable, selectorRows } from "@/lib/softone/lookups";
 import { getSetting } from "@/lib/settings/store";
-import { EXTRA_FIELDS, pickExtraRow, extraDiff, expectError, WEB_FLAG_OFF, type ExtraRow } from "@/lib/softone/web-price-core";
-import { invalidateEshopPresence } from "@/lib/softone/eshop-cache";
-import { afterTimeout, isTimeoutError, ambiguousMessage, ABSENT_MESSAGE, RECHECK_DELAYS_MS } from "@/lib/softone/item-create-core";
+import { EXTRA_FIELDS, pickExtraRow, extraDiff, expectError, type ExtraRow } from "@/lib/softone/web-price-core";
 import { toCp1253, unsupportedCp1253 } from "@/lib/softone/cp1253";
 
 /**
@@ -116,8 +114,7 @@ export interface WriteResult {
  * iSite (εξαίρεση με έγκριση 11/11/2026: τα επίσημα services κρατούν μόνο την τελευταία γραμμή). Γράφει μόνο τα
  * χαρακτηριστικά της ομάδας του είδους που έχουν τιμή· τα υπόλοιπα δεν τα αγγίζει. Επιστρέφει σημείωση για τον χρήστη.
  */
-export async function writeSpecTable(mtrl: number, memo?: string | null): Promise<{ ok: boolean; note: string; /** πόσες γραμμές γράφτηκαν */ written?: number }> {
-  invalidateEshopPresence(mtrl);
+export async function writeSpecTable(mtrl: number, memo?: string | null): Promise<{ ok: boolean; note: string }> {
   try {
     const row = await itemRow(mtrl, ["CCCWEBGRSPECS", ...(memo == null ? ["CCCWREMARKS"] : [])]);
     const group = Number(row?.CCCWEBGRSPECS);
@@ -131,14 +128,13 @@ export async function writeSpecTable(mtrl: number, memo?: string | null): Promis
     const got = new Map((r as { acode: string; strval: string | null }[]).map((x) => [Number(x.acode), (x.strval ?? "").trim()]));
     const bad = rows.filter((x) => got.get(x.ACODE) !== x.STRVAL).length;
     if (bad) return { ok: false, note: `Χαρακτηριστικά: ${bad} από ${rows.length} δεν επαληθεύτηκαν στο SoftOne.` };
-    return { ok: true, written: rows.length, note: `Χαρακτηριστικά: ${rows.length} γράφτηκαν στον πίνακα του SoftOne${extra ? ` (${extra})` : ""}.` };
+    return { ok: true, note: `Χαρακτηριστικά: ${rows.length} γράφτηκαν στον πίνακα του SoftOne${extra ? ` (${extra})` : ""}.` };
   } catch (e) {
     return { ok: false, note: `Χαρακτηριστικά: ${(e as Error).message}` };
   }
 }
 
 export async function writeItem(mtrl: number, changes: ItemChanges): Promise<WriteResult> {
-  invalidateEshopPresence(mtrl);
   const keys = (Object.keys(changes) as ItemField[]).filter((k) => ITEM_FIELDS[k] && norm(ITEM_FIELDS[k].kind, changes[k]!.from) !== norm(ITEM_FIELDS[k].kind, changes[k]!.to));
   const empty: WriteResult = { ok: true, written: [], conflicts: [], mismatches: [] };
   if (!keys.length) return empty;
@@ -177,10 +173,9 @@ export async function writeItem(mtrl: number, changes: ItemChanges): Promise<Wri
 /** Ξεχωριστός διακόπτης για την τιμή web — ανοίγει μόνο με S1_WEB_PRICE_WRITE=1. Η εγγραφή ITEEXTRA δοκιμάστηκε σε πραγματικό είδος στις 10/11/2026 (MTRL 111750, με υπάρχουσα γραμμή MTREXTRA: γράφτηκε, διαβάστηκε πίσω, κανένα άλλο πεδίο δεν άλλαξε)· είδος ΧΩΡΙΣ γραμμή MTREXTRA δεν έχει δοκιμαστεί. */
 export const webPriceWriteEnabled = () => process.env.S1_WEB_PRICE_WRITE === "1";
 export const WEB_PRICE_OFF = "Η εγγραφή τιμής web στο SoftOne δεν έχει ενεργοποιηθεί ακόμη.";
-export const WEB_PRICE_NO_EXTRA = "Το είδος δεν έχει ακόμη γραμμή επιπλέον στοιχείων (MTREXTRA) στο SoftOne — η τιμή web δεν γράφεται σε τέτοια είδη μέχρι να δοκιμαστεί σε ένα. Βάλε την τιμή από το SoftOne.";
 
 /** Η γραμμή MTREXTRA του είδους με ΟΛΕΣ τις στήλες που διαβάζονται, για την εταιρεία της συνεδρίας (null = δεν έχει γραμμή). */
-export async function readExtra(mtrl: number): Promise<{ row: ExtraRow | null; error?: string }> {
+async function readExtra(mtrl: number): Promise<{ row: ExtraRow | null; error?: string }> {
   const [rows, cfg] = await Promise.all([getTable("MTREXTRA", EXTRA_FIELDS, `MTRL=${mtrl}`), getS1Config()]);
   const r = pickExtraRow(rows, mtrl, cfg?.company ?? "");
   return r.error ? { row: null, error: r.error } : { row: r.row ?? null };
@@ -197,7 +192,6 @@ const num04 = (row: ExtraRow | null) => { if (!row) return null; const n = Numbe
  */
 export async function writeWebPrice(mtrl: number, price: number, opts?: { onlyIfBlank?: boolean; /** `higher`: γράφει όταν δεν υπάρχει τιμή ή η νέα είναι μεγαλύτερη (ζωντανή ανάγνωση)· `any`: όποτε διαφέρει */ mode?: "higher" | "any"; /** η τιμή web που είδε η προεπισκόπηση: αν η ζωντανή διαφέρει (±0,005), αποτυχία χωρίς εγγραφή */ expect?: number }): Promise<WriteResult> {
   const fail = (error: string): WriteResult => ({ ok: false, written: [], conflicts: [], mismatches: [], error });
-  invalidateEshopPresence(mtrl);
   if (!webPriceWriteEnabled()) return fail(WEB_PRICE_OFF);
   if (!(await itemWriteEnabled())) return fail("Η εγγραφή στο SoftOne είναι κλειστή (Ρυθμίσεις → SoftOne → Αλλαγές προϊόντων προς SoftOne).");
   if (!Number.isInteger(mtrl) || mtrl <= 0) return fail("Μη έγκυρο είδος.");
@@ -212,8 +206,6 @@ export async function writeWebPrice(mtrl: number, price: number, opts?: { onlyIf
   let before: Awaited<ReturnType<typeof readExtra>>;
   try { before = await readExtra(mtrl); } catch { return fail("Δεν ήταν δυνατή η ανάγνωση της τιμής web από το SoftOne."); }
   if (before.error) return fail(before.error);
-  // απόφαση χρήστη 2/12/2026: είδος χωρίς γραμμή MTREXTRA δεν έχει δοκιμαστεί → καμία εγγραφή μέχρι δοκιμή σε ένα είδος
-  if (!before.row) return fail(WEB_PRICE_NO_EXTRA);
   const cur = num04(before.row);
   const changed = expectError(cur, opts?.expect);
   if (changed) return fail(changed);
@@ -241,7 +233,7 @@ export async function writeWebPrice(mtrl: number, price: number, opts?: { onlyIf
  * ITEEXTRA με την τιμή web· δοκιμάστηκε μαζί της στις 10/11/2026 (MTRL 111750: 1 → 0 → 1, κανένα άλλο πεδίο δεν άλλαξε).
  */
 export const webFlagWriteEnabled = () => process.env.S1_WEB_FLAG_WRITE === "1";
-export { WEB_FLAG_OFF };
+export const WEB_FLAG_OFF = "Η εγγραφή της «Εξαίρεσης Web» στο SoftOne δεν έχει ενεργοποιηθεί ακόμη.";
 
 /**
  * «Εξαίρεση Web» ενός είδους (το πεδίο που ορίζει αν ανεβαίνει στο site): setData ITEM / ITEEXTRA με μόνο το BOOL04.
@@ -250,7 +242,6 @@ export { WEB_FLAG_OFF };
  */
 export async function writeWebExcluded(mtrl: number, excluded: boolean): Promise<WriteResult> {
   const fail = (error: string): WriteResult => ({ ok: false, written: [], conflicts: [], mismatches: [], error });
-  invalidateEshopPresence(mtrl);
   if (!webFlagWriteEnabled()) return fail(WEB_FLAG_OFF);
   if (!(await itemWriteEnabled())) return fail("Η εγγραφή στο SoftOne είναι κλειστή (Ρυθμίσεις → SoftOne → Αλλαγές προϊόντων προς SoftOne).");
   if (!Number.isInteger(mtrl) || mtrl <= 0) return fail("Μη έγκυρο είδος.");
@@ -282,14 +273,8 @@ export async function itemCodeTaken(code: string): Promise<number | null> {
   const r = rows.find((x) => same(x[1]));
   if (r) return Number(r[0]);
   // Ανενεργό είδος με αυτόν τον κωδικό: το GetTable δεν το βλέπει — χωρίς αυτόν τον έλεγχο θα δημιουργούσαμε ΔΕΥΤΕΡΟ είδος
-  const hidden = (await selectorCodeRows(code))[0];
+  const hidden = (await selectorRows("MTRL", "CODE", code.trim(), ["MTRL", "CODE", "SODTYPE"])).find((x) => same(x.CODE) && (!x.SODTYPE || Number(x.SODTYPE) === 51));
   return hidden ? Number(hidden.MTRL) : null;
-}
-
-/** Είδη (και ανενεργά) με ακριβώς αυτόν τον κωδικό, μέσω selector: ίδια φίλτρα για τον έλεγχο διπλού και την επαλήθευση μετά από timeout. */
-async function selectorCodeRows(code: string) {
-  const same = (c: string | undefined) => c?.trim().toLowerCase() === code.trim().toLowerCase();
-  return (await selectorRows("MTRL", "CODE", code.trim(), ["MTRL", "CODE", "SODTYPE"])).filter((x) => same(x.CODE) && (!x.SODTYPE || Number(x.SODTYPE) === 51));
 }
 
 export interface NewItem {
@@ -329,38 +314,16 @@ export async function createItem(item: NewItem): Promise<{ ok: boolean; mtrl?: n
   for (const [k, v] of erp) row[ERP_COLS[k]] = v;
   for (const [k, v] of Object.entries(item.fields) as [ItemField, ItemValue][]) { const f = ITEM_FIELDS[k]; if (norm(f.kind, v) !== "" || f.kind === "bool") row[f.s1] = toS1(f.kind, v); }
 
-  // 90 s: το setData ITEM μπορεί να αργήσει (περιστατικό 2/12: έληξε στα 20 s)
-  let thrown: Error | null = null;
-  const r = await s1("setData", { OBJECT: "ITEM", data: { ITEM: [row] } }, { timeoutMs: 90_000 }).catch((e: Error) => { thrown = e; return null; });
-  let mtrl: number;
-  const warnings: string[] = [];
-  if (thrown) {
-    // Οποιοδήποτε σφάλμα (timeout, ECONNRESET, 502/504 με HTML…) δεν αποδεικνύει ότι το SoftOne δεν έγραψε: ψάχνουμε το είδος
-    // (selector, βλέπει και ανενεργά), 3 φορές σε ~25 s, γιατί η εγγραφή μπορεί να ολοκληρώνεται ακόμη.
-    const why = isTimeoutError(thrown) ? "Το SoftOne άργησε να απαντήσει" : `Η επικοινωνία με το SoftOne διακόπηκε (${(thrown as Error).message})`;
-    let v: ReturnType<typeof afterTimeout> = { state: "absent" };
-    for (const d of RECHECK_DELAYS_MS) {
-      if (d) await new Promise((res) => setTimeout(res, d));
-      const rows = await selectorCodeRows(code).catch(() => null);
-      if (!rows) return { ok: false, error: `${why} και ο έλεγχος αν δημιουργήθηκε το είδος απέτυχε — έλεγξε στο ERP πριν ξαναδοκιμάσεις.` };
-      v = afterTimeout(rows as { MTRL: string }[]);
-      if (v.state !== "absent") break;
-    }
-    if (v.state === "ambiguous") return { ok: false, error: ambiguousMessage(v.count) };
-    if (v.state === "absent") return { ok: false, error: ABSENT_MESSAGE };
-    mtrl = v.mtrl;
-    warnings.push(`${why}· το είδος δημιουργήθηκε (επαληθεύτηκε)`);
-  } else {
-    if (!r?.success) return { ok: false, error: `Το SoftOne αρνήθηκε τη δημιουργία: ${r?.error ?? "άγνωστο σφάλμα"}` };
-    mtrl = Number(r.id);
-    if (!Number.isInteger(mtrl) || mtrl <= 0) return { ok: false, error: "Το SoftOne απάντησε «επιτυχία» χωρίς αριθμό είδους — έλεγξε στο ERP." };
-  }
+  const r = await s1("setData", { OBJECT: "ITEM", data: { ITEM: [row] } }).catch((e: Error) => ({ success: false, error: e.message }));
+  if (!r?.success) return { ok: false, error: `Το SoftOne αρνήθηκε τη δημιουργία: ${r?.error ?? "άγνωστο σφάλμα"}` };
+  const mtrl = Number(r.id);
+  if (!Number.isInteger(mtrl) || mtrl <= 0) return { ok: false, error: "Το SoftOne απάντησε «επιτυχία» χωρίς αριθμό είδους — έλεγξε στο ERP." };
   // το είδος δημιουργείται συνήθως ΑΝΕΝΕΡΓΟ, άρα η ανάγνωση πρέπει να βλέπει και ανενεργά (`itemRow`)
   const b = await itemRow(mtrl, ["CODE", "NAME", ...erp.map(([k]) => ERP_COLS[k])]);
   if (!b || b.CODE?.trim() !== code || norm("text", b.NAME) !== name) return { ok: false, mtrl, error: `Το είδος MTRL ${mtrl} δημιουργήθηκε αλλά η ανάγνωση δεν ταιριάζει (${b ? `${b.CODE} · ${b.NAME}` : "δεν βρέθηκε"}) — έλεγξε στο ERP.` };
   // Το είδος υπάρχει· ό,τι από τα πεδία ERP δεν κράτησε το SoftOne γίνεται σημείωση (συμπληρώνεται στο ERP), όχι αποτυχία
   const lost = erp.filter(([k, v]) => Number(b[ERP_COLS[k]] || 0) !== Number(v) && String(b[ERP_COLS[k]] ?? "").trim() !== String(v)).map(([k]) => ERP_LABEL[k]);
-  if (lost.length) warnings.push(`Το SoftOne δεν κράτησε: ${lost.join(", ")} — συμπλήρωσέ τα στο είδος MTRL ${mtrl} στο ERP.`);
+  const warnings = lost.length ? [`Το SoftOne δεν κράτησε: ${lost.join(", ")} — συμπλήρωσέ τα στο είδος MTRL ${mtrl} στο ERP.`] : [];
   const lp = item.fields.longDesc != null ? norm("memo", item.fields.longDesc) : "";
   if (lp) { const sp = await writeSpecTable(mtrl, lp); if (!sp.ok && sp.note) warnings.push(sp.note); }
   return { ok: true, mtrl, ...(warnings.length ? { warnings } : {}) };

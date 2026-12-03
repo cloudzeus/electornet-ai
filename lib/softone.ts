@@ -42,13 +42,13 @@ const baseUrl = (c: S1Config) => (/^https?:\/\//.test(c.url) ? c.url.replace(/\/
 
 // Κάθε κλήση προς το SoftOne περνά από εδώ και καταγράφεται (lib/softone/log.ts): αίτημα, απάντηση, διάρκεια, σφάλμα.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function s1Fetch(c: S1Config, body: object, path = "", timeoutMs = 20000): Promise<any> {
+async function s1Fetch(c: S1Config, body: object, path = ""): Promise<any> {
   const t0 = Date.now(), b = body as Record<string, unknown>;
   let http: number | null = null, text = "";
   try {
     // Η διεύθυνση μπορεί να έχει query (π.χ. «?refresh»): η διαδρομή του JS μπαίνει πριν από αυτό.
     const u = new URL(baseUrl(c));
-    const res = await fetch(`${u.origin}${u.pathname.replace(/\/$/, "")}${path}${u.search}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(`${u.origin}${u.pathname.replace(/\/$/, "")}${path}${u.search}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(20000) });
     http = res.status;
     const buffer = await res.arrayBuffer();
     // Όταν η υπηρεσία web services του SoftOne δεν τρέχει, ο server απαντά 404/5xx με άδειο σώμα:
@@ -106,15 +106,15 @@ async function getClientId(c: S1Config) {
 
 /** Call any official service with the cached session; re-auth once on -100/-101. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function s1(service: string, params: Record<string, unknown> = {}, opts: { timeoutMs?: number } = {}): Promise<any> {
+export async function s1(service: string, params: Record<string, unknown> = {}): Promise<any> {
   const c = await getS1Config();
   if (!c) throw new Error("SoftOne: δεν έχουν οριστεί στοιχεία σύνδεσης (Ρυθμίσεις → SoftOne ERP)");
   const clientID = await getClientId(c);
-  const data = await s1Fetch(c, { service, clientID, appId: c.appId, VERSION: "2", ...params }, "", opts.timeoutMs);
+  const data = await s1Fetch(c, { service, clientID, appId: c.appId, VERSION: "2", ...params });
   if (!data.success && (data.errorcode === -101 || data.errorcode === -100)) {
     await saveSession(c.url, null);
     const fresh = await authenticate(c);
-    return s1Fetch(c, { service, clientID: fresh.clientID, appId: c.appId, VERSION: "2", ...params }, "", opts.timeoutMs);
+    return s1Fetch(c, { service, clientID: fresh.clientID, appId: c.appId, VERSION: "2", ...params });
   }
   return data;
 }

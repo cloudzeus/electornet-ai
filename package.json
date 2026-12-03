@@ -12,7 +12,7 @@
     "build": "tsx scripts/fetch-bg-model.ts && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test \"lib/**/*.test.ts\" \"components/**/*.test.ts\"",
+    "test": "tsx --test \"lib/**/*.test.ts\"",
     "ar:build": "tsx --conditions=react-server scripts/ar-prebuild.ts",
     "dims:fill": "tsx --conditions=react-server scripts/fill-dims.ts",
     "photos:fill": "tsx --conditions=react-server scripts/fill-photos.ts",

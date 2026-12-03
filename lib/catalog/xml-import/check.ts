@@ -3,8 +3,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { configForHeaders, UserError } from "@/lib/catalog/foreign-import/core";
 import { previewForeign, type ForeignPlanRow } from "@/lib/catalog/foreign-import/server";
-// XML feeds: χωρίς Icecat/EPREL (ελέγχεται όλο το feed σε κάθε έλεγχο / προγραμματισμένη εισαγωγή)
-import { mediaOff, xmlEngineOpts } from "@/lib/catalog/xml-import/link-core";
+import { mediaOff } from "@/lib/catalog/xml-import/link-core";
 import { mergeEdits } from "@/lib/catalog/xml-import/diff-core";
 import { loadFeed } from "@/lib/catalog/xml-import/feed";
 import { normPolicy, type UpdatePolicy } from "@/lib/catalog/xml-import/policy-core";
@@ -53,7 +52,7 @@ async function checkChunk(feedId: string): Promise<boolean> {
       rowOf.set(at + 1, it); // ίδια αρίθμηση με το Excel (βλ. queue.ts)
     }
     const config = mediaOff(configForHeaders(feed.cfg.saved, headers));
-    const { rows } = await previewForeign({ sheet: matrix, headerRow: 0, config, opts: xmlEngineOpts(feed) });
+    const { rows } = await previewForeign({ sheet: matrix, headerRow: 0, config, opts: { policy: feed.policy, priceMode: feed.priceMode === "retail" ? "retail" : "cost" } });
     const ops: Prisma.PrismaPromise<unknown>[] = [];
     for (const r of rows) {
       const it = rowOf.get(r.rowNo);

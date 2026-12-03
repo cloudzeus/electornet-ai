@@ -34,6 +34,3 @@ export function expectError(cur: number | null, expect: number | undefined): str
   if (expect == null || (cur != null && Math.abs(cur - expect) < 0.005)) return null;
   return `${WEB_PRICE_CHANGED} (${cur ?? "—"} €) — δεν γράφτηκε.`;
 }
-
-/** Κλειστός διακόπτης εγγραφής «Εξαίρεσης Web» (MTREXTRA.BOOL04) — εδώ ώστε να το δείχνουν και καθαρά modules (προεπισκόπηση). */
-export const WEB_FLAG_OFF = "Η εγγραφή της «Εξαίρεσης Web» στο SoftOne δεν έχει ενεργοποιηθεί ακόμη.";

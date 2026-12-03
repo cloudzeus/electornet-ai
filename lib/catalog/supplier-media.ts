@@ -8,7 +8,6 @@ import { ingest } from "@/lib/media/repo";
 import { toWebMp4, VIDEO_MIMES } from "@/lib/media/process";
 import { RESERVED, cellText, colName, groupOfCategory, loadGroups, plain, safeSheetName, type SheetMeta } from "@/lib/catalog/supplier-sheet";
 import type { Plan, PlanRow, ApplyResult } from "@/lib/catalog/supplier-import";
-import { SEEN_CHANGED } from "@/lib/data-import";
 
 /**
  * Template πολυμέσων ανά μάρκα — χωριστό excel από τα στοιχεία: ένα φύλλο ανά κατηγορία, μία γραμμή ανά προϊόν, με
@@ -115,8 +114,7 @@ export async function buildMediaTemplate(brandId: string, groupIds: number[]): P
 
 // ---------- Ανάγνωση ----------
 
-/** `productId`: το προϊόν είναι ήδη γνωστό (π.χ. μόλις δημιουργήθηκε μόνο στο κατάστημα, χωρίς MTRL) — υπερισχύει των `ids` */
-export interface MediaRow { sheet: string; rowNo: number; groupS1Id: number | null; ids: Partial<Record<IdKey, string>>; image: string[]; banner: string[]; video: string[]; productId?: string }
+export interface MediaRow { sheet: string; rowNo: number; groupS1Id: number | null; ids: Partial<Record<IdKey, string>>; image: string[]; banner: string[]; video: string[] }
 
 export async function parseMediaWorkbook(wb: ExcelJS.Workbook, meta: SheetMeta | null): Promise<{ rows: MediaRow[]; warnings: string[] }> {
   const rows: MediaRow[] = [], warnings: string[] = [];
@@ -152,9 +150,7 @@ async function decideMedia(rows: MediaRow[], replace: boolean) {
   const mtrls = rows.map((r) => r.ids.mtrl).filter((x): x is string => !!x && /^\d+$/.test(x));
   const barcodes = rows.map((r) => r.ids.barcode).filter((x): x is string => !!x);
   const codes = rows.flatMap((r) => [r.ids.code, r.ids.factoryCode]).filter((x): x is string => !!x);
-  const pids = rows.map((r) => r.productId).filter((x): x is string => !!x);
-  const [byId, byErp, byEan, bySku, items] = await Promise.all([
-    pids.length ? db.product.findMany({ where: { id: { in: pids } }, select: { id: true, title: true } }) : [],
+  const [byErp, byEan, bySku, items] = await Promise.all([
     db.product.findMany({ where: { erpCode: { in: mtrls } }, select: { id: true, erpCode: true, title: true } }),
     db.product.findMany({ where: { ean: { in: barcodes } }, select: { id: true, ean: true, title: true, erpCode: true } }),
     db.product.findMany({ where: { sku: { in: codes } }, select: { id: true, sku: true, title: true, erpCode: true } }),
@@ -162,7 +158,6 @@ async function decideMedia(rows: MediaRow[], replace: boolean) {
   ]);
   const viaItem = await db.product.findMany({ where: { erpCode: { in: items.map((i) => String(i.mtrl)) } }, select: { id: true, erpCode: true, title: true } });
   const find = (r: MediaRow) => {
-    if (r.productId) return byId.find((p) => p.id === r.productId);
     if (r.ids.mtrl) return byErp.find((p) => p.erpCode === r.ids.mtrl);
     const b = r.ids.barcode, c = [r.ids.code, r.ids.factoryCode].filter(Boolean) as string[];
     const it = items.find((i) => (b && i.barcode === b) || c.some((x) => x === i.code || x === i.factoryCode));
@@ -209,7 +204,7 @@ export async function planMedia(rows: MediaRow[], warnings: string[], meta: Shee
   const d = await decideMedia(rows, replace);
   const brand = meta?.brandId ? await db.brand.findUnique({ where: { id: meta.brandId }, select: { id: true, name: true, s1Id: true } }) : null;
   const out: PlanRow[] = d.map(({ todo, ...r }) => (void todo, r));
-  const counts = { create: 0, update: 0, fill: 0, unchanged: 0, error: 0 };
+  const counts = { create: 0, update: 0, unchanged: 0, error: 0 };
   for (const r of out) counts[r.action]++;
   return { brand, kind: "media", rows: out, warnings, counts };
 }
@@ -217,13 +212,11 @@ export async function planMedia(rows: MediaRow[], warnings: string[], meta: Shee
 const MAX_IMAGE = 25 * 1024 * 1024;
 const EXT_MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif", gif: "image/gif" };
 
-/** `stale(r)` true = η γραμμή διαφέρει από την προεπισκόπηση που είδε ο χρήστης → δεν εκτελείται (route με `seen`)· χωρίς `stale` = εσωτερική κλήση. */
-export async function applyMedia(rows: MediaRow[], keys: string[], replace: boolean, staffId: string | null, stale?: (r: PlanRow) => boolean): Promise<ApplyResult[]> {
+export async function applyMedia(rows: MediaRow[], keys: string[], replace: boolean, staffId: string | null): Promise<ApplyResult[]> {
   const want = new Set(keys);
   const d = (await decideMedia(rows, replace)).filter((r) => want.has(r.key));
   const out: ApplyResult[] = [];
   for (const r of d) {
-    if (stale?.(r)) { out.push({ key: r.key, ok: false, stale: true, message: SEEN_CHANGED }); continue; }
     if (r.action === "error" || !r.productId) { out.push({ key: r.key, ok: false, message: r.errors.join(" ") }); continue; }
     if (r.action === "unchanged") { out.push({ key: r.key, ok: true, message: "Καμία αλλαγή." }); continue; }
     const done: string[] = [], failed: string[] = [];

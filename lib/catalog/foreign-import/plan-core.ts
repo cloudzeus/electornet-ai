@@ -1,9 +1,5 @@
-import type { CatHow, Source, PreviewRow, RowStatus as PreviewStatus } from "@/lib/data-import";
-import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
-import { previewGroups, addChanges, diffOf, targetsOf, MATCHED, newItemNote, PRICE_LABEL, FLAG_LABEL, SOFTONE, ESHOP } from "@/lib/catalog/supplier-import-preview";
 import { labelKey, normEan, barcodeKey, type ForeignRow, type MatchKind } from "@/lib/catalog/foreign-import/core";
 import { parseMoney, priceFrom, type Rounding } from "@/lib/catalog/pricing/markup";
-import { NO_CREATE_NOTE } from "@/lib/catalog/supplier-import-core";
 
 /**
  * Σχέδιο εισαγωγής από ξένο Excel — καθαρές αποφάσεις (χωρίς βάση): κατάσταση γραμμής, διπλά νέα είδη, χαρακτηριστικά με
@@ -27,45 +23,24 @@ export type ForeignPlanRow = {
   rowNo: number; title: string; status: RowStatus; mtrl?: number; code?: string;
   /** υπάρχον είδος: το όνομα της γραμμής στο αρχείο (δίπλα στο δικό μας) και με ποιο κλειδί βρέθηκε — για να φαίνεται λάθος ταίριασμα */
   fileName?: string; matchedBy?: MatchKind;
-  /** πώς βρέθηκε η κατηγορία site ενός νέου είδους χωρίς κατηγορία στο αρχείο: καταρράκτης (μνήμη/διαδρομή/αδελφό/λέξεις) */
-  categoryHow?: CatHow | "ai" | "column" | "sheet" | "row";
-  /** αβέβαιη πρόταση του καταρράκτη (λέξεις/διαδρομή χωρίς μοναδικό ταίριασμα…): ΔΕΝ εφαρμόζεται — προτείνεται για αποδοχή */
-  categoryHint?: { categoryId: string; how: CatHow; why: string; /** υποψήφιες για ρητή επιλογή στην προεπισκόπηση (καλύτερη πρώτη) */ candidates?: { categoryId: string; path: string; kinds: CatHow[] }[] };
   /** υπάρχον είδος με «Εξαίρεση Web» στο SoftOne (MTREXTRA.BOOL04): δεν ανεβαίνει στο site — μένει εκτός εισαγωγής εκτός αν το ζητήσει ο χρήστης */
   webExcluded?: boolean;
   /** ό,τι χρειάζεται η προεπισκόπηση της κάρτας (νέο είδος: από το αρχείο· υπάρχον: η κύρια φωτογραφία του και μετά οι νέες) — του eshop πέρα από τίτλο/τιμή (μάρκα, οι φωτογραφίες του αρχείου με τη σειρά τους — η πρώτη είναι η κύρια) */
   card?: { brand: string; images: string[]; category: string | null; /** υπάρχον είδος: η τιμή web που έχει σήμερα (η κάρτα δείχνει αυτήν όταν η εισαγωγή δεν την αλλάζει) */ current?: number | null };
-  /** αλλαγές στο SoftOne («μόνο κενά») — στα νέα είδη τα πεδία που θα μπουν· `source`: η τιμή ήρθε από Icecat / EPREL, όχι από το αρχείο */
-  changes: { label: string; from: string; to: string; source?: Source }[];
+  /** αλλαγές στο SoftOne («μόνο κενά») — στα νέα είδη τα πεδία που θα μπουν */
+  changes: { label: string; from: string; to: string }[];
   /** αλλαγές μόνο στο κατάστημα (π.χ. διαθεσιμότητα προμηθευτή) — γράφονται και με το SoftOne σε αναμονή */
   shop?: { label: string; from: string; to: string }[];
   /** νέα πολυμέσα (υπάρχοντα: όσα δεν έχει ήδη το προϊόν· νέα: όλες οι διευθύνσεις) */
   media: number;
   price?: ForeignPrice;
-  /** «Εξαίρεση Web» υπάρχοντος είδους που θα αλλάξει (επιλογή του χρήστη): true = κρυφό */
-  webFlag?: { from: boolean; to: boolean };
   problem?: string;
   warnings: string[];
-  /** σημειώσεις Icecat / EPREL («Icecat: 14 χαρακτηριστικά, 6 φωτογραφίες», «EPREL: βρέθηκε (μοντέλο X)», «Icecat/EPREL μετά την εκτέλεση») */
-  notes?: string[];
 };
 
-/** Νέα γραμμή που ο προμηθευτής δηλώνει καταργημένη: δεν γίνεται νέο είδος. */
-export const OBSOLETE_NEW = "Καταργημένο από τον προμηθευτή — δεν δημιουργείται";
-/** Νέα γραμμή (χωρίς είδος στο SoftOne) που δεν γίνεται είδος: καταργημένη από τον προμηθευτή, ή ο χρήστης διάλεξε «Μόνο συμπλήρωση». Η σημείωση της γραμμής, αλλιώς null. */
-export function skipNewNote(supplierStatus: string | undefined | null, noCreate: boolean | undefined): string | null {
-  return supplierStatus === "obsolete" ? OBSOLETE_NEW : noCreate ? NO_CREATE_NOTE : null;
-}
-/** Υπάρχον είδος που ο προμηθευτής δηλώνει καταργημένο: μπαίνει στη λίστα απενεργοποίησης του τελικού βήματος (ποτέ αυτόματα). */
-export const OBSOLETE_EXISTING = "Καταργημένο από τον προμηθευτή — προτείνεται απενεργοποίηση στο τελικό βήμα.";
-
-/**
- * Προτεραιότητα: πρόβλημα > (νέο καταργημένο από τον προμηθευτή → καμία αλλαγή) > νέο > αναμονή (SoftOne κλειστό και
- * υπάρχουν στοιχεία ή τιμή) > ενημέρωση > καμία αλλαγή. Οι φωτογραφίες μόνες είναι «ενημέρωση» ακόμη και με κλειστό SoftOne.
- */
-export function rowStatus(r: { problem: boolean; mtrl: number | null; changes: number; price: boolean; photos: number; writeOn: boolean; shop?: number; obsolete?: boolean }): RowStatus {
+/** Προτεραιότητα: πρόβλημα > νέο > αναμονή (SoftOne κλειστό και υπάρχουν στοιχεία ή τιμή) > ενημέρωση > καμία αλλαγή. Οι φωτογραφίες μόνες είναι «ενημέρωση» ακόμη και με κλειστό SoftOne. */
+export function rowStatus(r: { problem: boolean; mtrl: number | null; changes: number; price: boolean; photos: number; writeOn: boolean; shop?: number }): RowStatus {
   if (r.problem) return "problem";
-  if (r.obsolete && r.mtrl == null) return "unchanged";
   if (r.mtrl == null) return "new";
   if (!r.writeOn && (r.changes > 0 || r.price)) return "waiting";
   return r.changes > 0 || r.price || r.photos > 0 || (r.shop ?? 0) > 0 ? "update" : "unchanged";
@@ -231,98 +206,3 @@ export function guessCategory(names: string[], options: { id: string; path: stri
 
 /** Σήμανση επιλογής κατηγορίας που δεν έχει ομάδα χαρακτηριστικών: φαίνεται στη λίστα επιλογών και ανάβει προειδοποίηση στο βήμα «Κατηγορίες». */
 export const NO_GROUP_HINT = "χωρίς ομάδα χαρακτηριστικών";
-
-/** «Εξαίρεση Web» υπάρχοντος είδους: keep = καμία αλλαγή, hide = κρύψ' το (BOOL04=1), show = εμφάνισέ το (BOOL04=0· οι κανόνες δημοσίευσης ισχύουν πάντα) */
-export type WebExcludedChoice = "keep" | "hide" | "show";
-export type WebExcludedOpts = { file: WebExcludedChoice; rows?: Record<number, WebExcludedChoice> };
-/** Η τιμή που πρέπει να γραφτεί (true = κρυφό) ή null όταν δεν χρειάζεται αλλαγή (keep, ίδια τιμή, άγνωστη τρέχουσα). Η παράκαμψη γραμμής υπερισχύει. */
-export function wantedWebExcluded(current: boolean | null, file: WebExcludedChoice, override?: WebExcludedChoice): boolean | null {
-  const c = override ?? file;
-  if (c === "keep" || current == null) return null;
-  const want = c === "hide";
-  return want === current ? null : want;
-}
-
-/** Παρακάμψεις ανά γραμμή πάνω στις αποθηκευμένες: και το «keep» μένει ρητό (αλλιώς η γραμμή θα έπαιρνε την επιλογή του αρχείου). */
-export const mergeRowFlags = (cur: WebExcludedOpts | undefined, rows: Record<number, WebExcludedChoice>): WebExcludedOpts =>
-  ({ file: cur?.file ?? "keep", rows: { ...cur?.rows, ...rows } });
-
-/** Γραμμή «Σε αναμονή» (κλειστή εγγραφή στο SoftOne): στην προεπισκόπηση είναι ενημέρωση με τα επίπεδα SoftOne σε αναμονή. */
-export const WAITING_NOTE = "Σε αναμονή: η εγγραφή στο SoftOne είναι κλειστή — όσα γράφονται εκεί δεν γράφονται τώρα.";
-export const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
-export const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", file: "ίδια με γνωστά είδη του αρχείου", specs: "τα χαρακτηριστικά του", icecat: "Icecat", eprel: "EPREL", synonym: "συνώνυμο (λεξικό)", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου", row: "το διάλεξες για αυτό το είδος" };
-/** Νέο είδος με αβέβαιη πρόταση κατηγορίας: δεν εφαρμόζεται χωρίς ρητή επιλογή από τις υποψήφιες. */
-export const NO_CATEGORY_YET = "Χωρίς κατηγορία: διάλεξε μία από τις προτάσεις";
-const eur = (n: number) => `${n.toLocaleString("el-GR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;
-const yesNo = (b: boolean) => (b ? "Ναι" : "Όχι");
-
-/**
- * Μία γραμμή του ξένου Excel (`previewForeign` / `planForeign`) → γραμμή προεπισκόπησης. `fieldLabels`: ετικέτες πεδίων του
- * είδους (τα υπόλοιπα είναι χαρακτηριστικά). `priceOn` / `flagOn`: διακόπτες εγγραφής τιμής web / «Εξαίρεσης Web» — κλειστός
- * = η ομάδα φαίνεται σε αναμονή, όχι σαν να γράφεται.
- */
-export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>, sw: { priceOn: boolean; flagOn: boolean }): PreviewRow {
-  const isNew = r.status === "new", g = previewGroups(), T = targetsOf(true);
-  addChanges(g, r.changes, fieldLabels, T, isNew);
-  if (r.price) {
-    const p = r.price;
-    g.get("webPrice").diffs.push({ field: "webPrice", label: PRICE_LABEL, before: p.was != null ? eur(p.was) : "", after: eur(p.price), targets: T.webPrice, reason: isNew ? "new" : p.was != null ? "changed" : "blank", note: `${p.rule} · κόστος ${eur(p.cost)}${p.capped ? " · περιορίστηκε στην ΤΛΤ" : ""}` });
-  }
-  if (r.webFlag) g.get("webFlag").diffs.push({ field: "webFlag", label: FLAG_LABEL, before: yesNo(r.webFlag.from), after: yesNo(r.webFlag.to), targets: T.webFlag, reason: "changed" });
-  if (r.media > 0) g.get("photos").diffs.push({ field: "media", label: "Φωτογραφίες και πολυμέσα", before: "", after: `${r.media} νέα`, targets: T.photos, reason: isNew ? "new" : "blank" });
-  for (const s of r.shop ?? []) g.get("eshop").diffs.push(diffOf(s, T.eshop, isNew));
-  const off = (k: "webPrice" | "webFlag", note: string) => { const x = g.list().find((y) => y.key === k); if (x) { x.state = "pending"; x.stateNote = note; } };
-  if (!sw.priceOn) off("webPrice", PRICE_OFF_NOTE);
-  if (!sw.flagOn) off("webFlag", WEB_FLAG_OFF);
-  const out = g.list();
-  if (r.status === "waiting") for (const x of out) if (!x.state && x.diffs.some((d) => d.targets.includes(SOFTONE))) { x.state = "pending"; x.stateNote = WAITING_NOTE; }
-  return {
-    key: String(r.rowNo), rowNo: r.rowNo, title: r.title,
-    ...(r.fileName ? { subtitle: `Στο αρχείο: ${r.fileName}` } : r.code ? { subtitle: `Κωδικός ${r.code}` } : {}),
-    // υπάρχον που μόνο συμπληρώνει κενά = «Συμπλήρωση»· «Αλλαγή» μόνο όταν κάποια τιμή αντικαθίσταται
-    status: PREVIEW_STATUS[r.status] === "update" && !out.some((x) => x.diffs.some((d) => d.reason === "changed")) ? "fill" : PREVIEW_STATUS[r.status],
-    ...(r.mtrl != null ? { ref: { label: `MTRL ${r.mtrl}` } } : {}),
-    ...(r.matchedBy ? { matchedBy: MATCHED[r.matchedBy] } : {}),
-    ...(r.card?.category ? { category: { label: r.card.category, ...(r.categoryHow ? { source: CAT_SOURCE[r.categoryHow] } : {}) } }
-      : r.categoryHint?.candidates?.length ? { category: { label: NO_CATEGORY_YET, pending: true, candidates: r.categoryHint.candidates.map((c) => ({ id: c.categoryId, label: c.path, evidence: [...new Set(c.kinds.map((k) => CAT_SOURCE[k]))] })) } } : {}),
-    groups: out,
-    notes: [...(r.notes ?? []), ...(r.categoryHint ? [`Πρόταση κατηγορίας (δεν εφαρμόστηκε): ${r.categoryHint.why}`] : []), ...(isNew ? [newItemNote(sw.flagOn)] : [])],
-    warnings: r.status === "waiting" ? [WAITING_NOTE, ...r.warnings] : r.warnings,
-    errors: r.problem ? [r.problem] : [],
-  };
-}
-
-export const SITE_SPECS_LATER = "Τα χαρακτηριστικά «μόνο στο site» γράφονται όταν το είδος γίνει προϊόν του καταστήματος — ξανατρέξε τότε την εισαγωγή.";
-/** Νέο είδος: τα «μόνο στο site» μένουν μαζί του στα «Νέα είδη» και γράφονται στο κατάστημα με την έγκριση. */
-export const SITE_SPECS_NEW = "Τα χαρακτηριστικά «μόνο στο site» μένουν με το νέο είδος και γράφονται στη σελίδα του προϊόντος μόλις εγκριθεί (ποτέ στο SoftOne).";
-const SOURCE_NAME: Record<string, string> = { "s1-desc": "το SoftOne", icecat: "το Icecat", channel3: "το Channel3" };
-/** Κλειδί που υπάρχει ήδη από άλλη πηγή: δεν αγγίζεται — η προεπισκόπηση το λέει. */
-export const siteSkipNote = (s: { key: string; source: string }) => `«${s.key}» (μόνο στο site): δεν γράφεται — υπάρχει ήδη από ${SOURCE_NAME[s.source] ?? "άλλη πηγή"}.`;
-/** Ομάδα των χαρακτηριστικών «μόνο στο site» — ίδια σύμβαση με την εισαγωγή προμηθευτή (supplier-import). */
-export const SITE_SPEC_GROUP = "Τεχνικά χαρακτηριστικά";
-export type SiteSpecWrites = {
-  create: { key: string; value: string; groupName: string; sortNo: number; source: "import" }[];
-  update: { id: string; key: string; from: string; value: string }[];
-  /** κλειδιά που υπάρχουν ήδη από άλλη πηγή (SoftOne, χειροκίνητα) — δεν τα αγγίζουμε */
-  skipped: { key: string; source: string }[];
-};
-/**
- * «Μόνο στο site» → εγγραφές Spec στη βάση μας (καθαρό, χωρίς βάση). Ταίριασμα με κλειδί (labelKey): ίδιο κλειδί source "import"
- * → ενημέρωση αν άλλαξε· ίδιο κλειδί άλλης πηγής → παράλειψη· αλλιώς νέα γραμμή. Ξανατρέξιμο = καμία αλλαγή, κανένα διπλό.
- * Δεν παράγει ποτέ εγγραφή SoftOne: το SoftOne βλέπει μόνο το `row.specs`.
- */
-export function siteSpecWrites(existing: { id: string; key: string; value: string; source: string }[], incoming: Record<string, string>): SiteSpecWrites {
-  const byKey = new Map(existing.map((e) => [labelKey(e.key), e] as const));
-  const out: SiteSpecWrites = { create: [], update: [], skipped: [] };
-  const seen = new Set<string>();
-  for (const [rawKey, rawValue] of Object.entries(incoming)) {
-    const key = rawKey.trim().replace(/\s+/g, " "), value = rawValue.trim(), k = labelKey(key);
-    if (!key || !value || seen.has(k)) continue;
-    seen.add(k);
-    const cur = byKey.get(k);
-    if (!cur) out.create.push({ key, value, groupName: SITE_SPEC_GROUP, sortNo: 900, source: "import" });
-    else if (cur.source !== "import") out.skipped.push({ key: cur.key, source: cur.source });
-    else if (cur.value.trim() !== value) out.update.push({ id: cur.id, key: cur.key, from: cur.value, value });
-  }
-  return out;
-}

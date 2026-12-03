@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pendingMissing, pendingRow, pendingMedia, pendingSpecs, isStaleCreating, canApprove, STALE_MIN, pendingErp, newItemActivation, FLAG_OFF_NOTE, flagFailNote, activateFailNote } from "./pending-core";
+import { pendingMissing, pendingRow, pendingMedia, pendingSpecs, isStaleCreating, canApprove, STALE_MIN, pendingErp } from "./pending-core";
 
 const ok = { code: "ABC-1", fields: { name: "Ψυγείο" }, brandId: "b1", brandS1Id: "77", specGroupS1Id: 12, webCategoryId: "c1" };
 
@@ -122,49 +122,4 @@ test("pendingErp: μόνο έγκυροι αριθμοί από το fields._erp
   const r = pendingRow({ rowNo: 1, code: "A", fields: { name: "Χ", _erp: { supplier: 819, expval1: 0.5 } }, specs: {} }, "Νέα είδη", 12, { unit: 1 });
   assert.deepEqual(r.fields, { name: "Χ", code: "A" });
   assert.deepEqual(r.refs, { unit: 1, erp: { supplier: 819, expval1: 0.5 } });
-});
-
-test("newItemActivation: ενεργοποίηση μόνο με επιβεβαιωμένη «Εξαίρεση Web» και αν ζητήθηκε", () => {
-  assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: true }), { activate: false, note: FLAG_OFF_NOTE });
-  assert.deepEqual(newItemActivation({ flagOn: true, flag: { ok: false, error: "Σφάλμα Χ." }, activate: true }), { activate: false, note: flagFailNote("Σφάλμα Χ.") });
-  assert.match(flagFailNote(undefined), /δεν γράφτηκε\. Το είδος έμεινε ανενεργό/);
-  assert.deepEqual(newItemActivation({ flagOn: true, flag: { ok: true }, activate: true }), { activate: true });
-  assert.deepEqual(newItemActivation({ flagOn: true, flag: { ok: true }, activate: false }), { activate: false });
-  assert.match(activateFailNote("Χ."), /^Ενεργοποίηση: Χ\. Το είδος έμεινε ανενεργό στο SoftOne\.$/);
-});
-
-import { NEW_INACTIVE_NOTE as INACTIVE, ACTIVE_FLAG_OFF_NOTE } from "./pending-core";
-test("newItemActivation: «Ζήτησες Εξαίρεση Web» μόνο όταν ο χρήστης τη ζήτησε (template: όχι)", () => {
-  assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: false, askedFlag: false }), { activate: false, note: INACTIVE });
-  assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: true, askedFlag: false }), { activate: false, note: ACTIVE_FLAG_OFF_NOTE });
-  assert.doesNotMatch(INACTIVE + ACTIVE_FLAG_OFF_NOTE, /Ζήτησες «Εξαίρεση Web»/);
-  assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: true }), { activate: false, note: FLAG_OFF_NOTE });
-});
-
-// ---------- Task 14c: «Μόνο στο site» για νέα είδη ----------
-import { pendingFieldsJson, pendingSite, pendingFields } from "./pending-core";
-import { siteSpecWrites } from "./plan-core";
-test("νέο είδος: τα «μόνο στο site» μένουν στο fields._site (όχι στα specs → SoftOne) και μετά τη δημιουργία γίνονται τοπικά Spec", () => {
-  const fields = pendingFieldsJson({ code: "AX-410-B", name: "NOVA θήκη" }, { "Υλικό θήκης": "Σιλικόνη", "Συμβατό μοντέλο": "NOVA A55" });
-  assert.deepEqual(pendingFields(fields), { code: "AX-410-B", name: "NOVA θήκη" }); // δεν μπερδεύονται με τα πεδία
-  assert.deepEqual(pendingSite(fields), { "Υλικό θήκης": "Σιλικόνη", "Συμβατό μοντέλο": "NOVA A55" });
-  assert.deepEqual(pendingFieldsJson({ code: "AX" }, {}), { code: "AX" });
-  assert.deepEqual(pendingSite({ code: "AX", _site: ["x"] }), {});
-  // το προϊόν που μόλις προβλήθηκε έχει ήδη τα specs του SoftOne: ίδιο κλειδί άλλης πηγής δεν αγγίζεται
-  const w = siteSpecWrites([{ id: "s1", key: "Συμβατό μοντέλο", value: "NOVA A55", source: "s1-desc" }], pendingSite(fields));
-  assert.deepEqual(w.create.map((c) => [c.key, c.value, c.source]), [["Υλικό θήκης", "Σιλικόνη", "import"]]);
-  assert.deepEqual(w.skipped.map((x) => x.key), ["Συμβατό μοντέλο"]);
-  // η επεξεργασία του νέου είδους (fields + _erp) δεν χάνει τα _site
-  assert.deepEqual(pendingSite(pendingFieldsJson({ name: "άλλο" }, pendingSite(fields), { supplier: 5 })), pendingSite(fields));
-});
-
-import { mergePendingSite } from "./pending-core";
-test("ξανά εισαγωγή είδους που είναι ήδη στα «Νέα είδη»: τα «μόνο στο site» ενώνονται (νέο κερδίζει), πεδία και _erp μένουν", () => {
-  const cur = { code: "AX-410-B", name: "NOVA θήκη", _erp: { supplier: 5 }, _site: { "Υλικό θήκης": "Δέρμα", "Αδιάβροχο": "IPX4" } };
-  const m = mergePendingSite(cur, { "Υλικό θήκης": "Σιλικόνη", "Συμβατό μοντέλο": "NOVA A55", "Αδιάβροχο": "IPX4" });
-  assert.equal(m.added, 2); // αλλαγή + νέο· η ίδια τιμή δεν μετρά
-  assert.deepEqual(pendingSite(m.fields), { "Υλικό θήκης": "Σιλικόνη", "Αδιάβροχο": "IPX4", "Συμβατό μοντέλο": "NOVA A55" });
-  assert.deepEqual(pendingFields(m.fields), { code: "AX-410-B", name: "NOVA θήκη" });
-  assert.deepEqual(pendingErp(m.fields), { supplier: 5 });
-  assert.equal(mergePendingSite(cur, {}).added, 0);
 });

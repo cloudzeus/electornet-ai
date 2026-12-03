@@ -4,10 +4,8 @@
  * («plyntirio», «πληντυριο», «πλυντηριο» → «Πλυντήριο», «Πλυντήρια»…) και η βάση ψάχνει αυτές.
  */
 
-import { fold, prefixDistance } from "@/lib/data-import/fold";
-
-// Καθαρές συναρτήσεις: ζουν στον πυρήνα lib/data-import και επανεξάγονται για τους υπάρχοντες καλούντες.
-export { fold, prefixDistance };
+/** Πεζά χωρίς τόνους. */
+export const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 const GR: Record<string, string> = { α: "a", β: "v", γ: "g", δ: "d", ε: "e", ζ: "z", η: "i", θ: "t", ι: "i", κ: "k", λ: "l", μ: "m", ν: "n", ξ: "x", ο: "o", π: "p", ρ: "r", σ: "s", ς: "s", τ: "t", υ: "y", φ: "f", χ: "x", ψ: "ps", ω: "o" };
 
@@ -19,6 +17,20 @@ export function phon(s: string): string {
     .replace(/f/g, "v").replace(/[cq]/g, "k")
     .replace(/m[pb]/g, "b").replace(/n[td]/g, "d").replace(/gk/g, "g") // «μπλέντερ» = «blender»
     .replace(/(.)\1+/g, "$1");
+}
+
+/** Απόσταση του q από το κοντινότερο πρόθεμα του t (αντιμετάθεση γειτονικών = 1 λάθος), ώστε να πιάνει και μισογραμμένες λέξεις. */
+export function prefixDistance(q: string, t: string): number {
+  let prev2: number[] = [], prev = Array.from({ length: t.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= q.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= t.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (q[i - 1] === t[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && q[i - 1] === t[j - 2] && q[i - 2] === t[j - 1]) cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
+    }
+    prev2 = prev; prev = cur;
+  }
+  return Math.min(...prev);
 }
 
 /** Πόσα λάθη συγχωρούνται: κανένα σε μικρές λέξεις, 1 από 4 γράμματα, 2 από 8. */

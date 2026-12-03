@@ -4,10 +4,7 @@ import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { readWorkbook } from "@/lib/catalog/foreign-import/read";
-import { guessFileCategories, categorySpecs, pathCategoryCandidates, specCellLabelsFor, enrichFoundFor } from "@/lib/catalog/foreign-import/server";
-import { parseEnrich } from "@/lib/catalog/import-hub/enrich-sources";
-import { ENRICH_ROW_CAP } from "@/lib/catalog/import-hub/enrich-sources-core";
-import { aiOffReason } from "@/lib/catalog/import-hub/spec-ai";
+import { guessFileCategories, categorySpecs } from "@/lib/catalog/foreign-import/server";
 import { parseConfig, PREVIEW_ROWS } from "@/lib/catalog/foreign-import/ui-core";
 
 export const runtime = "nodejs";
@@ -18,9 +15,6 @@ const MAX_BODY = 16 * 1024 * 1024, MAX_FILE = 15 * 1024 * 1024;
  * Βήμα 2, «Κατηγορίες και χαρακτηριστικά»: πρόταση κατηγορίας με AI για όλες τις γραμμές του φύλλου που δεν έχουν κατηγορία
  * (multipart: `file`, `sheet`, `headerRow`, `config`). Επιστρέφει τις προτάσεις και τα χαρακτηριστικά κάθε προτεινόμενης κατηγορίας.
  * Μόνο ανάγνωση· κάθε πάτημα είναι κλήσεις AI με κόστος, γι' αυτό τρέχει μόνο όταν το ζητήσει ο χρήστης.
- * Με `what=paths`: κατηγορία ανά διαδρομή του προμηθευτή από τεκμήρια (χωρίς AI)· με `what=cells`: οι ετικέτες του κελιού
- * χαρακτηριστικών ανά ομάδα (+ αν γίνεται «Πρόταση AI»)· με `what=enrich` (+ `enrich` JSON): αναζήτηση Icecat / EPREL για δείγμα ειδών
- * των ομάδων, έως ~90 s. Όλα μόνο ανάγνωση, σε όλο το φύλλο (όχι μόνο στις πρώτες γραμμές).
  */
 export async function POST(req: Request) {
   const session = await auth();
@@ -39,10 +33,6 @@ export async function POST(req: Request) {
     const { sheets } = await readWorkbook(await file.arrayBuffer(), file.name);
     const sheet = sheets.find((s) => s.name === String(form.get("sheet") ?? ""));
     if (!sheet) throw new UserError("Το φύλλο δεν βρέθηκε στο αρχείο.");
-    const what = form.get("what");
-    if (what === "paths") return NextResponse.json(await pathCategoryCandidates(sheet.matrix, headerRow, config));
-    if (what === "cells") { const [cells, aiOff] = await Promise.all([specCellLabelsFor({ sheet: sheet.matrix, headerRow, config }), aiOffReason()]); return NextResponse.json({ ...cells, aiOff, enrichCap: ENRICH_ROW_CAP }); }
-    if (what === "enrich") return NextResponse.json(await enrichFoundFor({ sheet: sheet.matrix, headerRow, config, enrich: parseEnrich(form.get("enrich")) }));
     const res = await guessFileCategories(sheet.matrix, headerRow, config);
     const specs = await categorySpecs(res.guesses.map((g) => g.categoryId));
     await audit(session.user.id, "catalog.foreign-import.category-ai", "ImportFile", file.name, null, { asked: res.asked, guesses: res.guesses.length });

@@ -3699,37 +3699,3 @@ model AdvisorGuide {
   model      String
   updatedAt  DateTime @updatedAt
 }
-
-/// Μνήμη αντιστοίχισης ετικέτας αρχείου → χαρακτηριστικό ομάδας, κοινή για όλους τους προμηθευτές
-model SpecLabelAlias {
-  id        String   @id @default(cuid())
-  label     String // labelNorm
-  groupS1Id Int
-  specName  String? // null = αγνόηση
-  uses      Int      @default(1)
-  updatedAt DateTime @updatedAt
-
-  @@unique([label, groupS1Id])
-}
-
-/// Τιμή κατηγορίας αρχείου (ή διαδρομή) → δική μας κατηγορία, κοινή για όλους τους προμηθευτές
-model CategoryAlias {
-  id         String   @id @default(cuid())
-  value      String   @unique // labelNorm της τιμής/διαδρομής
-  categoryId String? // null = ο χρήστης την άφησε ρητά χωρίς κατηγορία
-  uses       Int      @default(1)
-  updatedAt  DateTime @updatedAt
-}
-
-/// Τιμή χαρακτηριστικού αρχείου → επιλογή μας (S1SpecOption), ανά χαρακτηριστικό
-model SpecValueAlias {
-  id        String   @id @default(cuid())
-  groupS1Id Int
-  specCode  Int
-  value     String // valueNorm
-  option    String // η τιμή όπως είναι στις επιλογές μας
-  uses      Int      @default(1)
-  updatedAt DateTime @updatedAt
-
-  @@unique([groupS1Id, specCode, value])
-}

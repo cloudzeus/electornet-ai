@@ -1,11 +1,4 @@
 import type { MappingConfig } from "@/lib/catalog/foreign-import/core";
-import type { EngineOpts } from "@/lib/catalog/foreign-import/server";
-import type { UpdatePolicy } from "@/lib/catalog/xml-import/policy-core";
-import { ENRICH_OFF } from "@/lib/catalog/import-hub/enrich-sources-core";
-
-/** Οι επιλογές της μηχανής για το XML (έλεγχος και εισαγωγή του scheduler): χωρίς Icecat/EPREL και χωρίς τα βαριά βήματα της οθόνης (`unattended`). */
-export const xmlEngineOpts = (feed: { policy: UpdatePolicy; priceMode: string | null }): EngineOpts =>
-  ({ policy: feed.policy, priceMode: feed.priceMode === "retail" ? "retail" : "cost", enrich: ENRICH_OFF, unattended: true });
 
 /**
  * **Ο σύνδεσμος της γραμμής του feed με το είδος που έφτιαξε** — καθαρή λογική, χωρίς βάση.

@@ -3,10 +3,10 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { findMapping, autosaveMapping } from "@/lib/catalog/foreign-import/read";
-import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, saveSpecCellMemory, saveSpecValueMemory, rememberPathCategories, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
+import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, liveCard, categorySpecs, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
 import { suggestProductCategories, type CatGuess } from "@/lib/catalog/category-ai";
 import { pendingViews } from "@/lib/catalog/foreign-import/pending";
-import { groupOptions, unitOptions, erpOptions, categoryOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
+import { groupOptions, unitOptions, erpOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
 import { db } from "@/lib/db";
 import type { PendingView } from "@/components/admin/catalog/PendingItems";
 import { ensureFreshSpecGroups } from "@/lib/catalog/supplier-sheet";
@@ -15,10 +15,8 @@ import { resetCatalogCache } from "@/lib/data/db-catalog";
 import { UserError, type SavedConfig } from "@/lib/catalog/foreign-import/core";
 
 const SWITCH_CHANGED = "Ο διακόπτης του SoftOne άλλαξε από την προεπισκόπηση — ξανακάνε προεπισκόπηση.";
-import { parseConfig, parsePrice, parseSpecCellMap, parseSpecValueMap, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
+import { parseConfig, parsePrice, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
-import { parseSeen, SEEN_REQUIRED, type PreviewRow } from "@/lib/data-import";
-import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 
 /** Αποθηκευμένη αντιστοίχιση για αυτές τις επικεφαλίδες (όταν ο χρήστης αλλάζει φύλλο ή γραμμή επικεφαλίδας). */
 export async function lookupMapping(headers: string[]): Promise<SavedMappingRef | null> {
@@ -46,9 +44,9 @@ export async function saveDraftMapping(headers: string[], rawConfig: unknown, ra
   }
 }
 
-export type RunResult = { done: number; waiting: number; pending: number; errors: { rowNo: number; error: string }[]; notes: { rowNo: number; note: string }[]; /** δεν εκτελέστηκαν: άλλαξαν από την προεπισκόπηση */ stale: number[] } | { error: string };
+export type RunResult = { done: number; waiting: number; pending: number; errors: { rowNo: number; error: string }[]; notes: { rowNo: number; note: string }[] } | { error: string };
 
-export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; noCreate?: boolean; /** αποθηκευμένη «Εξαίρεση Web» (αρχείο + ανά γραμμή) */ webExcluded?: WebExcludedOpts } | { error: string };
+export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; writeOn: boolean } | { error: string };
 
 /**
  * «Νέα προεπισκόπηση» μιας εισαγωγής από τις «Πρόσφατες εισαγωγές»: ξαναϋπολογίζει όλες τις γραμμές της με τον τωρινό
@@ -72,8 +70,7 @@ export async function replanJob(jobId: string): Promise<ReplanResult> {
  * Εκτέλεση μίας παρτίδας (έως 50 γραμμές) της προεπισκόπησης. Όπως στην εισαγωγή template: όταν η εγγραφή στο SoftOne
  * είναι ανοιχτή χρειάζεται και το «Εκτέλεση συγχρονισμού ERP», γιατί υπάρχοντα είδη γράφονται στο ERP.
  */
-/** `seen` (υποχρεωτικό): rowNo → `seenSig` όπως τη γραμμή την είδε ο χρήστης· όποια βγαίνει τώρα άλλη δεν εκτελείται. */
-export async function runForeignBatch(jobId: string, rowNos: number[], previewWriteOn: boolean, seen: Record<string, string>): Promise<RunResult> {
+export async function runForeignBatch(jobId: string, rowNos: number[], previewWriteOn: boolean): Promise<RunResult> {
   const user = await requirePermission("catalog.products.write");
   const writeOn = await itemWriteEnabled();
   // Γρήγορη άρνηση εδώ· ο ίδιος έλεγχος γίνεται και στο applyForeign με τον διακόπτη που αποθηκεύτηκε στην εισαγωγή
@@ -81,14 +78,10 @@ export async function runForeignBatch(jobId: string, rowNos: number[], previewWr
   if (writeOn && !can(user.permissions, "catalog.sync.run")) return { error: "Η εγγραφή στο SoftOne είναι ανοιχτή: για εκτέλεση χρειάζεται και το δικαίωμα «Εκτέλεση συγχρονισμού ERP»." };
   const rows = [...new Set(rowNos.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
   if (!rows.length) return { error: "Δεν επιλέχθηκε καμία γραμμή." };
-  // παλιά σελίδα ή κλήση χωρίς προεπισκόπηση: δεν εκτελείται τίποτα «στα τυφλά»
-  if (seen == null) return { error: SEEN_REQUIRED };
-  const seenRows = parseSeen(seen);
-  if (!seenRows) return { error: "Μη έγκυρη προεπισκόπηση — ξανακάνε προεπισκόπηση." };
   try {
-    const res = await applyForeign(String(jobId), rows, user.id, seenRows);
+    const res = await applyForeign(String(jobId), rows, user.id);
     resetCatalogCache();
-    await audit(user.id, "catalog.foreign-import.apply", "ImportJob", jobId, null, { rows, done: res.done, waiting: res.waiting, pending: res.pending, errors: res.errors.length, stale: res.stale.length });
+    await audit(user.id, "catalog.foreign-import.apply", "ImportJob", jobId, null, { rows, done: res.done, waiting: res.waiting, pending: res.pending, errors: res.errors.length });
     return res;
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
@@ -136,12 +129,10 @@ export async function suggestJobCategories(jobId: string): Promise<JobCategoryAi
   try {
     const rows = await rowsWithoutCategory(String(jobId));
     if (!rows.length) return { error: "Όλα τα νέα είδη αυτής της εισαγωγής έχουν ήδη κατηγορία." };
-    // Οι αβέβαιες προτάσεις του καταρράκτη βγαίνουν ως προτάσεις χωρίς AI· στο AI πάνε μόνο όσες δεν έχουν καμία
-    const hinted = rows.filter((r) => r.hint), rest = rows.filter((r) => !r.hint);
-    const res = rest.length ? await suggestProductCategories(rest.map((r) => ({ key: String(r.rowNo), name: r.name, brand: r.brand, extra: r.extra }))) : { guesses: [], asked: 0, left: 0, options: (await categoryOptions()).map((o) => ({ id: o.id, name: o.path })) };
+    const res = await suggestProductCategories(rows.map((r) => ({ key: String(r.rowNo), name: r.name, brand: r.brand, extra: r.extra })));
     const nameOf = new Map(rows.map((r) => [String(r.rowNo), r.name]));
-    await audit(user.id, "catalog.foreign-import.category-ai", "ImportJob", String(jobId), null, { asked: res.asked, guesses: res.guesses.length, hints: hinted.length });
-    return { ...res, asked: res.asked + hinted.length, guesses: [...hinted.map((r) => ({ key: String(r.rowNo), categoryId: r.hint!.categoryId, path: r.hint!.path, groupS1Id: r.hint!.groupS1Id, sure: false, label: r.name })), ...res.guesses.map((g) => ({ ...g, label: nameOf.get(g.key) ?? "" }))] };
+    await audit(user.id, "catalog.foreign-import.category-ai", "ImportJob", String(jobId), null, { asked: res.asked, guesses: res.guesses.length });
+    return { ...res, guesses: res.guesses.map((g) => ({ ...g, label: nameOf.get(g.key) ?? "" })) };
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
     console.error("[foreign-import/category-ai]", e);
@@ -186,68 +177,5 @@ export async function categorySpecsInfo(ids: string[]): Promise<CategorySpecs | 
   } catch (e) {
     console.error("[foreign-import/category-specs]", e);
     return { error: "Δεν φόρτωσαν τα χαρακτηριστικά της κατηγορίας — ξαναδοκίμασε." };
-  }
-}
-
-/** Αποθήκευση των επιλογών του χρήστη (ομάδα → ετικέτα → χαρακτηριστικό | ignore | desc) στη μνήμη, για τα επόμενα αρχεία. */
-export async function saveSpecCellMap(rawMap: unknown): Promise<{ ok: true; memoryOn: boolean } | { error: string }> {
-  const user = await requirePermission("catalog.products.write");
-  try {
-    const map = parseSpecCellMap(rawMap);
-    const memoryOn = await saveSpecCellMemory(map);
-    await audit(user.id, "catalog.foreign-import.spec-cell-memory", "SpecLabelAlias", "bulk", null, { groups: Object.keys(map).length });
-    return { ok: true, memoryOn };
-  } catch (e) {
-    if (e instanceof UserError) return { error: e.message };
-    console.error("[foreign-import/spec-cell-memory]", e);
-    return { error: "Δεν αποθηκεύτηκε η μνήμη ετικετών." };
-  }
-}
-
-/** Αποφάσεις του πίνακα «Τιμές» (π.χ. «RGB-Mini LED» → «Mini LED») στη μνήμη τιμών. memoryOn false = ισχύουν μόνο γι' αυτό το αρχείο. */
-export async function saveSpecValueMap(raw: unknown): Promise<{ ok: true; memoryOn: boolean } | { error: string }> {
-  const user = await requirePermission("catalog.products.write");
-  try {
-    const map = parseSpecValueMap(raw);
-    const memoryOn = await saveSpecValueMemory(map);
-    await audit(user.id, "catalog.foreign-import.spec-value-memory", "SpecValueAlias", "bulk", null, { groups: Object.keys(map).length });
-    return { ok: true, memoryOn };
-  } catch (e) {
-    if (e instanceof UserError) return { error: e.message };
-    console.error("[foreign-import/spec-value-memory]", e);
-    return { error: "Δεν αποθηκεύτηκε η μνήμη τιμών." };
-  }
-}
-
-/** Βήμα 2, κατηγορίες ανά διαδρομή: οι επιλογές που επιβεβαίωσε ο χρήστης (διαδρομή → κατηγορία) γίνονται μνήμη. Δεν αγγίζει προϊόντα. */
-export async function rememberPathCats(raw: unknown): Promise<{ ok: true; memoryOn: boolean } | { error: string }> {
-  const user = await requirePermission("catalog.products.write");
-  try {
-    const map = Object.fromEntries(Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}).slice(0, 2000).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1] && e[1].length < 64 && e[0].length <= 500));
-    if (!Object.keys(map).length) return { ok: true, memoryOn: true };
-    const memoryOn = await rememberPathCategories(map);
-    await audit(user.id, "catalog.foreign-import.path-category-memory", "CategoryAlias", "bulk", null, { paths: Object.keys(map).length });
-    return { ok: true, memoryOn };
-  } catch (e) {
-    console.error("[foreign-import/path-category-memory]", e);
-    return { error: "Δεν αποθηκεύτηκε η μνήμη κατηγοριών." };
-  }
-}
-
-/**
- * «Εξαίρεση Web» ανά γραμμή από την προεπισκόπηση (Καμία αλλαγή / Κρύψ' το / Εμφάνισέ το): μπαίνει στην εισαγωγή και το
- * σχέδιο ξαναϋπολογίζεται. Τίποτα δεν γράφεται στο SoftOne εδώ — μόνο στην «Εκτέλεση». Με κλειστό διακόπτη: άρνηση.
- */
-export async function applyJobWebFlags(jobId: string, rows: Record<number, WebExcludedChoice>): Promise<ReplanResult> {
-  await requirePermission("catalog.products.write");
-  try {
-    const ok = Object.fromEntries(Object.entries(rows && typeof rows === "object" ? rows : {}).slice(0, 10_000).filter(([n, c]) => /^\d+$/.test(n) && ["keep", "hide", "show"].includes(c as string))) as Record<number, WebExcludedChoice>;
-    if (!Object.keys(ok).length) return { error: "Δεν δόθηκε επιλογή." };
-    if (!webFlagWriteEnabled()) return { error: "Η εγγραφή της «Εξαίρεσης Web» δεν έχει ενεργοποιηθεί." };
-    return await setRowWebFlags(String(jobId), ok);
-  } catch (e) {
-    if (e instanceof UserError) return { error: e.message };
-    console.error("[foreign-import/web-flags]", e);
-    return { error: "Κάτι πήγε στραβά στην αλλαγή της «Εξαίρεσης Web»." };
   }
 }
