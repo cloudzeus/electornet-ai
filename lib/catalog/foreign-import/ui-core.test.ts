@@ -188,3 +188,16 @@ test("inspectSheet: 10.000 γραμμές × 90 στήλες (30 κειμένο�
   assert.ok(ms < 6000, `inspectSheet ${Math.round(ms)} ms`); // ~0,7 δλ. εδώ· όριο με περιθώριο για αργό μηχάνημα (πριν: ~117 δλ.)
   assert.ok(s.same?.some(([a, b, sh]) => a === 1 && b === 0 && sh === 1)); // «ίδια με το Όνομα» βρίσκεται ακόμη
 });
+
+import { parseSpecValueMap } from "./ui-core";
+test("parseSpecValueMap: ομάδα αριθμός, όρια, μόνο κείμενα, κενά πετιούνται", () => {
+  assert.deepEqual(parseSpecValueMap(null), {});
+  assert.deepEqual(parseSpecValueMap({ "814": { "Χρώμα": { fuchsia: " Ροζ ", empty: "", n: 3 } } }), { "814": { "Χρώμα": { fuchsia: "Ροζ" } } });
+  assert.deepEqual(parseSpecValueMap({ "814": { "Χρώμα": { x: "" } } }), {});
+  for (const bad of [[], "x", { abc: {} }, { "814": [] }, { "814": { "Χρώμα": "Ροζ" } }, { "814": { "": { a: "b" } } }, JSON.parse('{"814":{"__proto__":{"a":"b"}}}')])
+    assert.throws(() => parseSpecValueMap(bad), UserError);
+  assert.throws(() => parseSpecValueMap(Object.fromEntries(Array.from({ length: 201 }, (_, i) => [String(i), {}]))), UserError);
+  assert.throws(() => parseSpecValueMap({ "814": { "Χρώμα": Object.fromEntries(Array.from({ length: 501 }, (_, i) => [`k${i}`, "v"])) } }), UserError);
+  // πολύ μεγάλες τιμές δεν περνούν
+  assert.deepEqual(parseSpecValueMap({ "814": { "Χρώμα": { a: "x".repeat(201) } } }), {});
+});

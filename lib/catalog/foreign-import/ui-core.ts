@@ -269,7 +269,7 @@ export function parseSpecValueMap(raw: unknown): SpecValueMap {
   for (const [g, specs] of Object.entries(raw)) {
     if (!/^\d+$/.test(g) || !isObj(specs) || Object.keys(specs).length > 100) throw bad();
     for (const [name, vals] of Object.entries(specs)) {
-      if (!isObj(vals) || name.length > 200 || Object.keys(vals).length > 500) throw bad();
+      if (!isObj(vals) || !name.trim() || name.length > 200 || name === "__proto__" || Object.keys(vals).length > 500) throw bad();
       const e = Object.entries(vals).filter(([k, v]) => typeof v === "string" && k.trim() && v.trim() && k.length <= 200 && v.length <= 200) as [string, string][];
       if (e.length) (out[g] ??= {})[name] = Object.fromEntries(e.map(([k, v]) => [k, v.trim()]));
     }

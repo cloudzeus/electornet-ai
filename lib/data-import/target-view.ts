@@ -52,7 +52,8 @@ export interface MovedNote { target: string; kept: string; moved: string[] }
  */
 export function prefillGroup(g: TVGroup, saved: GroupMap): { map: GroupMap; notes: MovedNote[] } {
   const map: GroupMap = { ...saved };
-  for (const l of g.labels) if (!map[l.key] && isSure(l)) map[l.key] = l.suggestion!.key;
+  // «μόνο στο site» είναι η προεπιλογή του υπολοίπου, όχι απόφαση: βέβαιη πρόταση (μνήμη, ίδιο όνομα, ισχυρές τιμές) την αντικαθιστά
+  for (const l of g.labels) if ((!map[l.key] || (map[l.key] === "site" && targetOf(g, l.suggestion?.key))) && isSure(l)) map[l.key] = l.suggestion!.key;
   const notes: MovedNote[] = [];
   for (const t of g.targets) {
     const on = g.labels.filter((l) => map[l.key] === t.key).sort(byCount);
@@ -83,7 +84,8 @@ export function targetRows(g: TVGroup, map: GroupMap, dismissed: Set<string> = n
   return rows.sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.i - b.i).map(({ i: _, ...r }) => r);
 }
 
-export const groupCounts = (rows: TargetRow[]) => ({
+/** Μετρητές με ΙΔΙΟ εύρος παντού (επισκόπηση και κεφαλίδα ομάδας): μόνο τα χαρακτηριστικά της λίστας, όχι τα πεδία του είδους. */
+export const groupCounts = (all: TargetRow[], rows = all.filter((r) => r.target.kind !== "field")) => ({
   ready: rows.filter((r) => r.status === "ready").length, look: rows.filter((r) => r.status === "look").length,
   auto: rows.filter((r) => r.status === "auto").length, empty: rows.filter((r) => r.status === "empty").length,
 });

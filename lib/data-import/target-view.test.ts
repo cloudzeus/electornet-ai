@@ -27,6 +27,11 @@ test("προσυμπλήρωση: βέβαια μέσα, ένα ανά στόχ�
   assert.deepEqual(notes, [{ target: "Χρώμα", kept: "Χρώμα", moved: ["Colour"] }]);
   // αποθηκευμένη επιλογή δεν αλλάζει
   assert.equal(prefillGroup(G, { vesa: "desc" }).map.vesa, "desc");
+  // «μόνο στο site» (προεπιλογή υπολοίπου, π.χ. από παλιό πρόχειρο) δεν κρύβει βέβαιη πρόταση· «αγνόηση»/«περιγραφή» μένουν
+  assert.equal(prefillGroup(G, { "αναλυση οθονης": "site" }).map["αναλυση οθονης"], "Ανάλυση Οθόνης");
+  assert.equal(prefillGroup(G, { "αναλυση οθονης": "ignore" }).map["αναλυση οθονης"], "ignore");
+  // αβέβαιη πρόταση δεν μπαίνει ποτέ χωρίς «Δέξου»
+  assert.equal(prefillGroup(G, { "μεγεθος οθονης": "site" }).map["μεγεθος οθονης"], "site");
 });
 
 test("γραμμές ανά στόχο: ματιά πρώτα, μετά έτοιμα, αυτόματα, κενά· μετρητές", () => {
@@ -36,7 +41,7 @@ test("γραμμές ανά στόχο: ματιά πρώτα, μετά έτοι
     ["Εύρος Οθόνης", "look", "Μέγεθος Οθόνης"], ["Ανάλυση Οθόνης", "ready", "Ανάλυση οθόνης"], ["Χρώμα", "ready", "Χρώμα"],
     ["Εταιρία", "auto", null], ["USB Cloning", "empty", null], ["field:weightKg", "empty", null],
   ]);
-  assert.deepEqual(groupCounts(rows), { ready: 2, look: 1, auto: 1, empty: 2 });
+  assert.deepEqual(groupCounts(rows), { ready: 2, look: 1, auto: 1, empty: 1 }); // χωρίς τα πεδία του είδους
   // η λίστα επιλογών: η πρόταση του στόχου πρώτη, μετά κατά πλήθος
   assert.equal(rows[0].options[0].key, "μεγεθος οθονης");
   assert.equal(rows[0].options.find((o) => o.key === "αναλυση οθονης")?.used, "Ανάλυση Οθόνης");
