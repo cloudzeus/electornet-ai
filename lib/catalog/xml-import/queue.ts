@@ -5,6 +5,7 @@ import { ingest } from "@/lib/media/repo";
 import { attachAssets, productFolderId } from "@/lib/catalog/product-images";
 import { configForHeaders, UserError } from "@/lib/catalog/foreign-import/core";
 import { planForeign, applyForeign, type ForeignPlanRow } from "@/lib/catalog/foreign-import/server";
+import { XML_JOB_PREFIX } from "@/lib/catalog/import-hub/history-core";
 // XML feeds: χωρίς Icecat/EPREL (προγραμματισμένη εισαγωγή όλου του feed)
 import { linkRows, mediaOff, xmlEngineOpts, type LinkRow } from "@/lib/catalog/xml-import/link-core";
 import { itemWriteEnabled } from "@/lib/softone/item-write";
@@ -293,7 +294,7 @@ async function linkBatch(jobId: string, rows: ForeignPlanRow[], rowOf: Map<numbe
 }
 
 /** Πρόθεμα στο `ImportJob.fileName` ώστε τα jobs του XML να μη γεμίζουν τις «Πρόσφατες εισαγωγές» του Excel. */
-export const XML_JOB_PREFIX = "XML · ";
+export { XML_JOB_PREFIX };
 
 /**
  * Δένει τις φωτογραφίες που είναι ήδη στο Bunny σε προϊόντα που γεννήθηκαν μετά (έγκριση νέου είδους). Τρέχει όσες

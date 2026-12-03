@@ -109,6 +109,8 @@ export interface WriteResult {
   error?: string;
   /** αποτέλεσμα της εγγραφής στον πίνακα χαρακτηριστικών (όταν άλλαξε η περιγραφή) — σημείωση, όχι αποτυχία */
   specTable?: string;
+  /** πόσες γραμμές έγραψε στον πίνακα χαρακτηριστικών (νέα περιγραφή ή ομάδα) — για το ιστορικό της εισαγωγής */
+  specRows?: number;
   /** τιμή web / «Εξαίρεση Web»: η ζωντανή τιμή πριν, μόνο όταν έγινε όντως εγγραφή (`stored`) — για το ιστορικό της εισαγωγής */
   before?: string | null;
 }
@@ -173,7 +175,7 @@ export async function writeItem(mtrl: number, changes: ItemChanges): Promise<Wri
   const written = keys.filter((k) => !mismatches.some((m) => m.field === k));
   // περιγραφή ή ομάδα άλλαξε → και ο πίνακας χαρακτηριστικών (με τη μνήμη όπως γράφτηκε)
   const spec = written.includes("longDesc") || written.includes("webGroup") ? await writeSpecTable(mtrl, written.includes("longDesc") ? String(changes.longDesc!.to ?? "") : null) : null;
-  return { ok: !mismatches.length, stored: true, written, conflicts: [], mismatches, ...(spec?.note ? { specTable: spec.note } : {}), ...(mismatches.length ? { error: "Το SoftOne απάντησε «επιτυχία» αλλά κάποια πεδία δεν γράφτηκαν όπως στάλθηκαν." } : {}) };
+  return { ok: !mismatches.length, stored: true, written, conflicts: [], mismatches, ...(spec?.note ? { specTable: spec.note } : {}), ...(spec?.written ? { specRows: spec.written } : {}), ...(mismatches.length ? { error: "Το SoftOne απάντησε «επιτυχία» αλλά κάποια πεδία δεν γράφτηκαν όπως στάλθηκαν." } : {}) };
 }
 
 /** Ξεχωριστός διακόπτης για την τιμή web — ανοίγει μόνο με S1_WEB_PRICE_WRITE=1. Η εγγραφή ITEEXTRA δοκιμάστηκε σε πραγματικό είδος στις 10/11/2026 (MTRL 111750, με υπάρχουσα γραμμή MTREXTRA: γράφτηκε, διαβάστηκε πίσω, κανένα άλλο πεδίο δεν άλλαξε)· είδος ΧΩΡΙΣ γραμμή MTREXTRA δεν έχει δοκιμαστεί. */

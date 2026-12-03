@@ -3291,9 +3291,13 @@ model ImportWrite {
   /// ποιος έτρεξε την εισαγωγή (κενό = αυτόματη) και το αρχείο: για εκτελέσεις χωρίς ImportJob
   staffId   String?
   fileName  String?
+  /// περιγραφή (longDesc): πλήθος χαρακτηριστικών πριν/μετά, μετρημένο στην εγγραφή — το ιστορικό δεν ξαναδιαβάζει περιγραφές
+  specsBefore Int?
+  specsAfter  Int?
 
-  @@index([jobId])
-  @@index([createdAt])
+  @@index([jobId, mtrl])
+  /// οι πρόσφατες εκτελέσεις (index-only: ημερομηνία + εκτέλεση)
+  @@index([createdAt, jobId])
 }
 
 /// Νέο είδος που περιμένει έγκριση πριν δημιουργηθεί στο SoftOne. Τα brandId/webCategoryId/jobId χωρίς FK.

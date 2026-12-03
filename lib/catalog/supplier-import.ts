@@ -469,7 +469,7 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
   // 1. πεδία MTRL
   const w = await writeItem(it.mtrl, changes);
   // ιστορικό: μόνο ό,τι γράφτηκε και επαληθεύτηκε (και όταν άλλα πεδία της ίδιας εγγραφής βγήκαν διαφορετικά)
-  await recordWrites(run, itemWrites(it.mtrl, changes, w.written));
+  await recordWrites(run, () => itemWrites(it.mtrl, changes, w));
   if (!w.ok) return { ok: false, mtrl: it.mtrl, message: w.error ?? "Δεν γράφτηκε." };
   // 2-3. πίνακες eshop: κάθε αποτυχία γίνεται προειδοποίηση της γραμμής, ποτέ εξαίρεση
   const warnings: string[] = [];
@@ -495,6 +495,8 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
     const sp = await writeSpecTable(it.mtrl, r.memo ?? null);
     // ok με κενή σημείωση = τίποτα δεν ταίριαξε στην ομάδα
     if (sp.ok && (sp.written ?? 0) > 0) written.add(TABLE_LABEL); else warnings.push(sp.note || "Χαρακτηριστικά: δεν γράφτηκε κανένα χαρακτηριστικό.");
+    // γραμμές πίνακα δεν σβήνονται με την επαναφορά: καταγράφονται για να φαίνονται («δεν αναιρείται»)
+    if (sp.written) await recordWrites(run, [{ mtrl: it.mtrl, field: "specTable", before: null, after: String(sp.written) }]);
   }
   // με νέα web ομάδα το είδος μπαίνει τώρα στο WEB_FILTER: το syncItem το προσθέτει στον καθρέφτη και η προβολή φτιάχνει προϊόν
   await syncItem(it.mtrl, "manual");

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runStatus, whenLabel } from "./history-core";
+import { runStatus, whenLabel, isAutoRun, XML_JOB_PREFIX } from "./history-core";
 
 test("runStatus: καμία / μερική / πλήρης αναίρεση", () => {
   assert.deepEqual(runStatus({ fields: 10, undone: 0, undoneAt: null }), { tone: "ok", text: "Μπορεί να αναιρεθεί", action: "Επαναφορά" });
@@ -14,4 +14,11 @@ test("whenLabel: σήμερα, χθες, αλλιώς ημερομηνία (ώρ
   assert.equal(whenLabel("2026-12-03T08:42:00Z", now), "Σήμερα 10:42");
   assert.equal(whenLabel("2026-12-02T15:05:00Z", now), "Χθες 17:05");
   assert.equal(whenLabel("2026-11-28T07:12:00Z", now), "28/11 09:12");
+});
+
+test("αυτόματες εισαγωγές XML: φαίνονται, χωρίς «Επαναφορά»", () => {
+  assert.equal(isAutoRun(`${XML_JOB_PREFIX}Globalsat`), true);
+  assert.equal(isAutoRun("globalsat.xlsx"), false);
+  assert.equal(isAutoRun(null), false);
+  assert.deepEqual(runStatus({ fields: 10, undone: 0, undoneAt: null, auto: true }), { tone: "none", text: "Αυτόματη εισαγωγή XML", action: null });
 });

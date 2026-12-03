@@ -89,7 +89,7 @@ export async function deactivateItems(mtrls: number[], mode: DeactMode, run?: Ru
       if (!deactApplies(state, mode)) { out.push({ mtrl, ok: true, error: state === "inactive" ? "Ήταν ήδη ανενεργό." : "Ήταν ήδη εκτός eshop." }); continue; }
       const act = { active: { from: true, to: false } };
       const w = mode === "web" ? await writeWebExcluded(mtrl, true) : await writeItem(mtrl, act);
-      await recordWrites(run, mode === "web" ? (w.stored ? [{ mtrl, field: "webExcluded", before: "0", after: "1" }] : []) : itemWrites(mtrl, act, w.written));
+      await recordWrites(run, mode === "web" ? (w.stored ? [{ mtrl, field: "webExcluded", before: "0", after: "1" }] : []) : () => itemWrites(mtrl, act, w));
       if (!w.ok) { out.push({ mtrl, ok: false, error: w.error ?? "Το SoftOne δεν δέχτηκε την αλλαγή." }); continue; }
       await syncItem(mtrl, "manual"); await projectItem(mtrl);
       out.push({ mtrl, ok: true });

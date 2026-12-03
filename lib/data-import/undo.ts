@@ -47,37 +47,13 @@ export function undoPlan<T extends Written>(writes: T[], current: Record<number,
 }
 
 /**
- * Σύνοψη μιας εκτέλεσης για το ιστορικό. Ανά είδος: νέο (έχει `created`), απενεργοποιήθηκε (μόνο «ανενεργό» ή «κρυφό στο
- * site»), αλλιώς ενημερώθηκε. Είδη μόνο με ό,τι δεν αναιρείται (π.χ. φωτογραφίες) δεν μετρούν στα είδη. `left`: ό,τι δεν
- * έχει αναιρεθεί ακόμη, για τον διάλογο — πεδία (χωρίς τα νέα είδη) σε πόσα είδη, και πόσα νέα είδη θα απενεργοποιηθούν.
+ * Πόσες γραμμές του πίνακα χαρακτηριστικών του SoftOne μένουν μετά την αναίρεση (το setItemSpecs μόνο ενημερώνει/προσθέτει).
+ * Μόνο νέα περιγραφή: η επαναφορά της παλιάς ξαναγράφει τα δικά της, άρα μένουν όσα χαρακτηριστικά δεν είχε (όχι περισσότερα
+ * από όσα γράφτηκαν). Νέα ομάδα ή
+ * απευθείας γέμισμα του πίνακα: μένουν όλες όσες γράφτηκαν (`specRows`).
  */
-export function runCounts(rows: { mtrl: number; field: string; after: string | null; undone: boolean }[]) {
-  const notUndone: Record<NotUndoable, number> = { media: 0, siteSpecs: 0, specTable: 0 };
-  const byItem = new Map<number, typeof rows>();
-  let fields = 0, undone = 0;
-  // ίδιο πεδίο πολλές φορές στην εκτέλεση = ένα πεδίο (τελευταίο «μετά», αναιρεμένο όταν αναιρέθηκαν όλες οι γραμμές του)
-  const one = new Map<string, (typeof rows)[number]>();
-  for (const r of rows) {
-    const k = `${r.mtrl}\u0000${r.field}`, p = isUndoable(r.field) ? one.get(k) : undefined;
-    one.set(isUndoable(r.field) ? k : `${k}\u0000${one.size}`, p ? { ...r, undone: p.undone && r.undone } : r);
-  }
-  for (const r of one.values()) {
-    if (!isUndoable(r.field)) { notUndone[r.field as NotUndoable] += Number(r.after) || 0; continue; }
-    fields++; if (r.undone) undone++;
-    byItem.set(r.mtrl, [...(byItem.get(r.mtrl) ?? []), r]);
-  }
-  let updated = 0, created = 0, deactivated = 0;
-  for (const list of byItem.values()) {
-    if (list.some((r) => r.field === CREATED)) created++;
-    else if (list.every((r) => (r.field === "active" && r.after === "0") || (r.field === "webExcluded" && r.after === "1"))) deactivated++;
-    else updated++;
-  }
-  const left = { fields: 0, items: 0, created: 0 };
-  for (const list of byItem.values()) {
-    const open = list.filter((r) => !r.undone);
-    if (open.some((r) => r.field === CREATED)) left.created++;
-    const rest = open.filter((r) => r.field !== CREATED);
-    if (rest.length) { left.items++; left.fields += rest.length; }
-  }
-  return { items: byItem.size, fields, undone, updated, created, deactivated, notUndone, left };
+export function specRowsLeft(written: readonly string[], specRows: number, fromKeys: string[], toKeys: string[]): number {
+  if (!written.includes("longDesc") || written.includes("webGroup")) return specRows;
+  const had = new Set(fromKeys.map((k) => k.toLowerCase()));
+  return Math.min(specRows, toKeys.filter((k) => !had.has(k.toLowerCase())).length);
 }

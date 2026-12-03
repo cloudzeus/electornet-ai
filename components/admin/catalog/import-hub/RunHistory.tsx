@@ -5,7 +5,7 @@ import { AlertTriangle, ChevronDown, FileSpreadsheet, Info, Loader2, MinusCircle
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { BTN, di } from "@/components/data-import/tokens";
-import { runStatus, whenLabel, type RunTone } from "@/lib/catalog/import-hub/history-core";
+import { runStatus, whenLabel, AUTO_NO_UNDO, type RunTone } from "@/lib/catalog/import-hub/history-core";
 import type { RunSummary, RunItem, UndoResult, UndoSkip } from "@/lib/catalog/import-hub/history";
 
 /** Τα τρία χρώματα της μπάρας (ελέγχθηκαν για αχρωματοψία· το «απενεργοποιήθηκε» είναι σκόπιμα ουδέτερο γκρι) — πάντα με υπόμνημα και αριθμό. */
@@ -27,7 +27,7 @@ type Actions = {
  * ανά είδος, και «Επαναφορά» με διάλογο που λέει ακριβώς τι θα γίνει. Τα δεδομένα έρχονται από τη σελίδα (server)·
  * μετά την επαναφορά η σελίδα ανανεώνεται.
  */
-export function RunHistory({ enabled, runs, canUndo, cantWhy, actions }: { enabled: boolean; runs: RunSummary[]; canUndo: boolean; cantWhy?: string; actions: Actions }) {
+export function RunHistory({ enabled, failed, runs, canUndo, cantWhy, actions }: { enabled: boolean; failed?: boolean; runs: RunSummary[]; canUndo: boolean; cantWhy?: string; actions: Actions }) {
   const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<RunSummary | null>(null);
   return (
@@ -41,6 +41,8 @@ export function RunHistory({ enabled, runs, canUndo, cantWhy, actions }: { enabl
       </header>
       {!enabled ? (
         <Note>Το ιστορικό δεν έχει ενεργοποιηθεί ακόμη. Οι εισαγωγές δουλεύουν κανονικά· από τη στιγμή που θα ενεργοποιηθεί, κάθε «Εκτέλεση» θα φαίνεται εδώ και θα μπορεί να γυρίσει πίσω.</Note>
+      ) : failed ? (
+        <Note>Το ιστορικό δεν φορτώθηκε αυτή τη φορά. Ανανεώστε τη σελίδα σε λίγο· οι εισαγωγές δεν επηρεάζονται.</Note>
       ) : !runs.length ? (
         <Note>Καμία εκτέλεση ακόμη. Μόλις γραφτεί μια εισαγωγή στο SoftOne, θα φανεί εδώ.</Note>
       ) : (
@@ -61,14 +63,14 @@ function Note({ children }: { children: React.ReactNode }) {
 function Bar({ parts, label }: { parts: { n: number; color: string; text: string }[]; label: string }) {
   const shown = parts.filter((p) => p.n > 0), total = shown.reduce((s, p) => s + p.n, 0) || 1;
   return (
-    <div className="grid gap-1.5 min-w-0">
-      <div role="img" aria-label={label} className="flex h-3 overflow-hidden rounded-md bg-eu-line-2">
+    <span className="grid gap-1.5 min-w-0">
+      <span role="img" aria-label={label} className="flex h-3 overflow-hidden rounded-md bg-eu-line-2">
         {shown.map((p, i) => <span key={i} className={i ? "border-l-2 border-white" : ""} style={{ width: `${(p.n / total) * 100}%`, background: p.color }} />)}
-      </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-eu-ink-3 text-[length:var(--fs-13)] tabular-nums">
+      </span>
+      <span className="flex flex-wrap gap-x-4 gap-y-1 text-eu-ink-3 text-[length:var(--fs-13)] tabular-nums">
         {shown.map((p, i) => <span key={i} className="inline-flex items-center gap-1.5"><i aria-hidden className="inline-block size-2.5 rounded-[3px]" style={{ background: p.color }} />{p.text}</span>)}
-      </div>
-    </div>
+      </span>
+    </span>
   );
 }
 
@@ -82,13 +84,13 @@ function notUndoneText(x: RunSummary["notUndone"]) {
   return [
     x.media && plural(x.media, "φωτογραφία ή βίντεο", "φωτογραφίες και βίντεο"),
     x.siteSpecs && plural(x.siteSpecs, "χαρακτηριστικό «Μόνο στο site»", "χαρακτηριστικά «Μόνο στο site»"),
-    x.specTable && `${plural(x.specTable, "χαρακτηριστικό", "χαρακτηριστικά")} που πρόσθεσε η νέα περιγραφή στον πίνακα του SoftOne`,
+    x.specTable && `${plural(x.specTable, "γραμμή", "γραμμές")} που έγραψε η εισαγωγή στον πίνακα χαρακτηριστικών του SoftOne`,
   ].filter(Boolean) as string[];
 }
 
 function RunRow({ run, open, onToggle, canUndo, onUndo, loadWrites }: { run: RunSummary; open: boolean; onToggle: () => void; canUndo: boolean; onUndo: () => void; loadWrites: Actions["loadWrites"] }) {
   const st = runStatus(run);
-  const meta = [whenLabel(run.at), run.staff ?? "Χρονοπρογραμματισμός", plural(run.items, "είδος", "είδη"), plural(run.fields, "πεδίο", "πεδία")].join(" · ");
+  const meta = [whenLabel(run.at), run.staff ?? (run.auto ? "Χρονοπρογραμματισμός" : "Χωρίς στοιχεία χρήστη"), plural(run.items, "είδος", "είδη"), plural(run.fields, "πεδίο", "πεδία")].join(" · ");
   const parts = runParts(run);
   return (
     <li className={`grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_27rem] gap-x-6 gap-y-3 items-center rounded-[14px] border bg-white p-4 ${open ? "border-eu-blue-light/40" : "border-eu-line"}`}>
@@ -104,9 +106,11 @@ function RunRow({ run, open, onToggle, canUndo, onUndo, loadWrites }: { run: Run
       </button>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <span style={CHIP[st.tone]} className="inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold whitespace-nowrap text-[length:var(--fs-13)]">{st.text}</span>
-        <Button variant="outline" className={`${BTN} text-[#b3271a] border-[#efc4bd] hover:bg-[#fbe9e6] hover:text-[#8f2414]`} disabled={!st.action || !canUndo} onClick={onUndo}>
-          <Undo2 className="size-[18px]" aria-hidden />{st.action ?? "Επαναφορά"}
-        </Button>
+        {run.auto
+          ? <p className="m-0 basis-full text-right text-eu-muted text-[length:var(--fs-13)]">{AUTO_NO_UNDO}</p>
+          : <Button variant="outline" className={`${BTN} text-[#b3271a] border-[#efc4bd] hover:bg-[#fbe9e6] hover:text-[#8f2414]`} disabled={!st.action || !canUndo} onClick={onUndo}>
+              <Undo2 className="size-[18px]" aria-hidden />{st.action ?? "Επαναφορά"}
+            </Button>}
       </div>
       {open && <RunDetail run={run} loadWrites={loadWrites} />}
     </li>
@@ -130,7 +134,7 @@ function RunDetail({ run, loadWrites }: { run: RunSummary; loadWrites: Actions["
           <>
             <h3 className="m-0 font-semibold text-eu-ink-3 text-[length:var(--fs-14)]">
               Αλλαγές ανά είδος ({all || data.items.length <= 3 ? n(data.items.length) : `3 από ${n(data.total)}`}
-              {!all && data.items.length > 3 && <>, <button type="button" className="cursor-pointer font-semibold text-eu-blue underline underline-offset-2 min-h-8" onClick={() => setAll(true)}>όλα</button></>})
+              {!all && data.items.length > 3 && <>, <button type="button" className="inline-flex items-center min-h-11 px-1 cursor-pointer font-semibold text-eu-blue underline underline-offset-2" onClick={() => setAll(true)}>όλα</button></>})
               {all && data.total > data.items.length && <span className="font-normal text-eu-muted"> · δείχνω τα πρώτα {n(data.items.length)}</span>}
             </h3>
             <ul className="m-0 p-0 list-none">
@@ -138,7 +142,7 @@ function RunDetail({ run, loadWrites }: { run: RunSummary; loadWrites: Actions["
             </ul>
           </>
         )}
-      {nu.length > 0 && <Note>Δεν αναιρούνται: <b className="font-semibold">{nu.join(" και ")}</b>. Αν χρειαστεί, σβήνονται από την καρτέλα του είδους.</Note>}
+      {nu.length > 0 && <Note>Δεν αναιρούνται: <b className="font-semibold">{nu.join(" και ")}</b>.</Note>}
     </div>
   );
 }
@@ -152,11 +156,12 @@ function ItemChanges({ it }: { it: RunItem }) {
       </div>
       <dl className="m-0 grid gap-1 text-[length:var(--fs-14)]">
         {it.fields.map((f) => (
-          <div key={f.field} className="grid grid-cols-[9.5rem_minmax(0,1fr)] gap-3">
+          <div key={f.field} className="grid grid-cols-[11.5rem_minmax(0,1fr)] gap-3">
             <dt className="text-eu-muted">{f.label}</dt>
             <dd className="m-0 text-eu-ink [overflow-wrap:anywhere]">
               {f.field === "created"
                 ? <>Νέο είδος. Με την επαναφορά <b className="font-semibold">απενεργοποιείται</b>, δεν διαγράφεται.</>
+                : !f.undoable ? <>{f.after}<span className="text-eu-muted"> · δεν αναιρείται</span></>
                 : <><s className="text-eu-muted">{f.before ?? "κενό"}</s> → {f.after ?? "κενό"}</>}
               {f.undone && <span className="ml-2 text-eu-muted text-[length:var(--fs-13)]">· επανήλθε</span>}
             </dd>
@@ -178,6 +183,8 @@ function UndoDialog({ run, undo, onClose }: { run: RunSummary; undo: Actions["un
   const [skipped, setSkipped] = useState<UndoSkip[]>([]);
   const [error, setError] = useState<string | null>(null);
   const nu = notUndoneText(run.notUndone);
+  // νέα είδη δεν είναι «πεδία»: το κουμπί λέει και τα δύο
+  const what = [run.left.fields && plural(run.left.fields, "πεδίου", "πεδίων"), run.left.created && plural(run.left.created, "νέου είδους", "νέων ειδών")].filter(Boolean).join(" και ");
 
   async function go() {
     setPhase("run"); setError(null);
@@ -206,12 +213,12 @@ function UndoDialog({ run, undo, onClose }: { run: RunSummary; undo: Actions["un
               <Line icon={<AlertTriangle className="size-[18px]" />} bg={di.warnSoft} fg={C.skip} title="Όπου κάποιος άλλαξε το πεδίο μετά την εισαγωγή, δεν το πειράζουμε" text="Θα δείτε στο τέλος ποια ήταν." />
               {nu.length > 0 && <Line icon={<Info className="size-[18px]" />} bg="#f3f5f9" fg="var(--eu-ink-3)" title="Δεν αναιρούνται" text={`${nu.join(" και ")}.`} />}
             </ul>
-            {phase === "run" && <p role="status" className="m-0 flex items-center gap-2 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Επαναφορά σε εξέλιξη· {n(restored)} από {n(total)} πεδία ως τώρα. Μην κλείσετε τη σελίδα.</p>}
+            {phase === "run" && <p role="status" className="m-0 flex items-center gap-2 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Επαναφορά σε εξέλιξη· {n(restored)} από {n(total)} αλλαγές ως τώρα. Μην κλείσετε τη σελίδα.</p>}
             <div className="flex flex-wrap justify-end gap-2.5">
               <Button variant="outline" className={BTN} disabled={phase === "run"} onClick={close}>Άκυρο</Button>
               <Button className={`${BTN} bg-[#b3271a] hover:bg-[#8f2414] text-white`} disabled={phase === "run" || !total} onClick={go}>
                 {phase === "run" ? <Loader2 className="size-[18px] animate-spin motion-reduce:animate-none" aria-hidden /> : <Undo2 className="size-[18px]" aria-hidden />}
-                Επαναφορά {plural(total, "πεδίου", "πεδίων")}
+                Επαναφορά {what || "0 πεδίων"}
               </Button>
             </div>
           </>
@@ -220,7 +227,7 @@ function UndoDialog({ run, undo, onClose }: { run: RunSummary; undo: Actions["un
             <DialogTitle className="m-0 font-semibold text-eu-ink-3 text-[length:var(--fs-16)]">{error ? "Η επαναφορά σταμάτησε" : "Επαναφορά ολοκληρώθηκε"}</DialogTitle>
             <DialogDescription className="sr-only">Αποτέλεσμα της επαναφοράς</DialogDescription>
             <div className="grid gap-1.5">
-              <b className="font-semibold text-eu-ink text-[length:var(--fs-32)] leading-none tabular-nums">{n(restored)} από {plural(total, "πεδίο", "πεδία")}</b>
+              <b className="font-semibold text-eu-ink text-[length:var(--fs-32)] leading-none tabular-nums">{n(restored)} από {plural(total, "αλλαγή", "αλλαγές")}</b>
               <Bar label={`${n(restored)} επανήλθαν, ${n(skipped.length)} έμειναν`} parts={[
                 { n: restored, color: C.back, text: `${n(restored)} επανήλθαν` },
                 { n: skipped.length, color: C.skip, text: `${n(skipped.length)} έμειναν όπως είναι` },

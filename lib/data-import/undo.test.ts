@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { undoPlan, runCounts, CHANGED_BY_OTHER, UNREADABLE, NO_PRICE_BEFORE, type Written } from "./undo";
+import { undoPlan, specRowsLeft, CHANGED_BY_OTHER, UNREADABLE, NO_PRICE_BEFORE, type Written } from "./undo";
 
 const w = (mtrl: number, field: string, before: string | null, after: string | null, id = `${mtrl}-${field}`): Written & { id: string } => ({ id, mtrl, field, before, after });
 
@@ -59,22 +59,12 @@ test("undoPlan: φωτογραφίες και «μόνο στο site» δεν α
   assert.equal(p.skipped.length, 1);
 });
 
-test("runCounts: ενημερώθηκαν / νέα / απενεργοποιήθηκαν, πεδία, αναιρέθηκαν, δεν αναιρούνται", () => {
-  const c = runCounts([
-    { mtrl: 1, field: "name", after: "x", undone: true }, { mtrl: 1, field: "webExcluded", after: "0", undone: false },
-    { mtrl: 2, field: "created", after: "AX", undone: false },
-    { mtrl: 3, field: "webExcluded", after: "1", undone: false }, { mtrl: 3, field: "active", after: "0", undone: false },
-    { mtrl: 4, field: "media", after: "5", undone: false }, { mtrl: 1, field: "media", after: "2", undone: false }, { mtrl: 1, field: "siteSpecs", after: "3", undone: false },
-  ]);
-  assert.deepEqual(c, { items: 3, fields: 5, undone: 1, updated: 1, created: 1, deactivated: 1, notUndone: { media: 7, siteSpecs: 3, specTable: 0 }, left: { fields: 3, items: 2, created: 1 } });
-});
-
-test("runCounts: ό,τι μένει — είδος με όλα αναιρεμένα δεν μετρά", () => {
-  const c = runCounts([{ mtrl: 1, field: "name", after: "x", undone: true }, { mtrl: 2, field: "created", after: "X", undone: true }, { mtrl: 3, field: "name", after: "y", undone: false }]);
-  assert.deepEqual(c.left, { fields: 1, items: 1, created: 0 });
-});
-
-test("runCounts: ίδιο πεδίο δύο φορές = ένα πεδίο", () => {
-  const c = runCounts([{ mtrl: 1, field: "name", after: "a", undone: true }, { mtrl: 1, field: "name", after: "b", undone: false }, { mtrl: 1, field: "media", after: "2", undone: false }, { mtrl: 1, field: "media", after: "3", undone: false }]);
-  assert.deepEqual([c.fields, c.undone, c.left.fields, c.notUndone.media], [1, 0, 1, 5]);
+test("specRowsLeft: νέα ομάδα → όλες οι γραμμές που γράφτηκαν· μόνο νέα περιγραφή → όσα χαρακτηριστικά δεν είχε η παλιά", () => {
+  assert.equal(specRowsLeft(["webGroup"], 14, [], []), 14);
+  assert.equal(specRowsLeft(["webGroup", "longDesc"], 9, ["Χρώμα"], ["Χρώμα", "Βάρος"]), 9);
+  assert.equal(specRowsLeft(["longDesc"], 12, ["Χρώμα", "Βάρος"], ["χρώμα", "Βάρος", "Ισχύς", "Τάση"]), 2);
+  assert.equal(specRowsLeft(["longDesc"], 0, [], ["Ισχύς"]), 0); // ο πίνακας δεν γράφτηκε
+  assert.equal(specRowsLeft(["name"], 0, [], []), 0);
+  // ο απευθείας γέμισμα του πίνακα (χωρίς αλλαγή πεδίων) μετρά όσες γραμμές γράφτηκαν
+  assert.equal(specRowsLeft([], 7, [], []), 7);
 });

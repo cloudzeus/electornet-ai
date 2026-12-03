@@ -5,7 +5,13 @@ const TZ = "Europe/Athens";
 const dayOf = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 const shortDay = (d: Date) => d.toLocaleDateString("el-GR", { day: "numeric", month: "numeric", timeZone: TZ });
 
-export function runStatus(r: { fields: number; undone: number; undoneAt: string | null }): { tone: RunTone; text: string; action: string | null } {
+/** Οι εκτελέσεις του χρονοπρογραμματισμού XML (όνομα εργασίας «XML · <προμηθευτής>»): φαίνονται, αλλά δεν αναιρούνται. */
+export const XML_JOB_PREFIX = "XML · ";
+export const isAutoRun = (fileName: string | null | undefined) => !!fileName?.startsWith(XML_JOB_PREFIX);
+export const AUTO_NO_UNDO = "Οι αυτόματες εισαγωγές XML δεν αναιρούνται από εδώ: η επόμενη ενημέρωση του feed θα τις ξανάγραφε.";
+
+export function runStatus(r: { fields: number; undone: number; undoneAt: string | null; auto?: boolean }): { tone: RunTone; text: string; action: string | null } {
+  if (r.auto) return { tone: "none", text: "Αυτόματη εισαγωγή XML", action: null };
   if (!r.fields) return { tone: "none", text: "Τίποτα για αναίρεση", action: null };
   if (!r.undone) return { tone: "ok", text: "Μπορεί να αναιρεθεί", action: "Επαναφορά" };
   if (r.undone >= r.fields) return { tone: "done", text: `Αναιρέθηκε${r.undoneAt ? ` ${shortDay(new Date(r.undoneAt))}` : ""}`, action: null };

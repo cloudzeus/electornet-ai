@@ -14,14 +14,14 @@ export const dynamic = "force-dynamic";
 /** Κέντρο εισαγωγής: ένα σημείο για κάθε αρχείο — ανέβασμα, αυτόματη αναγνώριση, «Τι θέλεις να κάνεις», συνέχεια στον σωστό οδηγό· από κάτω το ιστορικό εκτελέσεων με «Επαναφορά». */
 export default async function ImportHubPage() {
   const user = await requirePermission("catalog.products.write");
-  const [history, writeOn] = await Promise.all([recentRuns(20).catch((e) => { console.error("[import-history]", e); return { enabled: true, runs: [] }; }), itemWriteEnabled()]);
+  const [history, writeOn] = await Promise.all([recentRuns(20).catch((e) => { console.error("[import-history]", e); return { enabled: true, runs: [], failed: true }; }), itemWriteEnabled()]);
   const syncOk = can(user.permissions, "catalog.sync.run");
   const cantWhy = !syncOk ? "Για «Επαναφορά» χρειάζεται και το δικαίωμα «Εκτέλεση συγχρονισμού ERP»." : !writeOn ? "Η «Επαναφορά» γράφει στο SoftOne: ανοίγει όταν είναι ανοιχτές οι «Αλλαγές προϊόντων προς SoftOne» (Ρυθμίσεις → SoftOne)." : undefined;
   return (
     <div className="grid gap-4 min-w-0">
       <Link href="/admin/catalog/templates" className="inline-flex items-center gap-1 min-h-11 md:min-h-9 w-fit font-bold text-eu-blue text-[length:var(--fs-13)] hover:underline"><ArrowLeft className="size-4" aria-hidden /> Templates & excel</Link>
       <ImportHub />
-      <RunHistory enabled={history.enabled} runs={history.runs} canUndo={syncOk && writeOn} cantWhy={cantWhy} actions={{ loadWrites: importRunWrites, undo: undoImportRun }} />
+      <RunHistory enabled={history.enabled} failed={"failed" in history} runs={history.runs} canUndo={syncOk && writeOn} cantWhy={cantWhy} actions={{ loadWrites: importRunWrites, undo: undoImportRun }} />
     </div>
   );
 }

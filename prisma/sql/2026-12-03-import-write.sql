@@ -11,7 +11,11 @@ CREATE TABLE IF NOT EXISTS "ImportWrite" (
   "undoneAt"  TIMESTAMP(3),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "staffId"   TEXT,
-  "fileName"  TEXT
+  "fileName"  TEXT,
+  "specsBefore" INTEGER,
+  "specsAfter"  INTEGER
 );
-CREATE INDEX IF NOT EXISTS "ImportWrite_jobId_idx" ON "ImportWrite"("jobId");
-CREATE INDEX IF NOT EXISTS "ImportWrite_createdAt_idx" ON "ImportWrite"("createdAt");
+-- ανά εκτέλεση και είδος (αλλαγές ανά είδος, παρτίδες επαναφοράς)· ημερομηνία + εκτέλεση για τις πρόσφατες εκτελέσεις
+CREATE INDEX IF NOT EXISTS "ImportWrite_jobId_mtrl_idx" ON "ImportWrite"("jobId", "mtrl");
+CREATE INDEX IF NOT EXISTS "ImportWrite_createdAt_jobId_idx" ON "ImportWrite"("createdAt", "jobId");
+-- Διατήρηση: τίποτα δεν σβήνεται· το ιστορικό δείχνει μόνο εκτελέσεις των τελευταίων 90 ημερών (RETENTION_DAYS στο history.ts).

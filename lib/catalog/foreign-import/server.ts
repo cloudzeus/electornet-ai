@@ -994,7 +994,7 @@ export async function deactivateMissing(jobId: string, ids: string[], staffId: s
       if (!web.ok) { out.push({ id, ok: false, error: web.error ?? "Το SoftOne δεν δέχτηκε την «Εξαίρεση Web»." }); continue; }
       const act = { active: { from: true, to: false } };
       const w = await writeItem(p.mtrl, act);
-      await recordWrites(run, itemWrites(p.mtrl, act, w.written));
+      await recordWrites(run, () => itemWrites(p.mtrl, act, w));
       await syncItem(p.mtrl, "manual"); await projectItem(p.mtrl);
       if (!w.ok) { out.push({ id, ok: false, error: `Βγήκε από το eshop («Εξαίρεση Web»), αλλά δεν έγινε ανενεργό στο SoftOne: ${w.error ?? "το SoftOne δεν δέχτηκε την αλλαγή."}` }); continue; }
       out.push({ id, ok: true });
