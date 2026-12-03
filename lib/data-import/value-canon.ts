@@ -135,6 +135,8 @@ export const presenceValue = (v: string): "Ναι" | "Όχι" | null => yesNoVal
 /** Χαρακτηριστικά «υπάρχει / δεν υπάρχει» από το όνομα — ίδιος κανόνας στα φίλτρα του eshop (facet-values) και στην εισαγωγή. */
 export const SMART_NAME = /^smart( tv)?$/, PRESENCE_NAME = /^(wi ?fi|bluetooth|nfc|airplay|chromecast|ασυρματη)/;
 export const presenceName = (name: string) => { const t = plainText(name); return SMART_NAME.test(t) || PRESENCE_NAME.test(t); };
+/** Χωρίς καμία δική μας τιμή για τεκμήριο: μόνο το ακριβές όνομα («Wi-Fi», όχι «Wi-Fi standard» / «Bluetooth έκδοση»). */
+export const presenceExact = (name: string) => /^(wi ?fi|bluetooth|nfc|airplay|chromecast|smart( tv)?)$/.test(plainText(name));
 
 // ---- Ανάλυση οθόνης: «4K 3840x2160», «3 840 x 2 160 pixels», «FHD (1920 X 1080)» = ίδια pixels, άλλη γραφή ----
 const RES_KEY = /αναλυση|resolution/;

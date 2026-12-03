@@ -80,6 +80,8 @@ test("Ναι/Όχι από το όνομα (κανόνας φίλτρων): αν
   assert.equal(canonValue("Smart", uniformValue("Smart", "None", MIX).value).value, "Όχι");
   // καμία δική μας τιμή: πάλι Ναι/Όχι από το όνομα
   assert.deepEqual(uniformValue("Wi-Fi", "802.11ac", ex()), { value: "Ναι", changed: true, isNew: false, ours: 0 });
+  // χωρίς δικές μας τιμές και όνομα που δεν είναι ακριβές: όχι Ναι/Όχι
+  for (const k of ["Wi-Fi standard", "Bluetooth έκδοση", "Smart TV λειτουργικό"]) assert.equal(uniformValue(k, "802.11ac", ex()).value, "802.11ac", k);
   // Bluetooth με εκδόσεις στις δικές μας: δεν γίνεται «Ναι»
   assert.notEqual(uniformValue("Bluetooth", "5.3 LE", ex(["5.0", 4], ["5.3", 2])).value, "Ναι");
 });

@@ -25,7 +25,7 @@ const CACHE_MS = 30 * 24 * 3600_000;
 export const LATER_NOTE = "Icecat/EPREL μετά την εκτέλεση";
 export const SKIPPED_NOTE = "Icecat/EPREL: δεν έγινε (όριο χρόνου) — ξανατρέξε την εισαγωγή για να συμπληρωθεί";
 
-export interface EnrichRow { key: string; ean: string | null; code: string; model: string | null; brand: string; title: string; groupS1Id: number | null; /** υπάρχον προϊόν: για την cache (ProductEnrichment / EPREL) */ productId?: string | null; /** το είδος έχει ήδη φωτογραφίες (ή τις φέρνει το αρχείο): του Icecat δεν προστίθενται */ hasImages?: boolean; /** η απάντηση Icecat που φέραμε ήδη (πριν την κατηγορία): δεν ξαναζητείται */ icecat?: IcecatHit }
+export interface EnrichRow { key: string; ean: string | null; code: string; model: string | null; brand: string; /** η μάρκα όπως στο αρχείο: δεύτερη δοκιμή στο Icecat αν η δική μας δεν βρει */ brandRaw?: string; title: string; groupS1Id: number | null; /** υπάρχον προϊόν: για την cache (ProductEnrichment / EPREL) */ productId?: string | null; /** το είδος έχει ήδη φωτογραφίες (ή τις φέρνει το αρχείο): του Icecat δεν προστίθενται */ hasImages?: boolean; /** η απάντηση Icecat που φέραμε ήδη (πριν την κατηγορία): δεν ξαναζητείται */ icecat?: IcecatHit }
 /** `later`: δεν έγινε ακόμη (όριο γραμμών ή χρόνου)· `eprelModel`: βρέθηκε ΤΩΡΑ στο EPREL (όχι από cache) — η ετικέτα δένεται στο προϊόν μετά την εκτέλεση */
 export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; groupS1Id: number | null; eprelModel?: string; later?: boolean; /** η κατηγορία του προϊόντος στο Icecat (τεκμήριο κατηγορίας) */ icecatCategory?: string; /** γραμμή χωρίς ομάδα: η απάντηση Icecat που φέραμε για την κατηγορία — η εκτέλεση δεν ξαναρωτά */ icecatHit?: IcecatHit }
 
@@ -92,7 +92,7 @@ export async function runEnrich(rows: EnrichRow[], opts: EnrichOpts, d: EnrichDe
     const e: Enriched = { layers: [], images: [], notes: [], groupS1Id: r.groupS1Id };
     if (opts.icecat) {
       try {
-        const hit = c?.icecat ?? r.icecat ?? (await d.icecat(icecatQuery(r)));
+        const hit = c?.icecat ?? r.icecat ?? (await askIcecat(d, r));
         if (hit.status === "found") {
           if (hit.category) e.icecatCategory = hit.category;
           const defs = g.specs.map((s) => ({ key: s.name, name: s.name }));
@@ -126,6 +126,11 @@ export async function runEnrich(rows: EnrichRow[], opts: EnrichOpts, d: EnrichDe
 }
 
 const icecatQuery = (r: EnrichRow) => ({ ean: r.ean, sku: r.code, modelCode: r.model, brand: r.brand });
+/** Icecat με τη δική μας μάρκα· «δεν βρέθηκε» και άλλη γραφή στο αρχείο → μία ακόμη με τη γραφή του αρχείου (όπως ψάχνει το βήμα πριν την αντιστοίχιση). */
+async function askIcecat(d: Pick<EnrichDeps, "icecat">, r: EnrichRow): Promise<IcecatHit> {
+  const hit = await d.icecat(icecatQuery(r)), raw = r.brandRaw?.trim();
+  return hit.status === "none" && raw && raw.toLowerCase() !== r.brand.trim().toLowerCase() ? d.icecat({ ...icecatQuery(r), brand: raw }) : hit;
+}
 
 /**
  * Κάθε στοιχείο «τρέχει» απέναντι στον χρόνο που μένει ως το `deadline`: όποιο δεν τελειώσει (κλήση που κόλλησε) ή δεν ξεκίνησε
@@ -149,7 +154,7 @@ async function raceBudget<T, R>(items: T[], deadline: number, now: () => number,
  */
 export async function prefetchIcecat(rows: EnrichRow[], d: Pick<EnrichDeps, "icecat" | "now">, limits: { budgetMs: number; cap: number }): Promise<{ hits: Map<string, IcecatHit>; late: string[] }> {
   const hits = new Map<string, IcecatHit>(), late: string[] = rows.slice(limits.cap).map((r) => r.key);
-  const ask = async (r: EnrichRow): Promise<IcecatHit> => { try { return await d.icecat(icecatQuery(r)); } catch (e) { return { status: "failed", specs: [], error: errText(e) }; } };
+  const ask = async (r: EnrichRow): Promise<IcecatHit> => { try { return await askIcecat(d, r); } catch (e) { return { status: "failed", specs: [], error: errText(e) }; } };
   await raceBudget(rows.slice(0, limits.cap), d.now() + limits.budgetMs, d.now, ask, (r, h) => hits.set(r.key, h), (r) => late.push(r.key));
   return { hits, late };
 }

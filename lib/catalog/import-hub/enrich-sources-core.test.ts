@@ -203,3 +203,16 @@ test("fillFrom: με `write` η τιμή του Icecat περνά από την 
   const r = fillFrom({}, {}, e, [{ name: "Smart TV", code: 9, options: [] }], {}, (name, v) => (name === "Smart TV" && v === "QuuxOS TV" ? "Ναι" : v));
   assert.deepEqual(r.add, { "Smart TV": "Ναι" });
 });
+
+test("Icecat: «δεν βρέθηκε» με τη δική μας μάρκα → μία ακόμη δοκιμή με τη γραφή του αρχείου (ίδιο με το βήμα)", async () => {
+  const asked: string[] = [];
+  const icecat = async (p: { brand: string }) => { asked.push(p.brand); return p.brand === "AX" ? { status: "found" as const, specs: [{ key: "Colour", value: "Black" }] } : { status: "none" as const, specs: [] }; };
+  const r = { key: "1", ean: null, code: "AX-410-B", model: "AX-410-B", brand: "AX Electronics", brandRaw: "AX", title: "Τηλεόραση", groupS1Id: null };
+  const { hits } = await prefetchIcecat([r], { icecat, now: () => 0 }, { budgetMs: 1000, cap: 5 });
+  assert.equal(hits.get("1")?.status, "found");
+  assert.deepEqual(asked, ["AX Electronics", "AX"]);
+  // ίδια γραφή (ή καμία): μία κλήση
+  asked.length = 0;
+  await prefetchIcecat([{ ...r, brandRaw: "ax electronics" }], { icecat, now: () => 0 }, { budgetMs: 1000, cap: 5 });
+  assert.deepEqual(asked, ["AX Electronics"]);
+});

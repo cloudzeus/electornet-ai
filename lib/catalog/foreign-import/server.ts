@@ -186,7 +186,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       const newTodo = noCat.filter((r) => !doneOf(r.rowNo));
       const qOf = (r: ForeignRow): EnrichRow => {
         const it = itemOfEarly.get(mtrlOf.get(r.rowNo) ?? -1), bId = r.brandId ?? (it?.manufacturerS1Id != null ? brandOfS1.get(String(it.manufacturerS1Id)) : undefined);
-        return { key: keyOf(r.rowNo), ean: normEan(t(r.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? enrichIdsOf(r).code, model: t(r.fields.factoryCode) || it?.factoryCode || null, brand: enrichIdsOf(r, bId && brandName.get(bId)).brand, title: t(r.fields.name), groupS1Id: null };
+        return { key: keyOf(r.rowNo), ean: normEan(t(r.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? enrichIdsOf(r).code, model: t(r.fields.factoryCode) || it?.factoryCode || null, brand: enrichIdsOf(r, bId && brandName.get(bId)).brand, brandRaw: r.brandRaw, title: t(r.fields.name), groupS1Id: null };
       };
       const t0 = Date.now(), base = enrich?.applyBudgetMs ?? ENRICH_PREVIEW_BUDGET_MS;
       const { hits, late } = await prefetchIcecatRows([...knownTodo, ...newTodo].map(qOf), { budgetMs: base, cap: enrich?.applyBudgetMs !== undefined ? Infinity : ENRICH_ROW_CAP });
@@ -411,7 +411,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       const it = c.mtrl != null ? itemOf.get(c.mtrl) : undefined, pid = c.mtrl != null ? productOf.get(String(c.mtrl))?.id ?? null : null;
       return {
         key: keyOf(c.row.rowNo), ean: normEan(t(c.row.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? (t(c.row.fields.code) || t(c.row.fields.factoryCode)),
-        model: t(c.row.fields.factoryCode) || it?.factoryCode || null, brand: enrichIdsOf(c.row, c.plan.card?.brand).brand, title: c.plan.title, groupS1Id: c.groupS1Id, productId: pid,
+        model: t(c.row.fields.factoryCode) || it?.factoryCode || null, brand: enrichIdsOf(c.row, c.plan.card?.brand).brand, brandRaw: c.row.brandRaw, title: c.plan.title, groupS1Id: c.groupS1Id, productId: pid,
         hasImages: c.row.media.image.length > 0 || (!!pid && mainImage.has(pid)),
         // ό,τι φέραμε για την κατηγορία (σε αυτή ή στην προηγούμενη εκτέλεση) δεν ξαναζητείται
         icecat: icecatPre.get(c.row.rowNo) ?? enrich?.done?.[c.row.rowNo]?.icecatHit,
@@ -589,7 +589,7 @@ export async function enrichFoundFor(input: { sheet: string[][]; headerRow: numb
   const t = (s?: string) => (s ?? "").trim();
   const all: EnrichRow[] = toRows(input.sheet, input.headerRow, rest, names, groupOf).flatMap((r) => {
     const g = r.categoryId ? groupOf?.(r.categoryId) : null;
-    return g == null ? [] : [{ key: String(r.rowNo), ean: normEan(t(r.fields.barcode)), ...enrichIdsOf(r, r.brandId && names?.(r.brandId)), title: t(r.fields.name), groupS1Id: g }];
+    return g == null ? [] : [{ key: String(r.rowNo), ean: normEan(t(r.fields.barcode)), ...enrichIdsOf(r, r.brandId && names?.(r.brandId)), brandRaw: r.brandRaw, title: t(r.fields.name), groupS1Id: g }];
   });
   const rows = sampleByGroup(all, ENRICH_ROW_CAP), ids = [...new Set(rows.map((r) => r.groupS1Id!))];
   const groups = await loadGroups(ids);

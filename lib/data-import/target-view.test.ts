@@ -47,6 +47,10 @@ test("γραμμές ανά στόχο: ματιά πρώτα, μετά έτοι
   assert.equal(rows[0].options.find((o) => o.key === "αναλυση οθονης")?.used, "Ανάλυση Οθόνης");
   // απορριφθείσα πρόταση («Κανένα») → κενό
   assert.equal(targetRows(G, map, new Set(["Εύρος Οθόνης"])).find((r) => r.target.key === "Εύρος Οθόνης")?.status, "empty");
+  // νέα πρόταση AI περνά πάνω από το «Κανένα» (χωρίς να το σβήσει): το Vesa προτείνεται για το Εύρος Οθόνης
+  const ai: TVGroup = { ...G, labels: G.labels.map((l) => (l.key === "vesa" ? { ...l, suggestion: { key: "Εύρος Οθόνης", how: "ai", sure: false } } : l)) };
+  const r = targetRows(ai, map, new Set(["Εύρος Οθόνης"])).find((x) => x.target.key === "Εύρος Οθόνης")!;
+  assert.deepEqual([r.status, r.proposal?.key], ["look", "vesa"]);
 });
 
 test("ένα ανά στόχο: η νέα ετικέτα παίρνει τη θέση, η παλιά πάει στο «υπόλοιπο»· «Κανένα» αδειάζει", () => {
@@ -105,7 +109,7 @@ test("πηγές: Icecat / EPREL μόνο σε κενά· βέβαιη = έτο�
   assert.deepEqual([by("Ανάλυση Οθόνης").status, by("Ανάλυση Οθόνης").source], ["look", "icecat"]);
   assert.deepEqual([by("Ενεργειακή Κλάση").status, by("Ενεργειακή Κλάση").source, by("Ενεργειακή Κλάση").sourceCount], ["ready", "eprel", 40]);
   // το αρχείο γεμίζει το Χρώμα: μένει του αρχείου, με σημείωση ότι το έχει και το Icecat
-  assert.deepEqual([by("Χρώμα").status, by("Χρώμα").source, by("Χρώμα").alsoIcecat], ["ready", undefined, 20]);
+  assert.deepEqual([by("Χρώμα").status, by("Χρώμα").source, by("Χρώμα").alsoIcecat, by("Χρώμα").alsoIcecatKey], ["ready", undefined, 20, "colour"]);
   assert.deepEqual(groupCounts(rows), { ready: 1, icecat: 1, eprel: 1, look: 2, auto: 1, empty: 0 });
   // «Δέξου» στην πρόταση του Icecat → έτοιμο· «Κανένα» → κενό (καμία πηγή)
   assert.equal(withSources(targetRows(G2, map2), src, { "Ανάλυση Οθόνης": "display resolution" }).find((r) => r.target.key === "Ανάλυση Οθόνης")!.status, "ready");
@@ -120,9 +124,12 @@ test("πηγές: Icecat / EPREL μόνο σε κενά· βέβαιη = έτο�
 test("icecatMapOf: η εγγραφή = ό,τι δείχνει η οθόνη — μόνο «έτοιμο από Icecat», όλα τα άλλα ignore", () => {
   const map2 = prefillGroup(G2, {}).map, src = { icecat: { labels: ICE, searched: 50 } };
   const of = (picks: Record<string, string>) => icecatMapOf(ICE, withSources(targetRows(G2, map2), src, picks));
-  // το Χρώμα το γεμίζει το αρχείο: η βέβαιη ετικέτα του Icecat ΔΕΝ γράφει (η οθόνη δείχνει «από το αρχείο»)
-  assert.deepEqual(of({}), { "usb cloning": "USB Cloning", "display resolution": "ignore", colour: "ignore" });
-  assert.deepEqual(of({ "Ανάλυση Οθόνης": "display resolution", "USB Cloning": "none" }), { "usb cloning": "ignore", "display resolution": "Ανάλυση Οθόνης", colour: "ignore" });
+  // το Χρώμα το γεμίζει το αρχείο σε κάποια είδη: η βέβαιη ετικέτα του Icecat γράφει (μόνο στα είδη χωρίς τιμή αρχείου, mergeSources)
+  // — η οθόνη το λέει στη γραμμή («το Icecat μόνο στα είδη χωρίς τιμή»)
+  assert.deepEqual(of({}), { "usb cloning": "USB Cloning", "display resolution": "ignore", colour: "Χρώμα" });
+  assert.deepEqual(of({ "Ανάλυση Οθόνης": "display resolution", "USB Cloning": "none" }), { "usb cloning": "ignore", "display resolution": "Ανάλυση Οθόνης", colour: "Χρώμα" });
+  // «Κανένα» στο Χρώμα (καμία πηγή): ούτε συμπλήρωμα από Icecat
+  assert.equal(of({ "Χρώμα": "none" }).colour, "ignore");
   // ο στόχος γεμίζει από EPREL: το Icecat δεν γράφει εκεί
   const ep = { ...src, eprel: { target: "USB Cloning", matched: 3, searched: 5, samples: [] } };
   assert.equal(icecatMapOf(ICE, withSources(targetRows(G2, map2), ep, {}))["usb cloning"], "ignore");

@@ -1,6 +1,6 @@
 // Ενιαίες τιμές για ΝΕΕΣ εγγραφές της εισαγωγής: η τιμή του αρχείου γράφεται με τη μορφή που ήδη χρησιμοποιούμε («BLACK» →
 // «Μαύρο», «Ε» → «E»). Ίδια συνάρτηση στην προεπισκόπηση και στην εγγραφή. Τα υπάρχοντα Spec δεν αλλάζουν ποτέ. Καθαρή TS.
-import { canonValue, pickCanon, presenceName, presenceValue, resolutionOf, variantKey } from "./value-canon";
+import { canonValue, pickCanon, presenceExact, presenceName, presenceValue, resolutionOf, variantKey } from "./value-canon";
 import { matchValue, valueNorm } from "./value-match";
 import { existingKind, isInchCm, type Existing } from "./value-evidence";
 
@@ -31,10 +31,10 @@ export function uniformValue(key: string, raw: string, existing: Existing, choic
   const ours = (xs: Existing) => xs.reduce((n, e) => n + e.count, 0);
   const snap = (xs: Existing): Uniform => { const value = pickCanon(key, xs); return { value, changed: value !== v, isNew: false, ours: ours(xs) }; };
   // χαρακτηριστικό Ναι/Όχι (≥ 80 % των δικών μας, ή όνομα «Smart TV», «Bluetooth»… όπως στα φίλτρα του eshop): περιγραφή
-  // («Google TV») = υπάρχει → «Ναι», αρνητικό → «Όχι». Με όνομα μόνο: χρειάζεται έστω ένα δικό μας Ναι/Όχι ή καμία δική μας τιμή,
+  // («Google TV») = υπάρχει → «Ναι», αρνητικό → «Όχι». Με όνομα μόνο: χρειάζεται έστω ένα δικό μας Ναι/Όχι, ή καμία δική μας τιμή και ακριβές όνομα («Wi-Fi», όχι «Wi-Fi standard»),
   // αλλιώς ένα «Bluetooth» με εκδόσεις («5.3») θα γινόταν «Ναι».
   const share = yesNoShare(key, existing);
-  if (c.value !== "Ναι" && c.value !== "Όχι" && (share >= YESNO_MIN || (presenceName(key) && (share > 0 || !existing.length)))) {
+  if (c.value !== "Ναι" && c.value !== "Όχι" && (share >= YESNO_MIN || (presenceName(key) && share > 0) || (!existing.length && presenceExact(key)))) {
     const yn = presenceValue(v), xs = yn ? existing.filter((e) => canonValue(key, e.value).value === yn) : [];
     if (yn) return xs.length ? snap(xs) : { value: yn, changed: true, isNew: false, ours: 0 };
   }

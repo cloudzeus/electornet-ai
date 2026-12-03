@@ -70,10 +70,10 @@ export const sourcesOf = (f: EnrichFound | null | undefined): Record<string, Gro
     ...(f?.icecat ? { icecat: { labels: toCellLabels(g.labels), searched: g.searched } } : {}), ...(g.eprel ? { eprel: g.eprel } : {}),
   }]));
 /** Για την εγγραφή: ομάδα → ετικέτα Icecat → χαρακτηριστικό | "ignore" — από ΤΙΣ ΙΔΙΕΣ γραμμές με την οθόνη (`withSources`). */
-export const icecatMapFor = (f: EnrichFound | null | undefined, groups: CellGroup[], map: Record<string, Record<string, string>>, dismissed: Record<string, Set<string>>, picks: Record<string, SourcePicks>) =>
+export const icecatMapFor = (f: EnrichFound | null | undefined, groups: CellGroup[], map: Record<string, Record<string, string>>, dismissed: Record<string, Set<string>>, picks: Record<string, SourcePicks>, aiPicks: Record<string, SpecAiPick[]>) =>
   Object.fromEntries(Object.entries(sourcesOf(f)).flatMap(([k, s]) => {
     const g = groups.find((x) => x.key === k);
-    return s.icecat && g ? [[k, icecatMapOf(s.icecat.labels, withSources(targetRows(g, map[k] ?? {}, dismissed[k]), s, picks[k] ?? {}))]] : [];
+    return s.icecat && g ? [[k, icecatMapOf(s.icecat.labels, screenRows(g, map[k] ?? {}, dismissed[k], s, picks[k] ?? {}, aiPicks[k]).rows)]] : [];
   }));
 /** Η αναζήτηση στο βήμα: αποτέλεσμα για τις τωρινές ομάδες (`key` = reloadKey) και οι ρητές επιλογές πηγής ανά ομάδα/στόχο. */
 export type FoundState = { key: string; data: EnrichFound } | null;
@@ -85,6 +85,15 @@ const withAi = (g: CellGroup, picks: SpecAiPick[] | undefined, map: Record<strin
     return p && !g.targets.some((t) => t.key === map[l.key]) ? { ...l, suggestion: { key: p.target, how: "ai", sure: false, evidence: { score: p.confidence, reason: p.reason } } } : l;
   }),
 };
+
+/**
+ * Οι γραμμές μιας ομάδας ΟΠΩΣ στην οθόνη (προτάσεις AI, «Κανένα», Icecat/EPREL): η οθόνη και το `icecatMapFor` της εγγραφής.
+ * Πρόταση AI δεν κρύβει ρητή αποδοχή του Icecat στον ίδιο στόχο.
+ */
+export function screenRows(g0: CellGroup, map: Record<string, string>, dismissed: Set<string> | undefined, src: GroupSources, picks: SourcePicks, ai: SpecAiPick[] | undefined) {
+  const g = withAi(g0, ai?.filter((p) => !picks[p.target] || picks[p.target] === "none"), map);
+  return { g, rows: withSources(targetRows(g, map, dismissed), src, picks) };
+}
 
 /** Ομάδα → ετικέτες που ο χρήστης άγγιξε ρητά (επιλογή, «Κανένα», αλλαγή): η προσυμπλήρωση δεν τις ξαναμετακινεί ποτέ. */
 export type Touched = Record<string, Set<string>>;
@@ -146,6 +155,7 @@ type Props = {
   /** ρητές επιλογές πηγής: ομάδα → στόχος → ετικέτα Icecat | "none" · null = καμία ρητή */ sourcePicks: Record<string, SourcePicks>; onSourcePick: (group: string, target: string, v: string | null) => void;
   /** «Κανένα» σε πρόταση του αρχείου (ομάδα → στόχοι)· στον γονέα, για να βγαίνει ο ίδιος `icecatMap` με την οθόνη */
   dismissed: Record<string, Set<string>>; onDismissed: (f: (d: Record<string, Set<string>>) => Record<string, Set<string>>) => void;
+  /** προτάσεις AI ανά ομάδα (πρόταση, ποτέ απόφαση)· στον γονέα για τον ίδιο λόγο */ aiPicks: Record<string, SpecAiPick[]>; onAiPicks: (group: string, picks: SpecAiPick[]) => void;
 };
 type ViewExtra = {
   /** «Ψάξε τώρα» (λείπει = χωρίς αναζήτηση) · `key` = για ποιες ομάδες */ search?: { key: string; cap: number; run: () => Promise<EnrichFound | { error: string }> };
@@ -200,7 +210,7 @@ export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGr
 }
 
 /** Η προβολή χωρίς φόρτωση (και για προσωρινή σελίδα με ψεύτικα δεδομένα): επισκόπηση, ανοιχτή ομάδα, τιμές, αποκωδικοποιήσεις. */
-export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: touchedIn, value, onChange, onSet, decodes, onDecode, decodeTargets, valueMap, onValueMap, enrich, barcodeBroken, found, onFound, sourcePicks, onSourcePick, dismissed, onDismissed: setDismissed, search, aiOff, askAi }: Props & ViewExtra & {
+export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: touchedIn, value, onChange, onSet, decodes, onDecode, decodeTargets, valueMap, onValueMap, enrich, barcodeBroken, found, onFound, sourcePicks, onSourcePick, dismissed, onDismissed: setDismissed, aiPicks, onAiPicks, search, aiOff, askAi }: Props & ViewExtra & {
   groups: CellGroup[]; /** μνήμη τιμών */ memoryOn: boolean; /** μνήμη ετικετών */ labelMemoryOn: boolean; notes: Record<string, MovedNote[]>; touched?: Touched;
 }) {
   const own = useRef<Touched>({}), touched = touchedIn ?? own.current;
@@ -217,12 +227,9 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
   const [lastPick, setLastPick] = useState<{ group: string; label: string; target: string } | null>(null);
   /** «Ψάξε τώρα» σε εξέλιξη / σφάλμα · προτάσεις AI ανά ομάδα (τοπικά: πρόταση, ποτέ απόφαση) */
   const [searching, setSearching] = useState(false), [searchErr, setSearchErr] = useState<string | undefined>();
-  const [ai, setAi] = useState<Record<string, { busy?: boolean; picks?: SpecAiPick[]; note?: string }>>({});
+  const [ai, setAi] = useState<Record<string, { busy?: boolean; note?: string }>>({});
   const fnd = search && found?.key === search.key ? found.data : null, src = sourcesOf(fnd);
-  const rowsOf = (g: CellGroup) => withSources(targetRows(g, value[g.key] ?? {}, dismissed[g.key]), src[g.key] ?? {}, sourcePicks[g.key] ?? {});
-  // πρόταση AI δεν κρύβει ρητή αποδοχή του Icecat στον ίδιο στόχο
-  const aiFor = (gk: string) => ai[gk]?.picks?.filter((p) => { const sp = sourcePicks[gk]?.[p.target]; return !sp || sp === "none"; });
-  const all = groups.map((g0) => { const g = withAi(g0, aiFor(g0.key), value[g0.key] ?? {}); return { g, rows: rowsOf(g) }; });
+  const all = groups.map((g0) => screenRows(g0, value[g0.key] ?? {}, dismissed[g0.key], src[g0.key] ?? {}, sourcePicks[g0.key] ?? {}, aiPicks[g0.key]));
   const [open, setOpen] = useState<string | null>(() => (all.find((x) => x.rows.some((r) => r.status === "look")) ?? all[0])?.g.key ?? null);
   const setGroup = (gk: string, m: Record<string, string>) => onSet({ ...value, [gk]: m });
 
@@ -283,9 +290,9 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
         labels: free.map((l) => ({ key: l.key, label: l.label, samples: l.samples.slice(0, 5) })),
       });
       const note = "error" in r ? r.error : r.length ? fmt(L.group.aiDone, { n: r.length }) : L.group.aiNone;
-      setAi((m) => ({ ...m, [g.key]: { picks: "error" in r ? m[g.key]?.picks : r, note } }));
-      // οι νέες προτάσεις δεν κρύβονται πίσω από παλιό «Κανένα»
-      if (!("error" in r)) setDismissed((d) => { const x = new Set(d[g.key]); for (const p of r) x.delete(p.target); return { ...d, [g.key]: x }; });
+      setAi((m) => ({ ...m, [g.key]: { note } }));
+      // οι προτάσεις AI περνούν πάνω από παλιό «Κανένα» (targetRows), χωρίς να το σβήνουν
+      if (!("error" in r)) onAiPicks(g.key, r);
     };
     const c = groupCounts(rows);
     return (
@@ -299,6 +306,8 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
           if (!l && rows.find((r) => r.target.key === t)?.source === "icecat") { onSourcePick(g.key, t, "none"); return; }
           touch(g.key, ...(l ? [l] : []), ...g.labels.filter((x) => map[x.key] === t).map((x) => x.key));
           setDismissed((d) => { const s = new Set(d[g.key]); if (l) s.delete(t); else s.add(t); return { ...d, [g.key]: s }; });
+          // «Κανένα» σε πρόταση AI: φεύγει η πρόταση (το «Κανένα» δεν την κρύβει)
+          if (!l && aiPicks[g.key]?.some((p) => p.target === t)) onAiPicks(g.key, aiPicks[g.key].filter((p) => p.target !== t));
           setGroup(g.key, pickLabel(g, map, t, l));
           setLastPick(l ? { group: g.key, label: l, target: t } : null);
         }}
