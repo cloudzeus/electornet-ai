@@ -34,7 +34,7 @@ export async function failureBoard(days: number, now: number = Date.now()) {
   const from = new Date(now - days * 86_400_000), prevFrom = new Date(now - 2 * days * 86_400_000);
   try {
     const [events, first] = await Promise.all([
-      db.paymentEvent.findMany({ where: { at: { gte: prevFrom } }, orderBy: { at: "asc" }, take: 20_000, select: { orderId: true, at: true, kind: true, source: true, method: true, pspOrder: true, txId: true, eventId: true, card: true } }),
+      db.paymentEvent.findMany({ where: { at: { gte: prevFrom }, source: { not: "deposit" } }, orderBy: { at: "asc" }, take: 20_000, select: { orderId: true, at: true, kind: true, source: true, method: true, pspOrder: true, txId: true, eventId: true, card: true } }),
       db.paymentEvent.findFirst({ orderBy: { at: "asc" }, select: { at: true } }),
     ]);
     const by = new Map<string, PayEvent[]>();

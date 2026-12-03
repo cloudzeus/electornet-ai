@@ -19,7 +19,7 @@ import { ERP_STATUS, FULFILMENT, PAYMENT_STATUS, floorLabel, statusLabel } from 
  * Παραλήπτες: eshop@euronics.gr (εντολή χρήστη 23/11/2026· πριν info@) και, από 24/11/2026, αντίγραφο στο gkozyris@i4ria.com
  * για έλεγχο προβλημάτων. `ORDER_STAFF_EMAIL` στο περιβάλλον τους αλλάζει (λίστα με κόμμα), κενό = καμία αποστολή (π.χ. τοπικές δοκιμές).
  */
-const staffTo = () => (process.env.ORDER_STAFF_EMAIL ?? "eshop@euronics.gr,gkozyris@i4ria.com").split(",").map((s) => s.trim()).filter(Boolean);
+export const staffTo = () => (process.env.ORDER_STAFF_EMAIL ?? "eshop@euronics.gr,gkozyris@i4ria.com").split(",").map((s) => s.trim()).filter(Boolean);
 
 const SHIP_STATUS: Record<string, string> = { created: "Εκδόθηκε", closed: "Παραδόθηκε στον courier", "in-transit": "Σε μεταφορά", "out-for-delivery": "Σε διανομή", attempted: "Απόπειρα παράδοσης", "on-hold": "Σε αναμονή", returning: "Επιστρέφει", returned: "Επιστράφηκε", delivered: "Παραδόθηκε", cancelled: "Ακυρώθηκε" };
 const dmy = (d: string) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
