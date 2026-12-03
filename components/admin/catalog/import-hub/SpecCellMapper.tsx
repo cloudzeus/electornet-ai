@@ -105,11 +105,11 @@ type Props = {
  * Euronics: «Χαρακτηριστικά σε ένα κελί». Φορτώνει τις ετικέτες ανά ομάδα (μόνο ανάγνωση, μέσω της κατηγορίας κάθε γραμμής) και
  * δείχνει την προβολή από τη ΔΙΚΗ ΜΑΣ λίστα (`SpecCellView`). Η αντιστοίχιση ζει στον γονέα (specCellMap).
  */
-export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGroups, ...rest }: Props & {
+export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGroups, touched: touchedIn, ...rest }: Props & {
   file: File | null; sheet: string; headerRow: number; config: () => unknown; reloadKey: string; /** για την προεπιλογή */ onGroups: (g: CellGroup[]) => void;
+  /** ρητές αποφάσεις του χρήστη, από τον γονέα (να αντέχουν όταν η οθόνη ξαναστήνεται, π.χ. βήμα 3 → 2) */ touched?: Touched;
 }) {
-  /** μένει όσο ζει η οθόνη, και στις επαναφορτώσεις των ομάδων (η προβολή ξαναστήνεται, οι αποφάσεις του χρήστη όχι) */
-  const touched = useRef<Touched>({});
+  const own = useRef<Touched>({}), touched = touchedIn ?? own.current;
   const [res, setRes] = useState<{ key: string; groups?: CellGroup[]; memoryOn?: boolean; labelMemoryOn?: boolean; notes?: Record<string, MovedNote[]>; error?: string } | null>(null);
   useEffect(() => {
     if (!file || !reloadKey) return;
@@ -133,7 +133,7 @@ export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGr
   if (now?.error) return <Notice tone="bad">{now.error}</Notice>;
   if (!now?.groups) return <p role="status" className="m-0 flex items-center gap-2 text-eu-ink-3 text-[length:var(--fs-14)]"><Loader2 className="size-4 animate-spin" aria-hidden />Μαζεύω τις ετικέτες του κελιού ανά ομάδα χαρακτηριστικών…</p>;
   if (!now.groups.length) return <Notice tone="info">Οι ετικέτες του κελιού αντιστοιχίζονται ανά ομάδα χαρακτηριστικών: δώσε πρώτα κατηγορία στις διαδρομές (ή μία για όλο το φύλλο).</Notice>;
-  return <SpecCellView groups={now.groups} memoryOn={!!now.memoryOn} labelMemoryOn={!!now.labelMemoryOn} notes={now.notes ?? {}} touched={touched.current} {...rest} />;
+  return <SpecCellView groups={now.groups} memoryOn={!!now.memoryOn} labelMemoryOn={!!now.labelMemoryOn} notes={now.notes ?? {}} touched={touched} {...rest} />;
 }
 
 /** Η προβολή χωρίς φόρτωση (και για προσωρινή σελίδα με ψεύτικα δεδομένα): επισκόπηση, ανοιχτή ομάδα, τιμές, αποκωδικοποιήσεις. */

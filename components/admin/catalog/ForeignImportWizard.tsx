@@ -15,7 +15,7 @@ import { HierarchyHint, ContentHint } from "@/components/data-import/ColumnHints
 import type { Choice } from "@/components/data-import/ChoiceSelect";
 import { LABELS_EL, fmt } from "@/components/data-import/labels.el";
 import { PathCategories } from "@/components/admin/catalog/import-hub/PathCategories";
-import { SpecCellMapper, labelsToDecode, unitsFor, decodePreview, decoderSamples, AXES } from "@/components/admin/catalog/import-hub/SpecCellMapper";
+import { SpecCellMapper, labelsToDecode, type Touched, unitsFor, decodePreview, decoderSamples, AXES } from "@/components/admin/catalog/import-hub/SpecCellMapper";
 import type { CellGroup } from "@/components/data-import/TargetGroup";
 import type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { PriceOptions, type PriceOpts } from "@/components/admin/catalog/PriceOptions";
@@ -178,6 +178,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   /** ετικέτες κελιού με σύνθετη τιμή: αποκωδικοποίηση που επιβεβαίωσε ο χρήστης · οι ομάδες ετικετών που φορτώθηκαν */
   const [specCellDecode, setSpecCellDecode] = useState<Record<string, CompositeDecode>>({});
   const [cellGroups, setCellGroups] = useState<CellGroup[]>([]);
+  /** ετικέτες κελιού που ο χρήστης άγγιξε ρητά: εδώ (όχι στην οθόνη του βήματος 2) για να αντέχουν το πήγαινε-έλα 2 → 3 → 2 */
+  const cellTouched = useRef<Touched>({});
   /** «Σε υπάρχουσα…» για νέες τιμές του κελιού: ομάδα → χαρακτηριστικό → valueNorm → δική μας τιμή */
   const [specValueMap, setSpecValueMap] = useState<SpecValueMap>({});
   /** τιμές κατηγορίας του βήματος 3 που ο χρήστης διάλεξε ρητά — μόνο αυτές γίνονται μνήμη */
@@ -226,7 +228,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       if (w?.kind === "hier" || (w?.kind === "content" && w.finding.sure)) ask.delete(i);
     }
     setColWhy(sm?.why ?? {});
-    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setSpecValueMap({}); setCellGroups([]); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
+    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setSpecValueMap({}); setCellGroups([]); cellTouched.current = {}; setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
     setCols(next); setLabels(lbl); setUnsure(ask); setCompose(cfg?.compose ?? []); setLiveIdx(0);
     setCatSpecs(cfg?.catSpecs ?? {}); setRowCats({}); setAi(null); aiSeq.current++; setCatMode(cfg?.sheetCategoryId ? "one" : "ai");
     if (m?.config.price) setPriceOpts(m.config.price);
@@ -244,7 +246,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   };
 
   const inspect = async (f: File) => {
-    setFile(f); setMediaFile(null); setMediaExtra(null); mediaSeq.current++; setSheets(null); setPlan(null); setErr(null); setBusy("inspect"); setStep(1); setSaveAs("");
+    setFile(f); cellTouched.current = {}; setMediaFile(null); setMediaExtra(null); mediaSeq.current++; setSheets(null); setPlan(null); setErr(null); setBusy("inspect"); setStep(1); setSaveAs("");
     try {
       const body = new FormData(); body.set("file", f);
       const r = await fetch("/api/admin/catalog/foreign-import/inspect", { method: "POST", body });
@@ -719,7 +721,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 {colsOf("specCell").length > 0 && (
                   <section className={card}>
                     <SpecCellMapper file={file} sheet={sheet.name} headerRow={headerRow} config={config} reloadKey={cellsKey}
-                      value={specCellMap} onGroups={setCellGroups /* η προσυμπλήρωση γίνεται στην οθόνη, που ξέρει τι άγγιξε ο χρήστης */}
+                      value={specCellMap} onGroups={setCellGroups /* η προσυμπλήρωση γίνεται στην οθόνη, με το cellTouched */} touched={cellTouched.current}
                       onChange={(g, l, t) => { setSpecCellMap((m) => ({ ...m, [g]: { ...m[g], [l]: t } })); touch(); }}
                       onSet={(m) => { setSpecCellMap(m); touch(); }}
                       decodes={specCellDecode} decodeTargets={decodeTargets}
