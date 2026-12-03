@@ -35,7 +35,7 @@ for (const f of [...walk(join(ROOT, "app")), ...walk(join(ROOT, "components"))].
   const add = (k: string) => (helpKeys[k] ??= []).includes(relative(ROOT, f)) || helpKeys[k].push(relative(ROOT, f));
   for (const m of src.matchAll(/(?:data-help|help-key)="([a-z0-9.-]+)"/g)) add(m[1]);
   // και `help="ενότητα.σημείο"` (με τελεία): γενικά components (components/data-import) που παίρνουν το κλειδί από τη σελίδα
-  for (const m of src.matchAll(/\bhelp="([a-z0-9-]+\.[a-z0-9.-]+)"/g)) add(m[1]);
+  for (const m of src.matchAll(/\b(?:help|[a-z]+Help)="([a-z0-9-]+\.[a-z0-9.-]+)"/g)) add(m[1]); // και restHelp="…" κ.λπ.
 }
 
 // 3) ιστορικό αλλαγών από το git (αν υπάρχει)
