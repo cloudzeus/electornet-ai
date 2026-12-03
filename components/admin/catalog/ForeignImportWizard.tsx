@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Loader2, PackagePlus, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
 import { suggestTarget, unknownHeader, configForHeaders, toRows, composeValue, mergeMedia, COMPOSITE_UNITS, type ComposeField, type ForeignRow, type MappingConfig, type SpecCellMap, type Target } from "@/lib/catalog/foreign-import/core";
 import { ComposeBuilder, LivePreview, destLabel, type LiveInfo } from "@/components/admin/catalog/ForeignColumns";
-import { encodeTarget, decodeTarget, smartColumns, type ColWhy, valuesAfter, countsAfter, autoMatch, codeQuestion, answerCodes, categoryMapFor, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
+import { encodeTarget, decodeTarget, smartColumns, samplesOf, type ColWhy, valuesAfter, countsAfter, autoMatch, codeQuestion, answerCodes, categoryMapFor, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { detectComposite, suggestDecode, type CompositeDecode } from "@/lib/data-import/composite";
 import { brokenBarcode } from "@/lib/data-import/health";
 import { statusValues } from "@/lib/data-import/columns";
@@ -95,7 +95,6 @@ const QL = LABELS_EL.questions;
 /** Στόχοι για κάθε τιμή σύνθετου κελιού: τα πεδία με μονάδα (ό,τι δέχεται το parseDecode)· + χαρακτηριστικά των κατηγοριών + αγνόηση. */
 const COMPOSITE_TARGETS: Choice[] = Object.keys(COMPOSITE_UNITS).map((k) => ({ key: k, label: TARGET_OF.get(k)?.label ?? k, group: "Πεδία είδους" }));
 /** Οι τιμές μιας στήλης για αναγνώριση: όλες οι διαφορετικές του φύλλου, αλλιώς (πάνω από 300) οι πρώτες γραμμές. */
-const samplesOf = (sh: InspectSheet, i: number, hr: number) => valuesAfter(sh.cols[i], hr) ?? sh.preview.slice(hr + 1).map((r) => (r[i] ?? "").trim()).filter(Boolean);
 /** Πρόχειρη αποκωδικοποίηση σύνθετης στήλης (θέλει επιβεβαίωση)· null = η στήλη δεν έχει σταθερό διαχωριστικό. */
 const draftDecode = (sh: InspectSheet, i: number, hr: number): CompositeDecode | null => { const g = detectComposite(samplesOf(sh, i, hr)); return g ? suggestDecode(g, sh.preview[hr]?.[i] ?? "", AXES) : null; };
 const drop = (s: Set<number>, i: number) => { if (!s.has(i)) return s; const x = new Set(s); x.delete(i); return x; };

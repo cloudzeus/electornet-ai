@@ -50,13 +50,15 @@ export function inspectSheet(matrix: string[][]): Omit<InspectSheet, "name" | "m
     }
     cols.push(many ? { many: true } : { values: [...last].map(([v, l]) => ({ v, last: l, n: count.get(v)! })).sort((a, b) => a.v.localeCompare(b.v, "el")) });
   }
+  const preview = matrix.slice(0, PREVIEW_ROWS).map((r) => (r ?? []).slice(0, PREVIEW_COLS).map((c) => cut(txt(c), PREVIEW_CELL)));
   const headerRow = detectHeaderRow(matrix), data = matrix.slice(headerRow + 1).map((r) => (r ?? []).slice(0, width).map(txt));
   const colOf = (i: number) => data.map((r) => r[i] ?? "");
   const profiles = Array.from({ length: width }, (_, i) => columnProfile(colOf(i)));
   // ίδιες τιμές με το «Όνομα» (μόνο αυτό διαβάζει το smartColumns): στήλες κειμένου (μέσο μήκος ≥ 8), έως 30, κλειδιά μία φορά ανά στήλη
   const text = profiles.map((p, i) => [p, i] as const).filter(([p]) => p.meanLen >= 8).slice(0, 30).map(([, i]) => i);
   const head = matrix[headerRow] ?? [];
-  const names = text.filter((i) => { const t = suggestTarget(txt(head[i])); return t.kind === "field" && t.key === "name"; });
+  // ίδια κλήση με τον οδηγό (επικεφαλίδα + δείγματα), ώστε η στήλη «Όνομα» να είναι η ίδια και στα δύο
+  const names = text.filter((i) => { const t = suggestTarget(txt(head[i]), samplesOf({ cols, preview }, i, headerRow).slice(0, 300)); return t.kind === "field" && t.key === "name"; });
   const keys = new Map<number, string[]>(), keysOf = (i: number) => keys.get(i) ?? keys.set(i, colOf(i).map(sameKey)).get(i)!;
   const same: [number, number, number][] = [];
   // πρώτα δείγμα 200 γραμμών (φθηνό): στήλη με < 30% ίδιες εκεί δεν φτάνει το 50% — δεν κανονικοποιείται όλη
@@ -71,7 +73,7 @@ export function inspectSheet(matrix: string[][]): Omit<InspectSheet, "name" | "m
     headerRow,
     links: hierarchyLinks(data), profiles, same,
     // Κομμένα κελιά μόνο για εμφάνιση/μέγεθος· τα κλειδιά επικεφαλίδων (υπογραφή, αποθηκευμένη αντιστοίχιση) αγνοούν το «…» (core: headKey)
-    preview: matrix.slice(0, PREVIEW_ROWS).map((r) => (r ?? []).slice(0, PREVIEW_COLS).map((c) => cut(txt(c), PREVIEW_CELL))),
+    preview,
     cols,
   };
 }
@@ -83,6 +85,9 @@ export function countsAfter(col: ColValues | undefined, headerRow: number): { va
   if (col.many) return null;
   return col.values.filter((x) => x.last > headerRow).map((x) => ({ value: x.v, count: x.n ?? 1 }));
 }
+
+/** Δείγματα κελιών μιας στήλης κάτω από την επικεφαλίδα: οι διαφορετικές τιμές, αλλιώς (πάρα πολλές) οι γραμμές της προεπισκόπησης. */
+export const samplesOf = (sh: Pick<InspectSheet, "cols" | "preview">, i: number, hr: number) => valuesAfter(sh.cols[i], hr) ?? sh.preview.slice(hr + 1).map((r) => (r[i] ?? "").trim()).filter(Boolean);
 
 export function valuesAfter(col: ColValues | undefined, headerRow: number): string[] | null {
   if (!col) return [];

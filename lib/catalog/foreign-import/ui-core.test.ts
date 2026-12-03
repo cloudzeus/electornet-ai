@@ -185,6 +185,6 @@ test("inspectSheet: 10.000 γραμμές × 90 στήλες (30 κειμένο�
   const t0 = performance.now();
   const s = inspectSheet([head, ...rows]);
   const ms = performance.now() - t0;
-  assert.ok(ms < 2000, `inspectSheet ${Math.round(ms)} ms`);
+  assert.ok(ms < 6000, `inspectSheet ${Math.round(ms)} ms`); // ~0,7 δλ. εδώ· όριο με περιθώριο για αργό μηχάνημα (πριν: ~117 δλ.)
   assert.ok(s.same?.some(([a, b, sh]) => a === 1 && b === 0 && sh === 1)); // «ίδια με το Όνομα» βρίσκεται ακόμη
 });

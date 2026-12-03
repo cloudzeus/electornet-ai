@@ -10,7 +10,7 @@ import { syncItem } from "@/lib/softone/catalog";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
 import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/resolve-core";
 import { projectItem } from "@/lib/softone/project";
-import { OPEN, pendingFields, pendingFieldsJson, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
+import { OPEN, pendingFields, pendingFieldsJson, mergePendingSite, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
 import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
@@ -758,15 +758,22 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
     already = openDuplicates(jobId, fresh.filter((c) => !have.has(c.row.rowNo)).map((c) => ({ rowNo: c.row.rowNo, code: newItemCode(c.row.fields), barcode: c.row.fields.barcode })), open);
     // Το ίδιο είδος περιμένει ήδη δημιουργία (ήρθε πρώτα το αρχείο προϊόντων, τώρα αυτό με τις φωτογραφίες): τα πολυμέσα
     // της γραμμής προστίθενται σε εκείνο, αλλιώς θα χάνονταν μαζί με τη γραμμή που δεν μπαίνει δεύτερη φορά
-    for (const c of fresh.filter((x) => already.has(x.row.rowNo) && mediaCount(x.row))) {
+    // …και τα «μόνο στο site» της γραμμής (η προεπισκόπηση υποσχέθηκε ότι μένουν με το νέο είδος)
+    for (const c of fresh.filter((x) => already.has(x.row.rowNo) && (mediaCount(x.row) || Object.keys(x.row.siteSpecs ?? {}).length))) {
       const code = newItemCode(c.row.fields).toLowerCase(), bk = barcodeKey(c.row.fields.barcode);
       const p = open.find((o) => OPEN.includes(o.status) && ((code && o.code.trim().toLowerCase() === code) || (bk && barcodeKey(pendingFields(o.fields).barcode) === bk)));
       if (!p) continue;
       const cur = pendingMedia(p.media), add = c.row.media;
       const media = { image: [...new Set([...cur.image, ...add.image])], banner: [...new Set([...cur.banner, ...add.banner])], video: [...new Set([...cur.video, ...add.video])] };
       const n = media.image.length + media.banner.length + media.video.length - cur.image.length - cur.banner.length - cur.video.length;
-      if (n) await db.pendingItem.update({ where: { id: p.id }, data: { media } });
-      already.set(c.row.rowNo, `${already.get(c.row.rowNo)} ${n ? `Προστέθηκαν σε αυτό ${n} ${n === 1 ? "πολυμέσο" : "πολυμέσα"} της γραμμής.` : "Τα πολυμέσα της γραμμής τα έχει ήδη."}`);
+      const site = mergePendingSite(p.fields, c.row.siteSpecs ?? {});
+      if (n || site.added) await db.pendingItem.update({ where: { id: p.id }, data: { ...(n ? { media } : {}), ...(site.added ? { fields: site.fields } : {}) } });
+      if (site.added) p.fields = site.fields; // δεύτερη γραμμή για το ίδιο είδος στο ίδιο αρχείο: ενώνεται πάνω στην πρώτη
+      const msgs = [
+        ...(mediaCount(c.row) ? [n ? `Προστέθηκαν σε αυτό ${n} ${n === 1 ? "πολυμέσο" : "πολυμέσα"} της γραμμής` : "Τα πολυμέσα της γραμμής τα έχει ήδη"] : []),
+        ...(site.added ? [`${mediaCount(c.row) ? "και " : "Προστέθηκαν σε αυτό "}${site.added} ${site.added === 1 ? "χαρακτηριστικό" : "χαρακτηριστικά"} μόνο στο site`] : []),
+      ];
+      if (msgs.length) already.set(c.row.rowNo, `${already.get(c.row.rowNo)} ${msgs.join(" ")}.`);
     }
     const data = fresh.filter((c) => !have.has(c.row.rowNo) && !already.has(c.row.rowNo)).map((c) => {
       const r = c.row, fields = { ...r.fields };

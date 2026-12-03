@@ -157,3 +157,14 @@ test("νέο είδος: τα «μόνο στο site» μένουν στο field
   // η επεξεργασία του νέου είδους (fields + _erp) δεν χάνει τα _site
   assert.deepEqual(pendingSite(pendingFieldsJson({ name: "άλλο" }, pendingSite(fields), { supplier: 5 })), pendingSite(fields));
 });
+
+import { mergePendingSite } from "./pending-core";
+test("ξανά εισαγωγή είδους που είναι ήδη στα «Νέα είδη»: τα «μόνο στο site» ενώνονται (νέο κερδίζει), πεδία και _erp μένουν", () => {
+  const cur = { code: "AX-410-B", name: "NOVA θήκη", _erp: { supplier: 5 }, _site: { "Υλικό θήκης": "Δέρμα", "Αδιάβροχο": "IPX4" } };
+  const m = mergePendingSite(cur, { "Υλικό θήκης": "Σιλικόνη", "Συμβατό μοντέλο": "NOVA A55", "Αδιάβροχο": "IPX4" });
+  assert.equal(m.added, 2); // αλλαγή + νέο· η ίδια τιμή δεν μετρά
+  assert.deepEqual(pendingSite(m.fields), { "Υλικό θήκης": "Σιλικόνη", "Αδιάβροχο": "IPX4", "Συμβατό μοντέλο": "NOVA A55" });
+  assert.deepEqual(pendingFields(m.fields), { code: "AX-410-B", name: "NOVA θήκη" });
+  assert.deepEqual(pendingErp(m.fields), { supplier: 5 });
+  assert.equal(mergePendingSite(cur, {}).added, 0);
+});

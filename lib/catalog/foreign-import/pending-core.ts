@@ -47,6 +47,14 @@ export function pendingSite(v: PendingItem["fields"]): Record<string, string> {
 export const pendingFieldsJson = (fields: PendingFields, site: Record<string, string>, erp: PendingErp = {}) =>
   ({ ...fields, ...(Object.keys(site).length ? { _site: site } : {}), ...(Object.keys(erp).length ? { _erp: erp } : {}) });
 
+/** Το ίδιο νέο είδος ξαναήρθε (ίδιο ή επόμενο αρχείο): τα «μόνο στο site» της γραμμής ενώνονται στο ανοιχτό (το νέο κερδίζει ανά κλειδί). */
+export function mergePendingSite(fields: PendingItem["fields"], add: Record<string, string>): { fields: ReturnType<typeof pendingFieldsJson>; added: number } {
+  const cur = pendingSite(fields), next = { ...cur };
+  let added = 0;
+  for (const [k, v] of Object.entries(add)) if (v.trim() && cur[k] !== v) { next[k] = v; added++; }
+  return { fields: pendingFieldsJson(pendingFields(fields), next, pendingErp(fields)), added };
+}
+
 /** Τι λείπει για να δημιουργηθεί το είδος στο SoftOne (ετικέτες για τον χρήστη, με σταθερή σειρά). */
 export function pendingMissing(p: PendingCheck): string[] {
   const out: string[] = [];
