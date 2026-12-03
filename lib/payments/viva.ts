@@ -1,6 +1,6 @@
 import "server-only";
 import { getSetting } from "@/lib/settings/store";
-import { vivaHosts, vivaInstalments, type VivaMode, type VivaTransaction } from "./viva-core";
+import { vivaHosts, vivaInstalments, type VivaListTx, type VivaMode, type VivaTransaction } from "./viva-core";
 
 /**
  * Viva Smart Checkout (OAuth2 client credentials). Στοιχεία από Ρυθμίσεις → Πληρωμές (πάροχος «Viva Wallet»):
@@ -90,6 +90,15 @@ export async function vivaOrderTransactions(c: VivaConfig, orderCode: string): P
   const r = await fetch(`${vivaHosts(c.mode).web}/api/transactions/?ordercode=${encodeURIComponent(orderCode)}`, { cache: "no-store", signal: AbortSignal.timeout(15000), headers: { authorization: `Basic ${Buffer.from(`${c.merchantId}:${c.apiKey}`).toString("base64")}` } });
   if (!r.ok) throw new Error(`Viva transactions: ${r.status}`);
   return ((await r.json()) as { Transactions?: { TransactionId: string; StatusId: string }[] }).Transactions ?? [];
+}
+
+/** Όλες οι συναλλαγές του λογαριασμού σε ένα διάστημα (παλιό API, Merchant ID + API key), για την αντιστοίχιση χωρίς webhook. */
+export async function vivaTransactionsBetween(c: VivaConfig, from: Date, to: Date): Promise<VivaListTx[]> {
+  if (!c.merchantId || !c.apiKey) return [];
+  const iso = (d: Date) => d.toISOString().slice(0, 19);
+  const r = await fetch(`${vivaHosts(c.mode).web}/api/transactions/?datefrom=${iso(from)}&dateto=${iso(to)}`, { cache: "no-store", signal: AbortSignal.timeout(20000), headers: { authorization: `Basic ${Buffer.from(`${c.merchantId}:${c.apiKey}`).toString("base64")}` } });
+  if (!r.ok) throw new Error(`Viva transactions: ${r.status}`);
+  return ((await r.json()) as { Transactions?: VivaListTx[] }).Transactions ?? [];
 }
 
 /** Το κλειδί που ζητά η Viva όταν ορίζεται το webhook URL (GET στο endpoint μας πρέπει να το επιστρέψει). */

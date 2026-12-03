@@ -18,7 +18,8 @@ import { sendMail } from "@/lib/email/send";
 import { carrierDef } from "@/lib/shipping/carriers";
 import { isVivaPay } from "@/lib/payments/viva-core";
 import { vivaConfig } from "@/lib/payments/viva";
-import { paymentPagePath, startVivaPayment } from "@/lib/payments/order-payment";
+import { cancelUnpaid, paymentPagePath, startVivaPayment } from "@/lib/payments/order-payment";
+import { sameLines, twinAction } from "./twin-core";
 import { klarnaConfig } from "@/lib/payments/klarna";
 import { startKlarnaPayment } from "@/lib/payments/klarna-order";
 import { bankTransfer } from "@/lib/payments/bank-transfer";
@@ -147,6 +148,34 @@ export async function placeOrder(input: PlaceInput, _retry = 0) {
   if (gate) return { ok: false as const, error: `${gate.message} Βγάλε το προϊόν από το καλάθι για να ολοκληρώσεις την παραγγελία.` };
   if (input.expectedTotal != null && input.expectedTotal !== q.total) return { ok: false as const, changed: true, error: "Το σύνολο άλλαξε (τιμή ή προσφορά). Δες το νέο ποσό πριν συνεχίσεις.", quote: publicQuote(q) };
   if (input.coupon && !q.coupon.applied) return { ok: false as const, error: q.coupon.message ?? "Το κουπόνι δεν ισχύει.", quote: publicQuote(q) };
+  const shippingJson = { ...input.contact, ...input.address, ...carrier, ...(slots.length ? { slots } : {}), calc: q.shippingWhy } as Prisma.InputJsonValue;
+  // δόσεις μόνο με κάρτα και ποτέ πάνω από την κλίμακα του ποσού (ο browser δεν ορίζει το όριο)
+  const instalments = input.payment === "card" ? Math.max(1, Math.min(Math.floor(input.instalments ?? 1) || 1, maxInstalments(q.total / 100))) : 1;
+
+  // ο πελάτης γύρισε από τη σελίδα πληρωμής και ξαναπάτησε «Ολοκλήρωση»: ίδια παραγγελία, ίδιος αριθμός (lib/checkout/twin-core)
+  const online = !!(viva || klarna);
+  const twins = input.dryRun ? [] : await db.order.findMany({
+    where: { status: "pending", createdAt: { gte: new Date(Date.now() - 24 * 3600_000) }, fulfilment: input.fulfilment, total: eur(q.total), OR: [{ guestEmail: email }, { customer: { email } }], payment: { status: { notIn: ["paid", "processing", "review"] } } },
+    orderBy: { createdAt: "desc" }, take: 5,
+    select: { id: true, number: true, createdAt: true, couponCode: true, paymentMethod: true, payment: { select: { psp: true } }, lines: { where: { isGift: false }, select: { variantId: true, qty: true } } },
+  }).then((r) => r.filter((t) => sameLines(t.lines, q.engine.lines))).catch(() => []);
+  const twinOf = (t: (typeof twins)[number]) => twinAction({ online: t.payment?.psp === "viva" || t.payment?.psp === "klarna", method: t.paymentMethod, ageMin: (Date.now() - +t.createdAt) / 60000 }, { online, method: input.payment });
+  const twin = twins.find((t) => ["reuse", "same"].includes(twinOf(t)));
+  if (twin) {
+    const reuse = twinOf(twin) === "reuse";
+    await db.$transaction([
+      ...(reuse ? [
+        db.order.update({ where: { id: twin.id }, data: { paymentMethod: input.payment, shipping: shippingJson, invoice: input.invoice ? (input.invoice as Prisma.InputJsonValue) : Prisma.DbNull } }),
+        db.payment.update({ where: { orderId: twin.id }, data: { method: input.payment, instalments } }),
+      ] : []),
+      db.cartLine.deleteMany({ where: { cartId: cart.id } }),
+    ]);
+    const number = twin.number;
+    if (!reuse) return { ok: true as const, number, total: q.total, nextCoupon: null }; // ίδιος offline τρόπος: το email επιβεβαίωσης έχει ήδη φύγει
+    const redirect = klarna ? await startKlarnaPayment(twin.id, await publicOrigin()).catch(() => paymentPagePath(number, "&e=start"))
+      : await startVivaPayment(twin.id, input.payment as Parameters<typeof startVivaPayment>[1]).catch(() => paymentPagePath(number, "&e=start"));
+    return { ok: true as const, number, total: q.total, nextCoupon: null, redirect };
+  }
 
   // όροι και έκδοση κάθε προσφοράς που εφαρμόστηκε (για το παραστατικό και το reporting)
   const appliedIds = [...new Set([...q.engine.lines.flatMap((l) => l.adjustments.map((a) => a.promotionId)), ...q.gifts.map((g) => g.promotionId), ...q.lines.flatMap((l) => l.addons.flatMap((a) => (a.free ? [a.free.promotionId] : []))), ...(q.freeShipping ? [q.freeShipping.promotionId] : [])])];
@@ -182,12 +211,11 @@ export async function placeOrder(input: PlaceInput, _retry = 0) {
       const order = await tx.order.create({
         data: {
           number, customerId, guestEmail: me ? null : email, status: "pending", fulfilment: input.fulfilment, pickupStoreId: input.fulfilment === "click-collect" ? input.storeId : null,
-          shipping: { ...input.contact, ...input.address, ...carrier, ...(slots.length ? { slots } : {}), calc: q.shippingWhy } as Prisma.InputJsonValue, invoice: input.invoice ? (input.invoice as Prisma.InputJsonValue) : undefined,
+          shipping: shippingJson, invoice: input.invoice ? (input.invoice as Prisma.InputJsonValue) : undefined,
           subtotal: eur(q.goods + q.addons), shippingFee: eur(q.shipping + q.codFee), vat: eur(q.vat), total: eur(q.total), discountTotal: eur(discountTotal),
           couponCode: q.coupon.applied, paymentMethod: input.payment,
           promoTrace: q.trace.map((t) => ({ code: t.code, name: t.name, applied: t.applied, amount: t.amount, reason: t.reason })) as Prisma.InputJsonValue,
-          payment: { create: { method: input.payment, // δόσεις μόνο με κάρτα και ποτέ πάνω από την κλίμακα του ποσού (ο browser δεν ορίζει το όριο)
-            instalments: input.payment === "card" ? Math.max(1, Math.min(Math.floor(input.instalments ?? 1) || 1, maxInstalments(q.total / 100))) : 1, ...(viva ? { psp: "viva" } : klarna ? { psp: "klarna" } : {}) } },
+          payment: { create: { method: input.payment, instalments, ...(viva ? { psp: "viva" } : klarna ? { psp: "klarna" } : {}) } },
         },
       });
       // σετ: στιγμιότυπο των μελών τη στιγμή της παραγγελίας (το παραστατικό βγαίνει από αυτό, όχι από το σημερινό σετ)
@@ -245,6 +273,8 @@ export async function placeOrder(input: PlaceInput, _retry = 0) {
       if (input.dryRun) throw Object.assign(new Abort("dry-run"), { preview: { number, quote: publicQuote(q), erp: doc } });
       return { orderId: order.id, customerId };
     }, { timeout: 20000 });
+    // άλλαξε από online σε κατάθεση/αντικαταβολή/κατάστημα: η απλήρωτη online του ίδιου καλαθιού ακυρώνεται (δεν πήγε στο ERP)
+    for (const t of twins) if (twinOf(t) === "supersede") await cancelUnpaid(t.id, t.couponCode).catch(() => null);
     invalidatePromos(); // οι μετρητές άλλαξαν
     // newsletter: ΜΟΝΟ με το τικ του ταμείου. Γράφεται η συγκατάθεση με αποδεικτικά και φεύγει email επιβεβαίωσης
     // (double opt-in)· συνδρομητής γίνεται όταν πατήσει τον σύνδεσμο. Εδώ, πριν την απάντηση, για να γραφτούν IP/συσκευή.
