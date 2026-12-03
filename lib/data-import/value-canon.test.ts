@@ -53,15 +53,15 @@ test("variantKey: ενώνει γραφές, όχι διαφορετικές τ�
 });
 
 test("pickCanon: συχνότερη, όχι ελληνικά κεφαλαία, με τόνους", () => {
-  assert.equal(pickCanon("Ραδιόφωνο", [{ value: "Οχι", count: 233 }, { value: "Όχι", count: 71 }, { value: "ΟΧΙ", count: 40 }]), "Όχι");
+  assert.equal(pickCanon("Ραδιόφωνο", [{ value: "Οχι", count: 120 }, { value: "Όχι", count: 30 }, { value: "ΟΧΙ", count: 12 }]), "Όχι");
   assert.equal(pickCanon("Τύπος", [{ value: "ΑΝΤΛΙΑ ΘΕΡΜΟΤΗΤΑΣ", count: 30 }, { value: "Αντλία θερμότητας", count: 10 }]), "Αντλία θερμότητας");
-  assert.equal(pickCanon("Ενεργειακή Κλάση", [{ value: "E", count: 78 }, { value: "Ε", count: 14 }]), "E");
-  assert.equal(pickCanon("Μέγιστη ταχύτητα περιστροφής", [{ value: "1400 RPM", count: 73 }, { value: "1.400 rpm", count: 13 }]), "1400 RPM");
+  assert.equal(pickCanon("Ενεργειακή Κλάση", [{ value: "E", count: 64 }, { value: "Ε", count: 9 }]), "E");
+  assert.equal(pickCanon("Μέγιστη ταχύτητα περιστροφής", [{ value: "1400 RPM", count: 40 }, { value: "1.400 rpm", count: 6 }]), "1400 RPM");
 });
 
 test("canonGroups: ομάδες και κανονική μορφή", () => {
-  const g = canonGroups("Χρώμα", [{ value: "Μαύρο", count: 207 }, { value: "Black", count: 55 }, { value: "ΜΑΥΡΟ", count: 7 }, { value: "Λευκό", count: 410 }]);
-  assert.deepEqual(g, [{ canon: "Μαύρο", forms: [{ value: "Μαύρο", count: 207 }, { value: "Black", count: 55 }, { value: "ΜΑΥΡΟ", count: 7 }] }]);
+  const g = canonGroups("Χρώμα", [{ value: "Μαύρο", count: 120 }, { value: "Black", count: 30 }, { value: "ΜΑΥΡΟ", count: 4 }, { value: "Λευκό", count: 64 }]);
+  assert.deepEqual(g, [{ canon: "Μαύρο", forms: [{ value: "Μαύρο", count: 120 }, { value: "Black", count: 30 }, { value: "ΜΑΥΡΟ", count: 4 }] }]);
 });
 
 test("όρια: κωδικοί, κλίμακες Icecat, υποδιαστολή ανά χαρακτηριστικό", () => {
@@ -69,7 +69,7 @@ test("όρια: κωδικοί, κλίμακες Icecat, υποδιαστολή 
   assert.equal(cv("Σειρά ενεργειακής απόδοσης", "Α έως Ζ"), "Α έως Ζ"); // Ζ δεν έχει λατινικό δίδυμο → μένει, θέλει απόφαση
   assert.equal(cv("Σειρά ενεργειακής απόδοσης", "Α++ έως Ε"), "A++ έως E");
   assert.deepEqual(
-    canonGroups("SEER", [{ value: "8.5", count: 97 }, { value: "8,5", count: 53 }, { value: "4,6", count: 20 }, { value: "4.6", count: 16 }]).map((g) => g.canon),
+    canonGroups("SEER", [{ value: "8.5", count: 60 }, { value: "8,5", count: 30 }, { value: "4,6", count: 12 }, { value: "4.6", count: 8 }]).map((g) => g.canon),
     ["8.5", "4.6"], // η πλειοψηφία του χαρακτηριστικού γράφει τελεία → και το 4,6 γίνεται 4.6
   );
   assert.equal(pickCanon("Οθόνη", [{ value: "Amoled - 120Hz", count: 19 }, { value: "AMOLED - 120Hz", count: 19 }]), "AMOLED - 120 Hz");
