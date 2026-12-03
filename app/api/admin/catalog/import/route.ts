@@ -11,6 +11,7 @@ import { parseSeen, seenChanged, SEEN_REQUIRED } from "@/lib/data-import";
 import { itemWriteEnabled } from "@/lib/softone/item-write";
 import { parseEnrich } from "@/lib/catalog/import-hub/enrich-sources";
 import { resetCatalogCache } from "@/lib/data/db-catalog";
+import { runIdOf } from "@/lib/catalog/import-hub/history";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -68,7 +69,8 @@ export async function POST(req: Request) {
     // εκτέλεση μόνο πάνω σε προεπισκόπηση που είδε ο χρήστης (παλιά σελίδα ή απευθείας POST → άρνηση)
     if (!opts.seen) return NextResponse.json({ error: SEEN_REQUIRED }, { status: 400 });
     const keys = (JSON.parse(String(keysRaw)) as string[]).slice(0, 25);
-    const results = await applyImport(parsed, { ...opts, startedAt }, keys);
+    // ιστορικό / αναίρεση: οι παρτίδες του ίδιου αρχείου από τον ίδιο χρήστη την ίδια μέρα = μία εκτέλεση
+    const results = await applyImport(parsed, { ...opts, startedAt, run: { jobId: runIdOf("tpl", session.user.id, file.name), staffId: session.user.id, fileName: file.name } }, keys);
     resetCatalogCache();
     await audit(session.user.id, "catalog.import.apply", "Brand", parsed.meta?.brandId ?? opts.brandId ?? null, null, { file: file.name, toSoftone: opts.toSoftone, activate: opts.activate, onlyBlank: !!opts.onlyBlank, webExcluded: opts.webExcluded?.file ?? "keep", results: results.map((r) => ({ key: r.key, ok: r.ok, mtrl: r.mtrl, productId: r.productId })) });
     return NextResponse.json({ results });

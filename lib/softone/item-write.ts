@@ -109,6 +109,8 @@ export interface WriteResult {
   error?: string;
   /** αποτέλεσμα της εγγραφής στον πίνακα χαρακτηριστικών (όταν άλλαξε η περιγραφή) — σημείωση, όχι αποτυχία */
   specTable?: string;
+  /** τιμή web / «Εξαίρεση Web»: η ζωντανή τιμή πριν, μόνο όταν έγινε όντως εγγραφή (`stored`) — για το ιστορικό της εισαγωγής */
+  before?: string | null;
 }
 
 /**
@@ -233,7 +235,7 @@ export async function writeWebPrice(mtrl: number, price: number, opts?: { onlyIf
     return fail(`ΠΡΟΣΟΧΗ: η εγγραφή της τιμής web άλλαξε και άλλα πεδία του είδους στο SoftOne (MTREXTRA): ${diff.map((d) => `${d.col} «${d.from || "—"}» → «${d.to || "—"}»`).join(", ")}. Έλεγξε και διόρθωσε άμεσα στο ERP.`);
   }
   if (!same(num04(after.row))) return fail(`Το SoftOne απάντησε «επιτυχία» αλλά η τιμή web δεν γράφτηκε (στάλθηκε ${value}, διαβάστηκε ${num04(after.row) ?? "—"}).`);
-  return { ok: true, written: [], conflicts: [], mismatches: [] };
+  return { ok: true, written: [], conflicts: [], mismatches: [], stored: true, before: cur == null ? null : String(cur) };
 }
 
 /**
@@ -272,7 +274,7 @@ export async function writeWebExcluded(mtrl: number, excluded: boolean): Promise
     return fail(`ΠΡΟΣΟΧΗ: η εγγραφή της «Εξαίρεσης Web» άλλαξε και άλλα πεδία του είδους στο SoftOne (MTREXTRA): ${diff.map((d) => `${d.col} «${d.from || "—"}» → «${d.to || "—"}»`).join(", ")}. Έλεγξε το είδος στο SoftOne.`);
   }
   if (on(after.row) !== excluded) return fail("Το SoftOne απάντησε «επιτυχία» αλλά η «Εξαίρεση Web» δεν γράφτηκε.");
-  return { ok: true, written: [], conflicts: [], mismatches: [] };
+  return { ok: true, written: [], conflicts: [], mismatches: [], stored: true, before: excluded ? "0" : "1" };
 }
 
 /** Υπάρχει ήδη είδος με αυτόν τον κωδικό στο SoftOne; (ο κωδικός είναι μοναδικός ανά εταιρεία — η συνεδρία είναι ήδη σε αυτήν) */

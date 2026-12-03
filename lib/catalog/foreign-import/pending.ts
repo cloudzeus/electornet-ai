@@ -192,7 +192,7 @@ async function approveOne(id: string, staffId: string, opts: ApproveOpts): Promi
     const refs = await rowRefs(q, sp.warnings);
 
     // ---- δημιουργία: η μηχανή του template (έλεγχοι διπλών κωδικού/barcode, αδελφό είδος, createItem, συγχρονισμός, προβολή) ----
-    const [r] = await applyImport({ meta: null, rows: [pendingRow({ ...q, specs: sp.specs }, SHEET, groupS1Id, refs)], warnings: [], sheets: [] }, { brandId: q.brandId!, toSoftone: true, activate: false, createOnly: true, enrich: ENRICH_OFF }, [`${SHEET}#${q.rowNo}`]);
+    const [r] = await applyImport({ meta: null, rows: [pendingRow({ ...q, specs: sp.specs }, SHEET, groupS1Id, refs)], warnings: [], sheets: [] }, { brandId: q.brandId!, toSoftone: true, activate: false, createOnly: true, enrich: ENRICH_OFF, run: { jobId: q.jobId, staffId, fileName: null } }, [`${SHEET}#${q.rowNo}`]);
     if (r?.ok && r.mtrl) { mtrl = r.mtrl; return await finish(q, staffId, r.mtrl, r.productId ?? null, [...sp.warnings, ...(r.warnings ?? [])], true, opts); }
     // Αποτυχία — αλλά το createItem μπορεί να έγραψε και να απέτυχε μετά (επαλήθευση/συγχρονισμός): ο κωδικός το ξέρει
     const msg = r?.message || "Η γραμμή δεν εκτελέστηκε.";

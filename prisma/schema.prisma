@@ -3277,6 +3277,25 @@ model ImportJob {
   updatedAt   DateTime @updatedAt
 }
 
+/// Μία εγγραφή που έκανε το κέντρο εισαγωγής: για ιστορικό και αναίρεση (prisma/sql/2026-12-03-import-write.sql)
+model ImportWrite {
+  id        String    @id @default(cuid())
+  /// ImportJob.id (ξένο Excel / XML / έγκριση νέων) ή «tpl-…» / «deact-…» (template / απενεργοποίηση: ίδιο αρχείο, άτομο, μέρα)
+  jobId     String
+  mtrl      Int
+  field     String // ItemField ή "webPrice" / "webExcluded" / "created" / ό,τι δεν αναιρείται ("media", "siteSpecs", "specTable")
+  before    String?
+  after     String?
+  undoneAt  DateTime?
+  createdAt DateTime  @default(now())
+  /// ποιος έτρεξε την εισαγωγή (κενό = αυτόματη) και το αρχείο: για εκτελέσεις χωρίς ImportJob
+  staffId   String?
+  fileName  String?
+
+  @@index([jobId])
+  @@index([createdAt])
+}
+
 /// Νέο είδος που περιμένει έγκριση πριν δημιουργηθεί στο SoftOne. Τα brandId/webCategoryId/jobId χωρίς FK.
 model PendingItem {
   id            String   @id @default(cuid())

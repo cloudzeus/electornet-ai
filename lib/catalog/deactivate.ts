@@ -5,6 +5,7 @@ import { syncItem } from "@/lib/softone/catalog";
 import { projectItem } from "@/lib/softone/project";
 import { itemWriteEnabled, webFlagWriteEnabled, writeItem, writeWebExcluded } from "@/lib/softone/item-write";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
+import { recordWrites, itemWrites, type RunRef } from "@/lib/catalog/import-hub/history";
 import { deactApplies, deactState, type DeactMode, type DeactState } from "@/lib/catalog/deactivate-core";
 
 /**
@@ -76,7 +77,8 @@ export interface DeactResult { mtrl: number; ok: boolean; error?: string }
  * συναρτήσεις εγγραφής (αν άλλαξε στο μεταξύ, δεν γράφεται) και μετά συγχρονίζεται, ώστε το eshop να το δει αμέσως.
  * Μία-μία, γιατί το SoftOne δεν θέλει παράλληλες εγγραφές.
  */
-export async function deactivateItems(mtrls: number[], mode: DeactMode): Promise<DeactResult[]> {
+/** `run`: η εκτέλεση για το ιστορικό/αναίρεση (κάθε εγγραφή που έπιασε καταγράφεται εκεί). */
+export async function deactivateItems(mtrls: number[], mode: DeactMode, run?: RunRef): Promise<DeactResult[]> {
   if (!(await itemWriteEnabled())) throw new UserError("Οι αλλαγές προς το SoftOne είναι κλειστές (Ρυθμίσεις → SoftOne) — η απενεργοποίηση γίνεται εκεί.");
   if (mode === "web" && !webFlagWriteEnabled()) throw new UserError("Η εγγραφή της «Εξαίρεσης Web» δεν έχει ενεργοποιηθεί σε αυτό το περιβάλλον (S1_WEB_FLAG_WRITE).");
   const out: DeactResult[] = [];
@@ -85,7 +87,9 @@ export async function deactivateItems(mtrls: number[], mode: DeactMode): Promise
       const it = await db.s1Item.findUnique({ where: { mtrl }, select: { active: true, webExcluded: true, missing: true } });
       const state = deactState(it && !it.missing ? { active: it.active, webExcluded: it.webExcluded, onWeb: true } : { active: true, webExcluded: false, onWeb: false }, null);
       if (!deactApplies(state, mode)) { out.push({ mtrl, ok: true, error: state === "inactive" ? "Ήταν ήδη ανενεργό." : "Ήταν ήδη εκτός eshop." }); continue; }
-      const w = mode === "web" ? await writeWebExcluded(mtrl, true) : await writeItem(mtrl, { active: { from: true, to: false } });
+      const act = { active: { from: true, to: false } };
+      const w = mode === "web" ? await writeWebExcluded(mtrl, true) : await writeItem(mtrl, act);
+      await recordWrites(run, mode === "web" ? (w.stored ? [{ mtrl, field: "webExcluded", before: "0", after: "1" }] : []) : itemWrites(mtrl, act, w.written));
       if (!w.ok) { out.push({ mtrl, ok: false, error: w.error ?? "Το SoftOne δεν δέχτηκε την αλλαγή." }); continue; }
       await syncItem(mtrl, "manual"); await projectItem(mtrl);
       out.push({ mtrl, ok: true });

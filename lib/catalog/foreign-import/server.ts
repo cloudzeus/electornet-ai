@@ -12,6 +12,7 @@ import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/r
 import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingFieldsJson, mergePendingSite, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
+import { recordWrites, itemWrites, normWrite, type RunRef } from "@/lib/catalog/import-hub/history";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
 import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, moreSuggestions, columnFedFields, icecatFieldsInto, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
 import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
@@ -779,6 +780,8 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   const rowErr = new Map<number, string[]>();
   const fail = (rowNo: number, msg: string) => rowErr.set(rowNo, [...(rowErr.get(rowNo) ?? []), msg]);
   const notes: { rowNo: number; note: string }[] = [];
+  // ιστορικό / αναίρεση: όλες οι εγγραφές αυτής της εισαγωγής (και των επόμενων παρτίδων της) στο ίδιο ImportJob
+  const run: RunRef = { jobId, staffId, fileName: job.fileName };
 
   const existing = sel.filter((c) => c.mtrl != null && !c.plan.problem);
   if (writeOn) {
@@ -786,7 +789,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
       const pick = (c: Ctx) => (over ? c.parsedOver : c.parsed);
       const withChanges = existing.filter((c) => pick(c) && c.plan.changes.length && !rowErr.has(c.row.rowNo));
       if (!withChanges.length) continue;
-      const res = await applyImport({ meta: null, rows: withChanges.map((c) => pick(c)!), warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx), eshopGaps: !over, enrich: ENRICH_OFF }, withChanges.map((c) => keyOf(c.row.rowNo)));
+      const res = await applyImport({ meta: null, rows: withChanges.map((c) => pick(c)!), warnings: [], sheets: [] }, { toSoftone: true, activate: false, onlyBlank: !over, extraItems: extraOf(ctx), eshopGaps: !over, enrich: ENRICH_OFF, run }, withChanges.map((c) => keyOf(c.row.rowNo)));
       for (const r of res) {
         const rowNo = Number(r.key.split("#")[1]);
         if (!r.ok) fail(rowNo, r.message); else for (const w of r.warnings ?? []) notes.push({ rowNo, note: w });
@@ -797,11 +800,13 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
     if (later.length) {
       const res = await applyMedia(later.map((c) => c.mediaLater!), later.map((c) => keyOf(c.row.rowNo)), false, staffId);
       for (const r of res) if (!r.ok) notes.push({ rowNo: Number(r.key.split("#")[1]), note: `Φωτογραφίες: ${r.message}` });
+      await recordWrites(run, mediaWrites(later, res, (c) => c.mediaLater!));
     }
     // Τιμή μόνο αν τα στοιχεία της γραμμής πέρασαν — όχι μισοεκτελεσμένη γραμμή. Με κλειστή εγγραφή τιμής web: παραλείπεται
     // (η προεπισκόπηση το έδειξε με σημείωση), όχι σφάλμα.
     for (const c of priceOn ? existing.filter((x) => x.plan.price && !rowErr.has(x.row.rowNo)) : []) {
       const w = await writeWebPrice(c.mtrl!, c.plan.price!.price, { mode: stored.opts?.policy.price === "overwrite" ? "any" : "higher" });
+      if (w.stored) await recordWrites(run, [{ mtrl: c.mtrl!, field: "webPrice", before: normWrite("webPrice", w.before), after: normWrite("webPrice", c.plan.price!.price) }]);
       if (!w.ok) { fail(c.row.rowNo, `Τιμή web: ${w.error ?? "δεν γράφτηκε."}`); continue; }
       // Όπως στην έγκριση νέων ειδών: το κατάστημα και ο καθρέφτης παίρνουν αμέσως την τιμή
       try { await syncItem(c.mtrl!, "manual"); await projectItem(c.mtrl!); }
@@ -812,6 +817,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   if (writeOn) for (const c of existing.filter((x) => x.plan.webFlag && !rowErr.has(x.row.rowNo))) {
     if (!webFlagWriteEnabled()) { notes.push({ rowNo: c.row.rowNo, note: WEB_FLAG_OFF }); continue; }
     const w = await writeWebExcluded(c.mtrl!, c.plan.webFlag!.to);
+    if (w.stored) await recordWrites(run, [{ mtrl: c.mtrl!, field: "webExcluded", before: normWrite("webExcluded", w.before), after: normWrite("webExcluded", c.plan.webFlag!.to) }]);
     if (!w.ok) { fail(c.row.rowNo, `Εξαίρεση Web: ${w.error ?? "δεν γράφτηκε."}`); continue; }
     try { await syncItem(c.mtrl!, "manual"); await projectItem(c.mtrl!); }
     catch (e) { console.error("[foreign-import/flag-sync]", c.mtrl, e); notes.push({ rowNo: c.row.rowNo, note: "Η «Εξαίρεση Web» γράφτηκε στο SoftOne· το κατάστημα θα την πάρει στον επόμενο συγχρονισμό." }); }
@@ -821,6 +827,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   if (withMedia.length) {
     const res = await applyMedia(withMedia.map((c) => c.media!), withMedia.map((c) => keyOf(c.row.rowNo)), false, staffId);
     for (const r of res) if (!r.ok) fail(Number(r.key.split("#")[1]), r.message);
+    await recordWrites(run, mediaWrites(withMedia, res, (c) => c.media!));
   }
   // EPREL (βρέθηκε στην προεπισκόπηση): ετικέτα και δελτίο στο προϊόν, όπως σε κάθε προϊόν· χωρίς προϊόν ακόμη → μόνο σημείωση
   for (const c of existing.filter((x) => x.enriched?.eprelModel && !rowErr.has(x.row.rowNo))) {
@@ -850,6 +857,8 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   // «Μόνο στο site» → Spec του προϊόντος στη βάση μας (source "import"), και με το SoftOne σε αναμονή· ποτέ εγγραφή SoftOne
   for (const c of existing.filter((x) => x.siteSpecs && !rowErr.has(x.row.rowNo))) {
     await applySiteSpecWrites(c.siteSpecs!.productId, c.siteSpecs!);
+    const n = c.siteSpecs!.create.length + c.siteSpecs!.update.length;
+    if (n) await recordWrites(run, [{ mtrl: c.mtrl!, field: "siteSpecs", before: null, after: String(n) }]);
   }
 
   // Νέα είδη → PendingItem: μία ανάγνωση για όσα υπάρχουν ήδη και μία εισαγωγή (μοναδικό jobId+rowNo, skipDuplicates).
@@ -934,6 +943,12 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   return { done, waiting, pending, errors, notes, waitingRows, stale: [...changed] }; // και η «αντιστοίχιση άλλαξε»: θέλει νέα προεπισκόπηση, όχι επανάληψη
 }
 
+/** Φωτογραφίες/βίντεο που πέρασαν (δεν αναιρούνται — καταγράφονται για να φαίνεται πόσα): ένα ανά είδος με το πλήθος. */
+function mediaWrites<C extends { mtrl: number | null; row: { rowNo: number } }>(list: C[], res: { key: string; ok: boolean }[], media: (c: C) => MediaRow) {
+  const ok = new Set(res.filter((r) => r.ok).map((r) => r.key));
+  return list.filter((c) => c.mtrl != null && ok.has(keyOf(c.row.rowNo))).map((c) => { const m = media(c); return { mtrl: c.mtrl!, field: "media", before: null, after: String(m.image.length + m.banner.length + m.video.length) }; });
+}
+
 export type MissingProduct = { id: string; mtrl: number; title: string; sku: string; brand: string; /** απόθεμα κεντρικής — μόνο για ενημέρωση, η απενεργοποίηση γίνεται και με απόθεμα */ stock: number | null; webExcluded: boolean;
   /** είναι στο αρχείο, αλλά ο προμηθευτής το δηλώνει καταργημένο (όχι «λείπει») */ obsolete?: boolean };
 
@@ -963,10 +978,11 @@ export async function missingFromJob(jobId: string): Promise<MissingProduct[]> {
  * τσεκάρεται η «Εξαίρεση Web» (δεν προβάλλεται στο web) ΚΑΙ το είδος γίνεται ανενεργό (ISACTIVE=0)· μετά συγχρονίζεται, ώστε
  * να φύγει αμέσως από το eshop. Η λίστα ξαναϋπολογίζεται: προϊόν που δεν λείπει πια (ή ήταν άλλης μάρκας) δεν αγγίζεται.
  */
-export async function deactivateMissing(jobId: string, ids: string[]): Promise<{ id: string; ok: boolean; error?: string }[]> {
+export async function deactivateMissing(jobId: string, ids: string[], staffId: string | null = null): Promise<{ id: string; ok: boolean; error?: string }[]> {
   if (!(await itemWriteEnabled())) throw new UserError("Οι αλλαγές προς το SoftOne είναι κλειστές (Ρυθμίσεις → SoftOne) — η απενεργοποίηση γίνεται εκεί.");
   if (!webFlagWriteEnabled()) throw new UserError(WEB_FLAG_OFF);
   const allowed = new Map((await missingFromJob(jobId)).map((p) => [p.id, p]));
+  const run: RunRef = { jobId, staffId, fileName: (await db.importJob.findUnique({ where: { id: jobId }, select: { fileName: true } }))?.fileName ?? null };
   const out: { id: string; ok: boolean; error?: string }[] = [];
   for (const id of [...new Set(ids)]) {
     const p = allowed.get(id);
@@ -974,8 +990,11 @@ export async function deactivateMissing(jobId: string, ids: string[]): Promise<{
     try {
       // πρώτα η «Εξαίρεση Web» (όσο το είδος είναι ακόμη ενεργό), μετά ανενεργό
       const web = await writeWebExcluded(p.mtrl, true);
+      if (web.stored) await recordWrites(run, [{ mtrl: p.mtrl, field: "webExcluded", before: "0", after: "1" }]);
       if (!web.ok) { out.push({ id, ok: false, error: web.error ?? "Το SoftOne δεν δέχτηκε την «Εξαίρεση Web»." }); continue; }
-      const w = await writeItem(p.mtrl, { active: { from: true, to: false } });
+      const act = { active: { from: true, to: false } };
+      const w = await writeItem(p.mtrl, act);
+      await recordWrites(run, itemWrites(p.mtrl, act, w.written));
       await syncItem(p.mtrl, "manual"); await projectItem(p.mtrl);
       if (!w.ok) { out.push({ id, ok: false, error: `Βγήκε από το eshop («Εξαίρεση Web»), αλλά δεν έγινε ανενεργό στο SoftOne: ${w.error ?? "το SoftOne δεν δέχτηκε την αλλαγή."}` }); continue; }
       out.push({ id, ok: true });

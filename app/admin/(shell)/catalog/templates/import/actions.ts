@@ -117,7 +117,7 @@ export async function deactivateMissingProducts(jobId: string, ids: string[]): P
   if (!can(user.permissions, "catalog.sync.run")) return { error: "Για απενεργοποίηση χρειάζεται και το δικαίωμα «Εκτέλεση συγχρονισμού ERP»." };
   const list = [...new Set(ids.filter((x) => typeof x === "string" && x))].slice(0, 20);
   try {
-    const res = await deactivateMissing(String(jobId), list);
+    const res = await deactivateMissing(String(jobId), list, user.id);
     if (res.some((r) => r.ok)) resetCatalogCache();
     await audit(user.id, "catalog.foreign-import.deactivate", "ImportJob", String(jobId), null, { results: res });
     return res;

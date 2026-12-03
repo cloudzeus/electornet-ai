@@ -6,6 +6,7 @@ import { slugify } from "@/lib/slug";
 import { parseDescription } from "@/lib/softone/describe";
 import { syncItem, type mapItem } from "@/lib/softone/catalog";
 import { projectItem, projectFacetValues } from "@/lib/softone/project";
+import { recordWrites, itemWrites, normWrite, type RunRef } from "@/lib/catalog/import-hub/history";
 import { writeItem, createItem, readFields, writeSpecTable, writeWebPrice, webPriceWriteEnabled, writeWebExcluded, webFlagWriteEnabled, ITEM_FIELDS, type ItemChanges, type ItemField, type ItemErpRefs } from "@/lib/softone/item-write";
 import { getTable } from "@/lib/softone/lookups";
 import { applyMedia } from "@/lib/catalog/supplier-media";
@@ -59,6 +60,8 @@ export interface ImportOptions {
   seen?: Record<string, string>;
   /** Εσωτερικό: η συμπλήρωση έγινε ήδη (επανάληψη «υπάρχει ήδη» μέσα στην ίδια εκτέλεση) — δεν ξαναψάχνει */
   preEnriched?: Map<string, Enriched>;
+  /** Η εκτέλεση για το ιστορικό/αναίρεση: ό,τι γράφεται στο SoftOne καταγράφεται σε αυτήν (απουσία = χωρίς καταγραφή) */
+  run?: RunRef;
 }
 export type ExtraItem = NonNullable<ReturnType<typeof mapItem>>;
 type Item = Pick<S1Item, "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg">;
@@ -390,11 +393,11 @@ export async function applyImport(file: ParsedFile, opts: ImportOptions, keys: s
         }
       }
       const res: ApplyResult = { key: r.key, ...(r.action === "update" || r.action === "fill"
-        ? (opts.toSoftone ? await updateInSoftone(r, groups.get(r.groupS1Id)!) : await updateEshopOnly(r))
+        ? (opts.toSoftone ? await updateInSoftone(r, groups.get(r.groupS1Id)!, opts.run) : await updateEshopOnly(r))
         : (opts.toSoftone ? await createInSoftone(r, d.brand!, groups.get(r.groupS1Id)!, opts) : await createEshopOnly(r, d.brand!))) };
       // τα στοιχεία γράφτηκαν ήδη: αποτυχία εδώ δεν κάνει τη γραμμή σφάλμα· μετά το όριο της παρτίδας δεν ξεκινά (λήψεις + EPREL)
       if (res.ok && (r.images?.length || r.eprelModel) && pastDeadline(t0)) res.warnings = [...(res.warnings ?? []), LATE_NOTE];
-      else if (res.ok) await afterEnrich(r, res).catch((e: Error) => { res.warnings = [...(res.warnings ?? []), `Icecat/EPREL: ${e.message}`]; });
+      else if (res.ok) await afterEnrich(r, res, opts.run).catch((e: Error) => { res.warnings = [...(res.warnings ?? []), `Icecat/EPREL: ${e.message}`]; });
       // ό,τι δεν συμπληρώθηκε (όριο χρόνου, σφάλμα πηγής, δεν βρέθηκε) φαίνεται στο αποτέλεσμα της γραμμής
       const sf = shortfalls(r.notes);
       if (sf.length) res.warnings = [...(res.warnings ?? []), ...sf];
@@ -418,7 +421,7 @@ type Decided = Awaited<ReturnType<typeof decide>>["rows"][number];
  * Μετά από επιτυχημένη εγγραφή: οι φωτογραφίες του Icecat (μόνο σε είδος χωρίς καμία, από τη ροή media της βιβλιοθήκης) και
  * η ετικέτα / το δελτίο του EPREL στο προϊόν. Αποτυχία εδώ = σημείωση στη γραμμή, ποτέ σφάλμα (τα στοιχεία γράφτηκαν ήδη).
  */
-async function afterEnrich(r: Decided, res: ApplyResult) {
+async function afterEnrich(r: Decided, res: ApplyResult, run?: RunRef) {
   const notes: string[] = [];
   if (!r.images?.length && !r.eprelModel) return;
   // με βάση το προϊόν (και τα νέα «μόνο στο κατάστημα», που δεν έχουν MTRL)
@@ -428,6 +431,7 @@ async function afterEnrich(r: Decided, res: ApplyResult) {
     else {
       const [m] = await applyMedia([{ sheet: r.sheet, rowNo: r.rowNo, groupS1Id: r.groupS1Id, ids: res.mtrl != null ? { mtrl: String(res.mtrl) } : {}, productId, image: r.images, banner: [], video: [] }], [r.key], false, null).catch((e: Error) => [{ ok: false, message: e.message }]);
       if (m) notes.push(m.ok ? `Φωτογραφίες Icecat: ${m.message}` : `Φωτογραφίες Icecat: ${m.message || "δεν πέρασαν."}`);
+      if (m?.ok && res.mtrl != null) await recordWrites(run, [{ mtrl: res.mtrl, field: "media", before: null, after: String(r.images.length) }]);
     }
   }
   if (r.eprelModel) {
@@ -440,7 +444,7 @@ async function afterEnrich(r: Decided, res: ApplyResult) {
   if (notes.length) res.warnings = [...(res.warnings ?? []), ...notes];
 }
 
-async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | null; cat2: number | null }) {
+async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | null; cat2: number | null }, run?: RunRef) {
   const it = r.item!;
   const changes: ItemChanges = {};
   if (r.webGroup) {
@@ -464,6 +468,8 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
     return { ok: true, mtrl: it.mtrl, productId: r.productId, message: "Τίποτα για το SoftOne." };
   // 1. πεδία MTRL
   const w = await writeItem(it.mtrl, changes);
+  // ιστορικό: μόνο ό,τι γράφτηκε και επαληθεύτηκε (και όταν άλλα πεδία της ίδιας εγγραφής βγήκαν διαφορετικά)
+  await recordWrites(run, itemWrites(it.mtrl, changes, w.written));
   if (!w.ok) return { ok: false, mtrl: it.mtrl, message: w.error ?? "Δεν γράφτηκε." };
   // 2-3. πίνακες eshop: κάθε αποτυχία γίνεται προειδοποίηση της γραμμής, ποτέ εξαίρεση
   const warnings: string[] = [];
@@ -473,6 +479,7 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
     else {
       const wp = await writeWebPrice(it.mtrl, r.webPrice, { onlyIfBlank: true }).catch((e: Error) => ({ ok: false, error: e.message }));
       if (wp.ok) written.add(PRICE_LABEL); else warnings.push(`Τιμή web: ${wp.error ?? "δεν γράφτηκε."}`);
+      if ("stored" in wp && wp.stored) await recordWrites(run, [{ mtrl: it.mtrl, field: "webPrice", before: normWrite("webPrice", wp.before), after: normWrite("webPrice", r.webPrice) }]);
     }
   }
   if (r.webFlagTo != null) {
@@ -480,6 +487,7 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
     else {
       const wf = await writeWebExcluded(it.mtrl, r.webFlagTo).catch((e: Error) => ({ ok: false, error: e.message }));
       if (wf.ok) written.add(FLAG_LABEL); else warnings.push(`Εξαίρεση Web: ${wf.error ?? "δεν γράφτηκε."}`);
+      if ("stored" in wf && wf.stored) await recordWrites(run, [{ mtrl: it.mtrl, field: "webExcluded", before: normWrite("webExcluded", wf.before), after: normWrite("webExcluded", r.webFlagTo) }]);
     }
   }
   // η νέα web ομάδα ή περιγραφή έχει ήδη γράψει τον πίνακα χαρακτηριστικών μέσα στη writeItem
@@ -550,6 +558,8 @@ async function createInSoftone(r: Decided, brand: { id: string; s1Id: string | n
   if (erp.expval1 != null && erp.expn1 == null) erp.expn1 = 1;
   const c = await createItem({ code: r.code!, fields, refs: { manufacturer, specGroup: g.s1Id, webCat1: g.cat1, webCat2: g.cat2, vat: sib.vatS1Id, unit: own.unit ?? sib.unitS1Id, itemGroup: sib.itemGroup, commCategory: sib.commCategory, mark: own.mark ?? (sib.manufacturerS1Id === manufacturer ? sib.markS1Id : null), erp } });
   if (!c.ok) return { ok: false, mtrl: c.mtrl, message: c.error ?? "Δεν δημιουργήθηκε." };
+  // ιστορικό: η αναίρεση ενός νέου είδους είναι απενεργοποίηση (ποτέ διαγραφή) — καλύπτει και την «Εξαίρεση Web»/ενεργοποίηση παρακάτω
+  await recordWrites(opts.run, [{ mtrl: c.mtrl!, field: "created", before: null, after: r.code! }]);
   // «Εξαίρεση Web» πριν από συγχρονισμό/προβολή, ώστε ο καθρέφτης να τη διαβάσει στο ίδιο πέρασμα
   const flagOn = webFlagWriteEnabled();
   const act = newItemActivation({ flagOn, flag: flagOn ? await writeWebExcluded(c.mtrl!, true).catch((e: Error) => ({ ok: false, error: e.message })) : null, activate: opts.activate, askedFlag: false });
