@@ -1,5 +1,6 @@
 import { slugify } from "@/lib/slug";
 import { extractDims } from "@/lib/catalog/dimensions";
+import { canonValue, decimalComma } from "@/lib/data-import/value-canon";
 
 /**
  * Από τι παίρνει τιμή ένα φίλτρο του SoftOne για ένα συγκεκριμένο προϊόν.
@@ -77,7 +78,7 @@ const RAM_SIZES = new Set([1, 2, 3, 4, 6, 8, 10, 12, 16, 18, 24, 32, 36, 48, 64,
 
 // ---------- Έννοιες: ποιο φίλτρο διαβάζει ποια χαρακτηριστικά και τι μπορεί να βγει από τον τίτλο ----------
 
-interface Concept { facet: RegExp; spec?: RegExp; norm: Norm; title?: (p: ProductInput) => Val | Val[] | null; multi?: boolean }
+interface Concept { facet: RegExp; spec?: RegExp; norm: Norm; title?: (p: ProductInput) => Val | Val[] | null; multi?: boolean; /** η τιμή περνά όπως είναι (generic) → κανονική μορφή */ raw?: true }
 const fromTitle = (re: RegExp, norm: Norm) => (p: ProductInput) => { const m = re.exec(p.title); return m ? norm(m[0], p) : null; };
 const isScreenType = (p: ProductInput) => /τηλεορασ|οθον|monitor|laptop|tablet|κινητ|smartphone|smartwatch|projector/.test(plain(p.typeName));
 
@@ -89,11 +90,11 @@ const CONCEPTS: Concept[] = [
   { facet: /^smart( tv)?$/, spec: /^smart( tv)?$/, norm: (v, p) => yesNo(v, p) ?? (plain(v).length > 1 ? { value: "Ναι" } : null), title: (p) => (/smart|google tv|android tv|web\s?os|tizen|vidaa|fire tv|roku/i.test(p.title) ? { value: "Ναι" } : null) },
   { facet: /^χρωμα/, spec: /^χρωμα/, norm: colour, title: (p) => colour(p.title, p) },
   // Το ERP λέει «Εταιρία» το φίλτρο της μάρκας, η περιγραφή «Κατασκευαστής» και οι εξωτερικές πηγές «Μάρκα».
-  { facet: /^εταιρ/, spec: /^(κατασκευαστησ|μαρκα|brand|εταιρ)/, norm: (v, q) => generic(v, q) },
+  { facet: /^εταιρ/, spec: /^(κατασκευαστησ|μαρκα|brand|εταιρ)/, norm: (v, q) => generic(v, q), raw: true },
   // «Τύπος Σύνδεσης στον Η/Υ»: στην περιγραφή γράφεται «USB», στις πηγές «Θύρες».
-  { facet: /^τυποσ συνδεσησ/, spec: /^(θυρεσ|υποδοχεσ|usb|interface|διασυνδεση|συνδεση με η υ)/, norm: (v, q) => generic(v, q) },
+  { facet: /^τυποσ συνδεσησ/, spec: /^(θυρεσ|υποδοχεσ|usb|interface|διασυνδεση|συνδεση με η υ)/, norm: (v, q) => generic(v, q), raw: true },
   // «Φορμά εγγραφής» ↔ «Μορφή βίντεο» / «Format».
-  { facet: /^(φορμα|μορφη) (εγγραφησ|βιντεο|αρχειου)/, spec: /^(μορφη (βιντεο|εγγραφησ|αρχειου)|φορμα|format)/, norm: (v, q) => generic(v, q) },
+  { facet: /^(φορμα|μορφη) (εγγραφησ|βιντεο|αρχειου)/, spec: /^(μορφη (βιντεο|εγγραφησ|αρχειου)|φορμα|format)/, norm: (v, q) => generic(v, q), raw: true },
   { facet: /^(μνημη ram|μεγεθοσ μνημησ( ram)?|ram)$/, spec: /^((μνημη )?ram|μνημη)\b/, norm: (v, p) => { const r = bytes(v, p) as Val | null; return r && RAM_SIZES.has(r.num ?? 0) ? r : null; }, title: (p) => { const m = /(?:^|[^0-9])(\d{1,3})\s?(?:GB)?\s?\/\s?(\d{2,4})\s?(?:GB|TB)/i.exec(p.title) ?? /(?:^|[^0-9])(\d{1,3})\s?GB\s?RAM/i.exec(p.title); return m && RAM_SIZES.has(Number(m[1])) ? bytes(`${m[1]} GB`, p) : null; } },
   { facet: /σερβιτσι/, spec: /σερβιτσι|χωρητικοτητα/, norm: unit("σερβίτσια", 4, 20) },
   { facet: /^(προγραμματα|αριθμοσ προγραμματων)/, spec: /^(προγραμματα|αριθμοσ προγραμματων)/, norm: (v) => { const n = numOf(v); return n && n >= 1 && n <= 40 ? { value: String(Math.round(n)), num: Math.round(n) } : null; } },
@@ -105,6 +106,8 @@ const CONCEPTS: Concept[] = [
   { facet: /^4g 5g|^5g$|^δικτυο/, spec: /^(δικτυο|δικτυα|συνδεσιμοτητα|4g 5g|5g)/, norm: generation, title: (p) => generation(p.title, p) },
   { facet: /^ενεργειακη κλαση ψυξησ/, spec: /ενεργειακ.*(ψυξησ)|σημανση ψυξησ/, norm: energyClass },
   { facet: /^ενεργειακη κλαση θερμανσησ/, spec: /ενεργειακ.*θερμανσησ/, norm: (v, p) => energyClass(v.includes("/") ? v.split("/")[1] : v, p) },
+  // Κάθε άλλη ενεργειακή κλάση («Ενεργειακή Κλάση Φούρνου»): μόνο κλάση, ποτέ «Ναι» από το κείμενο, «Ε» → «E».
+  { facet: /^ενεργειακη κλαση/, spec: /^ενεργειακη κλαση/, norm: energyClass },
   { facet: /στροφ/, spec: /στροφ|ταχυτητα περιστροφησ|ταχυτητα στυψιματοσ/, norm: unit("σ.α.λ.", 300, 2000), title: fromTitle(/\d{3,4}\s?(?:rpm|στροφ|σ\.?α\.?λ)/i, unit("σ.α.λ.", 300, 2000)) },
   { facet: /θορυβ|^ηχητικη ισχυσ/, spec: /θορυβ|ηχητικη ισχυσ|ηχητικη πιεση/, norm: unit("dB", 10, 120) },
   { facet: /^ισχυσ/, spec: /^(ισχυσ|μεγιστη ισχυσ|ονομαστικη ισχυσ)\b/, norm: watts, title: fromTitle(/\d{2,4}\s?w\b/i, watts) },
@@ -123,6 +126,11 @@ const NOT_BOOLEAN = /^(τυποσ|ευροσ|μεγεθοσ|αριθμοσ|πλ�
 /** Μονολεκτικά φίλτρα είναι σχεδόν πάντα «τι είδους;» («Μοτέρ», «Διακόπτες», «Σωλήνας») — από το κείμενο συμπληρώνονται μόνο όσα είναι καθαρά δυνατότητες. */
 const ONE_WORD_FEATURE = /^(ιονιστησ|πυρολυση|παγομηχανη|αντιβακτηριδιακο|χρονοδιακοπτησ|θερμοστατησ|αυτοκαθαρισμοσ|υγραντηρασ|inverter|nofrost|wifi|bluetooth|nfc)$/;
 const NOT_BOOLEAN_ANY = /ισχυσ|χωρητικοτητ|αποδοσ|διαστασ|θερμοκρασι|καταναλωσ|διαρκεια|αυτονομια|εμβελεια|πιεση|παροχη|\bm2\b|τετραγων/;
+/** Φίλτρα που ζητούν μέτρηση ή είδος: ούτε «Ναι» από το κείμενο ούτε «Ναι/Όχι» από χαρακτηριστικό («Μέγιστη Ταχύτητα: Ναι», «Τύπος Ψύξης: Όχι»). */
+const VALUE_ONLY = /^(τυποσ|ειδοσ|μορφη|σχημα|χρωμα|υλικο|μοντελο|σειρα)( |$)|κλαση|χρονοσ|βαροσ|ταχυτητ|μεγιστ|ελαχιστ/;
+/** Μονάδα στην παρένθεση της ετικέτας («(lt/24h)», «(min)», «(bar)») = αριθμητικό φίλτρο. */
+const UNIT_LABEL = /\([^)]*(\/|\b(min|sec|lt|kg|w|kw|db|cm|mm|bar|rpm|h)\b)[^)]*\)/i;
+const isYesNo = (r: Val | Val[] | null) => !!r && !Array.isArray(r) && (r.value === "Ναι" || r.value === "Όχι");
 const clip = (v: string): Val | null => { let t = v.replace(/\s+/g, " ").replace(/\s*\|.*$/, "").replace(/[.;,]+$/, "").trim(); if (/^\d+[.,]0$/.test(t)) t = t.replace(/[.,]0$/, ""); return /[a-zα-ωά-ώ0-9]/i.test(t) && t.length <= 40 ? { value: t, num: /^\d/.test(t) ? numOf(t) : null } : null; };
 const generic: Norm = (v, p) => yesNo(v, p) ?? clip(v);
 
@@ -153,13 +161,14 @@ export function resolveFacets(facets: FacetDef[], p: ProductInput): FacetValue[]
     // 1. Χαρακτηριστικό: ίδιο όνομα → συνώνυμο της έννοιας → όνομα που αρχίζει/τελειώνει με την ετικέτα
     const norm = concept?.norm ?? generic;
     const matches = [...specs.filter((s) => s.k === label), ...(concept?.spec ? specs.filter((s) => s.k !== label && concept.spec!.test(s.k)) : []), ...specs.filter((s) => s.k !== label && (s.k.startsWith(`${label} `) || label.startsWith(`${s.k} `)) && s.k.length >= 4)];
-    for (const s of matches) if (take(norm(s.value, p))) break;
+    const raw = !concept || concept.raw, valueOnly = VALUE_ONLY.test(label) || UNIT_LABEL.test(f.label);
+    for (const s of matches) { const r = norm(s.value, p); if (raw && valueOnly && isYesNo(r)) continue; if (take(r)) break; }
 
     // 2. Τίτλος
     if (!vals.length && concept?.title && take(concept.title(p))) source = vals[0].src ?? "title"; // οι διαστάσεις έρχονται από το χαρακτηριστικό «Διαστάσεις…», όχι από τον τίτλο
 
     // 3. Κείμενο: μόνο για φίλτρα «υπάρχει / δεν υπάρχει», μόνο «Ναι»
-    if (!vals.length && !concept && !NOT_BOOLEAN.test(label) && !NOT_BOOLEAN_ANY.test(label)) {
+    if (!vals.length && !concept && !valueOnly && !NOT_BOOLEAN.test(label) && !NOT_BOOLEAN_ANY.test(label)) {
       const words = label.split(" ").filter((w) => w.length >= 3);
       if (words.length <= 4 && label.length >= 4 && (words.length >= 2 || ONE_WORD_FEATURE.test(label))) {
         text ??= ` ${plain(`${p.title} ${p.summary ?? ""} ${p.description ?? ""} ${p.specs.map((s) => `${s.key} ${s.value}`).join(" ")}`)} `;
@@ -169,6 +178,8 @@ export function resolveFacets(facets: FacetDef[], p: ProductInput): FacetValue[]
     }
 
     const seen = new Set<string>();
+    // Τιμή όπως ήρθε (χωρίς κανόνα έννοιας): ίδια γραφή για όλα τα προϊόντα, αλλιώς βγαίνουν δύο επιλογές («25km/h» / «25 km/h», «Static» / «Στατικός»)
+    if (raw) vals = vals.map((v) => { const c = decimalComma(canonValue(f.label, v.value).value); return c === v.value ? v : { ...v, value: c, num: /^\d/.test(c) ? numOf(c) : v.num }; });
     for (const v of concept?.multi ? vals : vals.slice(0, 1)) {
       const slug = slugify(v.value) || slugify(v.value.replace(/\+/g, " plus ")) || "x";
       const key = v.value.includes("+") ? `${slug}-${v.value.split("+").length - 1}plus` : slug; // A+ / A++ / A+++ δεν πρέπει να πέφτουν στο ίδιο slug

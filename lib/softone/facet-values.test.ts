@@ -39,3 +39,29 @@ test("το χαρακτηριστικό του ERP προηγείται της �
   const v = val([f("Εταιρία")], [{ key: "ΚΑΤΑΣΚΕΥΑΣΤΗΣ", value: "LAMTECH" }, { key: "Μάρκα", value: "Άλλη" }], "Εταιρία");
   assert.equal(v, "LAMTECH");
 });
+
+const t = (label: string, specs: { key: string; value: string }[], text = "") =>
+  resolveFacets([f(label)], { title: "Προϊόν", summary: text, description: null, specs, typeName: "Δοκιμή" }).find((v) => v.facetId === label) ?? null;
+
+test("τιμή χωρίς κανόνα: ίδια γραφή, μία επιλογή στο φίλτρο", () => {
+  assert.equal(t("Μέγιστη Ταχύτητα", [{ key: "Μέγιστη Ταχύτητα", value: "25km/h" }])?.value, "25 km/h");
+  assert.equal(t("Πίεση (bar)", [{ key: "Πίεση", value: "19,0 bar" }])?.value, "19 bar");
+  assert.equal(t("Πίεση", [{ key: "Πίεση", value: "6.5bar" }])?.value, "6,5 bar");
+  assert.equal(t("Θερμική Ισχύς", [{ key: "Θερμική Ισχύς", value: "3,00 kW" }])?.value, "3 kW");
+  assert.equal(t("Μνήμη (Ram)", [{ key: "Μνήμη (Ram)", value: "4GB" }])?.value, "4 GB");
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Static" }])?.value, "Στατικός");
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Στατικής Λειτουργίας" }])?.value, "Στατικός");
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Συμβατικός" }])?.value, "Συμβατικός"); // αβέβαιο: μένει
+  assert.equal(t("Ισχύς", [{ key: "Ισχύς", value: "1.200 W" }])?.value, "1200 W");
+});
+
+test("φίλτρα μέτρησης/είδους: χωρίς «Ναι/Όχι»", () => {
+  assert.equal(t("Ενεργειακή Κλάση Φούρνου", [], "Ενεργειακή κλάση φούρνου Α"), null); // όχι «Ναι» από το κείμενο
+  assert.equal(t("Ενεργειακή Κλάση Φούρνου", [{ key: "Ενεργειακή κλάση", value: "Α+" }])?.value, "A+");
+  assert.equal(t("Μέγιστη Ταχύτητα", [], "μέγιστη ταχύτητα 25 χλμ"), null);
+  assert.equal(t("Δυνατότητα Αφύγρανσης (lt/24h)", [], "δυνατότητα αφύγρανσης 20 λίτρα"), null);
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Όχι" }]), null);
+  // τα πραγματικά «έχει / δεν έχει» μένουν
+  assert.equal(t("Αυτόματη Απενεργοποίηση", [], "με αυτόματη απενεργοποίηση")?.value, "Ναι");
+  assert.equal(t("Dual Sim", [{ key: "Dual Sim", value: "ΝΑΙ" }])?.value, "Ναι");
+});

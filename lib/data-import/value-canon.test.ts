@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canonValue, pickCanon, canonGroups, variantKey, isClassKey } from "./value-canon";
+import { canonValue, pickCanon, canonGroups, variantKey, isClassKey, decimalComma } from "./value-canon";
 
 const cv = (k: string, v: string) => canonValue(k, v).value;
 
@@ -77,4 +77,13 @@ test("όρια: κωδικοί, κλίμακες Icecat, υποδιαστολή 
 
 test("σκέτοι αριθμοί χωρίς μηδενικά στο τέλος", () => {
   assert.deepEqual(canonGroups("Καθαρό βάρος", [{ value: "10.0 kg", count: 7 }, { value: "10 kg", count: 6 }, { value: "12,5 kg", count: 9 }]).map((g) => g.canon), ["10 kg"]);
+});
+
+test("decimalComma: μόνο αριθμοί πριν από μονάδα ή σκέτοι", () => {
+  assert.equal(decimalComma("19,0 bar"), "19 bar");
+  assert.equal(decimalComma("6.5 bar"), "6,5 bar");
+  assert.equal(decimalComma("8.5"), "8,5");
+  assert.equal(decimalComma("1.200 W"), "1.200 W"); // χιλιάδες
+  assert.equal(decimalComma("USB 3.0"), "USB 3.0");
+  assert.equal(decimalComma("Wi-Fi 802.11ac"), "Wi-Fi 802.11ac");
 });

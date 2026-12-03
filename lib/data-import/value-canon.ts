@@ -1,5 +1,5 @@
 // Κανονική μορφή τιμών χαρακτηριστικών: ένα «Μαύρο» αντί για Black / ΜΑΥΡΟ / μαύρο, «E» (λατινικό) αντί για «Ε», «50 Hz» αντί
-// για «50Hz». ΠΡΟΤΑΣΗ: δεν καλείται ακόμη από καμία εισαγωγή ή εγγραφή — ο καθαρισμός γίνεται μόνο με ρητή έγκριση.
+// για «50Hz». Το χρησιμοποιούν τα φίλτρα του eshop (lib/softone/facet-values.ts) όταν υπολογίζουν τις τιμές τους· ΔΕΝ αλλάζει τα χαρακτηριστικά (Spec) ούτε καλείται από την εισαγωγή — ο καθαρισμός γίνεται μόνο με ρητή έγκριση.
 // Έκθεση: docs/elegxos-timon-xaraktiristikon/. Καθαρή TS, χωρίς βάση/δίκτυο.
 import { fold } from "./fold";
 import { valueNorm } from "./value-match";
@@ -24,8 +24,19 @@ export const VALUE_SYNONYMS: ValueSynonym[] = [
 ];
 
 // Μονάδες που διορθώνονται με ασφάλεια (κενό + γραφή). Όχι m/M, mb/MB: εκεί η γραφή αλλάζει νόημα (mW ≠ MW).
-const UNITS: Record<string, string> = { a: "A", ma: "mA", w: "W", kw: "kW", kwh: "kWh", v: "V", hz: "Hz", khz: "kHz", db: "dB", dba: "dBA", kg: "kg", gr: "gr", cm: "cm", mm: "mm", gb: "GB", tb: "TB", mah: "mAh", btu: "BTU", lt: "lt", bar: "bar", μ: "m" };
+const UNITS: Record<string, string> = { a: "A", ma: "mA", w: "W", kw: "kW", kwh: "kWh", v: "V", hz: "Hz", khz: "kHz", db: "dB", dba: "dBA", kg: "kg", gr: "gr", cm: "cm", mm: "mm", gb: "GB", tb: "TB", mah: "mAh", btu: "BTU", lt: "lt", bar: "bar", km: "km", μ: "m" };
 const UNIT_RE = new RegExp(`(?<![\\p{L}\\d.,])(\\d+(?:[.,]\\d+)?)\\s?(${Object.keys(UNITS).sort((a, b) => b.length - a.length).join("|")})(?![\\p{L}\\d])`, "giu");
+
+// Αριθμός με δεκαδικά ακριβώς πριν από μονάδα («19,0 bar», «6.5 bar», «3,00 kW»).
+const UNIT_OUT = [...new Set(Object.values(UNITS))].sort((a, b) => b.length - a.length).join("|");
+const DEC_RE = new RegExp(`(?<![\\p{L}\\d.,])(\\d+)[.,](\\d+)(?=\\s(?:${UNIT_OUT})(?![\\p{L}\\d]))`, "gu");
+const dec = (m: string, i: string, f: string) => (m.includes(".") && f.length === 3 && i !== "0" ? m : f.replace(/0+$/, "") ? `${i},${f.replace(/0+$/, "")}` : i);
+/**
+ * Δεκαδικός με κόμμα και χωρίς μηδενικά στο τέλος, μόνο όπου είναι σίγουρα αριθμός: πριν από μονάδα ή σκέτος αριθμός
+ * («19,0 bar» → «19 bar», «6.5 bar» → «6,5 bar», «8.5» → «8,5»). Οι χιλιάδες («1.200 W») και οι εκδόσεις («USB 3.0») μένουν.
+ * Για τα φίλτρα του eshop, που γράφουν ήδη ελληνικά (κόμμα).
+ */
+export const decimalComma = (v: string): string => (/^\d+[.,]\d+$/.test(v) ? v.replace(/^(\d+)[.,](\d+)$/, dec) : v.replace(DEC_RE, dec));
 
 /** Χαρακτηριστικό με κλάση ετικέτας ΕΕ (ενεργειακή, κλιματική): τα γράμματα της κλάσης γράφονται λατινικά. */
 export const isClassKey = (key: string) => /ενεργειακ|κλιματικη κλαση|energy|^ψυξη$|^θερμανση$/.test(fold(key));
