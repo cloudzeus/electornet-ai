@@ -184,6 +184,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   /** «Ψάξε τώρα» (Icecat / EPREL) στο βήμα και οι ρητές επιλογές πηγής: αντέχουν βήμα 3 → 2, μηδενίζονται με νέο αρχείο */
   const [enrichFound, setEnrichFound] = useState<FoundState>(null);
   const [sourcePicks, setSourcePicks] = useState<Record<string, SourcePicks>>({});
+  const [cellDismissed, setCellDismissed] = useState<Record<string, Set<string>>>({});
   /** «Σε υπάρχουσα…» για νέες τιμές του κελιού: ομάδα → χαρακτηριστικό → valueNorm → δική μας τιμή */
   const [specValueMap, setSpecValueMap] = useState<SpecValueMap>({});
   /** τιμές κατηγορίας του βήματος 3 που ο χρήστης διάλεξε ρητά — μόνο αυτές γίνονται μνήμη */
@@ -232,7 +233,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       if (w?.kind === "hier" || (w?.kind === "content" && w.finding.sure)) ask.delete(i);
     }
     setColWhy(sm?.why ?? {});
-    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setSpecValueMap({}); setCellGroups([]); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
+    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setSpecValueMap({}); setCellGroups([]); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setCellDismissed({}); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
     setCols(next); setLabels(lbl); setUnsure(ask); setCompose(cfg?.compose ?? []); setLiveIdx(0);
     setCatSpecs(cfg?.catSpecs ?? {}); setRowCats({}); setAi(null); aiSeq.current++; setCatMode(cfg?.sheetCategoryId ? "one" : "ai");
     if (m?.config.price) setPriceOpts(m.config.price);
@@ -250,7 +251,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   };
 
   const inspect = async (f: File) => {
-    setFile(f); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setMediaFile(null); setMediaExtra(null); mediaSeq.current++; setSheets(null); setPlan(null); setErr(null); setBusy("inspect"); setStep(1); setSaveAs("");
+    setFile(f); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setCellDismissed({}); setMediaFile(null); setMediaExtra(null); mediaSeq.current++; setSheets(null); setPlan(null); setErr(null); setBusy("inspect"); setStep(1); setSaveAs("");
     try {
       const body = new FormData(); body.set("file", f);
       const r = await fetch("/api/admin/catalog/foreign-import/inspect", { method: "POST", body });
@@ -367,7 +368,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       ...(colsOf("specCell").length && Object.keys(specCellDecode).length ? { specCellDecode } : {}),
       ...(colsOf("specCell").length && Object.keys(specValueMap).length ? { specValueMap } : {}),
       // ετικέτες του Icecat όπως φάνηκαν στο «Ψάξε τώρα»: βέβαιες / δεκτές γεμίζουν, προτάσεις όχι (ίδιο με την οθόνη)
-      ...(enrichFound && enrichFound.key === cellsKey && cellGroups.length ? { icecatMap: icecatMapFor(enrichFound.data, cellGroups, sourcePicks) } : {}),
+      ...(enrichFound && enrichFound.key === cellsKey && cellGroups.length ? { icecatMap: icecatMapFor(enrichFound.data, cellGroups, specCellMap, cellDismissed, sourcePicks) } : {}),
       // διαδρομές που δεν φορτώθηκαν ακόμη: οι αποθηκευμένες αποφάσεις πάνε όπως είναι (όχι σιωπηλή απώλεια)
       brandMap: pick(brandMap, brandVals.values), categoryMap: categoryMapFor(categoryMap, catVals.values, paths || !pathCols.length ? pathRaws : null), sheetBrandId, sheetCategoryId,
     };
@@ -735,7 +736,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                       valueMap={specValueMap} onValueMap={(g, t, norm, v) => { setSpecValueMap((m) => { const x = { ...m[g]?.[t] }; if (v) x[norm] = v; else delete x[norm]; return { ...m, [g]: { ...m[g], [t]: x } }; }); touch(); }}
                       enrich={enrichState} barcodeBroken={broken.length > 0}
                       found={enrichFound} onFound={(f) => { setEnrichFound(f); touch(); }} sourcePicks={sourcePicks}
-                      onSourcePick={(g, t, v) => { setSourcePicks((m) => { const x = { ...m[g] }; if (v) x[t] = v; else delete x[t]; return { ...m, [g]: x }; }); touch(); }} />
+                      onSourcePick={(g, t, v) => { setSourcePicks((m) => { const x = { ...m[g] }; if (v) x[t] = v; else delete x[t]; return { ...m, [g]: x }; }); touch(); }}
+                      dismissed={cellDismissed} onDismissed={setCellDismissed} />
                   </section>
                 )}
               </div>

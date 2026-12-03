@@ -5,13 +5,13 @@ import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
 export type OverviewGroup = { key: string; title: string; meta: string; file: number; icecat: number; eprel: number; auto: number; empty: number; look: number; checked: boolean };
 /** Αποτέλεσμα του «Ψάξε τώρα» (μόνο οι μετρητές, όπως τους έδωσε η αναζήτηση — ποτέ υπολογισμένοι εδώ). */
 export type SourceResult = {
-  total: number; asked: number; icecat?: { asked: number; found: number; none: number; failed: number; late: number }; eprel?: { asked: number; matched: number; none: number; late: number };
+  total: number; asked: number; icecat?: { asked: number; found: number; none: number; failed: number; late: number }; eprel?: { asked: number; matched: number; none: number; ambiguous: number; failed: number; late: number; noKey?: true };
 };
 /** Το κουμπί αναζήτησης: `total` είδη των ομάδων (το «σε N είδη» το κόβει ο καλών στο όριο), `result` μετά την αναζήτηση. */
 export type SourceSearch = { items: number; busy: boolean; result: SourceResult | null; error?: string; onSearch: () => void };
 
 // Χρώματα της μπάρας: ένα ανά πηγή (αρχείο / Icecat / EPREL / αυτόματα / θέλει ματιά / κενό), πάντα με αριθμό και υπόμνημα — ποτέ μόνο χρώμα.
-const SEG = { file: "bg-eu-blue text-white", icecat: "bg-[#2f8f5b] text-white", eprel: "bg-[#b5761a] text-white", auto: "bg-[#5b6577] text-white", look: "bg-[#f3d9a4] text-[#5c3a08]", empty: "bg-eu-surface-3 text-eu-ink" } as const;
+const SEG = { file: "bg-eu-blue text-white", icecat: "bg-[#1f7a49] text-white", eprel: "bg-[#8a5a10] text-white", auto: "bg-[#5b6577] text-white", look: "bg-[#f3d9a4] text-[#5c3a08]", empty: "bg-eu-surface-3 text-eu-ink" } as const;
 const KEYS = ["file", "eprel", "icecat", "auto", "look", "empty"] as const;
 
 /**
@@ -57,9 +57,9 @@ export function SpecOverview({ help, sourcesHelp, summary, lines, fileCount, enr
           <div className={card}>
             <span className="flex items-center justify-between gap-2"><b className="flex items-center gap-2 font-semibold text-eu-ink text-[length:var(--fs-15)]"><Zap className="size-4 text-[#73480a]" aria-hidden />{L.eprel}</b>{state(on.eprel)}</span>
             {!on.eprel ? <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">{L.offText}</p> : <>
-              {res && (res.eprel ? <>
+              {res && (res.eprel?.noKey ? <p className="m-0 text-[#8f2414] text-[length:var(--fs-14)]">{L.eprelNoKey}</p> : res.eprel ? <>
                 <p className="m-0 text-eu-ink text-[length:var(--fs-14)] tabular-nums"><b className="font-semibold text-[length:var(--fs-18)]">{num(res.eprel.matched)}</b> {fmt(L.foundOf, { n: num(res.eprel.asked) })}{tot.eprel > 0 && <> · {fmt(L.fills, { n: num(tot.eprel) })}</>}</p>
-                <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums">{counts([[fmt(L.none, { n: num(res.eprel.none) }), res.eprel.none], [fmt(L.late, { n: num(res.eprel.late) }), res.eprel.late]])}</p>
+                <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums">{counts([[fmt(L.none, { n: num(res.eprel.none) }), res.eprel.none], [fmt(L.ambiguous, { n: num(res.eprel.ambiguous) }), res.eprel.ambiguous], [fmt(L.failed, { n: num(res.eprel.failed) }), res.eprel.failed], [fmt(L.late, { n: num(res.eprel.late) }), res.eprel.late]])}</p>
               </> : <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">{L.eprelNoGroup}</p>)}
               <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">{res ? L.eprelText : `${L.eprelText} ${L.later}`}</p>
             </>}

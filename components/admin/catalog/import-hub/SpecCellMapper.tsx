@@ -69,9 +69,12 @@ export const sourcesOf = (f: EnrichFound | null | undefined): Record<string, Gro
   Object.fromEntries((f?.groups ?? []).map((g) => [String(g.groupS1Id), {
     ...(f?.icecat ? { icecat: { labels: toCellLabels(g.labels), searched: g.searched } } : {}), ...(g.eprel ? { eprel: g.eprel } : {}),
   }]));
-/** Για την εγγραφή: ομάδα → ετικέτα Icecat → χαρακτηριστικό | "ignore" (ό,τι δείχνει η οθόνη: βέβαιες και δεκτές μέσα, προτάσεις έξω). */
-export const icecatMapFor = (f: EnrichFound | null | undefined, groups: CellGroup[], picks: Record<string, SourcePicks>) =>
-  Object.fromEntries(Object.entries(sourcesOf(f)).flatMap(([k, s]) => (s.icecat ? [[k, icecatMapOf(s.icecat.labels, groups.find((g) => g.key === k)?.targets ?? [], picks[k] ?? {})]] : [])));
+/** Για την εγγραφή: ομάδα → ετικέτα Icecat → χαρακτηριστικό | "ignore" — από ΤΙΣ ΙΔΙΕΣ γραμμές με την οθόνη (`withSources`). */
+export const icecatMapFor = (f: EnrichFound | null | undefined, groups: CellGroup[], map: Record<string, Record<string, string>>, dismissed: Record<string, Set<string>>, picks: Record<string, SourcePicks>) =>
+  Object.fromEntries(Object.entries(sourcesOf(f)).flatMap(([k, s]) => {
+    const g = groups.find((x) => x.key === k);
+    return s.icecat && g ? [[k, icecatMapOf(s.icecat.labels, withSources(targetRows(g, map[k] ?? {}, dismissed[k]), s, picks[k] ?? {}))]] : [];
+  }));
 /** Η αναζήτηση στο βήμα: αποτέλεσμα για τις τωρινές ομάδες (`key` = reloadKey) και οι ρητές επιλογές πηγής ανά ομάδα/στόχο. */
 export type FoundState = { key: string; data: EnrichFound } | null;
 
@@ -141,6 +144,8 @@ type Props = {
   /** διακόπτες του Κέντρου (Icecat / EPREL) · null = χωρίς Κέντρο: ψάχνονται και τα δύο, όπως στην προεπισκόπηση */ enrich: { icecat: boolean; eprel: boolean } | null; barcodeBroken: boolean;
   /** «Ψάξε τώρα»: το αποτέλεσμα ζει στον γονέα (να αντέχει βήμα 3 → 2) */ found: FoundState; onFound: (f: FoundState) => void;
   /** ρητές επιλογές πηγής: ομάδα → στόχος → ετικέτα Icecat | "none" · null = καμία ρητή */ sourcePicks: Record<string, SourcePicks>; onSourcePick: (group: string, target: string, v: string | null) => void;
+  /** «Κανένα» σε πρόταση του αρχείου (ομάδα → στόχοι)· στον γονέα, για να βγαίνει ο ίδιος `icecatMap` με την οθόνη */
+  dismissed: Record<string, Set<string>>; onDismissed: (f: (d: Record<string, Set<string>>) => Record<string, Set<string>>) => void;
 };
 type ViewExtra = {
   /** «Ψάξε τώρα» (λείπει = χωρίς αναζήτηση) · `key` = για ποιες ομάδες */ search?: { key: string; cap: number; run: () => Promise<EnrichFound | { error: string }> };
@@ -195,7 +200,7 @@ export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGr
 }
 
 /** Η προβολή χωρίς φόρτωση (και για προσωρινή σελίδα με ψεύτικα δεδομένα): επισκόπηση, ανοιχτή ομάδα, τιμές, αποκωδικοποιήσεις. */
-export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: touchedIn, value, onChange, onSet, decodes, onDecode, decodeTargets, valueMap, onValueMap, enrich, barcodeBroken, found, onFound, sourcePicks, onSourcePick, search, aiOff, askAi }: Props & ViewExtra & {
+export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: touchedIn, value, onChange, onSet, decodes, onDecode, decodeTargets, valueMap, onValueMap, enrich, barcodeBroken, found, onFound, sourcePicks, onSourcePick, dismissed, onDismissed: setDismissed, search, aiOff, askAi }: Props & ViewExtra & {
   groups: CellGroup[]; /** μνήμη τιμών */ memoryOn: boolean; /** μνήμη ετικετών */ labelMemoryOn: boolean; notes: Record<string, MovedNote[]>; touched?: Touched;
 }) {
   const own = useRef<Touched>({}), touched = touchedIn ?? own.current;
@@ -205,7 +210,6 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
     const next = prefillCells(groups, value, touched);
     if (groups.some((g) => JSON.stringify(next[g.key]) !== JSON.stringify(value[g.key] ?? {}))) onSet(next);
   }, [groups, value, onSet, touched]);
-  const [dismissed, setDismissed] = useState<Record<string, Set<string>>>({});
   const [checked, setChecked] = useState<Set<string>>(new Set());
   /** πρόχειρες αποκωδικοποιήσεις (πριν το «Αυτή είναι η σειρά») */
   const [drafts, setDrafts] = useState<Record<string, CompositeDecode>>({});

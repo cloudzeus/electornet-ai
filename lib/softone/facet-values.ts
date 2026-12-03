@@ -1,6 +1,6 @@
 import { slugify } from "@/lib/slug";
 import { extractDims } from "@/lib/catalog/dimensions";
-import { canonValue, decimalComma, plainText, presenceValue, yesNoValue } from "@/lib/data-import/value-canon";
+import { canonValue, decimalComma, plainText, presenceValue, PRESENCE_NAME, SMART_NAME, yesNoValue } from "@/lib/data-import/value-canon";
 
 /**
  * Από τι παίρνει τιμή ένα φίλτρο του SoftOne για ένα συγκεκριμένο προϊόν.
@@ -87,7 +87,7 @@ const CONCEPTS: Concept[] = [
   { facet: /^τεχνολογια (panel|οθονησ)|^τυποσ οθονησ/, spec: /^(τεχνολογια( panel| οθονησ)?|τυποσ οθονησ|τυποσ panel)$/, norm: panel, title: (p) => panel(p.title, p) },
   { facet: /^αναλυση/, spec: /^αναλυση( οθονησ)?$/, norm: resolution, title: (p) => resolution(p.title, p) },
   { facet: /^ρυθμοσ ανανεωσησ/, spec: /^ρυθμοσ ανανεωσησ/, norm: unit("Hz", 24, 600), title: fromTitle(/\d{2,3}\s?hz/i, unit("Hz", 24, 600)) },
-  { facet: /^smart( tv)?$/, spec: /^smart( tv)?$/, norm: (v, p) => yesNo(v, p) ?? (plain(v).length > 1 ? { value: "Ναι" } : null), title: (p) => (/smart|google tv|android tv|web\s?os|tizen|vidaa|fire tv|roku/i.test(p.title) ? { value: "Ναι" } : null) },
+  { facet: SMART_NAME, spec: SMART_NAME, norm: (v, p) => yesNo(v, p) ?? (plain(v).length > 1 ? { value: "Ναι" } : null), title: (p) => (/smart|google tv|android tv|web\s?os|tizen|vidaa|fire tv|roku/i.test(p.title) ? { value: "Ναι" } : null) },
   { facet: /^χρωμα/, spec: /^χρωμα/, norm: colour, title: (p) => colour(p.title, p) },
   // Το ERP λέει «Εταιρία» το φίλτρο της μάρκας, η περιγραφή «Κατασκευαστής» και οι εξωτερικές πηγές «Μάρκα».
   { facet: /^εταιρ/, spec: /^(κατασκευαστησ|μαρκα|brand|εταιρ)/, norm: (v, q) => generic(v, q), raw: true },
@@ -98,7 +98,7 @@ const CONCEPTS: Concept[] = [
   { facet: /^(μνημη ram|μεγεθοσ μνημησ( ram)?|ram)$/, spec: /^((μνημη )?ram|μνημη)\b/, norm: (v, p) => { const r = bytes(v, p) as Val | null; return r && RAM_SIZES.has(r.num ?? 0) ? r : null; }, title: (p) => { const m = /(?:^|[^0-9])(\d{1,3})\s?(?:GB)?\s?\/\s?(\d{2,4})\s?(?:GB|TB)/i.exec(p.title) ?? /(?:^|[^0-9])(\d{1,3})\s?GB\s?RAM/i.exec(p.title); return m && RAM_SIZES.has(Number(m[1])) ? bytes(`${m[1]} GB`, p) : null; } },
   { facet: /σερβιτσι/, spec: /σερβιτσι|χωρητικοτητα/, norm: unit("σερβίτσια", 4, 20) },
   { facet: /^(προγραμματα|αριθμοσ προγραμματων)/, spec: /^(προγραμματα|αριθμοσ προγραμματων)/, norm: (v) => { const n = numOf(v); return n && n >= 1 && n <= 40 ? { value: String(Math.round(n)), num: Math.round(n) } : null; } },
-  { facet: /^(wi ?fi|bluetooth|nfc|airplay|chromecast)/, spec: /^(wi ?fi|bluetooth|nfc|airplay|chromecast|ασυρματη)/, norm: presence, title: (p) => { const t = plain(`${p.title} ${p.summary ?? ""}`); return /wi ?fi|wlan/.test(t) && /wi ?fi/.test(plain(p.typeName + " ")) ? { value: "Ναι" } : null; } },
+  { facet: /^(wi ?fi|bluetooth|nfc|airplay|chromecast)/, spec: PRESENCE_NAME, norm: presence, title: (p) => { const t = plain(`${p.title} ${p.summary ?? ""}`); return /wi ?fi|wlan/.test(t) && /wi ?fi/.test(plain(p.typeName + " ")) ? { value: "Ναι" } : null; } },
   { facet: /^(χωρητικοτητα(?! σε σερβ)|αποθηκευτικοσ χωροσ|μνημη αποθηκευσησ)(?!.* 2ου)/, spec: /^(χωρητικοτητα|αποθηκευτικοσ χωροσ|σκληροσ δισκοσ|μνημη rom|συνολικη χωρητικοτητα|χωρητικοτητα πλυσησ|χωρητικοτητα καδου)/, norm: (v, p) => { const t = plain(p.typeName); return /πλυντηρ|στεγνωτηρ/.test(t) ? unit("kg", 1, 25)(v, p) : /ψυγει|καταψυκτ|φουρν|μικροκυμ|θερμοσιφ|βραστηρ|φριτεζ|αφυγραντ/.test(t) ? unit("lt", 0.2, 1500)(v, p) : bytes(v, p); }, title: (p) => { const t = plain(p.typeName); if (/πλυντηρ|στεγνωτηρ/.test(t)) { const m = /(\d{1,2}(?:[.,]\d)?)\s?(?:kg|κιλ)/i.exec(p.title); return m ? unit("kg", 1, 25)(m[1], p) : null; } if (/ψυγει|καταψυκτ|φουρν|μικροκυμ|θερμοσιφ/.test(t)) { const m = /(\d{2,4})\s?(?:lt|ltr|λιτρ|l\b)/i.exec(p.title); return m ? unit("lt", 1, 1500)(m[1], p) : null; } const two = /\d{1,3}\s?(?:GB)?\s?\/\s?(\d{2,4}\s?(?:GB|TB))/i.exec(p.title); const one = /(\d{2,4}\s?(?:GB|TB))/i.exec(p.title); return two ? bytes(two[1], p) : one ? bytes(one[1], p) : null; } },
   { facet: /btu|^ονομαστικη αποδοση/, spec: /ονομαστικη αποδοση|αποδοση.*btu|^btu|ψυκτικη ικανοτητα.*btu/, norm: btu, title: (p) => { const m = /(\d{1,2})[.,]?000\s?BTU/i.exec(p.title) ?? /(?:^|[-\s])(?:[A-Z]{2,6}[- ]?)?(07|09|12|16|18|22|24)(?=[A-Z]|$|[-\s])/.exec(/κλιματιστ/.test(plain(p.typeName)) ? p.title : ""); return m ? btu(`${Number(m[1])}000`, p) : null; } },
   { facet: /^λειτουργικο/, spec: /^λειτουργικο/, norm: os, title: (p) => (/iphone/i.test(p.title) ? { value: "iOS" } : /ipad/i.test(p.title) ? { value: "iPadOS" } : /macbook|imac|mac mini/i.test(p.title) ? { value: "macOS" } : os(p.title, p)) },

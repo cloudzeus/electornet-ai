@@ -126,11 +126,15 @@ export function canonGroups(key: string, forms: { value: string; count: number }
 export const plainText = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ς/g, "σ").replace(/[^a-z0-9α-ω+]+/g, " ").trim();
 // το \b της JavaScript ξέρει μόνο λατινικά: «δεν ακολουθεί γράμμα/ψηφίο». «no» μόνο σκέτο («No Frost» δεν είναι «Όχι»), «Μη διαθέσιμο» = Όχι
 const YN_E = "(?![a-zα-ω0-9])";
-const YES = new RegExp(`^(ναι|yes|υπαρχει|διαθετει|περιλαμβανεται|υποστηριζεται|true)${YN_E}`), NO = new RegExp(`^(οχι|no(?=\\s*(?:$|[,.;(]))|δεν|χωρισ|false|δ/υ|μη)${YN_E}`);
+// μετά το plainText οι κάθετοι γίνονται κενά: «δ/υ» → «δ υ», «N/A» → «n a»
+const YES = new RegExp(`^(ναι|yes|υπαρχει|διαθετει|περιλαμβανεται|υποστηριζεται|true)${YN_E}`), NO = new RegExp(`^(οχι|no(?=\\s*(?:$|[,.;(]))|not|none|without|n ?a|δεν|χωρισ|false|δ ?υ|μη)${YN_E}`);
 /** «Ναι» / «Όχι» μόνο όταν το λέει ρητά η τιμή («ΝΑΙ», «Yes», «Δεν υποστηρίζεται», «✓»)· αλλιώς null. */
 export const yesNoValue = (v: string): "Ναι" | "Όχι" | null => { const t = plainText(v); return YES.test(t) || /^[✓✔]/.test(v.trim()) ? "Ναι" : NO.test(t) || /^[-–✗✘x]$/i.test(v.trim()) ? "Όχι" : null; };
 /** Δυνατότητα (WiFi, Smart TV, Bluetooth): «Όχι» μόνο ρητά· κάθε άλλη περιγραφή («BT 5.4», «Google TV») σημαίνει ότι υπάρχει. */
-export const presenceValue = (v: string): "Ναι" | "Όχι" | null => yesNoValue(v) ?? (/[a-zα-ω0-9]/i.test(v) ? "Ναι" : null);
+export const presenceValue = (v: string): "Ναι" | "Όχι" | null => yesNoValue(v) ?? (/^0+$/.test(v.trim()) ? "Όχι" : /[a-zα-ω0-9]/i.test(v) ? "Ναι" : null);
+/** Χαρακτηριστικά «υπάρχει / δεν υπάρχει» από το όνομα — ίδιος κανόνας στα φίλτρα του eshop (facet-values) και στην εισαγωγή. */
+export const SMART_NAME = /^smart( tv)?$/, PRESENCE_NAME = /^(wi ?fi|bluetooth|nfc|airplay|chromecast|ασυρματη)/;
+export const presenceName = (name: string) => { const t = plainText(name); return SMART_NAME.test(t) || PRESENCE_NAME.test(t); };
 
 // ---- Ανάλυση οθόνης: «4K 3840x2160», «3 840 x 2 160 pixels», «FHD (1920 X 1080)» = ίδια pixels, άλλη γραφή ----
 const RES_KEY = /αναλυση|resolution/;
@@ -144,10 +148,11 @@ const RES_WORD: [RegExp, string][] = [
  * Τα pixels μιας ανάλυσης οθόνης (μόνο σε χαρακτηριστικό «Ανάλυση…»), μεγάλο × μικρό: με αριθμούς στην τιμή → `sure` (ίδια pixels =
  * μόνο γραφή)· σκέτο «4K» / «Full HD» → `sure: false` (είναι νόημα, όχι γραφή — μόνο πρόταση). «FHD+» δεν είναι «FHD».
  */
-export function resolutionOf(key: string, v: string): { px: string; sure: boolean } | null {
+/** `px`: μεγάλο × μικρό (για σύγκριση) · `written`: με τη σειρά του κειμένου (για εμφάνιση: ρολόι «240x296» μένει όρθιο). */
+export function resolutionOf(key: string, v: string): { px: string; sure: boolean; written?: string } | null {
   if (!RES_KEY.test(fold(key))) return null;
   const m = RES_PX.exec(v);
-  if (m) { const [a, b] = [m[1], m[2]].map((n) => Number(n.replace(/[ .,]/g, ""))).sort((x, y) => y - x); return { px: `${a}x${b}`, sure: true }; }
+  if (m) { const n = [m[1], m[2]].map((x) => Number(x.replace(/[ .,]/g, ""))), [a, b] = [...n].sort((x, y) => y - x); return { px: `${a}x${b}`, sure: true, written: `${n[0]}x${n[1]}` }; }
   const w = RES_WORD.find(([re]) => re.test(v));
   return w ? { px: w[1], sure: false } : null;
 }

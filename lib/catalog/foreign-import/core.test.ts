@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -791,4 +791,18 @@ test("labelExample: μονάδα και σειρά από την ετικέτα 
   assert.equal(labelExample("field:dims", "Product Size", "10x20x30"), null);
   assert.equal(labelExample("field:weightKg", "Βάρος", "670"), null);
   assert.equal(labelExample("Χρώμα", "Χρώμα", "Μαύρο"), null);
+});
+
+test("enrichIdsOf: Icecat/EPREL με MPN + κείμενο μάρκας του αρχείου όταν η μάρκα δεν έχει ακόμη αντιστοίχιση (βήμα 2)", () => {
+  // SKU και PartNumber = MPN, Code = αριθμητικός κωδικός αποθήκης, μάρκα από στήλη, barcode χαλασμένο
+  const m = [["SKU", "PartNumber", "Code", "Brand", "barcode"], ["AX-410-B", "AX-410-B", "69000333", "AX", "5,2E+12"]];
+  const columns: Record<number, Target> = { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "factoryCode" }, 2: { kind: "field", key: "code" }, 3: { kind: "brand" }, 4: { kind: "field", key: "barcode" } };
+  const [r] = toRows(m, 0, { columns, brandMap: {}, categoryMap: {} });
+  assert.equal(r.brandId, null);
+  assert.deepEqual(enrichIdsOf(r), { code: "AX-410-B", model: "AX-410-B", brand: "AX" });
+  // η δική μας μάρκα, όταν υπάρχει, προηγείται του κειμένου
+  assert.equal(enrichIdsOf(r, "AX Electronics").brand, "AX Electronics");
+  // μόνο αριθμητικός κωδικός + PartNumber: MPN από τον κωδικό κατασκευαστή
+  const [n] = toRows([["Code", "PartNumber", "Brand"], ["69000333", "AX-410-B", "AX"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "factoryCode" }, 2: { kind: "brand" } }, brandMap: { AX: "bAX" }, categoryMap: {} });
+  assert.deepEqual(enrichIdsOf(n, "AX Electronics"), { code: "69000333", model: "AX-410-B", brand: "AX Electronics" });
 });

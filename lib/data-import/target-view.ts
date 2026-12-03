@@ -130,14 +130,12 @@ export function withSources(rows: TargetRow[], src: GroupSources, picks: SourceP
 }
 
 /**
- * Για την εγγραφή (`icecatMap` της ομάδας): κάθε ετικέτα του Icecat που βρέθηκε → ο στόχος της αν είναι βέβαιη ή δεκτή, αλλιώς
- * "ignore" (πρόταση χωρίς «Δέξου», ή «Κανένα» στον στόχο). Ετικέτες που δεν βρέθηκαν στο δείγμα κρίνονται στην εγγραφή μόνο με όνομα.
+ * Για την εγγραφή (`icecatMap` της ομάδας), από τις γραμμές της οθόνης (`withSources`): ετικέτα του Icecat → στόχος ΜΟΝΟ όπου η
+ * γραμμή είναι «έτοιμο από Icecat» με αυτή την ετικέτα· κάθε άλλη που βρέθηκε → "ignore" (πρόταση χωρίς «Δέξου», «Κανένα», στόχος
+ * που γεμίζει το αρχείο ή το EPREL). Ετικέτες που δεν βρέθηκαν στο δείγμα κρίνονται στην εγγραφή μόνο με όνομα.
  */
-export function icecatMapOf(labels: TVLabel[], targets: TVTarget[], picks: SourcePicks): GroupMap {
-  const ok = new Set(targets.map((t) => t.key));
-  return Object.fromEntries(labels.map((l) => {
-    const accepted = Object.keys(picks).find((t) => picks[t] === l.key && ok.has(t));
-    const t = accepted ?? (isSure(l) && l.suggestion && ok.has(l.suggestion.key) && picks[l.suggestion.key] !== "none" ? l.suggestion.key : undefined);
-    return [l.key, t ?? "ignore"];
-  }));
+export function icecatMapOf(labels: TVLabel[], rows: TargetRow[]): GroupMap {
+  const out: GroupMap = Object.fromEntries(labels.map((l) => [l.key, "ignore"]));
+  for (const r of rows) if (r.status === "ready" && r.source === "icecat" && r.sourceLabel) out[r.sourceLabel.key] = r.target.key;
+  return out;
 }

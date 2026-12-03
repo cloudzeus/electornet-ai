@@ -187,10 +187,10 @@ export const DEMO_STATUS = [{ value: "Active", count: 2610, known: true }, { val
 // Task 14e: «Ψάξε τώρα» (Icecat / EPREL) για τις δύο ομάδες παραπάνω — ψεύτικα νούμερα, ίδιο σχήμα με την απάντηση του server
 type DemoSrcLabel = { label: string; count: number; samples: string[]; key: string | null; how: "memory" | "exact" | "alias" | "synonym" | "similar" | "none" | "value"; sure: boolean; evidence?: { score: number; reason: string } };
 export const DEMO_ENRICH_FOUND: {
-  total: number; asked: number; icecat: { asked: number; found: number; none: number; failed: number; late: number }; eprel: { asked: number; matched: number; none: number; late: number };
+  total: number; asked: number; icecat: { asked: number; found: number; none: number; failed: number; late: number }; eprel: { asked: number; matched: number; none: number; ambiguous: number; failed: number; late: number };
   groups: { groupS1Id: number; searched: number; found: number; labels: DemoSrcLabel[]; eprel?: { target: string; searched: number; matched: number; samples: string[] } }[];
 } = {
-  total: 58, asked: 58, icecat: { asked: 58, found: 41, none: 12, failed: 0, late: 5 }, eprel: { asked: 46, matched: 38, none: 6, late: 2 },
+  total: 58, asked: 58, icecat: { asked: 58, found: 41, none: 12, failed: 0, late: 5 }, eprel: { asked: 46, matched: 38, none: 5, ambiguous: 1, failed: 0, late: 2 },
   groups: [{
     groupS1Id: 814, searched: 46, found: 33,
     labels: [

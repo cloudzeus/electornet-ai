@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { uniformValue, valueChanges, specWrite, ENUM_MAX } from "./value-uniform";
+import { canonValue, presenceValue } from "./value-canon";
 import { valueNorm } from "./value-match";
 
 const ex = (...xs: [string, number][]) => xs.map(([value, count]) => ({ value, count }));
@@ -62,12 +63,39 @@ test("χαρακτηριστικό Ναι/Όχι (≥ 80 % δικές μας): �
   assert.equal(uniformValue("Smart TV", "Quux TV", SMART).value, "Ναι");
   assert.equal(uniformValue("Smart TV", "Δεν υποστηρίζεται", SMART).value, "Όχι");
   assert.equal(uniformValue("Smart TV", "No", SMART).value, "Όχι");
-  // λιγότερο από 80 % Ναι/Όχι: όπως πριν (νέα τιμή)
-  assert.equal(uniformValue("Smart TV", "Quux TV", ex(["Ναι", 5], ["Quux OS", 4])).isNew, true);
+  // λιγότερο από 80 % Ναι/Όχι σε χαρακτηριστικό χωρίς όνομα «υπάρχει»: όπως πριν (νέα τιμή)
+  assert.equal(uniformValue("Λειτουργικό", "Quux TV", ex(["Ναι", 5], ["Quux OS", 4])).isNew, true);
   // ο πίνακας «Τιμές»: μετατροπή «περιγραφή → Ναι», καμία ερώτηση νέας τιμής
   const vc = valueChanges("Smart TV", ["QuuxOS TV (12 languages)", "Quux TV", "Ναι"], SMART, {}, 3);
   assert.deepEqual(vc.conversions, [{ to: "Ναι", from: ["QuuxOS TV (12 languages)", "Quux TV"], ours: 42 }]);
   assert.deepEqual(vc.fresh, []);
+});
+
+test("Ναι/Όχι από το όνομα (κανόνας φίλτρων): ανακατεμένο «Smart TV» κάτω από 80 %, χωρίς να πειράζει εκδόσεις Bluetooth", () => {
+  const MIX = ex(["QuuxOS (40 languages)", 4], ["ΝΑΙ", 3], ["ZetaOS Smart TV", 2], ["Ναι", 2], ["Yes", 1], ["ΟΧΙ", 1], ["Quux TV με φωνητικό έλεγχο", 1]);
+  const yes = uniformValue("Smart TV", "ZetaOS (12 languages)", MIX);
+  assert.equal(canonValue("Smart TV", yes.value).value, "Ναι");
+  assert.equal(yes.isNew, false);
+  assert.equal(canonValue("Smart TV", uniformValue("Smart TV", "Not supported", MIX).value).value, "Όχι");
+  assert.equal(canonValue("Smart", uniformValue("Smart", "None", MIX).value).value, "Όχι");
+  // καμία δική μας τιμή: πάλι Ναι/Όχι από το όνομα
+  assert.deepEqual(uniformValue("Wi-Fi", "802.11ac", ex()), { value: "Ναι", changed: true, isNew: false, ours: 0 });
+  // Bluetooth με εκδόσεις στις δικές μας: δεν γίνεται «Ναι»
+  assert.notEqual(uniformValue("Bluetooth", "5.3 LE", ex(["5.0", 4], ["5.3", 2])).value, "Ναι");
+});
+
+test("αγγλικά αρνητικά και «0» = Όχι στον κανόνα «υπάρχει» (κοινός με τα φίλτρα)", () => {
+  for (const v of ["None", "Not supported", "N/A", "n/a", "NA", "Without", "δ/υ", "0"]) assert.equal(presenceValue(v), "Όχι", v);
+  for (const v of ["Note 10", "Nano Cell", "802.11ax", "Notifications", "10"]) assert.equal(presenceValue(v), "Ναι", v);
+});
+
+test("ανάλυση οθόνης χωρίς δικές μας γραφές pixels: πρόταση η λέξη της ίδιας κλάσης, οι γραφές του αρχείου γίνονται μία τιμή", () => {
+  const WORDS = ex(["4K UHD", 6], ["Full HD", 3]);
+  assert.deepEqual(uniformValue("Ανάλυση Οθόνης", "3840 x 2160", WORDS), { value: "3840x2160", changed: true, isNew: true, proposal: "4K UHD" });
+  for (const v of ["FHD (1920 X 1080)", "1920*1080", "1920x1080"])
+    assert.deepEqual(uniformValue("Ανάλυση Οθόνης", v, WORDS), { value: "1920x1080", changed: v !== "1920x1080", isNew: true, proposal: "Full HD" }, v);
+  // καμία δική μας τιμή της ίδιας κλάσης: χωρίς πρόταση, ίδια ενιαία τιμή
+  assert.deepEqual(uniformValue("Ανάλυση Οθόνης", "240 x 296", WORDS), { value: "240x296", changed: true, isNew: true });
 });
 
 test("ανάλυση οθόνης: ίδια pixels σε άλλη γραφή → η συχνότερη δική μας γραφή· σκέτο «4K» μόνο πρόταση", () => {

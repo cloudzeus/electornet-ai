@@ -13,7 +13,7 @@ import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingFieldsJson, mergePendingSite, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
-import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
+import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
 import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
@@ -27,6 +27,7 @@ import { loadLabelMemory, rememberLabels, labelMemoryOn } from "@/lib/catalog/im
 import { loadValueMemory, rememberValues, valueMemoryOn } from "@/lib/catalog/import-hub/value-memory";
 import { seenChanged, SEEN_CHANGED, primaryEnergyKey, type Source, type PreviewRow } from "@/lib/data-import";
 import { eprelGroupsFor } from "@/lib/catalog/energy-types";
+import { hasEprelKey } from "@/lib/eprel/client";
 import { enrichRows, fillFrom, sampleByGroup, icecatLabels, applyBudget, pastDeadline, shortfalls, prefetchIcecatRows, icecatCachedIds, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_PREVIEW_BUDGET_MS, ENRICH_ROW_CAP, SKIPPED_NOTE, LATE_NOTE, LATER_NOTE, type EnrichOpts, type EnrichRow, type Enriched, type IcecatHit } from "@/lib/catalog/import-hub/enrich-sources";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
 
@@ -185,7 +186,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       const newTodo = noCat.filter((r) => !doneOf(r.rowNo));
       const qOf = (r: ForeignRow): EnrichRow => {
         const it = itemOfEarly.get(mtrlOf.get(r.rowNo) ?? -1), bId = r.brandId ?? (it?.manufacturerS1Id != null ? brandOfS1.get(String(it.manufacturerS1Id)) : undefined);
-        return { key: keyOf(r.rowNo), ean: normEan(t(r.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? (t(r.fields.code) || t(r.fields.factoryCode)), model: t(r.fields.factoryCode) || it?.factoryCode || null, brand: (bId && brandName.get(bId)) || "", title: t(r.fields.name), groupS1Id: null };
+        return { key: keyOf(r.rowNo), ean: normEan(t(r.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? enrichIdsOf(r).code, model: t(r.fields.factoryCode) || it?.factoryCode || null, brand: enrichIdsOf(r, bId && brandName.get(bId)).brand, title: t(r.fields.name), groupS1Id: null };
       };
       const t0 = Date.now(), base = enrich?.applyBudgetMs ?? ENRICH_PREVIEW_BUDGET_MS;
       const { hits, late } = await prefetchIcecatRows([...knownTodo, ...newTodo].map(qOf), { budgetMs: base, cap: enrich?.applyBudgetMs !== undefined ? Infinity : ENRICH_ROW_CAP });
@@ -410,7 +411,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       const it = c.mtrl != null ? itemOf.get(c.mtrl) : undefined, pid = c.mtrl != null ? productOf.get(String(c.mtrl))?.id ?? null : null;
       return {
         key: keyOf(c.row.rowNo), ean: normEan(t(c.row.fields.barcode)) ?? it?.barcode ?? null, code: it?.code ?? (t(c.row.fields.code) || t(c.row.fields.factoryCode)),
-        model: t(c.row.fields.factoryCode) || it?.factoryCode || null, brand: c.plan.card?.brand ?? "", title: c.plan.title, groupS1Id: c.groupS1Id, productId: pid,
+        model: t(c.row.fields.factoryCode) || it?.factoryCode || null, brand: enrichIdsOf(c.row, c.plan.card?.brand).brand, title: c.plan.title, groupS1Id: c.groupS1Id, productId: pid,
         hasImages: c.row.media.image.length > 0 || (!!pid && mainImage.has(pid)),
         // ό,τι φέραμε για την κατηγορία (σε αυτή ή στην προηγούμενη εκτέλεση) δεν ξαναζητείται
         icecat: icecatPre.get(c.row.rowNo) ?? enrich?.done?.[c.row.rowNo]?.icecatHit,
@@ -572,7 +573,8 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
 export type EnrichFound = {
   /** είδη των ομάδων (όλο το φύλλο) · όσα ψάχτηκαν (δείγμα έως ENRICH_ROW_CAP) */ total: number; asked: number;
   icecat?: { asked: number; found: number; none: number; failed: number; late: number };
-  eprel?: { asked: number; matched: number; none: number; late: number };
+  /** `noKey`: λείπει το EPREL_API_KEY — δεν ψάχτηκε τίποτα */
+  eprel?: { asked: number; matched: number; none: number; ambiguous: number; failed: number; late: number; noKey?: true };
   /** ανά ομάδα: οι ετικέτες του Icecat με πρόταση (όπως του κελιού) · η κλάση του EPREL στο κύριο χαρακτηριστικό ενεργειακής κλάσης */
   groups: { groupS1Id: number; searched: number; found: number; labels: SpecCellGroup["labels"]; eprel?: { target: string; searched: number; matched: number; samples: string[] } }[];
 };
@@ -587,22 +589,23 @@ export async function enrichFoundFor(input: { sheet: string[][]; headerRow: numb
   const t = (s?: string) => (s ?? "").trim();
   const all: EnrichRow[] = toRows(input.sheet, input.headerRow, rest, names, groupOf).flatMap((r) => {
     const g = r.categoryId ? groupOf?.(r.categoryId) : null;
-    return g == null ? [] : [{ key: String(r.rowNo), ean: normEan(t(r.fields.barcode)), code: t(r.fields.code) || t(r.fields.factoryCode), model: t(r.fields.factoryCode) || null, brand: (r.brandId && names?.(r.brandId)) || "", title: t(r.fields.name), groupS1Id: g }];
+    return g == null ? [] : [{ key: String(r.rowNo), ean: normEan(t(r.fields.barcode)), ...enrichIdsOf(r, r.brandId && names?.(r.brandId)), title: t(r.fields.name), groupS1Id: g }];
   });
   const rows = sampleByGroup(all, ENRICH_ROW_CAP), ids = [...new Set(rows.map((r) => r.groupS1Id!))];
   const groups = await loadGroups(ids);
   const eprelRows = rows.filter((r) => eprelGroupsFor(groups.get(r.groupS1Id!)?.name ?? ""));
   const [ice, epr] = await Promise.all([
     input.enrich.icecat ? prefetchIcecatRows(rows, { budgetMs: ENRICH_PREVIEW_BUDGET_MS, cap: Infinity }) : null,
-    input.enrich.eprel && eprelRows.length ? enrichRows(eprelRows, { icecat: false, eprel: true }, undefined, { budgetMs: ENRICH_PREVIEW_BUDGET_MS, cap: Infinity }) : null,
+    input.enrich.eprel && eprelRows.length && hasEprelKey() ? enrichRows(eprelRows, { icecat: false, eprel: true }, undefined, { budgetMs: ENRICH_PREVIEW_BUDGET_MS, cap: Infinity }) : null,
   ]);
   const [memory, values]: [Record<number, Record<string, string>>, Record<string, SpecValues>] = ice ? await Promise.all([loadLabelMemory(ids), specValuesByKey([...groups.values()].flatMap((g) => g.specs.map((x) => x.name)))]) : [{}, {}];
   const hits = [...(ice?.hits.values() ?? [])], eps = [...(epr?.values() ?? [])];
-  const eprelMatched = (e: Enriched) => e.notes.some((n) => n.startsWith("EPREL: βρέθηκε"));
+  const eprelNote = (e: Enriched, p: string) => e.notes.some((n) => n.startsWith(`EPREL: ${p}`)), eprelMatched = (e: Enriched) => eprelNote(e, "βρέθηκε");
   return {
     total: all.length, asked: rows.length,
     ...(ice ? { icecat: { asked: rows.length, found: hits.filter((h) => h.status === "found").length, none: hits.filter((h) => h.status === "none").length, failed: hits.filter((h) => h.status === "failed").length, late: ice.late.length } } : {}),
-    ...(epr ? { eprel: { asked: eprelRows.length, matched: eps.filter(eprelMatched).length, none: eps.filter((e) => !e.later && !eprelMatched(e)).length, late: eps.filter((e) => e.later).length } } : {}),
+    ...(input.enrich.eprel && eprelRows.length && !hasEprelKey() ? { eprel: { asked: eprelRows.length, matched: 0, none: 0, ambiguous: 0, failed: 0, late: 0, noKey: true as const } }
+      : epr ? { eprel: { asked: eprelRows.length, matched: eps.filter(eprelMatched).length, none: eps.filter((e) => eprelNote(e, "δεν βρέθηκε")).length, ambiguous: eps.filter((e) => eprelNote(e, "διφορούμενο")).length, failed: eps.filter((e) => eprelNote(e, "σφάλμα")).length, late: eps.filter((e) => e.later).length } } : {}),
     groups: ids.flatMap((id) => {
       const g = groups.get(id);
       if (!g) return [];

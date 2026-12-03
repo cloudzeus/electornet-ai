@@ -117,7 +117,13 @@ test("πηγές: Icecat / EPREL μόνο σε κενά· βέβαιη = έτο�
   assert.deepEqual(withSources(targetRows(G2, map2), {}, {}), targetRows(G2, map2));
 });
 
-test("icecatMapOf: για την εγγραφή — βέβαιες και δεκτές → στόχος, προτάσεις χωρίς «Δέξου» και «Κανένα» → ignore", () => {
-  assert.deepEqual(icecatMapOf(ICE, G2.targets, {}), { "usb cloning": "USB Cloning", "display resolution": "ignore", colour: "Χρώμα" });
-  assert.deepEqual(icecatMapOf(ICE, G2.targets, { "Ανάλυση Οθόνης": "display resolution", "USB Cloning": "none" }), { "usb cloning": "ignore", "display resolution": "Ανάλυση Οθόνης", colour: "Χρώμα" });
+test("icecatMapOf: η εγγραφή = ό,τι δείχνει η οθόνη — μόνο «έτοιμο από Icecat», όλα τα άλλα ignore", () => {
+  const map2 = prefillGroup(G2, {}).map, src = { icecat: { labels: ICE, searched: 50 } };
+  const of = (picks: Record<string, string>) => icecatMapOf(ICE, withSources(targetRows(G2, map2), src, picks));
+  // το Χρώμα το γεμίζει το αρχείο: η βέβαιη ετικέτα του Icecat ΔΕΝ γράφει (η οθόνη δείχνει «από το αρχείο»)
+  assert.deepEqual(of({}), { "usb cloning": "USB Cloning", "display resolution": "ignore", colour: "ignore" });
+  assert.deepEqual(of({ "Ανάλυση Οθόνης": "display resolution", "USB Cloning": "none" }), { "usb cloning": "ignore", "display resolution": "Ανάλυση Οθόνης", colour: "ignore" });
+  // ο στόχος γεμίζει από EPREL: το Icecat δεν γράφει εκεί
+  const ep = { ...src, eprel: { target: "USB Cloning", matched: 3, searched: 5, samples: [] } };
+  assert.equal(icecatMapOf(ICE, withSources(targetRows(G2, map2), ep, {}))["usb cloning"], "ignore");
 });

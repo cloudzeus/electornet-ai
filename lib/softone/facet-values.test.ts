@@ -86,3 +86,8 @@ test("δυνατότητα: και ο αριθμός λέει ότι το έχε
   assert.equal(t("Ένδειξη υπολοίπου θερμότητας για κάθε εστία", [{ key: "Ένδειξη υπολοίπου θερμότητας για κάθε εστία", value: "OptiHeat" }])?.value, "Ναι");
   assert.equal(t("Μνήμη κάρτας γραφικών", [{ key: "Μνήμη κάρτας γραφικών", value: "8GB" }])?.value, "8 GB");
 });
+
+test("«υπάρχει» στα φίλτρα: αγγλικά αρνητικά και «0» = Όχι, περιγραφή = Ναι (ίδιος κανόνας με την εισαγωγή)", () => {
+  for (const v of ["None", "Not supported", "N/A", "0"]) assert.equal(val([f("Bluetooth")], [{ key: "Bluetooth", value: v }], "Bluetooth"), "Όχι", v);
+  assert.equal(val([f("Bluetooth")], [{ key: "Bluetooth", value: "5.3 LE" }], "Bluetooth"), "Ναι");
+});

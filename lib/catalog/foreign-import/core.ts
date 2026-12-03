@@ -43,6 +43,8 @@ export type ForeignRow = {
   siteSpecs?: Record<string, string>;
   media: { image: string[]; banner: string[]; video: string[] };
   brandId: string | null;
+  /** το κείμενο της στήλης μάρκας όπως ήταν στο αρχείο — για αναζήτηση Icecat/EPREL όταν η μάρκα δεν έχει (ακόμη) αντιστοίχιση */
+  brandRaw?: string;
   categoryId: string | null;
   /** η τιμή της στήλης κατηγορίας όπως ήταν στο αρχείο (για τον καταρράκτη και τη μνήμη κατηγοριών) */
   categoryRaw?: string;
@@ -255,6 +257,14 @@ const urls = (cell: string) => cell.split(URL_SPLIT).filter((u) => /^https?:\/\/
  * Μετατρέπει τον πίνακα (μετά την επικεφαλίδα) σε γραμμές εισαγωγής. Κενές γραμμές (όλες οι αντιστοιχισμένες στήλες κενές) παραλείπονται.
  * Κενό κελί μάρκας/κατηγορίας (ή καμία τέτοια στήλη) → μάρκα/κατηγορία του φύλλου· τιμή που ο χρήστης άφησε χωρίς αντιστοίχιση μένει null.
  */
+/**
+ * Κωδικοί για Icecat / EPREL από γραμμή του αρχείου: MPN = κωδικός κατασκευαστή, μάρκα = η δική μας, αλλιώς το κείμενο της στήλης.
+ * Χωρίς μάρκα το Icecat δεν ψάχνει με MPN — και στο βήμα 2 οι μάρκες δεν έχουν ακόμη αντιστοίχιση (γίνεται στο βήμα 3).
+ */
+export const enrichIdsOf = (r: ForeignRow, ourBrand?: string | null) => ({
+  code: (r.fields.code ?? "").trim() || (r.fields.factoryCode ?? "").trim(), model: (r.fields.factoryCode ?? "").trim() || null, brand: ourBrand || r.brandRaw || "",
+});
+
 export function toRows(matrix: string[][], headerRow: number, config: MappingConfig, /** όνομα δικής μας μάρκας — για το κομμάτι «Μάρκα» των σύνθετων πεδίων */ brandName?: (id: string) => string | undefined, /** ομάδα χαρακτηριστικών (groupS1Id) μιας κατηγορίας — για τη στήλη `specCell`· χωρίς αυτήν το κελί αγνοείται */ groupOf?: (categoryId: string) => number | null | undefined): ForeignRow[] {
   const cols = Object.entries(config.columns).map(([i, t]) => [Number(i), t] as const).filter(([, t]) => t.kind !== "ignore").sort((a, b) => a[0] - b[0]);
   const out: ForeignRow[] = [];
@@ -287,7 +297,7 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
         case "spec": if (t.site) (row.siteSpecs ??= {})[t.label] = c; else row.specs[t.label] = c; break;
         case "media": row.media[t.type].push(...urls(c)); break;
         // Object.hasOwn: τιμή «constructor» / «toString» δεν είναι ιδιότητα του prototype
-        case "brand": row.brandId = Object.hasOwn(config.brandMap, c) ? config.brandMap[c] ?? null : null; break;
+        case "brand": row.brandId = Object.hasOwn(config.brandMap, c) ? config.brandMap[c] ?? null : null; row.brandRaw = c; break;
         case "category": row.categoryId = Object.hasOwn(config.categoryMap, c) ? config.categoryMap[c] ?? null : null; row.categoryRaw = c; row.categorySrc = row.categoryId ? "column" : undefined; fromCol = true; break;
         // Μονάδα / σήμανση: τιμή χωρίς αντιστοίχιση ΔΕΝ ακυρώνει την επιλογή του φύλλου — είναι συμπλήρωμα, όχι κλειδί
         case "unit": row.unitId = (config.unitMap && Object.hasOwn(config.unitMap, c) ? config.unitMap[c] : null) ?? row.unitId; break;

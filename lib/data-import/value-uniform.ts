@@ -1,6 +1,6 @@
 // Ενιαίες τιμές για ΝΕΕΣ εγγραφές της εισαγωγής: η τιμή του αρχείου γράφεται με τη μορφή που ήδη χρησιμοποιούμε («BLACK» →
 // «Μαύρο», «Ε» → «E»). Ίδια συνάρτηση στην προεπισκόπηση και στην εγγραφή. Τα υπάρχοντα Spec δεν αλλάζουν ποτέ. Καθαρή TS.
-import { canonValue, pickCanon, presenceValue, resolutionOf, variantKey } from "./value-canon";
+import { canonValue, pickCanon, presenceName, presenceValue, resolutionOf, variantKey } from "./value-canon";
 import { matchValue, valueNorm } from "./value-match";
 import { existingKind, isInchCm, type Existing } from "./value-evidence";
 
@@ -30,20 +30,26 @@ export function uniformValue(key: string, raw: string, existing: Existing, choic
   if (pick !== undefined) return { value: pick, changed: pick !== v, isNew: false, chosen: true };
   const ours = (xs: Existing) => xs.reduce((n, e) => n + e.count, 0);
   const snap = (xs: Existing): Uniform => { const value = pickCanon(key, xs); return { value, changed: value !== v, isNew: false, ours: ours(xs) }; };
-  // χαρακτηριστικό Ναι/Όχι (≥ 80 % των δικών μας): περιγραφή («Google TV») = υπάρχει → «Ναι», αρνητικό → «Όχι» (κανόνας των φίλτρων του eshop)
-  if (c.value !== "Ναι" && c.value !== "Όχι" && yesNoShare(key, existing) >= YESNO_MIN) {
+  // χαρακτηριστικό Ναι/Όχι (≥ 80 % των δικών μας, ή όνομα «Smart TV», «Bluetooth»… όπως στα φίλτρα του eshop): περιγραφή
+  // («Google TV») = υπάρχει → «Ναι», αρνητικό → «Όχι». Με όνομα μόνο: χρειάζεται έστω ένα δικό μας Ναι/Όχι ή καμία δική μας τιμή,
+  // αλλιώς ένα «Bluetooth» με εκδόσεις («5.3») θα γινόταν «Ναι».
+  const share = yesNoShare(key, existing);
+  if (c.value !== "Ναι" && c.value !== "Όχι" && (share >= YESNO_MIN || (presenceName(key) && (share > 0 || !existing.length)))) {
     const yn = presenceValue(v), xs = yn ? existing.filter((e) => canonValue(key, e.value).value === yn) : [];
     if (yn) return xs.length ? snap(xs) : { value: yn, changed: true, isNew: false, ours: 0 };
   }
   // ανάλυση οθόνης με pixels: ίδια pixels σε όποια γραφή → η συχνότερη δική μας γραφή (μόνο γραφή, άρα βέβαιο)
-  const res = resolutionOf(key, v), samePx = res ? existing.filter((e) => resolutionOf(key, e.value)?.px === res.px && resolutionOf(key, e.value)!.sure) : [];
+  const res = resolutionOf(key, v), pxAny = res ? existing.filter((e) => resolutionOf(key, e.value)?.px === res.px) : [];
+  const samePx = pxAny.filter((e) => resolutionOf(key, e.value)!.sure);
   if (res?.sure && samePx.length) return snap(samePx);
   const vk = variantKey(c.value);
   const same = existing.filter((e) => variantKey(canonValue(key, e.value).value) === vk);
   if (same.length) return snap(same);
-  // σκέτο «4K» / «Full HD»: νόημα, όχι γραφή — μόνο πρόταση
-  const proposal = c.proposal?.canon ?? (samePx.length ? pickCanon(key, samePx) : undefined);
-  return { value: c.value, changed: c.value !== v, isNew: true, ...(proposal ? { proposal } : {}) };
+  // σκέτο «4K» / «Full HD», ή pixels απέναντι σε δική μας λέξη («4K UHD»): νόημα, όχι γραφή — μόνο πρόταση
+  const proposal = c.proposal?.canon ?? (pxAny.length ? pickCanon(key, pxAny) : undefined);
+  // νέα ανάλυση με pixels: όλες οι γραφές του αρχείου («FHD (1920 X 1080)», «1920*1080») → μία τιμή «1920x1080» (σειρά του κειμένου)
+  const value = res?.written ?? c.value;
+  return { value, changed: value !== v, isNew: true, ...(proposal ? { proposal } : {}) };
 }
 
 /** Από τόσο μερίδιο Ναι/Όχι στις δικές μας τιμές και πάνω, το χαρακτηριστικό είναι «υπάρχει / δεν υπάρχει». */

@@ -178,7 +178,7 @@ export function fillFrom(current: Record<string, string>, file: Record<string, s
 /** Έως `cap` γραμμές, εναλλάξ από κάθε ομάδα: με όριο, κάθε ομάδα παίρνει δείγμα (όχι μόνο οι πρώτες του αρχείου). */
 export function sampleByGroup<T extends { groupS1Id: number | null }>(rows: T[], cap: number): T[] {
   const by = new Map<number | null, T[]>();
-  for (const r of rows) by.set(r.groupS1Id, [...(by.get(r.groupS1Id) ?? []), r]);
+  for (const r of rows) { const l = by.get(r.groupS1Id); if (l) l.push(r); else by.set(r.groupS1Id, [r]); }
   const lists = [...by.values()], out: T[] = [];
   for (let i = 0; out.length < Math.min(cap, rows.length); i++) for (const l of lists) if (i < l.length && out.length < cap) out.push(l[i]);
   return out;
