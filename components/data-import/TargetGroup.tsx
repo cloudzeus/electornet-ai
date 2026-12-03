@@ -30,14 +30,16 @@ const DEST_ICON = { site: Globe, desc: FileText, ignore: Ban } as const;
  * Μία ομάδα χαρακτηριστικών από τη ΔΙΚΗ ΜΑΣ λίστα: μία γραμμή ανά χαρακτηριστικό (πηγή, παράδειγμα, τεκμήρια, επιλογή ετικέτας) και
  * ένα «υπόλοιπο» για όσες ετικέτες του αρχείου περισσεύουν, με έναν κοινό προορισμό.
  */
-export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked, onAccept, onPick, rest, restDest, onRestDest, restChoices, onRestLabel, notes, copyText, memoryOn, labels = LABELS_EL }: {
+export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked, onAccept, onPick, rest, restDest, onRestDest, restChoices, onRestLabel, notes, copyText, labelMemoryOn, cross, onRestAll, labels = LABELS_EL }: {
   help?: string; restHelp?: string; title: string; meta: string; rows: TargetView[]; counts: { ready: number; look: number; empty: number; auto: number };
   checked: boolean; onAccept: () => void; /** label null = «Κανένα» */ onPick: (target: string, label: string | null) => void;
   rest: RestPill[]; restDest: RestDest; onRestDest: (d: RestDest) => void; /** επιλογές για μία ετικέτα του υπολοίπου */ restChoices: Choice[]; onRestLabel: (label: string, to: string) => void;
-  notes: string[]; copyText: string; memoryOn?: boolean; labels?: ImportLabels;
+  notes: string[]; copyText: string; /** υπάρχει η μνήμη ΕΤΙΚΕΤΩΝ (όχι τιμών) */ labelMemoryOn?: boolean; labels?: ImportLabels;
+  /** μόλις διάλεξες ετικέτα που υπάρχει και σε άλλες ομάδες με τον ίδιο στόχο: ρητή πρόταση να γίνει κι εκεί */ cross?: { text: string; apply: string; onApply: () => void; onDismiss: () => void };
+  /** ο κοινός προορισμός του υπολοίπου σε όλες τις ομάδες (μόνο με πολλές ομάδες) */ onRestAll?: () => void;
 }) {
   const L = labels.cells.group;
-  const [all, setAll] = useState(false), [edit, setEdit] = useState<string | null>(null), [copied, setCopied] = useState(false);
+  const [all, setAll] = useState(false), [edit, setEdit] = useState<string | null>(null), [copied, setCopied] = useState(false), [restAllDone, setRestAllDone] = useState(false);
   const specs = rows.filter((r) => r.kind === "spec"), fields = rows.filter((r) => r.kind === "field");
   const shown = all ? rest : rest.slice(0, 12), editing = rest.find((r) => r.key === edit);
   const row = (r: TargetView) => (
@@ -67,10 +69,17 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="m-0 flex items-center gap-2 font-semibold text-eu-ink text-[length:var(--fs-16)] [overflow-wrap:anywhere]"><ListChecks className="size-[18px] text-eu-blue" aria-hidden />{title}</h4>
           <button type="button" onClick={onAccept} disabled={checked} className={`inline-flex items-center gap-2 min-h-11 rounded-[10px] px-3 font-semibold text-[length:var(--fs-14)] ${checked ? "bg-[#e6f2ea] text-[#1d5a33]" : "bg-eu-navy text-white"}`}>
-            <Check className="size-4" aria-hidden />{checked ? L.accepted : fmt(L.accept, { n: counts.ready + counts.auto })}
+            <Check className="size-4" aria-hidden />{checked ? L.accepted : fmt(L.accept, { n: counts.ready })}
           </button>
         </div>
-        <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums" aria-live="polite">{meta} · <b className="font-semibold text-eu-ink">{fmt(L.head, { ready: counts.ready + counts.auto, look: counts.look, empty: counts.empty })}</b></p>
+        <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums" aria-live="polite">{meta} · <b className="font-semibold text-eu-ink">{fmt(L.head, { ready: counts.ready, auto: counts.auto, look: counts.look, empty: counts.empty })}</b></p>
+        {cross && (
+          <div role="status" className="flex flex-wrap items-center gap-2 rounded-[10px] bg-eu-chip px-3 py-2 text-eu-ink text-[length:var(--fs-14)]">
+            <span className="flex-1 min-w-[12rem]">{cross.text}</span>
+            <button type="button" onClick={cross.onApply} className="min-h-11 rounded-[10px] bg-eu-navy px-3 font-semibold text-white text-[length:var(--fs-14)]">{cross.apply}</button>
+            <button type="button" onClick={cross.onDismiss} className="min-h-11 rounded-[10px] border border-eu-line bg-white px-3 font-semibold text-eu-ink text-[length:var(--fs-14)]">{L.crossNo}</button>
+          </div>
+        )}
         {notes.map((n) => <p key={n} role="status" className="m-0 flex gap-2 rounded-[10px] bg-[#fbf0db] px-3 py-2 text-[#73480a] text-[length:var(--fs-13)]"><Info className="size-4 shrink-0 mt-0.5" aria-hidden />{n}</p>)}
       </div>
       <ul className="m-0 p-0 list-none divide-y divide-eu-line min-w-0">{specs.map(row)}</ul>
@@ -103,7 +112,10 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
             <button type="button" onClick={() => { void navigator.clipboard?.writeText(copyText).then(() => setCopied(true)).catch(() => {}); }} className="inline-flex items-center gap-2 min-h-11 rounded-[10px] border border-eu-line bg-white px-3 font-semibold text-eu-ink text-[length:var(--fs-14)]">
               <Copy className="size-4" aria-hidden />{copied ? L.copied : L.copy}
             </button>
-            {memoryOn && <span className="text-eu-muted text-[length:var(--fs-13)]">{L.memory}</span>}
+            {onRestAll && <button type="button" onClick={() => { onRestAll(); setRestAllDone(true); }} className="inline-flex items-center gap-2 min-h-11 rounded-[10px] border border-eu-line bg-white px-3 font-semibold text-eu-ink text-[length:var(--fs-14)]">
+              {restAllDone ? <Check className="size-4 text-eu-green" aria-hidden /> : null}{restAllDone ? L.restAllDone : L.restAll}
+            </button>}
+            {labelMemoryOn && <span className="text-eu-muted text-[length:var(--fs-13)]">{L.memory}</span>}
           </div>
         </div>
       )}

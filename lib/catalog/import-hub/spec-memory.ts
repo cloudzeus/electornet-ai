@@ -22,6 +22,11 @@ export async function loadLabelMemory(groupS1Ids: number[]): Promise<Record<numb
   } catch (e) { swallowMissing(e); return {}; }
 }
 
+/** Υπάρχει ο πίνακας της μνήμης ετικετών (SpecLabelAlias); */
+export async function labelMemoryOn(): Promise<boolean> {
+  try { await db.specLabelAlias.findFirst({ select: { groupS1Id: true } }); return true; } catch (e) { return swallowMissing(e) ?? false; }
+}
+
 /** Θυμάται τις αντιστοιχίσεις (upsert, uses++)· "ignore" αποθηκεύεται ως specName = null. Χωρίς πίνακα: no-op και false. */
 export async function rememberLabels(groupS1Id: number, map: Record<string, string | "ignore">): Promise<boolean> {
   try {

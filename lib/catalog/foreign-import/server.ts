@@ -23,7 +23,7 @@ import { loadCategoryContext, rememberCategories, eprelGroupOfModels, categoryMe
 import { scoreCategories, topCandidates, agreedCategories, learnablePaths, tallyVotes, categoryMemoryKey, labelNorm, scorePaths, type CatHow, type CatPick, type CatCandidate, type CatContext, type PathScore, type Votes } from "@/lib/data-import";
 import { collectLabels, matchLabels, decideMatches, uniformValue, specWrite, valueNorm, type LabelStat, type LabelMatch, type TargetDef, type Decided } from "@/lib/data-import";
 import { specValuesByKey, siteSpecValues, type SpecValues } from "@/lib/catalog/import-hub/spec-values";
-import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
+import { loadLabelMemory, rememberLabels, labelMemoryOn } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory, rememberValues, valueMemoryOn } from "@/lib/catalog/import-hub/value-memory";
 import { seenChanged, SEEN_CHANGED, type Source, type PreviewRow } from "@/lib/data-import";
 import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, prefetchIcecatRows, icecatCachedIds, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_PREVIEW_BUDGET_MS, ENRICH_ROW_CAP, SKIPPED_NOTE, LATE_NOTE, LATER_NOTE, type EnrichOpts, type EnrichRow, type Enriched, type IcecatHit } from "@/lib/catalog/import-hub/enrich-sources";
@@ -526,9 +526,9 @@ const autoSource = (name: string) => (/^(εταιρε?ια|κατασκευασ�
  * Οι ετικέτες των κελιών χαρακτηριστικών ανά ομάδα (μέσω της κατηγορίας κάθε γραμμής), με αντιστοίχιση σε χαρακτηριστικά της
  * ομάδας: μνήμη → ίδιο όνομα → ομοιότητα, και τεκμήριο από τις τιμές (έως 30 δείγματα ανά ετικέτα ↔ οι δικές μας τιμές). Μόνο ανάγνωση.
  */
-export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: number; config: MappingConfig }): Promise<{ groups: SpecCellGroup[]; /** υπάρχει ο πίνακας της μνήμης τιμών */ valueMemoryOn: boolean }> {
+export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: number; config: MappingConfig }): Promise<{ groups: SpecCellGroup[]; /** υπάρχει ο πίνακας της μνήμης τιμών */ valueMemoryOn: boolean; /** … και των ετικετών */ labelMemoryOn: boolean }> {
   const cols = Object.entries(input.config.columns).filter(([, t]) => t.kind === "specCell").map(([i]) => Number(i));
-  if (!cols.length) return { groups: [], valueMemoryOn: false };
+  if (!cols.length) return { groups: [], valueMemoryOn: false, labelMemoryOn: false };
   const groupOf = await groupOfFor(input.config);
   const rest = { ...input.config, columns: Object.fromEntries(Object.entries(input.config.columns).filter(([, t]) => t.kind !== "specCell")) };
   const cells = new Map<number, string[]>(), rowsOf = new Map<number, number>();
@@ -542,7 +542,7 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
     rowsOf.set(g, (rowsOf.get(g) ?? 0) + 1);
   }
   const ids = [...cells.keys()];
-  const [defs, memory, memOn, valueMem] = await Promise.all([loadGroups(ids), loadLabelMemory(ids), valueMemoryOn(), loadValueMemory(ids)]);
+  const [defs, memory, memOn, valueMem, labelOn] = await Promise.all([loadGroups(ids), loadLabelMemory(ids), valueMemoryOn(), loadValueMemory(ids), labelMemoryOn()]);
   const values = await specValuesByKey([...defs.values()].flatMap((g) => g.specs.map((x) => x.name)));
   return {
     groups: ids.flatMap((id) => {
@@ -559,7 +559,7 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
       const decided = decideMatches(stats.map((st, i) => ({ ...st, key: matches[i].key, how: matches[i].how })), specs.map((d) => ({ key: d.key, name: d.name, existing: d.existing ?? [] })));
       return [{ groupS1Id: id, group: g.name, items: rowsOf.get(id) ?? 0, defs: td, labels: stats.map((st, i) => ({ ...st, ...matches[i], ...decided[i] })) }];
     }),
-    valueMemoryOn: memOn,
+    valueMemoryOn: memOn, labelMemoryOn: labelOn,
   };
 }
 

@@ -162,6 +162,7 @@ export const DEMO_CELL_GROUPS: CellGroup[] = [{
     { key: "Μνήμη Ram", label: "Μνήμη Ram", existing: ex(["8 GB", 40], ["12 GB", 18]), distinct: 6 },
     { key: "Χωρητικότητα", label: "Χωρητικότητα", existing: ex(["128 GB", 33], ["256 GB", 30]), distinct: 6 },
     { key: "Dual Sim", label: "Dual Sim", existing: ex(["Ναι", 300]), distinct: 1 },
+    { key: "Χρώμα", label: "Χρώμα", existing: ex(["Μαύρο", 120], ["Λευκό", 64]), distinct: 6 },
     ...AUTO, FIELDS[0],
   ],
   labels: [
@@ -169,6 +170,7 @@ export const DEMO_CELL_GROUPS: CellGroup[] = [{
     { key: "rom size", label: "ROM Size", count: 12, samples: ["256GB", "512 GB"], suggestion: { key: "Χωρητικότητα", how: "value", sure: false, evidence: { score: 0.75, reason: "οι τιμές μοιάζουν με τις δικές μας (1 από 2)" } } },
     { key: "dual sim", label: "Dual SIM", count: 12, samples: ["Yes"], suggestion: { key: "Dual Sim", how: "exact", sure: true } },
     { key: "μοντελο", label: "Μοντέλο", count: 12, samples: ["AX-410-B"] },
+    { key: "χρωμα", label: "Χρώμα", count: 12, samples: ["Black"] },
   ],
 }];
 /** αρχική επιλογή όπως θα την έδινε η προσυμπλήρωση (βέβαιες μέσα, τα υπόλοιπα «μόνο στο site») */

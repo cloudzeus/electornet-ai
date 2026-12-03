@@ -106,19 +106,19 @@ type Props = {
 export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGroups, ...rest }: Props & {
   file: File | null; sheet: string; headerRow: number; config: () => unknown; reloadKey: string; /** για την προεπιλογή */ onGroups: (g: CellGroup[]) => void;
 }) {
-  const [res, setRes] = useState<{ key: string; groups?: CellGroup[]; memoryOn?: boolean; notes?: Record<string, MovedNote[]>; error?: string } | null>(null);
+  const [res, setRes] = useState<{ key: string; groups?: CellGroup[]; memoryOn?: boolean; labelMemoryOn?: boolean; notes?: Record<string, MovedNote[]>; error?: string } | null>(null);
   useEffect(() => {
     if (!file || !reloadKey) return;
     let off = false;
     // μικρή αναμονή: οι επιλογές κατηγορίας αλλάζουν η μία μετά την άλλη
     const t = setTimeout(() => {
-      askCategories<{ groups: SpecCellGroup[]; valueMemoryOn: boolean }>("cells", file, sheet, headerRow, config()).then((r) => {
+      askCategories<{ groups: SpecCellGroup[]; valueMemoryOn: boolean; labelMemoryOn: boolean }>("cells", file, sheet, headerRow, config()).then((r) => {
         if (off) return;
         if ("error" in r) { setRes({ key: reloadKey, error: r.error }); return; }
         const groups = r.groups.map(toCellGroup);
         // σημειώσεις «δύο ετικέτες στον ίδιο στόχο» από την αποθηκευμένη αντιστοίχιση (ίδιος υπολογισμός με την προσυμπλήρωση του γονέα)
         const notes = Object.fromEntries(groups.map((g) => [g.key, prefillGroup(g, rest.value[g.key] ?? {}).notes]));
-        setRes({ key: reloadKey, groups, memoryOn: r.valueMemoryOn, notes }); onGroups(groups);
+        setRes({ key: reloadKey, groups, memoryOn: r.valueMemoryOn, labelMemoryOn: r.labelMemoryOn, notes }); onGroups(groups);
       });
     }, 500);
     return () => { off = true; clearTimeout(t); };
@@ -129,17 +129,23 @@ export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGr
   if (now?.error) return <Notice tone="bad">{now.error}</Notice>;
   if (!now?.groups) return <p role="status" className="m-0 flex items-center gap-2 text-eu-ink-3 text-[length:var(--fs-14)]"><Loader2 className="size-4 animate-spin" aria-hidden />Μαζεύω τις ετικέτες του κελιού ανά ομάδα χαρακτηριστικών…</p>;
   if (!now.groups.length) return <Notice tone="info">Οι ετικέτες του κελιού αντιστοιχίζονται ανά ομάδα χαρακτηριστικών: δώσε πρώτα κατηγορία στις διαδρομές (ή μία για όλο το φύλλο).</Notice>;
-  return <SpecCellView groups={now.groups} memoryOn={!!now.memoryOn} notes={now.notes ?? {}} {...rest} />;
+  return <SpecCellView groups={now.groups} memoryOn={!!now.memoryOn} labelMemoryOn={!!now.labelMemoryOn} notes={now.notes ?? {}} {...rest} />;
 }
 
 /** Η προβολή χωρίς φόρτωση (και για προσωρινή σελίδα με ψεύτικα δεδομένα): επισκόπηση, ανοιχτή ομάδα, τιμές, αποκωδικοποιήσεις. */
-export function SpecCellView({ groups, memoryOn, notes, value, onChange, onSet, decodes, onDecode, decodeTargets, valueMap, onValueMap, enrich, barcodeBroken }: Props & {
-  groups: CellGroup[]; memoryOn: boolean; notes: Record<string, MovedNote[]>;
+export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, value, onChange, onSet, decodes, onDecode, decodeTargets, valueMap, onValueMap, enrich, barcodeBroken }: Props & {
+  groups: CellGroup[]; /** μνήμη τιμών */ memoryOn: boolean; /** μνήμη ετικετών */ labelMemoryOn: boolean; notes: Record<string, MovedNote[]>;
 }) {
+  // ετικέτες χωρίς καμία θέση (π.χ. η αντιστοίχιση ξαναμηδενίστηκε μετά τη φόρτωση): οι βέβαιες μπαίνουν ξανά, τα υπόλοιπα «μόνο στο site»
+  useEffect(() => {
+    if (groups.some((g) => g.labels.some((l) => !value[g.key]?.[l.key]))) onSet(prefillCells(groups, value));
+  }, [groups, value, onSet]);
   const [dismissed, setDismissed] = useState<Record<string, Set<string>>>({});
   const [checked, setChecked] = useState<Set<string>>(new Set());
   /** πρόχειρες αποκωδικοποιήσεις (πριν το «Αυτή είναι η σειρά») */
   const [drafts, setDrafts] = useState<Record<string, CompositeDecode>>({});
+  /** τελευταία επιλογή ετικέτας: για το «Ίδια επιλογή και στις άλλες ομάδες» (ρητό, ποτέ σιωπηλά) */
+  const [lastPick, setLastPick] = useState<{ group: string; label: string; target: string } | null>(null);
   const rowsOf = (g: CellGroup) => targetRows(g, value[g.key] ?? {}, dismissed[g.key]);
   const all = groups.map((g) => ({ g, rows: rowsOf(g) }));
   const [open, setOpen] = useState<string | null>(() => (all.find((x) => x.rows.some((r) => r.status === "look")) ?? all[0])?.g.key ?? null);
@@ -147,15 +153,15 @@ export function SpecCellView({ groups, memoryOn, notes, value, onChange, onSet, 
 
   // ---- επισκόπηση ----
   const ov: OverviewGroup[] = all.map(({ g, rows }) => {
-    const sp = rows.filter((r) => r.target.kind !== "field"), c = groupCounts(sp);
-    return { key: g.key, title: g.title, meta: fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: sp.length }), file: c.ready, auto: c.auto, empty: c.empty + c.look, look: c.look, checked: checked.has(g.key) };
+    const c = groupCounts(rows);
+    return { key: g.key, title: g.title, meta: fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: c.ready + c.auto + c.look + c.empty }), file: c.ready, auto: c.auto, empty: c.empty, look: c.look, checked: checked.has(g.key) };
   });
   const sum = ov.reduce((a, g) => ({ file: a.file + g.file, auto: a.auto + g.auto, empty: a.empty + g.empty, look: a.look + g.look }), { file: 0, auto: 0, empty: 0, look: 0 });
   const items = groups.reduce((a, g) => a + (g.items ?? 0), 0);
   const restAll = all.flatMap(({ g }) => restOf(g, value[g.key] ?? {}).map((l) => value[g.key]?.[l.key] ?? "site"));
   const restParts = ([["site", L.overview.restSite], ["desc", L.overview.restDesc], ["ignore", L.overview.restIgnore]] as const)
     .map(([d, t]) => ({ k: restAll.filter((v) => v === d).length, t })).filter((x) => x.k).map((x) => fmt(x.t, { n: n(x.k) }));
-  const summary = fmt(L.overview.summary, { groups: groups.length === 1 ? "1 ομάδα" : `${n(groups.length)} ομάδες`, items: items === 1 ? "1 είδος" : `${n(items)} είδη`, all: n(sum.file + sum.auto + sum.empty), file: n(sum.file), auto: n(sum.auto), empty: n(sum.empty) });
+  const summary = fmt(L.overview.summary, { groups: groups.length === 1 ? "1 ομάδα" : `${n(groups.length)} ομάδες`, items: items === 1 ? "1 είδος" : `${n(items)} είδη`, all: n(sum.file + sum.auto + sum.look + sum.empty), file: n(sum.file), auto: n(sum.auto), empty: n(sum.empty) });
   const lines = [...(sum.look ? [fmt(L.overview.look, { n: n(sum.look) })] : []), ...(restAll.length ? [fmt(L.overview.rest, { n: n(restAll.length), parts: restParts.join(", ") })] : [])];
 
   // ---- ανοιχτή ομάδα ----
@@ -164,24 +170,35 @@ export function SpecCellView({ groups, memoryOn, notes, value, onChange, onSet, 
     const { g, rows } = cur, map = value[g.key] ?? {}, dest = restDest(g, map);
     const rest: RestPill[] = restOf(g, map).map((l) => { const v = map[l.key] ?? "site"; return { key: l.key, label: l.label, count: l.count, ...(isDest(v) && v !== dest ? { own: DEST_NAME[v] } : {}) }; });
     const restChoices: Choice[] = [...(["site", "desc", "ignore"] as const).map((d) => ({ key: d, label: DEST_NAME[d] })), ...g.targets.map((t) => ({ key: t.key, label: `→ ${t.label}`, group: "Σε δικό μας χαρακτηριστικό" }))];
+    // ίδια ετικέτα σε άλλες ομάδες που έχουν τον ίδιο στόχο και δεν τη γράφουν ήδη εκεί
+    const others = lastPick?.group === g.key ? groups.filter((o) => o.key !== g.key && o.labels.some((l) => l.key === lastPick.label) && o.targets.some((t) => t.key === lastPick.target) && value[o.key]?.[lastPick.label] !== lastPick.target) : [];
+    const crossView = lastPick && others.length ? {
+      text: fmt(others.length === 1 ? L.group.crossOne : L.group.cross, { l: g.labels.find((l) => l.key === lastPick.label)?.label ?? lastPick.label, n: others.length, t: g.targets.find((t) => t.key === lastPick.target)?.label ?? lastPick.target }),
+      apply: others.length === 1 ? L.group.crossApplyOne : fmt(L.group.crossApply, { n: others.length }),
+      onApply: () => { onSet({ ...value, ...Object.fromEntries(others.map((o) => [o.key, pickLabel(o, value[o.key] ?? {}, lastPick.target, lastPick.label)])) }); setLastPick(null); },
+      onDismiss: () => setLastPick(null),
+    } : undefined;
     const accept = () => {
+      setGroup(g.key, prefillGroup(g, map).map); // επιβεβαίωση: οι βέβαιες είναι ήδη μέσα· αβέβαιες προτάσεις ΔΕΝ μπαίνουν
       const nextChecked = new Set(checked).add(g.key);
       setChecked(nextChecked);
       const next = all.find((x) => !nextChecked.has(x.g.key) && x.rows.some((r) => r.status === "look")) ?? all.find((x) => !nextChecked.has(x.g.key));
       if (next) setOpen(next.g.key);
     };
     return (
-      <TargetGroup help="foreign.specs.group" restHelp="foreign.specs.rest" title={g.title} meta={fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: rows.length })}
+      <TargetGroup help="foreign.specs.group" restHelp="foreign.specs.rest" title={g.title} meta={fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: rows.filter((r) => r.target.kind !== "field").length })}
         rows={rows.map((r) => toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}))} counts={groupCounts(rows)} checked={checked.has(g.key)} onAccept={accept}
         onPick={(t, l) => {
           setDismissed((d) => { const s = new Set(d[g.key]); if (l) s.delete(t); else s.add(t); return { ...d, [g.key]: s }; });
           setGroup(g.key, pickLabel(g, map, t, l));
+          setLastPick(l ? { group: g.key, label: l, target: t } : null);
         }}
+        cross={crossView} onRestAll={groups.length > 1 ? () => onSet(Object.fromEntries(groups.map((o) => [o.key, setRestDest(o, value[o.key] ?? {}, dest)]))) : undefined}
         rest={rest} restDest={dest} onRestDest={(d) => setGroup(g.key, setRestDest(g, map, d))} restChoices={restChoices}
-        onRestLabel={(l, to) => (isDest(to) ? onChange(g.key, l, to) : setGroup(g.key, pickLabel(g, map, to, l)))}
+        onRestLabel={(l, to) => { if (isDest(to)) onChange(g.key, l, to); else { setGroup(g.key, pickLabel(g, map, to, l)); setLastPick({ group: g.key, label: l, target: to }); } }}
         notes={(notes[g.key] ?? []).filter((x) => map[g.labels.find((l) => l.label === x.kept)?.key ?? ""] === x.target)
           .map((x) => fmt(L.group.moved, { t: g.targets.find((t) => t.key === x.target)?.label ?? x.target, kept: x.kept, moved: x.moved.map((m) => `«${m}»`).join(", ") }))}
-        copyText={rest.map((p) => `${p.label} · ${g.title} · ${n(p.count)} ${p.count === 1 ? "είδος" : "είδη"}`).join("\n")} memoryOn={memoryOn} />
+        copyText={rest.map((p) => `${p.label} · ${g.title} · ${n(p.count)} ${p.count === 1 ? "είδος" : "είδη"}`).join("\n")} labelMemoryOn={labelMemoryOn} />
     );
   })();
 
