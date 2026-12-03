@@ -139,8 +139,8 @@ export const DEMO_CELL_GROUPS: CellGroup[] = [{
   targets: [
     { key: "Εύρος Οθόνης", label: "Εύρος Οθόνης", existing: ex(["55″", 30], ["65″", 22], ["75″", 12]), distinct: 9 },
     { key: "Ανάλυση", label: "Ανάλυση", existing: ex(["4K Ultra HD", 80], ["Full HD", 31]), distinct: 4 },
-    { key: "Χρώμα", label: "Χρώμα", existing: ex(["Μαύρο", 207], ["Black", 55], ["Ασημί", 20]), distinct: 6 },
-    { key: "Ενεργειακή Κλάση", label: "Ενεργειακή Κλάση", existing: ex(["E", 78], ["F", 30], ["G", 12]), distinct: 5 },
+    { key: "Χρώμα", label: "Χρώμα", existing: ex(["Μαύρο", 120], ["Black", 30], ["Ασημί", 20]), distinct: 6 },
+    { key: "Ενεργειακή Κλάση", label: "Ενεργειακή Κλάση", existing: ex(["E", 64], ["F", 30], ["G", 12]), distinct: 5 },
     { key: "Σύνδεση", label: "Σύνδεση", existing: ex(["Wi-Fi", 40], ["Ethernet", 22]), distinct: 7 },
     { key: "Smart TV", label: "Smart TV", existing: ex(["Ναι", 120]), distinct: 1 },
     ...AUTO, ...FIELDS,
@@ -161,7 +161,7 @@ export const DEMO_CELL_GROUPS: CellGroup[] = [{
   targets: [
     { key: "Μνήμη Ram", label: "Μνήμη Ram", existing: ex(["8 GB", 40], ["12 GB", 18]), distinct: 6 },
     { key: "Χωρητικότητα", label: "Χωρητικότητα", existing: ex(["128 GB", 33], ["256 GB", 30]), distinct: 6 },
-    { key: "Dual Sim", label: "Dual Sim", existing: ex(["Ναι", 656]), distinct: 1 },
+    { key: "Dual Sim", label: "Dual Sim", existing: ex(["Ναι", 300]), distinct: 1 },
     ...AUTO, FIELDS[0],
   ],
   labels: [

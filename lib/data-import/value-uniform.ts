@@ -2,7 +2,7 @@
 // «Μαύρο», «Ε» → «E»). Ίδια συνάρτηση στην προεπισκόπηση και στην εγγραφή. Τα υπάρχοντα Spec δεν αλλάζουν ποτέ. Καθαρή TS.
 import { canonValue, pickCanon, variantKey } from "./value-canon";
 import { valueNorm } from "./value-match";
-import type { Existing } from "./value-evidence";
+import { existingKind, isInchCm, type Existing } from "./value-evidence";
 
 /** Χαρακτηριστικό με έως τόσες διαφορετικές δικές μας τιμές = απαριθμητό (ρωτάμε για νέες τιμές)· πάνω από αυτό = ελεύθερο κείμενο. */
 export const ENUM_MAX = 40;
@@ -18,13 +18,14 @@ export interface Uniform { value: string; changed: boolean; isNew: boolean; ours
 // «115 / 292» (ίντσες / εκατοστά) σε χαρακτηριστικό που γράφουμε σε ίντσες («75″»): το πρώτο μέρος με τη δική μας κατάληξη
 const PAIR = /^(\d+(?:[.,]\d+)?)\s*(?:["″”]|'')?\s*\/\s*\d+(?:[.,]\d+)?\s*\p{L}*$/u;
 const INCH = /^\d+(?:[.,]\d+)?(\s*(?:["″”]|''|ιντσ\p{L}*|ίντσ\p{L}*))$/iu;
-function firstPart(v: string, existing: Existing): string {
-  const m = PAIR.exec(v), suffix = m && [...existing].sort((a, b) => b.count - a.count).map((e) => INCH.exec(e.value)?.[1]).find(Boolean);
+// μόνο αν οι δικές μας είναι κυρίως ίντσες και το ζεύγος είναι ίντσες / εκατοστά (λόγος 2,54) — ίδιος κανόνας με το valueEvidence
+function firstPart(key: string, v: string, existing: Existing): string {
+  const m = PAIR.exec(v), suffix = m && isInchCm(v) && existingKind(existing, key).kind === "num:″" && [...existing].sort((a, b) => b.count - a.count).map((e) => INCH.exec(e.value)?.[1]).find(Boolean);
   return m && suffix ? `${m[1]}${suffix}` : v;
 }
 
 export function uniformValue(key: string, raw: string, existing: Existing, choice: Record<string, string> = {}): Uniform {
-  const v = raw.trim(), c = canonValue(key, firstPart(v, existing));
+  const v = raw.trim(), c = canonValue(key, firstPart(key, v, existing));
   const pick = choice[valueNorm(v)] ?? choice[valueNorm(c.value)];
   if (pick !== undefined) return { value: pick, changed: pick !== v, isNew: false, chosen: true };
   const vk = variantKey(c.value);
@@ -42,13 +43,13 @@ export interface ValueChanges {
   /** νέες τιμές σε απαριθμητό χαρακτηριστικό χωρίς απόφαση: «Δέξου ως νέα» / «Σε υπάρχουσα…» (`norm` = κλειδί της απόφασης) */
   fresh: { value: string; norm: string; proposal?: string }[];
 }
-/** Για τον πίνακα «Τιμές»: τι αλλάζει στα δείγματα ενός χαρακτηριστικού. `distinct` = πόσες διαφορετικές δικές μας τιμές έχει. */
+/** Για τον πίνακα «Τιμές»: τι αλλάζει στα δείγματα ενός χαρακτηριστικού. `distinct` = πόσες διαφορετικές δικές μας τιμές έχει (0 = καμία: δεν ρωτάμε). */
 export function valueChanges(key: string, samples: string[], existing: Existing, choice: Record<string, string>, distinct: number): ValueChanges {
   const conv = new Map<string, { to: string; from: string[]; ours: number }>(), fresh = new Map<string, ValueChanges["fresh"][number]>();
   for (const s of new Set(samples.map((x) => x.trim()).filter(Boolean))) {
     const u = uniformValue(key, s, existing, choice);
     if (u.changed) { const x = conv.get(u.value) ?? { to: u.value, from: [], ours: u.ours ?? 0 }; x.from.push(s); conv.set(u.value, x); }
-    if (u.isNew && distinct <= ENUM_MAX && !fresh.has(u.value)) fresh.set(u.value, { value: u.value, norm: valueNorm(u.value), ...(u.proposal ? { proposal: u.proposal } : {}) });
+    if (u.isNew && distinct > 0 && distinct <= ENUM_MAX && !fresh.has(u.value)) fresh.set(u.value, { value: u.value, norm: valueNorm(u.value), ...(u.proposal ? { proposal: u.proposal } : {}) });
   }
   return { conversions: [...conv.values()].sort((a, b) => b.ours - a.ours), fresh: [...fresh.values()] };
 }

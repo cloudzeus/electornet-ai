@@ -39,19 +39,30 @@ function dominant(items: { kind: string; w: number }[]): { kind: string; share: 
 }
 
 const norm = (key: string, v: string) => variantKey(canonValue(key, v).value);
+const num = (x: string) => Number(x.replace(",", "."));
+const PAIR_NUMS = /^(\d+(?:[.,]\d+)?)\s*(["″”]|''|\p{L}+)?\s*\/\s*(\d+(?:[.,]\d+)?)/u;
+/** Ετικέτα ή τιμές με μονάδα μάζας («Βάρος», «Weight», kg, gr): ποτέ σε ίντσες ή μήκος. */
+const MASS = /(^|[^\p{L}])(kg|kgr|gr|g|κιλα|βαρο\p{L}*|weight)([^\p{L}]|$)/u;
+const isMass = (label: string, S: string[]) => MASS.test(fold(label)) || S.filter((s) => MASS.test(fold(s))).length * 2 > S.length;
+/** «115 / 292»: το δεύτερο ≈ 2,54 × το πρώτο (±3 %) στα περισσότερα δείγματα = ίντσες / εκατοστά. */
+export const isInchCm = (s: string) => { const m = PAIR_NUMS.exec(s.trim()); return !!m && num(m[1]) > 0 && Math.abs(num(m[3]) / num(m[1]) / 2.54 - 1) <= 0.03; };
+const inchCmShare = (S: string[]) => S.filter(isInchCm).length / S.length;
+/** Το κυρίαρχο είδος των δικών μας τιμών («yesno», «num:″», …) — για στόχους Ναι/Όχι και για τη μετατροπή σε ίντσες. */
+export const existingKind = (existing: Existing, key: string) => dominant(existing.map((e) => ({ kind: kindOf(key, e.value), w: e.count })));
 
 /**
  * Πόσο μοιάζουν τα δείγματα μιας ετικέτας (έως 30 διαφορετικά) με τις τιμές ενός δικού μας χαρακτηριστικού (`key` = όνομά του):
  * κοινές τιμές μετά την κανονικοποίηση (E/Ε, Ναι/ΝΑΙ/Yes, Black/Μαύρο, «50Hz»/«50 Hz») → 0,5–1· αλλιώς ίδιο είδος τιμής (αριθμός
  * στην ίδια οικογένεια μονάδας) → 0,65· «115 / 292» προς ίντσες → μετατροπή (πρώτο μέρος) → 0,7. Τίποτα από αυτά → 0.
  */
-export function valueEvidence(samples: string[], existing: Existing, key: string): Evidence {
+export function valueEvidence(samples: string[], existing: Existing, key: string, label = ""): Evidence {
   const S = [...new Set(samples.map((s) => s.trim()).filter(Boolean))].slice(0, 30);
   if (!S.length || !existing.length) return { score: 0, reason: "" };
+  const theirs = existingKind(existing, key);
+  if ((theirs.kind === "num:″" || theirs.kind === "num:cm") && isMass(label, S)) return { score: 0, reason: "" };
   const ours = new Set(existing.map((e) => norm(key, e.value)));
   const same = S.filter((s) => ours.has(norm(key, s))).length;
   const mine = dominant(S.map((s) => ({ kind: kindOf(key, s), w: 1 })));
-  const theirs = dominant(existing.map((e) => ({ kind: kindOf(key, e.value), w: e.count })));
   const yesno = mine.kind === "yesno" && theirs.kind === "yesno";
   if (same) {
     const score = 0.5 + 0.5 * (same / S.length);
@@ -61,10 +72,9 @@ export function valueEvidence(samples: string[], existing: Existing, key: string
   if (yesno) return { score: 0.7, reason: "ίδιο είδος τιμής: Ναι/Όχι", generic: true };
   const unit = theirs.kind.slice(4);
   if (mine.kind === theirs.kind && mine.kind.startsWith("num:") && unit && !unit.startsWith("?")) return { score: 0.65, reason: `ίδιο είδος τιμής: αριθμός σε ${unit}` };
-  if (mine.kind === "pair" && theirs.kind === "num:″") {
-    const top = [...existing].sort((a, b) => b.count - a.count)[0].value;
-    return { score: 0.7, reason: `μετατροπή σε ίντσες όπως το δικό μας «${top}»`, transform: "παίρνουμε το πρώτο μέρος (ίντσες)" };
-  }
+  // ζεύγος → ίντσες μόνο αν είναι ίντσες / εκατοστά (λόγος 2,54)· αλλιώς (π.χ. βάρος καθαρό / μικτό) τίποτα
+  if (mine.kind === "pair" && theirs.kind === "num:″" && inchCmShare(S) >= 0.6)
+    return { score: 0.9, reason: "ίντσες / εκατοστά (το δεύτερο ≈ 2,54 × το πρώτο)", transform: "παίρνουμε το πρώτο μέρος (ίντσες)" };
   return { score: 0, reason: "" };
 }
 
@@ -74,7 +84,7 @@ export interface EvidenceLabel { label: string; count: number; samples: string[]
 export type DecidedHow = MatchHow | "value";
 export interface Decided { key: string | null; how: DecidedHow; sure: boolean; evidence?: Evidence }
 
-const SURE = 0.7, VALUE_ONLY = 0.6, CLOSE = 0.15, MARGIN = 0.05;
+const SURE = 0.7, VALUE_ONLY = 0.6, CLOSE = 0.15, MARGIN = 0.05, STRONG = 0.85;
 
 /**
  * Όνομα + τιμές → τελική πρόταση ανά ετικέτα. Μνήμη / ίδιο όνομα / alias: βέβαια. Συνώνυμο / παρόμοιο: βέβαια ΜΟΝΟ με ισχυρό
@@ -82,16 +92,24 @@ const SURE = 0.7, VALUE_ONLY = 0.6, CLOSE = 0.15, MARGIN = 0.05;
  * τιμών ≥ 0,6 (όχι Ναι/Όχι, με σαφή πρώτο στόχο) → πρόταση «value». Οι προτάσεις δεν εφαρμόζονται ποτέ χωρίς έγκριση.
  */
 export function decideMatches(labels: EvidenceLabel[], targets: { key: string; name: string; existing: Existing }[]): Decided[] {
-  const ev = labels.map((l) => new Map(targets.filter((t) => t.existing.length).map((t) => [t.key, valueEvidence(l.samples, t.existing, t.name)])));
+  const ev = labels.map((l) => new Map(targets.filter((t) => t.existing.length).map((t) => [t.key, valueEvidence(l.samples, t.existing, t.name, l.label)])));
+  const yesno = new Set(targets.filter((t) => t.existing.length && existingKind(t.existing, t.name).kind === "yesno").map((t) => t.key));
+  const valueOnly = (i: number): Decided => {
+    const best = [...ev[i]].filter(([, e]) => !e.generic && e.score > 0).sort((a, b) => b[1].score - a[1].score);
+    return best[0] && best[0][1].score >= VALUE_ONLY && (!best[1] || best[0][1].score - best[1][1].score >= MARGIN - 1e-9)
+      ? { key: best[0][0], how: "value", sure: false, evidence: best[0][1] } : { key: null, how: "none", sure: false };
+  };
   const first: Decided[] = labels.map((l, i) => {
-    if (l.how === "none" || !l.key) {
-      if (l.how !== "none") return { key: l.key, how: l.how, sure: true }; // μνήμη «αγνόηση»
-      const best = [...ev[i]].filter(([, e]) => !e.generic && e.score > 0).sort((a, b) => b[1].score - a[1].score);
-      return best[0] && best[0][1].score >= VALUE_ONLY && (!best[1] || best[0][1].score - best[1][1].score >= MARGIN - 1e-9)
-        ? { key: best[0][0], how: "value", sure: false, evidence: best[0][1] } : { key: null, how: "none", sure: false };
+    if (l.how === "none") return valueOnly(i);
+    if (!l.key) return { key: l.key, how: l.how, sure: true }; // μνήμη «αγνόηση»
+    const e = ev[i].get(l.key), sure = l.how === "memory" || l.how === "exact" || l.how === "alias";
+    if (!sure && (l.how === "similar" || l.how === "synonym")) {
+      // στόχος Ναι/Όχι από ετικέτα με άλλου είδους τιμές («USB» «1x 3.0») · ή ισχυρό τεκμήριο τιμών για ΑΛΛΟΝ στόχο (ίντσες / εκατοστά)
+      if (yesno.has(l.key) && !(e && e.score > 0)) return valueOnly(i);
+      const v = valueOnly(i);
+      if (v.key && v.key !== l.key && v.evidence!.score >= STRONG && (e?.score ?? 0) < VALUE_ONLY) return v;
     }
-    const e = ev[i].get(l.key);
-    return { key: l.key, how: l.how, sure: l.how === "memory" || l.how === "exact" || l.how === "alias", ...(e && e.score > 0 ? { evidence: e } : {}) };
+    return { key: l.key, how: l.how, sure, ...(e && e.score > 0 ? { evidence: e } : {}) };
   });
   return first.map((d, i) => {
     if (d.sure || (d.how !== "synonym" && d.how !== "similar") || !d.evidence || d.evidence.generic || d.evidence.score < SURE) return d;

@@ -4,12 +4,12 @@ import { valueEvidence, decideMatches, type EvidenceLabel } from "./value-eviden
 
 const ex = (...xs: [string, number][]) => xs.map(([value, count]) => ({ value, count }));
 // Επινοημένα δείγματα, ισοδύναμα με όσα βγάζει ένα πραγματικό αρχείο προμηθευτή
-const RAM = ex(["8 GB", 203], ["12 GB", 40], ["6 GB", 31], ["4 GB", 22], ["16 GB", 9]);
+const RAM = ex(["8 GB", 120], ["12 GB", 30], ["6 GB", 21], ["4 GB", 12], ["16 GB", 5]);
 const STORAGE = ex(["128 GB", 180], ["256 GB", 150], ["64 GB", 60], ["512 GB", 20], ["1 TB", 5], ["9 kg", 12], ["300 lt", 4]);
 const SIZE = ex(["55″", 30], ["65″", 25], ["75″", 12], ["43″", 9]);
 const RES = ex(["4K", 40], ["Full HD", 15], ["HD Ready", 6]);
 const LINK = ex(["Bluetooth", 40], ["Wi-Fi", 22], ["USB", 10]);
-const YESNO = ex(["Ναι", 656], ["Όχι", 7], ["ΝΑΙ", 1]);
+const YESNO = ex(["Ναι", 300], ["Όχι", 9], ["ΝΑΙ", 2]);
 
 test("ίδιες τιμές με τις δικές μας: σκορ από την επικάλυψη και λόγος με νούμερα", () => {
   const e = valueEvidence(["12GB", "8GB", "6GB", "16GB", "24GB"], RAM, "Μνήμη Ram");
@@ -23,11 +23,17 @@ test("ίδια μονάδα χωρίς κοινές τιμές: ίδιο είδ�
   assert.match(e.reason, /ίδιο είδος τιμής: αριθμός σε GB/);
 });
 
-test("ζεύγος «ίντσες / εκατοστά» → ίντσες: μετατροπή με σημείωση", () => {
-  const e = valueEvidence(["115 / 292", "65 / 165", "75 / 190"], SIZE, "Εύρος Οθόνης");
-  assert.ok(e.score >= 0.6, `${e.score}`);
+test("ζεύγος «ίντσες / εκατοστά» (το δεύτερο ≈ 2,54 × το πρώτο) → ίντσες: ισχυρό τεκμήριο με μετατροπή", () => {
+  const e = valueEvidence(["115 / 292", "55 / 139", "32 / 80"], SIZE, "Εύρος Οθόνης");
+  assert.ok(e.score >= 0.85, `${e.score}`);
   assert.equal(e.transform, "παίρνουμε το πρώτο μέρος (ίντσες)");
-  assert.match(e.reason, /μετατροπή σε ίντσες όπως το δικό μας «55″»/);
+  assert.match(e.reason, /ίντσες \/ εκατοστά/);
+});
+
+test("ζεύγος βάρους (καθαρό / μικτό) ποτέ σε ίντσες ή μήκος", () => {
+  assert.equal(valueEvidence(["99,8 / 229,3", "12,4 / 15,1"], SIZE, "Εύρος Οθόνης", "Βάρος καθαρό /μικτό σε Kg").score, 0);
+  assert.equal(valueEvidence(["99,8 / 229,3", "12,4 / 15,1"], SIZE, "Εύρος Οθόνης").score, 0); // λόγος ≠ 2,54
+  assert.equal(valueEvidence(["12 kg", "9 kg"], ex(["120 cm", 4], ["90 cm", 3]), "Πλάτος", "Weight").score, 0);
 });
 
 test("Ναι/Όχι ↔ Ναι/Όχι: γενικό τεκμήριο (δεν φτάνει μόνο του)", () => {
@@ -68,6 +74,23 @@ test("πραγματικές περιπτώσεις: τουλάχιστον πρ
     [null, "none", false],
   ]);
   assert.equal(out[0].evidence?.transform, "παίρνουμε το πρώτο μέρος (ίντσες)");
+});
+
+test("μέγεθος οθόνης σε ζεύγος: προτείνεται πρώτο για τον στόχο με ίντσες, το βάρος καθόλου", () => {
+  const out = decideMatches([
+    L("Βάρος καθαρό /μικτό σε Kg", ["99,8 / 229,3", "12,4 / 15,1"], null, "none", 46),
+    L("Μέγεθος Οθόνης", ["115 / 292", "55 / 139", "32 / 80"], null, "none", 40),
+  ], TARGETS);
+  assert.deepEqual(out.map((o) => [o.key, o.how]), [[null, "none"], ["Εύρος Οθόνης", "value"]]);
+  // ακόμη κι αν το όνομα έδειξε αλλού χωρίς τεκμήριο τιμών, το ισχυρό τεκμήριο ιντσών κερδίζει
+  const named = decideMatches([L("Μέγεθος Οθόνης", ["115 / 292", "55 / 139"], "Ανάλυση Οθόνης", "similar")], TARGETS);
+  assert.deepEqual([named[0].key, named[0].how], ["Εύρος Οθόνης", "value"]);
+});
+
+test("χαρακτηριστικό Ναι/Όχι: όχι «παρόμοιο» από ετικέτα με άλλου είδους τιμές", () => {
+  const T = [...TARGETS, { key: "USB Cloning", name: "USB Cloning", existing: YESNO }];
+  const out = decideMatches([L("USB", ["1x 3.0 + 1x 2.0", "2x 2.0"], "USB Cloning", "similar"), L("USB Rec", ["Ναι", "Όχι"], "USB Cloning", "similar")], T);
+  assert.deepEqual(out.map((o) => o.key), [null, "USB Cloning"]);
 });
 
 test("συνώνυμο/παρόμοιο γίνεται βέβαιο μόνο με ισχυρές τιμές και χωρίς ανταγωνιστή", () => {
