@@ -7,6 +7,9 @@ const shortDay = (d: Date) => d.toLocaleDateString("el-GR", { day: "numeric", mo
 
 /** Οι εκτελέσεις του χρονοπρογραμματισμού XML (όνομα εργασίας «XML · <προμηθευτής>»): φαίνονται, αλλά δεν αναιρούνται. */
 export const XML_JOB_PREFIX = "XML · ";
+/** Το όνομα μιας εκτέλεσης — ίδιος κανόνας για λίστα και server: πρώτα το `ImportJob.fileName` (κάθε XML έχει), μετά των
+ *  γραμμών του ιστορικού (template / απενεργοποίηση δεν έχουν ImportJob· η έγκριση νέων γράφει γραμμές χωρίς όνομα). */
+export const runName = (jobFileName: string | null | undefined, writeFileName: string | null | undefined) => jobFileName ?? writeFileName ?? null;
 export const isAutoRun = (fileName: string | null | undefined) => !!fileName?.startsWith(XML_JOB_PREFIX);
 export const AUTO_NO_UNDO = "Οι αυτόματες εισαγωγές XML δεν αναιρούνται από εδώ: η επόμενη ενημέρωση του feed θα τις ξανάγραφε.";
 

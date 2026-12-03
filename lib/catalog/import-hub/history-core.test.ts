@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runStatus, whenLabel, isAutoRun, XML_JOB_PREFIX } from "./history-core";
+import { runStatus, whenLabel, isAutoRun, runName, XML_JOB_PREFIX } from "./history-core";
 
 test("runStatus: καμία / μερική / πλήρης αναίρεση", () => {
   assert.deepEqual(runStatus({ fields: 10, undone: 0, undoneAt: null }), { tone: "ok", text: "Μπορεί να αναιρεθεί", action: "Επαναφορά" });
@@ -21,4 +21,14 @@ test("αυτόματες εισαγωγές XML: φαίνονται, χωρίς 
   assert.equal(isAutoRun("globalsat.xlsx"), false);
   assert.equal(isAutoRun(null), false);
   assert.deepEqual(runStatus({ fields: 10, undone: 0, undoneAt: null, auto: true }), { tone: "none", text: "Αυτόματη εισαγωγή XML", action: null });
+});
+
+test("runName: πρώτα το όνομα της εκτέλεσης (ImportJob), μετά των γραμμών — έγκριση νέων σε XML δεν ανοίγει την «Επαναφορά»", () => {
+  // έγκριση νέων: οι γραμμές γράφονται χωρίς όνομα αρχείου, η εκτέλεση έχει «XML · …»
+  assert.equal(isAutoRun(runName(`${XML_JOB_PREFIX}Globalsat`, null)), true);
+  // ακόμη κι αν κάποια γραμμή είχε άλλο όνομα, κρίνει η εκτέλεση
+  assert.equal(isAutoRun(runName(`${XML_JOB_PREFIX}Globalsat`, "κάτι.xlsx")), true);
+  // template / απενεργοποίηση: χωρίς ImportJob, το όνομα των γραμμών
+  assert.equal(runName(null, "tpl.xlsx"), "tpl.xlsx");
+  assert.equal(runName(undefined, undefined), null);
 });

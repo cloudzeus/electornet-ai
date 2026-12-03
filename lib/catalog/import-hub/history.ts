@@ -10,7 +10,7 @@ import { ITEM_FIELDS, norm, readFields, readExtra, writeItem, writeWebPrice, wri
 import { undoPlan, specRowsLeft, isUndoable, CREATED, NOT_UNDOABLE, type Written } from "@/lib/data-import/undo";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { isTableMissing } from "./spec-memory-core";
-import { isAutoRun, AUTO_NO_UNDO } from "./history-core";
+import { isAutoRun, runName, AUTO_NO_UNDO } from "./history-core";
 
 /**
  * Ιστορικό εκτελέσεων του κέντρου εισαγωγής και αναίρεση. Κάθε εγγραφή που έπιασε (`ok` ή `stored`) γίνεται μία γραμμή
@@ -22,9 +22,9 @@ export const HISTORY_OFF = "Το ιστορικό δεν έχει ενεργοπ
 /** Η εκτέλεση στην οποία ανήκουν οι εγγραφές. */
 export interface RunRef { jobId: string; staffId: string | null; fileName: string | null }
 
-// Χωρίς τον πίνακα: καμία προσπάθεια εγγραφής για 10′ (όχι ένα αποτυχημένο insert ανά πεδίο)· μετά ξαναδοκιμάζει, ώστε
-// όταν τρέξει το SQL το ιστορικό να ξεκινήσει χωρίς επανεκκίνηση.
-const RECHECK_MS = 10 * 60_000;
+// Χωρίς τον πίνακα: καμία προσπάθεια εγγραφής για 60″ (όχι ένα αποτυχημένο insert ανά πεδίο)· μετά ξαναδοκιμάζει, και μια
+// ανάγνωση ιστορικού που βρίσκει τον πίνακα καθαρίζει αμέσως την παύση — όταν τρέξει το SQL, χωρίς επανεκκίνηση.
+const RECHECK_MS = 60_000;
 let missingUntil = 0, warned = false;
 const warn = (e: unknown) => {
   if (!isTableMissing(e)) { console.warn("[import-history] η καταγραφή απέτυχε — η εισαγωγή συνεχίζει:", e); return; }
@@ -148,6 +148,7 @@ export async function recentRuns(take = 20): Promise<{ enabled: boolean; runs: R
         SUM(i."leftFields")::int AS "leftFields", COUNT(*) FILTER (WHERE i."leftFields" > 0)::int AS "leftItems", COUNT(*) FILTER (WHERE i."leftNew")::int AS "leftCreated"
       FROM i JOIN runs r USING ("jobId")
       GROUP BY i."jobId", r."last" ORDER BY r."last" DESC`);
+    missingUntil = 0; // ο πίνακας υπάρχει: η καταγραφή ξεκινά αμέσως
     if (!rows.length) return { enabled: true, runs: [] };
     // όνομα αρχείου / ποιος: από την εκτέλεση όταν οι γραμμές δεν τα έχουν (π.χ. έγκριση νέων)
     const jobs = new Map((await db.importJob.findMany({ where: { id: { in: rows.map((r) => r.jobId) } }, select: { id: true, fileName: true, createdById: true } })).map((j) => [j.id, j]));
@@ -157,7 +158,7 @@ export async function recentRuns(take = 20): Promise<{ enabled: boolean; runs: R
     return {
       enabled: true,
       runs: rows.map((r) => {
-        const fileName = r.fileName ?? jobs.get(r.jobId)?.fileName ?? null, staffId = staffOf(r);
+        const fileName = runName(jobs.get(r.jobId)?.fileName, r.fileName), staffId = staffOf(r);
         return {
           jobId: r.jobId, at: r.at.toISOString(), fileName, staff: staffId ? names.get(staffId) ?? null : null, auto: isAutoRun(fileName),
           items: r.items, fields: r.fields, undone: r.undone, updated: r.updated, created: r.created, deactivated: r.deactivated,
@@ -274,8 +275,12 @@ export async function undoRun(jobId: string, staffId: string, opts: { from?: num
   let mtrls: number[];
   try {
     // το XML θα ξανάγραφε ό,τι γυρίσει στην επόμενη ενημέρωση του feed — ίδιος κανόνας με το κουμπί
-    const job = await db.importWrite.findFirst({ where: { jobId }, select: { fileName: true } });
-    if (isAutoRun(job?.fileName)) throw new UserError(AUTO_NO_UNDO);
+    // ίδιος κανόνας με τη λίστα (`runName`): οι γραμμές της έγκρισης νέων δεν έχουν όνομα, άρα κρίνει πρώτα η εκτέλεση
+    const [job, named] = await Promise.all([
+      db.importJob.findUnique({ where: { id: jobId }, select: { fileName: true } }),
+      db.importWrite.findFirst({ where: { jobId, fileName: { not: null } }, select: { fileName: true } }),
+    ]);
+    if (isAutoRun(runName(job?.fileName, named?.fileName))) throw new UserError(AUTO_NO_UNDO);
     // GROUP BY … LIMIT στη βάση (όχι όλες οι ανοιχτές γραμμές ανά παρτίδα)
     mtrls = (await db.importWrite.groupBy({ by: ["mtrl"], where, orderBy: { mtrl: "asc" }, take: maxItems + 1 })).map((r) => r.mtrl);
   } catch (e) { if (isTableMissing(e)) throw new UserError(HISTORY_OFF); throw e; }
