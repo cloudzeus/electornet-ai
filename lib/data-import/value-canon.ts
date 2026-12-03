@@ -57,7 +57,7 @@ export function variantKey(v: string): string {
 
 const tidy = (v: string) => v.replace(/\s+/g, " ").trim();
 
-export type CanonWhy = "class-latin" | "synonym" | "unit" | "spacing";
+export type CanonWhy = "class-latin" | "synonym" | "unit" | "spacing" | "phrase";
 export interface Canon { value: string; why: CanonWhy[]; proposal?: ValueSynonym }
 
 /** Ντετερμινιστική κανονική μορφή μιας τιμής (χωρίς συχνότητες). Τα `sure: false` συνώνυμα δεν εφαρμόζονται, επιστρέφονται ως `proposal`. */
@@ -76,6 +76,8 @@ export function canonValue(key: string, value: string): Canon {
     if (s.canon !== v) { v = s.canon; why.push("synonym"); }
     return { value: v, why };
   }
+  const ph = v.replace(/(?<![\p{L}])(no|low)\s*-?\s*frost(?![\p{L}])/giu, (_, w: string) => `${w[0].toUpperCase()}${w.slice(1).toLowerCase()} Frost`); // «NoFrost» = «No Frost»
+  if (ph !== v) { v = ph; why.push("phrase"); }
   const u = v.replace(UNIT_RE, (_, d: string, unit: string) => `${d} ${UNITS[unit.toLowerCase()]}`);
   if (u !== v) { v = u; why.push("unit"); }
   return proposal ? { value: v, why, proposal } : { value: v, why };

@@ -31,7 +31,8 @@ type Norm = (v: string, p: ProductInput) => Val | Val[] | null;
 
 // Προσοχή: το \b της JavaScript ξέρει μόνο λατινικά — δίπλα σε ελληνικά γράμματα δεν «βλέπει» όριο λέξης. Παντού εδώ: E = «δεν ακολουθεί γράμμα/ψηφίο».
 const E = "(?![a-zα-ω0-9])", S = "(?<![a-zα-ω0-9])";
-const YES = new RegExp(`^(ναι|yes|υπαρχει|διαθετει|περιλαμβανεται|true)${E}`), NO = new RegExp(`^(οχι|no|δεν|χωρισ|false|δ/υ)${E}`);
+// «no» μόνο σκέτο («No», «No (…)»): το «No Frost» είναι τύπος ψύξης, όχι «Όχι». «Μη διαθέσιμο» = Όχι.
+const YES = new RegExp(`^(ναι|yes|υπαρχει|διαθετει|περιλαμβανεται|υποστηριζεται|true)${E}`), NO = new RegExp(`^(οχι|no(?=\\s*(?:$|[,.;(]))|δεν|χωρισ|false|δ/υ|μη)${E}`);
 const yesNo: Norm = (v) => { const t = plain(v); return YES.test(t) || /^[✓✔]/.test(v.trim()) ? { value: "Ναι" } : NO.test(t) || /^[-–✗✘x]$/i.test(v.trim()) ? { value: "Όχι" } : null; };
 /** Φίλτρα-δυνατότητες (WiFi, Bluetooth): «Όχι» μόνο αν το λέει ρητά· οποιαδήποτε άλλη περιγραφή («BT 5.4», «WiFi 5») σημαίνει ότι υπάρχει. */
 const presence: Norm = (v, p) => yesNo(v, p) ?? (/[a-zα-ω0-9]/i.test(v) ? { value: "Ναι" } : null);
@@ -127,7 +128,7 @@ const NOT_BOOLEAN = /^(τυποσ|ευροσ|μεγεθοσ|αριθμοσ|πλ�
 const ONE_WORD_FEATURE = /^(ιονιστησ|πυρολυση|παγομηχανη|αντιβακτηριδιακο|χρονοδιακοπτησ|θερμοστατησ|αυτοκαθαρισμοσ|υγραντηρασ|inverter|nofrost|wifi|bluetooth|nfc)$/;
 const NOT_BOOLEAN_ANY = /ισχυσ|χωρητικοτητ|αποδοσ|διαστασ|θερμοκρασι|καταναλωσ|διαρκεια|αυτονομια|εμβελεια|πιεση|παροχη|\bm2\b|τετραγων/;
 /** Φίλτρα που ζητούν μέτρηση ή είδος: ούτε «Ναι» από το κείμενο ούτε «Ναι/Όχι» από χαρακτηριστικό («Μέγιστη Ταχύτητα: Ναι», «Τύπος Ψύξης: Όχι»). */
-const VALUE_ONLY = /^(τυποσ|ειδοσ|μορφη|σχημα|χρωμα|υλικο|μοντελο|σειρα)( |$)|κλαση|χρονοσ|βαροσ|ταχυτητ|μεγιστ|ελαχιστ/;
+const VALUE_ONLY = /^(τυποσ|ειδοσ|μορφη|σχημα|χρωμα|υλικο|μοντελο|σειρα)( |$)|κλαση|χρονοσ|βαροσ|ταχυτητ|μεγιστ|ελαχιστ|μνημη|\bram\b|memory/;
 /** Μονάδα στην παρένθεση της ετικέτας («(lt/24h)», «(min)», «(bar)») = αριθμητικό φίλτρο. */
 const UNIT_LABEL = /\([^)]*(\/|\b(min|sec|lt|kg|w|kw|db|cm|mm|bar|rpm|h)\b)[^)]*\)/i;
 const isYesNo = (r: Val | Val[] | null) => !!r && !Array.isArray(r) && (r.value === "Ναι" || r.value === "Όχι");
@@ -162,19 +163,25 @@ export function resolveFacets(facets: FacetDef[], p: ProductInput): FacetValue[]
     const norm = concept?.norm ?? generic;
     const matches = [...specs.filter((s) => s.k === label), ...(concept?.spec ? specs.filter((s) => s.k !== label && concept.spec!.test(s.k)) : []), ...specs.filter((s) => s.k !== label && (s.k.startsWith(`${label} `) || label.startsWith(`${s.k} `)) && s.k.length >= 4)];
     const raw = !concept || concept.raw, valueOnly = VALUE_ONLY.test(label) || UNIT_LABEL.test(f.label);
-    for (const s of matches) { const r = norm(s.value, p); if (raw && valueOnly && isYesNo(r)) continue; if (take(r)) break; }
+    const words = label.split(" ").filter((w) => w.length >= 3);
+    /** Φίλτρο-δυνατότητα («Οθόνη Ενδείξεων», «Αποθήκευση Καλωδίου»): έχει / δεν έχει. */
+    const featureSpec = !concept && !valueOnly && !NOT_BOOLEAN.test(label) && !NOT_BOOLEAN_ANY.test(label) && label.length >= 4 && (words.length >= 2 || ONE_WORD_FEATURE.test(label));
+    const feature = featureSpec && words.length <= 4; // το κείμενο ψάχνεται μόνο για σύντομες ετικέτες
+    for (const s of matches) {
+      let r = norm(s.value, p);
+      if (raw && valueOnly && isYesNo(r)) continue;
+      // Περιγραφή στο ίδιο χαρακτηριστικό («Ψηφιακή οθόνη LED», «8 λεπτά») = το έχει. Από συγγενικό όνομα («Οθόνη» για «Οθόνη Αφής») δεν μετρά.
+      if (featureSpec && r && !isYesNo(r)) { if (s.k !== label) continue; r = { value: "Ναι" }; }
+      if (take(r)) break;
+    }
 
     // 2. Τίτλος
     if (!vals.length && concept?.title && take(concept.title(p))) source = vals[0].src ?? "title"; // οι διαστάσεις έρχονται από το χαρακτηριστικό «Διαστάσεις…», όχι από τον τίτλο
 
     // 3. Κείμενο: μόνο για φίλτρα «υπάρχει / δεν υπάρχει», μόνο «Ναι»
-    if (!vals.length && !concept && !valueOnly && !NOT_BOOLEAN.test(label) && !NOT_BOOLEAN_ANY.test(label)) {
-      const words = label.split(" ").filter((w) => w.length >= 3);
-      if (words.length <= 4 && label.length >= 4 && (words.length >= 2 || ONE_WORD_FEATURE.test(label))) {
-        text ??= ` ${plain(`${p.title} ${p.summary ?? ""} ${p.description ?? ""} ${p.specs.map((s) => `${s.key} ${s.value}`).join(" ")}`)} `;
-        const hit = near(text, words.map(stem));
-        if (hit) { vals = [{ value: "Ναι" }]; source = "text"; }
-      }
+    if (!vals.length && feature) {
+      text ??= ` ${plain(`${p.title} ${p.summary ?? ""} ${p.description ?? ""} ${p.specs.map((s) => `${s.key} ${s.value}`).join(" ")}`)} `;
+      if (near(text, words.map(stem))) { vals = [{ value: "Ναι" }]; source = "text"; }
     }
 
     const seen = new Set<string>();

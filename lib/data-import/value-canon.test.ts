@@ -87,3 +87,10 @@ test("decimalComma: μόνο αριθμοί πριν από μονάδα ή σκ
   assert.equal(decimalComma("USB 3.0"), "USB 3.0");
   assert.equal(decimalComma("Wi-Fi 802.11ac"), "Wi-Fi 802.11ac");
 });
+
+test("No Frost / Low Frost: μία γραφή", () => {
+  assert.equal(cv("Τύπος Ψύξης", "Advanced NoFrost"), "Advanced No Frost");
+  assert.equal(cv("Τύπος Ψύξης", "Static low frost"), "Static Low Frost");
+  assert.equal(cv("Τύπος Ψύξης", "Total No Frost"), "Total No Frost");
+  assert.equal(cv("Τύπος Ψύξης", "NanoFrost"), "NanoFrost");
+});
