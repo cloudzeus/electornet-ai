@@ -138,7 +138,7 @@ export const LABELS_EL = {
       head: "{ready} έτοιμα · {look} θέλουν ματιά · {empty} κενά",
       accept: "Αποδοχή των {n}", accepted: "Ελέγχθηκε",
       fieldsTitle: "Εκτός λίστας SoftOne: πεδία του είδους",
-      file: "αρχείο", auto: "αυτόματα", empty: "κενό", none: "Κανένα",
+      file: "αρχείο", auto: "αυτόματα", autoPick: "Αυτόματα", empty: "κενό", none: "Κανένα",
       emptyText: "δεν το έχει το αρχείο", pick: "Ετικέτα για «{t}»", acceptOne: "Δέξου",
       items: "{n} είδη", used: "τώρα στο «{t}»",
       how: { memory: "από μνήμη", exact: "ίδιο όνομα", alias: "ίδιο όνομα", synonym: "συνώνυμο, έλεγξέ το", similar: "παρόμοιο, έλεγξέ το", value: "ίδιο είδος τιμών, έλεγξέ το" },

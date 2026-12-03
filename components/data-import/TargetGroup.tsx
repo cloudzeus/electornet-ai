@@ -55,7 +55,7 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
       </div>
       <div className="flex items-center gap-2 min-w-0">
         <ChoiceSelect label={fmt(L.pick, { t: r.name })} value={r.value || (r.status === "look" ? "" : NONE)} placeholder={labels.pick.choose}
-          choices={[{ key: NONE, label: r.autoText ? `${L.auto}: ${r.autoText}` : L.none }, ...r.options]} onChange={(k) => onPick(r.key, k === NONE ? null : k)} />
+          choices={[{ key: NONE, label: r.autoText ? L.autoPick : L.none }, ...r.options]} onChange={(k) => onPick(r.key, k === NONE ? null : k)} />
         {r.proposalKey && <button type="button" onClick={() => onPick(r.key, r.proposalKey!)} className="shrink-0 min-h-11 rounded-[10px] bg-eu-navy px-3 font-semibold text-white text-[length:var(--fs-14)]">{L.acceptOne}</button>}
       </div>
     </li>
