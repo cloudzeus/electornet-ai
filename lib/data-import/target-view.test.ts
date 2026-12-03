@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { prefillGroup, targetRows, groupCounts, restOf, restDest, pickLabel, setRestDest, type TVGroup } from "./target-view";
+import { prefillGroup, targetRows, groupCounts, restOf, restDest, pickLabel, setRestDest, withSources, icecatMapOf, type TVGroup, type TVLabel } from "./target-view";
 
 // Επινοημένη ομάδα «Τηλεοράσεις» με ετικέτες ενός φανταστικού προμηθευτή (μάρκα AX)
 const G: TVGroup = {
@@ -41,7 +41,7 @@ test("γραμμές ανά στόχο: ματιά πρώτα, μετά έτοι
     ["Εύρος Οθόνης", "look", "Μέγεθος Οθόνης"], ["Ανάλυση Οθόνης", "ready", "Ανάλυση οθόνης"], ["Χρώμα", "ready", "Χρώμα"],
     ["Εταιρία", "auto", null], ["USB Cloning", "empty", null], ["field:weightKg", "empty", null],
   ]);
-  assert.deepEqual(groupCounts(rows), { ready: 2, look: 1, auto: 1, empty: 1 }); // χωρίς τα πεδία του είδους
+  assert.deepEqual(groupCounts(rows), { ready: 2, icecat: 0, eprel: 0, look: 1, auto: 1, empty: 1 }); // χωρίς τα πεδία του είδους
   // η λίστα επιλογών: η πρόταση του στόχου πρώτη, μετά κατά πλήθος
   assert.equal(rows[0].options[0].key, "μεγεθος οθονης");
   assert.equal(rows[0].options.find((o) => o.key === "αναλυση οθονης")?.used, "Ανάλυση Οθόνης");
@@ -85,4 +85,39 @@ test("ρητή απόφαση του χρήστη δεν αναιρείται α
   // σταθερή: δεύτερη προσυμπλήρωση δεν αλλάζει τίποτα (η οθόνη την τρέχει σε κάθε αλλαγή)
   assert.deepEqual(prefillGroup(G, kept.map, new Set(["colour", "χρωμα"])).map, kept.map);
   assert.deepEqual(prefillGroup(G, start).map, start);
+});
+
+// Ετικέτες του Icecat για την ίδια ομάδα (επινοημένες): βέβαιη, πρόταση, και μία για στόχο που το αρχείο ήδη γεμίζει
+const ICE: TVLabel[] = [
+  { key: "usb cloning", label: "USB cloning", count: 30, samples: ["Ναι"], suggestion: { key: "USB Cloning", how: "exact", sure: true } },
+  { key: "display resolution", label: "Display resolution", count: 41, samples: ["3840 x 2160"], suggestion: { key: "Ανάλυση Οθόνης", how: "similar", sure: false } },
+  { key: "colour", label: "Colour", count: 20, samples: ["Black"], suggestion: { key: "Χρώμα", how: "alias", sure: true } },
+];
+// το αρχείο δεν έχει ανάλυση οθόνης
+const G2: TVGroup = { ...G, labels: G.labels.filter((l) => l.key !== "αναλυση οθονης"), targets: [...G.targets, { key: "Ενεργειακή Κλάση", label: "Ενεργειακή Κλάση" }] };
+
+test("πηγές: Icecat / EPREL μόνο σε κενά· βέβαιη = έτοιμο, πρόταση = θέλει ματιά· το αρχείο κερδίζει όταν έχουν και τα δύο", () => {
+  const map2 = prefillGroup(G2, {}).map;
+  const src = { icecat: { labels: ICE, searched: 50 }, eprel: { target: "Ενεργειακή Κλάση", matched: 40, searched: 45, samples: ["E"] } };
+  const rows = withSources(targetRows(G2, map2), src, {});
+  const by = (k: string) => rows.find((r) => r.target.key === k)!;
+  assert.deepEqual([by("USB Cloning").status, by("USB Cloning").source, by("USB Cloning").sourceLabel?.key, by("USB Cloning").sourceCount], ["ready", "icecat", "usb cloning", 30]);
+  assert.deepEqual([by("Ανάλυση Οθόνης").status, by("Ανάλυση Οθόνης").source], ["look", "icecat"]);
+  assert.deepEqual([by("Ενεργειακή Κλάση").status, by("Ενεργειακή Κλάση").source, by("Ενεργειακή Κλάση").sourceCount], ["ready", "eprel", 40]);
+  // το αρχείο γεμίζει το Χρώμα: μένει του αρχείου, με σημείωση ότι το έχει και το Icecat
+  assert.deepEqual([by("Χρώμα").status, by("Χρώμα").source, by("Χρώμα").alsoIcecat], ["ready", undefined, 20]);
+  assert.deepEqual(groupCounts(rows), { ready: 1, icecat: 1, eprel: 1, look: 2, auto: 1, empty: 0 });
+  // «Δέξου» στην πρόταση του Icecat → έτοιμο· «Κανένα» → κενό (καμία πηγή)
+  assert.equal(withSources(targetRows(G2, map2), src, { "Ανάλυση Οθόνης": "display resolution" }).find((r) => r.target.key === "Ανάλυση Οθόνης")!.status, "ready");
+  const off = withSources(targetRows(G2, map2), src, { "USB Cloning": "none" }).find((r) => r.target.key === "USB Cloning")!;
+  assert.equal(off.status, "empty");
+  assert.equal(off.source, undefined);
+  assert.equal(off.sourceLabel?.key, "usb cloning", "η ετικέτα μένει ως επιλογή για να ξαναγυρίσει");
+  // χωρίς αναζήτηση: τίποτα δεν αλλάζει
+  assert.deepEqual(withSources(targetRows(G2, map2), {}, {}), targetRows(G2, map2));
+});
+
+test("icecatMapOf: για την εγγραφή — βέβαιες και δεκτές → στόχος, προτάσεις χωρίς «Δέξου» και «Κανένα» → ignore", () => {
+  assert.deepEqual(icecatMapOf(ICE, G2.targets, {}), { "usb cloning": "USB Cloning", "display resolution": "ignore", colour: "Χρώμα" });
+  assert.deepEqual(icecatMapOf(ICE, G2.targets, { "Ανάλυση Οθόνης": "display resolution", "USB Cloning": "none" }), { "usb cloning": "ignore", "display resolution": "Ανάλυση Οθόνης", colour: "Χρώμα" });
 });

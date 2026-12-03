@@ -120,3 +120,34 @@ export function canonGroups(key: string, forms: { value: string; count: number }
     .map((fs) => ({ canon: withMark(pickCanon(key, fs)), forms: fs.sort((a, b) => b.count - a.count) }))
     .filter((g) => g.forms.length > 1 || g.forms[0].value !== g.canon);
 }
+
+// ---- Ναι/Όχι: ΙΔΙΟΣ κανόνας με τα φίλτρα του eshop (lib/softone/facet-values.ts τα παίρνει από εδώ) ----
+/** Κανονικοποίηση για τους κανόνες Ναι/Όχι: χωρίς τόνους, πεζά, ς → σ, μόνο γράμματα / ψηφία / «+». */
+export const plainText = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ς/g, "σ").replace(/[^a-z0-9α-ω+]+/g, " ").trim();
+// το \b της JavaScript ξέρει μόνο λατινικά: «δεν ακολουθεί γράμμα/ψηφίο». «no» μόνο σκέτο («No Frost» δεν είναι «Όχι»), «Μη διαθέσιμο» = Όχι
+const YN_E = "(?![a-zα-ω0-9])";
+const YES = new RegExp(`^(ναι|yes|υπαρχει|διαθετει|περιλαμβανεται|υποστηριζεται|true)${YN_E}`), NO = new RegExp(`^(οχι|no(?=\\s*(?:$|[,.;(]))|δεν|χωρισ|false|δ/υ|μη)${YN_E}`);
+/** «Ναι» / «Όχι» μόνο όταν το λέει ρητά η τιμή («ΝΑΙ», «Yes», «Δεν υποστηρίζεται», «✓»)· αλλιώς null. */
+export const yesNoValue = (v: string): "Ναι" | "Όχι" | null => { const t = plainText(v); return YES.test(t) || /^[✓✔]/.test(v.trim()) ? "Ναι" : NO.test(t) || /^[-–✗✘x]$/i.test(v.trim()) ? "Όχι" : null; };
+/** Δυνατότητα (WiFi, Smart TV, Bluetooth): «Όχι» μόνο ρητά· κάθε άλλη περιγραφή («BT 5.4», «Google TV») σημαίνει ότι υπάρχει. */
+export const presenceValue = (v: string): "Ναι" | "Όχι" | null => yesNoValue(v) ?? (/[a-zα-ω0-9]/i.test(v) ? "Ναι" : null);
+
+// ---- Ανάλυση οθόνης: «4K 3840x2160», «3 840 x 2 160 pixels», «FHD (1920 X 1080)» = ίδια pixels, άλλη γραφή ----
+const RES_KEY = /αναλυση|resolution/;
+const RES_NUM = String.raw`(\d{1,2}[ .,]\d{3}|\d{2,4})`;
+const RES_PX = new RegExp(`${RES_NUM}\\s*(?:x|×|\\*|\\?)\\s*${RES_NUM}`, "i");
+const RES_WORD: [RegExp, string][] = [
+  [/(?<![\p{L}\d])8k(?![\p{L}\d+])/iu, "7680x4320"], [/(?<![\p{L}\d])(4k|uhd|ultra\s?hd)(?![\p{L}\d+])/iu, "3840x2160"],
+  [/(?<![\p{L}\d])w?qhd(?![\p{L}\d+])/iu, "2560x1440"], [/(?<![\p{L}\d])(fhd|full\s?hd)(?![\p{L}\d+])/iu, "1920x1080"],
+];
+/**
+ * Τα pixels μιας ανάλυσης οθόνης (μόνο σε χαρακτηριστικό «Ανάλυση…»), μεγάλο × μικρό: με αριθμούς στην τιμή → `sure` (ίδια pixels =
+ * μόνο γραφή)· σκέτο «4K» / «Full HD» → `sure: false` (είναι νόημα, όχι γραφή — μόνο πρόταση). «FHD+» δεν είναι «FHD».
+ */
+export function resolutionOf(key: string, v: string): { px: string; sure: boolean } | null {
+  if (!RES_KEY.test(fold(key))) return null;
+  const m = RES_PX.exec(v);
+  if (m) { const [a, b] = [m[1], m[2]].map((n) => Number(n.replace(/[ .,]/g, ""))).sort((x, y) => y - x); return { px: `${a}x${b}`, sure: true }; }
+  const w = RES_WORD.find(([re]) => re.test(v));
+  return w ? { px: w[1], sure: false } : null;
+}

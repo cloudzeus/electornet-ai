@@ -12,6 +12,8 @@ export type RestDest = "site" | "desc" | "ignore";
 export type TargetStatus = "look" | "ready" | "auto" | "empty";
 export interface TargetRow {
   target: TVTarget; status: TargetStatus; /** η ετικέτα που γράφει σε αυτόν */ label?: TVLabel; /** πρόταση που θέλει «Δέξου» */ proposal?: TVLabel;
+  /** τον γεμίζει άλλη πηγή (μόνο όπου το αρχείο είναι κενό) · `sourceLabel`: η ετικέτα του Icecat · `sourceCount` από `sourceOf` είδη που ψάχτηκαν */
+  source?: "icecat" | "eprel"; sourceLabel?: TVLabel; sourceCount?: number; sourceOf?: number; /** δείγματα κλάσης του EPREL */ sourceSamples?: string[]; /** το αρχείο τον γεμίζει, αλλά τον έχει και το Icecat (σε τόσα είδη) */ alsoIcecat?: number;
   /** επιλογές: πρώτα όσες προτείνονται γι' αυτόν, μετά κατά πλήθος· `used` = γράφει ήδη σε άλλον στόχο */ options: { key: string; label: string; count: number; used?: string }[];
 }
 
@@ -85,8 +87,57 @@ export function targetRows(g: TVGroup, map: GroupMap, dismissed: Set<string> = n
   return rows.sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.i - b.i).map(({ i: _, ...r }) => r);
 }
 
-/** Μετρητές με ΙΔΙΟ εύρος παντού (επισκόπηση και κεφαλίδα ομάδας): μόνο τα χαρακτηριστικά της λίστας, όχι τα πεδία του είδους. */
+/** Μετρητές με ΙΔΙΟ εύρος παντού (επισκόπηση και κεφαλίδα ομάδας): μόνο τα χαρακτηριστικά της λίστας, όχι τα πεδία του είδους. `ready` = από το αρχείο. */
 export const groupCounts = (all: TargetRow[], rows = all.filter((r) => r.target.kind !== "field")) => ({
-  ready: rows.filter((r) => r.status === "ready").length, look: rows.filter((r) => r.status === "look").length,
-  auto: rows.filter((r) => r.status === "auto").length, empty: rows.filter((r) => r.status === "empty").length,
+  ready: rows.filter((r) => r.status === "ready" && !r.source).length,
+  icecat: rows.filter((r) => r.status === "ready" && r.source === "icecat").length, eprel: rows.filter((r) => r.status === "ready" && r.source === "eprel").length,
+  look: rows.filter((r) => r.status === "look").length, auto: rows.filter((r) => r.status === "auto").length, empty: rows.filter((r) => r.status === "empty").length,
 });
+
+/** Ό,τι βρήκε η αναζήτηση για ΜΙΑ ομάδα: οι ετικέτες του Icecat (με πρόταση, όπως του κελιού) και η κλάση του EPREL. */
+export interface GroupSources { icecat?: { labels: TVLabel[]; searched: number }; eprel?: { target: string; matched: number; searched: number; samples: string[] } }
+/** Ρητές επιλογές του χρήστη για τις πηγές ανά στόχο: labelKey του Icecat (δεκτή πρόταση) | "none" («Κανένα»: καμία πηγή). */
+export type SourcePicks = Record<string, string>;
+
+/** Η ετικέτα του Icecat για έναν στόχο: η δεκτή, αλλιώς βέβαιη πριν από πρόταση, μετά τεκμήριο και πλήθος. */
+function icecatFor(labels: TVLabel[], target: string, picks: SourcePicks): TVLabel | undefined {
+  const picked = labels.find((l) => l.key === picks[target]);
+  if (picked) return picked;
+  return labels.filter((l) => l.suggestion?.key === target && picks[target] !== "none")
+    .sort((a, b) => Number(isSure(b)) - Number(isSure(a)) || (b.suggestion?.evidence?.score ?? 0) - (a.suggestion?.evidence?.score ?? 0) || byCount(a, b))[0];
+}
+
+/**
+ * Icecat / EPREL στις γραμμές: ΜΟΝΟ όπου το αρχείο αφήνει κενό (το αρχείο κερδίζει πάντα — τότε μόνο σημείωση `alsoIcecat`). EPREL
+ * (κλάση) πριν από το Icecat. Βέβαιη ετικέτα Icecat ή δεκτή = «έτοιμο από Icecat»· πρόταση = «θέλει ματιά» (ποτέ χωρίς «Δέξου»).
+ */
+export function withSources(rows: TargetRow[], src: GroupSources, picks: SourcePicks): TargetRow[] {
+  if (!src.icecat && !src.eprel) return rows;
+  const labels = src.icecat?.labels ?? [];
+  const out = rows.map((r): TargetRow => {
+    const t = r.target.key;
+    if (r.target.kind === "field") return r;
+    // «Κανένα»: καμία πηγή — η ετικέτα του Icecat μένει μόνο ως επιλογή, για να ξαναγυρίσει με ρητή επιλογή
+    if (picks[t] === "none") { const off = r.status === "empty" ? labels.filter((l) => l.suggestion?.key === t).sort(byCount)[0] : undefined; return off ? { ...r, sourceLabel: off } : r; }
+    const ice = icecatFor(labels, t, picks);
+    if (r.status === "ready") return ice && (isSure(ice) || picks[t] === ice.key) ? { ...r, alsoIcecat: ice.count } : r;
+    if (r.status !== "empty") return r;
+    if (src.eprel && src.eprel.target === t && src.eprel.matched > 0) return { ...r, status: "ready", source: "eprel", sourceCount: src.eprel.matched, sourceOf: src.eprel.searched, sourceSamples: src.eprel.samples };
+    if (!ice) return r;
+    return { ...r, status: isSure(ice) || picks[t] === ice.key ? "ready" : "look", source: "icecat", sourceLabel: ice, sourceCount: ice.count, sourceOf: src.icecat!.searched };
+  });
+  return out.map((r, i) => ({ r, i })).sort((a, b) => ORDER[a.r.status] - ORDER[b.r.status] || a.i - b.i).map((x) => x.r);
+}
+
+/**
+ * Για την εγγραφή (`icecatMap` της ομάδας): κάθε ετικέτα του Icecat που βρέθηκε → ο στόχος της αν είναι βέβαιη ή δεκτή, αλλιώς
+ * "ignore" (πρόταση χωρίς «Δέξου», ή «Κανένα» στον στόχο). Ετικέτες που δεν βρέθηκαν στο δείγμα κρίνονται στην εγγραφή μόνο με όνομα.
+ */
+export function icecatMapOf(labels: TVLabel[], targets: TVTarget[], picks: SourcePicks): GroupMap {
+  const ok = new Set(targets.map((t) => t.key));
+  return Object.fromEntries(labels.map((l) => {
+    const accepted = Object.keys(picks).find((t) => picks[t] === l.key && ok.has(t));
+    const t = accepted ?? (isSure(l) && l.suggestion && ok.has(l.suggestion.key) && picks[l.suggestion.key] !== "none" ? l.suggestion.key : undefined);
+    return [l.key, t ?? "ignore"];
+  }));
+}

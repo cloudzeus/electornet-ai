@@ -25,8 +25,9 @@ import { collectLabels, matchLabels, decideMatches, uniformValue, specWrite, val
 import { specValuesByKey, siteSpecValues, type SpecValues } from "@/lib/catalog/import-hub/spec-values";
 import { loadLabelMemory, rememberLabels, labelMemoryOn } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory, rememberValues, valueMemoryOn } from "@/lib/catalog/import-hub/value-memory";
-import { seenChanged, SEEN_CHANGED, type Source, type PreviewRow } from "@/lib/data-import";
-import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, prefetchIcecatRows, icecatCachedIds, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_PREVIEW_BUDGET_MS, ENRICH_ROW_CAP, SKIPPED_NOTE, LATE_NOTE, LATER_NOTE, type EnrichOpts, type EnrichRow, type Enriched, type IcecatHit } from "@/lib/catalog/import-hub/enrich-sources";
+import { seenChanged, SEEN_CHANGED, primaryEnergyKey, type Source, type PreviewRow } from "@/lib/data-import";
+import { eprelGroupsFor } from "@/lib/catalog/energy-types";
+import { enrichRows, fillFrom, sampleByGroup, icecatLabels, applyBudget, pastDeadline, shortfalls, prefetchIcecatRows, icecatCachedIds, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_PREVIEW_BUDGET_MS, ENRICH_ROW_CAP, SKIPPED_NOTE, LATE_NOTE, LATER_NOTE, type EnrichOpts, type EnrichRow, type Enriched, type IcecatHit } from "@/lib/catalog/import-hub/enrich-sources";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
 
 export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
@@ -129,7 +130,7 @@ async function inChunks<T, R>(values: T[], fn: (part: T[]) => Promise<R[]>): Pro
 /** `enrich.done`: αποτελέσματα Icecat/EPREL της προεπισκόπησης (επαναχρησιμοποιούνται)· `enrich.applyBudgetMs`: εκτέλεση — όριο χρόνου για όσες δεν ψάχτηκαν */
 /** `cells`: η αντιστοίχιση (και αποκωδικοποίηση) ετικετών του βήματος 2 — για τα κελιά χαρακτηριστικών των γραμμών που παίρνουν κατηγορία εδώ */
 /** `info` (έξοδος): οι ψήφοι αρχείου που χρησιμοποιήθηκαν — για τη μνήμη διαδρομών μετά την εκτέλεση */
-async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }, cells?: Pick<MappingConfig, "specCellMap" | "specCellDecode" | "specValueMap">, info?: CatEvidence): Promise<Ctx[]> {
+async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }, cells?: Pick<MappingConfig, "specCellMap" | "specCellDecode" | "specValueMap" | "icecatMap">, info?: CatEvidence): Promise<Ctx[]> {
   const { policy } = opts;
   let foreign = only ? all.filter((r) => only.rowNos.has(r.rowNo)) : all;
   // ---- αντιστοίχιση με το SoftOne ----
@@ -416,7 +417,9 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       };
     });
     const base = (enrich?.applyBudgetMs ?? ENRICH_PREVIEW_BUDGET_MS) - icecatSpent;
-    const fresh = input.length ? await enrichRows(input, eo, undefined, enrich?.applyBudgetMs !== undefined ? { budgetMs: base, cap: Infinity, laterNote: SKIPPED_NOTE } : { budgetMs: base }) : new Map<string, Enriched>();
+    // οι αποφάσεις του βήματος «Χαρακτηριστικά» για τις ετικέτες του Icecat (βέβαιες + όσες δέχτηκε ο χρήστης)
+    const icecatMap = cells?.icecatMap as Record<number, Record<string, string>> | undefined;
+    const fresh = input.length ? await enrichRows(input, eo, undefined, enrich?.applyBudgetMs !== undefined ? { budgetMs: base, cap: Infinity, laterNote: SKIPPED_NOTE, icecatMap } : { budgetMs: base, icecatMap }) : new Map<string, Enriched>();
     for (const c of todo) {
       const e = reuse(c) ?? fresh.get(keyOf(c.row.rowNo));
       if (!e) continue;
@@ -425,7 +428,9 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       // υπάρχον με «Χαρακτηριστικά: όχι» στην πολιτική: ούτε από Icecat/EPREL
       if (!(it && policy.content === "off")) {
         const byKey = new Map(parseDescription(it?.longDesc ?? null).specs.map((s) => [plain(s.key), s.value]));
-        const f = fillFrom(it ? Object.fromEntries(g.specs.map((d) => [d.name, byKey.get(plain(d.name)) ?? ""])) : {}, c.specs, e, g.specs, valueMem[g.s1Id]);
+        // ενιαίες τιμές και για το Icecat/EPREL: ΙΔΙΑ συνάρτηση (specWrite) με τις τιμές του αρχείου
+        const write = (name: string, v: string) => { const def = g.specs.find((d) => d.name === name)!; return specWrite(name, v, specVals[labelNorm(name)]?.values ?? [], { ...valueMem[g.s1Id]?.[def.code], ...cells?.specValueMap?.[String(g.s1Id)]?.[name] }, def.options.map((o) => o.name)).value; };
+        const f = fillFrom(it ? Object.fromEntries(g.specs.map((d) => [d.name, byKey.get(plain(d.name)) ?? ""])) : {}, c.specs, e, g.specs, valueMem[g.s1Id], write);
         c.plan.warnings.push(...f.warnings);
         if (Object.keys(f.add).length) {
           c.added = f.add; c.from = f.from; c.specs = { ...c.specs, ...f.add };
@@ -560,6 +565,58 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
       return [{ groupS1Id: id, group: g.name, items: rowsOf.get(id) ?? 0, defs: td, labels: stats.map((st, i) => ({ ...st, ...matches[i], ...decided[i] })) }];
     }),
     valueMemoryOn: memOn, labelMemoryOn: labelOn,
+  };
+}
+
+/** Αναζήτηση Icecat / EPREL στο βήμα «Χαρακτηριστικά»: ανά πηγή πόσα ψάχτηκαν, βρέθηκαν, δεν βρέθηκαν, δεν πρόλαβαν. */
+export type EnrichFound = {
+  /** είδη των ομάδων (όλο το φύλλο) · όσα ψάχτηκαν (δείγμα έως ENRICH_ROW_CAP) */ total: number; asked: number;
+  icecat?: { asked: number; found: number; none: number; failed: number; late: number };
+  eprel?: { asked: number; matched: number; none: number; late: number };
+  /** ανά ομάδα: οι ετικέτες του Icecat με πρόταση (όπως του κελιού) · η κλάση του EPREL στο κύριο χαρακτηριστικό ενεργειακής κλάσης */
+  groups: { groupS1Id: number; searched: number; found: number; labels: SpecCellGroup["labels"]; eprel?: { target: string; searched: number; matched: number; samples: string[] } }[];
+};
+/**
+ * «Ψάξε τώρα» στο βήμα «Χαρακτηριστικά»: Icecat (EAN, αλλιώς μάρκα + κωδικός κατασκευαστή) και EPREL για δείγμα έως ENRICH_ROW_CAP
+ * ειδών των ομάδων (εναλλάξ ανά ομάδα), μέσα στο όριο της προεπισκόπησης. Οι ετικέτες του Icecat αντιστοιχίζονται με ΤΟΝ ΙΔΙΟ τρόπο
+ * με του κελιού (μνήμη → όνομα → τεκμήριο τιμών). Μόνο ανάγνωση: ούτε SoftOne ούτε βάση (χωρίς cache προϊόντων — δεν ταιριάζουμε εδώ με το SoftOne).
+ */
+export async function enrichFoundFor(input: { sheet: string[][]; headerRow: number; config: MappingConfig; enrich: EnrichOpts }): Promise<EnrichFound> {
+  const groupOf = await groupOfFor(input.config), names = await brandNamesFor(input.config, true);
+  const rest = { ...input.config, columns: Object.fromEntries(Object.entries(input.config.columns).filter(([, t]) => t.kind !== "specCell")) };
+  const t = (s?: string) => (s ?? "").trim();
+  const all: EnrichRow[] = toRows(input.sheet, input.headerRow, rest, names, groupOf).flatMap((r) => {
+    const g = r.categoryId ? groupOf?.(r.categoryId) : null;
+    return g == null ? [] : [{ key: String(r.rowNo), ean: normEan(t(r.fields.barcode)), code: t(r.fields.code) || t(r.fields.factoryCode), model: t(r.fields.factoryCode) || null, brand: (r.brandId && names?.(r.brandId)) || "", title: t(r.fields.name), groupS1Id: g }];
+  });
+  const rows = sampleByGroup(all, ENRICH_ROW_CAP), ids = [...new Set(rows.map((r) => r.groupS1Id!))];
+  const groups = await loadGroups(ids);
+  const eprelRows = rows.filter((r) => eprelGroupsFor(groups.get(r.groupS1Id!)?.name ?? ""));
+  const [ice, epr] = await Promise.all([
+    input.enrich.icecat ? prefetchIcecatRows(rows, { budgetMs: ENRICH_PREVIEW_BUDGET_MS, cap: Infinity }) : null,
+    input.enrich.eprel && eprelRows.length ? enrichRows(eprelRows, { icecat: false, eprel: true }, undefined, { budgetMs: ENRICH_PREVIEW_BUDGET_MS, cap: Infinity }) : null,
+  ]);
+  const [memory, values]: [Record<number, Record<string, string>>, Record<string, SpecValues>] = ice ? await Promise.all([loadLabelMemory(ids), specValuesByKey([...groups.values()].flatMap((g) => g.specs.map((x) => x.name)))]) : [{}, {}];
+  const hits = [...(ice?.hits.values() ?? [])], eps = [...(epr?.values() ?? [])];
+  const eprelMatched = (e: Enriched) => e.notes.some((n) => n.startsWith("EPREL: βρέθηκε"));
+  return {
+    total: all.length, asked: rows.length,
+    ...(ice ? { icecat: { asked: rows.length, found: hits.filter((h) => h.status === "found").length, none: hits.filter((h) => h.status === "none").length, failed: hits.filter((h) => h.status === "failed").length, late: ice.late.length } } : {}),
+    ...(epr ? { eprel: { asked: eprelRows.length, matched: eps.filter(eprelMatched).length, none: eps.filter((e) => !e.later && !eprelMatched(e)).length, late: eps.filter((e) => e.later).length } } : {}),
+    groups: ids.flatMap((id) => {
+      const g = groups.get(id);
+      if (!g) return [];
+      const mine = rows.filter((r) => r.groupS1Id === id), gh = mine.flatMap((r) => { const h = ice?.hits.get(r.key); return h ? [h] : []; });
+      const specs = g.specs.map((x) => ({ key: x.name, name: x.name, existing: values[labelNorm(x.name)]?.values ?? [] }));
+      const stats = icecatLabels(gh), matches = matchLabels(stats, specs, memory[id] ?? {});
+      const decided = decideMatches(stats.map((st, i) => ({ ...st, key: matches[i].key, how: matches[i].how })), specs);
+      const ge = mine.flatMap((r) => { const e = epr?.get(r.key); return e ? [e] : []; }), target = primaryEnergyKey(g.specs.map((x) => x.name));
+      const classes = ge.flatMap((e) => e.layers.filter((l) => l.source === "eprel").flatMap((l) => Object.values(l.specs)));
+      return [{
+        groupS1Id: id, searched: mine.length, found: gh.filter((h) => h.status === "found").length, labels: stats.map((st, i) => ({ ...st, ...matches[i], ...decided[i] })),
+        ...(epr && target && ge.length ? { eprel: { target, searched: ge.length, matched: ge.filter(eprelMatched).length, samples: [...new Set(classes)].slice(0, 5) } } : {}),
+      }];
+    }),
   };
 }
 

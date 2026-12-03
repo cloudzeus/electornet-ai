@@ -1,4 +1,4 @@
-import { matchLabels, matchValue, mergeSources, primaryEnergyKey, type Source, type SourcedSpecs } from "@/lib/data-import";
+import { matchLabels, matchValue, mergeSources, primaryEnergyKey, type LabelStat, type Source, type SourcedSpecs } from "@/lib/data-import";
 import { eprelGroupsFor } from "@/lib/catalog/energy-types";
 import { BATCH_CREATE_DEADLINE_MS } from "@/lib/softone/item-create-core";
 import { mapLimit } from "./resolve-core";
@@ -64,7 +64,10 @@ export const shortfalls = (notes: string[] | undefined) => (notes ?? []).filter(
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 120);
 
-export type EnrichLimits = { budgetMs?: number; cap?: number; laterNote?: string };
+/** `icecatMap`: οι αποφάσεις του βήματος «Χαρακτηριστικά» για ετικέτες του Icecat (ομάδα → ετικέτα → χαρακτηριστικό | "ignore"), πάνω από τη μνήμη */
+export type EnrichLimits = { budgetMs?: number; cap?: number; laterNote?: string; icecatMap?: Record<number, Record<string, string>> };
+/** Μόνο βέβαιο όνομα γεμίζει από το Icecat· «συνώνυμο» / «παρόμοιο» είναι πρόταση και θέλει έγκριση στο βήμα (`icecatMap`). */
+const SURE_NAME = new Set(["memory", "exact", "alias"]);
 
 /**
  * Η αναζήτηση για όλες τις γραμμές. Κάθε γραμμή «τρέχει» απέναντι στον χρόνο που μένει: όποια δεν τελειώσει μέσα στο όριο
@@ -93,10 +96,10 @@ export async function runEnrich(rows: EnrichRow[], opts: EnrichOpts, d: EnrichDe
         if (hit.status === "found") {
           if (hit.category) e.icecatCategory = hit.category;
           const defs = g.specs.map((s) => ({ key: s.name, name: s.name }));
-          const m = matchLabels(hit.specs.map((s) => ({ label: s.key, count: 1, samples: [s.value] })), defs, memory[r.groupS1Id!] ?? {});
+          const m = matchLabels(hit.specs.map((s) => ({ label: s.key, count: 1, samples: [s.value] })), defs, { ...memory[r.groupS1Id!], ...limits.icecatMap?.[r.groupS1Id!] });
           const specs: Record<string, string> = {};
-          m.forEach((x, i) => { if (x.key && !(x.key in specs)) specs[x.key] = hit.specs[i].value; });
-          const unmatched = m.filter((x) => !x.key).length;
+          m.forEach((x, i) => { if (x.key && SURE_NAME.has(x.how) && !(x.key in specs)) specs[x.key] = hit.specs[i].value; });
+          const unmatched = m.filter((x) => !x.key || !SURE_NAME.has(x.how)).length;
           if (Object.keys(specs).length) e.layers.push({ source: "icecat", specs });
           e.images = r.hasImages ? [] : [...new Set(hit.images ?? [])].slice(0, ENRICH_MAX_IMAGES);
           e.notes.push(`Icecat: ${Object.keys(specs).length} χαρακτηριστικά${e.images.length ? `, ${e.images.length} φωτογραφίες` : ""}${unmatched ? ` (${unmatched} χωρίς αντιστοίχιση στην ομάδα — αγνοούνται)` : ""}`);
@@ -155,7 +158,8 @@ export async function prefetchIcecat(rows: EnrichRow[], d: Pick<EnrichDeps, "ice
  * Τι συμπληρώνεται σε μία γραμμή: μόνο χαρακτηριστικά της ομάδας που δεν έχουν τιμή ούτε στο είδος ούτε στο αρχείο, με την
  * τιμή ευθυγραμμισμένη στις επιλογές (όπως οι τιμές του αρχείου). `current`/`file`: με τα ονόματα της ομάδας.
  */
-export function fillFrom(current: Record<string, string>, file: Record<string, string>, e: Enriched | undefined, defs: { name: string; code: number; options: { name: string }[] }[], valueMem: Record<number, Record<string, string>> = {}): { add: Record<string, string>; from: Record<string, Source>; warnings: string[] } {
+/** `write`: η συνάρτηση που αποφασίζει την τιμή (στην εισαγωγή αρχείου: `specWrite`, ίδια με τις τιμές του αρχείου)· χωρίς αυτήν, μόνο οι επιλογές. */
+export function fillFrom(current: Record<string, string>, file: Record<string, string>, e: Enriched | undefined, defs: { name: string; code: number; options: { name: string }[] }[], valueMem: Record<number, Record<string, string>> = {}, write?: (name: string, value: string) => string): { add: Record<string, string>; from: Record<string, Source>; warnings: string[] } {
   const add: Record<string, string> = {}, from: Record<string, Source> = {}, warnings: string[] = [];
   if (!e?.layers.length) return { add, from, warnings };
   const m = mergeSources(current, [{ source: "file", specs: file }, ...e.layers]);
@@ -163,10 +167,35 @@ export function fillFrom(current: Record<string, string>, file: Record<string, s
     const s = m.from[def.name];
     if (!s || s === "file") continue;
     const opts = def.options.map((o) => o.name);
-    const v = opts.length ? matchValue(m.specs[def.name], opts, valueMem[def.code] ?? {}).option ?? m.specs[def.name] : m.specs[def.name];
+    const v = write ? write(def.name, m.specs[def.name]) : opts.length ? matchValue(m.specs[def.name], opts, valueMem[def.code] ?? {}).option ?? m.specs[def.name] : m.specs[def.name];
     add[def.name] = v; from[def.name] = s;
   }
   for (const c of m.conflicts) warnings.push(`«${c.spec}»: το αρχείο γράφει «${c.file}», το EPREL «${c.eprel}» — κρατήθηκε η τιμή του αρχείου, έλεγξέ τη.`);
   return { add, from, warnings };
 }
 
+
+/** Έως `cap` γραμμές, εναλλάξ από κάθε ομάδα: με όριο, κάθε ομάδα παίρνει δείγμα (όχι μόνο οι πρώτες του αρχείου). */
+export function sampleByGroup<T extends { groupS1Id: number | null }>(rows: T[], cap: number): T[] {
+  const by = new Map<number | null, T[]>();
+  for (const r of rows) by.set(r.groupS1Id, [...(by.get(r.groupS1Id) ?? []), r]);
+  const lists = [...by.values()], out: T[] = [];
+  for (let i = 0; out.length < Math.min(cap, rows.length); i++) for (const l of lists) if (i < l.length && out.length < cap) out.push(l[i]);
+  return out;
+}
+
+/** Οι ετικέτες του Icecat μιας ομάδας: σε πόσα είδη βρέθηκε η καθεμία, έως `samples` διαφορετικές τιμές — όπως οι ετικέτες του κελιού. */
+export function icecatLabels(hits: IcecatHit[], samples = 30): LabelStat[] {
+  const m = new Map<string, LabelStat>();
+  for (const h of hits) {
+    if (h.status !== "found") continue;
+    const seen = new Set<string>();
+    for (const { key, value } of h.specs) {
+      const st = m.get(key) ?? { label: key, count: 0, samples: [] };
+      if (!seen.has(key)) { st.count++; seen.add(key); }
+      if (value && st.samples.length < samples && !st.samples.includes(value)) st.samples.push(value);
+      m.set(key, st);
+    }
+  }
+  return [...m.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}

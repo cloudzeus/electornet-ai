@@ -55,3 +55,30 @@ test("specWrite: μετά την ενιαία μορφή, το ακριβές κ
   // επιλογή που ταιριάζει δεν ρωτιέται ως νέα τιμή
   assert.deepEqual(valueChanges("Χρώμα", ["Ροζ"], COLOUR, {}, 4, ["Ροζ"]).fresh, []);
 });
+
+test("χαρακτηριστικό Ναι/Όχι (≥ 80 % δικές μας): περιγραφή → «Ναι», αρνητικό → «Όχι», ποτέ νέα τιμή", () => {
+  const SMART = ex(["Ναι", 40], ["Όχι", 9], ["ΝΑΙ", 2]);
+  assert.deepEqual(uniformValue("Smart TV", "QuuxOS TV (12 languages)", SMART), { value: "Ναι", changed: true, isNew: false, ours: 42 });
+  assert.equal(uniformValue("Smart TV", "Quux TV", SMART).value, "Ναι");
+  assert.equal(uniformValue("Smart TV", "Δεν υποστηρίζεται", SMART).value, "Όχι");
+  assert.equal(uniformValue("Smart TV", "No", SMART).value, "Όχι");
+  // λιγότερο από 80 % Ναι/Όχι: όπως πριν (νέα τιμή)
+  assert.equal(uniformValue("Smart TV", "Quux TV", ex(["Ναι", 5], ["Quux OS", 4])).isNew, true);
+  // ο πίνακας «Τιμές»: μετατροπή «περιγραφή → Ναι», καμία ερώτηση νέας τιμής
+  const vc = valueChanges("Smart TV", ["QuuxOS TV (12 languages)", "Quux TV", "Ναι"], SMART, {}, 3);
+  assert.deepEqual(vc.conversions, [{ to: "Ναι", from: ["QuuxOS TV (12 languages)", "Quux TV"], ours: 42 }]);
+  assert.deepEqual(vc.fresh, []);
+});
+
+test("ανάλυση οθόνης: ίδια pixels σε άλλη γραφή → η συχνότερη δική μας γραφή· σκέτο «4K» μόνο πρόταση", () => {
+  const RES = ex(["4K UHD 3840 x 2160", 7], ["3840x2160", 2], ["1920 x 1080", 11], ["FHD (1920 X 1080)", 5]);
+  for (const v of ["4K 3840x2160", "3840 x 2160", "3 840 x 2 160 pixels", "4K Ultra HD (3.840 x 2.160)", "2160×3840"])
+    assert.deepEqual(uniformValue("Ανάλυση Οθόνης", v, RES), { value: "4K UHD 3840 x 2160", changed: true, isNew: false, ours: 9 }, v);
+  assert.equal(uniformValue("Ανάλυση οθόνης", "FHD 1920×1080", RES).value, "1920 x 1080");
+  assert.equal(uniformValue("Ανάλυση Οθόνης", "1920 x 1080", RES).changed, false);
+  // χωρίς pixels: δεν είναι μόνο γραφή — νέα τιμή με πρόταση, όχι βέβαιη μετατροπή
+  assert.deepEqual(uniformValue("Ανάλυση Οθόνης", "4K", RES), { value: "4K", changed: false, isNew: true, proposal: "4K UHD 3840 x 2160" });
+  assert.equal(uniformValue("Ανάλυση Οθόνης", "FHD+ (2400×1080)", RES).isNew, true); // FHD+ ≠ FHD
+  // άλλο χαρακτηριστικό: τίποτα από αυτά
+  assert.equal(uniformValue("Μέγεθος", "4K 3840x2160", RES).value, "4K 3840x2160");
+});

@@ -101,6 +101,9 @@ export type MappingConfig = {
   specCellDecode?: Record<string, CompositeDecode>;
   /** ομάδα → χαρακτηριστικό → valueNorm τιμής του αρχείου → η δική μας τιμή («Σε υπάρχουσα…» του πίνακα «Τιμές») — μόνο γι' αυτό το αρχείο */
   specValueMap?: SpecValueMap;
+  /** ομάδα → labelNorm ετικέτας του ICECAT → χαρακτηριστικό | "ignore": οι βέβαιες και όσες δέχτηκε ο χρήστης στο βήμα «Χαρακτηριστικά»
+   *  (οι προτάσεις χωρίς έγκριση δεν γεμίζουν) — μόνο γι' αυτό το αρχείο */
+  icecatMap?: SpecCellMap;
 } & ValueMaps & SheetDefaults;
 export type SpecValueMap = Record<string, Record<string, Record<string, string>>>;
 /** Ομάδα (groupS1Id) → labelNorm ετικέτας → όνομα χαρακτηριστικού | "ignore" (παράλειψη) | "desc" (γραμμή «Ετικέτα: τιμή» στην περιγραφή)

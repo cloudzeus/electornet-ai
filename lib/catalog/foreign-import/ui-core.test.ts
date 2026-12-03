@@ -201,3 +201,9 @@ test("parseSpecValueMap: ομάδα αριθμός, όρια, μόνο κείμ�
   // πολύ μεγάλες τιμές δεν περνούν
   assert.deepEqual(parseSpecValueMap({ "814": { "Χρώμα": { a: "x".repeat(201) } } }), {});
 });
+
+test("parseConfig: icecatMap (ομάδα → ετικέτα Icecat → χαρακτηριστικό | ignore) περνά με τα όρια της αντιστοίχισης ετικετών", () => {
+  assert.deepEqual(parseConfig({ columns: {}, icecatMap: { "814": { "smart tv": "Smart TV", wifi: "ignore", x: " " } } }).icecatMap, { "814": { "smart tv": "Smart TV", wifi: "ignore" } });
+  assert.equal(parseConfig({ columns: {} }).icecatMap, undefined);
+  assert.throws(() => parseConfig({ columns: {}, icecatMap: { abc: {} } }), UserError);
+});

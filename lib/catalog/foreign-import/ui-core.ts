@@ -240,6 +240,7 @@ export function parseConfig(raw: unknown): MappingConfig {
     ...(Object.keys(parseStatusMap(raw.statusMap)).length ? { statusMap: parseStatusMap(raw.statusMap) } : {}),
     ...(Object.keys(parseCellDecode(raw.specCellDecode)).length ? { specCellDecode: parseCellDecode(raw.specCellDecode) } : {}),
     ...(Object.keys(parseSpecValueMap(raw.specValueMap)).length ? { specValueMap: parseSpecValueMap(raw.specValueMap) } : {}),
+    ...(Object.keys(parseSpecCellMap(raw.icecatMap)).length ? { icecatMap: parseSpecCellMap(raw.icecatMap) } : {}),
     brandMap: parseMap(raw.brandMap), categoryMap: parseMap(raw.categoryMap), unitMap: parseMap(raw.unitMap), markMap: parseMap(raw.markMap),
     sheetBrandId: idOrNull(raw.sheetBrandId), sheetCategoryId: idOrNull(raw.sheetCategoryId), sheetUnitId: idOrNull(raw.sheetUnitId), sheetMarkId: idOrNull(raw.sheetMarkId),
   };

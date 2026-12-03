@@ -1,6 +1,6 @@
 import { slugify } from "@/lib/slug";
 import { extractDims } from "@/lib/catalog/dimensions";
-import { canonValue, decimalComma } from "@/lib/data-import/value-canon";
+import { canonValue, decimalComma, plainText, presenceValue, yesNoValue } from "@/lib/data-import/value-canon";
 
 /**
  * Από τι παίρνει τιμή ένα φίλτρο του SoftOne για ένα συγκεκριμένο προϊόν.
@@ -19,7 +19,7 @@ export interface FacetDef { id: string; label: string }
 export interface ProductInput { title: string; summary: string | null; description: string | null; specs: { key: string; value: string }[]; typeName: string }
 export interface FacetValue { facetId: string; value: string; slug: string; num: number | null; source: "spec" | "title" | "text" }
 
-export const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ς/g, "σ").replace(/[^a-z0-9α-ω+]+/g, " ").trim();
+export const plain = plainText;
 const base = (s: string) => plain(s.replace(/\([^)]*\)/g, " "));
 const numOf = (v: string) => { const m = /(\d+(?:[.,]\d+)?)/.exec(v.replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2")); return m ? parseFloat(m[1].replace(",", ".")) : null; };
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
@@ -31,11 +31,10 @@ type Norm = (v: string, p: ProductInput) => Val | Val[] | null;
 
 // Προσοχή: το \b της JavaScript ξέρει μόνο λατινικά — δίπλα σε ελληνικά γράμματα δεν «βλέπει» όριο λέξης. Παντού εδώ: E = «δεν ακολουθεί γράμμα/ψηφίο».
 const E = "(?![a-zα-ω0-9])", S = "(?<![a-zα-ω0-9])";
-// «no» μόνο σκέτο («No», «No (…)»): το «No Frost» είναι τύπος ψύξης, όχι «Όχι». «Μη διαθέσιμο» = Όχι.
-const YES = new RegExp(`^(ναι|yes|υπαρχει|διαθετει|περιλαμβανεται|υποστηριζεται|true)${E}`), NO = new RegExp(`^(οχι|no(?=\\s*(?:$|[,.;(]))|δεν|χωρισ|false|δ/υ|μη)${E}`);
-const yesNo: Norm = (v) => { const t = plain(v); return YES.test(t) || /^[✓✔]/.test(v.trim()) ? { value: "Ναι" } : NO.test(t) || /^[-–✗✘x]$/i.test(v.trim()) ? { value: "Όχι" } : null; };
+// Ναι/Όχι και «υπάρχει»: ίδιος κανόνας με τις ενιαίες τιμές της εισαγωγής (lib/data-import/value-canon.ts)
+const yesNo: Norm = (v) => { const r = yesNoValue(v); return r ? { value: r } : null; };
 /** Φίλτρα-δυνατότητες (WiFi, Bluetooth): «Όχι» μόνο αν το λέει ρητά· οποιαδήποτε άλλη περιγραφή («BT 5.4», «WiFi 5») σημαίνει ότι υπάρχει. */
-const presence: Norm = (v, p) => yesNo(v, p) ?? (/[a-zα-ω0-9]/i.test(v) ? { value: "Ναι" } : null);
+const presence: Norm = (v) => { const r = presenceValue(v); return r ? { value: r } : null; };
 const unit = (u: string, min = 0, max = Infinity): Norm => (v) => { const n = numOf(v); return n != null && n >= min && n <= max ? { value: `${fmt(n)} ${u}`, num: n } : null; };
 const inchRange = (p: ProductInput): [number, number] => { const t = plain(p.typeName); return /κινητ|smartphone/.test(t) ? [1.5, 8.5] : /watch|tracker|ρολο/.test(t) ? [0.5, 3] : /tablet|ipad/.test(t) ? [6, 15] : /laptop|macbook/.test(t) ? [10, 19] : /τηλεορασ/.test(t) ? [19, 116] : [1, 120]; };
 /** Πρώτα ο αριθμός που έχει δίπλα του σύμβολο ίντσας· αλλιώς ο πρώτος αριθμός που είναι λογικός για τον τύπο («120Hz 6,7″» σε κινητό → 6,7). */

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runEnrich, fillFrom, parseEnrich, applyBudget, shortfalls, LATER_NOTE, type EnrichDeps, type EnrichOpts, type EnrichRow, type EnrichLimits, type Enriched } from "./enrich-sources-core";
+import { runEnrich, fillFrom, sampleByGroup, icecatLabels, parseEnrich, applyBudget, shortfalls, LATER_NOTE, type EnrichDeps, type EnrichOpts, type EnrichRow, type EnrichLimits, type Enriched } from "./enrich-sources-core";
 
 const enrichRows = (rows: EnrichRow[], opts: EnrichOpts, deps: EnrichDeps, limits?: EnrichLimits) => runEnrich(rows, opts, deps, limits);
 
@@ -171,4 +171,35 @@ test("runEnrich: γραμμή με Icecat που φέραμε ήδη δεν ξα
   assert.equal(calls.icecat, 0);
   assert.deepEqual(e.layers, [{ source: "icecat", specs: { Χωρητικότητα: "8 kg" } }]);
   assert.equal(e.icecatCategory, "Washers");
+});
+
+test("runEnrich: Icecat γεμίζει μόνο με βέβαιο όνομα (μνήμη / ίδιο / alias) ή με απόφαση του βήματος (`icecatMap`)", async () => {
+  const icecat = async () => ({ status: "found" as const, specs: [{ key: "Χωρητικότητα πλύσης", value: "9 kg" }, { key: "Στροφές", value: "1400" }, { key: "Ενεργειακή κλάση", value: "B" }] });
+  const { deps } = fakes({ icecat });
+  // «Χωρητικότητα πλύσης» ≈ «Χωρητικότητα» = πρόταση: χωρίς έγκριση δεν γράφεται
+  assert.deepEqual((await enrichRows([row("a")], { icecat: true, eprel: false }, deps)).get("a")!.layers, [{ source: "icecat", specs: { Στροφές: "1400", "Ενεργειακή κλάση": "B" } }]);
+  // εγκρίθηκε στο βήμα · «Στροφές» = «Κανένα» στο βήμα
+  const map = { 1: { "Χωρητικότητα πλύσης": "Χωρητικότητα", Στροφές: "ignore" } };
+  assert.deepEqual((await enrichRows([row("a")], { icecat: true, eprel: false }, deps, { icecatMap: map })).get("a")!.layers, [{ source: "icecat", specs: { Χωρητικότητα: "9 kg", "Ενεργειακή κλάση": "B" } }]);
+});
+
+test("sampleByGroup: έως `cap` γραμμές, εναλλάξ από κάθε ομάδα (κάθε ομάδα παίρνει δείγμα)", () => {
+  const rows = [...["a1", "a2", "a3", "a4"].map((k) => ({ key: k, groupS1Id: 1 })), { key: "b1", groupS1Id: 2 }, { key: "c1", groupS1Id: 3 }, { key: "c2", groupS1Id: 3 }];
+  assert.deepEqual(sampleByGroup(rows, 4).map((r) => r.key), ["a1", "b1", "c1", "a2"]);
+  assert.equal(sampleByGroup(rows, 100).length, 7);
+});
+
+test("icecatLabels: ετικέτες του Icecat ανά ομάδα — σε πόσα είδη βρέθηκε η καθεμία και έως 30 διαφορετικά δείγματα", () => {
+  const hits = [
+    { status: "found" as const, specs: [{ key: "Smart TV", value: "Ναι" }, { key: "Wi-Fi", value: "Ναι" }] },
+    { status: "found" as const, specs: [{ key: "Smart TV", value: "Ναι" }, { key: "Smart TV", value: "Ναι" }] },
+    { status: "none" as const, specs: [] },
+  ];
+  assert.deepEqual(icecatLabels(hits), [{ label: "Smart TV", count: 2, samples: ["Ναι"] }, { label: "Wi-Fi", count: 1, samples: ["Ναι"] }]);
+});
+
+test("fillFrom: με `write` η τιμή του Icecat περνά από την ίδια συνάρτηση με τις τιμές του αρχείου (ενιαίες τιμές)", () => {
+  const e: Enriched = { layers: [{ source: "icecat", specs: { "Smart TV": "QuuxOS TV" } }], images: [], notes: [], groupS1Id: 1 };
+  const r = fillFrom({}, {}, e, [{ name: "Smart TV", code: 9, options: [] }], {}, (name, v) => (name === "Smart TV" && v === "QuuxOS TV" ? "Ναι" : v));
+  assert.deepEqual(r.add, { "Smart TV": "Ναι" });
 });
