@@ -184,3 +184,31 @@ export const DEMO_CONTENT = [
   { column: "GroupCode", why: "Μόνο 12 διαφορετικές σύντομες τιμές, μάλλον κωδικοί του προμηθευτή", meter: 0.04, sure: false, ignore: true },
 ];
 export const DEMO_STATUS = [{ value: "Active", count: 2610, known: true }, { value: "Obsolete", count: 214, known: true }, { value: "EOL-Q4", count: 52, known: false }];
+// Task 14e: «Ψάξε τώρα» (Icecat / EPREL) για τις δύο ομάδες παραπάνω — ψεύτικα νούμερα, ίδιο σχήμα με την απάντηση του server
+type DemoSrcLabel = { label: string; count: number; samples: string[]; key: string | null; how: "memory" | "exact" | "alias" | "synonym" | "similar" | "none" | "value"; sure: boolean; evidence?: { score: number; reason: string } };
+export const DEMO_ENRICH_FOUND: {
+  total: number; asked: number; icecat: { asked: number; found: number; none: number; failed: number; late: number }; eprel: { asked: number; matched: number; none: number; late: number };
+  groups: { groupS1Id: number; searched: number; found: number; labels: DemoSrcLabel[]; eprel?: { target: string; searched: number; matched: number; samples: string[] } }[];
+} = {
+  total: 58, asked: 58, icecat: { asked: 58, found: 41, none: 12, failed: 0, late: 5 }, eprel: { asked: 46, matched: 38, none: 6, late: 2 },
+  groups: [{
+    groupS1Id: 814, searched: 46, found: 33,
+    labels: [
+      { label: "Smart TV", count: 31, samples: ["QuuxOS (40 γλώσσες)", "QuuxOS"], key: "Smart TV", how: "exact", sure: true },
+      { label: "Wi-Fi", count: 29, samples: ["Wi-Fi 5 (802.11ac)"], key: "Σύνδεση", how: "similar", sure: false, evidence: { score: 0.6, reason: "οι τιμές μοιάζουν με τις δικές μας (1 από 2)" } },
+      { label: "Ανάλυση οθόνης", count: 33, samples: ["3840 x 2160 pixels"], key: "Ανάλυση", how: "alias", sure: true },
+      { label: "Panel type", count: 20, samples: ["VA"], key: null, how: "none", sure: false },
+    ],
+    eprel: { target: "Ενεργειακή Κλάση", searched: 46, matched: 38, samples: ["E", "F", "G"] },
+  }, {
+    groupS1Id: 902, searched: 12, found: 8,
+    labels: [
+      { label: "Colour", count: 8, samples: ["Black"], key: "Χρώμα", how: "alias", sure: true },
+      { label: "Dual SIM", count: 8, samples: ["Yes"], key: "Dual Sim", how: "exact", sure: true },
+    ],
+  }],
+};
+/** «Πρόταση AI» στη σελίδα ελέγχου: σταθερή απάντηση, χωρίς κλήση */
+export const DEMO_AI_PICKS: Record<string, { target: string; label: string; reason: string; confidence: number }[]> = {
+  "Τηλεοράσεις": [{ target: "Σύνδεση", label: "bluetooth", reason: "Το Bluetooth είναι τρόπος σύνδεσης της τηλεόρασης", confidence: 0.55 }],
+};

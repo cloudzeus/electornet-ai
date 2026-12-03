@@ -8,9 +8,10 @@ import type { PathCategory } from "@/lib/catalog/foreign-import/server";
 import { CAT_SOURCE } from "@/lib/catalog/foreign-import/plan-core";
 
 /** Ένα αίτημα «μόνο ανάγνωση» στο route κατηγοριών (what=paths | what=cells) με το αρχείο που είναι ήδη στον browser. */
-export async function askCategories<T>(what: "paths" | "cells", file: File, sheet: string, headerRow: number, config: unknown): Promise<T | { error: string }> {
+export async function askCategories<T>(what: "paths" | "cells" | "enrich", file: File, sheet: string, headerRow: number, config: unknown, extra: Record<string, string> = {}): Promise<T | { error: string }> {
   const body = new FormData();
   body.set("file", file); body.set("sheet", sheet); body.set("headerRow", String(headerRow)); body.set("config", JSON.stringify(config)); body.set("what", what);
+  for (const [k, v] of Object.entries(extra)) body.set(k, v);
   try {
     const r = await fetch("/api/admin/catalog/foreign-import/categories", { method: "POST", body });
     const j = await r.json().catch(() => null);

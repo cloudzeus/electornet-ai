@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
-import { Check, Copy, FileText, Globe, Ban, Info, ListChecks } from "lucide-react";
+import { useId, useState } from "react";
+import { Check, Copy, FileText, Globe, Ban, Info, ListChecks, Lightbulb, Loader2 } from "lucide-react";
 import { ChoiceSelect, Tag, type Choice, type Tone } from "./ChoiceSelect";
 import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
 import type { Existing, TVGroup, TVLabel, TVTarget, TargetStatus, RestDest } from "@/lib/data-import";
@@ -30,15 +30,18 @@ const DEST_ICON = { site: Globe, desc: FileText, ignore: Ban } as const;
  * Μία ομάδα χαρακτηριστικών από τη ΔΙΚΗ ΜΑΣ λίστα: μία γραμμή ανά χαρακτηριστικό (πηγή, παράδειγμα, τεκμήρια, επιλογή ετικέτας) και
  * ένα «υπόλοιπο» για όσες ετικέτες του αρχείου περισσεύουν, με έναν κοινό προορισμό.
  */
-export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked, onAccept, onPick, rest, restDest, onRestDest, restChoices, onRestLabel, notes, copyText, labelMemoryOn, cross, onRestAll, labels = LABELS_EL }: {
+/** «Πρόταση AI» της ομάδας: `off` = γιατί δεν γίνεται (κουμπί ανενεργό με τον λόγο) · `note` = αποτέλεσμα ή σφάλμα της τελευταίας κλήσης. */
+export type GroupAi = { asks: number; busy: boolean; off?: string | null; note?: string; onAsk: () => void };
+
+export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked, onAccept, onPick, rest, restDest, onRestDest, restChoices, onRestLabel, notes, copyText, labelMemoryOn, cross, onRestAll, ai, aiHelp, labels = LABELS_EL }: {
   help?: string; restHelp?: string; title: string; meta: string; rows: TargetView[]; counts: { ready: number; look: number; empty: number; auto: number };
   checked: boolean; onAccept: () => void; /** label null = «Κανένα» */ onPick: (target: string, label: string | null) => void;
   rest: RestPill[]; restDest: RestDest; onRestDest: (d: RestDest) => void; /** επιλογές για μία ετικέτα του υπολοίπου */ restChoices: Choice[]; onRestLabel: (label: string, to: string) => void;
   notes: string[]; copyText: string; /** υπάρχει η μνήμη ΕΤΙΚΕΤΩΝ (όχι τιμών) */ labelMemoryOn?: boolean; labels?: ImportLabels;
   /** μόλις διάλεξες ετικέτα που υπάρχει και σε άλλες ομάδες με τον ίδιο στόχο: ρητή πρόταση να γίνει κι εκεί */ cross?: { text: string; apply: string; onApply: () => void; onDismiss: () => void };
-  /** ο κοινός προορισμός του υπολοίπου σε όλες τις ομάδες (μόνο με πολλές ομάδες) */ onRestAll?: () => void;
+  /** ο κοινός προορισμός του υπολοίπου σε όλες τις ομάδες (μόνο με πολλές ομάδες) */ onRestAll?: () => void; ai?: GroupAi; aiHelp?: string;
 }) {
-  const L = labels.cells.group;
+  const L = labels.cells.group, aiId = useId();
   const [all, setAll] = useState(false), [edit, setEdit] = useState<string | null>(null), [copied, setCopied] = useState(false), [restAllDone, setRestAllDone] = useState(false);
   const specs = rows.filter((r) => r.kind === "spec"), fields = rows.filter((r) => r.kind === "field");
   const shown = all ? rest : rest.slice(0, 12), editing = rest.find((r) => r.key === edit);
@@ -58,7 +61,8 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
       </div>
       <div className="flex items-center gap-2 min-w-0">
         <ChoiceSelect label={fmt(L.pick, { t: r.name })} value={r.value || (r.status === "look" ? "" : NONE)} placeholder={labels.pick.choose}
-          choices={[{ key: NONE, label: r.autoText ? L.autoPick : L.none }, ...r.options]} onChange={(k) => onPick(r.key, k === NONE ? null : k)} />
+          // EPREL: η κλάση γράφεται όταν βρεθεί (διακόπτης του Κέντρου) — «Κανένα» εδώ θα έλεγε ψέματα
+          choices={[...(r.source === "eprel" ? [] : [{ key: NONE, label: r.autoText ? L.autoPick : L.none }]), ...r.options]} onChange={(k) => onPick(r.key, k === NONE ? null : k)} />
         {r.proposalKey && <button type="button" onClick={() => onPick(r.key, r.proposalKey!)} className="shrink-0 min-h-11 rounded-[10px] bg-eu-navy px-3 font-semibold text-white text-[length:var(--fs-14)]">{L.acceptOne}</button>}
       </div>
     </li>
@@ -73,6 +77,18 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
           </button>
         </div>
         <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums" aria-live="polite">{meta} · <b className="font-semibold text-eu-ink">{fmt(L.head, { ready: counts.ready, auto: counts.auto, look: counts.look, empty: counts.empty })}</b></p>
+        {ai && (() => {
+          const off = ai.off ?? (ai.asks === 0 ? L.aiNothing : null);
+          return (
+            <div data-help={aiHelp} className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+              <button type="button" onClick={ai.onAsk} disabled={!!off || ai.busy} aria-busy={ai.busy} aria-describedby={aiId}
+                className="inline-flex items-center gap-2 min-h-11 rounded-[10px] border border-eu-line bg-white px-3 font-semibold text-eu-ink text-[length:var(--fs-14)] hover:bg-eu-surface disabled:opacity-50 disabled:cursor-not-allowed">
+                {ai.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Lightbulb className="size-4" aria-hidden />}{ai.busy ? L.aiBusy : L.ai}
+              </button>
+              <span id={aiId} className="min-w-0 flex-1 basis-[14rem] text-eu-muted text-[length:var(--fs-13)]" aria-live="polite">{ai.note ?? off ?? fmt(L.aiHint, { n: ai.asks })}</span>
+            </div>
+          );
+        })()}
         {cross && (
           <div role="status" className="flex flex-wrap items-center gap-2 rounded-[10px] bg-eu-chip px-3 py-2 text-eu-ink text-[length:var(--fs-14)]">
             <span className="flex-1 min-w-[12rem]">{cross.text}</span>
