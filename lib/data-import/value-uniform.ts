@@ -1,0 +1,46 @@
+// Ενιαίες τιμές για ΝΕΕΣ εγγραφές της εισαγωγής: η τιμή του αρχείου γράφεται με τη μορφή που ήδη χρησιμοποιούμε («BLACK» →
+// «Μαύρο», «Ε» → «E»). Ίδια συνάρτηση στην προεπισκόπηση και στην εγγραφή. Τα υπάρχοντα Spec δεν αλλάζουν ποτέ. Καθαρή TS.
+import { canonValue, pickCanon, variantKey } from "./value-canon";
+import { valueNorm } from "./value-match";
+import type { Existing } from "./value-evidence";
+
+/** Χαρακτηριστικό με έως τόσες διαφορετικές δικές μας τιμές = απαριθμητό (ρωτάμε για νέες τιμές)· πάνω από αυτό = ελεύθερο κείμενο. */
+export const ENUM_MAX = 40;
+
+/** `ours`: σε πόσα δικά μας προϊόντα υπάρχει η τιμή · `chosen`: απόφαση του χρήστη (μνήμη ή αυτό το αρχείο) · `proposal`: αβέβαιο συνώνυμο. */
+export interface Uniform { value: string; changed: boolean; isNew: boolean; ours?: number; chosen?: boolean; proposal?: string }
+
+/**
+ * Η τιμή που θα γραφτεί: (1) απόφαση του χρήστη (`choice`: valueNorm → τιμή), αλλιώς (2) κανονική μορφή του `value-canon` (μόνο
+ * βέβαια συνώνυμα· τα αβέβαια επιστρέφονται ως `proposal`) και (3) η συχνότερη δική μας μορφή της ίδιας τιμής (`pickCanon` πάνω στις
+ * υπάρχουσες με ίδιο `variantKey`). Χωρίς δική μας αντίστοιχη: `isNew`.
+ */
+export function uniformValue(key: string, raw: string, existing: Existing, choice: Record<string, string> = {}): Uniform {
+  const v = raw.trim(), c = canonValue(key, v);
+  const pick = choice[valueNorm(v)] ?? choice[valueNorm(c.value)];
+  if (pick !== undefined) return { value: pick, changed: pick !== v, isNew: false, chosen: true };
+  const vk = variantKey(c.value);
+  const same = existing.filter((e) => variantKey(canonValue(key, e.value).value) === vk);
+  if (same.length) {
+    const value = pickCanon(key, same);
+    return { value, changed: value !== v, isNew: false, ours: same.reduce((n, e) => n + e.count, 0) };
+  }
+  return { value: c.value, changed: c.value !== v, isNew: true, ...(c.proposal ? { proposal: c.proposal.canon } : {}) };
+}
+
+export interface ValueChanges {
+  /** τιμές του αρχείου που γράφονται αλλιώς, ομαδοποιημένες ανά τελική μορφή (`ours` = 0: νέα μορφή) */
+  conversions: { to: string; from: string[]; ours: number }[];
+  /** νέες τιμές σε απαριθμητό χαρακτηριστικό χωρίς απόφαση: «Δέξου ως νέα» / «Σε υπάρχουσα…» (`norm` = κλειδί της απόφασης) */
+  fresh: { value: string; norm: string; proposal?: string }[];
+}
+/** Για τον πίνακα «Τιμές»: τι αλλάζει στα δείγματα ενός χαρακτηριστικού. `distinct` = πόσες διαφορετικές δικές μας τιμές έχει. */
+export function valueChanges(key: string, samples: string[], existing: Existing, choice: Record<string, string>, distinct: number): ValueChanges {
+  const conv = new Map<string, { to: string; from: string[]; ours: number }>(), fresh = new Map<string, ValueChanges["fresh"][number]>();
+  for (const s of new Set(samples.map((x) => x.trim()).filter(Boolean))) {
+    const u = uniformValue(key, s, existing, choice);
+    if (u.changed) { const x = conv.get(u.value) ?? { to: u.value, from: [], ours: u.ours ?? 0 }; x.from.push(s); conv.set(u.value, x); }
+    if (u.isNew && distinct <= ENUM_MAX && !fresh.has(u.value)) fresh.set(u.value, { value: u.value, norm: valueNorm(u.value), ...(u.proposal ? { proposal: u.proposal } : {}) });
+  }
+  return { conversions: [...conv.values()].sort((a, b) => b.ours - a.ours), fresh: [...fresh.values()] };
+}

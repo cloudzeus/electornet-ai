@@ -22,8 +22,8 @@ export const LABEL_ALIASES: string[][] = [
 ];
 const ALIAS_GROUPS = LABEL_ALIASES.map((g) => g.map((x) => labelNorm(x)));
 
-/** Οι ετικέτες που βρέθηκαν στα κελιά χαρακτηριστικών, με πλήθος και έως 3 δείγματα τιμών· συχνότερες πρώτα. */
-export function collectLabels(cells: string[]): LabelStat[] {
+/** Οι ετικέτες που βρέθηκαν στα κελιά χαρακτηριστικών, με πλήθος και έως `samples` (3) διαφορετικά δείγματα τιμών· συχνότερες πρώτα. */
+export function collectLabels(cells: string[], samples = 3): LabelStat[] {
   const m = new Map<string, LabelStat>();
   for (const cell of cells) for (const { label, value } of parseSpecCell(cell).pairs) {
     const l = label.trim();
@@ -31,7 +31,7 @@ export function collectLabels(cells: string[]): LabelStat[] {
     const st = m.get(l) ?? { label: l, count: 0, samples: [] };
     st.count++;
     const v = value.trim();
-    if (v && st.samples.length < 3 && !st.samples.includes(v)) st.samples.push(v);
+    if (v && st.samples.length < samples && !st.samples.includes(v)) st.samples.push(v);
     m.set(l, st);
   }
   return [...m.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));

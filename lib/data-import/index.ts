@@ -15,3 +15,7 @@ export * from "./synonyms";
 export * from "./hierarchy";
 export * from "./column-content";
 export * from "./common-labels";
+export * from "./value-canon";
+export * from "./value-evidence";
+export * from "./value-uniform";
+export * from "./target-view";

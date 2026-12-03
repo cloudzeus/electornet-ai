@@ -1,0 +1,101 @@
+// Τεκμήριο από τις ΤΙΜΕΣ για την αντιστοίχιση ετικέτας → χαρακτηριστικό: μοιάζουν οι τιμές του αρχείου με όσες γράφουμε ήδη;
+// Τοπικά, χωρίς AI και χωρίς δίκτυο. Το όνομα (label-match) μένει η βάση· οι τιμές ανεβάζουν ή ρίχνουν τη βεβαιότητα. Καθαρή TS.
+import { fold } from "./fold";
+import { canonValue, variantKey } from "./value-canon";
+import type { MatchHow } from "./label-match";
+
+/** Οι δικές μας τιμές ενός χαρακτηριστικού, με πόσα προϊόντα τις έχουν. */
+export type Existing = { value: string; count: number }[];
+/** `generic`: ταιριάζει μόνο το είδος Ναι/Όχι — ισχύει για δεκάδες χαρακτηριστικά, δεν αρκεί μόνο του. */
+export interface Evidence { score: number; reason: string; transform?: string; generic?: boolean }
+
+const FAMILY: [RegExp, string][] = [
+  [/^(hz|khz|mhz|ghz)$/, "Hz"], [/^(w|kw|watt)$/, "W"], [/^(mb|gb|tb)$/, "GB"], [/^(g|gr|kg|κιλα)$/, "kg"],
+  [/^("|″|”|''|inch|inches|ιντσ\p{L}*)$/u, "″"], [/^(mm|cm|m|εκ)$/, "cm"], [/^mah$/, "mAh"], [/^v$/, "V"], [/^(lt|l|λιτρα)$/, "lt"],
+  [/^(db|dba)$/, "dB"], [/^btu$/, "BTU"],
+];
+const NUM = /^(\d+(?:[.,]\d+)?)\s*(["″”]|''|\p{L}+)?\.?$/u;
+const PAIR = /^\d+(?:[.,]\d+)?\s*(?:["″”]|''|\p{L}+)?\s*\/\s*\d+(?:[.,]\d+)?\s*\p{L}*$/u;
+
+/** Το είδος μιας τιμής: «yesno», «num:GB» (αριθμός + οικογένεια μονάδας), «num:» (σκέτος), «pair», «word». */
+function kindOf(key: string, v: string): string {
+  const c = canonValue(key, v).value;
+  if (c === "Ναι" || c === "Όχι") return "yesno";
+  const t = v.trim();
+  if (PAIR.test(t)) return "pair";
+  const m = NUM.exec(t);
+  if (!m) return "word";
+  const u = fold(m[2] ?? "");
+  return `num:${u ? FAMILY.find(([re]) => re.test(u))?.[1] ?? `?${u}` : ""}`;
+}
+
+/** Το συχνότερο είδος (με βάρος) και το μερίδιό του. */
+function dominant(items: { kind: string; w: number }[]): { kind: string; share: number } {
+  const t = new Map<string, number>();
+  let all = 0;
+  for (const i of items) { t.set(i.kind, (t.get(i.kind) ?? 0) + i.w); all += i.w; }
+  const [kind, w] = [...t].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+  return { kind, share: all ? w / all : 0 };
+}
+
+const norm = (key: string, v: string) => variantKey(canonValue(key, v).value);
+
+/**
+ * Πόσο μοιάζουν τα δείγματα μιας ετικέτας (έως 30 διαφορετικά) με τις τιμές ενός δικού μας χαρακτηριστικού (`key` = όνομά του):
+ * κοινές τιμές μετά την κανονικοποίηση (E/Ε, Ναι/ΝΑΙ/Yes, Black/Μαύρο, «50Hz»/«50 Hz») → 0,5–1· αλλιώς ίδιο είδος τιμής (αριθμός
+ * στην ίδια οικογένεια μονάδας) → 0,65· «115 / 292» προς ίντσες → μετατροπή (πρώτο μέρος) → 0,7. Τίποτα από αυτά → 0.
+ */
+export function valueEvidence(samples: string[], existing: Existing, key: string): Evidence {
+  const S = [...new Set(samples.map((s) => s.trim()).filter(Boolean))].slice(0, 30);
+  if (!S.length || !existing.length) return { score: 0, reason: "" };
+  const ours = new Set(existing.map((e) => norm(key, e.value)));
+  const same = S.filter((s) => ours.has(norm(key, s))).length;
+  const mine = dominant(S.map((s) => ({ kind: kindOf(key, s), w: 1 })));
+  const theirs = dominant(existing.map((e) => ({ kind: kindOf(key, e.value), w: e.count })));
+  const yesno = mine.kind === "yesno" && theirs.kind === "yesno";
+  if (same) {
+    const score = 0.5 + 0.5 * (same / S.length);
+    return yesno ? { score, reason: "ίδιο είδος τιμής: Ναι/Όχι", generic: true } : { score, reason: `οι τιμές μοιάζουν με τις δικές μας (${same} από ${S.length})` };
+  }
+  if (mine.share < 0.6 || theirs.share < 0.6) return { score: 0, reason: "" };
+  if (yesno) return { score: 0.7, reason: "ίδιο είδος τιμής: Ναι/Όχι", generic: true };
+  const unit = theirs.kind.slice(4);
+  if (mine.kind === theirs.kind && mine.kind.startsWith("num:") && unit && !unit.startsWith("?")) return { score: 0.65, reason: `ίδιο είδος τιμής: αριθμός σε ${unit}` };
+  if (mine.kind === "pair" && theirs.kind === "num:″") {
+    const top = [...existing].sort((a, b) => b.count - a.count)[0].value;
+    return { score: 0.7, reason: `μετατροπή σε ίντσες όπως το δικό μας «${top}»`, transform: "παίρνουμε το πρώτο μέρος (ίντσες)" };
+  }
+  return { score: 0, reason: "" };
+}
+
+/** Ετικέτα με την πρόταση του ονόματος (`matchLabels`). */
+export interface EvidenceLabel { label: string; count: number; samples: string[]; key: string | null; how: MatchHow }
+/** `value` = πρόταση μόνο από τις τιμές (χωρίς ταίριασμα ονόματος). */
+export type DecidedHow = MatchHow | "value";
+export interface Decided { key: string | null; how: DecidedHow; sure: boolean; evidence?: Evidence }
+
+const SURE = 0.7, VALUE_ONLY = 0.6, CLOSE = 0.15, MARGIN = 0.05;
+
+/**
+ * Όνομα + τιμές → τελική πρόταση ανά ετικέτα. Μνήμη / ίδιο όνομα / alias: βέβαια. Συνώνυμο / παρόμοιο: βέβαια ΜΟΝΟ με ισχυρό
+ * τεκμήριο τιμών (≥ 0,7, όχι σκέτο Ναι/Όχι) και καμία άλλη ετικέτα για τον ίδιο στόχο σε απόσταση 0,15. Χωρίς όνομα: τεκμήριο
+ * τιμών ≥ 0,6 (όχι Ναι/Όχι, με σαφή πρώτο στόχο) → πρόταση «value». Οι προτάσεις δεν εφαρμόζονται ποτέ χωρίς έγκριση.
+ */
+export function decideMatches(labels: EvidenceLabel[], targets: { key: string; name: string; existing: Existing }[]): Decided[] {
+  const ev = labels.map((l) => new Map(targets.filter((t) => t.existing.length).map((t) => [t.key, valueEvidence(l.samples, t.existing, t.name)])));
+  const first: Decided[] = labels.map((l, i) => {
+    if (l.how === "none" || !l.key) {
+      if (l.how !== "none") return { key: l.key, how: l.how, sure: true }; // μνήμη «αγνόηση»
+      const best = [...ev[i]].filter(([, e]) => !e.generic && e.score > 0).sort((a, b) => b[1].score - a[1].score);
+      return best[0] && best[0][1].score >= VALUE_ONLY && (!best[1] || best[0][1].score - best[1][1].score >= MARGIN - 1e-9)
+        ? { key: best[0][0], how: "value", sure: false, evidence: best[0][1] } : { key: null, how: "none", sure: false };
+    }
+    const e = ev[i].get(l.key);
+    return { key: l.key, how: l.how, sure: l.how === "memory" || l.how === "exact" || l.how === "alias", ...(e && e.score > 0 ? { evidence: e } : {}) };
+  });
+  return first.map((d, i) => {
+    if (d.sure || (d.how !== "synonym" && d.how !== "similar") || !d.evidence || d.evidence.generic || d.evidence.score < SURE) return d;
+    const rival = first.some((o, j) => j !== i && o.key === d.key && (ev[j].get(d.key!)?.score ?? 0) >= d.evidence!.score - CLOSE);
+    return rival ? d : { ...d, sure: true };
+  });
+}
