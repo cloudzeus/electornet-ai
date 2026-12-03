@@ -1,5 +1,5 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
-import { detectHeaderRow, unknownHeader, suggestTarget, UserError, PREVIEW_CELL, COMPOSITE_UNITS, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
+import { detectHeaderRow, unknownHeader, suggestTarget, UserError, PREVIEW_CELL, COMPOSITE_UNITS, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type SpecValueMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import type { CompositeDecode } from "@/lib/data-import";
 import { hierarchyLinks, hierarchyChain, columnProfile, sameKey, sameShareKeys, contentFinding, isLongGreek, type HierLink, type ColProfile, type ContentFinding } from "@/lib/data-import";
@@ -239,6 +239,7 @@ export function parseConfig(raw: unknown): MappingConfig {
     ...(parsePath(raw.pathColumns).length ? { pathColumns: parsePath(raw.pathColumns) } : {}),
     ...(Object.keys(parseStatusMap(raw.statusMap)).length ? { statusMap: parseStatusMap(raw.statusMap) } : {}),
     ...(Object.keys(parseCellDecode(raw.specCellDecode)).length ? { specCellDecode: parseCellDecode(raw.specCellDecode) } : {}),
+    ...(Object.keys(parseSpecValueMap(raw.specValueMap)).length ? { specValueMap: parseSpecValueMap(raw.specValueMap) } : {}),
     brandMap: parseMap(raw.brandMap), categoryMap: parseMap(raw.categoryMap), unitMap: parseMap(raw.unitMap), markMap: parseMap(raw.markMap),
     sheetBrandId: idOrNull(raw.sheetBrandId), sheetCategoryId: idOrNull(raw.sheetCategoryId), sheetUnitId: idOrNull(raw.sheetUnitId), sheetMarkId: idOrNull(raw.sheetMarkId),
   };
@@ -255,6 +256,23 @@ export function parseSpecCellMap(raw: unknown): SpecCellMap {
     if (e.some(([, v]) => typeof v !== "string" || v.length > 80)) throw new UserError("Μη έγκυρη αντιστοίχιση ετικετών χαρακτηριστικών.");
     const clean = e.filter(([k, v]) => k.trim() && (v as string).trim()).map(([k, v]) => [k, (v as string).trim()]);
     if (clean.length) out[g] = Object.fromEntries(clean);
+  }
+  return out;
+}
+
+/** Αποφάσεις τιμών («Σε υπάρχουσα…»): ομάδα (αριθμός) → χαρακτηριστικό → valueNorm → τιμή· έως 200/100/500, κείμενα έως 200 χαρακτήρες. */
+export function parseSpecValueMap(raw: unknown): SpecValueMap {
+  if (raw == null) return {};
+  const bad = () => new UserError("Μη έγκυρες αποφάσεις τιμών χαρακτηριστικών.");
+  if (!isObj(raw) || Object.keys(raw).length > 200) throw bad();
+  const out: SpecValueMap = {};
+  for (const [g, specs] of Object.entries(raw)) {
+    if (!/^\d+$/.test(g) || !isObj(specs) || Object.keys(specs).length > 100) throw bad();
+    for (const [name, vals] of Object.entries(specs)) {
+      if (!isObj(vals) || name.length > 200 || Object.keys(vals).length > 500) throw bad();
+      const e = Object.entries(vals).filter(([k, v]) => typeof v === "string" && k.trim() && v.trim() && k.length <= 200 && v.length <= 200) as [string, string][];
+      if (e.length) (out[g] ??= {})[name] = Object.fromEntries(e.map(([k, v]) => [k, v.trim()]));
+    }
   }
   return out;
 }

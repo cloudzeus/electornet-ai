@@ -1,7 +1,7 @@
 import type { FileKind } from "@/lib/data-import/detect";
 import type { PreviewRow, RowStatus } from "@/lib/data-import/diff";
 import type { PathItem } from "./PathCategoryMapper";
-import type { CellGroup } from "./CellMapper";
+import type { CellGroup } from "./TargetGroup";
 import type { Choice } from "./ChoiceSelect";
 
 /**
@@ -130,35 +130,49 @@ export const DEMO_COMPOSITE = {
   coverage: "2.812 από 2.876 διαφορετικές τιμές της στήλης έχουν 3 τιμές· οι υπόλοιπες δεν γράφονται.",
   targets: [{ key: "field:widthCm", label: "Πλάτος (εκ.)", group: "Πεδία είδους" }, { key: "field:heightCm", label: "Ύψος (εκ.)", group: "Πεδία είδους" }, { key: "field:lengthCm", label: "Βάθος (εκ.)", group: "Πεδία είδους" }, { key: "field:weightKg", label: "Βάρος (kg)", group: "Πεδία είδους" }, { key: "ignore", label: "Αγνόηση" }] as Choice[],
 };
+// Task 14d: προβολή από τη ΔΙΚΗ ΜΑΣ λίστα (ψεύτικα δεδομένα, μάρκα AX)
+const ex = (...xs: [string, number][]) => xs.map(([value, count]) => ({ value, count }));
+const AUTO = [{ key: "Εταιρία", label: "Εταιρία", auto: "από τη στήλη μάρκας" }, { key: "Εύρος τιμής", label: "Εύρος τιμής", auto: "από την τιμή πώλησης" }];
+const FIELDS = [{ key: "field:guaranteeMonths", label: "Εγγύηση (πεδίο είδους)", kind: "field" as const }, { key: "field:weightKg", label: "Βάρος (πεδίο είδους)", kind: "field" as const }];
 export const DEMO_CELL_GROUPS: CellGroup[] = [{
-  key: "814", title: "Ακουστικά", targets: [{ key: "Χρώμα", label: "Χρώμα", group: "Χαρακτηριστικά της ομάδας" }, { key: "Συνδεσιμότητα", label: "Συνδεσιμότητα", group: "Χαρακτηριστικά της ομάδας" }, { key: "Αυτονομία", label: "Αυτονομία", group: "Χαρακτηριστικά της ομάδας" }, { key: "field:weightKg", label: "Βάρος (πεδίο είδους)", group: "Πεδία είδους" }],
+  key: "814", title: "Τηλεοράσεις", items: 46,
+  targets: [
+    { key: "Εύρος Οθόνης", label: "Εύρος Οθόνης", existing: ex(["55″", 30], ["65″", 22], ["75″", 12]), distinct: 9 },
+    { key: "Ανάλυση", label: "Ανάλυση", existing: ex(["4K Ultra HD", 80], ["Full HD", 31]), distinct: 4 },
+    { key: "Χρώμα", label: "Χρώμα", existing: ex(["Μαύρο", 207], ["Black", 55], ["Ασημί", 20]), distinct: 6 },
+    { key: "Ενεργειακή Κλάση", label: "Ενεργειακή Κλάση", existing: ex(["E", 78], ["F", 30], ["G", 12]), distinct: 5 },
+    { key: "Σύνδεση", label: "Σύνδεση", existing: ex(["Wi-Fi", 40], ["Ethernet", 22]), distinct: 7 },
+    { key: "Smart TV", label: "Smart TV", existing: ex(["Ναι", 120]), distinct: 1 },
+    ...AUTO, ...FIELDS,
+  ],
   labels: [
-    { key: "χρωμα", label: "Χρώμα", count: 120, samples: ["Μαύρο", "Λευκό"], suggestion: { key: "Χρώμα", how: "exact" } },
-    { key: "connectivity", label: "Connectivity", count: 98, samples: ["Bluetooth 5.3"], suggestion: { key: "Συνδεσιμότητα", how: "memory" } },
-    { key: "χρονος αναπαραγωγης", label: "Χρόνος αναπαραγωγής", count: 77, samples: ["30 ώρες"], suggestion: { key: "Αυτονομία", how: "similar" } },
-    { key: "βαρος", label: "Βάρος", count: 64, samples: ["0.25 kg"], suggestion: { key: "field:weightKg", how: "alias" } },
-    { key: "κωδικος συσκευασιας", label: "Κωδικός συσκευασίας", count: 12, samples: ["PK-22"] },
+    { key: "μεγεθος οθονης", label: "Μέγεθος Οθόνης", count: 46, samples: ["115 / 292", "55 / 139", "65 / 164"], suggestion: { key: "Εύρος Οθόνης", how: "value", sure: false, evidence: { score: 0.7, reason: "ίδιο είδος τιμής: ίντσες", transform: "παίρνουμε το πρώτο μέρος (ίντσες)" } } },
+    { key: "αναλυση οθονης", label: "Ανάλυση οθόνης", count: 46, samples: ["4K Ultra HD"], suggestion: { key: "Ανάλυση", how: "similar", sure: true, evidence: { score: 1, reason: "οι τιμές μοιάζουν με τις δικές μας (1 από 1)" } } },
+    { key: "χρωμα", label: "Χρώμα", count: 44, samples: ["BLACK", "Fuchsia"], suggestion: { key: "Χρώμα", how: "exact", sure: true } },
+    { key: "bluetooth", label: "Bluetooth", count: 30, samples: ["5.3", "5.0"] },
+    { key: "εγγυηση", label: "Εγγύηση", count: 46, samples: ["2 Χρόνια"], suggestion: { key: "field:guaranteeMonths", how: "alias", sure: true } },
+    { key: "ρυθμος ανανεωσης", label: "Ρυθμός ανανέωσης", count: 40, samples: ["120Hz"] },
+    { key: "hdr", label: "HDR", count: 38, samples: ["HDR10+"] },
+    { key: "ηχεια", label: "Ηχεία", count: 36, samples: ["2 x 10 W"] },
+    { key: "βαση", label: "Βάση", count: 12, samples: ["Κεντρική"] },
+  ],
+}, {
+  key: "902", title: "Κινητά", items: 12,
+  targets: [
+    { key: "Μνήμη Ram", label: "Μνήμη Ram", existing: ex(["8 GB", 40], ["12 GB", 18]), distinct: 6 },
+    { key: "Χωρητικότητα", label: "Χωρητικότητα", existing: ex(["128 GB", 33], ["256 GB", 30]), distinct: 6 },
+    { key: "Dual Sim", label: "Dual Sim", existing: ex(["Ναι", 656]), distinct: 1 },
+    ...AUTO, FIELDS[0],
+  ],
+  labels: [
+    { key: "ram / εσωτερικη μνημη", label: "RAM / Εσωτερική Μνήμη", count: 12, samples: ["8 GB", "12 GB"], suggestion: { key: "Μνήμη Ram", how: "similar", sure: true, evidence: { score: 1, reason: "οι τιμές μοιάζουν με τις δικές μας (2 από 2)" } } },
+    { key: "rom size", label: "ROM Size", count: 12, samples: ["256GB", "512 GB"], suggestion: { key: "Χωρητικότητα", how: "value", sure: false, evidence: { score: 0.75, reason: "οι τιμές μοιάζουν με τις δικές μας (1 από 2)" } } },
+    { key: "dual sim", label: "Dual SIM", count: 12, samples: ["Yes"], suggestion: { key: "Dual Sim", how: "exact", sure: true } },
+    { key: "μοντελο", label: "Μοντέλο", count: 12, samples: ["AX-410-B"] },
   ],
 }];
-// Task 14c: κοινές ετικέτες σε πολλές ομάδες, συνώνυμο, ετικέτες χωρίς θέση
-const DIMS_T = { key: "field:dims", label: "Διαστάσεις (πεδίο είδους)", group: "Πεδία είδους" }, W_T = { key: "field:weightKg", label: "Βάρος (πεδίο είδους)", group: "Πεδία είδους" }, G_T = { key: "field:guaranteeMonths", label: "Εγγύηση (πεδίο είδους)", group: "Πεδία είδους" };
-const commonOf = (n: number) => [
-  { key: "brand", label: "Brand", count: 40 * n, samples: ["NOVA"] },
-  { key: "βαρος", label: "Βάρος (gr)", count: 22 * n, samples: ["180", "240"] },
-  { key: "διαρκεια εγγυησης", label: "Διάρκεια εγγύησης", count: 30 * n, samples: ["2 Χρόνια"] },
-];
-export const DEMO_CELL_GROUPS_14C: CellGroup[] = [
-  { ...DEMO_CELL_GROUPS[0], targets: [...DEMO_CELL_GROUPS[0].targets, G_T], labels: [...DEMO_CELL_GROUPS[0].labels.filter((l) => l.key !== "βαρος"), ...commonOf(2)] },
-  { key: "901", title: "Φορητά ηχεία", targets: [{ key: "Ισχύς", label: "Ισχύς", group: "Χαρακτηριστικά της ομάδας" }, W_T, G_T, DIMS_T],
-    labels: [...commonOf(1), { key: "μεγιστη ισχυς σε watt", label: "Μέγιστη ισχύς σε WATT", count: 30, samples: ["20"], suggestion: { key: "Ισχύς", how: "synonym" } },
-      { key: "αδιαβροχο", label: "Αδιάβροχο", count: 27, samples: ["IPX7"] }, { key: "διαρκεια μπαταριας", label: "Διάρκεια μπαταρίας", count: 25, samples: ["12 ώρες"] },
-      { key: "bluetooth", label: "Bluetooth", count: 24, samples: ["5.3"] }, { key: "φωτισμος", label: "Φωτισμός", count: 9, samples: ["RGB"] }] },
-  { key: "902", title: "Θήκες κινητών", targets: [{ key: "Χρώμα", label: "Χρώμα", group: "Χαρακτηριστικά της ομάδας" }, W_T, G_T, DIMS_T],
-    labels: [...commonOf(3), { key: "διαστασεις πxυxβ mm", label: "Διαστάσεις ΠxΥxΒ mm (με βάση)", count: 63, samples: ["1230x770x240"] },
-      { key: "υλικο θηκης", label: "Υλικό θήκης", count: 158, samples: ["Σιλικόνη"] }, { key: "συμβατο μοντελο", label: "Συμβατό μοντέλο", count: 152, samples: ["NOVA A55"] }] },
-];
-/** αρχικές επιλογές: διαφορετικές ανά ομάδα για το «Brand» → «Πριν: …» */
-export const DEMO_CELL_VALUE_14C: Record<string, Record<string, string>> = { "814": { brand: "ignore", "χρωμα": "Χρώμα" }, "902": { brand: "ignore" } };
+/** αρχική επιλογή όπως θα την έδινε η προσυμπλήρωση (βέβαιες μέσα, τα υπόλοιπα «μόνο στο site») */
+export const DEMO_CELL_VALUE: Record<string, Record<string, string>> = {};
 export const DEMO_HIER = { parent: "SubCategory1", childValues: 41, level: 3, paths: 66, before: 29,
   top: { parent: "Αξεσουάρ προστασίας", rows: 1920, parts: [{ value: "Θήκες κινητών", rows: 1650 }, { value: "Προστασία οθόνης", rows: 120 }, { value: "Θήκες tablet", rows: 70 }, { value: "Τζάμια κάμερας", rows: 45 }, { value: "Λουράκια", rows: 35 }] } };
 export const DEMO_CONTENT = [

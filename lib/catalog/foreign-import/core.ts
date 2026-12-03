@@ -99,7 +99,10 @@ export type MappingConfig = {
   pathColumns?: number[];
   /** ετικέτα του κελιού (labelNorm) με σύνθετη τιμή («Διαστάσεις: 10 x 20 x 30») → η αποκωδικοποίηση που επιβεβαίωσε ο χρήστης */
   specCellDecode?: Record<string, CompositeDecode>;
+  /** ομάδα → χαρακτηριστικό → valueNorm τιμής του αρχείου → η δική μας τιμή («Σε υπάρχουσα…» του πίνακα «Τιμές») — μόνο γι' αυτό το αρχείο */
+  specValueMap?: SpecValueMap;
 } & ValueMaps & SheetDefaults;
+export type SpecValueMap = Record<string, Record<string, Record<string, string>>>;
 /** Ομάδα (groupS1Id) → labelNorm ετικέτας → όνομα χαρακτηριστικού | "ignore" (παράλειψη) | "desc" (γραμμή «Ετικέτα: τιμή» στην περιγραφή)
  *  | "site" (μόνο στη βάση μας με το όνομα της ετικέτας, ποτέ στο SoftOne). */
 export type SpecCellMap = Record<string, Record<string, string | "ignore" | "desc" | "site">>;

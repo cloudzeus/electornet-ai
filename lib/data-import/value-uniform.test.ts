@@ -16,6 +16,13 @@ test("γράφεται η συχνότερη δική μας μορφή της �
   assert.equal(uniformValue("Χρώμα", "Μαύρο", COLOUR).changed, false);
 });
 
+test("ζεύγος ίντσες / εκατοστά σε χαρακτηριστικό με ίντσες: το πρώτο μέρος με τη δική μας κατάληξη", () => {
+  const SIZE = ex(["55″", 30], ["75″", 12]);
+  assert.deepEqual(uniformValue("Εύρος Οθόνης", "75 / 190", SIZE), { value: "75″", changed: true, isNew: false, ours: 12 });
+  assert.equal(uniformValue("Εύρος Οθόνης", "115 / 292", SIZE).value, "115″");
+  assert.equal(uniformValue("Βάρος", "99,8 / 229,3", ex(["10 kg", 3])).value, "99,8 / 229,3"); // όχι ίντσες: όπως είναι
+});
+
 test("νέα τιμή: κανονική μορφή, σημαία «νέα», πρόταση από αβέβαιο συνώνυμο", () => {
   assert.deepEqual(uniformValue("Τεχνολογία Panel", "RGB-Mini LED", ex(["LED", 20], ["QLED", 9])), { value: "RGB-Mini LED", changed: false, isNew: true });
   assert.deepEqual(uniformValue("Ρυθμός", "50Hz", []), { value: "50 Hz", changed: true, isNew: true });

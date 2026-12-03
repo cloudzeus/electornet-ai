@@ -13,10 +13,18 @@ export interface Uniform { value: string; changed: boolean; isNew: boolean; ours
 /**
  * Η τιμή που θα γραφτεί: (1) απόφαση του χρήστη (`choice`: valueNorm → τιμή), αλλιώς (2) κανονική μορφή του `value-canon` (μόνο
  * βέβαια συνώνυμα· τα αβέβαια επιστρέφονται ως `proposal`) και (3) η συχνότερη δική μας μορφή της ίδιας τιμής (`pickCanon` πάνω στις
- * υπάρχουσες με ίδιο `variantKey`). Χωρίς δική μας αντίστοιχη: `isNew`.
+ * υπάρχουσες με ίδιο `variantKey`). Ζεύγος «115 / 292» σε χαρακτηριστικό με ίντσες → «115″». Χωρίς δική μας αντίστοιχη: `isNew`.
  */
+// «115 / 292» (ίντσες / εκατοστά) σε χαρακτηριστικό που γράφουμε σε ίντσες («75″»): το πρώτο μέρος με τη δική μας κατάληξη
+const PAIR = /^(\d+(?:[.,]\d+)?)\s*(?:["″”]|'')?\s*\/\s*\d+(?:[.,]\d+)?\s*\p{L}*$/u;
+const INCH = /^\d+(?:[.,]\d+)?(\s*(?:["″”]|''|ιντσ\p{L}*|ίντσ\p{L}*))$/iu;
+function firstPart(v: string, existing: Existing): string {
+  const m = PAIR.exec(v), suffix = m && [...existing].sort((a, b) => b.count - a.count).map((e) => INCH.exec(e.value)?.[1]).find(Boolean);
+  return m && suffix ? `${m[1]}${suffix}` : v;
+}
+
 export function uniformValue(key: string, raw: string, existing: Existing, choice: Record<string, string> = {}): Uniform {
-  const v = raw.trim(), c = canonValue(key, v);
+  const v = raw.trim(), c = canonValue(key, firstPart(v, existing));
   const pick = choice[valueNorm(v)] ?? choice[valueNorm(c.value)];
   if (pick !== undefined) return { value: pick, changed: pick !== v, isNew: false, chosen: true };
   const vk = variantKey(c.value);

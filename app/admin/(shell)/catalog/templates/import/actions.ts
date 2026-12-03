@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { findMapping, autosaveMapping } from "@/lib/catalog/foreign-import/read";
-import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, rememberPathCategories, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
+import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, saveSpecValueMemory, rememberPathCategories, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
 import { suggestProductCategories, type CatGuess } from "@/lib/catalog/category-ai";
 import { pendingViews } from "@/lib/catalog/foreign-import/pending";
 import { groupOptions, unitOptions, erpOptions, categoryOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
@@ -15,7 +15,7 @@ import { resetCatalogCache } from "@/lib/data/db-catalog";
 import { UserError, type SavedConfig } from "@/lib/catalog/foreign-import/core";
 
 const SWITCH_CHANGED = "Ο διακόπτης του SoftOne άλλαξε από την προεπισκόπηση — ξανακάνε προεπισκόπηση.";
-import { parseConfig, parsePrice, parseSpecCellMap, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
+import { parseConfig, parsePrice, parseSpecCellMap, parseSpecValueMap, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 import { parseSeen, SEEN_REQUIRED, type PreviewRow } from "@/lib/data-import";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
@@ -216,6 +216,21 @@ export async function saveSpecCellMap(rawMap: unknown): Promise<{ ok: true; memo
     if (e instanceof UserError) return { error: e.message };
     console.error("[foreign-import/spec-cell-memory]", e);
     return { error: "Δεν αποθηκεύτηκε η μνήμη ετικετών." };
+  }
+}
+
+/** Αποφάσεις του πίνακα «Τιμές» (π.χ. «RGB-Mini LED» → «Mini LED») στη μνήμη τιμών. memoryOn false = ισχύουν μόνο γι' αυτό το αρχείο. */
+export async function saveSpecValueMap(raw: unknown): Promise<{ ok: true; memoryOn: boolean } | { error: string }> {
+  const user = await requirePermission("catalog.products.write");
+  try {
+    const map = parseSpecValueMap(raw);
+    const memoryOn = await saveSpecValueMemory(map);
+    await audit(user.id, "catalog.foreign-import.spec-value-memory", "SpecValueAlias", "bulk", null, { groups: Object.keys(map).length });
+    return { ok: true, memoryOn };
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    console.error("[foreign-import/spec-value-memory]", e);
+    return { error: "Δεν αποθηκεύτηκε η μνήμη τιμών." };
   }
 }
 

@@ -13,7 +13,7 @@ import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingFieldsJson, mergePendingSite, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
-import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
+import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
 import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
@@ -21,9 +21,10 @@ import { suggestProductCategories } from "@/lib/catalog/category-ai";
 import { categoryOptions } from "@/lib/catalog/foreign-import/options";
 import { loadCategoryContext, rememberCategories, eprelGroupOfModels, categoryMemoryOn } from "@/lib/catalog/import-hub/category-memory";
 import { scoreCategories, topCandidates, agreedCategories, learnablePaths, tallyVotes, categoryMemoryKey, labelNorm, scorePaths, type CatHow, type CatPick, type CatCandidate, type CatContext, type PathScore, type Votes } from "@/lib/data-import";
-import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
+import { collectLabels, matchLabels, decideMatches, uniformValue, valueNorm, type LabelStat, type LabelMatch, type TargetDef, type Decided } from "@/lib/data-import";
+import { groupSpecValues, siteSpecValues, type SpecValues } from "@/lib/catalog/import-hub/spec-values";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
-import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
+import { loadValueMemory, rememberValues, valueMemoryOn } from "@/lib/catalog/import-hub/value-memory";
 import { matchValue, seenChanged, SEEN_CHANGED, type Source, type PreviewRow } from "@/lib/data-import";
 import { enrichRows, fillFrom, applyBudget, pastDeadline, shortfalls, prefetchIcecatRows, icecatCachedIds, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_PREVIEW_BUDGET_MS, ENRICH_ROW_CAP, SKIPPED_NOTE, LATE_NOTE, LATER_NOTE, type EnrichOpts, type EnrichRow, type Enriched, type IcecatHit } from "@/lib/catalog/import-hub/enrich-sources";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
@@ -128,7 +129,7 @@ async function inChunks<T, R>(values: T[], fn: (part: T[]) => Promise<R[]>): Pro
 /** `enrich.done`: αποτελέσματα Icecat/EPREL της προεπισκόπησης (επαναχρησιμοποιούνται)· `enrich.applyBudgetMs`: εκτέλεση — όριο χρόνου για όσες δεν ψάχτηκαν */
 /** `cells`: η αντιστοίχιση (και αποκωδικοποίηση) ετικετών του βήματος 2 — για τα κελιά χαρακτηριστικών των γραμμών που παίρνουν κατηγορία εδώ */
 /** `info` (έξοδος): οι ψήφοι αρχείου που χρησιμοποιήθηκαν — για τη μνήμη διαδρομών μετά την εκτέλεση */
-async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }, cells?: Pick<MappingConfig, "specCellMap" | "specCellDecode">, info?: CatEvidence): Promise<Ctx[]> {
+async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, only?: { rowNos: Set<number>; stored: ForeignPlanRow[] }, opts: EngineOpts = DEFAULT_OPTS, enrich?: { done?: Record<number, Enriched>; applyBudgetMs?: number }, cells?: Pick<MappingConfig, "specCellMap" | "specCellDecode" | "specValueMap">, info?: CatEvidence): Promise<Ctx[]> {
   const { policy } = opts;
   let foreign = only ? all.filter((r) => only.rowNos.has(r.rowNo)) : all;
   // ---- αντιστοίχιση με το SoftOne ----
@@ -238,6 +239,9 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   for (const m of matches) { const g = m.mtrl != null ? itemOf.get(m.mtrl)?.specGroupS1Id : null; if (g != null) groupIds.add(g); }
   for (const g of groupOfCat.values()) if (g != null) groupIds.add(g);
   const [groups, valueMem] = await Promise.all([loadGroups([...groupIds]), loadValueMemory([...groupIds])]);
+  // Ενιαίες τιμές: οι δικές μας τιμές ανά ομάδα (για τα χαρακτηριστικά του SoftOne) και ανά κλειδί «μόνο στο site» — μόνο ανάγνωση
+  const siteKeys = [...new Set(foreign.flatMap((r) => Object.keys(r.siteSpecs ?? {})))];
+  const [specVals, siteVals] = await Promise.all([groupSpecValues([...groups.values()].map((g) => ({ s1Id: g.s1Id, names: g.specs.map((x) => x.name) }))), siteSpecValues(siteKeys)]);
   // Κατηγορία πρώτα, μετά το κελί: όσες γραμμές πήραν κατηγορία εδώ περνούν τώρα τα κελιά χαρακτηριστικών στην ομάδα της
   // (με την αντιστοίχιση του βήματος 3 αν ο χρήστης είδε την ομάδα, αλλιώς μόνο οι βέβαιες αντιστοιχίσεις)
   const later = foreign.flatMap((r, i) => (catHow.has(r.rowNo) && r.cellsLater ? [i] : []));
@@ -315,11 +319,15 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     const g = groupS1Id != null ? groups.get(groupS1Id) : undefined;
     const rk = rekeySpecs(row.specs, g ? g.specs.map((s) => s.name) : null);
     plan.warnings.push(...rk.warnings);
-    // Χαρακτηριστικό με επιλογές: η τιμή αντικαθίσταται από το ακριβές κείμενο της επιλογής· χωρίς ταίριασμα μένει όπως είναι (προειδοποίηση μόνο σε φίλτρο)
+    // Ενιαίες τιμές (ίδια συνάρτηση με τον πίνακα «Τιμές» του βήματος 2): απόφαση χρήστη/μνήμη → κανονική μορφή → η συχνότερη δική μας
+    // μορφή. Μετά, χαρακτηριστικό με επιλογές: το ακριβές κείμενο της επιλογής· χωρίς ταίριασμα μένει όπως είναι (προειδοποίηση μόνο σε φίλτρο)
+    if (row.siteSpecs) row.siteSpecs = Object.fromEntries(Object.entries(row.siteSpecs).map(([k, v]) => [k, uniformValue(k, v, siteVals[k]?.values ?? []).value]));
     if (g) for (const def of g.specs) {
-      const v = rk.specs[def.name], opts = def.options.map((o) => o.name);
-      if (v == null || !opts.length) continue;
-      const mm = matchValue(v, opts, valueMem[g.s1Id]?.[def.code] ?? {});
+      const raw = rk.specs[def.name], opts = def.options.map((o) => o.name), mem = valueMem[g.s1Id]?.[def.code] ?? {};
+      if (raw == null) continue;
+      const v = (rk.specs[def.name] = uniformValue(def.name, raw, specVals[g.s1Id]?.[def.name]?.values ?? [], { ...mem, ...cells?.specValueMap?.[String(g.s1Id)]?.[def.name] }).value);
+      if (!opts.length) continue;
+      const mm = matchValue(v, opts, mem);
       if (mm.option != null) rk.specs[def.name] = mm.option;
       else if (def.isFilter) plan.warnings.push(`Η τιμή “${v}” δεν είναι στις επιλογές του φίλτρου “${def.name}”`);
     }
@@ -509,17 +517,21 @@ async function groupOfFor(config: MappingConfig): Promise<((categoryId: string) 
   return (id) => m.get(id) ?? null;
 }
 
-export type SpecCellGroup = { groupS1Id: number; group: string; labels: (LabelStat & LabelMatch)[]; defs: TargetDef[] };
+/** Στόχος της ομάδας: + οι δικές μας τιμές (έως 40 + πόσες διαφορετικές) και `auto` όταν τον γεμίζει το σύστημα χωρίς ετικέτα. */
+export type SpecCellDef = TargetDef & { existing?: SpecValues["values"]; distinct?: number; auto?: string };
+export type SpecCellGroup = { groupS1Id: number; group: string; /** γραμμές του αρχείου στην ομάδα */ items: number; labels: (LabelStat & Omit<LabelMatch, "how"> & Decided)[]; defs: SpecCellDef[] };
+/** «Εταιρία» / «Εύρος τιμής»: στο eshop είναι τα φίλτρα μάρκας και τιμής (lib/softone/project.ts), από τη μάρκα και την τιμή του είδους. */
+const autoSource = (name: string) => (/^(εταιρε?ια|κατασκευαστησ|μαρκα|brand)$/.test(plain(name)) ? "από τη στήλη μάρκας" : /^(ευροσ τιμησ|τιμη)$/.test(plain(name)) ? "από την τιμή πώλησης" : undefined);
 /**
  * Οι ετικέτες των κελιών χαρακτηριστικών ανά ομάδα (μέσω της κατηγορίας κάθε γραμμής), με αντιστοίχιση σε χαρακτηριστικά της
- * ομάδας: μνήμη → ίδιο όνομα → ομοιότητα. Μόνο ανάγνωση.
+ * ομάδας: μνήμη → ίδιο όνομα → ομοιότητα, και τεκμήριο από τις τιμές (έως 30 δείγματα ανά ετικέτα ↔ οι δικές μας τιμές). Μόνο ανάγνωση.
  */
-export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: number; config: MappingConfig }): Promise<{ groups: SpecCellGroup[] }> {
+export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: number; config: MappingConfig }): Promise<{ groups: SpecCellGroup[]; /** υπάρχει ο πίνακας της μνήμης τιμών */ valueMemoryOn: boolean }> {
   const cols = Object.entries(input.config.columns).filter(([, t]) => t.kind === "specCell").map(([i]) => Number(i));
-  if (!cols.length) return { groups: [] };
+  if (!cols.length) return { groups: [], valueMemoryOn: false };
   const groupOf = await groupOfFor(input.config);
   const rest = { ...input.config, columns: Object.fromEntries(Object.entries(input.config.columns).filter(([, t]) => t.kind !== "specCell")) };
-  const cells = new Map<number, string[]>();
+  const cells = new Map<number, string[]>(), rowsOf = new Map<number, number>();
   for (const row of toRows(input.sheet, input.headerRow, rest, undefined, groupOf)) {
     const g = row.categoryId ? groupOf?.(row.categoryId) : null;
     if (g == null) continue;
@@ -527,20 +539,24 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
     const list = cells.get(g) ?? [];
     for (const i of cols) if (line[i]) list.push(String(line[i]));
     cells.set(g, list);
+    rowsOf.set(g, (rowsOf.get(g) ?? 0) + 1);
   }
   const ids = [...cells.keys()];
-  const [defs, memory] = await Promise.all([loadGroups(ids), loadLabelMemory(ids)]);
+  const [defs, memory, memOn] = await Promise.all([loadGroups(ids), loadLabelMemory(ids), valueMemoryOn()]);
+  const values = await groupSpecValues([...defs.values()].map((g) => ({ s1Id: g.s1Id, names: g.specs.map((x) => x.name) })));
   return {
     groups: ids.flatMap((id) => {
       const g = defs.get(id);
       if (!g) return [];
-      const specs: TargetDef[] = g.specs.map((x) => ({ key: x.name, name: x.name }));
+      const specs: SpecCellDef[] = g.specs.map((x) => { const v = values[id]?.[x.name], a = autoSource(x.name); return { key: x.name, name: x.name, ...(v ? { existing: v.values, distinct: v.distinct } : {}), ...(a ? { auto: a } : {}) }; });
       // + ετικέτες που γίνονται πεδία (εγγύηση, βάρος, διαστάσεις) ή αγνοούνται (μάρκα) — όσες δεν είναι ήδη χαρακτηριστικό της ομάδας
-      const td = [...specs, ...fieldLabelDefs(specs)];
-      const stats = collectLabels(cells.get(id)!);
+      const td: SpecCellDef[] = [...specs, ...fieldLabelDefs(specs)];
+      const stats = collectLabels(cells.get(id)!, 30);
       const matches = matchLabels(stats, td, memory[id] ?? {});
-      return [{ groupS1Id: id, group: g.name, defs: td, labels: stats.map((st, i) => ({ ...st, ...matches[i] })) }];
+      const decided = decideMatches(stats.map((st, i) => ({ ...st, key: matches[i].key, how: matches[i].how })), specs.map((d) => ({ key: d.key, name: d.name, existing: d.existing ?? [] })));
+      return [{ groupS1Id: id, group: g.name, items: rowsOf.get(id) ?? 0, defs: td, labels: stats.map((st, i) => ({ ...st, ...matches[i], ...decided[i] })) }];
     }),
+    valueMemoryOn: memOn,
   };
 }
 
@@ -573,6 +589,17 @@ export async function rememberPathCategories(map: Record<string, string>): Promi
 export async function saveSpecCellMemory(map: Record<string, Record<string, string>>): Promise<boolean> {
   let on = true;
   for (const [g, m] of Object.entries(map)) on = (await rememberLabels(Number(g), Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "desc" && v !== "site")))) && on; // «desc» / «site» ισχύουν μόνο για αυτό το αρχείο
+  return on;
+}
+
+/** Θυμάται τις αποφάσεις του πίνακα «Τιμές» (ομάδα → χαρακτηριστικό → valueNorm → δική μας τιμή) για όλους τους προμηθευτές. false = η μνήμη δεν είναι ενεργή. */
+export async function saveSpecValueMemory(map: SpecValueMap): Promise<boolean> {
+  const groups = await loadGroups(Object.keys(map).map(Number));
+  let on = true;
+  for (const [g, specs] of Object.entries(map)) for (const [name, vals] of Object.entries(specs)) {
+    const def = groups.get(Number(g))?.specs.find((d) => d.name === name);
+    if (def) on = (await rememberValues(Number(g), def.code, vals)) && on;
+  }
   return on;
 }
 

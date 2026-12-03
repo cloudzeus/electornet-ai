@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Loader2, PackagePlus, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
-import { suggestTarget, unknownHeader, configForHeaders, toRows, composeValue, mergeMedia, COMPOSITE_UNITS, type ComposeField, type ForeignRow, type MappingConfig, type SpecCellMap, type Target } from "@/lib/catalog/foreign-import/core";
+import { suggestTarget, unknownHeader, configForHeaders, toRows, composeValue, mergeMedia, COMPOSITE_UNITS, type ComposeField, type ForeignRow, type MappingConfig, type SpecCellMap, type SpecValueMap, type Target } from "@/lib/catalog/foreign-import/core";
 import { ComposeBuilder, LivePreview, destLabel, type LiveInfo } from "@/components/admin/catalog/ForeignColumns";
 import { encodeTarget, decodeTarget, smartColumns, samplesOf, type ColWhy, valuesAfter, countsAfter, autoMatch, codeQuestion, answerCodes, categoryMapFor, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { detectComposite, suggestDecode, type CompositeDecode } from "@/lib/data-import/composite";
@@ -16,10 +16,10 @@ import type { Choice } from "@/components/data-import/ChoiceSelect";
 import { LABELS_EL, fmt } from "@/components/data-import/labels.el";
 import { PathCategories } from "@/components/admin/catalog/import-hub/PathCategories";
 import { SpecCellMapper, prefillCells, labelsToDecode, unitsFor, decodePreview, decoderSamples, AXES } from "@/components/admin/catalog/import-hub/SpecCellMapper";
-import type { CellGroup } from "@/components/data-import/CellMapper";
+import type { CellGroup } from "@/components/data-import/TargetGroup";
 import type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { PriceOptions, type PriceOpts } from "@/components/admin/catalog/PriceOptions";
-import { lookupMapping, liveCardInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, saveSpecCellMap, rememberPathCats, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
+import { lookupMapping, liveCardInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, saveSpecCellMap, saveSpecValueMap, rememberPathCats, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import { retryKeys, seenSig, summarize, type PreviewRow, type RunOutcome } from "@/lib/data-import/diff";
 import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
@@ -178,6 +178,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   /** ετικέτες κελιού με σύνθετη τιμή: αποκωδικοποίηση που επιβεβαίωσε ο χρήστης · οι ομάδες ετικετών που φορτώθηκαν */
   const [specCellDecode, setSpecCellDecode] = useState<Record<string, CompositeDecode>>({});
   const [cellGroups, setCellGroups] = useState<CellGroup[]>([]);
+  /** «Σε υπάρχουσα…» για νέες τιμές του κελιού: ομάδα → χαρακτηριστικό → valueNorm → δική μας τιμή */
+  const [specValueMap, setSpecValueMap] = useState<SpecValueMap>({});
   /** τιμές κατηγορίας του βήματος 3 που ο χρήστης διάλεξε ρητά — μόνο αυτές γίνονται μνήμη */
   const [valTouched, setValTouched] = useState<Set<string>>(new Set());
   /** διαδρομές του προμηθευτή με τις προτάσεις τους (όλο το φύλλο)· οι επιλογές γράφονται στο categoryMap, μία ανά γραφή */
@@ -224,7 +226,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       if (w?.kind === "hier" || (w?.kind === "content" && w.finding.sure)) ask.delete(i);
     }
     setColWhy(sm?.why ?? {});
-    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setCellGroups([]); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
+    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setSpecValueMap({}); setCellGroups([]); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
     setCols(next); setLabels(lbl); setUnsure(ask); setCompose(cfg?.compose ?? []); setLiveIdx(0);
     setCatSpecs(cfg?.catSpecs ?? {}); setRowCats({}); setAi(null); aiSeq.current++; setCatMode(cfg?.sheetCategoryId ? "one" : "ai");
     if (m?.config.price) setPriceOpts(m.config.price);
@@ -297,6 +299,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const statusCols = colsOf("supplierStatus"), compositeCols = colsOf("composite");
   const statusRows = sheet ? statusCols.flatMap((i) => statusValues(countsAfter(sheet.cols[i], headerRow) ?? [], statusMap)) : [];
   /** Barcode σε επιστημονική μορφή (χάλασε από το Excel): πόσα κελιά και ένα παράδειγμα, ανά στήλη barcode. */
+  /** διακόπτες Icecat / EPREL του Κέντρου (JSON στο handoff)· null = όχι από το Κέντρο */
+  const enrichState = (() => { try { const e = hub?.enrich ? JSON.parse(hub.enrich) : null; return e ? { icecat: !!e.icecat, eprel: !!e.eprel } : null; } catch { return null; } })();
   const broken = !sheet ? [] : colsOf("field:barcode").flatMap((i) => {
     const vals = countsAfter(sheet.cols[i], headerRow) ?? sheet.preview.slice(headerRow + 1).map((r) => ({ value: (r[i] ?? "").trim(), count: 1 }));
     const bad = vals.filter((v) => brokenBarcode(v.value));
@@ -317,6 +321,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     const confirmed = Object.fromEntries((paths ?? []).flatMap((p) => (pathTouched.has(p.key) && pathValue[p.key] ? [[p.path, pathValue[p.key]!]] : [])));
     if (Object.keys(confirmed).length) void rememberPathCats(confirmed).catch(() => {});
     if (colsOf("specCell").length && Object.keys(specCellMap).length) void saveSpecCellMap(specCellMap).catch(() => {});
+    if (colsOf("specCell").length && Object.keys(specValueMap).length) void saveSpecValueMap(specValueMap).catch(() => {});
     setStep(3);
   };
 
@@ -354,6 +359,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       columns, ...(comp.length ? { compose: comp } : {}), ...(Object.keys(cs).length ? { catSpecs: cs } : {}), ...rc,
       ...(pathCols.length ? { pathColumns: pathCols } : {}), ...(statusCols.length && Object.keys(status).length ? { statusMap: status } : {}), ...(colsOf("specCell").length && Object.keys(specCellMap).length ? { specCellMap } : {}),
       ...(colsOf("specCell").length && Object.keys(specCellDecode).length ? { specCellDecode } : {}),
+      ...(colsOf("specCell").length && Object.keys(specValueMap).length ? { specValueMap } : {}),
       // διαδρομές που δεν φορτώθηκαν ακόμη: οι αποθηκευμένες αποφάσεις πάνε όπως είναι (όχι σιωπηλή απώλεια)
       brandMap: pick(brandMap, brandVals.values), categoryMap: categoryMapFor(categoryMap, catVals.values, paths || !pathCols.length ? pathRaws : null), sheetBrandId, sheetCategoryId,
     };
@@ -717,7 +723,9 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                       onChange={(g, l, t) => { setSpecCellMap((m) => ({ ...m, [g]: { ...m[g], [l]: t } })); touch(); }}
                       onSet={(m) => { setSpecCellMap(m); touch(); }}
                       decodes={specCellDecode} decodeTargets={decodeTargets}
-                      onDecode={(k, d) => { setSpecCellDecode((m) => { const x = { ...m }; if (d) x[k] = d; else delete x[k]; return x; }); touch(); }} />
+                      onDecode={(k, d) => { setSpecCellDecode((m) => { const x = { ...m }; if (d) x[k] = d; else delete x[k]; return x; }); touch(); }}
+                      valueMap={specValueMap} onValueMap={(g, t, norm, v) => { setSpecValueMap((m) => { const x = { ...m[g]?.[t] }; if (v) x[norm] = v; else delete x[norm]; return { ...m, [g]: { ...m[g], [t]: x } }; }); touch(); }}
+                      enrich={enrichState} barcodeBroken={broken.length > 0} />
                   </section>
                 )}
               </div>
