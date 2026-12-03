@@ -1,10 +1,11 @@
 import { labelNorm, LABEL_ALIASES } from "./label-match";
+import { categorySynonym } from "./synonyms";
 
 export interface CatNode { id: string; path: string[] /* ρίζα → φύλλο */; groupS1Id: number | null }
 /** Είδος μας της ίδιας μάρκας· `title` = το όνομά του (για ομοιότητα ονόματος) */
 export interface Sibling { brand: string; model: string; categoryId: string; title?: string }
-/** `file` = ήδη γνωστά είδη του ίδιου αρχείου, `specs` = αποτύπωμα χαρακτηριστικών, `icecat` / `eprel` = κατηγορία της πηγής */
-export type CatHow = "memory" | "path" | "sibling" | "keywords" | "file" | "specs" | "icecat" | "eprel";
+/** `file` = ήδη γνωστά είδη του ίδιου αρχείου, `specs` = αποτύπωμα χαρακτηριστικών, `icecat` / `eprel` = κατηγορία της πηγής, `synonym` = όνομα διαδρομής συνώνυμο (λεξικό) */
+export type CatHow = "memory" | "path" | "sibling" | "keywords" | "file" | "specs" | "icecat" | "eprel" | "synonym";
 export interface CatPick { categoryId: string; how: CatHow; sure: boolean; why: string }
 /** κλειδί (διαδρομή / κατηγορία Icecat / ομάδα EPREL) → δική μας κατηγορία → πόσα είδη μας */
 export type Votes = Record<string, Record<string, number>>;
@@ -49,8 +50,17 @@ export function tallyVotes(pairs: { key?: string | null; categoryId: string }[],
 
 const wordsOf = (s: string) => labelNorm(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const commonPrefix = (a: string, b: string) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
-/** Ίδια λέξη, ή (και οι δύο ≥ 5 γράμματα) κοινό πρόθεμα ≥ 5 — «πλυντηριο» = «πλυντηρια». */
-const wordEq = (a: string, b: string) => a === b || (a.length >= 5 && b.length >= 5 && commonPrefix(a, b) >= 5);
+/**
+ * Ίδια λέξη ή κλίση της: κοινό πρόθεμα ≥ 5 και διαφορετική μόνο η κατάληξη — η μικρότερη λέξη αφήνει ≤ 2 γράμματα, η μεγαλύτερη ≤ 5
+ * («πλυντηριο» = «πλυντηρια», «τηλεοραση» = «τηλεορασεις», «περιφερι…» = «περιφερειακα»). Μόνο κοινή αρχή («smartphones» /
+ * «smartwatches», «smarthome») ΔΕΝ είναι ίδια λέξη.
+ */
+const wordEq = (a: string, b: string) => {
+  if (a === b) return true;
+  const p = commonPrefix(a, b), [s, l] = a.length <= b.length ? [a, b] : [b, a];
+  return p >= 5 && s.length - p <= 2 && l.length - p <= 5;
+};
+const strictEq = (a: string[], b: string[]) => a.length === b.length && a.every((w, i) => w === b[i]);
 /** Ίδιες λέξεις· με `cut` η ΤΕΛΕΥΤΑΙΑ λέξη του αρχείου (`b`) μπορεί να είναι κομμένη («Περιφερι», «Ηχ…»): αρκεί να είναι πρόθεμα ≥ 3 γραμμάτων. */
 const sameWords = (a: string[], b: string[], cut = false) => a.length === b.length && a.every((w, i) => wordEq(w, b[i]) || (cut && i === b.length - 1 && b[i].length >= 3 && w.startsWith(b[i])));
 const leafOf = (n: CatNode) => n.path[n.path.length - 1] ?? "";
@@ -58,7 +68,7 @@ const leafOf = (n: CatNode) => n.path[n.path.length - 1] ?? "";
 /** Ένα τεκμήριο: ψήφος με βάρος `w` για μία κατηγορία· `strong` = αρκεί μόνο του για «σίγουρο» (αν έχει καθαρό προβάδισμα). */
 interface Ev { categoryId: string; how: CatHow; w: number; strong?: boolean; why: string }
 // Βάρη: ήδη γνωστά του αρχείου > EPREL > διαδρομή / μοντέλο ≥ 6 > αποτύπωμα, Icecat > όνομα σαν άλλου είδους > λέξεις του ονόματος
-const W = { file: 4, eprel: 3.5, path: 3, pathWeak: 2, model: 3, modelWeak: 1.5, specs: 2.5, icecat: 2.5, name: 2, keywords: 1 };
+const W = { file: 4, eprel: 3.5, path: 3, pathWeak: 2, synonym: 2, model: 3, modelWeak: 1.5, specs: 2.5, icecat: 2.5, name: 2, keywords: 1 };
 /** βέβαιη ψήφος από πλήθος: ≥ 3 είδη και ≥ 80% συμφωνία */
 const settled = (n: number, total: number) => total >= 3 && n / total >= 0.8;
 
@@ -66,16 +76,23 @@ const fromPath = (value: string, nodes: CatNode[]): Ev[] => {
   const segs = splitCategoryPath(value);
   const leaf = wordsOf(segs[segs.length - 1] ?? "");
   if (!leaf.length) return [];
-  // ακριβή πρώτα· το πρόθεμα κομμένης λέξης μόνο όταν δεν υπάρχει ακριβές («CPU» δεν πάει στο «CPUs»)
-  const exact = nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf));
-  const cands = exact.length ? exact : nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf, true));
+  // ίδιο όνομα πρώτα, μετά κλίση, μετά πρόθεμα κομμένης λέξης («CPU» δεν πάει στο «CPUs»), τελευταίο το λεξικό συνωνύμων.
+  // Βέβαιο ΜΟΝΟ το ίδιο όνομα σε μία κατηγορία· κλίση / κομμένο / συνώνυμο = πρόταση.
+  const tiers: [CatNode[], "exact" | "near" | "synonym"][] = [
+    [nodes.filter((n) => strictEq(wordsOf(leafOf(n)), leaf)), "exact"],
+    [nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf)), "near"],
+    [nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf, true)), "near"],
+    [nodes.filter((n) => categorySynonym(leafOf(n), segs[segs.length - 1])), "synonym"],
+  ];
+  const [cands, tier] = tiers.find(([c]) => c.length) ?? [[], "exact"];
   if (!cands.length) return [];
   const parents = segs.slice(0, -1).map(wordsOf);
   const score = (n: CatNode) => parents.filter((p) => n.path.slice(0, -1).some((a) => sameWords(wordsOf(a), p, true))).length;
   const scored = cands.map((n) => ({ n, s: score(n) })).sort((a, b) => b.s - a.s);
   if (scored.length > 1 && scored[0].s === scored[1].s) return []; // ισοβαθμία: δεν μαντεύουμε
-  const n = scored[0].n, strong = cands.length === 1;
-  return [{ categoryId: n.id, how: "path", w: strong ? W.path : W.pathWeak, strong, why: `Η διαδρομή «${segs.join(" › ")}» ταιριάζει με την κατηγορία «${n.path.join(" › ")}»` }];
+  const n = scored[0].n, strong = tier === "exact" && cands.length === 1;
+  if (tier === "synonym") return [{ categoryId: n.id, how: "synonym", w: W.synonym, why: `«${segs[segs.length - 1]}» = «${leafOf(n)}» στο λεξικό συνωνύμων (έλεγξέ το)` }];
+  return [{ categoryId: n.id, how: "path", w: strong ? W.path : W.pathWeak, strong, why: tier === "exact" ? `Ίδιο όνομα: η διαδρομή «${segs.join(" › ")}» → «${n.path.join(" › ")}»` : `Η διαδρομή «${segs.join(" › ")}» μοιάζει με την κατηγορία «${n.path.join(" › ")}»` }];
 };
 
 /** Μοντέλο χωρίς κενά/«-»/«/», κεφαλαία, κάθε ψηφίο → «#»: WW90T554DAW και WW80T554DAW έχουν το ίδιο σχήμα. */
@@ -248,6 +265,17 @@ const fromSpecs = (labels: string[], gl: Record<number, string[]>, nodes: CatNod
 };
 
 /**
+ * «Κάλυψη χαρακτηριστικών»: από τις διαφορετικές ετικέτες μιας διαδρομής (χωρίς τις γενικές — μάρκα, χρώμα, βάρος…), πόσες έχει η
+ * ομάδα (ονόματα χαρακτηριστικών + μνήμη ετικετών, με τα βέβαια συνώνυμα). Τίποτα να μετρηθεί → null.
+ */
+export function pathCoverage(labels: string[], groupLabels: string[]): { hit: number; of: number } | null {
+  const mine = [...new Set(labels.map(canon))].filter((l) => l && !GENERIC.has(l));
+  if (!mine.length) return null;
+  const set = new Set(groupLabels.map(canon));
+  return { hit: mine.filter((l) => set.has(l)).length, of: mine.length };
+}
+
+/**
  * Κατηγορία από τεκμήρια με βάρος (όχι πρώτο-εύρημα). Η μνήμη (ρητή επιλογή του χρήστη) υπερισχύει πάντα. «Σίγουρη» μόνο όταν η
  * πρώτη έχει ≥ 2 ανεξάρτητα τεκμήρια (οι λέξεις του ονόματος δεν μετρούν) ή ένα βέβαιο, ΚΑΙ βάρος ≥ 1,5× της δεύτερης.
  */
@@ -323,8 +351,8 @@ export function agreedCategories(picks: { value?: string; categoryId: string }[]
 }
 
 /** Μία γραμμή του αρχείου για την κατηγορία ανά διαδρομή: η διαδρομή του προμηθευτή και οι υποψήφιες του `scoreCategories`. */
-export interface PathRowInput { path: string; name?: string; candidates: Pick<CatCandidate, "categoryId" | "score" | "kinds" | "evidence" | "strong">[] }
-export interface PathCandidate { categoryId: string; score: number; /** μερίδιο στο σύνολο των τεκμηρίων της διαδρομής (0–1) */ share: number; /** σε πόσες γραμμές εμφανίζεται */ rows: number; kinds: CatHow[]; /** έως 3 διαφορετικά τεκμήρια, τα συχνότερα πρώτα */ evidence: string[] }
+export interface PathRowInput { path: string; name?: string; candidates: Pick<CatCandidate, "categoryId" | "score" | "kinds" | "evidence" | "strong">[]; /** ετικέτες του κελιού χαρακτηριστικών της γραμμής (για την κάλυψη) */ labels?: string[] }
+export interface PathCandidate { categoryId: string; score: number; /** «Χαρακτηριστικά N/M»: πόσες από τις ετικέτες της διαδρομής έχει η ομάδα της κατηγορίας (άγνωστη ομάδα → καμία) */ coverage?: { hit: number; of: number }; /** μερίδιο στο σύνολο των τεκμηρίων της διαδρομής (0–1) */ share: number; /** σε πόσες γραμμές εμφανίζεται */ rows: number; kinds: CatHow[]; /** έως 3 διαφορετικά τεκμήρια, τα συχνότερα πρώτα */ evidence: string[] }
 export interface PathScore { path: string; key: string; /** όλες οι γραφές της διαδρομής με αυτό το κλειδί (η αντιστοίχιση τιμών γίνεται ανά γραφή) */ raws: string[]; rows: number; /** έως 3 ονόματα ειδών */ names: string[]; candidates: PathCandidate[]; pick: string | null; sure: boolean; /** η επιλογή ήρθε από τη μνήμη (ρητή επιλογή του χρήστη σε προηγούμενο αρχείο) */ memory?: true }
 
 /**
@@ -332,14 +360,16 @@ export interface PathScore { path: string; key: string; /** όλες οι γρα
  * «Σίγουρη» με τον ίδιο κανόνα όπως η γραμμή: ≥ 2 είδη τεκμηρίων (όχι οι λέξεις του ονόματος) ή ένα βέβαιο, ΚΑΙ βάρος ≥ 1,5× της
  * δεύτερης. Μνήμη (σκορ ∞) = σίγουρη. Έως `max` υποψήφιες· οι διαδρομές με τις περισσότερες γραμμές πρώτες.
  */
-export function scorePaths(rows: PathRowInput[], max = 5): PathScore[] {
-  type Acc = { score: number; rows: number; kinds: Set<CatHow>; strong: boolean; ev: Map<string, number> };
-  const paths = new Map<string, { path: string; raws: Set<string>; rows: number; names: string[]; cats: Map<string, Acc> }>();
+export function scorePaths(rows: PathRowInput[], max = 5, /** για την κάλυψη χαρακτηριστικών ανά υποψήφια */ cover?: Pick<CatContext, "nodes" | "groupLabels">): PathScore[] {
+  type Acc = { score: number; rows: number; kinds: Set<CatHow>; strong: boolean; ev: Map<string, number>; coverage?: { hit: number; of: number } };
+  const paths = new Map<string, { path: string; raws: Set<string>; rows: number; names: string[]; cats: Map<string, Acc>; labels: Set<string> }>();
+  const groupOf = new Map((cover?.nodes ?? []).map((n) => [n.id, n.groupS1Id]));
   for (const r of rows) {
     const key = categoryMemoryKey(r.path);
     if (!key) continue;
-    const p = paths.get(key) ?? { path: r.path.trim(), raws: new Set<string>(), rows: 0, names: [], cats: new Map<string, Acc>() };
+    const p = paths.get(key) ?? { path: r.path.trim(), raws: new Set<string>(), rows: 0, names: [], cats: new Map<string, Acc>(), labels: new Set<string>() };
     p.rows++; p.raws.add(r.path);
+    for (const l of r.labels ?? []) p.labels.add(l);
     const name = r.name?.trim();
     if (name && p.names.length < 3 && !p.names.includes(name)) p.names.push(name);
     for (const c of r.candidates) {
@@ -352,10 +382,24 @@ export function scorePaths(rows: PathRowInput[], max = 5): PathScore[] {
     paths.set(key, p);
   }
   return [...paths].map(([key, p]): PathScore => {
+    // Κάλυψη χαρακτηριστικών: τεκμήριο της διαδρομής μόνο για την καλύτερη (≥ 3 ετικέτες, ≥ 50%, καθαρά πρώτη)
+    if (cover?.groupLabels && p.labels.size) {
+      const covs = [...p.cats].flatMap(([id, a]) => {
+        const g = groupOf.get(id), gl = g != null ? cover.groupLabels![g] : undefined;
+        const c = gl?.length ? pathCoverage([...p.labels], gl) : null;
+        if (c) a.coverage = c;
+        return c ? [[a, c.hit / c.of, c] as const] : [];
+      }).sort((x, y) => y[1] - x[1]);
+      const [best, next] = covs;
+      if (best && best[2].of >= 3 && best[1] >= 0.5 && best[1] > (next?.[1] ?? 0) && best[0].score !== Infinity) {
+        best[0].kinds.add("specs"); best[0].score += W.specs * best[1] * p.rows;
+        best[0].ev.set(`Χαρακτηριστικά ${best[2].hit}/${best[2].of}: τόσες από τις ετικέτες αυτών των ειδών έχει η ομάδα της`, p.rows);
+      }
+    }
     const ranked = [...p.cats].sort((a, b) => b[1].score - a[1].score);
     const total = ranked.reduce((s, [, a]) => s + a.score, 0);
     const candidates = ranked.slice(0, max).map(([categoryId, a]) => ({
-      categoryId, score: Math.round(a.score * 100) / 100, share: a.score === Infinity ? 1 : total ? a.score / total : 0, rows: a.rows, kinds: [...a.kinds],
+      categoryId, score: Math.round(a.score * 100) / 100, share: a.score === Infinity ? 1 : total ? a.score / total : 0, rows: a.rows, kinds: [...a.kinds], ...(a.coverage ? { coverage: a.coverage } : {}),
       evidence: [...a.ev].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([e]) => e),
     }));
     const top = ranked[0]?.[1], second = ranked[1]?.[1].score ?? 0;

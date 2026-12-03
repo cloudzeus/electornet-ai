@@ -11,7 +11,8 @@ export { gs1Valid, normEan, gtin14, eanVariants, barcodeKey, sameEan, numCell, l
  */
 export type Target =
   | { kind: "field"; key: FieldKey }
-  | { kind: "spec"; label: string }
+  /** `site`: «Μόνο στο site» — γράφεται μόνο στη βάση μας (Spec, source "import"), ποτέ στο SoftOne */
+  | { kind: "spec"; label: string; site?: true }
   | { kind: "media"; type: "image" | "banner" | "video" }
   | { kind: "brand" }
   | { kind: "category" }
@@ -38,6 +39,8 @@ export type ForeignRow = {
   rowNo: number; // αριθμός γραμμής στο Excel (1-based)
   fields: Partial<Record<FieldKey, string>>;
   specs: Record<string, string>;
+  /** «Μόνο στο site»: χαρακτηριστικά που γράφονται μόνο στη βάση μας (Spec), ποτέ στο SoftOne */
+  siteSpecs?: Record<string, string>;
   media: { image: string[]; banner: string[]; video: string[] };
   brandId: string | null;
   categoryId: string | null;
@@ -97,8 +100,9 @@ export type MappingConfig = {
   /** ετικέτα του κελιού (labelNorm) με σύνθετη τιμή («Διαστάσεις: 10 x 20 x 30») → η αποκωδικοποίηση που επιβεβαίωσε ο χρήστης */
   specCellDecode?: Record<string, CompositeDecode>;
 } & ValueMaps & SheetDefaults;
-/** Ομάδα (groupS1Id) → labelNorm ετικέτας → όνομα χαρακτηριστικού | "ignore" (παράλειψη) | "desc" (γραμμή «Ετικέτα: τιμή» στην περιγραφή). */
-export type SpecCellMap = Record<string, Record<string, string | "ignore" | "desc">>;
+/** Ομάδα (groupS1Id) → labelNorm ετικέτας → όνομα χαρακτηριστικού | "ignore" (παράλειψη) | "desc" (γραμμή «Ετικέτα: τιμή» στην περιγραφή)
+ *  | "site" (μόνο στη βάση μας με το όνομα της ετικέτας, ποτέ στο SoftOne). */
+export type SpecCellMap = Record<string, Record<string, string | "ignore" | "desc" | "site">>;
 /** Ό,τι αποθηκεύεται: οι στήλες με κλειδί την κανονικοποιημένη επικεφαλίδα (όχι θέση), ώστε να ισχύουν και όταν αλλάζει η σειρά. */
 /** Οι επιλογές τιμής του βήματος 3 (από ποια στήλη, αν έχει ΦΠΑ, markup) — αποθηκεύονται μαζί με την αντιστοίχιση. */
 export type SavedPrice = { priceMode: "cost" | "retail"; vatIncluded: boolean; markupPercent: number | null };
@@ -274,7 +278,7 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
           writeDecoded(row, head(i), c, t.decode);
           break;
         }
-        case "spec": row.specs[t.label] = c; break;
+        case "spec": if (t.site) (row.siteSpecs ??= {})[t.label] = c; else row.specs[t.label] = c; break;
         case "media": row.media[t.type].push(...urls(c)); break;
         // Object.hasOwn: τιμή «constructor» / «toString» δεν είναι ιδιότητα του prototype
         case "brand": row.brandId = Object.hasOwn(config.brandMap, c) ? config.brandMap[c] ?? null : null; break;
@@ -341,6 +345,7 @@ function applySpecCells(row: ForeignRow, cells: string[], map: SpecCellMap | und
   for (const cell of cells) for (const { label, value } of parseSpecCell(cell).pairs) {
     const to = m[labelNorm(label)], v = txt(value);
     if (!to || to === "ignore" || !v || !Object.hasOwn(m, labelNorm(label))) continue;
+    if (to === "site") { const k = label.trim().replace(/\s*:\s*$/, ""); if (!row.siteSpecs?.[k]) (row.siteSpecs ??= {})[k] = v; continue; }
     const dec = to !== "desc" ? decodes?.[labelNorm(label)] : undefined;
     if (dec) writeDecoded(row, label.trim(), v, dec);
     else if (to === "desc") { if (!fromDesc) row.fields.descText = [row.fields.descText, `${label.trim()}: ${v}`].filter(Boolean).join("\n"); }
@@ -427,6 +432,22 @@ function labelField(row: ForeignRow, key: string, label: string, v: string) {
     const f = p.unit === "mm" ? 0.1 : 1;
     p.order.forEach((a, i) => set(DIM_FIELD[a], String(Math.round(p.dims[i] * f * 10000) / 10000)));
   }
+}
+
+/**
+ * Παράδειγμα για την κοινή ετικέτα: πώς διαβάζεται ένα δείγμα με τον στόχο-πεδίο («1230x770x240» → Π 123 · Υ 77 · Β 24 εκ.).
+ * Ίδιος κανόνας με την εκτέλεση (labelField): ό,τι δεν διαβάζεται από την ετικέτα (μονάδα/σειρά) → null, όχι μάντεμα.
+ */
+export function labelExample(target: string, label: string, sample: string): string | null {
+  if (!target.startsWith("field:") || !sample.trim()) return null;
+  const row: ForeignRow = { rowNo: 0, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null };
+  labelField(row, target.slice(6), label, sample);
+  const el = (x: string) => x.replace(".", ",");
+  const f = row.fields, q = `«${sample.trim()}» → `;
+  if (target === "field:dims") return f.widthCm && f.heightCm && f.lengthCm ? `${q}Π ${el(f.widthCm)} · Υ ${el(f.heightCm)} · Β ${el(f.lengthCm)} εκ.` : null;
+  if (target === "field:weightKg") return f.weightKg ? `${q}${el(f.weightKg)} κιλά` : null;
+  if (target === "field:guaranteeMonths") return f.guaranteeMonths ? `${q}${f.guaranteeMonths} μήνες` : null;
+  return null;
 }
 
 /** Η τιμή ενός σύνθετου πεδίου για μία γραμμή: τα μη κενά κομμάτια με ένα κενό ανάμεσα. */

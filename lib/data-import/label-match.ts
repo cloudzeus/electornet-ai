@@ -1,12 +1,14 @@
 import { fold, prefixDistance } from "./fold";
 import { parseSpecCell } from "./spec-cell";
 import { labelKey } from "./values";
+import { labelSynonym } from "./synonyms";
 
 export interface LabelStat { label: string; count: number; samples: string[] }
 /** `kind: "field"`: η ετικέτα γίνεται πεδίο του είδους (εγγύηση, βάρος, διαστάσεις) ή αγνοείται (μάρκα), όχι χαρακτηριστικό. */
 export interface TargetDef { key: string; name: string; aliases?: string[]; kind?: "spec" | "field" }
 
-export type MatchHow = "memory" | "exact" | "alias" | "similar" | "none";
+/** `synonym` = στατικό λεξικό (LABEL_SYNONYMS): πρόταση που θέλει «Δέξου», όπως η `similar` */
+export type MatchHow = "memory" | "exact" | "alias" | "synonym" | "similar" | "none";
 export interface LabelMatch { label: string; key: string | null; how: MatchHow; score: number }
 
 /** Κλειδί σύγκρισης ετικέτας: χωρίς τόνους/πεζά, χωρίς κλείσιμο «:» και χωρίς μονάδα/παρένθεση στο τέλος («Βάρος (kg)» = «Βάρος»). */
@@ -45,7 +47,7 @@ function jaccard(a: string, b: string): number {
 }
 
 interface Hit { key: string | null; how: MatchHow; score: number }
-const RANK: Record<MatchHow, number> = { memory: 4, exact: 3, alias: 2, similar: 1, none: 0 };
+const RANK: Record<MatchHow, number> = { memory: 5, exact: 4, alias: 3, synonym: 2, similar: 1, none: 0 };
 
 function matchOne(c: string, defs: { def: TargetDef; name: string; aliases: string[] }[], mem: Map<string, string>): Hit {
   const m = mem.get(c);
@@ -56,6 +58,8 @@ function matchOne(c: string, defs: { def: TargetDef; name: string; aliases: stri
   const al = defs.filter((d) => d.aliases.includes(c));
   if (al.length === 1) return { key: al[0].def.key, how: "alias", score: 1 };
   if (al.length > 1) return { key: null, how: "none", score: 0 };
+  const sy = defs.filter((d) => labelSynonym(c, d.name));
+  if (sy.length === 1) return { key: sy[0].def.key, how: "synonym", score: 1 };
   if (c.length <= 2) return { key: null, how: "none", score: 0 }; // πολύ μικρό για ασφαλή ομοιότητα
   const len = fold(c).length, maxDist = len >= 8 ? 2 : len >= 6 ? 1 : 0; // κοντές ετικέτες: μόνο καθαρό πρόθεμα
   const scored = defs.map((d) => {

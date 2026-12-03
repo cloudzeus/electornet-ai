@@ -250,7 +250,7 @@ export const mergeRowFlags = (cur: WebExcludedOpts | undefined, rows: Record<num
 /** Γραμμή «Σε αναμονή» (κλειστή εγγραφή στο SoftOne): στην προεπισκόπηση είναι ενημέρωση με τα επίπεδα SoftOne σε αναμονή. */
 export const WAITING_NOTE = "Σε αναμονή: η εγγραφή στο SoftOne είναι κλειστή — όσα γράφονται εκεί δεν γράφονται τώρα.";
 export const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
-export const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", file: "ίδια με γνωστά είδη του αρχείου", specs: "τα χαρακτηριστικά του", icecat: "Icecat", eprel: "EPREL", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου", row: "το διάλεξες για αυτό το είδος" };
+export const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", file: "ίδια με γνωστά είδη του αρχείου", specs: "τα χαρακτηριστικά του", icecat: "Icecat", eprel: "EPREL", synonym: "συνώνυμο (λεξικό)", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου", row: "το διάλεξες για αυτό το είδος" };
 /** Νέο είδος με αβέβαιη πρόταση κατηγορίας: δεν εφαρμόζεται χωρίς ρητή επιλογή από τις υποψήφιες. */
 export const NO_CATEGORY_YET = "Χωρίς κατηγορία: διάλεξε μία από τις προτάσεις";
 const eur = (n: number) => `${n.toLocaleString("el-GR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;
@@ -290,4 +290,34 @@ export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>, s
     warnings: r.status === "waiting" ? [WAITING_NOTE, ...r.warnings] : r.warnings,
     errors: r.problem ? [r.problem] : [],
   };
+}
+
+export const SITE_SPECS_LATER = "Τα χαρακτηριστικά «μόνο στο site» γράφονται όταν το είδος γίνει προϊόν του καταστήματος — ξανατρέξε τότε την εισαγωγή.";
+/** Ομάδα των χαρακτηριστικών «μόνο στο site» — ίδια σύμβαση με την εισαγωγή προμηθευτή (supplier-import). */
+export const SITE_SPEC_GROUP = "Τεχνικά χαρακτηριστικά";
+export type SiteSpecWrites = {
+  create: { key: string; value: string; groupName: string; sortNo: number; source: "import" }[];
+  update: { id: string; key: string; from: string; value: string }[];
+  /** κλειδιά που υπάρχουν ήδη από άλλη πηγή (SoftOne, χειροκίνητα) — δεν τα αγγίζουμε */
+  skipped: string[];
+};
+/**
+ * «Μόνο στο site» → εγγραφές Spec στη βάση μας (καθαρό, χωρίς βάση). Ταίριασμα με κλειδί (labelKey): ίδιο κλειδί source "import"
+ * → ενημέρωση αν άλλαξε· ίδιο κλειδί άλλης πηγής → παράλειψη· αλλιώς νέα γραμμή. Ξανατρέξιμο = καμία αλλαγή, κανένα διπλό.
+ * Δεν παράγει ποτέ εγγραφή SoftOne: το SoftOne βλέπει μόνο το `row.specs`.
+ */
+export function siteSpecWrites(existing: { id: string; key: string; value: string; source: string }[], incoming: Record<string, string>): SiteSpecWrites {
+  const byKey = new Map(existing.map((e) => [labelKey(e.key), e] as const));
+  const out: SiteSpecWrites = { create: [], update: [], skipped: [] };
+  const seen = new Set<string>();
+  for (const [rawKey, rawValue] of Object.entries(incoming)) {
+    const key = rawKey.trim().replace(/\s+/g, " "), value = rawValue.trim(), k = labelKey(key);
+    if (!key || !value || seen.has(k)) continue;
+    seen.add(k);
+    const cur = byKey.get(k);
+    if (!cur) out.create.push({ key, value, groupName: SITE_SPEC_GROUP, sortNo: 900, source: "import" });
+    else if (cur.source !== "import") out.skipped.push(cur.key);
+    else if (cur.value.trim() !== value) out.update.push({ id: cur.id, key: cur.key, from: cur.value, value });
+  }
+  return out;
 }

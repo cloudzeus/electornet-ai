@@ -11,3 +11,7 @@ export * from "./columns";
 export * from "./health";
 export * from "./diff";
 export * from "./composite";
+export * from "./synonyms";
+export * from "./hierarchy";
+export * from "./column-content";
+export * from "./common-labels";

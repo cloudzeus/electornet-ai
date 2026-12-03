@@ -13,13 +13,13 @@ import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
 import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
-import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
+import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
 import { categoryOptions } from "@/lib/catalog/foreign-import/options";
 import { loadCategoryContext, rememberCategories, eprelGroupOfModels, categoryMemoryOn } from "@/lib/catalog/import-hub/category-memory";
-import { scoreCategories, topCandidates, agreedCategories, learnablePaths, tallyVotes, categoryMemoryKey, labelNorm, scorePaths, type CatHow, type CatPick, type CatCandidate, type PathScore, type Votes } from "@/lib/data-import";
+import { scoreCategories, topCandidates, agreedCategories, learnablePaths, tallyVotes, categoryMemoryKey, labelNorm, scorePaths, type CatHow, type CatPick, type CatCandidate, type CatContext, type PathScore, type Votes } from "@/lib/data-import";
 import { collectLabels, matchLabels, type LabelStat, type LabelMatch, type TargetDef } from "@/lib/data-import";
 import { loadLabelMemory, rememberLabels } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory } from "@/lib/catalog/import-hub/value-memory";
@@ -47,6 +47,8 @@ type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number
 /** `parsed` = πεδία «μόνο κενά», `parsedOver` = πεδία προς αντικατάσταση (ίδια γραμμή, δύο περάσματα της μηχανής) */
 /** `extra` = το είδος όταν βρέθηκε στο SoftOne αλλά όχι στον καθρέφτη· `mediaLater` = φωτογραφίες που περιμένουν να γίνει πρώτα προϊόν (μετά τη web κατηγορία) */
 type Ctx = { row: ForeignRow; plan: ForeignPlanRow; mtrl: number | null; groupS1Id: number | null; specs: Record<string, string>; parsed?: ParsedRow; parsedOver?: ParsedRow; media?: MediaRow; extra?: ExtraItem; mediaLater?: MediaRow; supplierAvail?: string | null;
+  /** «Μόνο στο site»: εγγραφές Spec στη βάση μας (ποτέ SoftOne) για το προϊόν `productId` */
+  siteSpecs?: SiteSpecWrites & { productId: string };
   /** Icecat / EPREL: το αποτέλεσμα, τα χαρακτηριστικά που συμπληρώνει (ονόματα ομάδας) με την πηγή τους, φωτογραφίες νέου είδους */
   enriched?: Enriched; added?: Record<string, string>; from?: Record<string, Source>; images?: string[];
   /** νέα γραμμή καταργημένη από τον προμηθευτή: δεν γίνεται τίποτα (καμία αλλαγή, κανένα Icecat/EPREL) */
@@ -80,7 +82,7 @@ export async function assertConfigIds(config: MappingConfig): Promise<void> {
 type CatEvidence = { fileVotes?: Votes; fileRows?: Record<string, number>; icecatVotes?: Votes; icecatOf?: (rowNo: number) => string | undefined };
 /** `scored`: οι 5 καλύτερες υποψήφιες με βάρος και τεκμήρια — για την κατηγορία ανά διαδρομή (`scorePaths`) */
 type Cascaded = CatPick & { candidates: ReturnType<typeof topCandidates>; scored: CatCandidate[] };
-async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => string | undefined, ev: CatEvidence): Promise<Map<number, Cascaded>> {
+async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => string | undefined, ev: CatEvidence, /** παίρνει το context (κόμβοι, ετικέτες ομάδων) για την κάλυψη ανά διαδρομή */ out?: { ctx?: CatContext }): Promise<Map<number, Cascaded>> {
   const brandOf = (r: ForeignRow) => (r.brandId && brandName(r.brandId)) || undefined;
   const modelOf = (r: ForeignRow) => (r.fields.factoryCode || r.fields.code || "").trim() || undefined;
   const [ctx, eprelOf] = await Promise.all([
@@ -88,16 +90,17 @@ async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => 
     eprelGroupOfModels(rows.flatMap((r) => { const brand = brandOf(r), model = modelOf(r); return brand && model ? [{ brand, model }] : []; })),
   ]);
   const full = { ...ctx, ...ev };
-  const out = new Map<number, Cascaded>();
+  if (out) out.ctx = full;
+  const picks = new Map<number, Cascaded>();
   for (const r of rows) {
     const f = r.fields, brand = brandOf(r), model = modelOf(r);
     const { pick, candidates } = scoreCategories({
       value: r.categoryRaw, name: (f.name || f.shortDesc || f.code || f.factoryCode || "").trim(), brand, model,
       labels: cellLabels(r), eprel: brand && model ? eprelOf(brand, model) : undefined, icecat: ev.icecatOf?.(r.rowNo),
     }, full);
-    if (pick) out.set(r.rowNo, { ...pick, candidates: topCandidates(candidates, full.nodes), scored: candidates.slice(0, 5) });
+    if (pick) picks.set(r.rowNo, { ...pick, candidates: topCandidates(candidates, full.nodes), scored: candidates.slice(0, 5) });
   }
-  return out;
+  return picks;
 }
 
 const SHEET = "Εισαγωγή";
@@ -209,6 +212,11 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     db.category.findMany({ where: { id: { in: [...new Set([...newCats, ...ruleCats])] } }, select: { id: true, name: true, erpCode: true } }),
   ]);
   const productOf = new Map(products.map((p) => [p.erpCode, p]));
+  // «Μόνο στο site»: τα τρέχοντα Spec των προϊόντων, για ενημέρωση χωρίς διπλά (μόνο αν κάποια γραμμή έχει τέτοια)
+  const specsOfProduct = new Map<string, { id: string; key: string; value: string; source: string }[]>();
+  if (foreign.some((r) => r.siteSpecs && Object.keys(r.siteSpecs).length))
+    for (const sp of await inChunks(products.map((p) => p.id), (p) => db.spec.findMany({ where: { productId: { in: p } }, select: { id: true, productId: true, key: true, value: true, source: true } })))
+      specsOfProduct.set(sp.productId, [...(specsOfProduct.get(sp.productId) ?? []), { id: sp.id, key: sp.key, value: sp.value, source: sp.source ?? "" }]);
   // Η κύρια φωτογραφία κάθε υπάρχοντος προϊόντος, για την προεπισκόπηση της κάρτας του (μόνο ανάγνωση)
   const mainImage = new Map<string, string>();
   for (const m of await inChunks(products.map((p) => p.id), (p) => db.media.findMany({ where: { productId: { in: p }, kind: "image", hidden: false }, select: { productId: true, url: true }, orderBy: [{ productId: "asc" }, { sortNo: "asc" }] })))
@@ -321,6 +329,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     if (skip) { plan.warnings = []; plan.notes = [skip]; c.obsolete = true; return c; }
     if (it && row.supplierStatus === "obsolete") plan.warnings.push(OBSOLETE_EXISTING);
     if (problem) { plan.problem = problem; return c; }
+    if (!it && row.siteSpecs && Object.keys(row.siteSpecs).length) plan.notes = [...(plan.notes ?? []), SITE_SPECS_LATER];
     if (it) {
       const fields: Partial<Record<FieldKey, string>> = { ...row.fields, mtrl: String(it.mtrl) };
       const e = fields.barcode ? normEan(fields.barcode) : null;
@@ -345,7 +354,18 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
         const cur = productOf.get(String(it.mtrl))?.supplierAvail ?? null;
         if ((row.supplierAvail ?? null) !== cur) {
           c.supplierAvail = row.supplierAvail ?? null;
-          plan.shop = [{ label: "Διαθεσιμότητα προμηθευτή", from: cur ? AVAIL_LABEL[cur] ?? cur : "—", to: c.supplierAvail ? AVAIL_LABEL[c.supplierAvail] ?? c.supplierAvail : "—" }];
+          (plan.shop ??= []).push({ label: "Διαθεσιμότητα προμηθευτή", from: cur ? AVAIL_LABEL[cur] ?? cur : "—", to: c.supplierAvail ? AVAIL_LABEL[c.supplierAvail] ?? c.supplierAvail : "—" });
+        }
+      }
+      // «Μόνο στο site»: Spec στη βάση μας (source "import"), ποτέ στο SoftOne· χωρίς προϊόν ακόμη → σημείωση
+      if (row.siteSpecs && Object.keys(row.siteSpecs).length) {
+        const pid = productOf.get(String(it.mtrl))?.id;
+        if (!pid) plan.notes = [...(plan.notes ?? []), SITE_SPECS_LATER];
+        else {
+          const w = siteSpecWrites(specsOfProduct.get(pid) ?? [], row.siteSpecs);
+          if (w.create.length || w.update.length) c.siteSpecs = { ...w, productId: pid };
+          for (const x of w.create) (plan.shop ??= []).push({ label: `${x.key} (μόνο στο site)`, from: "—", to: x.value });
+          for (const x of w.update) (plan.shop ??= []).push({ label: `${x.key} (μόνο στο site)`, from: x.from, to: x.value });
         }
       }
       // κλειστή εγγραφή «Εξαίρεσης Web»: καμία αλλαγή της δεν σχεδιάζεται (όχι «σε αναμονή»)
@@ -533,9 +553,10 @@ export async function pathCategoryCandidates(matrix: string[][], headerRow: numb
   const names = await brandNamesFor(config, true);
   const rows = toRows(matrix, headerRow, { ...config, categoryMap: {}, sheetCategoryId: null, rowCats: undefined }, names).filter((r) => r.categoryRaw);
   if (!rows.length) return { paths: [], memoryOn: await categoryMemoryOn() };
-  const [picks, opts, memoryOn] = await Promise.all([cascadeCategories(rows, (id) => names?.(id), {}), categoryOptions(), categoryMemoryOn()]);
+  const got: { ctx?: CatContext } = {};
+  const [picks, opts, memoryOn] = await Promise.all([cascadeCategories(rows, (id) => names?.(id), {}, got), categoryOptions(), categoryMemoryOn()]);
   const label = new Map(opts.map((o) => [o.id, o.path]));
-  const scored = scorePaths(rows.map((r) => ({ path: r.categoryRaw!, name: (r.fields.name || r.fields.code || r.fields.factoryCode || "").trim(), candidates: picks.get(r.rowNo)?.scored ?? [] })));
+  const scored = scorePaths(rows.map((r) => ({ path: r.categoryRaw!, name: (r.fields.name || r.fields.code || r.fields.factoryCode || "").trim(), candidates: picks.get(r.rowNo)?.scored ?? [], labels: cellLabels(r) })), 5, got.ctx);
   return { paths: scored.map((p) => ({ ...p, candidates: p.candidates.filter((c) => label.has(c.categoryId)).map((c) => ({ ...c, label: label.get(c.categoryId)! })) })), memoryOn };
 }
 
@@ -549,7 +570,7 @@ export async function rememberPathCategories(map: Record<string, string>): Promi
 /** Θυμάται τις επιλογές του χρήστη ανά ομάδα (μνήμη για επόμενα αρχεία). Δεν αγγίζει προϊόντα. */
 export async function saveSpecCellMemory(map: Record<string, Record<string, string>>): Promise<boolean> {
   let on = true;
-  for (const [g, m] of Object.entries(map)) on = (await rememberLabels(Number(g), Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "desc")))) && on; // «desc» ισχύει μόνο για αυτό το αρχείο
+  for (const [g, m] of Object.entries(map)) on = (await rememberLabels(Number(g), Object.fromEntries(Object.entries(m).filter(([, v]) => v !== "desc" && v !== "site")))) && on; // «desc» / «site» ισχύουν μόνο για αυτό το αρχείο
   return on;
 }
 
@@ -720,6 +741,15 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
     }
   }
 
+  // «Μόνο στο site» → Spec του προϊόντος στη βάση μας (source "import"), και με το SoftOne σε αναμονή· ποτέ εγγραφή SoftOne
+  for (const c of existing.filter((x) => x.siteSpecs && !rowErr.has(x.row.rowNo))) {
+    const w = c.siteSpecs!;
+    await db.$transaction([
+      ...w.update.map((u) => db.spec.update({ where: { id: u.id }, data: { value: u.value } })),
+      ...(w.create.length ? [db.spec.createMany({ data: w.create.map((x) => ({ ...x, productId: w.productId })) })] : []),
+    ]);
+  }
+
   // Νέα είδη → PendingItem: μία ανάγνωση για όσα υπάρχουν ήδη και μία εισαγωγή (μοναδικό jobId+rowNo, skipDuplicates).
   // Ίδιος κωδικός / EAN ήδη ανοιχτό στα «Νέα είδη» από άλλη εισαγωγή (π.χ. ξανά το ίδιο αρχείο) → δεν μπαίνει δεύτερο.
   const fresh = sel.filter((c) => c.plan.status === "new");
@@ -852,7 +882,7 @@ export async function rowsWithoutCategory(jobId: string): Promise<{ rowNo: numbe
   if (!stored || !Array.isArray(stored.foreign) || !Array.isArray(stored.plan)) throw new UserError("Η εισαγωγή δεν βρέθηκε — ξανακάνε προεπισκόπηση.");
   const isNew = new Set(stored.plan.filter((p) => p.status === "new").map((p) => p.rowNo));
   const planOf = new Map(stored.plan.map((p) => [p.rowNo, p]));
-  const applied = new Set<string>(["memory", "path", "sibling", "keywords", "file", "specs", "icecat", "eprel"]); // σίγουρη πρόταση καταρράκτη: εφαρμόζεται ήδη στο σχέδιο
+  const applied = new Set<string>(["memory", "path", "sibling", "keywords", "file", "specs", "icecat", "eprel", "synonym"]); // σίγουρη πρόταση καταρράκτη: εφαρμόζεται ήδη στο σχέδιο
   const rows = stored.foreign.filter((r) => isNew.has(r.rowNo) && !r.categoryId && !applied.has(planOf.get(r.rowNo)?.categoryHow ?? ""));
   const brands = new Map((await db.brand.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.brandId).filter((x): x is string => !!x))] } }, select: { id: true, name: true } })).map((b) => [b.id, b.name]));
   // Οι υποδείξεις γίνονται προτάσεις με διαδρομή και ομάδα (σαν του AI)· υπόδειξη σε κατηγορία χωρίς ομάδα αγνοείται

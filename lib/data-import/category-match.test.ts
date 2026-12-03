@@ -302,3 +302,54 @@ test("scorePaths: μνήμη (score ∞) → βέβαιη από μνήμη· έ
   const order = scorePaths([{ path: "few", candidates: [] }, { path: "lots", candidates: [] }, { path: "lots", candidates: [] }]);
   assert.deepEqual(order.map((p) => p.path), ["lots", "few"]);
 });
+
+// ---------- Task 14c: «Smartphones → Smartwatches», συνώνυμα, κάλυψη χαρακτηριστικών ----------
+import { pathCoverage } from "./category-match";
+
+const tel: CatNode[] = [
+  { id: "sw", path: ["Τηλεφωνία", "Wearables", "Smartwatches"], groupS1Id: 50 },
+  { id: "mob", path: ["Τηλεφωνία", "Κινητά τηλέφωνα"], groupS1Id: 51 },
+  { id: "tws", path: ["Εικόνα και ήχος", "Ακουστικά", "Ψείρες"], groupS1Id: 52 },
+  { id: "pb", path: ["Τηλεφωνία", "Αξεσουάρ", "Power Bank"], groupS1Id: 53 },
+];
+const tctx = (o: Partial<CatContext> = {}): CatContext => ({ nodes: tel, memory: {}, siblings: [], ...o });
+
+test("bug: κοινό πρόθεμα «smart…» δεν δίνει κατηγορία — «Mobiles › Smartphones» / «Αξεσουάρ Σπιτιού › Smarthome» όχι στα Smartwatches", () => {
+  for (const value of ["Mobiles > Smartphones", "Αξεσουάρ Σπιτιού > Smarthome"]) {
+    const r = scoreCategories({ value, name: `${value.split(" > ")[1]} NOVA AX-410-B` }, tctx());
+    assert.ok(!r.candidates.some((c) => c.categoryId === "sw"), value);
+    const [p] = scorePaths([{ path: value, candidates: r.candidates }]);
+    assert.notEqual(p.sure && p.pick, "sw", value);
+  }
+});
+test("κλίσεις μένουν ίδια λέξη («Πλυντήριο» = «Πλυντήρια», «Τηλεόραση» = «Τηλεοράσεις») αλλά όχι βέβαιο τεκμήριο μόνο από κλίση", () => {
+  const n: CatNode[] = [{ id: "tv", path: ["Εικόνα", "Τηλεοράσεις"], groupS1Id: 1 }];
+  const r = scoreCategories({ value: "Εικόνα > Τηλεόραση", name: "x" }, { nodes: n, memory: {}, siblings: [] });
+  assert.equal(r.pick?.categoryId, "tv"); assert.equal(r.pick?.sure, false);
+  assert.equal(scoreCategories({ value: "Εικόνα > Τηλεοράσεις", name: "x" }, { nodes: n, memory: {}, siblings: [] }).pick?.sure, true); // ίδιο όνομα
+});
+test("συνώνυμο EL/EN: «True Wireless» → Ψείρες, «Powerbanks» → Power Bank, «Smartwatch2» → Smartwatches· πρόταση, ποτέ μόνο του βέβαιο", () => {
+  const tw = scoreCategories({ value: "Αξεσουάρ ήχου > True Wireless", name: "x" }, tctx());
+  assert.equal(tw.pick?.categoryId, "tws"); assert.equal(tw.pick?.how, "synonym"); assert.equal(tw.pick?.sure, false);
+  assert.equal(scoreCategories({ value: "Αξεσουάρ > Powerbanks", name: "x" }, tctx()).pick?.categoryId, "pb");
+  const sw = scoreCategories({ value: "Wearables1 > Smartwatch2", name: "x" }, tctx());
+  assert.equal(sw.pick?.categoryId, "sw"); assert.equal(sw.pick?.sure, false);
+  const [p] = scorePaths([{ path: "Αξεσουάρ ήχου > True Wireless", candidates: tw.candidates }]);
+  assert.equal(p.pick, "tws"); assert.equal(p.sure, false);
+});
+test("pathCoverage: ετικέτες της διαδρομής που υπάρχουν στην ομάδα (χωρίς γενικές, με συνώνυμα)", () => {
+  assert.deepEqual(pathCoverage(["Οθόνη", "Μπαταρία", "Κάμερα", "Brand", "Color", "RAM"], ["Οθόνη", "Μπαταρία", "Κάμερα", "Χρώμα"]), { hit: 3, of: 4 });
+  assert.equal(pathCoverage(["Brand"], ["Χρώμα"]), null); // μόνο γενικές: τίποτα να μετρηθεί
+});
+test("scorePaths με κάλυψη: η καλύτερη κάλυψη (≥ 50%) γίνεται τεκμήριο «specs» της διαδρομής· άγνωστη ομάδα → καμία κάλυψη", () => {
+  const groupLabels = { 51: ["Οθόνη", "Μπαταρία", "Κάμερα", "RAM"], 50: ["Παλμοί", "Οθόνη"] };
+  const labels = ["Οθόνη", "Μπαταρία", "Κάμερα", "RAM", "Brand"];
+  const rows: PathRowInput[] = Array.from({ length: 3 }, () => ({ path: "Mobiles > Smartphones", labels, candidates: [cand("mob", 2, ["synonym"]), cand("sw", 1, ["keywords"])] }));
+  const [p] = scorePaths(rows, 5, { nodes: tel, groupLabels });
+  const mob = p.candidates.find((c) => c.categoryId === "mob")!, sw = p.candidates.find((c) => c.categoryId === "sw")!;
+  assert.deepEqual(mob.coverage, { hit: 4, of: 4 }); assert.deepEqual(sw.coverage, { hit: 1, of: 4 });
+  assert.ok(mob.kinds.includes("specs")); assert.ok(!sw.kinds.includes("specs"));
+  assert.equal(p.pick, "mob"); assert.equal(p.sure, true); // συνώνυμο + κάλυψη = 2 είδη τεκμηρίων, με προβάδισμα
+  const [q] = scorePaths(rows, 5, { nodes: tel, groupLabels: {} });
+  assert.equal(q.candidates[0].coverage, undefined); assert.equal(q.sure, false);
+});

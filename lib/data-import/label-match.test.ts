@@ -53,3 +53,10 @@ test("πεδία: Warranty → εγγύηση, «Βάρος (gr)» → βάρο�
   const r = matchLabels(L("Warranty", "Διάρκεια Εγγύησης", "Βάρος (gr)", "Dimensions", "Brand", "Colour"), fieldDefs, {});
   assert.deepEqual(r.map((x) => [x.key, x.how]), [["field:guaranteeMonths", "alias"], ["field:guaranteeMonths", "alias"], ["field:weightKg", "exact"], ["field:dims", "alias"], ["ignore", "alias"], ["color", "alias"]]);
 });
+
+test("συνώνυμο λεξικού: «Μέγιστη ισχύς σε WATT» → «Ισχύς» ως how synonym (πρόταση, κάτω από ίδιο όνομα/συνώνυμο βέβαιο)", () => {
+  const [m] = matchLabels([{ label: "Μέγιστη ισχύς σε WATT", count: 3, samples: [] }], [{ key: "Ισχύς", name: "Ισχύς" }, { key: "Τάση", name: "Τάση" }], {});
+  assert.deepEqual([m.key, m.how], ["Ισχύς", "synonym"]);
+  const [e] = matchLabels([{ label: "Ισχύς", count: 1, samples: [] }], [{ key: "Ισχύς", name: "Ισχύς" }], {});
+  assert.equal(e.how, "exact");
+});

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -765,4 +765,30 @@ test("κατηγορία: η επιλογή διαδρομής κερδίζει 
   assert.equal(pickRowCategories(once, { 3: "cX" }, new Set(["cX"]))[1].categoryId, "cX");
   // άγνωστη κατηγορία ή γραμμή με πρόταση AI του βήματος 2 (χωρίς πηγή): δεν αλλάζει
   assert.deepEqual(pickRowCategories(once, { 2: "cZ", 4: "cX" }, new Set(["cX"])).map((r) => r.categoryId), ["cHP", "cSP", "cAI2"]);
+});
+
+// ---------- Task 14c: «Μόνο στο site» ----------
+test("toRows: ετικέτα «site» και στήλη-χαρακτηριστικό site → siteSpecs, ΠΟΤΕ στα specs (που πάνε στο SoftOne)", () => {
+  const m = [["Κωδικός", "Υλικό θήκης", "Χαρακτηριστικά"], ["AX-410-B", "Σιλικόνη", "Χρώμα: Μαύρο; Συμβατό μοντέλο: NOVA A55; Διαστάσεις: 10x20x30"]];
+  const r = toRows(m, 0, {
+    columns: { 0: { kind: "field", key: "code" }, 1: { kind: "spec", label: "Υλικό θήκης", site: true }, 2: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c1",
+    specCellMap: { "7": { [labelNorm("Χρώμα")]: "Χρώμα", [labelNorm("Συμβατό μοντέλο")]: "site", [labelNorm("Διαστάσεις")]: "site" } },
+    specCellDecode: { [labelNorm("Διαστάσεις")]: { separator: "x", parts: [{ target: "field:widthCm", unit: "cm" }, { target: "field:heightCm", unit: "cm" }, { target: "field:lengthCm", unit: "cm" }] } },
+  }, undefined, () => 7)[0];
+  assert.deepEqual(r.specs, { "Χρώμα": "Μαύρο" });
+  assert.deepEqual(r.siteSpecs, { "Υλικό θήκης": "Σιλικόνη", "Συμβατό μοντέλο": "NOVA A55", "Διαστάσεις": "10x20x30" }); // «site» κερδίζει την αποκωδικοποίηση
+  assert.equal(r.fields.widthCm, undefined);
+});
+test("configToSaved / configForHeaders: η στήλη «μόνο στο site» ταξιδεύει· παλιές αποθηκεύσεις χωρίς site μένουν χαρακτηριστικά", () => {
+  const saved = configToSaved({ columns: { 0: { kind: "spec", label: "Υλικό", site: true }, 1: { kind: "spec", label: "Χρώμα" } }, brandMap: {}, categoryMap: {} }, ["Υλικό", "Χρώμα"]);
+  assert.deepEqual(configForHeaders(saved, ["Υλικό", "Χρώμα"]).columns, { 0: { kind: "spec", label: "Υλικό", site: true }, 1: { kind: "spec", label: "Χρώμα" } });
+});
+
+test("labelExample: μονάδα και σειρά από την ετικέτα → παράδειγμα· ό,τι δεν διαβάζεται → null (χωρίς μάντεμα)", () => {
+  assert.equal(labelExample("field:dims", "Διαστάσεις ΠxΥxΒ mm (με βάση)", "1230x770x240"), "«1230x770x240» → Π 123 · Υ 77 · Β 24 εκ.");
+  assert.equal(labelExample("field:weightKg", "Βάρος (gr)", "180"), "«180» → 0,18 κιλά");
+  assert.equal(labelExample("field:guaranteeMonths", "Διάρκεια εγγύησης", "2 Χρόνια"), "«2 Χρόνια» → 24 μήνες");
+  assert.equal(labelExample("field:dims", "Product Size", "10x20x30"), null);
+  assert.equal(labelExample("field:weightKg", "Βάρος", "670"), null);
+  assert.equal(labelExample("Χρώμα", "Χρώμα", "Μαύρο"), null);
 });

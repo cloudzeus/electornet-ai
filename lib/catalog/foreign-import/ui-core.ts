@@ -1,7 +1,8 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
-import { detectHeaderRow, UserError, PREVIEW_CELL, COMPOSITE_UNITS, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
+import { detectHeaderRow, unknownHeader, UserError, PREVIEW_CELL, COMPOSITE_UNITS, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import type { CompositeDecode } from "@/lib/data-import";
+import { hierarchyLinks, hierarchyChain, columnProfile, sameShare, contentFinding, isLongGreek, type HierLink, type ColProfile, type ContentFinding } from "@/lib/data-import";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 
 /** Οι επιλογές τιμής του βήματος 3 όπως έρχονται από τον browser → έγκυρες (λάθος ή απουσία = προεπιλογές). */
@@ -26,7 +27,11 @@ export type ColValues = { many: true } | { many?: false; values: { v: string; la
 export type SavedMappingRef = { id: string; name: string; config: SavedConfig };
 /** Μία από τις «Πρόσφατες εισαγωγές» (ImportJob) όπως τη δείχνει η οθόνη. */
 export type RecentJob = { id: string; fileName: string; status: string; createdAt: string; counts: { update: number; unchanged: number; new: number; waiting: number; problem: number }; applied: { done?: number; waiting?: number; pending?: number; errors?: number } | null };
-export type InspectSheet = { name: string; rowCount: number; headerRow: number; preview: string[][]; cols: ColValues[]; mapping: SavedMappingRef | null };
+/**
+ * `links`: στήλες-υποκατηγορίες (γονιός → παιδί) · `profiles`: σύνοψη περιεχομένου ανά στήλη · `same`: [a, b, μερίδιο] ζεύγη στηλών με ίδιες
+ * τιμές (≥ 50% των γραμμών της a). Από ΟΛΕΣ τις γραμμές κάτω από την προτεινόμενη επικεφαλίδα· προαιρετικά (παλιές απαντήσεις).
+ */
+export type InspectSheet = { name: string; rowCount: number; headerRow: number; preview: string[][]; cols: ColValues[]; mapping: SavedMappingRef | null; links?: HierLink[]; profiles?: ColProfile[]; same?: [number, number, number][] };
 
 const txt = (v: unknown) => (v == null ? "" : String(v)).trim();
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -45,9 +50,17 @@ export function inspectSheet(matrix: string[][]): Omit<InspectSheet, "name" | "m
     }
     cols.push(many ? { many: true } : { values: [...last].map(([v, l]) => ({ v, last: l, n: count.get(v)! })).sort((a, b) => a.v.localeCompare(b.v, "el")) });
   }
+  const headerRow = detectHeaderRow(matrix), data = matrix.slice(headerRow + 1).map((r) => (r ?? []).slice(0, width).map(txt));
+  const colOf = (i: number) => data.map((r) => r[i] ?? "");
+  const profiles = Array.from({ length: width }, (_, i) => columnProfile(colOf(i)));
+  // ίδιες τιμές: μόνο στήλες κειμένου (μέσο μήκος ≥ 8), έως 30, για να μένει γρήγορο
+  const text = profiles.map((p, i) => [p, i] as const).filter(([p]) => p.meanLen >= 8).slice(0, 30).map(([, i]) => i);
+  const same: [number, number, number][] = [];
+  for (const a of text) for (const b of text) { if (a === b) continue; const sh = sameShare(colOf(a), colOf(b)); if (sh >= 0.5) same.push([a, b, Math.round(sh * 1000) / 1000]); }
   return {
     rowCount: matrix.filter((r) => r?.some((c) => txt(c))).length,
-    headerRow: detectHeaderRow(matrix),
+    headerRow,
+    links: hierarchyLinks(data), profiles, same,
     // Κομμένα κελιά μόνο για εμφάνιση/μέγεθος· τα κλειδιά επικεφαλίδων (υπογραφή, αποθηκευμένη αντιστοίχιση) αγνοούν το «…» (core: headKey)
     preview: matrix.slice(0, PREVIEW_ROWS).map((r) => (r ?? []).slice(0, PREVIEW_COLS).map((c) => cut(txt(c), PREVIEW_CELL))),
     cols,
@@ -77,6 +90,7 @@ export function encodeTarget(t: Target): string {
   switch (t.kind) {
     case "field": return `field:${t.key}`;
     case "media": return `media:${t.type}`;
+    case "spec": return t.site ? "siteSpec" : "spec";
     default: return t.kind;
   }
 }
@@ -87,6 +101,7 @@ export function decodeTarget(s: string, label = ""): Target {
   if (k === "field" && FIELD_KEYS.includes(sub as FieldKey)) return { kind: "field", key: sub as FieldKey };
   if (k === "media" && (sub === "image" || sub === "banner" || sub === "video")) return { kind: "media", type: sub };
   if (k === "spec") return { kind: "spec", label };
+  if (k === "siteSpec") return { kind: "spec", label, site: true };
   if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "availability" || k === "specCell" || k === "supplierStatus" || k === "composite") return { kind: k };
   return { kind: "ignore" };
 }
@@ -115,7 +130,7 @@ function parseTarget(v: unknown): Target | null {
     const label = txt(v.label);
     if (!label) throw new UserError("Κάθε στήλη-χαρακτηριστικό χρειάζεται ετικέτα.");
     if (label.length > 80) throw new UserError("Η ετικέτα χαρακτηριστικού έχει έως 80 χαρακτήρες.");
-    return { kind: "spec", label };
+    return v.site === true ? { kind: "spec", label, site: true } : { kind: "spec", label };
   }
   if (v.kind === "composite") return v.decode == null ? { kind: "composite" } : { kind: "composite", decode: parseDecode(v.decode) };
   const t = decodeTarget(v.kind === "field" ? `field:${v.key}` : v.kind === "media" ? `media:${v.type}` : v.kind);
@@ -311,4 +326,42 @@ export function parseWebExcluded(raw: unknown): WebExcludedOpts {
   const rows: Record<number, WebExcludedChoice> = {};
   if (r.rows && typeof r.rows === "object") for (const [k, v] of Object.entries(r.rows)) { const n = Number(k); if (Number.isInteger(n) && n > 0 && /^\d+$/.test(k) && (CHOICES as readonly unknown[]).includes(v) && v !== "keep") rows[n] = v as WebExcludedChoice; }
   return { file: choice(r.file), ...(Object.keys(rows).length ? { rows } : {}) };
+}
+
+/** Γιατί προτάθηκε ο στόχος μιας στήλης: επόμενο επίπεδο της κατηγορίας (`level` = 2ο, 3ο…) ή εύρημα από το περιεχόμενο. */
+export type ColWhy = { kind: "hier"; link: HierLink; level: number } | { kind: "content"; finding: ContentFinding };
+/**
+ * Πρώτες προτάσεις πέρα από την επικεφαλίδα (μόνο χωρίς αποθηκευμένη αντιστοίχιση — αυτή υπερισχύει πάντα):
+ * 1. Ιεραρχία: από τη στήλη κατηγορίας, κάθε στήλη-παιδί (χαρακτηριστικό / αγνόηση / κατηγορία από την επικεφαλίδα) γίνεται μέρος
+ *    διαδρομής. Ρητοί στόχοι (κωδικός, μάρκα, κόστος…) δεν αγγίζονται.
+ * 2. Περιεχόμενο: πάνω από αδύναμη πρόταση επικεφαλίδας (αγνόηση, όνομα, περιγραφή) — ίδια με το Όνομα, μακρύ ελληνικό κείμενο,
+ *    αγγλικό αντίγραφο, λίγοι σύντομοι κωδικοί.
+ */
+export function smartColumns(sh: Pick<InspectSheet, "links" | "profiles" | "same">, headers: string[], base: Target[]): { targets: Record<number, Target | "pathPart">; pathOrder: number[]; why: Record<number, ColWhy> } {
+  const targets: Record<number, Target | "pathPart"> = {}, why: Record<number, ColWhy> = {};
+  const links = sh.links ?? [];
+  const soft = (t: Target) => t.kind === "spec" || t.kind === "ignore" || t.kind === "category";
+  const locked = new Set(base.flatMap((t, i) => (soft(t) ? [] : [i])));
+  const cats = base.flatMap((t, i) => (t.kind === "category" ? [i] : []));
+  const root = cats.find((c) => !links.some((l) => l.child === c && cats.includes(l.parent)) && links.some((l) => l.parent === c && !locked.has(l.child)));
+  let pathOrder: number[] = [];
+  if (root != null) {
+    const ch = hierarchyChain(links, [root], locked);
+    if (ch.added.length) {
+      pathOrder = ch.order;
+      for (const i of ch.order) targets[i] = "pathPart";
+      ch.added.forEach((l, k) => { why[l.child] = { kind: "hier", link: l, level: k + 2 }; });
+    }
+  }
+  const prof = sh.profiles ?? [], nameCol = base.findIndex((t) => t.kind === "field" && t.key === "name");
+  base.forEach((t, i) => {
+    if (targets[i] || !prof[i] || i === nameCol) return;
+    const weak = t.kind === "ignore" || (t.kind === "field" && (t.key === "name" || t.key === "shortDesc" || t.key === "descText"));
+    const sameAsName = nameCol >= 0 ? sh.same?.find(([a, b]) => a === i && b === nameCol)?.[2] : undefined;
+    const f = contentFinding(prof[i], { sameAsName, weak, unknown: unknownHeader(headers[i] ?? ""), longGreekElsewhere: prof.some((p, j) => j !== i && !!p && isLongGreek(p)) });
+    if (!f) return;
+    targets[i] = decodeTarget(f.target);
+    why[i] = { kind: "content", finding: f };
+  });
+  return { targets, pathOrder, why };
 }

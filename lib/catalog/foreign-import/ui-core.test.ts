@@ -129,3 +129,51 @@ test("categoryMapFor: με φορτωμένες διαδρομές κρατά τ
   // δεν φορτώθηκαν (null): όλες οι αποθηκευμένες γραφές πάνε αφιλτράριστες, μαζί με τις τιμές των στηλών
   assert.deepEqual(categoryMapFor(map, ["TV", "Νέο"], null), { ...map, "Νέο": null });
 });
+
+test("Task 14c: «Μόνο στο site» ταξιδεύει ως siteSpec και περνά τον έλεγχο του parseConfig", () => {
+  assert.equal(encodeTarget({ kind: "spec", label: "Υλικό", site: true }), "siteSpec");
+  assert.deepEqual(decodeTarget("siteSpec", "Υλικό"), { kind: "spec", label: "Υλικό", site: true });
+  assert.deepEqual(decodeTarget("spec", "Υλικό"), { kind: "spec", label: "Υλικό" });
+  const c = parseConfig({ columns: { 0: { kind: "field", key: "code" }, 1: { kind: "spec", label: "Υλικό", site: true }, 2: { kind: "spec", label: "Χρώμα", site: "x" } }, brandMap: {}, categoryMap: {} });
+  assert.deepEqual(c.columns[1], { kind: "spec", label: "Υλικό", site: true });
+  assert.deepEqual(c.columns[2], { kind: "spec", label: "Χρώμα" });
+});
+
+// ---------- Task 14c: ιεραρχία και περιεχόμενο στηλών ----------
+import { smartColumns } from "./ui-core";
+import type { Target } from "./core";
+const LONG_EL = "Προστατεύει από πτώσεις έως δύο μέτρα, με υποδοχή για κάρτες και μαγνητικό κλείσιμο που κρατά τη θήκη κλειστή. ".repeat(3);
+const LONG_EN = "Drop protection up to two metres, with card slots and a magnetic closure that keeps the case shut at all times. ".repeat(3);
+function smartSheet() {
+  const head = ["Code", "Name", "Description", "Category", "SubCategory1", "SubCategory2", "NotesEL", "NotesEN", "GroupCode", "Χρώμα"];
+  const subs: [string, string, string][] = [["Αξεσουάρ", "Θήκες", "Θήκες κινητών"], ["Αξεσουάρ", "Θήκες", "Θήκες tablet"], ["Αξεσουάρ", "Προστασία", "Τζάμια"], ["Ήχος", "Ακουστικά", "Ψείρες"], ["Ήχος", "Ηχεία", "Φορητά ηχεία"]];
+  const rows = Array.from({ length: 40 }, (_, i) => {
+    const [c, s1, s2] = subs[i % subs.length];
+    return [`AX-${410 + i}-B`, `NOVA είδος ${i}`, `nova είδος ${i}`, c, s1, s2, LONG_EL, LONG_EN, ["ACC", "TEL"][i % 2], ["Μαύρο", "Λευκό", "Μπλε"][i % 3]];
+  });
+  return { sheet: inspectSheet([head, ...rows]), head };
+}
+test("smartColumns: Category → SubCategory1 → SubCategory2 γίνονται διαδρομή· η πρόταση χαρακτηριστικού της επικεφαλίδας χάνει", () => {
+  const { sheet, head } = smartSheet();
+  const base = head.map((h) => (h === "SubCategory2" ? { kind: "spec", label: h } : h === "Category" ? { kind: "category" } : h === "Code" ? { kind: "field", key: "code" } : h === "Name" ? { kind: "field", key: "name" } : { kind: "ignore" })) as Target[];
+  const r = smartColumns(sheet, head, base);
+  assert.deepEqual(r.pathOrder, [3, 4, 5]);
+  assert.equal(r.targets[5], "pathPart");
+  const w = r.why[5];
+  assert.ok(w && w.kind === "hier" && w.link.parent === 4 && w.level === 3 && w.link.childValues === 5);
+  // ρητός στόχος (κλειδωμένος) δεν γίνεται ποτέ μέρος διαδρομής
+  const locked = smartColumns(sheet, head, base.map((t, i) => (i === 5 ? { kind: "field", key: "factoryCode" } : t)) as Target[]);
+  assert.deepEqual(locked.pathOrder, [3, 4]);
+});
+test("smartColumns: περιεχόμενο — ίδια με το Όνομα → αγνόηση βέβαιη, ελληνικό κείμενο → περιγραφή, αγγλικό αντίγραφο / κωδικοί → πρόταση", () => {
+  const { sheet, head } = smartSheet();
+  const base = head.map((h) => (h === "Code" ? { kind: "field", key: "code" } : h === "Name" ? { kind: "field", key: "name" } : h === "Description" ? { kind: "field", key: "descText" } : h === "Χρώμα" ? { kind: "spec", label: "Χρώμα" } : { kind: "ignore" })) as Target[];
+  const r = smartColumns(sheet, head, base);
+  const f = (i: number) => { const w = r.why[i]; return w?.kind === "content" ? w.finding : null; };
+  assert.deepEqual([f(2)?.rule, f(2)?.sure, r.targets[2]], ["same-name", true, { kind: "ignore" }]);
+  assert.deepEqual([f(6)?.rule, f(6)?.sure, r.targets[6]], ["greek-text", true, { kind: "field", key: "descText" }]);
+  assert.deepEqual([f(7)?.rule, f(7)?.sure], ["english-copy", false]);
+  assert.deepEqual([f(8)?.rule, f(8)?.sure], ["codes", false]);
+  assert.equal(r.why[9], undefined); // ρητό χαρακτηριστικό από την επικεφαλίδα: δεν πειράζεται
+  assert.equal(r.why[1], undefined);
+});
