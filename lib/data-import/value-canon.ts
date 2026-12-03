@@ -1,0 +1,120 @@
+// Κανονική μορφή τιμών χαρακτηριστικών: ένα «Μαύρο» αντί για Black / ΜΑΥΡΟ / μαύρο, «E» (λατινικό) αντί για «Ε», «50 Hz» αντί
+// για «50Hz». Το χρησιμοποιούν τα φίλτρα του eshop (lib/softone/facet-values.ts) όταν υπολογίζουν τις τιμές τους· ΔΕΝ αλλάζει τα χαρακτηριστικά (Spec) ούτε καλείται από την εισαγωγή — ο καθαρισμός γίνεται μόνο με ρητή έγκριση.
+// Έκθεση: docs/elegxos-timon-xaraktiristikon/. Καθαρή TS, χωρίς βάση/δίκτυο.
+import { fold } from "./fold";
+import { valueNorm } from "./value-match";
+
+/** Ομάδα συνωνύμων ολόκληρης τιμής. `sure: false` = πρόταση που θέλει απόφαση ανθρώπου, δεν εφαρμόζεται αυτόματα. */
+export interface ValueSynonym { canon: string; aliases: string[]; keys?: RegExp; sure: boolean; note?: string }
+
+const COLOUR_KEY = /χρωμ|colou?r/; // σε fold(key)
+const COOLING_KEY = /ψυξ/;
+
+export const VALUE_SYNONYMS: ValueSynonym[] = [
+  { canon: "Ναι", aliases: ["Yes", "Y", "True", "Υπάρχει"], sure: true },
+  { canon: "Όχι", aliases: ["No", "N", "False", "Δεν υπάρχει"], sure: true },
+  ...([
+    ["Μαύρο", "Black"], ["Λευκό", "White", "Άσπρο"], ["Ασημί", "Silver"], ["Γκρι", "Grey", "Gray"], ["Μπλε", "Blue"],
+    ["Κόκκινο", "Red"], ["Πράσινο", "Green"], ["Ροζ", "Pink"], ["Μωβ", "Purple"], ["Χρυσό", "Gold"], ["Κίτρινο", "Yellow"],
+    ["Πορτοκαλί", "Orange"], ["Μπεζ", "Beige"], ["Καφέ", "Brown"], ["Inox"],
+  ] as string[][]).map(([canon, ...aliases]): ValueSynonym => ({ canon, aliases, keys: COLOUR_KEY, sure: true })),
+  { canon: "Στατικός", aliases: ["Static", "Στατική", "Στατικής λειτουργίας"], keys: COOLING_KEY, sure: true },
+  { canon: "Στατικός", aliases: ["Συμβατικός", "Συμβατική"], keys: COOLING_KEY, sure: false, note: "«Συμβατικός» = στατική ψύξη χωρίς ανεμιστήρα; θέλει επιβεβαίωση" },
+  { canon: "Inox", aliases: ["Ανοξείδωτο", "Stainless steel"], keys: COLOUR_KEY, sure: false, note: "χρώμα ή υλικό;" },
+];
+
+// Μονάδες που διορθώνονται με ασφάλεια (κενό + γραφή). Όχι m/M, mb/MB: εκεί η γραφή αλλάζει νόημα (mW ≠ MW).
+const UNITS: Record<string, string> = { a: "A", ma: "mA", w: "W", kw: "kW", kwh: "kWh", v: "V", hz: "Hz", khz: "kHz", db: "dB", dba: "dBA", kg: "kg", gr: "gr", cm: "cm", mm: "mm", gb: "GB", tb: "TB", mah: "mAh", btu: "BTU", lt: "lt", bar: "bar", km: "km", μ: "m" };
+const UNIT_RE = new RegExp(`(?<![\\p{L}\\d.,])(\\d+(?:[.,]\\d+)?)\\s?(${Object.keys(UNITS).sort((a, b) => b.length - a.length).join("|")})(?![\\p{L}\\d])`, "giu");
+
+// Αριθμός με δεκαδικά ακριβώς πριν από μονάδα («19,0 bar», «6.5 bar», «3,00 kW»).
+const UNIT_OUT = [...new Set(Object.values(UNITS))].sort((a, b) => b.length - a.length).join("|");
+const DEC_RE = new RegExp(`(?<![\\p{L}\\d.,])(\\d+)[.,](\\d+)(?=\\s(?:${UNIT_OUT})(?![\\p{L}\\d]))`, "gu");
+const dec = (m: string, i: string, f: string) => (m.includes(".") && f.length === 3 && i !== "0" ? m : f.replace(/0+$/, "") ? `${i},${f.replace(/0+$/, "")}` : i);
+/**
+ * Δεκαδικός με κόμμα και χωρίς μηδενικά στο τέλος, μόνο όπου είναι σίγουρα αριθμός: πριν από μονάδα ή σκέτος αριθμός
+ * («19,0 bar» → «19 bar», «6.5 bar» → «6,5 bar», «8.5» → «8,5»). Οι χιλιάδες («1.200 W») και οι εκδόσεις («USB 3.0») μένουν.
+ * Για τα φίλτρα του eshop, που γράφουν ήδη ελληνικά (κόμμα).
+ */
+export const decimalComma = (v: string): string => (/^\d+[.,]\d+$/.test(v) ? v.replace(/^(\d+)[.,](\d+)$/, dec) : v.replace(DEC_RE, dec));
+
+/** Χαρακτηριστικό με κλάση ετικέτας ΕΕ (ενεργειακή, κλιματική): τα γράμματα της κλάσης γράφονται λατινικά. */
+export const isClassKey = (key: string) => /ενεργειακ|κλιματικη κλαση|energy|^ψυξη$|^θερμανση$/.test(fold(key));
+const GR_LAT: Record<string, string> = { Α: "A", Β: "B", Ε: "E", Τ: "T", Ν: "N", Κ: "K" };
+/** «Ε» → «E», «Α++» → «A++», «Πλύσης Β / Στύψιμο Β» → «… B», «Τ» (κλιματική) → «T»: μόνο αυτόνομα γράμματα 1–2, όχι μέσα σε λέξη.
+ * Αν υπάρχει αυτόνομο ελληνικό γράμμα χωρίς λατινικό δίδυμο («Α έως Ζ» του Icecat), η τιμή μένει ως έχει — θέλει απόφαση ανθρώπου. */
+const CLASS_TOKEN = /(?<!\p{L})(\p{Lu}{1,2})(?=\+*(?!\p{L}))/gu;
+const classLatin = (v: string) =>
+  [...v.matchAll(CLASS_TOKEN)].some((m) => /[Α-Ω]/.test(m[1]) && [...m[1]].some((c) => !GR_LAT[c])) ? v : v.replace(CLASS_TOKEN, (m) => [...m].map((c) => GR_LAT[c] ?? c).join(""));
+
+/** Κλειδί ομάδας: ίδιο για παραλλαγές γραφής (τόνοι, κεφαλαία, ελλ./λατ. ομόγλυφα, κενά, «9,0»/«9», «1.200»/«1200», Wi-Fi/WiFi). */
+export function variantKey(v: string): string {
+  let k = valueNorm(v).replace(/(?<=\p{L})-(?=\p{L})/gu, "").replace(/\s+/g, "");
+  if (/\d[.,]\d+[.,]\d/.test(v)) k += `#${v.replace(/[^\d.,]/g, "")}`; // «2.0.2» ≠ «2.2»: το valueNorm τα ενώνει
+  const guard = [...v.matchAll(/\d\s?(\p{L}+)/gu)].map((m) => m[1]).filter((u) => /^[mM]|[bB]/.test(u) && !(fold(u) in UNITS));
+  return guard.length ? `${k}|${guard.join(",")}` : k; // mW ≠ MW, Mb ≠ MB
+}
+
+const tidy = (v: string) => v.replace(/\s+/g, " ").trim();
+
+export type CanonWhy = "class-latin" | "synonym" | "unit" | "spacing" | "phrase";
+export interface Canon { value: string; why: CanonWhy[]; proposal?: ValueSynonym }
+
+/** Ντετερμινιστική κανονική μορφή μιας τιμής (χωρίς συχνότητες). Τα `sure: false` συνώνυμα δεν εφαρμόζονται, επιστρέφονται ως `proposal`. */
+export function canonValue(key: string, value: string): Canon {
+  const why: CanonWhy[] = [];
+  let v = tidy(value);
+  if (v !== value) why.push("spacing");
+  const fk = fold(key), cls = isClassKey(key);
+  if (cls) { const l = classLatin(v); if (l !== v) { v = l; why.push("class-latin"); } }
+  const vk = variantKey(v);
+  let proposal: ValueSynonym | undefined;
+  for (const s of cls ? [] : VALUE_SYNONYMS) { // κλιματική κλάση «N» δεν είναι «Όχι»
+    if (s.keys && !s.keys.test(fk)) continue;
+    if (![s.canon, ...s.aliases].some((a) => variantKey(a) === vk)) continue;
+    if (!s.sure) { proposal ??= s; continue; }
+    if (s.canon !== v) { v = s.canon; why.push("synonym"); }
+    return { value: v, why };
+  }
+  const ph = v.replace(/(?<![\p{L}])(no|low)\s*-?\s*frost(?![\p{L}])/giu, (_, w: string) => `${w[0].toUpperCase()}${w.slice(1).toLowerCase()} Frost`); // «NoFrost» = «No Frost»
+  if (ph !== v) { v = ph; why.push("phrase"); }
+  const u = v.replace(UNIT_RE, (_, d: string, unit: string) => `${d} ${UNITS[unit.toLowerCase()]}`);
+  if (u !== v) { v = u; why.push("unit"); }
+  return proposal ? { value: v, why, proposal } : { value: v, why };
+}
+
+const upper = (s: string) => (s.match(/[A-Z]/g) ?? []).length;
+const allCapsGreek = (s: string) => (s.match(/[Α-ΩΆ-Ώ]/g) ?? []).length >= 3 && s === s.toUpperCase() && /[Α-Ω]/.test(s);
+const hasTones = (s: string) => /[ά-ώΆ-Ώ]/.test(s);
+
+/**
+ * Κανονική μορφή για ΜΙΑ ομάδα παραλλαγών (ίδιο `variantKey` μετά το `canonValue`): η συχνότερη μορφή, όχι ελληνικά κεφαλαία
+ * («ΑΝΤΛΙΑ» χάνει από «Αντλία»), ισοπαλία → με τόνους. Οι κανόνες (κλάση λατινικά, συνώνυμα, μονάδες) έχουν ήδη εφαρμοστεί.
+ */
+export function pickCanon(key: string, forms: { value: string; count: number }[]): string {
+  const tally = new Map<string, number>();
+  for (const f of forms) { const c = canonValue(key, f.value).value; tally.set(c, (tally.get(c) ?? 0) + f.count); }
+  return [...tally].sort((a, b) => Number(allCapsGreek(a[0])) - Number(allCapsGreek(b[0])) || b[1] - a[1] || Number(hasTones(b[0])) - Number(hasTones(a[0])) || upper(b[0]) - upper(a[0]) || a[0].localeCompare(b[0], "el"))[0][0];
+}
+
+// Σκέτος αριθμός με προαιρετική μονάδα («8,5», «1,59 kg»): εκεί η υποδιαστολή ακολουθεί την πλειοψηφία του χαρακτηριστικού.
+// Όχι σε εκδόσεις/σύνθετα («Android 11.0», «f/2.2», «12.000 (3.800-14.200)»).
+const PLAIN_NUM = /^\d+([.,])\d{1,2}(?!\d)(\s?[\p{L}]+(\/[\p{L}]+)?)?$/u;
+/** Η υποδιαστολή που γράφει η πλειοψηφία των τιμών του χαρακτηριστικού, ή null αν δεν υπάρχουν δεκαδικοί. */
+export function decimalMark(forms: { value: string; count: number }[]): "," | "." | null {
+  let comma = 0, dot = 0;
+  for (const f of forms) { const m = PLAIN_NUM.exec(f.value.trim()); if (m) m[1] === "," ? (comma += f.count) : (dot += f.count); }
+  return comma + dot ? (comma >= dot ? "," : ".") : null;
+}
+
+/** Ομάδες παραλλαγών ενός χαρακτηριστικού: κάθε τιμή → κανονική μορφή. Μόνο ομάδες με ≥ 2 μορφές ή με τιμή που αλλάζει. */
+export function canonGroups(key: string, forms: { value: string; count: number }[]): { canon: string; forms: { value: string; count: number }[] }[] {
+  const mark = decimalMark(forms);
+  // «10,00 kg» → «10 kg», «6,10» → «6,1»: σκέτος αριθμός χωρίς μηδενικά στο τέλος, με την υποδιαστολή της πλειοψηφίας
+  const withMark = (c: string) => (mark && PLAIN_NUM.test(c) ? c.replace(/^(\d+)[.,](\d{1,2})/, (_, i: string, f: string) => (f.replace(/0+$/, "") ? `${i}${mark}${f.replace(/0+$/, "")}` : i)) : c);
+  const groups = new Map<string, { value: string; count: number }[]>();
+  for (const f of forms) { const k = variantKey(canonValue(key, f.value).value); groups.set(k, [...(groups.get(k) ?? []), f]); }
+  return [...groups.values()]
+    .map((fs) => ({ canon: withMark(pickCanon(key, fs)), forms: fs.sort((a, b) => b.count - a.count) }))
+    .filter((g) => g.forms.length > 1 || g.forms[0].value !== g.canon);
+}
