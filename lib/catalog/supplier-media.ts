@@ -8,6 +8,7 @@ import { ingest } from "@/lib/media/repo";
 import { toWebMp4, VIDEO_MIMES } from "@/lib/media/process";
 import { RESERVED, cellText, colName, groupOfCategory, loadGroups, plain, safeSheetName, type SheetMeta } from "@/lib/catalog/supplier-sheet";
 import type { Plan, PlanRow, ApplyResult } from "@/lib/catalog/supplier-import";
+import { SEEN_CHANGED } from "@/lib/data-import";
 
 /**
  * Template πολυμέσων ανά μάρκα — χωριστό excel από τα στοιχεία: ένα φύλλο ανά κατηγορία, μία γραμμή ανά προϊόν, με
@@ -216,11 +217,13 @@ export async function planMedia(rows: MediaRow[], warnings: string[], meta: Shee
 const MAX_IMAGE = 25 * 1024 * 1024;
 const EXT_MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif", gif: "image/gif" };
 
-export async function applyMedia(rows: MediaRow[], keys: string[], replace: boolean, staffId: string | null): Promise<ApplyResult[]> {
+/** `stale(r)` true = η γραμμή διαφέρει από την προεπισκόπηση που είδε ο χρήστης → δεν εκτελείται (route με `seen`)· χωρίς `stale` = εσωτερική κλήση. */
+export async function applyMedia(rows: MediaRow[], keys: string[], replace: boolean, staffId: string | null, stale?: (r: PlanRow) => boolean): Promise<ApplyResult[]> {
   const want = new Set(keys);
   const d = (await decideMedia(rows, replace)).filter((r) => want.has(r.key));
   const out: ApplyResult[] = [];
   for (const r of d) {
+    if (stale?.(r)) { out.push({ key: r.key, ok: false, stale: true, message: SEEN_CHANGED }); continue; }
     if (r.action === "error" || !r.productId) { out.push({ key: r.key, ok: false, message: r.errors.join(" ") }); continue; }
     if (r.action === "unchanged") { out.push({ key: r.key, ok: true, message: "Καμία αλλαγή." }); continue; }
     const done: string[] = [], failed: string[] = [];

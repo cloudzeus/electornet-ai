@@ -5,9 +5,9 @@ import { audit } from "@/lib/rbac/audit";
 import ExcelJS from "exceljs";
 import { ensureFreshSpecGroups, parseWorkbook, cellText, type SheetMeta } from "@/lib/catalog/supplier-sheet";
 import { parseMediaWorkbook, planMedia, applyMedia } from "@/lib/catalog/supplier-media";
-import { planImport, applyImport, toPreview, type ImportOptions } from "@/lib/catalog/supplier-import";
+import { planImport, applyImport, toPreview, type ImportOptions, type Plan } from "@/lib/catalog/supplier-import";
 import { parseWebExcluded } from "@/lib/catalog/foreign-import/ui-core";
-import { parseSeen, SEEN_REQUIRED } from "@/lib/data-import";
+import { parseSeen, seenChanged, SEEN_REQUIRED } from "@/lib/data-import";
 import { itemWriteEnabled } from "@/lib/softone/item-write";
 import { parseEnrich } from "@/lib/catalog/import-hub/enrich-sources";
 import { resetCatalogCache } from "@/lib/data/db-catalog";
@@ -52,8 +52,11 @@ export async function POST(req: Request) {
       const m = await parseMediaWorkbook(wb, meta);
       if (!m.rows.length) return NextResponse.json({ error: "Το αρχείο δεν έχει καμία διεύθυνση φωτογραφίας ή βίντεο." }, { status: 422 });
       if (!keysRaw) { const p = await planMedia(m.rows, m.warnings, meta, replace); return NextResponse.json({ ...p, preview: toPreview(p, false) }); }
+      // όπως τα στοιχεία: εκτέλεση μόνο πάνω σε προεπισκόπηση που είδε ο χρήστης (η «Αντικατάσταση» κρύβει ό,τι λείπει από το αρχείο)
+      const seen = opts.seen;
+      if (!seen) return NextResponse.json({ error: SEEN_REQUIRED }, { status: 400 });
       const keys = (JSON.parse(String(keysRaw)) as string[]).slice(0, 3);
-      const results = await applyMedia(m.rows, keys, replace, session.user.id);
+      const results = await applyMedia(m.rows, keys, replace, session.user.id, (r) => seenChanged(seen, r.key, toPreview({ kind: "media", rows: [r] } as Plan, false)[0]));
       resetCatalogCache();
       await audit(session.user.id, "catalog.import.media", "Brand", meta.brandId, null, { file: file.name, replace, results: results.map((r) => ({ key: r.key, ok: r.ok, productId: r.productId })) });
       return NextResponse.json({ results });

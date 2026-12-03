@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { findMapping, autosaveMapping } from "@/lib/catalog/foreign-import/read";
-import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, specCellLabelsFor, saveSpecCellMemory, saveSpecValueMemory, rememberPathCategories, type SpecCellGroup, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
+import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, saveSpecCellMemory, saveSpecValueMemory, rememberPathCategories, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
 import { suggestProductCategories, type CatGuess } from "@/lib/catalog/category-ai";
 import { pendingViews } from "@/lib/catalog/foreign-import/pending";
 import { groupOptions, unitOptions, erpOptions, categoryOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
@@ -186,21 +186,6 @@ export async function categorySpecsInfo(ids: string[]): Promise<CategorySpecs | 
   } catch (e) {
     console.error("[foreign-import/category-specs]", e);
     return { error: "Δεν φόρτωσαν τα χαρακτηριστικά της κατηγορίας — ξαναδοκίμασε." };
-  }
-}
-
-/** Οι ετικέτες των κελιών «Χαρακτηριστικά» ανά ομάδα, με πρόταση χαρακτηριστικού (μνήμη, ίδιο όνομα, ομοιότητα). Μόνο ανάγνωση. */
-export async function specCellLabels(input: { sheet: string[][]; headerRow: number; config: unknown }): Promise<{ groups: SpecCellGroup[] } | { error: string }> {
-  await requirePermission("catalog.products.write");
-  try {
-    const sheet = Array.isArray(input.sheet) ? input.sheet.slice(0, 20000).map((r) => (Array.isArray(r) ? r.slice(0, 200).map((c) => String(c ?? "")) : [])) : [];
-    const headerRow = Number(input.headerRow);
-    if (!Number.isInteger(headerRow) || headerRow < 0 || headerRow >= sheet.length) return { error: "Μη έγκυρη γραμμή επικεφαλίδας." };
-    return await specCellLabelsFor({ sheet, headerRow, config: parseConfig(input.config) });
-  } catch (e) {
-    if (e instanceof UserError) return { error: e.message };
-    console.error("[foreign-import/spec-cell-labels]", e);
-    return { error: "Δεν φορτώθηκαν οι ετικέτες των χαρακτηριστικών — ξαναδοκίμασε." };
   }
 }
 

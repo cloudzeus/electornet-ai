@@ -15,9 +15,15 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user || !can(session.user.permissions, "catalog.products.write")) return NextResponse.json({ error: "Δεν έχεις δικαίωμα εισαγωγής προϊόντων." }, { status: 403 });
-  if (Number(req.headers.get("content-length") ?? 0) > 512 * 1024) return NextResponse.json({ error: "Πολύ μεγάλο αίτημα." }, { status: 413 });
+  const MAX = 512 * 1024;
+  if (Number(req.headers.get("content-length") ?? 0) > MAX) return NextResponse.json({ error: "Πολύ μεγάλο αίτημα." }, { status: 413 });
+  // το content-length λείπει σε chunked αιτήματα: μέτρηση του σώματος πριν το JSON.parse
+  const text = await req.text().catch(() => "");
+  if (text.length > MAX) return NextResponse.json({ error: "Πολύ μεγάλο αίτημα." }, { status: 413 });
+  let body: unknown = null;
+  try { body = JSON.parse(text); } catch { body = null; }
   try {
-    const ask = parseSpecAiAsk(await req.json().catch(() => null));
+    const ask = parseSpecAiAsk(body);
     return NextResponse.json({ picks: await suggestSpecMap(ask) });
   } catch (e) {
     if (e instanceof UserError) return NextResponse.json({ error: e.message }, { status: 422 });

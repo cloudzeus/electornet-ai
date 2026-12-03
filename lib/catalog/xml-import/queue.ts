@@ -6,8 +6,7 @@ import { attachAssets, productFolderId } from "@/lib/catalog/product-images";
 import { configForHeaders, UserError } from "@/lib/catalog/foreign-import/core";
 import { planForeign, applyForeign, type ForeignPlanRow } from "@/lib/catalog/foreign-import/server";
 // XML feeds: χωρίς Icecat/EPREL (προγραμματισμένη εισαγωγή όλου του feed)
-import { ENRICH_OFF } from "@/lib/catalog/import-hub/enrich-sources";
-import { linkRows, mediaOff, type LinkRow } from "@/lib/catalog/xml-import/link-core";
+import { linkRows, mediaOff, xmlEngineOpts, type LinkRow } from "@/lib/catalog/xml-import/link-core";
 import { itemWriteEnabled } from "@/lib/softone/item-write";
 import { mergeEdits } from "@/lib/catalog/xml-import/diff-core";
 import { loadFeed, type ItemFilter } from "@/lib/catalog/xml-import/feed";
@@ -247,7 +246,7 @@ export async function drain(feedId: string, max = BATCH, staffId: string | null 
   let pending = 0, waiting = 0;
   const waitingIds = new Set<string>();
   try {
-    const plan = await planForeign({ fileName: `${XML_JOB_PREFIX}${feed.supplier.name}`, sheet: matrix, headerRow: 0, config, opts: { policy: feed.policy, priceMode: feed.priceMode === "retail" ? "retail" : "cost", enrich: ENRICH_OFF } }, staffId);
+    const plan = await planForeign({ fileName: `${XML_JOB_PREFIX}${feed.supplier.name}`, sheet: matrix, headerRow: 0, config, opts: xmlEngineOpts(feed) }, staffId);
     const res = await applyForeign(plan.jobId, [...rowOf.keys()], staffId);
     pending = res.pending; waiting = res.waiting;
     for (const n of res.waitingRows) { const it = rowOf.get(n); if (it) waitingIds.add(it.id); }

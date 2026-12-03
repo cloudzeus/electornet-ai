@@ -12,6 +12,8 @@ export const maxDuration = 120;
 export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user || !can(session.user.permissions, "catalog.products.write")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  // πριν διαβαστεί το σώμα: όχι πολλά MB στη μνήμη για να απορριφθούν μετά (+64 KB για τα πλαίσια του multipart)
+  if (Number(req.headers.get("content-length") ?? 0) > HUB_MAX_MB * 1024 * 1024 + 64 * 1024) return NextResponse.json({ error: `Μέγιστο μέγεθος ${HUB_MAX_MB} MB.` }, { status: 413 });
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "Δεν ήρθε αρχείο." }, { status: 400 });

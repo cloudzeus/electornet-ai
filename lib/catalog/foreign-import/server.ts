@@ -23,6 +23,7 @@ import { loadCategoryContext, rememberCategories, eprelGroupOfModels, categoryMe
 import { scoreCategories, topCandidates, agreedCategories, learnablePaths, tallyVotes, categoryMemoryKey, labelNorm, scorePaths, type CatHow, type CatPick, type CatCandidate, type CatContext, type PathScore, type Votes } from "@/lib/data-import";
 import { collectLabels, matchLabels, decideMatches, uniformValue, specWrite, valueNorm, type LabelStat, type LabelMatch, type TargetDef, type Decided } from "@/lib/data-import";
 import { specValuesByKey, siteSpecValues, type SpecValues } from "@/lib/catalog/import-hub/spec-values";
+import { engineSteps, cacheByName } from "@/lib/catalog/foreign-import/unattended-core";
 import { loadLabelMemory, rememberLabels, labelMemoryOn } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory, rememberValues, valueMemoryOn } from "@/lib/catalog/import-hub/value-memory";
 import { seenChanged, SEEN_CHANGED, primaryEnergyKey, type Source, type PreviewRow } from "@/lib/data-import";
@@ -43,8 +44,12 @@ export type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/pla
 /** writeOn / priceOn = ο διακόπτης του SoftOne και η εγγραφή τιμής web (S1_WEB_PRICE_WRITE) τη στιγμή της προεπισκόπησης (ο χρήστης ενέκρινε αυτό που είδε) */
 /** Τι επιτρέπεται να αλλάξει σε υπάρχοντα είδη και πώς βγαίνει η τιμή (XML προμηθευτές)· χωρίς αυτό = «μόνο κενά» και κόστος × markup, όπως στο Excel. */
 /** `enrich`: «Συμπλήρωση από Icecat και EPREL» — απουσία = και τα δύο ανοιχτά */
-export type EngineOpts = { policy: UpdatePolicy; priceMode: "cost" | "retail"; enrich?: EnrichOpts; /** «Εξαίρεση Web» ειδών που υπάρχουν ήδη· απουσία = καμία αλλαγή */ webExcluded?: WebExcludedOpts; /** «Μόνο συμπλήρωση»: τα νέα μένουν «καμία αλλαγή» */ noCreate?: boolean };
+export type EngineOpts = { policy: UpdatePolicy; priceMode: "cost" | "retail"; enrich?: EnrichOpts; /** «Εξαίρεση Web» ειδών που υπάρχουν ήδη· απουσία = καμία αλλαγή */ webExcluded?: WebExcludedOpts; /** «Μόνο συμπλήρωση»: τα νέα μένουν «καμία αλλαγή» */ noCreate?: boolean;
+  /** XML του scheduler (κανείς δεν βλέπει την οθόνη): χωρίς καταρράκτη/μνήμη κατηγοριών, τιμές από κρυφή μνήμη (`engineSteps`) */ unattended?: boolean };
 const DEFAULT_OPTS: EngineOpts = { policy: DEFAULT_POLICY, priceMode: "cost" };
+// XML του scheduler: οι δικές μας τιμές (ενιαία μορφή στην εγγραφή) ανά όνομα, 10 λεπτά — όχι groupBy σε κάθε παρτίδα των 10
+const VALUES_TTL = 10 * 60_000;
+const specValuesCached = cacheByName(specValuesByKey, labelNorm, VALUES_TTL), siteValuesCached = cacheByName(siteSpecValues, (k) => k, VALUES_TTL);
 type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number; config: MappingConfig; writeOn?: boolean; priceOn?: boolean; results?: Record<number, string>; opts?: EngineOpts;
   /** ό,τι βρήκαν Icecat / EPREL στην προεπισκόπηση, ανά γραμμή: η εκτέλεση γράφει αυτό (δεν ξαναψάχνει)· `later` = ψάχνεται στην εκτέλεση */
   enriched?: Record<number, Enriched> };
@@ -166,7 +171,9 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   // Icecat που φέραμε πριν την κατηγορία (rowNo → απάντηση), όσες δεν πρόλαβαν, και ο χρόνος που πήρε (αφαιρείται από τη συμπλήρωση)
   const icecatPre = new Map<number, IcecatHit>(), icecatLate = new Set<number>();
   let icecatSpent = 0;
-  const noCat = foreign.filter((r) => !r.categoryId && mtrlOf.get(r.rowNo) == null);
+  const steps = engineSteps(opts.unattended);
+  // XML χωρίς άνθρωπο: καμία κατηγορία από τεκμήρια — μένει η αντιστοίχιση του feed, τα νέα χωρίς κατηγορία πάνε σε αναμονή
+  const noCat = steps.cascade ? foreign.filter((r) => !r.categoryId && mtrlOf.get(r.rowNo) == null) : [];
   if (noCat.length) {
     // Τα είδη ΟΛΟΥ του αρχείου που υπάρχουν ήδη έχουν κατηγορία: «η διαδρομή Χ του προμηθευτή = η δική μας Υ»
     const knownAll = all.filter((r) => allMtrl.get(r.rowNo) != null);
@@ -254,7 +261,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   // Ενιαίες τιμές: οι δικές μας τιμές ανά κλειδί σε ΟΛΕΣ τις ομάδες (χαρακτηριστικά του SoftOne και «μόνο στο site») — μόνο ανάγνωση.
   // Μετά το applyCellsLater: τα κελιά που πέρασαν τώρα στην ομάδα τους έχουν κι αυτά κλειδιά «μόνο στο site».
   const siteKeys = [...new Set(foreign.flatMap((r) => Object.keys(r.siteSpecs ?? {})))];
-  const [specVals, siteVals] = await Promise.all([specValuesByKey([...groups.values()].flatMap((g) => g.specs.map((x) => x.name))), siteSpecValues(siteKeys)]);
+  const [specVals, siteVals] = await Promise.all([(steps.cachedValues ? specValuesCached : specValuesByKey)([...groups.values()].flatMap((g) => g.specs.map((x) => x.name))), (steps.cachedValues ? siteValuesCached : siteSpecValues)(siteKeys)]);
   // ΦΠΑ για νέα είδη: ο συχνότερος συντελεστής των ειδών της ίδιας ομάδας (όπως το createInSoftone παίρνει ΦΠΑ από αδελφό είδος)
   const newGroups = [...new Set([...groupOfCat.values()].filter((g): g is number => g != null))];
   const vatPairs = newGroups.length ? await db.s1Item.groupBy({ by: ["specGroupS1Id", "vatS1Id"], where: { specGroupS1Id: { in: newGroups }, missing: false }, _count: { _all: true } }) : [];
@@ -923,7 +930,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
   } });
   // «Η διαδρομή Χ του προμηθευτή = η δική μας Υ»: μνήμη μόνο αν η παρτίδα πέρασε χωρίς σφάλμα, η ψήφος του αρχείου είναι βέβαιη και
   // ΟΛΕΣ οι νέες γραμμές της διαδρομής που εκτελέστηκαν (με όποιο τεκμήριο, ή χωρίς κατηγορία) είναι στην ίδια κατηγορία
-  if (!errors.length) await rememberCategories(learnablePaths(learned, sel.filter((c) => c.mtrl == null && !c.plan.problem && !c.obsolete).map((c) => ({ value: c.row.categoryRaw, categoryId: c.row.categoryId }))));
+  if (!errors.length && engineSteps(stored.opts?.unattended).rememberCategories) await rememberCategories(learnablePaths(learned, sel.filter((c) => c.mtrl == null && !c.plan.problem && !c.obsolete).map((c) => ({ value: c.row.categoryRaw, categoryId: c.row.categoryId }))));
   return { done, waiting, pending, errors, notes, waitingRows, stale: [...changed] }; // και η «αντιστοίχιση άλλαξε»: θέλει νέα προεπισκόπηση, όχι επανάληψη
 }
 
