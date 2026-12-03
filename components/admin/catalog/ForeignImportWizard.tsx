@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Loader2, PackagePlus, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
 import { suggestTarget, unknownHeader, configForHeaders, toRows, composeValue, mergeMedia, COMPOSITE_UNITS, type ComposeField, type ForeignRow, type MappingConfig, type SpecCellMap, type Target } from "@/lib/catalog/foreign-import/core";
 import { ComposeBuilder, LivePreview, destLabel, type LiveInfo } from "@/components/admin/catalog/ForeignColumns";
-import { encodeTarget, decodeTarget, valuesAfter, countsAfter, autoMatch, codeQuestion, answerCodes, categoryMapFor, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
+import { encodeTarget, decodeTarget, smartColumns, type ColWhy, valuesAfter, countsAfter, autoMatch, codeQuestion, answerCodes, categoryMapFor, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { detectComposite, suggestDecode, type CompositeDecode } from "@/lib/data-import/composite";
 import { brokenBarcode } from "@/lib/data-import/health";
 import { statusValues } from "@/lib/data-import/columns";
 import { OneOfQuestion, ValueMapQuestion, OrderQuestion, Notice } from "@/components/data-import/ColumnQuestions";
 import { CompositeDecoder } from "@/components/data-import/CompositeDecoder";
+import { HierarchyHint, ContentHint } from "@/components/data-import/ColumnHints";
 import type { Choice } from "@/components/data-import/ChoiceSelect";
 import { LABELS_EL, fmt } from "@/components/data-import/labels.el";
 import { PathCategories } from "@/components/admin/catalog/import-hub/PathCategories";
@@ -69,6 +70,7 @@ const TARGETS: { group: string; items: { value: string; label: string; help: str
   ] },
   { group: "Χαρακτηριστικά & πολυμέσα", items: [
     { value: "spec", label: "Χαρακτηριστικό", help: "Γίνεται χαρακτηριστικό με την ετικέτα που γράφεις — μόνο αν υπάρχει στην ομάδα του είδους και δεν έχει ήδη τιμή." },
+    { value: "siteSpec", label: "Χαρακτηριστικό μόνο στο site", help: LABELS_EL.cells.siteLine },
     { value: "specCell", label: "Χαρακτηριστικά σε ένα κελί", help: "Κελί με πολλά «Ετικέτα: τιμή» μαζί. Κάθε ετικέτα αντιστοιχίζεται σε χαρακτηριστικό της ομάδας, στην καρτέλα «Κατηγορίες και χαρακτηριστικά»." },
     { value: "composite", label: "Σύνθετο κελί (πολλές τιμές)", help: "Π.χ. «10.6 x 9.4 x 15.8»: λες πιο κάτω τι είναι κάθε τιμή και σε ποια μονάδα. Χωρίς αυτό δεν γράφεται τίποτα." },
     { value: "media:image", label: "Φωτογραφίες (διευθύνσεις)", help: "URL φωτογραφιών: κατεβαίνουν και προστίθενται στο προϊόν (δεν αντικαθιστούν τις υπάρχουσες)." },
@@ -172,6 +174,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const [pathOrder, setPathOrder] = useState<number[]>([]);
   const [statusMap, setStatusMap] = useState<Record<string, "active" | "obsolete" | null>>({});
   const [specCellMap, setSpecCellMap] = useState<SpecCellMap>({});
+  /** γιατί προτάθηκε ο στόχος μιας στήλης (ιεραρχία / περιεχόμενο)· σβήνει με κάθε ρητή επιλογή */
+  const [colWhy, setColWhy] = useState<Record<number, ColWhy>>({});
   /** ετικέτες κελιού με σύνθετη τιμή: αποκωδικοποίηση που επιβεβαίωσε ο χρήστης · οι ομάδες ετικετών που φορτώθηκαν */
   const [specCellDecode, setSpecCellDecode] = useState<Record<string, CompositeDecode>>({});
   const [cellGroups, setCellGroups] = useState<CellGroup[]>([]);
@@ -201,9 +205,10 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const initColumns = (sh: InspectSheet, hr: number, m: SavedMappingRef | null) => {
     const hs = sh.preview[hr] ?? [];
     const cfg = m ? configForHeaders(m.config, hs) : null;
-    const next: Record<number, string> = {}, lbl: Record<number, string> = {}, ask = new Set<number>(), dec: Record<number, CompositeDecode> = {}, ok = new Set<number>();
+    const next: Record<number, string> = {}, lbl: Record<number, string> = {}, ask = new Set<number>(), dec: Record<number, CompositeDecode> = {}, ok = new Set<number>(), base: Target[] = [];
     for (let i = 0; i < sh.cols.length; i++) {
       const t: Target = cfg ? cfg.columns[i] ?? { kind: "ignore" } : suggestTarget(hs[i] ?? "", samplesOf(sh, i, hr).slice(0, 300));
+      base[i] = t;
       next[i] = encodeTarget(t);
       lbl[i] = t.kind === "spec" ? t.label : (hs[i] ?? "").trim();
       if (t.kind === "composite") { const d = t.decode ?? draftDecode(sh, i, hr); if (d) dec[i] = d; if (t.decode) ok.add(i); }
@@ -211,7 +216,11 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       if (!cfg && t.kind === "ignore" && unknownHeader(hs[i] ?? "") && valuesAfter(sh.cols[i], hr)?.length !== 0) ask.add(i);
     }
     for (const i of cfg?.pathColumns ?? []) next[i] = "pathPart";
-    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setCellGroups([]); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
+    // χωρίς αποθηκευμένη αντιστοίχιση: ιεραρχία στηλών και περιεχόμενο πάνω από τις αδύναμες προτάσεις της επικεφαλίδας
+    const sm = cfg ? null : smartColumns(sh, hs, base);
+    for (const [k, t] of Object.entries(sm?.targets ?? {})) { const i = Number(k); next[i] = t === "pathPart" ? "pathPart" : encodeTarget(t); ask.delete(i); }
+    setColWhy(sm?.why ?? {});
+    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setCellGroups([]); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
     setCols(next); setLabels(lbl); setUnsure(ask); setCompose(cfg?.compose ?? []); setLiveIdx(0);
     setCatSpecs(cfg?.catSpecs ?? {}); setRowCats({}); setAi(null); aiSeq.current++; setCatMode(cfg?.sheetCategoryId ? "one" : "ai");
     if (m?.config.price) setPriceOpts(m.config.price);
@@ -310,9 +319,10 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   /** Απάντηση σε στήλη-ερώτηση (ή οποιαδήποτε αλλαγή στόχου): η στήλη παύει να είναι ερώτηση. */
   const setTarget = (i: number, raw: string) => {
     const nv = raw.startsWith("spec::") ? "spec" : raw;
+    setColWhy((w) => { if (!(i in w)) return w; const x = { ...w }; delete x[i]; return x; });
     if (raw.startsWith("spec::")) setLabels((l) => ({ ...l, [i]: raw.slice(6) }));
     setCols((c) => ({ ...c, [i]: nv }));
-    if (nv === "spec" && !(labels[i] ?? "").trim()) setLabels((l) => ({ ...l, [i]: (headers[i] ?? "").trim() }));
+    if ((nv === "spec" || nv === "siteSpec") && !(labels[i] ?? "").trim()) setLabels((l) => ({ ...l, [i]: (headers[i] ?? "").trim() }));
     if (nv === "composite" && !decodes[i] && sheet) { const d = draftDecode(sheet, i, headerRow); if (d) setDecodes((x) => ({ ...x, [i]: d })); }
     if (nv !== "composite") setDecoded((s) => drop(s, i));
     setPathOrder((o) => (nv === "pathPart" ? (o.includes(i) ? o : [...o, i]) : o.filter((x) => x !== i)));
@@ -320,7 +330,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     touch();
   };
   const answerAll = (nv: string) => { for (const i of unsure) setTarget(i, nv); };
-  const specMissing = Object.entries(cols).some(([i, t]) => t === "spec" && !(labels[Number(i)] ?? "").trim());
+  const specMissing = Object.entries(cols).some(([i, t]) => (t === "spec" || t === "siteSpec") && !(labels[Number(i)] ?? "").trim());
   const mapped = Object.values(cols).filter((t) => t !== "ignore").length;
   const hasKey = Object.values(cols).some((t) => KEY_TARGETS.has(t));
   const config = (): MappingConfig => {
@@ -638,7 +648,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
         // στήλες που περνούν ως χαρακτηριστικό σε κάποια από τις κατηγορίες της καρτέλας «Κατηγορίες και χαρακτηριστικά»
         const usedCols = new Set([...Object.entries(cols).filter(([, t]) => t !== "ignore").map(([i]) => Number(i)), ...usedInCompose.keys()]);
         const inCats = catUsed;
-        const off = all.filter((c) => (cols[c.i] ?? "ignore") === "ignore" && !unsure.has(c.i) && !usedInCompose.has(c.i) && !inCats.has(c.i));
+        // στήλη που αγνοείται με εύρημα περιεχομένου (π.χ. ίδια με το Όνομα) έχει απαντηθεί: μένει στη λίστα με τον λόγο της
+        const off = all.filter((c) => (cols[c.i] ?? "ignore") === "ignore" && !unsure.has(c.i) && !usedInCompose.has(c.i) && !inCats.has(c.i) && !colWhy[c.i]);
         // Αγνοημένη στήλη με τιμές μένει σε κοινή θέα: μπορεί να είναι χαρακτηριστικό που χάνεται· κρύβονται μόνο οι κενές
         const idle = off.filter((c) => c.ex.length > 0), quiet = off.filter((c) => !c.ex.length);
         const shown = all.filter((c) => !off.includes(c));
@@ -655,14 +666,20 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 <span className="text-eu-ink-3 text-[length:var(--fs-12)] truncate">{c.ex.length ? c.ex.join(" · ") : "κενή στις πρώτες γραμμές"}</span>
                 {usedInCompose.has(c.i) && <span className="inline-flex items-center gap-1 text-eu-blue text-[length:var(--fs-12)]"><Link2 className="size-3" aria-hidden />μέρος του σύνθετου: {usedInCompose.get(c.i)}</span>}
                 {inCats.has(c.i) && v === "ignore" && <span className="inline-flex items-center gap-1 text-eu-blue text-[length:var(--fs-12)]"><ListChecks className="size-3" aria-hidden />χαρακτηριστικό ανά κατηγορία</span>}
-                {!ask && t && v !== "ignore" && <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">{t.help}</span>}
+                {!ask && t && v !== "ignore" && !colWhy[c.i] && <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">{t.help}</span>}
+                {(() => {
+                  const w = colWhy[c.i];
+                  if (w?.kind === "hier") return <HierarchyHint help="foreign.columns.hierarchy" parent={(headers[w.link.parent] ?? "").trim() || colName(w.link.parent)} childValues={w.link.childValues} level={w.level} top={w.link.top} paths={w.link.paths} before={w.link.parentValues} />;
+                  if (w?.kind === "content") return <ContentHint help="foreign.columns.content" why={w.finding.why} meter={w.finding.meter} sure={w.finding.sure} ignore={w.finding.target === "ignore"} />;
+                  return null;
+                })()}
               </div>
               <div className="col-span-2 sm:col-span-1 grid gap-2 min-w-0">
                 <select aria-label={`Στόχος της στήλης ${colName(c.i)} ${c.h}`} value={ask ? "" : v} onChange={(e) => setTarget(c.i, e.target.value)} className={input}>
                   {ask && <option value="" disabled>Διάλεξε τι είναι…</option>}
                   {TARGETS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((o) => <option key={o.value} value={o.value}>{o.value === "ignore" && usedInCompose.has(c.i) ? "Μόνο στο σύνθετο πεδίο" : o.label}</option>)}</optgroup>)}
                 </select>
-                {v === "spec" && !ask && <input aria-label={`Ετικέτα χαρακτηριστικού για τη στήλη ${colName(c.i)}`} value={labels[c.i] ?? ""} onChange={(e) => { const nv = e.target.value; setLabels((l) => ({ ...l, [c.i]: nv })); touch(); }} maxLength={80} placeholder="Ετικέτα, π.χ. Χρώμα" className={`${input} ${(labels[c.i] ?? "").trim() ? "" : "border-eu-red"}`} />}
+                {(v === "spec" || v === "siteSpec") && !ask && <input aria-label={`Ετικέτα χαρακτηριστικού για τη στήλη ${colName(c.i)}`} value={labels[c.i] ?? ""} onChange={(e) => { const nv = e.target.value; setLabels((l) => ({ ...l, [c.i]: nv })); touch(); }} maxLength={80} placeholder="Ετικέτα, π.χ. Χρώμα" className={`${input} ${(labels[c.i] ?? "").trim() ? "" : "border-eu-red"}`} />}
                 {ask && <div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={() => setTarget(c.i, "spec")}>Χαρακτηριστικό</button><button type="button" className={secondary} onClick={() => setTarget(c.i, "ignore")}>Αγνόηση</button></div>}
               </div>
             </li>

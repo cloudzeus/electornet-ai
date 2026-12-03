@@ -3,15 +3,35 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { CellMapper, type CellGroup } from "@/components/data-import/CellMapper";
 import { CompositeDecoder } from "@/components/data-import/CompositeDecoder";
+import { CommonLabels, type CommonItem } from "@/components/data-import/CommonLabels";
+import { MissingLabels } from "@/components/data-import/MissingLabels";
+import { commonLabels, missingLabels, missingText, unplacedOf } from "@/lib/data-import/common-labels";
 import { Notice } from "@/components/data-import/ColumnQuestions";
 import type { Choice } from "@/components/data-import/ChoiceSelect";
 import type { SpecCellGroup } from "@/lib/catalog/foreign-import/server";
-import { COMPOSITE_UNITS } from "@/lib/catalog/foreign-import/core";
+import { COMPOSITE_UNITS, labelExample } from "@/lib/catalog/foreign-import/core";
 import { labelNorm } from "@/lib/data-import/label-match";
 import { detectComposite, splitComposite, decodeComposite, suggestDecode, type CompositeDecode, type CompositeGuess } from "@/lib/data-import/composite";
 import { askCategories } from "./PathCategories";
 
-const EXTRA: Choice[] = [{ key: "ignore", label: "Αγνόηση", group: "Άλλο" }, { key: "desc", label: "Στην περιγραφή («Ετικέτα: τιμή»)", group: "Άλλο" }];
+const EXTRA: Choice[] = [{ key: "ignore", label: "Αγνόηση", group: "Άλλο" }, { key: "desc", label: "Στην περιγραφή («Ετικέτα: τιμή»)", group: "Άλλο" }, { key: "site", label: "Μόνο στο site (όχι SoftOne)", group: "Άλλο" }];
+const EXTRA_KEYS = EXTRA.map((c) => c.key);
+
+/** Κοινές ετικέτες (σε πολλές ομάδες) → γραμμές του CommonLabels: στόχοι που υπάρχουν σε όλες, «Πριν: …», παράδειγμα ανάγνωσης. */
+export function commonItems(groups: CellGroup[], value: Record<string, Record<string, string>>): CommonItem[] {
+  const nameOf = (k: string) => [...groups.flatMap((g) => g.targets), ...EXTRA].find((c) => c.key === k)?.label.replace(/ \(πεδίο είδους\)$/, "") ?? k;
+  return commonLabels(groups, value, EXTRA_KEYS).map((c) => {
+    const ls = groups.flatMap((g) => g.labels.filter((l) => l.key === c.key));
+    const choices = c.targets.map((k) => [...groups.flatMap((g) => g.targets), ...EXTRA].find((x) => x.key === k)!).filter(Boolean);
+    const sample = ls.flatMap((l) => l.samples)[0] ?? "";
+    return {
+      key: c.key, label: c.label, items: c.items, groups: c.groups.length, choices, value: c.value ?? "",
+      ...(c.before.length ? { before: c.before.map((b) => `${b.target ? `«${nameOf(b.target)}»` : "χωρίς επιλογή"} σε ${b.groups} ${b.groups === 1 ? "ομάδα" : "ομάδες"}`).join(", ") } : {}),
+      example: c.value ? labelExample(c.value, c.label, sample) : null,
+      ...(!c.value && ls.some((l) => l.suggestion?.how === "synonym") ? { tag: { tone: "maybe" as const, text: "Συνώνυμο: έλεγξέ το" } } : {}),
+    };
+  });
+}
 
 // ---- σύνθετες τιμές (κοινά με τις σύνθετες στήλες του βήματος 2) ----
 const LEN_UNITS = [{ key: "mm", label: "mm" }, { key: "cm", label: "εκ." }, { key: "m", label: "m" }], MASS_UNITS = [{ key: "g", label: "g" }, { key: "kg", label: "kg" }];
@@ -50,12 +70,12 @@ export const toCellGroup = (g: SpecCellGroup): CellGroup => ({
   labels: g.labels.map((l) => ({ key: labelNorm(l.label), label: l.label, count: l.count, samples: l.samples, ...(l.key && l.how !== "none" ? { suggestion: { key: l.key, how: l.how } } : {}) })),
 });
 
-/** Οι βέβαιες προτάσεις (μνήμη, ίδιο όνομα) μπαίνουν μόνες τους· η «παρόμοια» θέλει «Δέξου». Δεν πειράζει ό,τι έχει ήδη επιλογή. */
+/** Οι βέβαιες προτάσεις (μνήμη, ίδιο όνομα) μπαίνουν μόνες τους· η «παρόμοια» και το «συνώνυμο» θέλουν «Δέξου». Δεν πειράζει ό,τι έχει ήδη επιλογή. */
 export function prefillCells(groups: CellGroup[], value: Record<string, Record<string, string>>): Record<string, Record<string, string>> {
   const out = { ...value };
   for (const g of groups) {
     const m = { ...(out[g.key] ?? {}) };
-    for (const l of g.labels) if (!m[l.key] && l.suggestion && l.suggestion.how !== "similar") m[l.key] = l.suggestion.key;
+    for (const l of g.labels) if (!m[l.key] && l.suggestion && l.suggestion.how !== "similar" && l.suggestion.how !== "synonym") m[l.key] = l.suggestion.key;
     out[g.key] = m;
   }
   return out;
@@ -97,7 +117,13 @@ export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, valu
   if (!groups.length) return <Notice tone="info">Οι ετικέτες του κελιού αντιστοιχίζονται ανά ομάδα χαρακτηριστικών: δώσε πρώτα κατηγορία στις διαδρομές (ή μία για όλο το φύλλο).</Notice>;
   return (
     <div className="grid gap-4 min-w-0">
-      <CellMapper help="foreign.speccell" groups={groups} extraChoices={EXTRA} value={value} onChange={onChange} />
+      <CommonLabels help="foreign.speccell.common" items={commonItems(groups, value)} groups={groups.length}
+        onChange={(key, target) => { for (const g of groups) if (g.labels.some((l) => l.key === key) && (EXTRA_KEYS.includes(target) || g.targets.some((t) => t.key === target))) onChange(g.key, key, target); }} />
+      <CellMapper help="foreign.speccell" groups={groups} extraChoices={EXTRA} value={value} onChange={onChange}
+        onBulk={(gk, target) => { const g = groups.find((x) => x.key === gk); if (g) for (const l of unplacedOf(g, value)) onChange(gk, l.key, target); }} />
+      <MissingLabels help="foreign.speccell.unplaced" items={missingLabels(groups, value).map((m) => ({ id: `${m.group}\u0001${m.key}`, label: m.label, groupTitle: m.groupTitle, count: m.count, site: value[m.group]?.[m.key] === "site" }))}
+        text={(ids) => missingText(missingLabels(groups, value).filter((m) => ids.includes(`${m.group}\u0001${m.key}`)))}
+        onSite={(ids) => { for (const id of ids) { const [g, k] = id.split("\u0001"); onChange(g, k, "site"); } }} />
       {labelsToDecode(groups, value).map((l) => {
         const d = drafts[l.key] ?? decodes[l.key] ?? suggestDecode(l.guess, l.label, AXES), s = decoderSamples(l.guess, d);
         return (

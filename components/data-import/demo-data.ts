@@ -113,6 +113,15 @@ export const DEMO_PATHS: PathItem[] = [
   { key: "d", trail: ["Power", "Portable"], rows: 58, names: ["PB-10000-K"], sure: false,
     candidates: [{ id: "c-pb", label: "Κινητά › Power banks", share: 0.7, evidence: ["λέξεις του ονόματος"], why: ["Το όνομα λέει «Power bank»"] }] },
   { key: "e", trail: ["Misc", "Promo"], rows: 7, names: ["GIFT-BOX-1"], sure: false, candidates: [] },
+  // Task 14c: «Ίδιο όνομα» + κάλυψη χαρακτηριστικών, «Συνώνυμο» (ποτέ μόνο του βέβαιο)
+  { key: "f", trail: ["Mobiles", "Smartphones"], rows: 58, names: ["NOVA A55", "NOVA X9"], sure: true,
+    candidates: [
+      { id: "c-sm", label: "Κινητά › Smartphones", share: 0.81, evidence: ["Ίδιο όνομα", "Χαρακτηριστικά 19/22"], why: ["Ίδιο όνομα: η διαδρομή «Smartphones» → «Smartphones»"], coverage: { hit: 19, of: 22 } },
+      { id: "c-sw", label: "Wearables › Smartwatches", share: 0.11, evidence: ["λέξεις του ονόματος"], why: [], coverage: { hit: 5, of: 22 } },
+      { id: "c-tb", label: "Υπολογιστές › Tablets", share: 0.08, evidence: ["παρόμοιο είδος"], why: [], coverage: { hit: 12, of: 22 } },
+    ] },
+  { key: "g", trail: ["Audio", "True Wireless"], rows: 78, names: ["ZQ-BUDS-3"], sure: false,
+    candidates: [{ id: "c-hp", label: "Ήχος › Ακουστικά › Ψείρες", share: 0.64, evidence: ["Συνώνυμο"], why: ["«True Wireless» = «Ψείρες» στο λεξικό συνωνύμων (έλεγξέ το)"] }] },
 ];
 export const DEMO_COMPOSITE = {
   column: "Dimensions",
@@ -131,4 +140,31 @@ export const DEMO_CELL_GROUPS: CellGroup[] = [{
     { key: "κωδικος συσκευασιας", label: "Κωδικός συσκευασίας", count: 12, samples: ["PK-22"] },
   ],
 }];
+// Task 14c: κοινές ετικέτες σε πολλές ομάδες, συνώνυμο, ετικέτες χωρίς θέση
+const DIMS_T = { key: "field:dims", label: "Διαστάσεις (πεδίο είδους)", group: "Πεδία είδους" }, W_T = { key: "field:weightKg", label: "Βάρος (πεδίο είδους)", group: "Πεδία είδους" }, G_T = { key: "field:guaranteeMonths", label: "Εγγύηση (πεδίο είδους)", group: "Πεδία είδους" };
+const commonOf = (n: number) => [
+  { key: "brand", label: "Brand", count: 40 * n, samples: ["NOVA"] },
+  { key: "βαρος", label: "Βάρος (gr)", count: 22 * n, samples: ["180", "240"] },
+  { key: "διαρκεια εγγυησης", label: "Διάρκεια εγγύησης", count: 30 * n, samples: ["2 Χρόνια"] },
+];
+export const DEMO_CELL_GROUPS_14C: CellGroup[] = [
+  { ...DEMO_CELL_GROUPS[0], targets: [...DEMO_CELL_GROUPS[0].targets, G_T], labels: [...DEMO_CELL_GROUPS[0].labels.filter((l) => l.key !== "βαρος"), ...commonOf(2)] },
+  { key: "901", title: "Φορητά ηχεία", targets: [{ key: "Ισχύς", label: "Ισχύς", group: "Χαρακτηριστικά της ομάδας" }, W_T, G_T, DIMS_T],
+    labels: [...commonOf(1), { key: "μεγιστη ισχυς σε watt", label: "Μέγιστη ισχύς σε WATT", count: 30, samples: ["20"], suggestion: { key: "Ισχύς", how: "synonym" } },
+      { key: "αδιαβροχο", label: "Αδιάβροχο", count: 27, samples: ["IPX7"] }, { key: "διαρκεια μπαταριας", label: "Διάρκεια μπαταρίας", count: 25, samples: ["12 ώρες"] },
+      { key: "bluetooth", label: "Bluetooth", count: 24, samples: ["5.3"] }, { key: "φωτισμος", label: "Φωτισμός", count: 9, samples: ["RGB"] }] },
+  { key: "902", title: "Θήκες κινητών", targets: [{ key: "Χρώμα", label: "Χρώμα", group: "Χαρακτηριστικά της ομάδας" }, W_T, G_T, DIMS_T],
+    labels: [...commonOf(3), { key: "διαστασεις πxυxβ mm", label: "Διαστάσεις ΠxΥxΒ mm (με βάση)", count: 63, samples: ["1230x770x240"] },
+      { key: "υλικο θηκης", label: "Υλικό θήκης", count: 158, samples: ["Σιλικόνη"] }, { key: "συμβατο μοντελο", label: "Συμβατό μοντέλο", count: 152, samples: ["NOVA A55"] }] },
+];
+/** αρχικές επιλογές: διαφορετικές ανά ομάδα για το «Brand» → «Πριν: …» */
+export const DEMO_CELL_VALUE_14C: Record<string, Record<string, string>> = { "814": { brand: "ignore", "χρωμα": "Χρώμα" }, "902": { brand: "ignore" } };
+export const DEMO_HIER = { parent: "SubCategory1", childValues: 41, level: 3, paths: 66, before: 29,
+  top: { parent: "Αξεσουάρ προστασίας", rows: 1920, parts: [{ value: "Θήκες κινητών", rows: 1650 }, { value: "Προστασία οθόνης", rows: 120 }, { value: "Θήκες tablet", rows: 70 }, { value: "Τζάμια κάμερας", rows: 45 }, { value: "Λουράκια", rows: 35 }] } };
+export const DEMO_CONTENT = [
+  { column: "Description", why: "Ίδια με το Όνομα σε 91% των ειδών", meter: 0.91, sure: true, ignore: true },
+  { column: "NotesEL", why: "Ελληνικό κείμενο, μέσο μήκος 620 χαρακτήρες", meter: 0.62, sure: true, ignore: false },
+  { column: "NotesEN", why: "Το ίδιο κείμενο στα αγγλικά (υπάρχει και ελληνικό)", meter: 0.6, sure: false, ignore: true },
+  { column: "GroupCode", why: "Μόνο 12 διαφορετικές σύντομες τιμές, μάλλον κωδικοί του προμηθευτή", meter: 0.04, sure: false, ignore: true },
+];
 export const DEMO_STATUS = [{ value: "Active", count: 2610, known: true }, { value: "Obsolete", count: 214, known: true }, { value: "EOL-Q4", count: 52, known: false }];

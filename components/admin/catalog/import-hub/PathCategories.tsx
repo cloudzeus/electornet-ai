@@ -21,8 +21,17 @@ export async function askCategories<T>(what: "paths" | "cells", file: File, shee
 /** Διαδρομή του server → γραμμή του γενικού PathCategoryMapper (τεκμήρια σε απλά ελληνικά). */
 export const toPathItem = (p: PathCategory): PathItem => ({
   key: p.key, trail: p.path.split(/\s*(?:>|›)\s*/).filter(Boolean), rows: p.rows, names: p.names, sure: p.sure, ...(p.memory ? { memory: true } : {}),
-  candidates: p.candidates.map((c) => ({ id: c.categoryId, label: c.label, share: c.share, evidence: c.kinds.map((k) => CAT_SOURCE[k] ?? k), why: c.evidence })),
+  candidates: p.candidates.map((c) => ({
+    id: c.categoryId, label: c.label, share: c.share, evidence: c.kinds.map((k) => chipOf(k, c)), why: c.evidence,
+    ...(c.coverage ? { coverage: c.coverage } : {}),
+  })),
 });
+/** Chip τεκμηρίου: «Ίδιο όνομα» (η διαδρομή έχει το όνομα της κατηγορίας), «Συνώνυμο», «Χαρακτηριστικά N/M» (κάλυψη ετικετών). */
+const chipOf = (k: PathCategory["candidates"][number]["kinds"][number], c: PathCategory["candidates"][number]) =>
+  k === "path" && c.evidence.some((e) => e.startsWith("Ίδιο όνομα")) ? "Ίδιο όνομα"
+    : k === "synonym" ? "Συνώνυμο"
+    : k === "specs" && c.coverage ? `Χαρακτηριστικά ${c.coverage.hit}/${c.coverage.of}`
+    : CAT_SOURCE[k] ?? k;
 
 /**
  * Euronics: κατηγορία ανά διαδρομή του προμηθευτή (βήμα 2). Φέρνει τις διαδρομές όλου του φύλλου (μόνο ανάγνωση) όταν αλλάξουν οι

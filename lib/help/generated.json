@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-03T01:39:16.701Z",
+ "generatedAt": "2026-12-03T02:31:12.755Z",
  "routes": [
   {
    "route": "/admin",
@@ -1417,6 +1417,11 @@
    ],
    "changes": [
     {
+     "hash": "168315b9",
+     "date": "2026-12-03T03:39:52+02:00",
+     "text": "Templates & excel → «Εισαγωγή»: αρχείο προμηθευτή (Excel/CSV) ή λίστα κωδικών δεν βγάζει πια σφάλμα"
+    },
+    {
      "hash": "01d34e4d",
      "date": "2026-12-02T19:43:50+02:00",
      "text": "Κέντρο εισαγωγής, βήμα «Στήλες»: διορθώσεις ελέγχου (μονάδα ρητά, Διαστάσεις στο κελί, χαρακτηριστικά ως στόχοι, μνήμη μόνο με επιβεβαίωση)"
@@ -1460,14 +1465,9 @@
      "hash": "d0766154",
      "date": "2026-12-02T14:58:08+02:00",
      "text": "Εισαγωγή: συμπλήρωση όσων λείπουν για το eshop σε υπάρχον είδος"
-    },
-    {
-     "hash": "75bee7b0",
-     "date": "2026-12-02T14:44:02+02:00",
-     "text": "Εισαγωγή template: upsert"
     }
    ],
-   "updatedAt": "2026-12-02T19:43:50+02:00",
+   "updatedAt": "2026-12-03T03:39:52+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates-d.jpg",
     "mobile": "/api/help-shot/catalog.templates-m.jpg"
@@ -1561,6 +1561,8 @@
     "foreign.create",
     "foreign.missing",
     "foreign.missing-action",
+    "foreign.columns.hierarchy",
+    "foreign.columns.content",
     "hub.summary",
     "hub.rows",
     "hub.diff",
@@ -5522,6 +5524,12 @@
  ],
  "recent": [
   {
+   "hash": "168315b9",
+   "date": "2026-12-03T03:39:52+02:00",
+   "text": "Templates & excel → «Εισαγωγή»: αρχείο προμηθευτή (Excel/CSV) ή λίστα κωδικών δεν βγάζει πια σφάλμα",
+   "routes": []
+  },
+  {
    "hash": "7f8be3f7",
    "date": "2026-12-02T19:47:55+02:00",
    "text": "Κέντρο εισαγωγής, βήμα «Στήλες»: η επιλογή διαδρομής δεν σκεπάζεται από πρόταση AI, κατηγορία ανά είδος ξαναλλάζει, ειδοποίηση για βέβαιες διαδρομές",
@@ -5790,12 +5798,6 @@
    "hash": "75bee7b0",
    "date": "2026-12-02T14:44:02+02:00",
    "text": "Εισαγωγή template: upsert",
-   "routes": []
-  },
-  {
-   "hash": "6e412695",
-   "date": "2026-12-02T14:43:48+02:00",
-   "text": "Σχέδιο: mockup εγκρίθηκε",
    "routes": []
   }
  ],
@@ -6708,6 +6710,12 @@
   "foreign.missing-action": [
    "components/admin/catalog/ForeignImportWizard.tsx"
   ],
+  "foreign.columns.hierarchy": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.columns.content": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
   "catalog.price-change": [
    "components/admin/catalog/KotDialogs.tsx"
   ],
@@ -6861,8 +6869,15 @@
   "foreign.pathcats": [
    "components/admin/catalog/import-hub/PathCategories.tsx"
   ],
+  "foreign.speccell.common": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
+  ],
   "foreign.speccell": [
    "components/admin/catalog/import-hub/SpecCellMapper.tsx"
+  ],
+  "foreign.speccell.unplaced": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx",
+   "components/data-import/CellMapper.tsx"
   ],
   "keyvoto.setup": [
    "components/admin/catalog/keyvoto/KeyvotoExplorer.tsx"
@@ -7728,6 +7743,9 @@
   ],
   "s1log.list": [
    "components/admin/softone/S1LogView.tsx"
+  ],
+  "foreign.pathcats.coverage": [
+   "components/data-import/PathCategoryMapper.tsx"
   ],
   "hub.summary": [
    "components/data-import/PreviewSummary.tsx"

@@ -8,7 +8,7 @@ import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
 /** Μία διαδρομή του προμηθευτή με τις υποψήφιες κατηγορίες της (καλύτερη πρώτη). `evidence` = είδη τεκμηρίων (chips), `why` = 1–3 προτάσεις. */
 export type PathItem = {
   key: string; trail: string[]; rows: number; names: string[];
-  candidates: { id: string; label: string; share: number; evidence: string[]; why: string[] }[];
+  candidates: { id: string; label: string; share: number; evidence: string[]; why: string[]; /** κάλυψη χαρακτηριστικών: ετικέτες των ειδών που υπάρχουν στην ομάδα της */ coverage?: { hit: number; of: number } }[];
   /** η πρώτη υποψήφια είναι βέβαιη (εφαρμόζεται ως προεπιλογή) · από μνήμη */
   sure: boolean; memory?: boolean;
 };
@@ -97,6 +97,29 @@ export function PathCategoryMapper({ help, paths, value, onChange, options, memo
                   {shownCand && <span className="text-muted-foreground text-[length:var(--fs-13)] tabular-nums">{fmt(L.share, { p: Math.round(shownCand.share * 100) })}</span>}
                 </div>
                 {shownCand?.why.map((w) => <p key={w} className="m-0 flex gap-1.5 items-start text-muted-foreground text-[length:var(--fs-13)]"><Lightbulb className="size-[15px] shrink-0 mt-0.5 text-[var(--di-accent-2,var(--primary))]" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{v === undefined ? `${top?.label}: ` : ""}{w}</span></p>)}
+                {(() => {
+                  // κάλυψη χαρακτηριστικών ανά υποψήφια: πράσινη η καλύτερη, γκρι οι υπόλοιπες (και με κείμενο, όχι μόνο χρώμα)
+                  const cov = p.candidates.filter((c) => c.coverage && c.coverage.of > 0);
+                  if (!cov.length) return null;
+                  const best = Math.max(...cov.map((c) => c.coverage!.hit / c.coverage!.of));
+                  return (
+                    <div data-help="foreign.pathcats.coverage" className="grid gap-1 min-w-0">
+                      <span className="text-muted-foreground text-[length:var(--fs-13)]">{L.coverage}</span>
+                      <ul className="m-0 p-0 list-none grid gap-1 min-w-0">
+                        {cov.map((c) => {
+                          const r = c.coverage!.hit / c.coverage!.of, win = r === best;
+                          return (
+                            <li key={c.id} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-2 text-[length:var(--fs-13)] min-w-0" aria-label={fmt(L.coverageRow, { c: c.label, h: c.coverage!.hit, o: c.coverage!.of })}>
+                              <span className={`truncate ${win ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{c.label.split(/\s*(?:>|›)\s*/).pop()}</span>
+                              <span className="block h-2 rounded-full bg-muted overflow-hidden" aria-hidden><span className="block h-full rounded-full" style={{ width: `${Math.max(3, r * 100)}%`, background: win ? toneBg.sure : toneBg.muted }} /></span>
+                              <b className={`tabular-nums ${win ? "text-foreground" : "text-muted-foreground font-normal"}`}>{c.coverage!.hit}/{c.coverage!.of}</b>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })()}
                 {second && (s === "maybe" || s === "sure") && <p className="m-0 text-muted-foreground text-[length:var(--fs-13)] [overflow-wrap:anywhere]">{fmt(L.second, { c: second.label })}</p>}
               </div>
               <div className="flex flex-wrap gap-2 md:flex-col md:items-stretch">
