@@ -216,3 +216,13 @@ test("Icecat: «δεν βρέθηκε» με τη δική μας μάρκα →
   await prefetchIcecat([{ ...r, brandRaw: "ax electronics" }], { icecat, now: () => 0 }, { budgetMs: 1000, cap: 5 });
   assert.deepEqual(asked, ["AX Electronics"]);
 });
+
+test("14f: ετικέτα Icecat σε πεδίο του είδους (μόνο από απόφαση του βήματος) → `fields`, όχι χαρακτηριστικό", async () => {
+  const { deps } = fakes({ icecat: async () => ({ status: "found", specs: [{ key: "Βάρος (χωρίς βάση)", value: "6,6 kg" }, { key: "Βάρος πακέτου", value: "9 kg" }, { key: "Χωρητικότητα", value: "9 kg" }] }) });
+  const out = await enrichRows([row("1")], { icecat: true, eprel: false }, deps, { icecatMap: { 1: { "Βάρος (χωρίς βάση)": "field:weightKg", "Βάρος πακέτου": "ignore" } } });
+  const e = out.get("1")!;
+  assert.deepEqual(e.fields, [{ key: "field:weightKg", label: "Βάρος (χωρίς βάση)", value: "6,6 kg" }]);
+  assert.ok(!e.layers.some((l) => "field:weightKg" in l.specs));
+  // χωρίς απόφαση του βήματος: κανένα πεδίο από Icecat
+  assert.equal((await enrichRows([row("1")], { icecat: true, eprel: false }, deps)).get("1")!.fields, undefined);
+});

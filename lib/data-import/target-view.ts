@@ -20,6 +20,8 @@ export interface TargetRow {
 const isSure = (l: TVLabel) => !!l.suggestion && (l.suggestion.sure ?? ["memory", "exact", "alias"].includes(l.suggestion.how));
 const byCount = (a: TVLabel, b: TVLabel) => b.count - a.count || a.label.localeCompare(b.label, "el");
 const targetOf = (g: TVGroup, v: string | undefined) => (v ? g.targets.find((t) => t.key === v) : undefined);
+/** Πεδίο του είδους που γεμίζει στήλη του αρχείου: «αυτόματα»· ετικέτα μόνο με ρητή επιλογή (γεμίζει τα είδη χωρίς τιμή στη στήλη). */
+const colFed = (t: TVTarget | undefined) => !!t && t.kind === "field" && !!t.auto;
 
 /** Ετικέτες που δεν γράφουν σε κανέναν στόχο της ομάδας (μόνο στο site / περιγραφή / αγνόηση / τίποτα), τα περισσότερα είδη πρώτα. */
 export const restOf = (g: TVGroup, map: GroupMap): TVLabel[] => g.labels.filter((l) => !targetOf(g, map[l.key])).sort(byCount);
@@ -56,7 +58,7 @@ export function prefillGroup(g: TVGroup, saved: GroupMap, touched: ReadonlySet<s
   const map: GroupMap = { ...saved };
   // «μόνο στο site» είναι η προεπιλογή του υπολοίπου, όχι απόφαση: βέβαιη πρόταση (μνήμη, ίδιο όνομα, ισχυρές τιμές) την αντικαθιστά —
   // ΕΚΤΟΣ αν ο χρήστης άγγιξε ρητά την ετικέτα (`touched`: «Κανένα», αλλαγή ετικέτας): η απόφασή του δεν αναιρείται ποτέ
-  for (const l of g.labels) if ((!map[l.key] || (map[l.key] === "site" && !touched.has(l.key) && targetOf(g, l.suggestion?.key))) && isSure(l)) map[l.key] = l.suggestion!.key;
+  for (const l of g.labels) if ((!map[l.key] || (map[l.key] === "site" && !touched.has(l.key) && targetOf(g, l.suggestion?.key))) && isSure(l) && !colFed(targetOf(g, l.suggestion?.key))) map[l.key] = l.suggestion!.key;
   const notes: MovedNote[] = [];
   for (const t of g.targets) {
     const on = g.labels.filter((l) => map[l.key] === t.key).sort(byCount);
@@ -79,21 +81,26 @@ export function targetRows(g: TVGroup, map: GroupMap, dismissed: Set<string> = n
     const sug = (l: TVLabel) => l.suggestion?.key === t.key;
     const options = [...g.labels].sort((a, b) => Number(sug(b)) - Number(sug(a)) || (sug(a) && sug(b) ? Number(isSure(b)) - Number(isSure(a)) || (b.suggestion?.evidence?.score ?? 0) - (a.suggestion?.evidence?.score ?? 0) : 0) || byCount(a, b))
       .map((l) => { const u = targetOf(g, map[l.key]); return { key: l.key, label: l.label, count: l.count, ...(u && u.key !== t.key ? { used: u.label } : {}) }; });
-    if (label) return { i, target: t, status: "ready", label, options };
-    // «Κανένα» κρύβει τις προτάσεις του αρχείου· μια ΝΕΑ πρόταση AI περνά από πάνω (δεν σβήνει το «Κανένα»)
-    const proposal = g.labels.filter((l) => sug(l) && !targetOf(g, map[l.key]) && (!dismissed.has(t.key) || l.suggestion?.how === "ai")).sort((a, b) => Number(isSure(b)) - Number(isSure(a)) || (b.suggestion?.evidence?.score ?? 0) - (a.suggestion?.evidence?.score ?? 0) || byCount(a, b))[0];
+    if (label) return { i, target: t, status: colFed(t) ? "auto" : "ready", label, options };
+    // «Κανένα» κρύβει τις προτάσεις του αρχείου· μια ΝΕΑ πρόταση AI περνά από πάνω (δεν σβήνει το «Κανένα»)· πεδίο από στήλη: μόνο επιλογές
+    const proposal = colFed(t) ? undefined : g.labels.filter((l) => sug(l) && !targetOf(g, map[l.key]) && (!dismissed.has(t.key) || l.suggestion?.how === "ai")).sort((a, b) => Number(isSure(b)) - Number(isSure(a)) || (b.suggestion?.evidence?.score ?? 0) - (a.suggestion?.evidence?.score ?? 0) || byCount(a, b))[0];
     if (proposal) return { i, target: t, status: "look", proposal, options };
     return { i, target: t, status: t.auto ? "auto" : "empty", options };
   });
   return rows.sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.i - b.i).map(({ i: _, ...r }) => r);
 }
 
-/** Μετρητές με ΙΔΙΟ εύρος παντού (επισκόπηση και κεφαλίδα ομάδας): μόνο τα χαρακτηριστικά της λίστας, όχι τα πεδία του είδους. `ready` = από το αρχείο. */
-export const groupCounts = (all: TargetRow[], rows = all.filter((r) => r.target.kind !== "field")) => ({
+/**
+ * Μετρητές με ΙΔΙΟ εύρος παντού (επισκόπηση και κεφαλίδα ομάδας): τα χαρακτηριστικά της λίστας και, από τα πεδία του είδους, μόνο
+ * όσα γεμίζει στήλη του αρχείου («αυτόματα»). `ready` = από το αρχείο.
+ */
+export const groupCounts = (all: TargetRow[], rows = counted(all)) => ({
   ready: rows.filter((r) => r.status === "ready" && !r.source).length,
   icecat: rows.filter((r) => r.status === "ready" && r.source === "icecat").length, eprel: rows.filter((r) => r.status === "ready" && r.source === "eprel").length,
   look: rows.filter((r) => r.status === "look").length, auto: rows.filter((r) => r.status === "auto").length, empty: rows.filter((r) => r.status === "empty").length,
 });
+/** Οι γραμμές που μετρούν: χαρακτηριστικά + πεδία από στήλη. */
+export const counted = (rows: TargetRow[]) => rows.filter((r) => r.target.kind !== "field" || colFed(r.target));
 
 /** Ό,τι βρήκε η αναζήτηση για ΜΙΑ ομάδα: οι ετικέτες του Icecat (με πρόταση, όπως του κελιού) και η κλάση του EPREL. */
 export interface GroupSources { icecat?: { labels: TVLabel[]; searched: number }; eprel?: { target: string; matched: number; searched: number; samples: string[] } }
@@ -117,10 +124,11 @@ export function withSources(rows: TargetRow[], src: GroupSources, picks: SourceP
   const labels = src.icecat?.labels ?? [];
   const out = rows.map((r): TargetRow => {
     const t = r.target.key;
-    if (r.target.kind === "field") return r;
     // «Κανένα»: καμία πηγή — η ετικέτα του Icecat μένει μόνο ως επιλογή, για να ξαναγυρίσει με ρητή επιλογή
     if (picks[t] === "none") { const off = r.status === "empty" ? labels.filter((l) => l.suggestion?.key === t).sort(byCount)[0] : undefined; return off ? { ...r, sourceLabel: off } : r; }
     const ice = icecatFor(labels, t, picks);
+    // πεδίο από στήλη: το Icecat μόνο ως επιλογή· με ρητή επιλογή γεμίζει τα είδη χωρίς τιμή στη στήλη
+    if (colFed(r.target)) return !ice ? r : picks[t] === ice.key ? { ...r, alsoIcecat: ice.count, alsoIcecatKey: ice.key } : { ...r, sourceLabel: ice };
     if (r.status === "ready") return ice && (isSure(ice) || picks[t] === ice.key) ? { ...r, alsoIcecat: ice.count, alsoIcecatKey: ice.key } : r;
     if (r.status !== "empty") return r;
     if (src.eprel && src.eprel.target === t && src.eprel.matched > 0) return { ...r, status: "ready", source: "eprel", sourceCount: src.eprel.matched, sourceOf: src.eprel.searched, sourceSamples: src.eprel.samples };
@@ -140,7 +148,7 @@ export function icecatMapOf(labels: TVLabel[], rows: TargetRow[]): GroupMap {
   for (const r of rows) {
     if (r.status === "ready" && r.source === "icecat" && r.sourceLabel) out[r.sourceLabel.key] = r.target.key;
     // το αρχείο μετρά ανά είδος (mergeSources)· το Icecat γεμίζει μόνο τα είδη όπου το αρχείο δεν έχει τιμή
-    else if (r.status === "ready" && !r.source && r.alsoIcecatKey) out[r.alsoIcecatKey] = r.target.key;
+    else if ((r.status === "ready" || r.status === "auto") && !r.source && r.alsoIcecatKey) out[r.alsoIcecatKey] = r.target.key;
   }
   return out;
 }

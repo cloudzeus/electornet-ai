@@ -33,8 +33,7 @@ export function uniformValue(key: string, raw: string, existing: Existing, choic
   // χαρακτηριστικό Ναι/Όχι (≥ 80 % των δικών μας, ή όνομα «Smart TV», «Bluetooth»… όπως στα φίλτρα του eshop): περιγραφή
   // («Google TV») = υπάρχει → «Ναι», αρνητικό → «Όχι». Με όνομα μόνο: χρειάζεται έστω ένα δικό μας Ναι/Όχι, ή καμία δική μας τιμή και ακριβές όνομα («Wi-Fi», όχι «Wi-Fi standard»),
   // αλλιώς ένα «Bluetooth» με εκδόσεις («5.3») θα γινόταν «Ναι».
-  const share = yesNoShare(key, existing);
-  if (c.value !== "Ναι" && c.value !== "Όχι" && (share >= YESNO_MIN || (presenceName(key) && share > 0) || (!existing.length && presenceExact(key)))) {
+  if (c.value !== "Ναι" && c.value !== "Όχι" && isYesNoTarget(key, existing)) {
     const yn = presenceValue(v), xs = yn ? existing.filter((e) => canonValue(key, e.value).value === yn) : [];
     if (yn) return xs.length ? snap(xs) : { value: yn, changed: true, isNew: false, ours: 0 };
   }
@@ -52,6 +51,11 @@ export function uniformValue(key: string, raw: string, existing: Existing, choic
   return { value, changed: value !== v, isNew: true, ...(proposal ? { proposal } : {}) };
 }
 
+/** Χαρακτηριστικό «υπάρχει / δεν υπάρχει» (ίδιος κανόνας στην εγγραφή και στις προτάσεις «υπάρχει τιμή → Ναι»). */
+export const isYesNoTarget = (key: string, existing: Existing) => {
+  const share = yesNoShare(key, existing);
+  return share >= YESNO_MIN || (presenceName(key) && share > 0) || (!existing.length && presenceExact(key));
+};
 /** Από τόσο μερίδιο Ναι/Όχι στις δικές μας τιμές και πάνω, το χαρακτηριστικό είναι «υπάρχει / δεν υπάρχει». */
 const YESNO_MIN = 0.8;
 const yesNoShare = (key: string, existing: Existing) => {

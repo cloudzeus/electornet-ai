@@ -13,7 +13,7 @@ import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingFieldsJson, mergePendingSite, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
-import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
+import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, moreSuggestions, columnFedFields, fieldsFromLabel, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
 import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
@@ -440,6 +440,14 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
           else for (const [k, v] of Object.entries(f.add)) c.plan.changes.push({ label: k, from: "—", to: short(v), source: f.from[k] });
         }
       }
+      // πεδία από ετικέτες Icecat (βάρος, εγγύηση, άξονες): μόνο όπου το αρχείο δεν έχει τιμή· υπάρχον → πέρασμα «μόνο κενά»
+      if (e.fields?.length && !(it && policy.content === "off")) {
+        for (const x of e.fields) for (const [k, v] of Object.entries(fieldsFromLabel(x.key, x.label, x.value)) as [FieldKey, string][]) {
+          if (t(c.row.fields[k])) continue;
+          if (!it) { c.row.fields[k] = v; c.plan.changes.push({ label: LABEL[k], from: "—", to: short(v), source: "icecat" }); }
+          else if (c.parsed && !c.parsed.fields[k]) c.parsed.fields[k] = v;
+        }
+      }
       // φωτογραφίες: η enrichRows τις δίνει μόνο όταν ούτε το αρχείο ούτε το προϊόν έχει καμία
       if (e.images.length && !it) { c.images = e.images; c.plan.media += e.images.length; if (c.plan.card && !c.plan.card.images.length) c.plan.card.images = e.images.slice(0, 12); }
       else if (e.images.length && c.mtrl != null) c.media = c.media ? { ...c.media, image: [...c.media.image, ...e.images] } : { sheet: SHEET, rowNo: c.row.rowNo, groupS1Id: c.groupS1Id, ids: { mtrl: String(c.mtrl) }, image: e.images, banner: [], video: [] };
@@ -548,6 +556,7 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
     rowsOf.set(g, (rowsOf.get(g) ?? 0) + 1);
   }
   const ids = [...cells.keys()];
+  const fed = columnFedFields(input.config, (i) => String(input.sheet[input.headerRow]?.[i] ?? "").trim() || `Στήλη ${i + 1}`);
   const [defs, memory, memOn, valueMem, labelOn] = await Promise.all([loadGroups(ids), loadLabelMemory(ids), valueMemoryOn(), loadValueMemory(ids), labelMemoryOn()]);
   const values = await specValuesByKey([...defs.values()].flatMap((g) => g.specs.map((x) => x.name)));
   return {
@@ -558,12 +567,13 @@ export async function specCellLabelsFor(input: { sheet: string[][]; headerRow: n
         const v = values[labelNorm(x.name)], a = autoSource(x.name), mem = valueMem[id]?.[x.code];
         return { key: x.name, name: x.name, ...(v ? { existing: v.values, distinct: v.distinct } : {}), ...(a ? { auto: a } : {}), ...(x.options.length ? { options: x.options.map((o) => o.name) } : {}), ...(mem && Object.keys(mem).length ? { memory: mem } : {}) };
       });
-      // + ετικέτες που γίνονται πεδία (εγγύηση, βάρος, διαστάσεις) ή αγνοούνται (μάρκα) — όσες δεν είναι ήδη χαρακτηριστικό της ομάδας
-      const td: SpecCellDef[] = [...specs, ...fieldLabelDefs(specs)];
+      // + ετικέτες που γίνονται πεδία (εγγύηση, βάρος, διαστάσεις) ή αγνοούνται (μάρκα) — όσες δεν είναι ήδη χαρακτηριστικό της ομάδας·
+      // πεδίο που γεμίζει στήλη: «αυτόματα · από τη στήλη «X»» (η στήλη μετρά πρώτη, η ετικέτα μόνο στα κενά)
+      const td: SpecCellDef[] = [...specs, ...fieldLabelDefs(specs).map((d) => (fed[d.key] ? { ...d, auto: `από τη στήλη «${fed[d.key]}»` } : d))];
       const stats = collectLabels(cells.get(id)!, 30);
       const matches = matchLabels(stats, td, memory[id] ?? {});
       const decided = decideMatches(stats.map((st, i) => ({ ...st, key: matches[i].key, how: matches[i].how })), specs.map((d) => ({ key: d.key, name: d.name, existing: d.existing ?? [] })));
-      return [{ groupS1Id: id, group: g.name, items: rowsOf.get(id) ?? 0, defs: td, labels: stats.map((st, i) => ({ ...st, ...matches[i], ...decided[i] })) }];
+      return [{ groupS1Id: id, group: g.name, items: rowsOf.get(id) ?? 0, defs: td, labels: moreSuggestions(stats.map((st, i) => ({ ...st, ...matches[i], ...decided[i] })), td) }];
     }),
     valueMemoryOn: memOn, labelMemoryOn: labelOn,
   };
@@ -611,12 +621,14 @@ export async function enrichFoundFor(input: { sheet: string[][]; headerRow: numb
       if (!g) return [];
       const mine = rows.filter((r) => r.groupS1Id === id), gh = mine.flatMap((r) => { const h = ice?.hits.get(r.key); return h ? [h] : []; });
       const specs = g.specs.map((x) => ({ key: x.name, name: x.name, existing: values[labelNorm(x.name)]?.values ?? [] }));
-      const stats = icecatLabels(gh), matches = matchLabels(stats, specs, memory[id] ?? {});
-      const decided = decideMatches(stats.map((st, i) => ({ ...st, key: matches[i].key, how: matches[i].how })), specs);
+      // + τα πεδία του είδους (βάρος, εγγύηση, διαστάσεις): ίδιοι κανόνες με τις ετικέτες του αρχείου
+      const defs = [...specs, ...fieldLabelDefs(specs).map((d) => ({ ...d, existing: [] }))];
+      const stats = icecatLabels(gh), matches = matchLabels(stats, defs, memory[id] ?? {});
+      const decided = decideMatches(stats.map((st, i) => ({ ...st, key: matches[i].key, how: matches[i].how })), defs);
       const ge = mine.flatMap((r) => { const e = epr?.get(r.key); return e ? [e] : []; }), target = primaryEnergyKey(g.specs.map((x) => x.name));
       const classes = ge.flatMap((e) => e.layers.filter((l) => l.source === "eprel").flatMap((l) => Object.values(l.specs)));
       return [{
-        groupS1Id: id, searched: mine.length, found: gh.filter((h) => h.status === "found").length, labels: stats.map((st, i) => ({ ...st, ...matches[i], ...decided[i] })),
+        groupS1Id: id, searched: mine.length, found: gh.filter((h) => h.status === "found").length, labels: moreSuggestions(stats.map((st, i) => ({ ...st, ...matches[i], ...decided[i] })), defs),
         ...(epr && target && ge.length ? { eprel: { target, searched: ge.length, matched: ge.filter(eprelMatched).length, samples: [...new Set(classes)].slice(0, 5) } } : {}),
       }];
     }),

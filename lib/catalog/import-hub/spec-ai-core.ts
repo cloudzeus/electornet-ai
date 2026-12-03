@@ -5,14 +5,16 @@ import { UserError } from "@/lib/catalog/foreign-import/core";
  * αχρησιμοποίητη ετικέτα του αρχείου ταιριάζει. Καθαρά κομμάτια, χωρίς βάση/δίκτυο. Το AI ΜΟΝΟ προτείνει: ό,τι απαντά περνά από εδώ
  * (μόνο αριθμοί που δόθηκαν, ένα ζεύγος ανά στόχο και ανά ετικέτα) και φαίνεται ως «πρόταση AI» που θέλει «Δέξου» — ποτέ βέβαιο.
  */
-export interface SpecAiAsk { group: string; targets: { key: string; values: string[] }[]; labels: { key: string; label: string; samples: string[] }[] }
+/** `source: "icecat"`: ετικέτα του Icecat (μετά το «Ψάξε τώρα») — η πρότασή της γεμίζει μόνο όπου το αρχείο είναι κενό */
+export interface SpecAiAsk { group: string; targets: { key: string; values: string[] }[]; labels: { key: string; label: string; samples: string[]; source?: "icecat" }[] }
 export interface SpecAiPick { target: string; label: string; reason: string; confidence: number }
 
-const MAX_TARGETS = 80, MAX_LABELS = 300, MAX_VALUES = 8, MAX_SAMPLES = 5, MAX_TEXT = 120, MIN_CONF = 0.3, MAX_REASON = 160;
+const MAX_TARGETS = 80, MAX_LABELS = 60 /* ανά πηγή */, MAX_VALUES = 8, MAX_SAMPLES = 5, MAX_TEXT = 120, MIN_CONF = 0.3, MAX_REASON = 160;
 
 export const SPEC_AI_SYSTEM =
   "Αντιστοιχίζεις χαρακτηριστικά προϊόντων ενός ελληνικού e-shop ηλεκτρικών. Σου δίνονται τα ΔΙΚΑ ΜΑΣ χαρακτηριστικά μιας ομάδας " +
-  "(με αριθμό, όνομα και τις τιμές που ήδη γράφουμε) και οι ετικέτες του αρχείου ενός προμηθευτή (με αριθμό και δείγματα τιμών). " +
+  "(με αριθμό, όνομα και τις τιμές που ήδη γράφουμε) και ετικέτες με αριθμό και δείγματα τιμών: του αρχείου ενός προμηθευτή και, " +
+  "όπου γράφει source \"icecat\", του Icecat για τα ίδια προϊόντα. " +
   "Για κάθε δικό μας χαρακτηριστικό βρες την ετικέτα με το ΙΔΙΟ νόημα — όχι απλώς παρόμοια λέξη: οι τιμές της ετικέτας πρέπει να " +
   "μπορούν να γραφτούν ως τιμές του χαρακτηριστικού (π.χ. «Smart platform: QuuxOS» → «Smart TV: Ναι»). Αν καμία δεν ταιριάζει, μην το " +
   "βάλεις. Κάθε ετικέτα σε έναν στόχο το πολύ. Απαντάς ΜΟΝΟ με JSON: {\"pairs\":[{\"t\":αριθμός χαρακτηριστικού,\"l\":αριθμός ετικέτας," +
@@ -22,7 +24,7 @@ export const SPEC_AI_SYSTEM =
 export const specAiUser = (a: SpecAiAsk) => ({
   group: a.group,
   targets: a.targets.map((t, i) => ({ n: i + 1, name: t.key, values: t.values })),
-  labels: a.labels.map((l, i) => ({ n: i + 1, label: l.label, samples: l.samples })),
+  labels: a.labels.map((l, i) => ({ n: i + 1, label: l.label, samples: l.samples, ...(l.source ? { source: l.source } : {}) })),
 });
 
 /** Η απάντηση → έγκυρες προτάσεις: μόνο αριθμοί της λίστας, ένα ζεύγος ανά στόχο και ανά ετικέτα, εμπιστοσύνη ≥ 0,3 (κόβεται στο 1). */
@@ -49,7 +51,12 @@ export function parseSpecAiAsk(raw: unknown): SpecAiAsk {
   if (!raw || typeof raw !== "object") throw bad;
   const r = raw as Record<string, unknown>;
   const targets = (Array.isArray(r.targets) ? r.targets : []).slice(0, MAX_TARGETS).flatMap((t) => { const k = str((t as { key?: unknown })?.key); return k ? [{ key: k, values: texts((t as { values?: unknown }).values, MAX_VALUES) }] : []; });
-  const labels = (Array.isArray(r.labels) ? r.labels : []).slice(0, MAX_LABELS).flatMap((l) => { const k = str((l as { key?: unknown })?.key), n = str((l as { label?: unknown })?.label); return k && n ? [{ key: k, label: n, samples: texts((l as { samples?: unknown }).samples, MAX_SAMPLES) }] : []; });
+  const all = (Array.isArray(r.labels) ? r.labels : []).flatMap((l) => {
+    const k = str((l as { key?: unknown })?.key), n = str((l as { label?: unknown })?.label), ice = (l as { source?: unknown })?.source === "icecat";
+    return k && n ? [{ key: k, label: n, samples: texts((l as { samples?: unknown }).samples, MAX_SAMPLES), ...(ice ? { source: "icecat" as const } : {}) }] : [];
+  });
+  // έως 60 ανά πηγή (ο browser τις στέλνει ήδη κατά πλήθος ειδών)
+  const labels = [...all.filter((l) => !l.source).slice(0, MAX_LABELS), ...all.filter((l) => l.source).slice(0, MAX_LABELS)];
   if (!targets.length || !labels.length) throw bad;
   return { group: str(r.group) ?? "", targets, labels };
 }

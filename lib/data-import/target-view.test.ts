@@ -134,3 +134,30 @@ test("icecatMapOf: η εγγραφή = ό,τι δείχνει η οθόνη — 
   const ep = { ...src, eprel: { target: "USB Cloning", matched: 3, searched: 5, samples: [] } };
   assert.equal(icecatMapOf(ICE, withSources(targetRows(G2, map2), ep, {}))["usb cloning"], "ignore");
 });
+
+test("14f πεδίο από στήλη: «αυτόματα», μετρά, καμία πρόταση· ετικέτα/Icecat μόνο ως επιλογή — οθόνη = εγγραφή", () => {
+  const W: TVGroup = {
+    key: "9", title: "Τηλεοράσεις", targets: [{ key: "Χρώμα", label: "Χρώμα" }, { key: "field:weightKg", label: "Βάρος", kind: "field", auto: "από τη στήλη «NetProductWeight»" }, { key: "field:guaranteeMonths", label: "Εγγύηση", kind: "field" }],
+    labels: [{ key: "βαρος", label: "Βάρος", count: 30, samples: ["9 kg"], suggestion: { key: "field:weightKg", how: "exact", sure: true } }],
+  };
+  const map = prefillGroup(W, {}).map;
+  assert.equal(map["βαρος"], "site", "η βέβαιη ετικέτα δεν μπαίνει μόνη της πάνω από τη στήλη");
+  const rows = targetRows(W, map), w = rows.find((r) => r.target.key === "field:weightKg")!;
+  assert.deepEqual([w.status, w.proposal], ["auto", undefined]);
+  assert.deepEqual(groupCounts(rows), { ready: 0, icecat: 0, eprel: 0, look: 0, auto: 1, empty: 1 });
+  // ρητή επιλογή της ετικέτας: μένει «αυτόματα» (η στήλη μετρά πρώτη), με την ετικέτα
+  const picked = targetRows(W, { ...map, βαρος: "field:weightKg" }).find((r) => r.target.key === "field:weightKg")!;
+  assert.deepEqual([picked.status, picked.label?.key], ["auto", "βαρος"]);
+  // Icecat: επιλογή μόνο· με ρητή επιλογή γράφει στα είδη χωρίς τιμή στη στήλη
+  const ICEW = [{ key: "βαρος (χωρις βαση)", label: "Βάρος (χωρίς βάση)", count: 8, samples: ["6,6 kg"], suggestion: { key: "field:weightKg", how: "exact", sure: true } }];
+  const src = { icecat: { labels: ICEW, searched: 10 } };
+  const off = withSources(targetRows(W, map), src, {});
+  assert.equal(off.find((r) => r.target.key === "field:weightKg")!.sourceLabel?.key, "βαρος (χωρις βαση)");
+  assert.equal(icecatMapOf(ICEW, off)["βαρος (χωρις βαση)"], "ignore");
+  const on = withSources(targetRows(W, map), src, { "field:weightKg": "βαρος (χωρις βαση)" });
+  assert.equal(icecatMapOf(ICEW, on)["βαρος (χωρις βαση)"], "field:weightKg");
+  // πεδίο χωρίς στήλη: το Icecat γεμίζει όπως στα χαρακτηριστικά
+  const G3: TVGroup = { ...W, targets: W.targets.map((t) => (t.key === "field:weightKg" ? { ...t, auto: undefined } : t)), labels: [] };
+  const r3 = withSources(targetRows(G3, {}), src, {}).find((r) => r.target.key === "field:weightKg")!;
+  assert.deepEqual([r3.status, r3.source], ["ready", "icecat"]);
+});

@@ -17,10 +17,27 @@ test("ίδιες τιμές με τις δικές μας: σκορ από τη�
   assert.equal(e.reason, "οι τιμές μοιάζουν με τις δικές μας (4 από 5)");
 });
 
-test("ίδια μονάδα χωρίς κοινές τιμές: ίδιο είδος τιμής, μέτριο σκορ", () => {
-  const e = valueEvidence(["20GB", "24GB"], RAM, "Μνήμη Ram");
+test("ίδια μονάδα: τεκμήριο μόνο με πραγματική επικάλυψη στη βασική μονάδα (όχι «ίδιο είδος»)", () => {
+  // 14f: χωρίς κοινή τιμή δεν είναι τεκμήριο (πριν: 0,65 μόνο από την οικογένεια μονάδας)
+  assert.equal(valueEvidence(["20GB", "24GB"], RAM, "Μνήμη Ram").score, 0);
+  // 1 TB = 1024 GB: ίδια τιμή σε άλλη κλίμακα
+  const e = valueEvidence(["1024 GB", "2048 GB"], ex(["1 TB", 9], ["2 TB", 3]), "Χωρητικότητα");
   assert.ok(e.score >= 0.6 && e.score < 0.7, `${e.score}`);
   assert.match(e.reason, /ίδιο είδος τιμής: αριθμός σε GB/);
+});
+
+test("ψεύτικα τεκμήρια: σκέτοι μικροί ακέραιοι, GHz/kHz ≠ Hz, μία σταθερά δεν φτάνει για πρόταση μόνο από τιμές", () => {
+  const USBC = ex(["2", 1], ["1", 3]), HZ = ex(["50Hz", 1], ["50 Hz", 1], ["120 Hz", 4]);
+  for (const S of [["6", "8", "2"], ["4", "3"], ["2", "1"]]) assert.equal(valueEvidence(S, USBC, "USB Cloning").score, 0, S.join());
+  assert.equal(valueEvidence(["1,1 GHz", "1,5 GHz"], HZ, "Ρυθμός Ανανέωσης Εικόνας").score, 0);
+  assert.equal(valueEvidence(["48 kHz", "96 kHz"], HZ, "Ρυθμός Ανανέωσης Εικόνας").score, 0);
+  const T = [{ key: "USB Cloning", name: "USB Cloning", existing: USBC }, { key: "Ρυθμός Ανανέωσης Εικόνας", name: "Ρυθμός Ανανέωσης Εικόνας", existing: HZ }];
+  const L2 = (label: string, samples: string[]): EvidenceLabel => ({ label, count: 20, samples, key: null, how: "none" });
+  const out = decideMatches([L2("Αριθμός ηχείων", ["6", "8", "2"]), L2("Ποσότητα θυρών HDMI", ["4", "3"]), L2("Ποσότητα θυρών RF", ["2", "1"]),
+    L2("Συχνότητα επεξεργαστή", ["1,1 GHz"]), L2("Συχνότητα εισόδου AC", ["50 Hz", "50/60 Hz"])], T);
+  assert.deepEqual(out.map((o) => o.key), [null, null, null, null, null]);
+  // δύο διαφορετικές κοινές τιμές: πρόταση μόνο από τιμές όπως πριν
+  assert.equal(decideMatches([L2("Refresh", ["50 Hz", "120 Hz"])], T)[0].key, "Ρυθμός Ανανέωσης Εικόνας");
 });
 
 test("ζεύγος «ίντσες / εκατοστά» (το δεύτερο ≈ 2,54 × το πρώτο) → ίντσες: ισχυρό τεκμήριο με μετατροπή", () => {

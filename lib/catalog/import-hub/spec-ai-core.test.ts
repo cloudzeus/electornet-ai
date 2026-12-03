@@ -41,3 +41,14 @@ test("parseSpecAiAsk: όρια μεγέθους, μόνο κείμενα· τί�
   assert.throws(() => parseSpecAiAsk({ group: "x", targets: [], labels: [] }), UserError);
   assert.throws(() => parseSpecAiAsk("x"), UserError);
 });
+
+test("14f: ετικέτες Icecat με source «icecat», έως 60 ανά πηγή, και στο μήνυμα προς το AI", () => {
+  const L = (n: number, source?: string) => ({ key: `${source ? "icecat:" : ""}l${n}`, label: `Ετικέτα ${n}`, samples: ["x"], ...(source ? { source } : {}) });
+  const a = parseSpecAiAsk({ group: "TV", targets: [{ key: "WiFi", values: ["Ναι"] }], labels: [...Array.from({ length: 70 }, (_, i) => L(i)), ...Array.from({ length: 70 }, (_, i) => L(i, "icecat")), { key: "k", label: "Κακό", samples: [], source: "άλλο" }] });
+  assert.equal(a.labels.filter((l) => !l.source).length, 60);
+  assert.equal(a.labels.filter((l) => l.source === "icecat").length, 60);
+  assert.equal(specAiUser(a).labels[60].source, "icecat");
+  assert.equal(specAiUser(a).labels[0].source, undefined);
+  // επιλογή ετικέτας Icecat: το κλειδί της επιστρέφει όπως δόθηκε
+  assert.deepEqual(readSpecAi({ pairs: [{ t: 1, l: 61, why: "Wi-Fi πρότυπα = WiFi", c: 0.8 }] }, a), [{ target: "WiFi", label: "icecat:l0", reason: "Wi-Fi πρότυπα = WiFi", confidence: 0.8 }]);
+});

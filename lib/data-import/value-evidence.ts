@@ -7,7 +7,7 @@ import type { MatchHow } from "./label-match";
 /** Οι δικές μας τιμές ενός χαρακτηριστικού, με πόσα προϊόντα τις έχουν. */
 export type Existing = { value: string; count: number }[];
 /** `generic`: ταιριάζει μόνο το είδος Ναι/Όχι — ισχύει για δεκάδες χαρακτηριστικά, δεν αρκεί μόνο του. */
-export interface Evidence { score: number; reason: string; transform?: string; generic?: boolean }
+export interface Evidence { score: number; reason: string; transform?: string; generic?: boolean; /** πόσες ΔΙΑΦΟΡΕΤΙΚΕΣ τιμές του αρχείου υπάρχουν και σε εμάς */ hits?: number }
 
 const FAMILY: [RegExp, string][] = [
   [/^(hz|khz|mhz|ghz)$/, "Hz"], [/^(w|kw|watt)$/, "W"], [/^(mb|gb|tb)$/, "GB"], [/^(g|gr|kg|κιλα)$/, "kg"],
@@ -39,6 +39,15 @@ function dominant(items: { kind: string; w: number }[]): { kind: string; share: 
 }
 
 const norm = (key: string, v: string) => variantKey(canonValue(key, v).value);
+/** Σκέτος μικρός ακέραιος («2», «6», «8»): μετρά πράγματα (ηχεία, θύρες) — ποτέ τεκμήριο από μόνος του. */
+const bareInt = (s: string) => /^\d{1,3}$/.test(s.trim());
+// κλίμακα ανά μονάδα: 1,1 GHz ≠ 50 Hz, 1 TB = 1024 GB — η σύγκριση γίνεται στη βασική μονάδα της οικογένειας
+const SCALE: Record<string, number> = { khz: 1e3, mhz: 1e6, ghz: 1e9, kw: 1e3, tb: 1024, mb: 1 / 1024, g: 1e-3, gr: 1e-3, mm: 0.1, m: 100 };
+/** «1 TB» → «GB:1024», «1,1 GHz» → «Hz:1100000000»· όχι αριθμός με γνωστή μονάδα → null. */
+function baseOf(v: string): string | null {
+  const m = NUM.exec(v.trim()), u = fold(m?.[2] ?? ""), fam = u ? FAMILY.find(([re]) => re.test(u))?.[1] : undefined;
+  return m && fam ? `${fam}:${Math.round(num(m[1]) * (SCALE[u] ?? 1) * 1e6) / 1e6}` : null;
+}
 const num = (x: string) => Number(x.replace(",", "."));
 const PAIR_NUMS = /^(\d+(?:[.,]\d+)?)\s*(["″”]|''|\p{L}+)?\s*\/\s*(\d+(?:[.,]\d+)?)/u;
 /** Ετικέτα ή τιμές με μονάδα μάζας («Βάρος», «Weight», kg, gr): ποτέ σε ίντσες ή μήκος. */
@@ -64,17 +73,21 @@ export function valueEvidence(samples: string[], existing: Existing, key: string
   const theirs = existingKind(existing, key);
   if ((theirs.kind === "num:″" || theirs.kind === "num:cm") && isMass(label, S)) return { score: 0, reason: "" };
   const ours = new Set(existing.map((e) => norm(key, e.value)));
-  const same = S.filter((s) => ours.has(norm(key, s))).length;
+  const same = S.filter((s) => !bareInt(s) && ours.has(norm(key, s))).length;
   const mine = dominant(S.map((s) => ({ kind: kindOf(key, s), w: 1 })));
   const yesno = mine.kind === "yesno" && theirs.kind === "yesno";
   if (same) {
     const score = 0.5 + 0.5 * (same / S.length);
-    return yesno ? { score, reason: "ίδιο είδος τιμής: Ναι/Όχι", generic: true } : { score, reason: `οι τιμές μοιάζουν με τις δικές μας (${same} από ${S.length})` };
+    return yesno ? { score, reason: "ίδιο είδος τιμής: Ναι/Όχι", generic: true } : { score, reason: `οι τιμές μοιάζουν με τις δικές μας (${same} από ${S.length})`, hits: same };
   }
   if (mine.share < 0.6 || theirs.share < 0.6) return { score: 0, reason: "" };
   if (yesno) return { score: 0.7, reason: "ίδιο είδος τιμής: Ναι/Όχι", generic: true };
   const unit = theirs.kind.slice(4);
-  if (mine.kind === theirs.kind && mine.kind.startsWith("num:") && unit && !unit.startsWith("?")) return { score: 0.65, reason: `ίδιο είδος τιμής: αριθμός σε ${unit}` };
+  // ίδια μονάδα ΚΑΙ πραγματική επικάλυψη στη βασική μονάδα (όχι μόνο «ίδια οικογένεια»: GHz ≠ Hz, kHz ≠ Hz)
+  if (mine.kind === theirs.kind && mine.kind.startsWith("num:") && unit && !unit.startsWith("?")) {
+    const base = new Set(existing.map((e) => baseOf(e.value)).filter(Boolean)), hits = S.filter((s) => { const b = baseOf(s); return b && base.has(b); }).length;
+    if (hits) return { score: 0.65, reason: `ίδιο είδος τιμής: αριθμός σε ${unit}`, hits };
+  }
   // ζεύγος → ίντσες μόνο αν είναι ίντσες / εκατοστά (λόγος 2,54)· αλλιώς (π.χ. βάρος καθαρό / μικτό) τίποτα
   if (mine.kind === "pair" && theirs.kind === "num:″" && inchCmShare(S) >= 0.6)
     return { score: 0.9, reason: "ίντσες / εκατοστά (το δεύτερο ≈ 2,54 × το πρώτο)", transform: "παίρνουμε το πρώτο μέρος (ίντσες)" };
@@ -98,7 +111,8 @@ export function decideMatches(labels: EvidenceLabel[], targets: { key: string; n
   const ev = labels.map((l) => new Map(targets.filter((t) => t.existing.length).map((t) => [t.key, valueEvidence(l.samples, t.existing, t.name, l.label)])));
   const yesno = new Set(targets.filter((t) => t.existing.length && existingKind(t.existing, t.name).kind === "yesno").map((t) => t.key));
   const valueOnly = (i: number): Decided => {
-    const best = [...ev[i]].filter(([, e]) => !e.generic && e.score > 0).sort((a, b) => b[1].score - a[1].score);
+    // μόνο από τις τιμές (χωρίς όνομα): χρειάζονται ≥ 2 διαφορετικές κοινές τιμές — μία σταθερά («50 Hz» του ρεύματος) δεν αρκεί
+    const best = [...ev[i]].filter(([, e]) => !e.generic && e.score > 0 && (e.hits ?? 2) >= 2).sort((a, b) => b[1].score - a[1].score);
     return best[0] && best[0][1].score >= VALUE_ONLY && (!best[1] || best[0][1].score - best[1][1].score >= MARGIN - 1e-9)
       ? { key: best[0][0], how: "value", sure: false, evidence: best[0][1] } : { key: null, how: "none", sure: false };
   };

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf, fieldsFromLabel, moreSuggestions, columnFedFields } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -633,7 +633,7 @@ test("toRows: ετικέτες κελιού → πεδία (εγγύηση σε 
 
 test("fieldLabelDefs: πεδίο που συγκρούεται με χαρακτηριστικό της ομάδας φεύγει", () => {
   assert.equal(fieldLabelDefs([]).length, FIELD_LABEL_DEFS.length);
-  assert.deepEqual(fieldLabelDefs([{ key: "Weight", name: "Weight" }, { key: "Χρώμα", name: "Χρώμα" }]).map((d) => d.key), ["field:guaranteeMonths", "field:dims", "ignore"]);
+  assert.deepEqual(fieldLabelDefs([{ key: "Weight", name: "Weight" }, { key: "Χρώμα", name: "Χρώμα" }]).map((d) => d.key), ["field:guaranteeMonths", "field:dims", "field:widthCm", "field:heightCm", "field:lengthCm", "ignore"]);
 });
 
 test("ετικέτα → βάρος: «1.009 kg» = 1,009, «1.250 gr» = 1,25, σκέτος αριθμός δεν μαντεύεται· διαστάσεις με σειρά από το κείμενο", () => {
@@ -805,4 +805,44 @@ test("enrichIdsOf: Icecat/EPREL με MPN + κείμενο μάρκας του α
   // μόνο αριθμητικός κωδικός + PartNumber: MPN από τον κωδικό κατασκευαστή
   const [n] = toRows([["Code", "PartNumber", "Brand"], ["69000333", "AX-410-B", "AX"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "factoryCode" }, 2: { kind: "brand" } }, brandMap: { AX: "bAX" }, categoryMap: {} });
   assert.deepEqual(enrichIdsOf(n, "AX Electronics"), { code: "69000333", model: "AX-410-B", brand: "AX Electronics" });
+});
+
+test("14f πεδία: μονάδες με τους ίδιους μετατροπείς — g→kg, mm→εκ., «2 έτος(η)» → 24, ζεύγος μόνο όταν λέει ποιο είναι ποιο, συσκευασία ποτέ", () => {
+  assert.deepEqual(fieldsFromLabel("field:weightKg", "Βάρος", "285 g"), { weightKg: "0.285" });
+  assert.deepEqual(fieldsFromLabel("field:weightKg", "Βάρος (χωρίς βάση)", "6,6 kg"), { weightKg: "6.6" });
+  assert.deepEqual(fieldsFromLabel("field:guaranteeMonths", "Περίοδος εγγύησης", "2 έτος(η)"), { guaranteeMonths: "24" });
+  assert.deepEqual(fieldsFromLabel("field:widthCm", "Πλάτος (χωρίς βάση)", "956 mm"), { widthCm: "95.6" });
+  assert.deepEqual(fieldsFromLabel("field:heightCm", "Ύψος", "95"), {}); // χωρίς μονάδα: δεν μαντεύεται
+  assert.deepEqual(fieldsFromLabel("field:weightKg", "Βάρος καθαρό /μικτό σε Kg", "12,5 / 15,8"), { weightKg: "12.5" });
+  assert.deepEqual(fieldsFromLabel("field:weightKg", "Βάρος με βάση /χωρίς βάση σε Kg", "14,2 / 12,9"), { weightKg: "12.9" });
+  assert.deepEqual(fieldsFromLabel("field:weightKg", "Βάρος σε Kg", "12,5 / 15,8"), {}); // δεν λέει ποιο είναι ποιο
+  assert.deepEqual(fieldsFromLabel("field:weightKg", "Βάρος πακέτου", "8 kg"), {});
+  assert.deepEqual(fieldsFromLabel("field:dims", "Διαστάσεις συσκευασίας (ΠxΥxΜ) σε mm", "1300x800x150"), {});
+  assert.equal(labelExample("field:widthCm", "Πλάτος", "956 mm"), "«956 mm» → 95,6 εκ.");
+});
+
+test("14f προτάσεις: όνομα πεδίου (όχι συσκευασία) και «υπάρχει» από όνομα λεπτομέρειας — ποτέ βέβαιες", () => {
+  const defs = [{ key: "WiFi", name: "WiFi", existing: [{ value: "Ναι", count: 30 }, { value: "Όχι", count: 3 }] }, { key: "Χρώμα", name: "Χρώμα", existing: [{ value: "Μαύρο", count: 9 }] },
+    ...FIELD_LABEL_DEFS.filter((d) => d.key !== "ignore")];
+  const L = (label: string, samples: string[], key: string | null = null, how = "none") => ({ label, count: 10, samples, key, how });
+  const out = moreSuggestions([
+    L("Βάρος καθαρό /μικτό σε Kg", ["12,5 / 15,8"]), L("Βάρος πακέτου", ["14 kg"]), L("Διαστάσεις συσκευασίας (ΠxΥxΜ) σε mm", ["1300x800x150"], "field:dims", "similar"),
+    L("Περίοδος εγγύησης", ["2 έτος(η)"]), L("Wi-Fi πρότυπα", ["Wi-Fi 6 (802.11ax)"]), L("Ζώνη Wi-Fi", ["Διπλής ζώνης (2.4 GHz / 5 GHz)"]), L("Αριθμός ηχείων", ["2"]),
+  ], defs);
+  assert.deepEqual(out.map((o) => [o.key, o.how, o.sure ?? false]), [
+    ["field:weightKg", "similar", false], [null, "none", false], [null, "none", false],
+    ["field:guaranteeMonths", "similar", false], ["WiFi", "similar", false], ["WiFi", "similar", false], [null, "none", false],
+  ]);
+  assert.equal(out[0].evidence?.transform, "«12,5 / 15,8» → 12,5 κιλά");
+  assert.equal(out[4].evidence?.transform, "υπάρχει τιμή → Ναι");
+});
+
+test("14f στήλη → πεδίο: «αυτόματα · από τη στήλη», διαστάσεις μόνο με τρεις άξονες", () => {
+  const head = (i: number) => ["SKU", "NetProductWeight", "W", "H", "D"][i];
+  assert.deepEqual(columnFedFields({ columns: { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "weightKg" } }, brandMap: {}, categoryMap: {} } as never, head), { "field:weightKg": "NetProductWeight" });
+  const all = columnFedFields({ columns: { 2: { kind: "field", key: "widthCm" }, 3: { kind: "field", key: "heightCm" }, 4: { kind: "field", key: "lengthCm" } }, brandMap: {}, categoryMap: {} } as never, head);
+  assert.equal(all["field:dims"], "W», «H», «D");
+  // η στήλη μετρά πρώτη ανά είδος, η ετικέτα γεμίζει μόνο τα κενά
+  const rows = toRows([["k", "w", "a"], ["A", "7", "Βάρος : 9 kg"], ["B", "", "Βάρος : 9 kg"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "weightKg" }, 2: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "1": { [labelNorm("Βάρος")]: "field:weightKg" } } }, undefined, () => 1);
+  assert.deepEqual(rows.map((r) => r.fields.weightKg), ["7", "9"]);
 });

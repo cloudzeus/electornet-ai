@@ -112,3 +112,11 @@ test("ανάλυση οθόνης: ίδια pixels σε άλλη γραφή → 
   // άλλο χαρακτηριστικό: τίποτα από αυτά
   assert.equal(uniformValue("Μέγεθος", "4K 3840x2160", RES).value, "4K 3840x2160");
 });
+
+test("14f «υπάρχει τιμή → Ναι»: η τιμή ετικέτας λεπτομέρειας γράφεται Ναι/Όχι στον στόχο (ίδια specWrite σε οθόνη και εγγραφή)", () => {
+  const YN = ex(["Ναι", 30], ["Όχι", 4]);
+  assert.equal(specWrite("WiFi", "Wi-Fi 6 (802.11ax)", YN).value, "Ναι");
+  assert.equal(specWrite("WiFi", "Διπλής ζώνης (2.4 GHz / 5 GHz)", YN).value, "Ναι");
+  assert.equal(specWrite("Bluetooth Music Player", "5.4", YN).value, "Ναι");
+  assert.equal(specWrite("NFC", "Not supported", YN).value, "Όχι");
+});

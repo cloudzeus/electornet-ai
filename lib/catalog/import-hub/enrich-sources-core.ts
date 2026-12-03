@@ -27,7 +27,7 @@ export const SKIPPED_NOTE = "Icecat/EPREL: δεν έγινε (όριο χρόν�
 
 export interface EnrichRow { key: string; ean: string | null; code: string; model: string | null; brand: string; /** η μάρκα όπως στο αρχείο: δεύτερη δοκιμή στο Icecat αν η δική μας δεν βρει */ brandRaw?: string; title: string; groupS1Id: number | null; /** υπάρχον προϊόν: για την cache (ProductEnrichment / EPREL) */ productId?: string | null; /** το είδος έχει ήδη φωτογραφίες (ή τις φέρνει το αρχείο): του Icecat δεν προστίθενται */ hasImages?: boolean; /** η απάντηση Icecat που φέραμε ήδη (πριν την κατηγορία): δεν ξαναζητείται */ icecat?: IcecatHit }
 /** `later`: δεν έγινε ακόμη (όριο γραμμών ή χρόνου)· `eprelModel`: βρέθηκε ΤΩΡΑ στο EPREL (όχι από cache) — η ετικέτα δένεται στο προϊόν μετά την εκτέλεση */
-export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; groupS1Id: number | null; eprelModel?: string; later?: boolean; /** η κατηγορία του προϊόντος στο Icecat (τεκμήριο κατηγορίας) */ icecatCategory?: string; /** γραμμή χωρίς ομάδα: η απάντηση Icecat που φέραμε για την κατηγορία — η εκτέλεση δεν ξαναρωτά */ icecatHit?: IcecatHit }
+export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; /** ετικέτες Icecat που ο χρήστης έστειλε σε πεδίο του είδους (βάρος, εγγύηση, άξονες) — μετατρέπονται στον server */ fields?: { key: string; label: string; value: string }[]; groupS1Id: number | null; eprelModel?: string; later?: boolean; /** η κατηγορία του προϊόντος στο Icecat (τεκμήριο κατηγορίας) */ icecatCategory?: string; /** γραμμή χωρίς ομάδα: η απάντηση Icecat που φέραμε για την κατηγορία — η εκτέλεση δεν ξαναρωτά */ icecatHit?: IcecatHit }
 
 export type IcecatHit = { status: "found" | "none" | "failed"; specs: { key: string; value: string }[]; images?: string[]; error?: string; category?: string };
 export type EprelHit = { status: "matched" | "ambiguous" | "none"; model: string | null; energyClass?: string | null };
@@ -98,7 +98,14 @@ export async function runEnrich(rows: EnrichRow[], opts: EnrichOpts, d: EnrichDe
           const defs = g.specs.map((s) => ({ key: s.name, name: s.name }));
           const m = matchLabels(hit.specs.map((s) => ({ label: s.key, count: 1, samples: [s.value] })), defs, { ...memory[r.groupS1Id!], ...limits.icecatMap?.[r.groupS1Id!] });
           const specs: Record<string, string> = {};
-          m.forEach((x, i) => { if (x.key && SURE_NAME.has(x.how) && !(x.key in specs)) specs[x.key] = hit.specs[i].value; });
+          const fields: NonNullable<Enriched["fields"]> = [];
+          m.forEach((x, i) => {
+            if (!x.key || !SURE_NAME.has(x.how)) return;
+            // πεδίο του είδους: μόνο από απόφαση του βήματος (icecatMap / μνήμη)· η μετατροπή μονάδας γίνεται με τους μετατροπείς της μηχανής
+            if (x.key.startsWith("field:")) { if (!fields.some((f) => f.key === x.key)) fields.push({ key: x.key, label: hit.specs[i].key, value: hit.specs[i].value }); }
+            else if (!(x.key in specs)) specs[x.key] = hit.specs[i].value;
+          });
+          if (fields.length) e.fields = fields;
           const unmatched = m.filter((x) => !x.key || !SURE_NAME.has(x.how)).length;
           if (Object.keys(specs).length) e.layers.push({ source: "icecat", specs });
           e.images = r.hasImages ? [] : [...new Set(hit.images ?? [])].slice(0, ENRICH_MAX_IMAGES);

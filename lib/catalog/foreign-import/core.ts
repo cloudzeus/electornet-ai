@@ -2,6 +2,9 @@ import type { FieldKey } from "@/lib/catalog/supplier-sheet";
 import { parseSpecCell, labelNorm, matchLabels, guessFromValues, guessStatus, detectNumFormat, parseNumber, parseMeasure, ambiguousAmount, parseDims, detectComposite, decodeComposite, brokenBarcode, type TargetDef, type ValueGuess, type CompositeDecode } from "@/lib/data-import";
 import { norm, txt, headKey, detectHeaderRow, barcodeKey, normEan, labelKey, numCell } from "@/lib/data-import/values";
 import { applyTransform } from "@/lib/catalog/xml-import/transform-core";
+import { presenceFeature, presenceName } from "@/lib/data-import/value-canon";
+import { isYesNoTarget } from "@/lib/data-import/value-uniform";
+import type { Existing } from "@/lib/data-import/value-evidence";
 export { gs1Valid, normEan, gtin14, eanVariants, barcodeKey, sameEan, numCell, labelKey, detectDelimiter, parseCsv, detectHeaderRow, headerSignature, PREVIEW_CELL } from "@/lib/data-import/values";
 
 /**
@@ -408,13 +411,63 @@ export const FIELD_LABEL_DEFS: TargetDef[] = [
   { key: "field:guaranteeMonths", name: "Εγγύηση", kind: "field" },
   { key: "field:weightKg", name: "Βάρος", kind: "field" },
   { key: "field:dims", name: "Διαστάσεις", kind: "field" },
+  // ένας άξονας ανά ετικέτα (Icecat: «Πλάτος (χωρίς βάση)» «956 mm»)
+  { key: "field:widthCm", name: "Πλάτος", aliases: ["Width"], kind: "field" },
+  { key: "field:heightCm", name: "Ύψος", aliases: ["Height"], kind: "field" },
+  { key: "field:lengthCm", name: "Βάθος", aliases: ["Depth"], kind: "field" },
   { key: "ignore", name: "Μάρκα", aliases: ["Brand", "Κατασκευαστής", "Manufacturer"], kind: "field" },
 ];
 /** Τα πεδία-στόχοι για μια ομάδα: όσα δεν ταιριάζουν ήδη με δικό της χαρακτηριστικό (αλλιώς η ετικέτα θα ήταν αμφίσημη). */
 export function fieldLabelDefs(specDefs: TargetDef[]): TargetDef[] {
   const taken = matchLabels(FIELD_LABEL_DEFS.flatMap((d) => [d.name, ...(d.aliases ?? [])]).map((label) => ({ label, count: 1, samples: [] })), specDefs, {});
-  const hit = new Set(taken.filter((m) => m.key).map((m) => labelNorm(m.label)));
+  // μόνο ίδιο όνομα / συνώνυμο: «Height» δεν συγκρούεται με «Weight» επειδή μοιάζουν γράμματα
+  const hit = new Set(taken.filter((m) => m.key && m.how !== "similar").map((m) => labelNorm(m.label)));
   return FIELD_LABEL_DEFS.filter((d) => ![d.name, ...(d.aliases ?? [])].some((x) => hit.has(labelNorm(x))));
+}
+
+/** Ποιο πεδίο λέει ένα όνομα ετικέτας (για πρόταση «θέλει ματιά»· η τιμή πρέπει και να διαβάζεται). Συσκευασία: κανένα. */
+const FIELD_NAME: [RegExp, string][] = [
+  [/^(καθαρο )?βαρο[σς]|weight/, "field:weightKg"], [/εγγυηση|warranty|guarantee/, "field:guaranteeMonths"], [/^διαστασει[σς]|dimensions/, "field:dims"],
+  [/^πλατο[σς]|^width/, "field:widthCm"], [/^υψο[σς]|^height/, "field:heightCm"], [/^(βαθο[σς]|μηκο[σς])|^depth|^length/, "field:lengthCm"],
+];
+type Suggested = { label: string; samples: string[]; key: string | null; how: string; sure?: boolean; evidence?: { score: number; reason: string; transform?: string } };
+/**
+ * Μετά το όνομα + τις τιμές (`matchLabels` + `decideMatches`), ΙΔΙΟ για ετικέτες αρχείου και Icecat:
+ * (α) συσκευασία / παλέτα / χαρτοκιβώτιο δεν πάει ποτέ σε πεδίο του είδους· (β) ετικέτα χωρίς πρόταση με όνομα πεδίου και τιμή
+ * που διαβάζεται (ίδιοι μετατροπείς με την εκτέλεση) → πρόταση· (γ) ετικέτα χωρίς πρόταση που ονομάζει ένα χαρακτηριστικό
+ * «υπάρχει» («Wi-Fi πρότυπα») → πρόταση στον στόχο Ναι/Όχι του ίδιου χαρακτηριστικού («WiFi»), «υπάρχει τιμή → Ναι». Ποτέ βέβαιες.
+ */
+export function moreSuggestions<T extends Suggested>(labels: T[], defs: (TargetDef & { existing?: Existing })[]): (T & Pick<Suggested, "sure" | "evidence">)[] {
+  const has = new Set(defs.map((d) => d.key));
+  const yn = defs.filter((d) => d.kind !== "field" && presenceName(d.name) && isYesNoTarget(d.name, d.existing ?? []));
+  return labels.map((l) => {
+    const pack = PACKAGING.test(norm(l.label));
+    if (l.key?.startsWith("field:") && pack) return { ...l, key: null, how: "none", sure: false, evidence: undefined };
+    if (l.key || l.how === "memory") return l;
+    const fk = pack ? undefined : FIELD_NAME.find(([re]) => re.test(norm(l.label)))?.[1];
+    const ex = fk && has.has(fk) ? l.samples.map((x) => labelExample(fk, l.label, x)).find(Boolean) : null;
+    if (fk && ex) return { ...l, key: fk, how: "similar", sure: false, evidence: { score: 0.6, reason: "όνομα πεδίου και η τιμή διαβάζεται", transform: ex } };
+    const f = presenceFeature(l.label), t = f ? yn.find((d) => presenceFeature(d.name) === f) : undefined;
+    if (t) return { ...l, key: t.key, how: "similar", sure: false, evidence: { score: 0.6, reason: `η ετικέτα ονομάζει «${t.name}»`, transform: "υπάρχει τιμή → Ναι" } };
+    return l;
+  });
+}
+
+/**
+ * Πεδία του είδους που γεμίζει ΣΤΗΛΗ του αρχείου (Στήλες): ο στόχος του κελιού γίνεται «αυτόματα · από τη στήλη «X»». Η στήλη
+ * μετρά πρώτη ανά είδος (toRows: στήλες πριν από τα κελιά, `labelField` γράφει μόνο κενά). Διαστάσεις: μόνο αν και οι τρεις άξονες.
+ */
+export function columnFedFields(config: MappingConfig, head: (i: number) => string): Record<string, string> {
+  const by = new Map<string, string>();
+  for (const [i, t] of Object.entries(config.columns)) {
+    const keys = t.kind === "field" ? [`field:${t.key}`] : t.kind === "composite" && "decode" in t && t.decode ? t.decode.parts.map((p) => p.target) : [];
+    for (const k of keys) if (k.startsWith("field:") && !by.has(k)) by.set(k, head(Number(i)));
+  }
+  const out: Record<string, string> = {};
+  for (const k of ["field:weightKg", "field:guaranteeMonths", "field:widthCm", "field:heightCm", "field:lengthCm"]) if (by.has(k)) out[k] = by.get(k)!;
+  const ax = ["field:widthCm", "field:heightCm", "field:lengthCm"].map((k) => by.get(k));
+  if (ax.every(Boolean)) out["field:dims"] = [...new Set(ax)].join("», «");
+  return out;
 }
 
 const isNum = (s: string) => /^\d+(\.\d+)?$/.test(s);
@@ -430,7 +483,17 @@ const DIM_FIELD = { w: "widthCm", h: "heightCm", d: "lengthCm" } as const, DIM_K
  */
 function labelField(row: ForeignRow, key: string, label: string, v: string) {
   const set = (k: FieldKey, x: string | null | undefined) => { if (x && isNum(x) && !row.fields[k]) row.fields[k] = x; };
-  const first = v.match(FIRST_NUM)?.[0] ?? ""; // «9.9kg (net)/ 9.9Kg (gross)» → το καθαρό
+  // συσκευασία / παλέτα / χαρτοκιβώτιο: ποτέ βάρος ή διαστάσεις του προϊόντος
+  if (PACKAGING.test(norm(label))) return;
+  let first = v.match(FIRST_NUM)?.[0] ?? "";
+  // «A / B»: μόνο όταν λέει ποιο είναι ποιο — «καθαρό /μικτό» στην ετικέτα ή «(net)» στην τιμή → το καθαρό / χωρίς βάση
+  const pair = /^\s*\d+(?:[.,]\d+)?[^\d/]*\/\s*\d/.exec(v);
+  if (pair && key === "weightKg") {
+    const pick = (parts: string[]) => parts.length === 2 ? parts.findIndex((p) => NET.test(norm(p))) : -1;
+    const iv = pick(v.split("/")), il = pick(label.split("/")), i = iv >= 0 ? iv : il;
+    if (i < 0) return;
+    first = v.split("/")[i].match(FIRST_NUM)?.[0] ?? "";
+  }
   if (key === "weightKg") {
     const g = grams(label, v);
     if (!g && !kilos(label, v)) return;
@@ -447,7 +510,23 @@ function labelField(row: ForeignRow, key: string, label: string, v: string) {
     if (!p.order || !p.unit) { warn(row, decodeNote(label.trim(), "ετικέτα")); return; }
     const f = p.unit === "mm" ? 0.1 : 1;
     p.order.forEach((a, i) => set(DIM_FIELD[a], String(Math.round(p.dims[i] * f * 10000) / 10000)));
+  } else if (key === "widthCm" || key === "heightCm" || key === "lengthCm") {
+    // ένας άξονας: μόνο με ρητή μονάδα (τιμή ή ετικέτα) — σκέτο «95» δεν μαντεύεται
+    const u = /(\d|\s|^)(mm|cm|εκ|m)\b\.?/i.exec(v)?.[2] ?? /\b(mm|cm|εκ)\b/i.exec(label)?.[1], n = parseNumber(first, "el");
+    if (!u || n == null || n <= 0) return;
+    const f = /^mm$/i.test(u) ? 0.1 : /^m$/i.test(u) ? 100 : 1;
+    set(key, String(Math.round(n * f * 10000) / 10000));
   }
+}
+
+const PACKAGING = /συσκευασ|πακετ|παλετ|χαρτοκιβωτ|κιβωτ|package|packag|pallet|carton|shipping|μεταφορ/;
+const NET = /καθαρ|\bnet\b|χωρι[σς] βασ|without stand/;
+/** Πεδία από μία ετικέτα (ίδιοι μετατροπείς με την εκτέλεση): «2 έτος(η)» → 24 μήνες, «285 g» → 0,285 κιλά, «956 mm» → 95,6 εκ. */
+export function fieldsFromLabel(target: string, label: string, value: string): Partial<Record<FieldKey, string>> {
+  if (!target.startsWith("field:") || !value.trim()) return {};
+  const row: ForeignRow = { rowNo: 0, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null };
+  labelField(row, target.slice(6), label, value);
+  return row.fields;
 }
 
 /**
@@ -455,11 +534,9 @@ function labelField(row: ForeignRow, key: string, label: string, v: string) {
  * Ίδιος κανόνας με την εκτέλεση (labelField): ό,τι δεν διαβάζεται από την ετικέτα (μονάδα/σειρά) → null, όχι μάντεμα.
  */
 export function labelExample(target: string, label: string, sample: string): string | null {
-  if (!target.startsWith("field:") || !sample.trim()) return null;
-  const row: ForeignRow = { rowNo: 0, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null };
-  labelField(row, target.slice(6), label, sample);
-  const el = (x: string) => x.replace(".", ",");
-  const f = row.fields, q = `«${sample.trim()}» → `;
+  const f = fieldsFromLabel(target, label, sample), el = (x: string) => x.replace(".", ","), q = `«${sample.trim()}» → `;
+  const axis = { "field:widthCm": f.widthCm, "field:heightCm": f.heightCm, "field:lengthCm": f.lengthCm }[target];
+  if (axis) return `${q}${el(axis)} εκ.`;
   if (target === "field:dims") return f.widthCm && f.heightCm && f.lengthCm ? `${q}Π ${el(f.widthCm)} · Υ ${el(f.heightCm)} · Β ${el(f.lengthCm)} εκ.` : null;
   if (target === "field:weightKg") return f.weightKg ? `${q}${el(f.weightKg)} κιλά` : null;
   if (target === "field:guaranteeMonths") return f.guaranteeMonths ? `${q}${f.guaranteeMonths} μήνες` : null;
