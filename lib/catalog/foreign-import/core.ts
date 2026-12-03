@@ -65,6 +65,8 @@ export type ForeignRow = {
   supplierAvail?: string | null;
   /** κατάσταση του προμηθευτή μετά την αντιστοίχιση (`statusMap`, αλλιώς αυτόματη αναγνώριση) */
   supplierStatus?: "active" | "obsolete" | null;
+  /** barcode που χάλασε από το Excel («5,21302E+12»): δεν είναι barcode, μόνο τα ψηφία που έμειναν (`sciCompatible`) για το Icecat στα νέα */
+  barcodeHint?: string;
   /** προειδοποιήσεις της ανάγνωσης (αμφίσημο ποσό, διαστάσεις με υποθετική σειρά/μονάδα) — περνούν στη γραμμή του σχεδίου */
   warnings?: string[];
   /** γραμμή χωρίς κατηγορία: τα κελιά χαρακτηριστικών (και «Ετικέτα: τιμή» της περιγραφής, `desc`) περιμένουν την κατηγορία του καταρράκτη (`applyCellsLater`) */
@@ -291,8 +293,11 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
     for (const [t, c, i] of cells) {
       if (!c) continue;
       switch (t.kind) {
-        // barcode που το Excel χάλασε («1,21E+12»): ούτε εύρεση ούτε εγγραφή (το οδηγός το λέει για όλη τη στήλη)
-        case "field": if (!row.fields[t.key] && !(t.key === "barcode" && brokenBarcode(c))) row.fields[t.key] = c; break;
+        // barcode που το Excel χάλασε («1,21E+12»): ούτε εύρεση ούτε εγγραφή (το οδηγός το λέει για όλη τη στήλη)· μένει το ίχνος για το Icecat
+        case "field":
+          if (t.key === "barcode" && brokenBarcode(c)) row.barcodeHint ??= c;
+          else if (!row.fields[t.key]) row.fields[t.key] = c;
+          break;
         case "composite": {
           if (!t.decode) { warn(row, decodeNote(head(i))); break; }
           writeDecoded(row, head(i), c, t.decode);

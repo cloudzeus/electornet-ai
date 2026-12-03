@@ -718,6 +718,8 @@ test("σύνθετη στήλη: με αποκωδικοποίηση γράφε�
 test("barcode σε επιστημονική μορφή («1,21E+12») δεν περνά (ούτε για εύρεση ούτε για εγγραφή)", () => {
   const rows = toRows([["k", "ean"], ["A", "1,21E+12"], ["B", "4006381333931"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "barcode" } }, brandMap: {}, categoryMap: {} });
   assert.deepEqual(rows.map((r) => r.fields.barcode), [undefined, "4006381333931"]);
+  // τα ψηφία που έμειναν κρατιούνται ως ίχνος (για το Icecat στα νέα), όχι ως barcode
+  assert.deepEqual(rows.map((r) => r.barcodeHint), ["1,21E+12", undefined]);
 });
 
 test("suggestTarget με δείγματα: διαστάσεις / σύνθετο κελί → composite (χωρίς αποκωδικοποίηση)· «Βάρος» με δύο τιμές → composite", () => {

@@ -15,7 +15,7 @@ import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
 import { recordWrites, itemWrites, normWrite, type RunRef } from "@/lib/catalog/import-hub/history";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
 import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, moreSuggestions, columnFedFields, icecatFieldsInto, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
-import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
+import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, pickLostBarcodes, LOST_BARCODE, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
@@ -27,7 +27,7 @@ import { specValuesByKey, siteSpecValues, type SpecValues } from "@/lib/catalog/
 import { engineSteps, cacheByName } from "@/lib/catalog/foreign-import/unattended-core";
 import { loadLabelMemory, rememberLabels, labelMemoryOn } from "@/lib/catalog/import-hub/spec-memory";
 import { loadValueMemory, rememberValues, valueMemoryOn } from "@/lib/catalog/import-hub/value-memory";
-import { seenChanged, SEEN_CHANGED, primaryEnergyKey, type Source, type PreviewRow } from "@/lib/data-import";
+import { seenChanged, SEEN_CHANGED, primaryEnergyKey, sciMatches, gtin14, eanVariants, type Source, type PreviewRow } from "@/lib/data-import";
 import { eprelGroupsFor } from "@/lib/catalog/energy-types";
 import { hasEprelKey } from "@/lib/eprel/client";
 import { enrichRows, fillFrom, sampleByGroup, icecatLabels, applyBudget, pastDeadline, shortfalls, prefetchIcecatRows, icecatCachedIds, ENRICH_DEFAULT, ENRICH_OFF, ENRICH_PREVIEW_BUDGET_MS, ENRICH_ROW_CAP, SKIPPED_NOTE, LATE_NOTE, LATER_NOTE, type EnrichOpts, type EnrichRow, type Enriched, type IcecatHit } from "@/lib/catalog/import-hub/enrich-sources";
@@ -468,6 +468,21 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       c.enriched = { layers: [], images: [], notes: [note], groupS1Id: null, later: true };
       c.plan.notes = [...(c.plan.notes ?? []), note];
     }
+  }
+
+  // ---- barcode που χάλασε από το Excel, μόνο σε νέα: από το Icecat όταν ΑΚΡΙΒΩΣ ένα EAN του ταιριάζει με τα ψηφία που έμειναν.
+  // Τα υπάρχοντα κρατούν το barcode του SoftOne. EAN που υπάρχει ήδη σε είδος ή βγαίνει σε 2+ γραμμές δεν μπαίνει (διπλό barcode).
+  const lost = ctx.filter((c) => c.mtrl == null && !c.plan.problem && !c.obsolete && c.row.barcodeHint && !t(c.row.fields.barcode));
+  if (lost.length && !eo.icecat) for (const c of lost) c.plan.notes = [...(c.plan.notes ?? []), LOST_BARCODE.off];
+  else if (lost.length) {
+    const cands = lost.map((c) => sciMatches(c.row.barcodeHint!, c.enriched?.icecatEans ?? c.enriched?.icecatHit?.eans ?? icecatPre.get(c.row.rowNo)?.eans ?? []));
+    const ones = cands.filter((m) => m.length === 1).flatMap((m) => eanVariants(m[0]));
+    const taken = new Set((ones.length ? await inChunks(ones, (p) => db.s1Item.findMany({ where: { missing: false, barcode: { in: p } }, select: { barcode: true } })) : []).map((i) => gtin14(i.barcode)));
+    pickLostBarcodes(cands, taken).forEach(({ ean, note }, i) => {
+      const c = lost[i];
+      if (ean) { c.row.fields.barcode = ean; c.plan.changes.push({ label: LABEL.barcode, from: "—", to: ean, source: "icecat" }); }
+      c.plan.notes = [...(c.plan.notes ?? []), note];
+    });
   }
 
   // ---- υπάρχοντα: η μηχανή του template — «μόνο κενά» και, όπου το επέτρεψε ο χρήστης, «αντικατάσταση» ----

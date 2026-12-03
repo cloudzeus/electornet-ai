@@ -26,7 +26,7 @@ export function fileHealth(headers: string[], rows: string[][], targets: Record<
     const vals = data.map((r) => String(r[i] ?? "").trim());
     if (t === "field:barcode") {
       const bad = vals.filter(brokenBarcode).length;
-      if (bad) out.push({ column, kind: "ean-scientific", rows: bad, total, message: `Το barcode χάλασε από το Excel σε ${n(bad)} από ${n(total)} γραμμές (επιστημονική μορφή). Το ταίριασμα θα γίνει με κωδικό κατασκευαστή και μάρκα. Για πλήρη αποτελέσματα ζήτα το αρχείο ξανά ή άνοιξέ το με τη στήλη ως Κείμενο.` });
+      if (bad) out.push({ column, kind: "ean-scientific", rows: bad, total, message: `Το barcode χάλασε από το Excel σε ${n(bad)} από ${n(total)} γραμμές (επιστημονική μορφή). Στα είδη που υπάρχουν μένει το barcode του SoftOne. Στα νέα μπαίνει από το Icecat μόνο όταν ταιριάζει με τα ψηφία που έμειναν στο αρχείο· τα υπόλοιπα μένουν χωρίς barcode. Καλύτερα: το αρχικό .xlsx ή η στήλη σωσμένη ως Κείμενο.` });
     }
     if (t === "cost" || t === "rrp") {
       let el = 0, en = 0;

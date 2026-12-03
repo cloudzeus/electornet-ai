@@ -297,3 +297,17 @@ test("siteSpecWrites: νέες → create (source import), ίδιο κλειδί
   const again = siteSpecWrites(after, { "Υλικό θήκης": "Σιλικόνη", "Αδιάβροχο": "IPX7" });
   assert.deepEqual([again.create, again.update], [[], []]);
 });
+
+import { pickLostBarcodes, LOST_BARCODE } from "./plan-core";
+test("pickLostBarcodes: μόνο ακριβώς ένα EAN, όχι ήδη σε είδος, όχι σε 2+ γραμμές", () => {
+  const A = "5213020000003", B = "5213016000000", C = "520500000008";
+  const r = pickLostBarcodes([[A], [], [A, B], [C], [B], ["0" + B]], new Set(["0" + "0" + C]));
+  assert.deepEqual(r, [
+    { ean: A, note: LOST_BARCODE.icecat },
+    { ean: null, note: LOST_BARCODE.none },
+    { ean: null, note: LOST_BARCODE.many },
+    { ean: null, note: LOST_BARCODE.taken }, // υπάρχει ήδη στο SoftOne (GTIN-14)
+    { ean: null, note: LOST_BARCODE.taken }, // ίδιο GTIN σε δύο γραμμές
+    { ean: null, note: LOST_BARCODE.taken },
+  ]);
+});
