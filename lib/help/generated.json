@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-03T08:09:40.546Z",
+ "generatedAt": "2026-12-03T08:19:46.433Z",
  "routes": [
   {
    "route": "/admin",
@@ -1503,7 +1503,10 @@
     }
    ],
    "updatedAt": "2026-12-03T09:51:56+02:00",
-   "shots": {}
+   "shots": {
+    "desktop": "/api/help-shot/catalog.templates.apenergopoiisi-d.jpg",
+    "mobile": "/api/help-shot/catalog.templates.apenergopoiisi-m.jpg"
+   }
   },
   {
    "route": "/admin/catalog/templates/import",
@@ -1602,7 +1605,10 @@
     }
    ],
    "updatedAt": "2026-12-03T09:51:56+02:00",
-   "shots": {}
+   "shots": {
+    "desktop": "/api/help-shot/catalog.templates.import-d.jpg",
+    "mobile": "/api/help-shot/catalog.templates.import-m.jpg"
+   }
   },
   {
    "route": "/admin/catalog/templates/kanones-timon",
@@ -1712,7 +1718,10 @@
     }
    ],
    "updatedAt": "2026-12-03T09:55:40+02:00",
-   "shots": {}
+   "shots": {
+    "desktop": "/api/help-shot/catalog.templates.kentro-d.jpg",
+    "mobile": "/api/help-shot/catalog.templates.kentro-m.jpg"
+   }
   },
   {
    "route": "/admin/catalog/templates/keyvoto",
@@ -1839,7 +1848,10 @@
     }
    ],
    "updatedAt": "2026-12-03T09:21:23+02:00",
-   "shots": {}
+   "shots": {
+    "desktop": "/api/help-shot/catalog.templates.nea-eidi-d.jpg",
+    "mobile": "/api/help-shot/catalog.templates.nea-eidi-m.jpg"
+   }
   },
   {
    "route": "/admin/catalog/templates/xml",
@@ -5404,6 +5416,12 @@
  ],
  "recent": [
   {
+   "hash": "17b20b7b",
+   "date": "2026-12-03T10:09:50+02:00",
+   "text": "Βοήθεια: ανανέωση λίστας πρόσφατων αλλαγών (help:gen)",
+   "routes": []
+  },
+  {
    "hash": "82ba98cf",
    "date": "2026-12-03T09:59:40+02:00",
    "text": "Κέντρο εισαγωγής ξανά στην παραγωγή, με αναίρεση εκτέλεσης και καταγραφή υγείας του server",
@@ -5664,17 +5682,6 @@
    "hash": "32023935",
    "date": "2026-12-02T19:10:44+02:00",
    "text": "Κέντρο εισαγωγής: πυρήνας του βήματος «Στήλες» (Task 14)",
-   "routes": [
-    "/admin",
-    "/admin/catalog",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/import"
-   ]
-  },
-  {
-   "hash": "8600fdc8",
-   "date": "2026-12-02T18:58:15+02:00",
-   "text": "Κέντρο εισαγωγής: διορθώσεις ελέγχου της προεπισκόπησης και εκτέλεσης (Task 13, γύρος 1)",
    "routes": [
     "/admin",
     "/admin/catalog",
