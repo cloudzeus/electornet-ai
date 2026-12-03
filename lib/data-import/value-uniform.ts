@@ -1,7 +1,7 @@
 // Ενιαίες τιμές για ΝΕΕΣ εγγραφές της εισαγωγής: η τιμή του αρχείου γράφεται με τη μορφή που ήδη χρησιμοποιούμε («BLACK» →
 // «Μαύρο», «Ε» → «E»). Ίδια συνάρτηση στην προεπισκόπηση και στην εγγραφή. Τα υπάρχοντα Spec δεν αλλάζουν ποτέ. Καθαρή TS.
 import { canonValue, pickCanon, variantKey } from "./value-canon";
-import { valueNorm } from "./value-match";
+import { matchValue, valueNorm } from "./value-match";
 import { existingKind, isInchCm, type Existing } from "./value-evidence";
 
 /** Χαρακτηριστικό με έως τόσες διαφορετικές δικές μας τιμές = απαριθμητό (ρωτάμε για νέες τιμές)· πάνω από αυτό = ελεύθερο κείμενο. */
@@ -37,6 +37,17 @@ export function uniformValue(key: string, raw: string, existing: Existing, choic
   return { value: c.value, changed: c.value !== v, isNew: true, ...(c.proposal ? { proposal: c.proposal.canon } : {}) };
 }
 
+/**
+ * Η τιμή που γράφεται σε χαρακτηριστικό του SoftOne: `uniformValue` και μετά, αν έχει επιλογές, το ακριβές κείμενο της επιλογής
+ * (`unmatched`: καμία επιλογή δεν ταιριάζει — γράφεται όπως είναι). ΙΔΙΑ συνάρτηση στην εγγραφή, στο «τι θα γραφτεί» και στις «Τιμές».
+ */
+export function specWrite(key: string, raw: string, existing: Existing, choice: Record<string, string> = {}, options: string[] = []): Uniform & { unmatched?: boolean } {
+  const u = uniformValue(key, raw, existing, choice);
+  if (!options.length) return u;
+  const m = matchValue(u.value, options, choice);
+  return m.option == null ? { ...u, unmatched: true } : { ...u, value: m.option, changed: m.option !== raw.trim(), isNew: false };
+}
+
 export interface ValueChanges {
   /** τιμές του αρχείου που γράφονται αλλιώς, ομαδοποιημένες ανά τελική μορφή (`ours` = 0: νέα μορφή) */
   conversions: { to: string; from: string[]; ours: number }[];
@@ -44,10 +55,10 @@ export interface ValueChanges {
   fresh: { value: string; norm: string; proposal?: string }[];
 }
 /** Για τον πίνακα «Τιμές»: τι αλλάζει στα δείγματα ενός χαρακτηριστικού. `distinct` = πόσες διαφορετικές δικές μας τιμές έχει (0 = καμία: δεν ρωτάμε). */
-export function valueChanges(key: string, samples: string[], existing: Existing, choice: Record<string, string>, distinct: number): ValueChanges {
+export function valueChanges(key: string, samples: string[], existing: Existing, choice: Record<string, string>, distinct: number, options: string[] = []): ValueChanges {
   const conv = new Map<string, { to: string; from: string[]; ours: number }>(), fresh = new Map<string, ValueChanges["fresh"][number]>();
   for (const s of new Set(samples.map((x) => x.trim()).filter(Boolean))) {
-    const u = uniformValue(key, s, existing, choice);
+    const u = specWrite(key, s, existing, choice, options);
     if (u.changed) { const x = conv.get(u.value) ?? { to: u.value, from: [], ours: u.ours ?? 0 }; x.from.push(s); conv.set(u.value, x); }
     if (u.isNew && distinct > 0 && distinct <= ENUM_MAX && !fresh.has(u.value)) fresh.set(u.value, { value: u.value, norm: valueNorm(u.value), ...(u.proposal ? { proposal: u.proposal } : {}) });
   }

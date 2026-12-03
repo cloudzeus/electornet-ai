@@ -8,7 +8,8 @@ import type { Existing, TVGroup, TVLabel, TVTarget, TargetStatus, RestDest } fro
 /** Ετικέτα του κελιού (κλειδί = labelNorm) με την πρόταση και το τεκμήριο τιμών της. */
 export type CellLabel = TVLabel;
 /** Ομάδα χαρακτηριστικών: οι στόχοι της (με τις δικές μας τιμές) και οι ετικέτες του αρχείου. */
-export type CellGroup = Omit<TVGroup, "targets"> & { items?: number; targets: (TVTarget & { existing?: Existing; distinct?: number })[] };
+/** `options`: επιλογές του χαρακτηριστικού · `memory`: μνήμη τιμών (valueNorm → τιμή) — για το ίδιο «τι θα γραφτεί» με την εγγραφή */
+export type CellGroup = Omit<TVGroup, "targets"> & { items?: number; targets: (TVTarget & { existing?: Existing; distinct?: number; options?: string[]; memory?: Record<string, string> })[] };
 
 /** Μία γραμμή στόχου, έτοιμη για εμφάνιση (την υπολογίζει ο καλών από το `targetRows`). `source`: 14e προσθέτει Icecat / EPREL. */
 export type TargetView = {

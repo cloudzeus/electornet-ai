@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import type { Existing } from "@/lib/data-import";
+import { labelNorm, type Existing } from "@/lib/data-import";
 
 /** Οι δικές μας τιμές ενός χαρακτηριστικού: έως 40 συχνότερες + πόσες διαφορετικές έχει συνολικά. */
 export type SpecValues = { values: Existing; distinct: number };
@@ -13,16 +13,22 @@ function tally(rows: { key: string; value: string; _count: { _all: number } }[])
 }
 
 /**
- * Ομάδα → όνομα χαρακτηριστικού → οι τιμές που γράφουν ήδη τα προϊόντα της (κατηγορία `s1:g:<ομάδα>`). Μόνο ανάγνωση: ένα
- * groupBy ανά ομάδα, μόνο για τα ονόματα της ομάδας. Για τεκμήριο αντιστοίχισης και για ενιαίες τιμές στις νέες εγγραφές.
+ * Όνομα χαρακτηριστικού (κλειδί `labelNorm`) → οι τιμές που γράφουν ήδη ΟΛΑ τα προϊόντα μας με αυτό το κλειδί, σε όλες τις ομάδες
+ * («Λευκό» της Κουζίνας μετρά και για τα Smartwatches). Ένα groupBy για όλα τα ονόματα. Μόνο ανάγνωση. Για τεκμήριο αντιστοίχισης
+ * και για ενιαίες τιμές στις νέες εγγραφές.
  */
-export async function groupSpecValues(groups: { s1Id: number; names: string[] }[]): Promise<Record<number, Record<string, SpecValues>>> {
-  const out: Record<number, Record<string, SpecValues>> = {};
-  await Promise.all(groups.filter((g) => g.names.length).map(async (g) => {
-    const rows = await db.spec.groupBy({ by: ["key", "value"], where: { key: { in: g.names }, product: { category: { erpCode: `s1:g:${g.s1Id}` } } }, _count: { _all: true } });
-    out[g.s1Id] = tally(rows);
-  }));
-  return out;
+// shortcut: ταιριάζει ακριβή ορθογραφία του ονόματος στο Spec.key (το SoftOne γράφει το ίδιο όνομα)· αν βρεθούν παραλλαγές κλειδιού, ψάξε με labelNorm στη βάση
+export async function specValuesByKey(names: string[]): Promise<Record<string, SpecValues>> {
+  const ks = [...new Set(names)].slice(0, 1000);
+  if (!ks.length) return {};
+  const rows = await db.spec.groupBy({ by: ["key", "value"], where: { key: { in: ks } }, _count: { _all: true } });
+  // παραλλαγές του ίδιου κλειδιού («Χρώμα» / «ΧΡΩΜΑ») ενώνονται, ίδια τιμή αθροίζεται
+  const merged = new Map<string, { key: string; value: string; _count: { _all: number } }>();
+  for (const r of rows) {
+    const k = labelNorm(r.key), id = `${k}\u0001${r.value.trim()}`, x = merged.get(id);
+    if (x) x._count._all += r._count._all; else merged.set(id, { key: k, value: r.value, _count: { _all: r._count._all } });
+  }
+  return tally([...merged.values()]);
 }
 
 /** «Μόνο στο site»: οι τιμές που έχουν ήδη τα κλειδιά αυτά σε όλα τα προϊόντα (έως 500 κλειδιά· ετικέτες προμηθευτή, λίγες γραμμές). Μόνο ανάγνωση. */

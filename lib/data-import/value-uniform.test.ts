@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { uniformValue, valueChanges, ENUM_MAX } from "./value-uniform";
+import { uniformValue, valueChanges, specWrite, ENUM_MAX } from "./value-uniform";
 import { valueNorm } from "./value-match";
 
 const ex = (...xs: [string, number][]) => xs.map(([value, count]) => ({ value, count }));
@@ -45,4 +45,13 @@ test("πίνακας τιμών: μετατροπές με ομαδοποίησ�
   assert.deepEqual(valueChanges("Χωρητικότητα", ["999 GB"], ex(["128 GB", 1]), {}, ENUM_MAX + 1).fresh, []);
   // καμία δική μας τιμή: καμία ερώτηση (άδειο «Σε υπάρχουσα…»)
   assert.deepEqual(valueChanges("Νέο", ["Κάτι"], [], {}, 0).fresh, []);
+});
+
+test("specWrite: μετά την ενιαία μορφή, το ακριβές κείμενο της επιλογής του SoftOne· χωρίς ταίριασμα «unmatched»", () => {
+  assert.equal(specWrite("Χρώμα", "BLACK", COLOUR, {}, ["Μαύρο ", "Λευκό"]).value, "Μαύρο ");
+  assert.equal(specWrite("Χρώμα", "Fuchsia", COLOUR, {}, ["Μαύρο", "Λευκό"]).unmatched, true);
+  // μνήμη τιμών (valueNorm → επιλογή) μετρά και στην προβολή, όπως στην εγγραφή
+  assert.equal(specWrite("Χρώμα", "Fuchsia", COLOUR, { [valueNorm("Fuchsia")]: "Λευκό" }, ["Μαύρο", "Λευκό"]).value, "Λευκό");
+  // επιλογή που ταιριάζει δεν ρωτιέται ως νέα τιμή
+  assert.deepEqual(valueChanges("Χρώμα", ["Ροζ"], COLOUR, {}, 4, ["Ροζ"]).fresh, []);
 });

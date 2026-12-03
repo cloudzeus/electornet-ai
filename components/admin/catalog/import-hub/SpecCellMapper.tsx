@@ -13,7 +13,7 @@ import type { SpecValueMap } from "@/lib/catalog/foreign-import/core";
 import { COMPOSITE_UNITS, labelExample } from "@/lib/catalog/foreign-import/core";
 import { labelNorm } from "@/lib/data-import/label-match";
 import { prefillGroup, targetRows, groupCounts, restOf, restDest, pickLabel, setRestDest, type MovedNote, type RestDest, type TargetRow } from "@/lib/data-import/target-view";
-import { uniformValue, valueChanges } from "@/lib/data-import/value-uniform";
+import { specWrite, valueChanges } from "@/lib/data-import/value-uniform";
 import { detectComposite, splitComposite, decodeComposite, suggestDecode, type CompositeDecode, type CompositeGuess } from "@/lib/data-import/composite";
 import { askCategories } from "./PathCategories";
 
@@ -53,7 +53,7 @@ export function labelsToDecode(groups: CellGroup[], map: Record<string, Record<s
 /** Ομάδα του server → ομάδα της προβολής: στόχοι (χαρακτηριστικά με τις δικές μας τιμές, πεδία είδους, αυτόματα) και ετικέτες με πρόταση. */
 export const toCellGroup = (g: SpecCellGroup): CellGroup => ({
   key: String(g.groupS1Id), title: g.group, items: g.items,
-  targets: g.defs.filter((d) => d.key !== "ignore").map((d) => ({ key: d.key, label: d.name, ...(d.kind === "field" ? { kind: "field" as const } : {}), ...(d.auto ? { auto: d.auto } : {}), ...(d.existing ? { existing: d.existing, distinct: d.distinct } : {}) })),
+  targets: g.defs.filter((d) => d.key !== "ignore").map((d) => ({ key: d.key, label: d.name, ...(d.kind === "field" ? { kind: "field" as const } : {}), ...(d.auto ? { auto: d.auto } : {}), ...(d.existing ? { existing: d.existing, distinct: d.distinct } : {}), ...(d.options ? { options: d.options } : {}), ...(d.memory ? { memory: d.memory } : {}) })),
   labels: g.labels.map((l) => ({
     key: labelNorm(l.label), label: l.label, count: l.count, samples: l.samples,
     // «αγνόηση» από τη μνήμη: βέβαιη, μένει στο υπόλοιπο ως «αγνόηση»
@@ -71,13 +71,13 @@ const DEST_NAME: Record<RestDest, string> = { site: L.group.site, desc: L.group.
 const isDest = (v: string): v is RestDest => v === "site" || v === "desc" || v === "ignore";
 
 /** Γραμμή στόχου → εμφάνιση: πηγή, ετικέτα, «τιμή αρχείου → τι θα γραφτεί» (ίδια συνάρτηση με την εγγραφή), τεκμήρια. */
-function toView(g: CellGroup, r: TargetRow): TargetView {
+function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>): TargetView {
   const t = g.targets.find((x) => x.key === r.target.key)!, l = r.label ?? r.proposal, s = l?.suggestion?.key === t.key ? l.suggestion : undefined;
   const sample = l?.samples[0];
   let example: string | undefined;
   if (l && sample) {
     if (t.kind === "field") example = labelExample(t.key, l.label, sample) ?? `π.χ. «${sample}»`;
-    else { const u = uniformValue(t.key, sample, t.existing ?? []); example = u.changed ? `«${sample}» → ${u.value}` : `π.χ. ${l.samples.slice(0, 3).join(" · ")}`; }
+    else { const u = specWrite(t.key, sample, t.existing ?? [], { ...t.memory, ...choice }, t.options); example = u.changed ? `«${sample}» → ${u.value}` : `π.χ. ${l.samples.slice(0, 3).join(" · ")}`; }
   }
   const tag = r.status === "look" && s ? { tone: "maybe" as const, text: L.group.how[s.how as keyof typeof L.group.how] ?? L.group.how.similar }
     : r.status === "ready" && s ? HOW_TAG[s.how] ?? (s.sure ? { tone: "sure" as const, text: "ίδιο νόημα και τιμές" } : undefined) : undefined;
@@ -172,7 +172,7 @@ export function SpecCellView({ groups, memoryOn, notes, value, onChange, onSet, 
     };
     return (
       <TargetGroup help="foreign.specs.group" restHelp="foreign.specs.rest" title={g.title} meta={fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: rows.length })}
-        rows={rows.map((r) => toView(g, r))} counts={groupCounts(rows)} checked={checked.has(g.key)} onAccept={accept}
+        rows={rows.map((r) => toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}))} counts={groupCounts(rows)} checked={checked.has(g.key)} onAccept={accept}
         onPick={(t, l) => {
           setDismissed((d) => { const s = new Set(d[g.key]); if (l) s.delete(t); else s.add(t); return { ...d, [g.key]: s }; });
           setGroup(g.key, pickLabel(g, map, t, l));
@@ -185,14 +185,14 @@ export function SpecCellView({ groups, memoryOn, notes, value, onChange, onSet, 
     );
   })();
 
-  // ---- τιμές: ίδια συνάρτηση (uniformValue) με την εγγραφή ----
+  // ---- τιμές: ίδια συνάρτηση (specWrite) με την εγγραφή· η μνήμη τιμών μετρά, οι επιλογές αυτού του αρχείου φαίνονται ως «chosen» ----
   const conversions: ValueConversion[] = [], fresh: FreshValue[] = [];
   const multi = groups.length > 1;
   for (const { g, rows } of all) for (const r of rows) {
     const t = g.targets.find((x) => x.key === r.target.key)!;
     if (r.status !== "ready" || t.kind === "field" || !r.label) continue;
     const ex = t.existing ?? [], choice = valueMap[g.key]?.[t.key] ?? {}, name = multi ? `${t.label} (${g.title})` : t.label;
-    const vc = valueChanges(t.key, r.label.samples, ex, {}, t.distinct ?? ex.length);
+    const vc = valueChanges(t.key, r.label.samples, ex, t.memory ?? {}, t.distinct ?? ex.length, t.options);
     for (const c of vc.conversions) conversions.push({ id: `${g.key}|${t.key}|${c.to}`, target: name, from: c.from, to: c.to, ours: c.ours });
     for (const f of vc.fresh) fresh.push({ id: `${g.key}\u0001${t.key}\u0001${f.norm}`, target: name, value: f.value, chosen: choice[f.norm] ?? "", ...(f.proposal ? { proposal: f.proposal } : {}), options: ex.map((e) => ({ key: e.value, label: `${e.value} · ${fmt(L.values.ours, { n: n(e.count) })}` })) });
   }
