@@ -161,3 +161,10 @@ test("14f πεδίο από στήλη: «αυτόματα», μετρά, καμ
   const r3 = withSources(targetRows(G3, {}), src, {}).find((r) => r.target.key === "field:weightKg")!;
   assert.deepEqual([r3.status, r3.source], ["ready", "icecat"]);
 });
+
+test("14f-1 μετρητές: πεδίο του είδους με πρόταση («Δέξου») μετρά στην κεφαλίδα· κενό πεδίο όχι", () => {
+  const W: TVGroup = { ...G, labels: [...G.labels, { key: "βαρος (χωρισ βαση)", label: "Βάρος (χωρίς βάση)", count: 20, samples: ["6 kg"], suggestion: { key: "field:weightKg", how: "similar", sure: false, evidence: { score: 0.7, reason: "η συσκευή χωρίς βάση" } } }] };
+  const rows = targetRows(W, prefillGroup(W, {}).map);
+  assert.equal(rows.find((r) => r.target.key === "field:weightKg")?.status, "look");
+  assert.deepEqual(groupCounts(rows), { ready: 2, icecat: 0, eprel: 0, look: 2, auto: 1, empty: 1 });
+});

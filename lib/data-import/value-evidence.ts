@@ -2,7 +2,7 @@
 // Τοπικά, χωρίς AI και χωρίς δίκτυο. Το όνομα (label-match) μένει η βάση· οι τιμές ανεβάζουν ή ρίχνουν τη βεβαιότητα. Καθαρή TS.
 import { fold } from "./fold";
 import { canonValue, variantKey } from "./value-canon";
-import type { MatchHow } from "./label-match";
+import { nameNear, type MatchHow } from "./label-match";
 
 /** Οι δικές μας τιμές ενός χαρακτηριστικού, με πόσα προϊόντα τις έχουν. */
 export type Existing = { value: string; count: number }[];
@@ -110,9 +110,11 @@ const SURE = 0.7, VALUE_ONLY = 0.6, CLOSE = 0.15, MARGIN = 0.05, STRONG = 0.85;
 export function decideMatches(labels: EvidenceLabel[], targets: { key: string; name: string; existing: Existing }[]): Decided[] {
   const ev = labels.map((l) => new Map(targets.filter((t) => t.existing.length).map((t) => [t.key, valueEvidence(l.samples, t.existing, t.name, l.label)])));
   const yesno = new Set(targets.filter((t) => t.existing.length && existingKind(t.existing, t.name).kind === "yesno").map((t) => t.key));
+  const nameOf = new Map(targets.map((t) => [t.key, t.name]));
   const valueOnly = (i: number): Decided => {
-    // μόνο από τις τιμές (χωρίς όνομα): χρειάζονται ≥ 2 διαφορετικές κοινές τιμές — μία σταθερά («50 Hz» του ρεύματος) δεν αρκεί
-    const best = [...ev[i]].filter(([, e]) => !e.generic && e.score > 0 && (e.hits ?? 2) >= 2).sort((a, b) => b[1].score - a[1].score);
+    // μόνο από τις τιμές: χρειάζονται ≥ 2 διαφορετικές κοινές τιμές — μία σταθερά («50 Hz» του ρεύματος) δεν αρκεί· ΕΚΤΟΣ αν μοιάζει
+    // και το όνομα (όνομα + τιμή: «Ρυθμός ανανέωσης οθόνης» «120 HZ» → «Ρυθμός Ανανέωσης Εικόνας»)
+    const best = [...ev[i]].filter(([k, e]) => !e.generic && e.score > 0 && ((e.hits ?? 2) >= 2 || nameNear(labels[i].label, nameOf.get(k) ?? ""))).sort((a, b) => b[1].score - a[1].score);
     return best[0] && best[0][1].score >= VALUE_ONLY && (!best[1] || best[0][1].score - best[1][1].score >= MARGIN - 1e-9)
       ? { key: best[0][0], how: "value", sure: false, evidence: best[0][1] } : { key: null, how: "none", sure: false };
   };

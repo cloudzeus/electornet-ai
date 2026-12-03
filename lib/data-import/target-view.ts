@@ -91,16 +91,16 @@ export function targetRows(g: TVGroup, map: GroupMap, dismissed: Set<string> = n
 }
 
 /**
- * Μετρητές με ΙΔΙΟ εύρος παντού (επισκόπηση και κεφαλίδα ομάδας): τα χαρακτηριστικά της λίστας και, από τα πεδία του είδους, μόνο
- * όσα γεμίζει στήλη του αρχείου («αυτόματα»). `ready` = από το αρχείο.
+ * Μετρητές με ΙΔΙΟ εύρος παντού (επισκόπηση και κεφαλίδα ομάδας): τα χαρακτηριστικά της λίστας και, από τα πεδία του είδους, όσα
+ * γεμίζει στήλη («αυτόματα») ή έχουν ετικέτα / πρόταση — τα κενά πεδία δεν μετρούν. `ready` = από το αρχείο.
  */
 export const groupCounts = (all: TargetRow[], rows = counted(all)) => ({
   ready: rows.filter((r) => r.status === "ready" && !r.source).length,
   icecat: rows.filter((r) => r.status === "ready" && r.source === "icecat").length, eprel: rows.filter((r) => r.status === "ready" && r.source === "eprel").length,
   look: rows.filter((r) => r.status === "look").length, auto: rows.filter((r) => r.status === "auto").length, empty: rows.filter((r) => r.status === "empty").length,
 });
-/** Οι γραμμές που μετρούν: χαρακτηριστικά + πεδία από στήλη. */
-export const counted = (rows: TargetRow[]) => rows.filter((r) => r.target.kind !== "field" || colFed(r.target));
+/** Οι γραμμές που μετρούν: χαρακτηριστικά + πεδία από στήλη + πεδία με ετικέτα ή πρόταση (ό,τι φαίνεται με «Δέξου» μετρά και στην κεφαλίδα). */
+export const counted = (rows: TargetRow[]) => rows.filter((r) => r.target.kind !== "field" || colFed(r.target) || r.status !== "empty");
 
 /** Ό,τι βρήκε η αναζήτηση για ΜΙΑ ομάδα: οι ετικέτες του Icecat (με πρόταση, όπως του κελιού) και η κλάση του EPREL. */
 export interface GroupSources { icecat?: { labels: TVLabel[]; searched: number }; eprel?: { target: string; matched: number; searched: number; samples: string[] } }

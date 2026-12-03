@@ -2,6 +2,7 @@ import type { FieldKey } from "@/lib/catalog/supplier-sheet";
 import { parseSpecCell, labelNorm, matchLabels, guessFromValues, guessStatus, detectNumFormat, parseNumber, parseMeasure, ambiguousAmount, parseDims, detectComposite, decodeComposite, brokenBarcode, type TargetDef, type ValueGuess, type CompositeDecode } from "@/lib/data-import";
 import { norm, txt, headKey, detectHeaderRow, barcodeKey, normEan, labelKey, numCell } from "@/lib/data-import/values";
 import { applyTransform } from "@/lib/catalog/xml-import/transform-core";
+import { groupOfField, type UpdatePolicy } from "@/lib/catalog/xml-import/policy-core";
 import { presenceFeature, presenceName } from "@/lib/data-import/value-canon";
 import { isYesNoTarget } from "@/lib/data-import/value-uniform";
 import type { Existing } from "@/lib/data-import/value-evidence";
@@ -361,7 +362,9 @@ function applySpecCells(row: ForeignRow, cells: string[], map: SpecCellMap | und
   const g = row.categoryId ? groupOf?.(row.categoryId) : null;
   const m = g != null ? map?.[String(g)] : undefined;
   if (!m) return;
-  for (const cell of cells) for (const { label, value } of parseSpecCell(cell).pairs) {
+  // «Διαστάσεις» (και οι τρεις άξονες) ΜΕΤΑ τις ετικέτες ενός άξονα: ο άξονας με δική του ετικέτα μετρά πρώτος, οι «Διαστάσεις» γεμίζουν ό,τι λείπει
+  const pairs = cells.flatMap((cell) => parseSpecCell(cell).pairs), dimsLast = (p: { label: string }) => Number(m[labelNorm(p.label)] === "field:dims");
+  for (const { label, value } of [...pairs].sort((a, b) => dimsLast(a) - dimsLast(b))) {
     const to = m[labelNorm(label)], v = txt(value);
     if (!to || to === "ignore" || !v || !Object.hasOwn(m, labelNorm(label))) continue;
     if (to === "site") { const k = label.trim().replace(/\s*:\s*$/, ""); if (!row.siteSpecs?.[k]) (row.siteSpecs ??= {})[k] = v; continue; }
@@ -430,6 +433,16 @@ const FIELD_NAME: [RegExp, string][] = [
   [/^(καθαρο )?βαρο[σς]|weight/, "field:weightKg"], [/εγγυηση|warranty|guarantee/, "field:guaranteeMonths"], [/^διαστασει[σς]|dimensions/, "field:dims"],
   [/^πλατο[σς]|^width/, "field:widthCm"], [/^υψο[σς]|^height/, "field:heightCm"], [/^(βαθο[σς]|μηκο[σς])|^depth|^length/, "field:lengthCm"],
 ];
+/** Πεδία που αφορούν το ΣΩΜΑ του προϊόντος (βάρος, διαστάσεις): όχι από μέρος / εξάρτημα. */
+const BODY = new Set(["field:weightKg", "field:dims", "field:widthCm", "field:heightCm", "field:lengthCm"]);
+type BodyQuality = "net" | "plain" | "mixed" | "part";
+/** Τι μετρά μια ετικέτα βάρους / διαστάσεων: η συσκευή χωρίς βάση (net), σκέτο (plain), μαζί με βάση (mixed), μόνο ένα μέρος της (part). */
+export function bodyQuality(label: string): BodyQuality {
+  const l = norm(label);
+  return NET.test(l) ? "net" : MIXED.test(l) ? "mixed" : PART.test(l) ? "part" : "plain";
+}
+const Q_SCORE: Record<BodyQuality, number> = { net: 0.7, plain: 0.6, mixed: 0.5, part: 0 };
+const Q_REASON: Record<BodyQuality, string> = { net: "η συσκευή χωρίς βάση", plain: "όνομα πεδίου και η τιμή διαβάζεται", mixed: "μαζί με τη βάση — το SoftOne θέλει τη συσκευή χωρίς βάση", part: "" };
 type Suggested = { label: string; samples: string[]; key: string | null; how: string; sure?: boolean; evidence?: { score: number; reason: string; transform?: string } };
 /**
  * Μετά το όνομα + τις τιμές (`matchLabels` + `decideMatches`), ΙΔΙΟ για ετικέτες αρχείου και Icecat:
@@ -441,12 +454,18 @@ export function moreSuggestions<T extends Suggested>(labels: T[], defs: (TargetD
   const has = new Set(defs.map((d) => d.key));
   const yn = defs.filter((d) => d.kind !== "field" && presenceName(d.name) && isYesNoTarget(d.name, d.existing ?? []));
   return labels.map((l) => {
-    const pack = PACKAGING.test(norm(l.label));
-    if (l.key?.startsWith("field:") && pack) return { ...l, key: null, how: "none", sure: false, evidence: undefined };
+    const pack = PACKAGING.test(norm(l.label)), q = bodyQuality(l.label);
+    // συσκευασία ή μέρος / εξάρτημα (βάση, ηχείο, τηλεχειριστήριο…): ποτέ πεδίο του είδους (βάρος, διαστάσεις)
+    if (l.key?.startsWith("field:") && (pack || (BODY.has(l.key) && q === "part"))) return { ...l, key: null, how: "none", sure: false, evidence: undefined };
+    // «με τη βάση» / «χωρίς βάση» / «καθαρό»: πρόταση, όχι βέβαιο — η συσκευή χωρίς βάση πρώτα, η «με βάση» τελευταία
+    if (l.key && BODY.has(l.key) && l.how !== "memory" && (q === "net" || q === "mixed")) {
+      const ex = l.samples.map((x) => labelExample(l.key!, l.label, x)).find(Boolean);
+      return { ...l, how: "similar", sure: false, evidence: { score: Q_SCORE[q], reason: Q_REASON[q], ...(ex ? { transform: ex } : {}) } };
+    }
     if (l.key || l.how === "memory") return l;
     const fk = pack ? undefined : FIELD_NAME.find(([re]) => re.test(norm(l.label)))?.[1];
-    const ex = fk && has.has(fk) ? l.samples.map((x) => labelExample(fk, l.label, x)).find(Boolean) : null;
-    if (fk && ex) return { ...l, key: fk, how: "similar", sure: false, evidence: { score: 0.6, reason: "όνομα πεδίου και η τιμή διαβάζεται", transform: ex } };
+    const ex = fk && has.has(fk) && !(BODY.has(fk) && q === "part") ? l.samples.map((x) => labelExample(fk, l.label, x)).find(Boolean) : null;
+    if (fk && ex) return { ...l, key: fk, how: "similar", sure: false, evidence: { score: Q_SCORE[q], reason: q === "plain" ? "όνομα πεδίου και η τιμή διαβάζεται" : Q_REASON[q], transform: ex } };
     const f = presenceFeature(l.label), t = f ? yn.find((d) => presenceFeature(d.name) === f) : undefined;
     if (t) return { ...l, key: t.key, how: "similar", sure: false, evidence: { score: 0.6, reason: `η ετικέτα ονομάζει «${t.name}»`, transform: "υπάρχει τιμή → Ναι" } };
     return l;
@@ -483,8 +502,8 @@ const DIM_FIELD = { w: "widthCm", h: "heightCm", d: "lengthCm" } as const, DIM_K
  */
 function labelField(row: ForeignRow, key: string, label: string, v: string) {
   const set = (k: FieldKey, x: string | null | undefined) => { if (x && isNum(x) && !row.fields[k]) row.fields[k] = x; };
-  // συσκευασία / παλέτα / χαρτοκιβώτιο: ποτέ βάρος ή διαστάσεις του προϊόντος
-  if (PACKAGING.test(norm(label))) return;
+  // συσκευασία / παλέτα / χαρτοκιβώτιο, μέρος / εξάρτημα (βάση, ηχείο, τηλεχειριστήριο): ποτέ βάρος ή διαστάσεις του προϊόντος
+  if (PACKAGING.test(norm(label)) || (key !== "guaranteeMonths" && bodyQuality(label) === "part")) return;
   let first = v.match(FIRST_NUM)?.[0] ?? "";
   // «A / B»: μόνο όταν λέει ποιο είναι ποιο — «καθαρό /μικτό» στην ετικέτα ή «(net)» στην τιμή → το καθαρό / χωρίς βάση
   const pair = /^\s*\d+(?:[.,]\d+)?[^\d/]*\/\s*\d/.exec(v);
@@ -520,13 +539,33 @@ function labelField(row: ForeignRow, key: string, label: string, v: string) {
 }
 
 const PACKAGING = /συσκευασ|πακετ|παλετ|χαρτοκιβωτ|κιβωτ|package|packag|pallet|carton|shipping|μεταφορ/;
-const NET = /καθαρ|\bnet\b|χωρι[σς] βασ|without stand/;
+const NET = /καθαρ|\bnet\b|χωρι[σς] (την? )?βασ|without (the )?stand/;
+const MIXED = /με (την? )?βασ|with (the )?stand|incl\w* (the )?stand|μικτ|gross/;
+// σκέτο «βάση» σε γενική («Πλάτος/Βάθος βάσης») ή άλλο μέρος / εξάρτημα — όχι «χωρίς βάση» / «με βάση» (αυτά τα πιάνουν NET / MIXED)
+const PART = /βαση[σς]|stand([^a-z]|$)|(^|[^a-z])base([^a-z]|$)|ηχει|subwoofer|τηλεχειρ|remote|μπαταρι|battery/;
 /** Πεδία από μία ετικέτα (ίδιοι μετατροπείς με την εκτέλεση): «2 έτος(η)» → 24 μήνες, «285 g» → 0,285 κιλά, «956 mm» → 95,6 εκ. */
 export function fieldsFromLabel(target: string, label: string, value: string): Partial<Record<FieldKey, string>> {
   if (!target.startsWith("field:") || !value.trim()) return {};
   const row: ForeignRow = { rowNo: 0, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null };
   labelField(row, target.slice(6), label, value);
   return row.fields;
+}
+
+/**
+ * Πεδία από ετικέτες του Icecat (βάρος, εγγύηση, άξονες) σε μία γραμμή: μόνο όπου το αρχείο δεν έχει τιμή· «Διαστάσεις» μετά τους
+ * άξονες (όπως στο αρχείο). Υπάρχον είδος: ανά πεδίο η πολιτική της ομάδας του (Τεχνικά / Περιγραφές) — «όχι» = τίποτα — και μόνο
+ * στο πέρασμα «μόνο κενά» (`parsed`). Νέο: στη γραμμή. Επιστρέφει όσα γράφτηκαν στη γραμμή του νέου (για τις αλλαγές του πλάνου).
+ */
+export function icecatFieldsInto(fields: { key: string; label: string; value: string }[], row: ForeignRow, parsed: { fields: Partial<Record<FieldKey, string>> } | null | undefined, existing: boolean, policy: Pick<UpdatePolicy, "content" | "tech">): [FieldKey, string][] {
+  const out: [FieldKey, string][] = [], dimsLast = (x: { key: string }) => Number(x.key === "field:dims");
+  for (const x of [...fields].sort((a, b) => dimsLast(a) - dimsLast(b))) for (const [k, v] of Object.entries(fieldsFromLabel(x.key, x.label, x.value)) as [FieldKey, string][]) {
+    if (txt(row.fields[k])) continue;
+    const grp = groupOfField(k);
+    if (existing && ((grp !== "tech" && grp !== "content") || policy[grp] === "off")) continue;
+    if (!existing) { row.fields[k] = v; out.push([k, v]); }
+    else if (parsed && !parsed.fields[k]) parsed.fields[k] = v;
+  }
+  return out;
 }
 
 /**

@@ -13,7 +13,7 @@ import { projectItem } from "@/lib/softone/project";
 import { OPEN, pendingFields, pendingFieldsJson, mergePendingSite, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
 import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
-import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, moreSuggestions, columnFedFields, fieldsFromLabel, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
+import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, moreSuggestions, columnFedFields, icecatFieldsInto, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
 import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
@@ -441,13 +441,8 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
         }
       }
       // πεδία από ετικέτες Icecat (βάρος, εγγύηση, άξονες): μόνο όπου το αρχείο δεν έχει τιμή· υπάρχον → πέρασμα «μόνο κενά»
-      if (e.fields?.length && !(it && policy.content === "off")) {
-        for (const x of e.fields) for (const [k, v] of Object.entries(fieldsFromLabel(x.key, x.label, x.value)) as [FieldKey, string][]) {
-          if (t(c.row.fields[k])) continue;
-          if (!it) { c.row.fields[k] = v; c.plan.changes.push({ label: LABEL[k], from: "—", to: short(v), source: "icecat" }); }
-          else if (c.parsed && !c.parsed.fields[k]) c.parsed.fields[k] = v;
-        }
-      }
+      // ανά πεδίο η πολιτική της ομάδας του (βάρος/διαστάσεις = Τεχνικά, εγγύηση = Περιγραφές), όπως το splitByPolicy
+      if (e.fields?.length) for (const [k, v] of icecatFieldsInto(e.fields, c.row, c.parsed, !!it, policy)) c.plan.changes.push({ label: LABEL[k], from: "—", to: short(v), source: "icecat" });
       // φωτογραφίες: η enrichRows τις δίνει μόνο όταν ούτε το αρχείο ούτε το προϊόν έχει καμία
       if (e.images.length && !it) { c.images = e.images; c.plan.media += e.images.length; if (c.plan.card && !c.plan.card.images.length) c.plan.card.images = e.images.slice(0, 12); }
       else if (e.images.length && c.mtrl != null) c.media = c.media ? { ...c.media, image: [...c.media.image, ...e.images] } : { sheet: SHEET, rowNo: c.row.rowNo, groupS1Id: c.groupS1Id, ids: { mtrl: String(c.mtrl) }, image: e.images, banner: [], video: [] };

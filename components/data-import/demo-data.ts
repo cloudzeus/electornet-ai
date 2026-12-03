@@ -134,8 +134,9 @@ export const DEMO_COMPOSITE = {
 const ex = (...xs: [string, number][]) => xs.map(([value, count]) => ({ value, count }));
 const AUTO = [{ key: "Εταιρία", label: "Εταιρία", auto: "από τη στήλη μάρκας" }, { key: "Εύρος τιμής", label: "Εύρος τιμής", auto: "από την τιμή πώλησης" }];
 const FIELDS = [{ key: "field:guaranteeMonths", label: "Εγγύηση (πεδίο είδους)", kind: "field" as const }, { key: "field:weightKg", label: "Βάρος (πεδίο είδους)", kind: "field" as const }];
-// 14f: βάρος από στήλη («αυτόματα»), πλάτος από Icecat, διαστάσεις κενές
-const FIELDS_TV = [FIELDS[0], { ...FIELDS[1], auto: "από τη στήλη «NetProductWeight»" }, { key: "field:dims", label: "Διαστάσεις (πεδίο είδους)", kind: "field" as const }, { key: "field:widthCm", label: "Πλάτος (πεδίο είδους)", kind: "field" as const }];
+// 14f: βάρος από στήλη («αυτόματα»), διαστάσεις από το αρχείο, άξονες: Icecat («χωρίς» πριν από «με βάση»), ύψος χωρίς μονάδα (δεν διαβάζεται)
+const FIELDS_TV = [FIELDS[0], { ...FIELDS[1], auto: "από τη στήλη «NetProductWeight»" }, { key: "field:dims", label: "Διαστάσεις (πεδίο είδους)", kind: "field" as const }, { key: "field:widthCm", label: "Πλάτος (πεδίο είδους)", kind: "field" as const },
+  { key: "field:heightCm", label: "Ύψος (πεδίο είδους)", kind: "field" as const }, { key: "field:lengthCm", label: "Βάθος (πεδίο είδους)", kind: "field" as const }];
 export const DEMO_CELL_GROUPS: CellGroup[] = [{
   key: "814", title: "Τηλεοράσεις", items: 46,
   targets: [
@@ -163,6 +164,9 @@ export const DEMO_CELL_GROUPS: CellGroup[] = [{
     { key: "βαρος καθαρο /μικτο σε kg", label: "Βάρος καθαρό /μικτό σε Kg", count: 46, samples: ["12,5 / 15,8"], suggestion: { key: "field:weightKg", how: "similar", sure: false, evidence: { score: 0.6, reason: "όνομα πεδίου και η τιμή διαβάζεται", transform: "«12,5 / 15,8» → 12,5 κιλά" } } },
     { key: "διαστασεις συσκευασιας (πxυxμ) σε mm", label: "Διαστάσεις συσκευασίας (ΠxΥxΜ) σε mm", count: 46, samples: ["1300x800x150"] },
     { key: "αριθμος ηχειων", label: "Αριθμός ηχείων", count: 30, samples: ["2", "6"] },
+    { key: "διαστασεις (πxυxβ) σε cm", label: "Διαστάσεις (ΠxΥxΒ) σε cm", count: 46, samples: ["123x71x8"], suggestion: { key: "field:dims", how: "exact", sure: true } },
+    { key: "πλατοσ/βαθοσ βασησ σε mm", label: "Πλάτος/Βάθος βάσης σε mm", count: 40, samples: ["2055 / 445"] },
+    { key: "υψοσ", label: "Ύψος", count: 20, samples: ["71"], suggestion: { key: "field:heightCm", how: "exact", sure: true } },
   ],
 }, {
   key: "902", title: "Κινητά", items: 12,
@@ -206,7 +210,9 @@ export const DEMO_ENRICH_FOUND: {
       { label: "Wi-Fi", count: 29, samples: ["Wi-Fi 5 (802.11ac)"], key: "Σύνδεση", how: "similar", sure: false, evidence: { score: 0.6, reason: "οι τιμές μοιάζουν με τις δικές μας (1 από 2)" } },
       { label: "Ανάλυση οθόνης", count: 33, samples: ["3840 x 2160 pixels"], key: "Ανάλυση", how: "alias", sure: true },
       { label: "Panel type", count: 20, samples: ["VA"], key: null, how: "none", sure: false },
-      { label: "Πλάτος (χωρίς βάση)", count: 30, samples: ["956 mm", "1233 mm"], key: "field:widthCm", how: "exact", sure: true },
+      { label: "Πλάτος (χωρίς βάση)", count: 30, samples: ["956 mm", "1233 mm"], key: "field:widthCm", how: "similar", sure: false, evidence: { score: 0.7, reason: "η συσκευή χωρίς βάση" } },
+      { label: "Βάθος (με τη βάση)", count: 30, samples: ["270 mm"], key: "field:lengthCm", how: "similar", sure: false, evidence: { score: 0.5, reason: "μαζί με τη βάση — το SoftOne θέλει τη συσκευή χωρίς βάση" } },
+      { label: "Βάθος (χωρίς βάση)", count: 28, samples: ["80 mm"], key: "field:lengthCm", how: "similar", sure: false, evidence: { score: 0.7, reason: "η συσκευή χωρίς βάση" } },
       { label: "Βάρος πακέτου", count: 30, samples: ["14,2 kg"], key: null, how: "none", sure: false },
     ],
     eprel: { target: "Ενεργειακή Κλάση", searched: 46, matched: 38, samples: ["E", "F", "G"] },
@@ -221,5 +227,7 @@ export const DEMO_ENRICH_FOUND: {
 /** «Πρόταση AI» στη σελίδα ελέγχου: σταθερή απάντηση, χωρίς κλήση */
 export const DEMO_AI_PICKS: Record<string, { target: string; label: string; reason: string; confidence: number }[]> = {
   "Τηλεοράσεις": [{ target: "Σύνδεση", label: "bluetooth", reason: "Το Bluetooth είναι τρόπος σύνδεσης της τηλεόρασης", confidence: 0.55 },
-    { target: "Τεχνολογία Panel", label: "icecat:panel type", reason: "Panel type = τεχνολογία πάνελ", confidence: 0.8 }],
+    { target: "Τεχνολογία Panel", label: "icecat:panel type", reason: "Panel type = τεχνολογία πάνελ", confidence: 0.8 },
+    // στόχος με πρόταση του αρχείου: η πρόταση AI στο Icecat δεν φαίνεται — δεν μετρά στο «Το AI πρότεινε N»
+    { target: "WiFi", label: "icecat:wi-fi", reason: "Wi-Fi = WiFi", confidence: 0.7 }],
 };

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf, fieldsFromLabel, moreSuggestions, columnFedFields } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf, fieldsFromLabel, moreSuggestions, columnFedFields, icecatFieldsInto, bodyQuality } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -845,4 +845,54 @@ test("14f στήλη → πεδίο: «αυτόματα · από τη στήλ�
   // η στήλη μετρά πρώτη ανά είδος, η ετικέτα γεμίζει μόνο τα κενά
   const rows = toRows([["k", "w", "a"], ["A", "7", "Βάρος : 9 kg"], ["B", "", "Βάρος : 9 kg"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "weightKg" }, 2: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "1": { [labelNorm("Βάρος")]: "field:weightKg" } } }, undefined, () => 1);
   assert.deepEqual(rows.map((r) => r.fields.weightKg), ["7", "9"]);
+});
+
+test("14f-1 Icecat πεδία (I1): υπάρχον είδος ακολουθεί την πολιτική ανά πεδίο — Τεχνικά «όχι» = χωρίς βάρος, νέο = γράφεται", () => {
+  const F = [{ key: "field:weightKg", label: "Βάρος", value: "6,6 kg" }, { key: "field:guaranteeMonths", label: "Περίοδος εγγύησης", value: "2 έτος(η)" }];
+  const pol = (tech: "off" | "blank", content: "off" | "blank") => ({ tech, content });
+  // υπάρχον, Τεχνικά «όχι»: τίποτα στο βάρος· η εγγύηση (Περιγραφές) μπαίνει στο πέρασμα «μόνο κενά»
+  const r1 = row(1, {}), p1 = { fields: {} as ForeignRow["fields"] };
+  assert.deepEqual(icecatFieldsInto(F, r1, p1, true, pol("off", "blank")), []);
+  assert.deepEqual([r1.fields, p1.fields], [{}, { guaranteeMonths: "24" }]);
+  // υπάρχον, Περιγραφές «όχι»: βάρος ναι, εγγύηση όχι
+  const p2 = { fields: {} as ForeignRow["fields"] };
+  icecatFieldsInto(F, row(2, {}), p2, true, pol("blank", "off"));
+  assert.deepEqual(p2.fields, { weightKg: "6.6" });
+  // νέο: γράφεται στη γραμμή (και επιστρέφεται για τις αλλαγές του πλάνου) — η πολιτική αφορά μόνο υπάρχοντα
+  const r3 = row(3, {});
+  assert.deepEqual(icecatFieldsInto(F, r3, null, false, pol("off", "off")), [["weightKg", "6.6"], ["guaranteeMonths", "24"]]);
+  // το αρχείο κερδίζει: πεδίο με τιμή αρχείου δεν αλλάζει
+  const r4 = row(4, { weightKg: "7" });
+  assert.deepEqual(icecatFieldsInto(F, r4, null, false, pol("blank", "blank")), [["guaranteeMonths", "24"]]);
+  assert.equal(r4.fields.weightKg, "7");
+  // «Διαστάσεις» μετά τους άξονες: ο άξονας με δική του ετικέτα μετρά πρώτος
+  const r5 = row(5, {});
+  icecatFieldsInto([{ key: "field:dims", label: "Διαστάσεις (ΠxΥxΒ) σε cm", value: "100x60x10" }, { key: "field:widthCm", label: "Πλάτος", value: "956 mm" }], r5, null, false, pol("blank", "blank"));
+  assert.deepEqual([r5.fields.widthCm, r5.fields.heightCm, r5.fields.lengthCm], ["95.6", "60", "10"]);
+});
+
+test("14f-1 μέρη / εξαρτήματα (R1): ποτέ βάρος ή διαστάσεις του προϊόντος· «χωρίς βάση» πριν από σκέτο, «με βάση» τελευταίο, κανένα βέβαιο", () => {
+  assert.deepEqual(["Πλάτος/Βάθος βάσης σε mm", "Ύψος ηχείου", "Βάρος τηλεχειριστηρίου", "Βάρος μπαταρίας", "Stand width", "Ύψος (με τη βάση)", "Ύψος (χωρίς βάση)", "Διαστάσεις χωρίς την βάση (ΠxΥxΜ) σε mm", "Πλάτος"].map(bodyQuality),
+    ["part", "part", "part", "part", "part", "mixed", "net", "net", "plain"]);
+  assert.deepEqual(fieldsFromLabel("field:widthCm", "Πλάτος/Βάθος βάσης σε mm", "2055 / 445"), {});
+  assert.deepEqual(fieldsFromLabel("field:heightCm", "Ύψος (με τη βάση)", "640 mm"), { heightCm: "64" }); // με ρητή αποδοχή γράφεται
+  // «με τη βάση» δεν ταυτίζεται πια με «Ύψος» (ούτε με «χωρίς βάση»): το κλειδί κρατά τον προσδιορισμό
+  assert.notEqual(labelNorm("Ύψος (με τη βάση)"), labelNorm("Ύψος (χωρίς βάση)"));
+  assert.equal(labelNorm("Βάρος (kg)"), labelNorm("Βάρος"));
+  const defs = FIELD_LABEL_DEFS.filter((d) => d.key !== "ignore");
+  const L = (label: string, samples: string[], key: string | null = null, how = "none") => ({ label, count: 10, samples, key, how });
+  const out = moreSuggestions([
+    L("Πλάτος/Βάθος βάσης σε mm", ["2055 / 445"]), L("Ύψος (με τη βάση)", ["640 mm"]), L("Ύψος (χωρίς βάση)", ["560 mm"]), L("Βάθος ηχείου", ["90 mm"], "field:lengthCm", "similar"),
+    L("Βάθος", ["80 mm"], "field:lengthCm", "exact"), L("Βάρος (net)", ["6 kg"], "field:weightKg", "exact"),
+  ], defs);
+  assert.deepEqual(out.map((o) => [o.key, o.sure ?? false, o.evidence?.score ?? null]), [
+    [null, false, null], ["field:heightCm", false, 0.5], ["field:heightCm", false, 0.7], [null, false, null], ["field:lengthCm", false, null], ["field:weightKg", false, 0.7],
+  ]);
+  assert.match(out[1].evidence!.reason, /με τη βάση/);
+});
+
+test("14f-1 «Διαστάσεις» και άξονες στο αρχείο (R2): ο άξονας με δική του ετικέτα μετρά πρώτος, οι «Διαστάσεις» γεμίζουν τους άλλους", () => {
+  const m = { [labelNorm("Διαστάσεις (ΠxΥxΒ) σε cm")]: "field:dims", [labelNorm("Πλάτος")]: "field:widthCm" };
+  const [r] = toRows([["k", "c"], ["A", "Διαστάσεις (ΠxΥxΒ) σε cm : 100x60x10 | Πλάτος : 956 mm"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "1": m } }, undefined, () => 1);
+  assert.deepEqual([r.fields.widthCm, r.fields.heightCm, r.fields.lengthCm], ["95.6", "60", "10"]);
 });

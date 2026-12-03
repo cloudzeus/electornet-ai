@@ -8,7 +8,8 @@ export type SourceResult = {
   total: number; asked: number; icecat?: { asked: number; found: number; none: number; failed: number; late: number }; eprel?: { asked: number; matched: number; none: number; ambiguous: number; failed: number; late: number; noKey?: true };
 };
 /** Το κουμπί αναζήτησης: `total` είδη των ομάδων (το «σε N είδη» το κόβει ο καλών στο όριο), `result` μετά την αναζήτηση. */
-export type SourceSearch = { items: number; busy: boolean; result: SourceResult | null; error?: string; onSearch: () => void };
+/** `stale`: υπάρχει αποτέλεσμα, αλλά για άλλες κατηγορίες (άλλαξαν στο μεταξύ) — δεν εφαρμόζεται, ζητά νέα αναζήτηση */
+export type SourceSearch = { items: number; busy: boolean; result: SourceResult | null; error?: string; stale?: boolean; onSearch: () => void };
 
 // Χρώματα της μπάρας: ένα ανά πηγή (αρχείο / Icecat / EPREL / αυτόματα / θέλει ματιά / κενό), πάντα με αριθμό και υπόμνημα — ποτέ μόνο χρώμα.
 const SEG = { file: "bg-eu-blue text-white", icecat: "bg-[#1f7a49] text-white", eprel: "bg-[#8a5a10] text-white", auto: "bg-[#5b6577] text-white", look: "bg-[#f3d9a4] text-[#5c3a08]", empty: "bg-eu-surface-3 text-eu-ink" } as const;
@@ -73,7 +74,7 @@ export function SpecOverview({ help, sourcesHelp, summary, lines, fileCount, enr
               {search.busy ? L.searching : res ? L.again : search.items === 1 ? L.searchOne : fmt(L.search, { n: num(search.items) })}
             </button>
             <span className="min-w-0 flex-1 basis-[16rem] text-eu-muted text-[length:var(--fs-13)]" aria-live="polite">
-              {search.error ? <span className="text-[#8f2414]">{fmt(L.searchErr, { e: search.error })}</span> : res && res.asked < res.total ? fmt(L.sample, { n: num(res.asked), all: num(res.total) }) : L.searchHint}
+              {search.error ? <span className="text-[#8f2414]">{fmt(L.searchErr, { e: search.error })}</span> : search.stale && !res ? <span role="status" className="text-[#73480a] font-semibold">{L.searchStale}</span> : res && res.asked < res.total ? fmt(L.sample, { n: num(res.asked), all: num(res.total) }) : L.searchHint}
             </span>
           </div>
         )}

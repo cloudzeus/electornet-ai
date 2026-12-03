@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { uniformValue, valueChanges, specWrite, ENUM_MAX } from "./value-uniform";
+import { uniformValue, valueChanges, specWrite, ENUM_MAX, isYesNoTarget } from "./value-uniform";
 import { canonValue, presenceValue } from "./value-canon";
 import { valueNorm } from "./value-match";
 
@@ -84,6 +84,9 @@ test("Ναι/Όχι από το όνομα (κανόνας φίλτρων): αν
   for (const k of ["Wi-Fi standard", "Bluetooth έκδοση", "Smart TV λειτουργικό"]) assert.equal(uniformValue(k, "802.11ac", ex()).value, "802.11ac", k);
   // Bluetooth με εκδόσεις στις δικές μας: δεν γίνεται «Ναι»
   assert.notEqual(uniformValue("Bluetooth", "5.3 LE", ex(["5.0", 4], ["5.3", 2])).value, "Ναι");
+  // ούτε με λίγα Ναι ανάμεσα σε εκδόσεις: το όνομα αρκεί μόνο όταν ≥ μισές δικές μας τιμές είναι Ναι/Όχι
+  assert.equal(isYesNoTarget("Bluetooth", ex(["Ναι", 1], ["5.0", 4], ["5.3", 2])), false);
+  assert.equal(isYesNoTarget("Smart TV", MIX), true); // 7 από 14 = μισές
 });
 
 test("αγγλικά αρνητικά και «0» = Όχι στον κανόνα «υπάρχει» (κοινός με τα φίλτρα)", () => {

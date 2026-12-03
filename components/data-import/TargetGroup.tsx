@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import { Check, Copy, FileText, Globe, Ban, Info, ListChecks, Lightbulb, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, Copy, FileText, Globe, Ban, Info, ListChecks, Lightbulb, Loader2 } from "lucide-react";
 import { ChoiceSelect, Tag, type Choice, type Tone } from "./ChoiceSelect";
 import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
 import type { Existing, TVGroup, TVLabel, TVTarget, TargetStatus, RestDest } from "@/lib/data-import";
@@ -15,7 +15,7 @@ export type CellGroup = Omit<TVGroup, "targets"> & { items?: number; targets: (T
 export type TargetView = {
   key: string; name: string; kind: "spec" | "field"; status: TargetStatus; source: "file" | "auto" | "empty" | "icecat" | "eprel";
   /** η ετικέτα του αρχείου (κείμενο) */ label?: string; /** από πού, όταν είναι αυτόματο */ autoText?: string;
-  tag?: { tone: Tone; text: string }; /** «τιμή αρχείου» → «τι θα γραφτεί» */ example?: string; /** τεκμήρια σε απλά ελληνικά */ why: string[];
+  tag?: { tone: Tone; text: string }; /** «τιμή αρχείου» → «τι θα γραφτεί» */ example?: string; /** η τιμή δεν διαβάζεται: τίποτα δεν γράφεται (προειδοποίηση) */ exampleWarn?: boolean; /** τεκμήρια σε απλά ελληνικά */ why: string[];
   /** τρέχουσα ετικέτα (κλειδί) ή "" */ value: string; options: Choice[]; /** πρόταση που θέλει «Δέξου» */ proposalKey?: string;
 };
 export type RestPill = { key: string; label: string; count: number; /** προορισμός διαφορετικός από τον κοινό */ own?: string };
@@ -56,7 +56,9 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
           {r.source === "empty" && !r.label && <span className="text-eu-muted">{L.emptyText}</span>}
           {r.tag && <Tag tone={r.tag.tone}>{r.tag.text}</Tag>}
         </span>
-        {r.example && <span className="text-eu-ink-3 text-[length:var(--fs-14)] [overflow-wrap:anywhere] tabular-nums">{r.example}</span>}
+        {r.example && (r.exampleWarn
+          ? <span className="inline-flex items-start gap-1.5 text-[#73480a] text-[length:var(--fs-14)] [overflow-wrap:anywhere] tabular-nums"><AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden />{r.example}</span>
+          : <span className="text-eu-ink-3 text-[length:var(--fs-14)] [overflow-wrap:anywhere] tabular-nums">{r.example}</span>)}
         {r.why.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-eu-muted text-[length:var(--fs-13)]">{r.why.map((w) => <span key={w} className="inline-flex items-center gap-1"><Check className="size-3.5 text-eu-green" aria-hidden />{w}</span>)}</span>}
       </div>
       <div className="flex items-center gap-2 min-w-0">

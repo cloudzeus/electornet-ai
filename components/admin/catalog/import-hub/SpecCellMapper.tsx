@@ -115,42 +115,78 @@ const DEST_NAME: Record<RestDest, string> = { site: L.group.site, desc: L.group.
 const isDest = (v: string): v is RestDest => v === "site" || v === "desc" || v === "ignore";
 
 /** Γραμμή στόχου → εμφάνιση: πηγή, ετικέτα, «τιμή αρχείου → τι θα γραφτεί» (ίδια συνάρτηση με την εγγραφή), τεκμήρια. */
-function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>): TargetView {
+/** Πρώτο δείγμα που διαβάζεται για πεδίο του είδους (ίδια μετατροπή με την εγγραφή) — αλλιώς null: δεν γράφεται τίποτα. */
+const fieldExample = (key: string, l: { label: string; samples: string[] }) => l.samples.map((v) => labelExample(key, l.label, v)).find(Boolean) ?? null;
+const unreadable = (sample: string) => `«${sample.trim()}» → ${L.group.unreadable}`;
+
+function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>, extra: string[] = []): TargetView {
   const t = g.targets.find((x) => x.key === r.target.key)!;
   const options = r.options.map((o) => ({ key: o.key, label: `${o.label} · ${fmt(L.group.items, { n: n(o.count) })}${o.used ? ` · ${fmt(L.group.used, { t: o.used })}` : ""}` }));
   if (r.source) {
     // Icecat / EPREL: μόνο όπου το αρχείο είναι κενό · «σε M από K είδη» · ίδια μετατροπή τιμής (specWrite) με την εγγραφή
     const sl = r.sourceLabel, s = sl?.suggestion?.key === t.key ? sl.suggestion : undefined, v = sl?.samples[0];
-    const w = !v ? null : t.kind === "field" ? (() => { const x = labelExample(t.key, sl!.label, v); return x ? { changed: true, value: x.replace(/^«[^»]*» → /, "") } : null; })() : specWrite(t.key, v, t.existing ?? [], { ...t.memory, ...choice }, t.options);
+    const fx = t.kind === "field" && sl ? fieldExample(t.key, sl) : null, bad = t.kind === "field" && !!v && !fx;
+    const w = !v ? null : t.kind === "field" ? null : specWrite(t.key, v, t.existing ?? [], { ...t.memory, ...choice }, t.options);
     const src = r.source === "eprel" ? { key: "eprel", label: L.group.eprelOpt } : sl ? { key: `icecat:${sl.key}`, label: fmt(L.group.icecatOpt, { l: sl.label, n: n(sl.count) }) } : null;
     const inN = fmt(r.source === "eprel" ? L.group.eprelIn : L.group.srcIn, { m: n(r.sourceCount ?? 0), k: n(r.sourceOf ?? 0) });
     return {
-      key: t.key, name: t.label, kind: t.kind === "field" ? "field" : "spec", status: r.status, source: r.source,
-      ...(sl ? { label: sl.label } : {}), ...(r.status === "look" && s ? { tag: { tone: "maybe" as const, text: L.group.how[s.how as keyof typeof L.group.how] ?? L.group.how.similar } } : {}),
-      example: [inN, ...(v && w ? [w.changed ? `«${v}» → ${w.value}` : `π.χ. «${v}»`] : r.sourceSamples?.length ? [`π.χ. ${r.sourceSamples.join(" · ")}`] : [])].join(" · "),
-      why: [L.group.srcOnly, ...(s?.evidence && r.status === "look" ? [s.evidence.reason] : [])].filter(Boolean),
+      key: t.key, name: t.label, kind: t.kind === "field" ? "field" : "spec", status: bad && r.status === "ready" ? "look" : r.status, source: r.source,
+      ...(sl ? { label: sl.label } : {}), ...(bad ? { tag: { tone: "maybe" as const, text: L.group.unreadableTag } } : r.status === "look" && s ? { tag: { tone: "maybe" as const, text: L.group.how[s.how as keyof typeof L.group.how] ?? L.group.how.similar } } : {}),
+      example: [inN, ...(fx ? [fx] : bad ? [unreadable(v!)] : v && w ? [w.changed ? `«${v}» → ${w.value}` : `π.χ. «${v}»`] : r.sourceSamples?.length ? [`π.χ. ${r.sourceSamples.join(" · ")}`] : [])].join(" · "),
+      ...(bad ? { exampleWarn: true } : {}),
+      why: [L.group.srcOnly, ...(s?.evidence && r.status === "look" ? [s.evidence.reason] : []), ...extra].filter(Boolean),
       value: r.status === "ready" && src ? src.key : "", ...(r.status === "look" && src ? { proposalKey: src.key } : {}),
       options: [...(src ? [src] : []), ...options],
     };
   }
   const l = r.label ?? r.proposal, s = l?.suggestion?.key === t.key ? l.suggestion : undefined;
   const sample = l?.samples[0];
-  let example: string | undefined;
+  let example: string | undefined, bad = false;
   if (l && sample) {
-    if (t.kind === "field") example = labelExample(t.key, l.label, sample) ?? `π.χ. «${sample}»`;
+    // πεδίο: πρώτο δείγμα που διαβάζεται· κανένα → «δεν διαβάζεται — δεν γράφεται» (όχι σαν έτοιμο)
+    if (t.kind === "field") { example = fieldExample(t.key, l) ?? unreadable(sample); bad = !fieldExample(t.key, l); }
     else { const u = specWrite(t.key, sample, t.existing ?? [], { ...t.memory, ...choice }, t.options); example = u.changed ? `«${sample}» → ${u.value}` : `π.χ. ${l.samples.slice(0, 3).join(" · ")}`; }
   }
-  const tag = r.status === "look" && s ? { tone: "maybe" as const, text: L.group.how[s.how as keyof typeof L.group.how] ?? L.group.how.similar }
+  const tag = bad ? { tone: "maybe" as const, text: L.group.unreadableTag } : r.status === "look" && s ? { tone: "maybe" as const, text: L.group.how[s.how as keyof typeof L.group.how] ?? L.group.how.similar }
     : r.status === "ready" && s ? HOW_TAG[s.how] ?? (s.sure ? { tone: "sure" as const, text: "ίδιο νόημα και τιμές" } : undefined) : undefined;
   return {
-    key: t.key, name: t.label, kind: t.kind === "field" ? "field" : "spec", status: r.status,
+    key: t.key, name: t.label, kind: t.kind === "field" ? "field" : "spec", status: bad && r.status === "ready" ? "look" : r.status,
     source: r.status === "ready" || r.status === "look" ? "file" : r.status === "auto" ? "auto" : "empty",
-    ...(l ? { label: l.label } : {}), ...(r.status === "auto" ? { autoText: t.auto } : {}), ...(tag ? { tag } : {}), ...(example ? { example } : {}),
-    why: [...(s?.evidence ? [s.how === "ai" ? `κατά το AI: ${s.evidence.reason}` : s.evidence.reason, ...(s.evidence.transform ? [s.evidence.transform] : [])] : []), ...(r.alsoIcecat ? [fmt(L.group.alsoIcecat, { n: n(r.alsoIcecat) })] : []), ...(r.status === "auto" && r.label ? [fmt(L.group.colFirst, { l: r.label.label })] : [])].filter(Boolean),
+    ...(l ? { label: l.label } : {}), ...(r.status === "auto" ? { autoText: t.auto } : {}), ...(tag ? { tag } : {}), ...(example ? { example } : {}), ...(bad ? { exampleWarn: true } : {}),
+    why: [...(s?.evidence ? [s.how === "ai" ? `κατά το AI: ${s.evidence.reason}` : s.evidence.reason, ...(s.evidence.transform ? [s.evidence.transform] : [])] : []), ...(r.alsoIcecat ? [fmt(L.group.alsoIcecat, { n: n(r.alsoIcecat) })] : []), ...(r.status === "auto" && r.label ? [fmt(L.group.colFirst, { l: r.label.label })] : []), ...extra].filter(Boolean),
     value: r.label?.key ?? (r.status === "auto" && r.alsoIcecatKey ? `icecat:${r.alsoIcecatKey}` : ""), ...(r.status === "look" && r.proposal ? { proposalKey: r.proposal.key } : {}),
     // «Κανένα» σε Icecat: η ετικέτα του μένει επιλογή, για να ξαναγυρίσει
     options: [...(r.sourceLabel ? [{ key: `icecat:${r.sourceLabel.key}`, label: fmt(L.group.icecatOpt, { l: r.sourceLabel.label, n: n(r.sourceLabel.count) }) }] : []), ...options],
   };
+}
+
+const AXES_F = ["field:widthCm", "field:heightCm", "field:lengthCm"];
+/**
+ * «Διαστάσεις» και άξονες στην οθόνη, όπως στην εγγραφή (applySpecCells / icecatFieldsInto): ο άξονας με δική του ετικέτα του αρχείου
+ * μετρά πρώτος, οι «Διαστάσεις» του αρχείου γεμίζουν τους υπόλοιπους, το Icecat μόνο όπου το αρχείο δεν έχει τιμή.
+ */
+export function dimsNotes(rows: TargetRow[], r: TargetRow): string[] {
+  const file = (x?: TargetRow) => (x && x.status === "ready" && !x.source ? x.label : undefined);
+  const d = file(rows.find((x) => x.target.key === "field:dims"));
+  if (!d || !fieldExample("field:dims", d)) return [];
+  const own = rows.filter((x) => AXES_F.includes(x.target.key) && file(x) && fieldExample(x.target.key, file(x)!));
+  if (r.target.key === "field:dims") return own.length ? [fmt(L.group.dimsAxes, { a: own.map((x) => x.target.label).join(", ") })] : [];
+  if (!AXES_F.includes(r.target.key)) return [];
+  if (own.includes(r)) return [fmt(L.group.dimsOwnFirst, { d: d.label })];
+  if (r.source === "icecat") return [fmt(L.group.dimsFirst, { d: d.label })];
+  // κενός άξονας, ή ετικέτα άξονα που δεν διαβάζεται (π.χ. χωρίς μονάδα): τον γεμίζουν οι «Διαστάσεις»
+  return r.status === "empty" || file(r) ? [fmt(L.group.dimsFill, { d: d.label })] : [];
+}
+/** Πεδίο «έτοιμο» που όμως δεν διαβάζεται (καμία τιμή του δεν γράφεται): στους μετρητές πάει στα «θέλουν ματιά», όχι στα έτοιμα. */
+const unreadableRow = (r: TargetRow) => {
+  const l = r.target.kind !== "field" || r.status !== "ready" ? undefined : r.source === "icecat" ? r.sourceLabel : r.source ? undefined : r.label;
+  return !!l?.samples.length && !fieldExample(r.target.key, l);
+};
+/** Μετρητές ομάδας (groupCounts) με τα πεδία που δεν διαβάζονται στα «θέλουν ματιά». */
+export function viewCounts(rows: TargetRow[]) {
+  const c = groupCounts(rows), bad = counted(rows).filter(unreadableRow);
+  const file = bad.filter((r) => !r.source).length, ice = bad.length - file;
+  return { ...c, ready: c.ready - file, icecat: c.icecat - ice, look: c.look + bad.length };
 }
 
 type Props = {
@@ -237,13 +273,15 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
   const [searching, setSearching] = useState(false), [searchErr, setSearchErr] = useState<string | undefined>();
   const [ai, setAi] = useState<Record<string, { busy?: boolean; note?: string }>>({});
   const fnd = search && found?.key === search.key ? found.data : null, src = sourcesOf(fnd);
+  // αποτέλεσμα για άλλες κατηγορίες (άλλαξαν όσο έψαχνε ή μετά): δεν εφαρμόζεται — «Άλλαξαν οι κατηγορίες· ψάξε ξανά»
+  const stale = !!(search && found && found.key !== search.key);
   const all = groups.map((g0) => screenRows(g0, value[g0.key] ?? {}, dismissed[g0.key], src[g0.key] ?? {}, sourcePicks[g0.key] ?? {}, aiPicks[g0.key]));
   const [open, setOpen] = useState<string | null>(() => (all.find((x) => x.rows.some((r) => r.status === "look")) ?? all[0])?.g.key ?? null);
   const setGroup = (gk: string, m: Record<string, string>) => onSet({ ...value, [gk]: m });
 
   // ---- επισκόπηση ----
   const ov: OverviewGroup[] = all.map(({ g, rows }) => {
-    const c = groupCounts(rows);
+    const c = viewCounts(rows);
     return { key: g.key, title: g.title, meta: fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: c.ready + c.icecat + c.eprel + c.auto + c.look + c.empty }), file: c.ready, icecat: c.icecat, eprel: c.eprel, auto: c.auto, empty: c.empty, look: c.look, checked: checked.has(g.key) };
   });
   const sum = ov.reduce((a, g) => ({ file: a.file + g.file, icecat: a.icecat + g.icecat, eprel: a.eprel + g.eprel, auto: a.auto + g.auto, empty: a.empty + g.empty, look: a.look + g.look }), { file: 0, icecat: 0, eprel: 0, auto: 0, empty: 0, look: 0 });
@@ -301,15 +339,19 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
         labels: [...[...free].sort((a, b) => b.count - a.count).slice(0, 60).map((l) => ({ key: l.key, label: l.label, samples: l.samples.slice(0, 5) })),
           ...iceFree.slice(0, 60).map((l) => ({ key: ICE_AI + l.key, label: l.label, samples: l.samples.slice(0, 5), source: "icecat" as const }))],
       });
-      const note = "error" in r ? r.error : r.length ? fmt(L.group.aiDone, { n: r.length }) : L.group.aiNone;
+      // μετρά μόνο όσες φαίνονται: πρόταση AI πάνω σε ετικέτα Icecat δεν περνά πάνω από πρόταση του αρχείου στον ίδιο στόχο
+      const g0 = groups.find((x) => x.key === g.key)!;
+      const shown = "error" in r ? 0 : screenRows(g0, map, dismissed[g.key], src[g.key] ?? {}, sourcePicks[g.key] ?? {}, r).rows
+        .filter((x) => x.status === "look" && (x.source === "icecat" ? x.sourceLabel : x.proposal)?.suggestion?.how === "ai").length;
+      const note = "error" in r ? r.error : shown ? fmt(L.group.aiDone, { n: shown }) : L.group.aiNone;
       setAi((m) => ({ ...m, [g.key]: { note } }));
       // οι προτάσεις AI περνούν πάνω από παλιό «Κανένα» (targetRows), χωρίς να το σβήνουν
       if (!("error" in r)) onAiPicks(g.key, r);
     };
-    const c = groupCounts(rows);
+    const c = viewCounts(rows);
     return (
       <TargetGroup help="foreign.specs.group" restHelp="foreign.specs.rest" title={g.title} meta={fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: counted(rows).length })}
-        rows={rows.map((r) => toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}))} counts={{ ...c, ready: c.ready + c.icecat + c.eprel }} checked={checked.has(g.key)} onAccept={accept}
+        rows={rows.map((r) => toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}, dimsNotes(rows, r)))} counts={{ ...c, ready: c.ready + c.icecat + c.eprel }} checked={checked.has(g.key)} onAccept={accept}
         aiHelp="foreign.specs.ai" ai={askAi ? { asks: open4ai.length, busy: !!aiState.busy, off: aiOff ?? (open4ai.length && !free.length && !iceFree.length ? L.group.aiFree : null), note: aiState.note, onAsk: () => void askAiNow() } : undefined}
         onPick={(t, l) => {
           // πηγές: «Δέξου» / επιλογή Icecat = ρητή αποδοχή · EPREL δεν αλλάζει από εδώ · «Κανένα» σε γραμμή Icecat = καμία πηγή
@@ -351,7 +393,7 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
   return (
     <div data-help="foreign.speccell" className="grid gap-4 min-w-0">
       <SpecOverview help="foreign.specs.overview" sourcesHelp="foreign.specs.sources" summary={summary} lines={lines} fileCount={sum.file} enrich={enrich} barcodeBroken={barcodeBroken} groups={ov} open={open} onOpen={setOpen}
-        search={search && runSearch ? { items: Math.min(items, search.cap), busy: searching, result: fnd, error: searchErr, onSearch: () => void runSearch() } : undefined} />
+        search={search && runSearch ? { items: Math.min(items, search.cap), busy: searching, result: fnd, error: searchErr, stale, onSearch: () => void runSearch() } : undefined} />
       {groupView}
       <ValuesPanel help="foreign.specs.values" conversions={conversions} fresh={fresh} memoryOn={memoryOn}
         onChoose={(id, v) => { const [g, t, norm] = id.split("\u0001"); onValueMap(g, t, norm, v); }} />
