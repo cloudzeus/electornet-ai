@@ -896,3 +896,16 @@ test("14f-1 «Διαστάσεις» και άξονες στο αρχείο (R2
   const [r] = toRows([["k", "c"], ["A", "Διαστάσεις (ΠxΥxΒ) σε cm : 100x60x10 | Πλάτος : 956 mm"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "specCell" } }, brandMap: {}, categoryMap: {}, sheetCategoryId: "c", specCellMap: { "1": m } }, undefined, () => 1);
   assert.deepEqual([r.fields.widthCm, r.fields.heightCm, r.fields.lengthCm], ["95.6", "60", "10"]);
 });
+
+test("14f-2 «υπάρχει» στο όνομα της ετικέτας → πρόταση και σε στόχο με ελεύθερες τιμές (η τιμή γράφεται όπως είναι)", () => {
+  // επινοημένες δικές μας τιμές WiFi: κυρίως ελεύθερο κείμενο, λίγα Ναι/Όχι → όχι στόχος Ναι/Όχι
+  const WIFI = [{ value: "Τηλεχειρισμός (Wi-Fi)", count: 8 }, { value: "Ναι (802.11ac)", count: 5 }, { value: "AX Wi-Fi 6 (2x2)", count: 5 }, { value: "Όχι", count: 3 }, { value: "Ναι", count: 3 }, { value: "WiFi 6", count: 2 }, { value: "2.4/5 GHz", count: 1 }];
+  const L = (label: string, samples: string[], count = 10) => ({ label, count, samples, key: null, how: "none" });
+  const out = moreSuggestions([L("Wi-Fi πρότυπα", ["Wi-Fi 6 (802.11ax)"], 40), L("Ζώνη Wi-Fi", ["Διπλής ζώνης"], 12), L("Αριθμός ηχείων", ["2"])], [{ key: "WiFi", name: "WiFi", existing: WIFI }]);
+  assert.deepEqual(out.map((o) => [o.key, o.sure ?? false]), [["WiFi", false], ["WiFi", false], [null, false]]);
+  assert.equal(out[0].evidence?.reason, "η ετικέτα ονομάζει «WiFi»");
+  assert.equal(out[0].evidence?.transform, undefined); // όχι «υπάρχει τιμή → Ναι»: η τιμή γράφεται όπως είναι
+  // στόχος Ναι/Όχι: όπως πριν
+  const yn = moreSuggestions([L("Wi-Fi πρότυπα", ["Wi-Fi 6 (802.11ax)"])], [{ key: "WiFi", name: "WiFi", existing: [{ value: "Ναι", count: 30 }, { value: "Όχι", count: 3 }] }]);
+  assert.equal(yn[0].evidence?.transform, "υπάρχει τιμή → Ναι");
+});

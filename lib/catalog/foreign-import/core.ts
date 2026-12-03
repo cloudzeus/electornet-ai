@@ -448,11 +448,12 @@ type Suggested = { label: string; samples: string[]; key: string | null; how: st
  * Μετά το όνομα + τις τιμές (`matchLabels` + `decideMatches`), ΙΔΙΟ για ετικέτες αρχείου και Icecat:
  * (α) συσκευασία / παλέτα / χαρτοκιβώτιο δεν πάει ποτέ σε πεδίο του είδους· (β) ετικέτα χωρίς πρόταση με όνομα πεδίου και τιμή
  * που διαβάζεται (ίδιοι μετατροπείς με την εκτέλεση) → πρόταση· (γ) ετικέτα χωρίς πρόταση που ονομάζει ένα χαρακτηριστικό
- * «υπάρχει» («Wi-Fi πρότυπα») → πρόταση στον στόχο Ναι/Όχι του ίδιου χαρακτηριστικού («WiFi»), «υπάρχει τιμή → Ναι». Ποτέ βέβαιες.
+ * «υπάρχει» («Wi-Fi πρότυπα») → πρόταση στον στόχο με το ίδιο όνομα («WiFi»): Ναι/Όχι → «υπάρχει τιμή → Ναι», αλλιώς η τιμή όπως είναι. Ποτέ βέβαιες.
  */
 export function moreSuggestions<T extends Suggested>(labels: T[], defs: (TargetDef & { existing?: Existing })[]): (T & Pick<Suggested, "sure" | "evidence">)[] {
   const has = new Set(defs.map((d) => d.key));
-  const yn = defs.filter((d) => d.kind !== "field" && presenceName(d.name) && isYesNoTarget(d.name, d.existing ?? []));
+  // στόχοι με όνομα «υπάρχει» (WiFi, Bluetooth…), Ναι/Όχι ή όχι: η ετικέτα που ονομάζει το ίδιο πράγμα προτείνεται και στους δύο
+  const yn = defs.filter((d) => d.kind !== "field" && presenceName(d.name));
   return labels.map((l) => {
     const pack = PACKAGING.test(norm(l.label)), q = bodyQuality(l.label);
     // συσκευασία ή μέρος / εξάρτημα (βάση, ηχείο, τηλεχειριστήριο…): ποτέ πεδίο του είδους (βάρος, διαστάσεις)
@@ -467,7 +468,8 @@ export function moreSuggestions<T extends Suggested>(labels: T[], defs: (TargetD
     const ex = fk && has.has(fk) && !(BODY.has(fk) && q === "part") ? l.samples.map((x) => labelExample(fk, l.label, x)).find(Boolean) : null;
     if (fk && ex) return { ...l, key: fk, how: "similar", sure: false, evidence: { score: Q_SCORE[q], reason: q === "plain" ? "όνομα πεδίου και η τιμή διαβάζεται" : Q_REASON[q], transform: ex } };
     const f = presenceFeature(l.label), t = f ? yn.find((d) => presenceFeature(d.name) === f) : undefined;
-    if (t) return { ...l, key: t.key, how: "similar", sure: false, evidence: { score: 0.6, reason: `η ετικέτα ονομάζει «${t.name}»`, transform: "υπάρχει τιμή → Ναι" } };
+    // Ναι/Όχι: «υπάρχει τιμή → Ναι»· στόχος με ελεύθερες τιμές: η τιμή γράφεται όπως είναι (ίδια specWrite σε οθόνη και εγγραφή)
+    if (t) return { ...l, key: t.key, how: "similar", sure: false, evidence: { score: 0.6, reason: `η ετικέτα ονομάζει «${t.name}»`, ...(isYesNoTarget(t.name, t.existing ?? []) ? { transform: "υπάρχει τιμή → Ναι" } : {}) } };
     return l;
   });
 }

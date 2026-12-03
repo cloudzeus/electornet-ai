@@ -60,3 +60,10 @@ test("συνώνυμο λεξικού: «Μέγιστη ισχύς σε WATT» �
   const [e] = matchLabels([{ label: "Ισχύς", count: 1, samples: [] }], [{ key: "Ισχύς", name: "Ισχύς" }], {});
   assert.equal(e.how, "exact");
 });
+
+test("14f-2 labelNorm: προσδιορισμός με ή χωρίς παρένθεση = ίδιο κλειδί· μονάδα φεύγει", () => {
+  assert.equal(labelNorm("Βάρος χωρίς βάση"), labelNorm("Βάρος (χωρίς βάση)"));
+  assert.notEqual(labelNorm("Ύψος (με τη βάση)"), labelNorm("Ύψος (χωρίς βάση)"));
+  assert.notEqual(labelNorm("Ύψος (με τη βάση)"), labelNorm("Ύψος"));
+  assert.equal(labelNorm("Βάρος (kg)"), labelNorm("Βάρος"));
+});

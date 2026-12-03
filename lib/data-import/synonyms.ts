@@ -1,9 +1,6 @@
 // Στατικό λεξικό συνωνύμων EL/EN για ονόματα κατηγοριών και ετικέτες χαρακτηριστικών. Δεν μαθαίνει: ό,τι μαθαίνει είναι η μνήμη
 // διαδρομών / ετικετών (ρητές επιλογές του χρήστη). Ταίριασμα από εδώ = πρόταση, ποτέ μόνο του βέβαιο. Καθαρή TS.
-import { labelKey } from "./values";
-
-// ίδιο με το labelNorm του label-match (αντίγραφο: το label-match εισάγει αυτό το αρχείο)
-const labelNorm = (s: string): string => labelKey(s).replace(/\s*:\s*$/, "").replace(/\s*\([^)]*\)\s*$/, "").replace(/\s*:\s*$/, "").trim();
+import { labelNorm } from "./label-norm";
 
 /** Κάθε ομάδα: ονόματα που σημαίνουν το ίδιο (κατηγορία). */
 export const CATEGORY_SYNONYMS: string[][] = [

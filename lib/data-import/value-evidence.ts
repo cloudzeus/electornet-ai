@@ -94,6 +94,19 @@ export function valueEvidence(samples: string[], existing: Existing, key: string
   return { score: 0, reason: "" };
 }
 
+/**
+ * Ίδια μονάδα ΣΤΗΝ ΙΔΙΑ ΚΛΙΜΑΚΑ (Hz με Hz — όχι GHz/kHz με Hz) στα δείγματα και στις δικές μας τιμές, χωρίς να χρειάζεται κοινή τιμή·
+ * μόνο μαζί με όνομα που μοιάζει (decideMatches). Επιστρέφει τη μονάδα ή null.
+ */
+function sameUnit(samples: string[], existing: Existing, key: string): string | null {
+  const S = [...new Set(samples.map((s) => s.trim()).filter(Boolean))].slice(0, 30);
+  if (!S.length || !existing.length) return null;
+  const mine = dominant(S.map((s) => ({ kind: kindOf(key, s), w: 1 }))), theirs = existingKind(existing, key), unit = theirs.kind.slice(4);
+  if (mine.kind !== theirs.kind || !mine.kind.startsWith("num:") || !unit || unit.startsWith("?") || mine.share < 0.6 || theirs.share < 0.6) return null;
+  const scale = (xs: { v: string; w: number }[]) => dominant(xs.filter((x) => kindOf(key, x.v) === mine.kind).map((x) => ({ kind: String(SCALE[fold(NUM.exec(x.v.trim())?.[2] ?? "")] ?? 1), w: x.w }))).kind;
+  return scale(S.map((v) => ({ v, w: 1 }))) === scale(existing.map((e) => ({ v: e.value, w: e.count }))) ? unit : null;
+}
+
 /** Ετικέτα με την πρόταση του ονόματος (`matchLabels`). */
 export interface EvidenceLabel { label: string; count: number; samples: string[]; key: string | null; how: MatchHow }
 /** `value` = πρόταση μόνο από τις τιμές (χωρίς ταίριασμα ονόματος). */
@@ -108,7 +121,12 @@ const SURE = 0.7, VALUE_ONLY = 0.6, CLOSE = 0.15, MARGIN = 0.05, STRONG = 0.85;
  * τιμών ≥ 0,6 (όχι Ναι/Όχι, με σαφή πρώτο στόχο) → πρόταση «value». Οι προτάσεις δεν εφαρμόζονται ποτέ χωρίς έγκριση.
  */
 export function decideMatches(labels: EvidenceLabel[], targets: { key: string; name: string; existing: Existing }[]): Decided[] {
-  const ev = labels.map((l) => new Map(targets.filter((t) => t.existing.length).map((t) => [t.key, valueEvidence(l.samples, t.existing, t.name, l.label)])));
+  const ev = labels.map((l) => new Map(targets.filter((t) => t.existing.length).map((t) => {
+    const e = valueEvidence(l.samples, t.existing, t.name, l.label);
+    // όνομα που μοιάζει + ίδια μονάδα στην ίδια κλίμακα, χωρίς κοινή τιμή («120 HZ» ↔ μόνο «50 Hz» δικά μας): πρόταση, όχι βέβαιο
+    const u = e.score === 0 && nameNear(l.label, t.name) ? sameUnit(l.samples, t.existing, t.name) : null;
+    return [t.key, u ? { score: VALUE_ONLY, reason: `όνομα που μοιάζει, ίδια μονάδα (${u})`, hits: 1 } : e];
+  })));
   const yesno = new Set(targets.filter((t) => t.existing.length && existingKind(t.existing, t.name).kind === "yesno").map((t) => t.key));
   const nameOf = new Map(targets.map((t) => [t.key, t.name]));
   const valueOnly = (i: number): Decided => {

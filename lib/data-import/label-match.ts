@@ -1,7 +1,7 @@
 import { fold, prefixDistance } from "./fold";
 import { parseSpecCell } from "./spec-cell";
-import { labelKey } from "./values";
 import { labelSynonym } from "./synonyms";
+import { labelNorm } from "./label-norm";
 
 export interface LabelStat { label: string; count: number; samples: string[] }
 /** `kind: "field"`: η ετικέτα γίνεται πεδίο του είδους (εγγύηση, βάρος, διαστάσεις) ή αγνοείται (μάρκα), όχι χαρακτηριστικό. */
@@ -11,14 +11,7 @@ export interface TargetDef { key: string; name: string; aliases?: string[]; kind
 export type MatchHow = "memory" | "exact" | "alias" | "synonym" | "similar" | "none";
 export interface LabelMatch { label: string; key: string | null; how: MatchHow; score: number }
 
-/** Παρένθεση που αλλάζει το ΤΙ μετριέται («με τη βάση», «χωρίς βάση», «net», «μικτό») — όχι μονάδα· μένει στο κλειδί. */
-const QUALIFIER = /(^|[^\p{L}])(με|χωρισ|with|without|incl\p{L}*|excl\p{L}*|net|gross|καθαρ\p{L}*|μικτ\p{L}*)([^\p{L}]|$)/u;
-/**
- * Κλειδί σύγκρισης ετικέτας: χωρίς τόνους/πεζά, χωρίς κλείσιμο «:» και χωρίς μονάδα/παρένθεση στο τέλος («Βάρος (kg)» = «Βάρος»).
- * Παρένθεση-προσδιορισμός μένει: «Ύψος (με τη βάση)» ≠ «Ύψος (χωρίς βάση)» ≠ «Ύψος».
- */
-export const labelNorm = (s: string): string =>
-  labelKey(s).replace(/\s*:\s*$/, "").replace(/\s*\(([^)]*)\)\s*$/, (m, inner: string) => (QUALIFIER.test(inner) ? m : "")).replace(/\s*:\s*$/, "").trim();
+export { labelNorm };
 
 /** Δίγλωσσα συνώνυμα ετικετών: όποιο μέλος μιας ομάδας ταιριάζει ως συνώνυμο με κάθε άλλο. «Βάρος (gr)» = «Βάρος» ήδη από το labelNorm. */
 export const LABEL_ALIASES: string[][] = [
