@@ -293,13 +293,18 @@ export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>, s
 }
 
 export const SITE_SPECS_LATER = "Τα χαρακτηριστικά «μόνο στο site» γράφονται όταν το είδος γίνει προϊόν του καταστήματος — ξανατρέξε τότε την εισαγωγή.";
+/** Νέο είδος: τα «μόνο στο site» μένουν μαζί του στα «Νέα είδη» και γράφονται στο κατάστημα με την έγκριση. */
+export const SITE_SPECS_NEW = "Τα χαρακτηριστικά «μόνο στο site» μένουν με το νέο είδος και γράφονται στη σελίδα του προϊόντος μόλις εγκριθεί (ποτέ στο SoftOne).";
+const SOURCE_NAME: Record<string, string> = { "s1-desc": "το SoftOne", icecat: "το Icecat", channel3: "το Channel3" };
+/** Κλειδί που υπάρχει ήδη από άλλη πηγή: δεν αγγίζεται — η προεπισκόπηση το λέει. */
+export const siteSkipNote = (s: { key: string; source: string }) => `«${s.key}» (μόνο στο site): δεν γράφεται — υπάρχει ήδη από ${SOURCE_NAME[s.source] ?? "άλλη πηγή"}.`;
 /** Ομάδα των χαρακτηριστικών «μόνο στο site» — ίδια σύμβαση με την εισαγωγή προμηθευτή (supplier-import). */
 export const SITE_SPEC_GROUP = "Τεχνικά χαρακτηριστικά";
 export type SiteSpecWrites = {
   create: { key: string; value: string; groupName: string; sortNo: number; source: "import" }[];
   update: { id: string; key: string; from: string; value: string }[];
   /** κλειδιά που υπάρχουν ήδη από άλλη πηγή (SoftOne, χειροκίνητα) — δεν τα αγγίζουμε */
-  skipped: string[];
+  skipped: { key: string; source: string }[];
 };
 /**
  * «Μόνο στο site» → εγγραφές Spec στη βάση μας (καθαρό, χωρίς βάση). Ταίριασμα με κλειδί (labelKey): ίδιο κλειδί source "import"
@@ -316,7 +321,7 @@ export function siteSpecWrites(existing: { id: string; key: string; value: strin
     seen.add(k);
     const cur = byKey.get(k);
     if (!cur) out.create.push({ key, value, groupName: SITE_SPEC_GROUP, sortNo: 900, source: "import" });
-    else if (cur.source !== "import") out.skipped.push(cur.key);
+    else if (cur.source !== "import") out.skipped.push({ key: cur.key, source: cur.source });
     else if (cur.value.trim() !== value) out.update.push({ id: cur.id, key: cur.key, from: cur.value, value });
   }
   return out;

@@ -218,7 +218,12 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     for (const i of cfg?.pathColumns ?? []) next[i] = "pathPart";
     // χωρίς αποθηκευμένη αντιστοίχιση: ιεραρχία στηλών και περιεχόμενο πάνω από τις αδύναμες προτάσεις της επικεφαλίδας
     const sm = cfg ? null : smartColumns(sh, hs, base);
-    for (const [k, t] of Object.entries(sm?.targets ?? {})) { const i = Number(k); next[i] = t === "pathPart" ? "pathPart" : encodeTarget(t); ask.delete(i); }
+    for (const [k, t] of Object.entries(sm?.targets ?? {})) {
+      const i = Number(k), w = sm!.why[i];
+      next[i] = t === "pathPart" ? "pathPart" : encodeTarget(t);
+      // μόνο βέβαιο εύρημα (ιεραρχία, βέβαιο περιεχόμενο) κλείνει την ερώτηση· η «Πρόταση» μένει «Τι είναι;» με τον λόγο της
+      if (w?.kind === "hier" || (w?.kind === "content" && w.finding.sure)) ask.delete(i);
+    }
     setColWhy(sm?.why ?? {});
     setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setCellGroups([]); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
     setCols(next); setLabels(lbl); setUnsure(ask); setCompose(cfg?.compose ?? []); setLiveIdx(0);
@@ -711,6 +716,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                     <SpecCellMapper file={file} sheet={sheet.name} headerRow={headerRow} config={config} reloadKey={cellsKey}
                       value={specCellMap} onGroups={(g) => { setCellGroups(g); setSpecCellMap((m) => prefillCells(g, m)); }}
                       onChange={(g, l, t) => { setSpecCellMap((m) => ({ ...m, [g]: { ...m[g], [l]: t } })); touch(); }}
+                      onSet={(m) => { setSpecCellMap(m); touch(); }}
                       decodes={specCellDecode} decodeTargets={decodeTargets}
                       onDecode={(k, d) => { setSpecCellDecode((m) => { const x = { ...m }; if (d) x[k] = d; else delete x[k]; return x; }); touch(); }} />
                   </section>

@@ -140,3 +140,20 @@ test("newItemActivation: «Ζήτησες Εξαίρεση Web» μόνο ότα
   assert.doesNotMatch(INACTIVE + ACTIVE_FLAG_OFF_NOTE, /Ζήτησες «Εξαίρεση Web»/);
   assert.deepEqual(newItemActivation({ flagOn: false, flag: null, activate: true }), { activate: false, note: FLAG_OFF_NOTE });
 });
+
+// ---------- Task 14c: «Μόνο στο site» για νέα είδη ----------
+import { pendingFieldsJson, pendingSite, pendingFields } from "./pending-core";
+import { siteSpecWrites } from "./plan-core";
+test("νέο είδος: τα «μόνο στο site» μένουν στο fields._site (όχι στα specs → SoftOne) και μετά τη δημιουργία γίνονται τοπικά Spec", () => {
+  const fields = pendingFieldsJson({ code: "AX-410-B", name: "NOVA θήκη" }, { "Υλικό θήκης": "Σιλικόνη", "Συμβατό μοντέλο": "NOVA A55" });
+  assert.deepEqual(pendingFields(fields), { code: "AX-410-B", name: "NOVA θήκη" }); // δεν μπερδεύονται με τα πεδία
+  assert.deepEqual(pendingSite(fields), { "Υλικό θήκης": "Σιλικόνη", "Συμβατό μοντέλο": "NOVA A55" });
+  assert.deepEqual(pendingFieldsJson({ code: "AX" }, {}), { code: "AX" });
+  assert.deepEqual(pendingSite({ code: "AX", _site: ["x"] }), {});
+  // το προϊόν που μόλις προβλήθηκε έχει ήδη τα specs του SoftOne: ίδιο κλειδί άλλης πηγής δεν αγγίζεται
+  const w = siteSpecWrites([{ id: "s1", key: "Συμβατό μοντέλο", value: "NOVA A55", source: "s1-desc" }], pendingSite(fields));
+  assert.deepEqual(w.create.map((c) => [c.key, c.value, c.source]), [["Υλικό θήκης", "Σιλικόνη", "import"]]);
+  assert.deepEqual(w.skipped.map((x) => x.key), ["Συμβατό μοντέλο"]);
+  // η επεξεργασία του νέου είδους (fields + _erp) δεν χάνει τα _site
+  assert.deepEqual(pendingSite(pendingFieldsJson({ name: "άλλο" }, pendingSite(fields), { supplier: 5 })), pendingSite(fields));
+});

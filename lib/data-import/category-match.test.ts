@@ -353,3 +353,14 @@ test("scorePaths με κάλυψη: η καλύτερη κάλυψη (≥ 50%) �
   const [q] = scorePaths(rows, 5, { nodes: tel, groupLabels: {} });
   assert.equal(q.candidates[0].coverage, undefined); assert.equal(q.sure, false);
 });
+test("scorePaths με κάλυψη: όταν οι γραμμές μέτρησαν ήδη «specs» από τις ίδιες ετικέτες, η κάλυψη δεν προσθέτει δεύτερο βάρος (τίμιο προβάδισμα)", () => {
+  const groupLabels = { 51: ["Οθόνη", "Μπαταρία", "Κάμερα", "RAM"], 50: ["Παλμοί", "Οθόνη"] };
+  const labels = ["Οθόνη", "Μπαταρία", "Κάμερα", "RAM"];
+  // ίδιο βάρος, το mob με «specs» από τις γραμμές: χωρίς διπλομέτρημα δεν παίρνει 1,5× προβάδισμα → όχι βέβαιη
+  const rows: PathRowInput[] = Array.from({ length: 3 }, () => ({ path: "Mobiles > Smartphones", labels, candidates: [cand("mob", 1.2, ["specs", "sibling"]), cand("sw", 1, ["sibling"])] }));
+  const [p] = scorePaths(rows, 5, { nodes: tel, groupLabels }), [plain] = scorePaths(rows, 5);
+  const mob = p.candidates.find((c) => c.categoryId === "mob")!;
+  assert.deepEqual(mob.coverage, { hit: 4, of: 4 });
+  assert.equal(mob.score, plain.candidates.find((c) => c.categoryId === "mob")!.score);
+  assert.equal(p.sure, false);
+});

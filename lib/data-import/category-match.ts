@@ -392,7 +392,8 @@ export function scorePaths(rows: PathRowInput[], max = 5, /** για την κά
       }).sort((x, y) => y[1] - x[1]);
       const [best, next] = covs;
       if (best && best[2].of >= 3 && best[1] >= 0.5 && best[1] > (next?.[1] ?? 0) && best[0].score !== Infinity) {
-        best[0].kinds.add("specs"); best[0].score += W.specs * best[1] * p.rows;
+        // οι γραμμές μέτρησαν ήδη «specs» (fromSpecs) από τις ίδιες ετικέτες: η κάλυψη φαίνεται, αλλά δεν ξαναμετρά στο προβάδισμα
+        if (!best[0].kinds.has("specs")) { best[0].kinds.add("specs"); best[0].score += W.specs * best[1] * p.rows; }
         best[0].ev.set(`Χαρακτηριστικά ${best[2].hit}/${best[2].of}: τόσες από τις ετικέτες αυτών των ειδών έχει η ομάδα της`, p.rows);
       }
     }

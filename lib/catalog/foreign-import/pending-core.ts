@@ -38,6 +38,15 @@ export function pendingErp(v: PendingItem["fields"]): PendingErp {
   return out;
 }
 
+/** «Μόνο στο site» του νέου είδους (fields._site, όπως το _erp): γράφονται ως τοπικά Spec μόλις το είδος γίνει προϊόν — ποτέ στο SoftOne. */
+export function pendingSite(v: PendingItem["fields"]): Record<string, string> {
+  const s = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>)._site : null;
+  return s && typeof s === "object" && !Array.isArray(s) ? Object.fromEntries(Object.entries(s).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1].trim())) : {};
+}
+/** Το fields του PendingItem: τα πεδία + `_site` / `_erp` μόνο όταν έχουν κάτι. Κάθε εγγραφή του fields περνά από εδώ, αλλιώς θα χάνονταν. */
+export const pendingFieldsJson = (fields: PendingFields, site: Record<string, string>, erp: PendingErp = {}) =>
+  ({ ...fields, ...(Object.keys(site).length ? { _site: site } : {}), ...(Object.keys(erp).length ? { _erp: erp } : {}) });
+
 /** Τι λείπει για να δημιουργηθεί το είδος στο SoftOne (ετικέτες για τον χρήστη, με σταθερή σειρά). */
 export function pendingMissing(p: PendingCheck): string[] {
   const out: string[] = [];

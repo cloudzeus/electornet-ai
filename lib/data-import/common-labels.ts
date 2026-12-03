@@ -50,7 +50,7 @@ export function applyCommon(groups: LabelGroup[], map: LabelMap, key: string, ta
 }
 
 /** Ετικέτες της ομάδας χωρίς καμία επιλογή, τα περισσότερα είδη πρώτα. */
-export const unplacedOf = (g: LabelGroup, map: LabelMap) => g.labels.filter((l) => !map[g.key]?.[l.key]).sort((a, b) => b.count - a.count);
+export const unplacedOf = <L extends LabelGroup["labels"][number]>(g: { key: string; labels: L[] }, map: LabelMap): L[] => g.labels.filter((l) => !map[g.key]?.[l.key]).sort((a, b) => b.count - a.count);
 
 /** «Οι N χωρίς θέση → …»: κάθε ετικέτα της ομάδας χωρίς επιλογή παίρνει τον `target` (π.χ. desc ή site). */
 export function assignUnplaced(g: LabelGroup, map: LabelMap, target: string): LabelMap {

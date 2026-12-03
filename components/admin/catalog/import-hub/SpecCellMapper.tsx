@@ -5,7 +5,7 @@ import { CellMapper, type CellGroup } from "@/components/data-import/CellMapper"
 import { CompositeDecoder } from "@/components/data-import/CompositeDecoder";
 import { CommonLabels, type CommonItem } from "@/components/data-import/CommonLabels";
 import { MissingLabels } from "@/components/data-import/MissingLabels";
-import { commonLabels, missingLabels, missingText, unplacedOf } from "@/lib/data-import/common-labels";
+import { commonLabels, applyCommon, assignUnplaced, missingLabels, missingText, unplacedOf } from "@/lib/data-import/common-labels";
 import { Notice } from "@/components/data-import/ColumnQuestions";
 import type { Choice } from "@/components/data-import/ChoiceSelect";
 import type { SpecCellGroup } from "@/lib/catalog/foreign-import/server";
@@ -86,9 +86,10 @@ export function prefillCells(groups: CellGroup[], value: Record<string, Record<s
  * γραμμής — γι' αυτό ξαναφορτώνονται όταν αλλάξουν οι ομάδες (`reloadKey`). Η αντιστοίχιση ζει στον γονέα (specCellMap). Ετικέτα με
  * σύνθετη τιμή σε διαστάσεις/βάρος δείχνει «Πες μου πώς διαβάζεται»· γράφει μόνο με επιβεβαιωμένη αποκωδικοποίηση (`decodes`).
  */
-export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, value, onChange, onGroups, decodes, onDecode, decodeTargets }: {
+export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, value, onChange, onSet, onGroups, decodes, onDecode, decodeTargets }: {
   file: File | null; sheet: string; headerRow: number; config: () => unknown; reloadKey: string;
-  value: Record<string, Record<string, string>>; onChange: (group: string, label: string, target: string) => void; /** για την προεπιλογή των βέβαιων */ onGroups: (g: CellGroup[]) => void;
+  value: Record<string, Record<string, string>>; onChange: (group: string, label: string, target: string) => void;
+  /** όλη η αντιστοίχιση μαζί (κοινές ετικέτες, «χωρίς θέση →») */ onSet: (map: Record<string, Record<string, string>>) => void; /** για την προεπιλογή των βέβαιων */ onGroups: (g: CellGroup[]) => void;
   /** ετικέτα → επιβεβαιωμένη αποκωδικοποίηση · null = καταργείται */ decodes: Record<string, CompositeDecode>; onDecode: (label: string, d: CompositeDecode | null) => void; decodeTargets: Choice[];
 }) {
   const [res, setRes] = useState<{ key: string; groups?: CellGroup[]; error?: string } | null>(null);
@@ -118,9 +119,10 @@ export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, valu
   return (
     <div className="grid gap-4 min-w-0">
       <CommonLabels help="foreign.speccell.common" items={commonItems(groups, value)} groups={groups.length}
-        onChange={(key, target) => { for (const g of groups) if (g.labels.some((l) => l.key === key) && (EXTRA_KEYS.includes(target) || g.targets.some((t) => t.key === target))) onChange(g.key, key, target); }} />
+        onChange={(key, target) => onSet(applyCommon(groups, value, key, target, EXTRA_KEYS))} />
       <CellMapper help="foreign.speccell" groups={groups} extraChoices={EXTRA} value={value} onChange={onChange}
-        onBulk={(gk, target) => { const g = groups.find((x) => x.key === gk); if (g) for (const l of unplacedOf(g, value)) onChange(gk, l.key, target); }} />
+        unplaced={Object.fromEntries(groups.map((g) => [g.key, unplacedOf(g, value)]))}
+        onBulk={(gk, target) => { const g = groups.find((x) => x.key === gk); if (g) onSet(assignUnplaced(g, value, target)); }} />
       <MissingLabels help="foreign.speccell.unplaced" items={missingLabels(groups, value).map((m) => ({ id: `${m.group}\u0001${m.key}`, label: m.label, groupTitle: m.groupTitle, count: m.count, site: value[m.group]?.[m.key] === "site" }))}
         text={(ids) => missingText(missingLabels(groups, value).filter((m) => ids.includes(`${m.group}\u0001${m.key}`)))}
         onSite={(ids) => { for (const id of ids) { const [g, k] = id.split("\u0001"); onChange(g, k, "site"); } }} />

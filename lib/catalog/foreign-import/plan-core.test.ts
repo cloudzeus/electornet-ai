@@ -279,7 +279,7 @@ test("foreignRowPreview: υπάρχον που μόνο συμπληρώνει �
 });
 
 // ---------- Task 14c: «Μόνο στο site» → τοπικές εγγραφές Spec ----------
-import { siteSpecWrites, SITE_SPEC_GROUP } from "./plan-core";
+import { siteSpecWrites, siteSkipNote, SITE_SPEC_GROUP } from "./plan-core";
 test("siteSpecWrites: νέες → create (source import), ίδιο κλειδί import με άλλη τιμή → update, ίδια τιμή → τίποτα, κλειδί από άλλη πηγή → δεν αγγίζεται", () => {
   const existing = [
     { id: "s1", key: "Υλικό θήκης", value: "Δέρμα", source: "import" },
@@ -289,7 +289,9 @@ test("siteSpecWrites: νέες → create (source import), ίδιο κλειδί
   const w = siteSpecWrites(existing, { "υλικό  θήκης": "Σιλικόνη", "Χρώμα": "Λευκό", "Συμβατό μοντέλο": "NOVA A55", "Αδιάβροχο": "IPX7" });
   assert.deepEqual(w.update, [{ id: "s1", key: "Υλικό θήκης", from: "Δέρμα", value: "Σιλικόνη" }]);
   assert.deepEqual(w.create, [{ key: "Αδιάβροχο", value: "IPX7", groupName: SITE_SPEC_GROUP, sortNo: 900, source: "import" }]);
-  assert.deepEqual(w.skipped, ["Χρώμα"]);
+  assert.deepEqual(w.skipped, [{ key: "Χρώμα", source: "s1-desc" }]);
+  assert.equal(siteSkipNote(w.skipped[0]), "«Χρώμα» (μόνο στο site): δεν γράφεται — υπάρχει ήδη από το SoftOne.");
+  assert.equal(siteSkipNote({ key: "Βάρος", source: "" }), "«Βάρος» (μόνο στο site): δεν γράφεται — υπάρχει ήδη από άλλη πηγή.");
   // ξανατρέξιμο με το αποτέλεσμα: καμία αλλαγή, κανένα διπλό
   const after = [...existing.map((e) => (e.id === "s1" ? { ...e, value: "Σιλικόνη" } : e)), { id: "s4", key: "Αδιάβροχο", value: "IPX7", source: "import" }];
   const again = siteSpecWrites(after, { "Υλικό θήκης": "Σιλικόνη", "Αδιάβροχο": "IPX7" });

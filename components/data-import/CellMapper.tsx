@@ -18,9 +18,10 @@ const SHOW = 30;
  * Ετικέτες κελιού → στόχοι, ανά ομάδα. Η πρόταση φαίνεται με την πηγή της· η «παρόμοια» δεν εφαρμόζεται χωρίς «Δέξου».
  * `value`: ομάδα → κλειδί ετικέτας → κλειδί στόχου (ή extraChoice). Ό,τι λείπει από το `value` δεν αντιστοιχίστηκε.
  */
-export function CellMapper({ help, groups, extraChoices, value, onChange, onBulk, labels = LABELS_EL }: {
+export function CellMapper({ help, groups, extraChoices, value, onChange, unplaced, onBulk, labels = LABELS_EL }: {
   /** κλειδί βοήθειας (data-help) */ help?: string;
-  /** «Οι N χωρίς θέση → …»: όλες οι ετικέτες της ομάδας χωρίς επιλογή πάνε στο `target` ("desc" / "site") */ onBulk?: (group: string, target: "desc" | "site") => void;
+  /** ετικέτες χωρίς επιλογή ανά ομάδα (από το project) για το «Οι N χωρίς θέση → …» */ unplaced?: Record<string, CellLabel[]>;
+  /** όλες οι ετικέτες της ομάδας χωρίς επιλογή πάνε στο `target` ("desc" / "site") */ onBulk?: (group: string, target: "desc" | "site") => void;
   groups: CellGroup[]; /** ειδικές επιλογές για κάθε ετικέτα, π.χ. «Αγνόηση», «Στην περιγραφή» */ extraChoices: Choice[];
   value: Record<string, Record<string, string>>; onChange: (group: string, label: string, target: string) => void; labels?: ImportLabels;
 }) {
@@ -40,7 +41,7 @@ export function CellMapper({ help, groups, extraChoices, value, onChange, onBulk
         const sorted = [...g.labels].sort((a, b) => b.count - a.count), shown = open[g.key] ? sorted : sorted.slice(0, SHOW);
         const gDone = g.labels.filter((l) => value[g.key]?.[l.key]).length;
         const choices = [...g.targets, ...extraChoices];
-        const unplaced = sorted.filter((l) => !value[g.key]?.[l.key]);
+        const free = unplaced?.[g.key] ?? [];
         return (
           <section key={g.key} className="rounded-[14px] border bg-background min-w-0" aria-label={fmt(L.group, { g: g.title })}>
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b">
@@ -72,12 +73,12 @@ export function CellMapper({ help, groups, extraChoices, value, onChange, onBulk
                 );
               })}
             </ul>
-            {onBulk && unplaced.length > 0 && (
+            {onBulk && free.length > 0 && (
               <div data-help="foreign.speccell.unplaced" className="grid gap-2 px-4 py-3 border-t bg-muted/40 min-w-0">
-                <span className="text-muted-foreground text-[length:var(--fs-13)]">{fmt(L.bulkTitle, { n: unplaced.length })}</span>
+                <span className="text-muted-foreground text-[length:var(--fs-13)]">{fmt(L.bulkTitle, { n: free.length })}</span>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => onBulk(g.key, "desc")} className="inline-flex items-center gap-2 min-h-11 rounded-[10px] border bg-background px-3 font-semibold text-foreground text-[length:var(--fs-14)]">
-                    <FileText className="size-4" aria-hidden />{fmt(L.bulkDesc, { n: unplaced.length })}
+                    <FileText className="size-4" aria-hidden />{fmt(L.bulkDesc, { n: free.length })}
                   </button>
                   <button type="button" onClick={() => onBulk(g.key, "site")} className="inline-flex items-center gap-2 min-h-11 rounded-[10px] border bg-background px-3 font-semibold text-foreground text-[length:var(--fs-14)]">
                     <Globe className="size-4" aria-hidden />{L.bulkSite}
@@ -86,8 +87,8 @@ export function CellMapper({ help, groups, extraChoices, value, onChange, onBulk
                 <div className="rounded-[10px] border bg-background px-3 py-2 min-w-0">
                   <span className="block text-muted-foreground text-[length:var(--fs-13)]">{L.bulkPreview}</span>
                   <ul className="m-0 mt-1 p-0 list-none grid gap-0.5 text-[length:var(--fs-13)] min-w-0">
-                    {unplaced.slice(0, 3).map((l) => <li key={l.key} className="truncate"><b className="font-semibold">{l.label}:</b> {l.samples[0] ?? ""}</li>)}
-                    {unplaced.length > 3 && <li className="text-muted-foreground">{fmt(L.bulkMore, { n: unplaced.length - 3 })}</li>}
+                    {free.slice(0, 3).map((l) => <li key={l.key} className="truncate"><b className="font-semibold">{l.label}:</b> {l.samples[0] ?? ""}</li>)}
+                    {free.length > 3 && <li className="text-muted-foreground">{fmt(L.bulkMore, { n: free.length - 3 })}</li>}
                   </ul>
                 </div>
               </div>

@@ -1,8 +1,8 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
-import { detectHeaderRow, unknownHeader, UserError, PREVIEW_CELL, COMPOSITE_UNITS, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
+import { detectHeaderRow, unknownHeader, suggestTarget, UserError, PREVIEW_CELL, COMPOSITE_UNITS, type ComposeField, type ComposePart, type CatSpecs, type SpecCellMap, type MappingConfig, type SavedConfig, type SavedPrice, type Target } from "@/lib/catalog/foreign-import/core";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import type { CompositeDecode } from "@/lib/data-import";
-import { hierarchyLinks, hierarchyChain, columnProfile, sameShare, contentFinding, isLongGreek, type HierLink, type ColProfile, type ContentFinding } from "@/lib/data-import";
+import { hierarchyLinks, hierarchyChain, columnProfile, sameKey, sameShareKeys, contentFinding, isLongGreek, type HierLink, type ColProfile, type ContentFinding } from "@/lib/data-import";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 
 /** Οι επιλογές τιμής του βήματος 3 όπως έρχονται από τον browser → έγκυρες (λάθος ή απουσία = προεπιλογές). */
@@ -53,10 +53,19 @@ export function inspectSheet(matrix: string[][]): Omit<InspectSheet, "name" | "m
   const headerRow = detectHeaderRow(matrix), data = matrix.slice(headerRow + 1).map((r) => (r ?? []).slice(0, width).map(txt));
   const colOf = (i: number) => data.map((r) => r[i] ?? "");
   const profiles = Array.from({ length: width }, (_, i) => columnProfile(colOf(i)));
-  // ίδιες τιμές: μόνο στήλες κειμένου (μέσο μήκος ≥ 8), έως 30, για να μένει γρήγορο
+  // ίδιες τιμές με το «Όνομα» (μόνο αυτό διαβάζει το smartColumns): στήλες κειμένου (μέσο μήκος ≥ 8), έως 30, κλειδιά μία φορά ανά στήλη
   const text = profiles.map((p, i) => [p, i] as const).filter(([p]) => p.meanLen >= 8).slice(0, 30).map(([, i]) => i);
+  const head = matrix[headerRow] ?? [];
+  const names = text.filter((i) => { const t = suggestTarget(txt(head[i])); return t.kind === "field" && t.key === "name"; });
+  const keys = new Map<number, string[]>(), keysOf = (i: number) => keys.get(i) ?? keys.set(i, colOf(i).map(sameKey)).get(i)!;
   const same: [number, number, number][] = [];
-  for (const a of text) for (const b of text) { if (a === b) continue; const sh = sameShare(colOf(a), colOf(b)); if (sh >= 0.5) same.push([a, b, Math.round(sh * 1000) / 1000]); }
+  // πρώτα δείγμα 200 γραμμών (φθηνό): στήλη με < 30% ίδιες εκεί δεν φτάνει το 50% — δεν κανονικοποιείται όλη
+  const probes = new Map<number, string[]>(), probe = (i: number) => probes.get(i) ?? probes.set(i, data.slice(0, 200).map((r) => sameKey(r[i] ?? ""))).get(i)!;
+  for (const b of names) for (const a of text) {
+    if (a === b || sameShareKeys(probe(a), probe(b)) < 0.3) continue;
+    const sh = sameShareKeys(keysOf(a), keysOf(b));
+    if (sh >= 0.5) same.push([a, b, Math.round(sh * 1000) / 1000]);
+  }
   return {
     rowCount: matrix.filter((r) => r?.some((c) => txt(c))).length,
     headerRow,

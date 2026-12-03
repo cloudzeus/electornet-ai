@@ -177,3 +177,14 @@ test("smartColumns: περιεχόμενο — ίδια με το Όνομα →
   assert.equal(r.why[9], undefined); // ρητό χαρακτηριστικό από την επικεφαλίδα: δεν πειράζεται
   assert.equal(r.why[1], undefined);
 });
+
+test("inspectSheet: 10.000 γραμμές × 90 στήλες (30 κειμένου, με Όνομα) τελειώνει γρήγορα — ο έλεγχος γίνεται μέσα στο ανέβασμα", () => {
+  const T = 30, L = 60, txt = "Προστατεύει από πτώσεις έως δύο μέτρα με υποδοχή για κάρτες ";
+  const head = ["Name", ...Array.from({ length: T - 1 }, (_, i) => `Text${i}`), ...Array.from({ length: L }, (_, i) => `Low${i}`)];
+  const rows = Array.from({ length: 10000 }, (_, r) => [`NOVA AX-${r}-B είδος`, ...Array.from({ length: T - 1 }, (_, i) => (i === 0 ? `nova ax ${r} b είδος` : `${txt}${r} ${i}`.repeat(2))), ...Array.from({ length: L }, (_, i) => `v${(r * (i + 3)) % (3 + i)}`)]);
+  const t0 = performance.now();
+  const s = inspectSheet([head, ...rows]);
+  const ms = performance.now() - t0;
+  assert.ok(ms < 2000, `inspectSheet ${Math.round(ms)} ms`);
+  assert.ok(s.same?.some(([a, b, sh]) => a === 1 && b === 0 && sh === 1)); // «ίδια με το Όνομα» βρίσκεται ακόμη
+});

@@ -10,10 +10,11 @@ import { syncItem } from "@/lib/softone/catalog";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
 import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/resolve-core";
 import { projectItem } from "@/lib/softone/project";
-import { OPEN, pendingFields, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
+import { OPEN, pendingFields, pendingFieldsJson, pendingMedia, newItemCode } from "@/lib/catalog/foreign-import/pending-core";
+import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
 import { labelKey, toRows, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
-import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
+import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { suggestProductCategories } from "@/lib/catalog/category-ai";
@@ -329,7 +330,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     if (skip) { plan.warnings = []; plan.notes = [skip]; c.obsolete = true; return c; }
     if (it && row.supplierStatus === "obsolete") plan.warnings.push(OBSOLETE_EXISTING);
     if (problem) { plan.problem = problem; return c; }
-    if (!it && row.siteSpecs && Object.keys(row.siteSpecs).length) plan.notes = [...(plan.notes ?? []), SITE_SPECS_LATER];
+    if (!it && row.siteSpecs && Object.keys(row.siteSpecs).length) plan.notes = [...(plan.notes ?? []), SITE_SPECS_NEW];
     if (it) {
       const fields: Partial<Record<FieldKey, string>> = { ...row.fields, mtrl: String(it.mtrl) };
       const e = fields.barcode ? normEan(fields.barcode) : null;
@@ -364,6 +365,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
         else {
           const w = siteSpecWrites(specsOfProduct.get(pid) ?? [], row.siteSpecs);
           if (w.create.length || w.update.length) c.siteSpecs = { ...w, productId: pid };
+          if (w.skipped.length) plan.notes = [...(plan.notes ?? []), ...w.skipped.map(siteSkipNote)];
           for (const x of w.create) (plan.shop ??= []).push({ label: `${x.key} (μόνο στο site)`, from: "—", to: x.value });
           for (const x of w.update) (plan.shop ??= []).push({ label: `${x.key} (μόνο στο site)`, from: x.from, to: x.value });
         }
@@ -743,11 +745,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
 
   // «Μόνο στο site» → Spec του προϊόντος στη βάση μας (source "import"), και με το SoftOne σε αναμονή· ποτέ εγγραφή SoftOne
   for (const c of existing.filter((x) => x.siteSpecs && !rowErr.has(x.row.rowNo))) {
-    const w = c.siteSpecs!;
-    await db.$transaction([
-      ...w.update.map((u) => db.spec.update({ where: { id: u.id }, data: { value: u.value } })),
-      ...(w.create.length ? [db.spec.createMany({ data: w.create.map((x) => ({ ...x, productId: w.productId })) })] : []),
-    ]);
+    await applySiteSpecWrites(c.siteSpecs!.productId, c.siteSpecs!);
   }
 
   // Νέα είδη → PendingItem: μία ανάγνωση για όσα υπάρχουν ήδη και μία εισαγωγή (μοναδικό jobId+rowNo, skipDuplicates).
@@ -777,7 +775,7 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
       return {
         // Χαρακτηριστικά με τις ετικέτες του χρήστη (όχι της ομάδας της προεπισκόπησης): στην έγκριση αντιστοιχίζονται στην ΤΕΛΙΚΗ ομάδα
         // + τα κενά που συμπλήρωσαν Icecat / EPREL (ονόματα της ομάδας — ταιριάζουν και στην τελική) και οι φωτογραφίες του Icecat
-        jobId, rowNo: r.rowNo, code: newItemCode(r.fields), fields, specs: { ...r.specs, ...c.added }, media: c.images ? { ...r.media, image: [...r.media.image, ...c.images] } : r.media,
+        jobId, rowNo: r.rowNo, code: newItemCode(r.fields), fields: pendingFieldsJson(fields, r.siteSpecs ?? {}), specs: { ...r.specs, ...c.added }, media: c.images ? { ...r.media, image: [...r.media.image, ...c.images] } : r.media,
         brandId: r.brandId, specGroupS1Id: c.groupS1Id, webCategoryId: r.categoryId, unitId: r.unitId, markId: r.markId,
         cost: r.cost ? parseMoney(r.cost) : null, rrp: r.rrp ? parseMoney(r.rrp) : null, price: c.plan.price?.price ?? null,
       };
