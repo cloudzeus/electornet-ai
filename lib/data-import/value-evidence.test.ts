@@ -111,3 +111,10 @@ test("μνήμη / ίδιο όνομα / alias μένουν βέβαια, με �
   assert.deepEqual(out.map((o) => o.sure), [true, true]);
   assert.ok(out[0].evidence);
 });
+
+test("«5G» / «4G LTE» δεν είναι γραμμάρια", () => {
+  const e = valueEvidence(["55 / 139", "65 / 165"], SIZE, "Εύρος Οθόνης", "Τηλεόραση 5G");
+  assert.ok(e.score >= 0.85, `${e.score}`);
+  assert.ok(valueEvidence(["55 / 139", "65 / 165"], SIZE, "Εύρος Οθόνης", "Δίκτυο 4G LTE").score >= 0.85);
+  assert.equal(valueEvidence(["55 / 139", "65 / 165"], SIZE, "Εύρος Οθόνης", "Βάρος σε g").score, 0);
+});

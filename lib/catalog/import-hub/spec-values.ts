@@ -17,9 +17,12 @@ function tally(rows: { key: string; value: string; _count: { _all: number } }[])
  * («Λευκό» της Κουζίνας μετρά και για τα Smartwatches). Ένα groupBy για όλα τα ονόματα. Μόνο ανάγνωση. Για τεκμήριο αντιστοίχισης
  * και για ενιαίες τιμές στις νέες εγγραφές.
  */
+// shortcut: έως 5.000 ονόματα σε ένα ερώτημα (μια ομάδα έχει ~10–100· ένα φύλλο δεκάδες ομάδες)· πάνω από αυτό τα επιπλέον μένουν χωρίς
+// δικές μας τιμές (καμία ενιαία μορφή, καμία ερώτηση νέας τιμής) και γράφεται προειδοποίηση — αν συμβεί, σπάσε το ερώτημα σε κομμάτια
 // shortcut: ταιριάζει ακριβή ορθογραφία του ονόματος στο Spec.key (το SoftOne γράφει το ίδιο όνομα)· αν βρεθούν παραλλαγές κλειδιού, ψάξε με labelNorm στη βάση
 export async function specValuesByKey(names: string[]): Promise<Record<string, SpecValues>> {
-  const ks = [...new Set(names)].slice(0, 1000);
+  const all = [...new Set(names)], ks = all.slice(0, 5000);
+  if (all.length > ks.length) console.warn(`[spec-values] ${all.length} ονόματα χαρακτηριστικών· χωρίς δικές μας τιμές τα τελευταία ${all.length - ks.length}`);
   if (!ks.length) return {};
   const rows = await db.spec.groupBy({ by: ["key", "value"], where: { key: { in: ks } }, _count: { _all: true } });
   // παραλλαγές του ίδιου κλειδιού («Χρώμα» / «ΧΡΩΜΑ») ενώνονται, ίδια τιμή αθροίζεται

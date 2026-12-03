@@ -50,10 +50,11 @@ export interface MovedNote { target: string; kept: string; moved: string[] }
  * με τα περισσότερα είδη, η άλλη πάει «μόνο στο site» (με σημείωση)· όλες οι υπόλοιπες «μόνο στο site» — τίποτα δεν χάνεται σιωπηλά.
  * Οι προτάσεις (συνώνυμο, παρόμοιο, τιμές) ΔΕΝ μπαίνουν χωρίς «Δέξου».
  */
-export function prefillGroup(g: TVGroup, saved: GroupMap): { map: GroupMap; notes: MovedNote[] } {
+export function prefillGroup(g: TVGroup, saved: GroupMap, touched: ReadonlySet<string> = new Set()): { map: GroupMap; notes: MovedNote[] } {
   const map: GroupMap = { ...saved };
-  // «μόνο στο site» είναι η προεπιλογή του υπολοίπου, όχι απόφαση: βέβαιη πρόταση (μνήμη, ίδιο όνομα, ισχυρές τιμές) την αντικαθιστά
-  for (const l of g.labels) if ((!map[l.key] || (map[l.key] === "site" && targetOf(g, l.suggestion?.key))) && isSure(l)) map[l.key] = l.suggestion!.key;
+  // «μόνο στο site» είναι η προεπιλογή του υπολοίπου, όχι απόφαση: βέβαιη πρόταση (μνήμη, ίδιο όνομα, ισχυρές τιμές) την αντικαθιστά —
+  // ΕΚΤΟΣ αν ο χρήστης άγγιξε ρητά την ετικέτα (`touched`: «Κανένα», αλλαγή ετικέτας): η απόφασή του δεν αναιρείται ποτέ
+  for (const l of g.labels) if ((!map[l.key] || (map[l.key] === "site" && !touched.has(l.key) && targetOf(g, l.suggestion?.key))) && isSure(l)) map[l.key] = l.suggestion!.key;
   const notes: MovedNote[] = [];
   for (const t of g.targets) {
     const on = g.labels.filter((l) => map[l.key] === t.key).sort(byCount);

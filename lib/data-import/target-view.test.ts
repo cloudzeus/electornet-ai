@@ -68,3 +68,21 @@ test("υπόλοιπο: ένας προορισμός για όλη την ομ�
   assert.equal(restDest(G, d), "desc");
   assert.deepEqual([d.vesa, d.hdmi, d.brand, d["χρωμα"]], ["desc", "desc", "ignore", "Χρώμα"]);
 });
+
+test("ρητή απόφαση του χρήστη δεν αναιρείται από προσυμπλήρωση / «Αποδοχή»", () => {
+  const start = prefillGroup(G, {}).map;
+  // «Κανένα» σε βέβαιη γραμμή: η ετικέτα πάει στο υπόλοιπο και ΜΕΝΕΙ εκεί
+  const none = pickLabel(G, start, "Ανάλυση Οθόνης", null);
+  const again = prefillGroup(G, none, new Set(["αναλυση οθονης"])).map;
+  assert.equal(again["αναλυση οθονης"], "site");
+  assert.equal(targetRows(G, again, new Set(["Ανάλυση Οθόνης"])).find((r) => r.target.key === "Ανάλυση Οθόνης")?.status, "empty");
+  // αλλαγή ετικέτας σε βέβαιη γραμμή (Χρώμα → Colour): η νέα μένει, η παλιά δεν ξαναμπαίνει
+  const swap = pickLabel(G, start, "Χρώμα", "colour");
+  const kept = prefillGroup(G, swap, new Set(["colour", "χρωμα"]));
+  assert.equal(kept.map.colour, "Χρώμα");
+  assert.equal(kept.map["χρωμα"], "site");
+  assert.deepEqual(kept.notes, []);
+  // σταθερή: δεύτερη προσυμπλήρωση δεν αλλάζει τίποτα (η οθόνη την τρέχει σε κάθε αλλαγή)
+  assert.deepEqual(prefillGroup(G, kept.map, new Set(["colour", "χρωμα"])).map, kept.map);
+  assert.deepEqual(prefillGroup(G, start).map, start);
+});

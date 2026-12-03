@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { TargetGroup, type CellGroup, type TargetView, type RestPill } from "@/components/data-import/TargetGroup";
 import { SpecOverview, type OverviewGroup } from "@/components/data-import/SpecOverview";
@@ -61,9 +61,11 @@ export const toCellGroup = (g: SpecCellGroup): CellGroup => ({
   })),
 });
 
-/** Βέβαιες προτάσεις μέσα, ένα ανά στόχο, όλα τα υπόλοιπα «μόνο στο site». Δεν πειράζει ό,τι έχει ήδη επιλογή. */
-export function prefillCells(groups: CellGroup[], value: Record<string, Record<string, string>>): Record<string, Record<string, string>> {
-  return { ...value, ...Object.fromEntries(groups.map((g) => [g.key, prefillGroup(g, value[g.key] ?? {}).map])) };
+/** Ομάδα → ετικέτες που ο χρήστης άγγιξε ρητά (επιλογή, «Κανένα», αλλαγή): η προσυμπλήρωση δεν τις ξαναμετακινεί ποτέ. */
+export type Touched = Record<string, Set<string>>;
+/** Βέβαιες προτάσεις μέσα, ένα ανά στόχο, όλα τα υπόλοιπα «μόνο στο site». Δεν πειράζει επιλογές ούτε ό,τι άγγιξε ο χρήστης. */
+export function prefillCells(groups: CellGroup[], value: Record<string, Record<string, string>>, touched: Touched = {}): Record<string, Record<string, string>> {
+  return { ...value, ...Object.fromEntries(groups.map((g) => [g.key, prefillGroup(g, value[g.key] ?? {}, touched[g.key]).map])) };
 }
 
 const HOW_TAG: Record<string, { tone: Tone; text: string }> = { memory: { tone: "memory", text: L.group.how.memory }, exact: { tone: "sure", text: L.group.how.exact }, alias: { tone: "sure", text: L.group.how.alias } };
@@ -106,6 +108,8 @@ type Props = {
 export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGroups, ...rest }: Props & {
   file: File | null; sheet: string; headerRow: number; config: () => unknown; reloadKey: string; /** για την προεπιλογή */ onGroups: (g: CellGroup[]) => void;
 }) {
+  /** μένει όσο ζει η οθόνη, και στις επαναφορτώσεις των ομάδων (η προβολή ξαναστήνεται, οι αποφάσεις του χρήστη όχι) */
+  const touched = useRef<Touched>({});
   const [res, setRes] = useState<{ key: string; groups?: CellGroup[]; memoryOn?: boolean; labelMemoryOn?: boolean; notes?: Record<string, MovedNote[]>; error?: string } | null>(null);
   useEffect(() => {
     if (!file || !reloadKey) return;
@@ -129,17 +133,20 @@ export function SpecCellMapper({ file, sheet, headerRow, config, reloadKey, onGr
   if (now?.error) return <Notice tone="bad">{now.error}</Notice>;
   if (!now?.groups) return <p role="status" className="m-0 flex items-center gap-2 text-eu-ink-3 text-[length:var(--fs-14)]"><Loader2 className="size-4 animate-spin" aria-hidden />Μαζεύω τις ετικέτες του κελιού ανά ομάδα χαρακτηριστικών…</p>;
   if (!now.groups.length) return <Notice tone="info">Οι ετικέτες του κελιού αντιστοιχίζονται ανά ομάδα χαρακτηριστικών: δώσε πρώτα κατηγορία στις διαδρομές (ή μία για όλο το φύλλο).</Notice>;
-  return <SpecCellView groups={now.groups} memoryOn={!!now.memoryOn} labelMemoryOn={!!now.labelMemoryOn} notes={now.notes ?? {}} {...rest} />;
+  return <SpecCellView groups={now.groups} memoryOn={!!now.memoryOn} labelMemoryOn={!!now.labelMemoryOn} notes={now.notes ?? {}} touched={touched.current} {...rest} />;
 }
 
 /** Η προβολή χωρίς φόρτωση (και για προσωρινή σελίδα με ψεύτικα δεδομένα): επισκόπηση, ανοιχτή ομάδα, τιμές, αποκωδικοποιήσεις. */
-export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, value, onChange, onSet, decodes, onDecode, decodeTargets, valueMap, onValueMap, enrich, barcodeBroken }: Props & {
-  groups: CellGroup[]; /** μνήμη τιμών */ memoryOn: boolean; /** μνήμη ετικετών */ labelMemoryOn: boolean; notes: Record<string, MovedNote[]>;
+export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: touchedIn, value, onChange, onSet, decodes, onDecode, decodeTargets, valueMap, onValueMap, enrich, barcodeBroken }: Props & {
+  groups: CellGroup[]; /** μνήμη τιμών */ memoryOn: boolean; /** μνήμη ετικετών */ labelMemoryOn: boolean; notes: Record<string, MovedNote[]>; touched?: Touched;
 }) {
-  // ετικέτες χωρίς καμία θέση (π.χ. η αντιστοίχιση ξαναμηδενίστηκε μετά τη φόρτωση): οι βέβαιες μπαίνουν ξανά, τα υπόλοιπα «μόνο στο site»
+  const own = useRef<Touched>({}), touched = touchedIn ?? own.current;
+  const touch = (g: string, ...labels: string[]) => { const s = (touched[g] ??= new Set()); for (const l of labels) s.add(l); };
+  // προσυμπλήρωση (φόρτωση, νέες ομάδες, αντιστοίχιση που μηδενίστηκε): βέβαιες μέσα, τα υπόλοιπα «μόνο στο site» — ποτέ πάνω σε ρητή απόφαση
   useEffect(() => {
-    if (groups.some((g) => g.labels.some((l) => !value[g.key]?.[l.key]))) onSet(prefillCells(groups, value));
-  }, [groups, value, onSet]);
+    const next = prefillCells(groups, value, touched);
+    if (groups.some((g) => JSON.stringify(next[g.key]) !== JSON.stringify(value[g.key] ?? {}))) onSet(next);
+  }, [groups, value, onSet, touched]);
   const [dismissed, setDismissed] = useState<Record<string, Set<string>>>({});
   const [checked, setChecked] = useState<Set<string>>(new Set());
   /** πρόχειρες αποκωδικοποιήσεις (πριν το «Αυτή είναι η σειρά») */
@@ -175,11 +182,14 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, value, on
     const crossView = lastPick && others.length ? {
       text: fmt(others.length === 1 ? L.group.crossOne : L.group.cross, { l: g.labels.find((l) => l.key === lastPick.label)?.label ?? lastPick.label, n: others.length, t: g.targets.find((t) => t.key === lastPick.target)?.label ?? lastPick.target }),
       apply: others.length === 1 ? L.group.crossApplyOne : fmt(L.group.crossApply, { n: others.length }),
-      onApply: () => { onSet({ ...value, ...Object.fromEntries(others.map((o) => [o.key, pickLabel(o, value[o.key] ?? {}, lastPick.target, lastPick.label)])) }); setLastPick(null); },
+      onApply: () => {
+        for (const o of others) touch(o.key, lastPick.label, ...o.labels.filter((l) => value[o.key]?.[l.key] === lastPick.target).map((l) => l.key));
+        onSet({ ...value, ...Object.fromEntries(others.map((o) => [o.key, pickLabel(o, value[o.key] ?? {}, lastPick.target, lastPick.label)])) }); setLastPick(null);
+      },
       onDismiss: () => setLastPick(null),
     } : undefined;
     const accept = () => {
-      setGroup(g.key, prefillGroup(g, map).map); // επιβεβαίωση: οι βέβαιες είναι ήδη μέσα· αβέβαιες προτάσεις ΔΕΝ μπαίνουν
+      // μόνο επιβεβαίωση: οι βέβαιες είναι ήδη μέσα από την προσυμπλήρωση· τίποτα δεν αλλάζει στις επιλογές του χρήστη
       const nextChecked = new Set(checked).add(g.key);
       setChecked(nextChecked);
       const next = all.find((x) => !nextChecked.has(x.g.key) && x.rows.some((r) => r.status === "look")) ?? all.find((x) => !nextChecked.has(x.g.key));
@@ -189,13 +199,14 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, value, on
       <TargetGroup help="foreign.specs.group" restHelp="foreign.specs.rest" title={g.title} meta={fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: rows.filter((r) => r.target.kind !== "field").length })}
         rows={rows.map((r) => toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}))} counts={groupCounts(rows)} checked={checked.has(g.key)} onAccept={accept}
         onPick={(t, l) => {
+          touch(g.key, ...(l ? [l] : []), ...g.labels.filter((x) => map[x.key] === t).map((x) => x.key));
           setDismissed((d) => { const s = new Set(d[g.key]); if (l) s.delete(t); else s.add(t); return { ...d, [g.key]: s }; });
           setGroup(g.key, pickLabel(g, map, t, l));
           setLastPick(l ? { group: g.key, label: l, target: t } : null);
         }}
-        cross={crossView} onRestAll={groups.length > 1 ? () => onSet(Object.fromEntries(groups.map((o) => [o.key, setRestDest(o, value[o.key] ?? {}, dest)]))) : undefined}
+        cross={crossView} onRestAll={groups.length > 1 ? () => onSet({ ...value, ...Object.fromEntries(groups.map((o) => [o.key, setRestDest(o, value[o.key] ?? {}, dest)])) }) : undefined}
         rest={rest} restDest={dest} onRestDest={(d) => setGroup(g.key, setRestDest(g, map, d))} restChoices={restChoices}
-        onRestLabel={(l, to) => { if (isDest(to)) onChange(g.key, l, to); else { setGroup(g.key, pickLabel(g, map, to, l)); setLastPick({ group: g.key, label: l, target: to }); } }}
+        onRestLabel={(l, to) => { touch(g.key, l, ...(isDest(to) ? [] : g.labels.filter((x) => map[x.key] === to).map((x) => x.key))); if (isDest(to)) onChange(g.key, l, to); else { setGroup(g.key, pickLabel(g, map, to, l)); setLastPick({ group: g.key, label: l, target: to }); } }}
         notes={(notes[g.key] ?? []).filter((x) => map[g.labels.find((l) => l.label === x.kept)?.key ?? ""] === x.target)
           .map((x) => fmt(L.group.moved, { t: g.targets.find((t) => t.key === x.target)?.label ?? x.target, kept: x.kept, moved: x.moved.map((m) => `«${m}»`).join(", ") }))}
         copyText={rest.map((p) => `${p.label} · ${g.title} · ${n(p.count)} ${p.count === 1 ? "είδος" : "είδη"}`).join("\n")} labelMemoryOn={labelMemoryOn} />

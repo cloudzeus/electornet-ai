@@ -15,7 +15,7 @@ import { HierarchyHint, ContentHint } from "@/components/data-import/ColumnHints
 import type { Choice } from "@/components/data-import/ChoiceSelect";
 import { LABELS_EL, fmt } from "@/components/data-import/labels.el";
 import { PathCategories } from "@/components/admin/catalog/import-hub/PathCategories";
-import { SpecCellMapper, prefillCells, labelsToDecode, unitsFor, decodePreview, decoderSamples, AXES } from "@/components/admin/catalog/import-hub/SpecCellMapper";
+import { SpecCellMapper, labelsToDecode, unitsFor, decodePreview, decoderSamples, AXES } from "@/components/admin/catalog/import-hub/SpecCellMapper";
 import type { CellGroup } from "@/components/data-import/TargetGroup";
 import type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { PriceOptions, type PriceOpts } from "@/components/admin/catalog/PriceOptions";
@@ -719,7 +719,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 {colsOf("specCell").length > 0 && (
                   <section className={card}>
                     <SpecCellMapper file={file} sheet={sheet.name} headerRow={headerRow} config={config} reloadKey={cellsKey}
-                      value={specCellMap} onGroups={(g) => { setCellGroups(g); setSpecCellMap((m) => prefillCells(g, m)); }}
+                      value={specCellMap} onGroups={setCellGroups /* η προσυμπλήρωση γίνεται στην οθόνη, που ξέρει τι άγγιξε ο χρήστης */}
                       onChange={(g, l, t) => { setSpecCellMap((m) => ({ ...m, [g]: { ...m[g], [l]: t } })); touch(); }}
                       onSet={(m) => { setSpecCellMap(m); touch(); }}
                       decodes={specCellDecode} decodeTargets={decodeTargets}

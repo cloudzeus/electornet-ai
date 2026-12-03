@@ -42,8 +42,11 @@ const norm = (key: string, v: string) => variantKey(canonValue(key, v).value);
 const num = (x: string) => Number(x.replace(",", "."));
 const PAIR_NUMS = /^(\d+(?:[.,]\d+)?)\s*(["″”]|''|\p{L}+)?\s*\/\s*(\d+(?:[.,]\d+)?)/u;
 /** Ετικέτα ή τιμές με μονάδα μάζας («Βάρος», «Weight», kg, gr): ποτέ σε ίντσες ή μήκος. */
-const MASS = /(^|[^\p{L}])(kg|kgr|gr|g|κιλα|βαρο\p{L}*|weight)([^\p{L}]|$)/u;
-const isMass = (label: string, S: string[]) => MASS.test(fold(label)) || S.filter((s) => MASS.test(fold(s))).length * 2 > S.length;
+const MASS = /(^|[^\p{L}])(kg|kgr|gr|κιλα|βαρο\p{L}*|weight)([^\p{L}]|$)/u;
+// σκέτο «g» μόνο πεζό και ως λέξη («250 g», «σε g») — όχι «5G» / «4G LTE»
+const GRAM = /(^|[\s\d(])g([^\p{L}]|$)/u;
+const massText = (t: string) => MASS.test(fold(t)) || GRAM.test(t);
+const isMass = (label: string, S: string[]) => massText(label) || S.filter(massText).length * 2 > S.length;
 /** «115 / 292»: το δεύτερο ≈ 2,54 × το πρώτο (±3 %) στα περισσότερα δείγματα = ίντσες / εκατοστά. */
 export const isInchCm = (s: string) => { const m = PAIR_NUMS.exec(s.trim()); return !!m && num(m[1]) > 0 && Math.abs(num(m[3]) / num(m[1]) / 2.54 - 1) <= 0.03; };
 const inchCmShare = (S: string[]) => S.filter(isInchCm).length / S.length;
