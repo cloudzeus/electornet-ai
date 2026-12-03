@@ -39,3 +39,55 @@ test("το χαρακτηριστικό του ERP προηγείται της �
   const v = val([f("Εταιρία")], [{ key: "ΚΑΤΑΣΚΕΥΑΣΤΗΣ", value: "LAMTECH" }, { key: "Μάρκα", value: "Άλλη" }], "Εταιρία");
   assert.equal(v, "LAMTECH");
 });
+
+const t = (label: string, specs: { key: string; value: string }[], text = "") =>
+  resolveFacets([f(label)], { title: "Προϊόν", summary: text, description: null, specs, typeName: "Δοκιμή" }).find((v) => v.facetId === label) ?? null;
+
+test("τιμή χωρίς κανόνα: ίδια γραφή, μία επιλογή στο φίλτρο", () => {
+  assert.equal(t("Μέγιστη Ταχύτητα", [{ key: "Μέγιστη Ταχύτητα", value: "25km/h" }])?.value, "25 km/h");
+  assert.equal(t("Πίεση (bar)", [{ key: "Πίεση", value: "19,0 bar" }])?.value, "19 bar");
+  assert.equal(t("Πίεση", [{ key: "Πίεση", value: "6.5bar" }])?.value, "6,5 bar");
+  assert.equal(t("Θερμική Ισχύς", [{ key: "Θερμική Ισχύς", value: "3,00 kW" }])?.value, "3 kW");
+  assert.equal(t("Μνήμη (Ram)", [{ key: "Μνήμη (Ram)", value: "4GB" }])?.value, "4 GB");
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Static" }])?.value, "Στατικός");
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Στατικής Λειτουργίας" }])?.value, "Στατικός");
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Συμβατικός" }])?.value, "Συμβατικός"); // αβέβαιο: μένει
+  assert.equal(t("Ισχύς", [{ key: "Ισχύς", value: "1.200 W" }])?.value, "1200 W");
+});
+
+test("φίλτρα μέτρησης/είδους: χωρίς «Ναι/Όχι»", () => {
+  assert.equal(t("Ενεργειακή Κλάση Φούρνου", [], "Ενεργειακή κλάση φούρνου Α"), null); // όχι «Ναι» από το κείμενο
+  assert.equal(t("Ενεργειακή Κλάση Φούρνου", [{ key: "Ενεργειακή κλάση", value: "Α+" }])?.value, "A+");
+  assert.equal(t("Μέγιστη Ταχύτητα", [], "μέγιστη ταχύτητα 25 χλμ"), null);
+  assert.equal(t("Δυνατότητα Αφύγρανσης (lt/24h)", [], "δυνατότητα αφύγρανσης 20 λίτρα"), null);
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Όχι" }]), null);
+  // τα πραγματικά «έχει / δεν έχει» μένουν
+  assert.equal(t("Αυτόματη Απενεργοποίηση", [], "με αυτόματη απενεργοποίηση")?.value, "Ναι");
+  assert.equal(t("Dual Sim", [{ key: "Dual Sim", value: "ΝΑΙ" }])?.value, "Ναι");
+});
+
+test("φίλτρα-δυνατότητες: περιγραφή στο ίδιο χαρακτηριστικό = «Ναι»", () => {
+  assert.equal(t("Οθόνη Ενδείξεων", [{ key: "Οθόνη Ενδείξεων", value: "Ψηφιακή οθόνη LED" }])?.value, "Ναι");
+  assert.equal(t("Αποθήκευση Καλωδίου", [{ key: "Αποθήκευση Καλωδίου", value: "Διαχείριση καλωδίων με πλαστικό κλιπ" }])?.value, "Ναι");
+  assert.equal(t("Αυτόματη Απενεργοποίηση", [{ key: "Αυτόματη Απενεργοποίηση", value: "8 λεπτά" }])?.value, "Ναι");
+  assert.equal(t("Ασφάλεια κλειδώματος", [{ key: "Ασφάλεια κλειδώματος", value: "Μη διαθέσιμο" }])?.value, "Όχι");
+  assert.equal(t("Οθόνη Αφής", [{ key: "Οθόνη", value: "2.4 inches TFT LCD" }]), null); // συγγενικό όνομα: δεν λέει αν είναι αφής
+  assert.equal(t("Διακόπτες", [{ key: "Διακόπτες", value: "Αφής" }])?.value, "Αφής"); // λίστα τύπων, όχι δυνατότητα
+});
+
+test("No Frost: ένας τύπος ψύξης, ποτέ «Όχι»", () => {
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "No Frost" }])?.value, "No Frost");
+  assert.equal(t("Τύπος Ψύξης", [{ key: "Τύπος Ψύξης", value: "Advanced NoFrost" }])?.value, "Advanced No Frost");
+  assert.equal(t("Dual Sim", [{ key: "Dual Sim", value: "No" }])?.value, "Όχι");
+});
+
+test("δυνατότητα: και ο αριθμός λέει ότι το έχει· η μνήμη μένει τιμή", () => {
+  assert.equal(t("Παραγωγή Ατμού", [{ key: "Παραγωγή Ατμού", value: "120" }])?.value, "Ναι");
+  assert.equal(t("Ένδειξη υπολοίπου θερμότητας για κάθε εστία", [{ key: "Ένδειξη υπολοίπου θερμότητας για κάθε εστία", value: "OptiHeat" }])?.value, "Ναι");
+  assert.equal(t("Μνήμη κάρτας γραφικών", [{ key: "Μνήμη κάρτας γραφικών", value: "8GB" }])?.value, "8 GB");
+});
+
+test("«υπάρχει» στα φίλτρα: αγγλικά αρνητικά και «0» = Όχι, περιγραφή = Ναι (ίδιος κανόνας με την εισαγωγή)", () => {
+  for (const v of ["None", "Not supported", "N/A", "0"]) assert.equal(val([f("Bluetooth")], [{ key: "Bluetooth", value: v }], "Bluetooth"), "Όχι", v);
+  assert.equal(val([f("Bluetooth")], [{ key: "Bluetooth", value: "5.3 LE" }], "Bluetooth"), "Ναι");
+});

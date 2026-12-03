@@ -9,21 +9,9 @@
 export interface ParsedSpec { key: string; value: string }
 export interface ParsedDescription { text: string; specs: ParsedSpec[]; highlights: string[] }
 
-const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", quot: '"', "#39": "'", apos: "'", lt: "<", gt: ">", deg: "°", euro: "€", middot: "·", bull: "•", ndash: "–", mdash: "—", laquo: "«", raquo: "»" };
+import { toPlainText, looksLikeSpecLabel } from "@/lib/data-import";
 
-/** HTML → απλό κείμενο με παραγράφους. Τα script/style/iframe φεύγουν μαζί με το περιεχόμενό τους. */
-export function toPlainText(html: string): string {
-  return html
-    .replace(/<(script|style|iframe|object|embed|noscript)\b[\s\S]*?<\/\1\s*>/gi, " ")
-    .replace(/<\s*(br|\/p|\/div|\/li|\/tr|\/h[1-6]|\/ul|\/ol)\b[^>]*>/gi, "\n")
-    .replace(/<li\b[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&(#?\w+);/g, (m, e: string) => ENTITIES[e.toLowerCase()] ?? (/^#\d+$/.test(e) ? String.fromCodePoint(Number(e.slice(1))) : m))
-    .replace(/\r/g, "")
-    .split("\n").map((l) => l.replace(/[ \t ]+/g, " ").trim()).join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
+export { toPlainText };
 
 const LINE = /^(?:[•\-–*·]\s*)?([^:\n]{2,60}?)\s*:\s*(\S.*)$/;
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -37,7 +25,7 @@ export function parseDescription(raw: string | null | undefined): ParsedDescript
     const m = LINE.exec(line);
     const label = m?.[1].trim() ?? "", value = m?.[2].trim() ?? "";
     // «https://…», «Σημείωση: …» με ολόκληρη παράγραφο, ώρες «10:30» δεν είναι χαρακτηριστικά
-    const looksLikeLabel = !!m && words(label) <= 7 && !/https?$/i.test(label) && !/^\d+$/.test(label) && !value.startsWith("//") && !/[.!;]\s/.test(label);
+    const looksLikeLabel = !!m && looksLikeSpecLabel(label, value);
     // «Iron Assist με ατμό: μειώνει το τσαλάκωμα…» είναι πλεονέκτημα, όχι χαρακτηριστικό: η τιμή είναι πρόταση που ξεκινά με πεζό
     const sentence = /^[a-zα-ωά-ώ]/.test(value) && words(value) >= 4;
     if (looksLikeLabel && !sentence && value.length <= 80 && words(value) <= 10) {

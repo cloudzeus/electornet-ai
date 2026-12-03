@@ -38,6 +38,23 @@ export function pendingErp(v: PendingItem["fields"]): PendingErp {
   return out;
 }
 
+/** «Μόνο στο site» του νέου είδους (fields._site, όπως το _erp): γράφονται ως τοπικά Spec μόλις το είδος γίνει προϊόν — ποτέ στο SoftOne. */
+export function pendingSite(v: PendingItem["fields"]): Record<string, string> {
+  const s = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>)._site : null;
+  return s && typeof s === "object" && !Array.isArray(s) ? Object.fromEntries(Object.entries(s).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1].trim())) : {};
+}
+/** Το fields του PendingItem: τα πεδία + `_site` / `_erp` μόνο όταν έχουν κάτι. Κάθε εγγραφή του fields περνά από εδώ, αλλιώς θα χάνονταν. */
+export const pendingFieldsJson = (fields: PendingFields, site: Record<string, string>, erp: PendingErp = {}) =>
+  ({ ...fields, ...(Object.keys(site).length ? { _site: site } : {}), ...(Object.keys(erp).length ? { _erp: erp } : {}) });
+
+/** Το ίδιο νέο είδος ξαναήρθε (ίδιο ή επόμενο αρχείο): τα «μόνο στο site» της γραμμής ενώνονται στο ανοιχτό (το νέο κερδίζει ανά κλειδί). */
+export function mergePendingSite(fields: PendingItem["fields"], add: Record<string, string>): { fields: ReturnType<typeof pendingFieldsJson>; added: number } {
+  const cur = pendingSite(fields), next = { ...cur };
+  let added = 0;
+  for (const [k, v] of Object.entries(add)) if (v.trim() && cur[k] !== v) { next[k] = v; added++; }
+  return { fields: pendingFieldsJson(pendingFields(fields), next, pendingErp(fields)), added };
+}
+
 /** Τι λείπει για να δημιουργηθεί το είδος στο SoftOne (ετικέτες για τον χρήστη, με σταθερή σειρά). */
 export function pendingMissing(p: PendingCheck): string[] {
   const out: string[] = [];
@@ -150,4 +167,23 @@ export function renameSpec(specs: unknown, from: string, to: string, keyOf: (s: 
   const out = Object.fromEntries(e.filter(([k]) => k !== hit[0]));
   if (!e.some(([k]) => k !== hit[0] && keyOf(k) === keyOf(to))) out[to] = hit[1];
   return out;
+}
+
+/** Νέο είδος: «Εξαίρεση Web» ζητήθηκε αλλά η εγγραφή της είναι κλειστή — μένει ανενεργό. */
+export const FLAG_OFF_NOTE = "Ζήτησες «Εξαίρεση Web» αλλά η εγγραφή της δεν έχει ενεργοποιηθεί — το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne και ενεργοποίησέ το.";
+/** Νέο είδος με κλειστή εγγραφή «Εξαίρεσης Web», χωρίς να τη ζήτησε ο χρήστης (template): μένει ανενεργό. */
+export const NEW_INACTIVE_NOTE = "Το νέο είδος έμεινε ανενεργό στο SoftOne μέχρι να το ελέγξεις (η «Εξαίρεση Web» δεν γράφεται ακόμη).";
+export const ACTIVE_FLAG_OFF_NOTE = "Ζήτησες τα νέα είδη ενεργά, αλλά η «Εξαίρεση Web» δεν γράφεται ακόμη — το είδος έμεινε ανενεργό· ενεργοποίησέ το στο SoftOne αφού το ελέγξεις.";
+export const flagFailNote = (error?: string) => `«Εξαίρεση Web»: ${error ?? "δεν γράφτηκε."} Το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne πριν το ενεργοποιήσεις.`;
+export const activateFailNote = (error?: string) => `Ενεργοποίηση: ${error ?? "δεν έγινε."} Το είδος έμεινε ανενεργό στο SoftOne.`;
+
+/**
+ * Νέο είδος (δημιουργείται ανενεργό): ενεργοποιείται ΜΟΝΟ με επιβεβαιωμένη «Εξαίρεση Web» και μόνο αν ζητήθηκε — ενεργό
+ * χωρίς εξαίρεση θα έβγαινε στο web χωρίς έλεγχο. `flag`: αποτέλεσμα της εγγραφής BOOL04 (null = δεν επιχειρήθηκε).
+ */
+/** `askedFlag: false`: ο χρήστης δεν ζήτησε «Εξαίρεση Web» (template — μπαίνει πάντα), άρα η σημείωση δεν λέει «Ζήτησες». */
+export function newItemActivation(a: { flagOn: boolean; flag: { ok: boolean; error?: string } | null; activate: boolean; askedFlag?: boolean }): { activate: boolean; note?: string } {
+  if (!a.flagOn) return { activate: false, note: a.askedFlag === false ? (a.activate ? ACTIVE_FLAG_OFF_NOTE : NEW_INACTIVE_NOTE) : FLAG_OFF_NOTE };
+  if (!a.flag?.ok) return { activate: false, note: flagFailNote(a.flag?.error) };
+  return { activate: a.activate };
 }

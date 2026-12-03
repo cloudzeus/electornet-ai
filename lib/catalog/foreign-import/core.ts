@@ -1,4 +1,12 @@
 import type { FieldKey } from "@/lib/catalog/supplier-sheet";
+import { parseSpecCell, labelNorm, matchLabels, guessFromValues, guessStatus, detectNumFormat, parseNumber, parseMeasure, ambiguousAmount, parseDims, detectComposite, decodeComposite, brokenBarcode, type TargetDef, type ValueGuess, type CompositeDecode } from "@/lib/data-import";
+import { norm, txt, headKey, detectHeaderRow, barcodeKey, normEan, labelKey, numCell } from "@/lib/data-import/values";
+import { applyTransform } from "@/lib/catalog/xml-import/transform-core";
+import { groupOfField, type UpdatePolicy } from "@/lib/catalog/xml-import/policy-core";
+import { presenceFeature, presenceName } from "@/lib/data-import/value-canon";
+import { isYesNoTarget } from "@/lib/data-import/value-uniform";
+import type { Existing } from "@/lib/data-import/value-evidence";
+export { gs1Valid, normEan, gtin14, eanVariants, barcodeKey, sameEan, numCell, labelKey, detectDelimiter, parseCsv, detectHeaderRow, headerSignature, PREVIEW_CELL } from "@/lib/data-import/values";
 
 /**
  * Εισαγωγή προϊόντων από ξένο Excel — καθαρή λογική (χωρίς βάση, δίκτυο ή server-only): από έναν τυχαίο πίνακα κελιών
@@ -7,7 +15,8 @@ import type { FieldKey } from "@/lib/catalog/supplier-sheet";
  */
 export type Target =
   | { kind: "field"; key: FieldKey }
-  | { kind: "spec"; label: string }
+  /** `site`: «Μόνο στο site» — γράφεται μόνο στη βάση μας (Spec, source "import"), ποτέ στο SoftOne */
+  | { kind: "spec"; label: string; site?: true }
   | { kind: "media"; type: "image" | "banner" | "video" }
   | { kind: "brand" }
   | { kind: "category" }
@@ -17,6 +26,12 @@ export type Target =
   | { kind: "rrp" }
   /** διαθεσιμότητα του προμηθευτή — οι τιμές του αρχείου αντιστοιχίζονται σε κατάσταση (`availMap`) */
   | { kind: "availability" }
+  /** κελί με πολλά χαρακτηριστικά μαζί («Χρώμα: Λευκό; Βάρος: 9 kg») — σπάει σε τιμές ανά χαρακτηριστικό μέσω του `specCellMap` */
+  | { kind: "specCell" }
+  /** κατάσταση του προμηθευτή (Active / Obsolete): τα καταργημένα δεν δημιουργούνται, τα υπάρχοντα προτείνονται για απενεργοποίηση (`statusMap`) */
+  | { kind: "supplierStatus" }
+  /** κελί με πολλές τιμές μαζί («10.6 x 9.4 x 15.8», «1200W/230V»): χωρίς `decode` από τον χρήστη δεν γράφει τίποτα */
+  | { kind: "composite"; decode?: CompositeDecode }
   | { kind: "ignore" };
 
 /** Σφάλμα με μήνυμα για τον χρήστη (ελληνικά, ασφαλές να φανεί)· κάθε άλλο σφάλμα δείχνεται ως γενικό μήνυμα. */
@@ -28,9 +43,18 @@ export type ForeignRow = {
   rowNo: number; // αριθμός γραμμής στο Excel (1-based)
   fields: Partial<Record<FieldKey, string>>;
   specs: Record<string, string>;
+  /** «Μόνο στο site»: χαρακτηριστικά που γράφονται μόνο στη βάση μας (Spec), ποτέ στο SoftOne */
+  siteSpecs?: Record<string, string>;
   media: { image: string[]; banner: string[]; video: string[] };
   brandId: string | null;
+  /** το κείμενο της στήλης μάρκας όπως ήταν στο αρχείο — για αναζήτηση Icecat/EPREL όταν η μάρκα δεν έχει (ακόμη) αντιστοίχιση */
+  brandRaw?: string;
   categoryId: string | null;
+  /** η τιμή της στήλης κατηγορίας όπως ήταν στο αρχείο (για τον καταρράκτη και τη μνήμη κατηγοριών) */
+  categoryRaw?: string;
+  /** από πού ήρθε η κατηγορία: στήλη του αρχείου ή κατηγορία του φύλλου (όχι πρόταση που δέχτηκε ο χρήστης) */
+  /** από πού ήρθε η κατηγορία: στήλη/διαδρομή, φύλλο, ή επιλογή ανά είδος στην προεπισκόπηση (ξαναλλάζει) */
+  categorySrc?: "column" | "sheet" | "row";
   /** Μονάδα μέτρησης (Unit) για νέα είδη· null = από αδελφό είδος της ομάδας */
   unitId: string | null;
   /** Εμπορική σήμανση (ItemMark / MTRMARK)· null = από αδελφό είδος της ίδιας μάρκας */
@@ -39,54 +63,28 @@ export type ForeignRow = {
   rrp: string | null;
   /** κατάσταση διαθεσιμότητας του προμηθευτή (in-stock | low | order | unavailable) μετά την αντιστοίχιση */
   supplierAvail?: string | null;
+  /** κατάσταση του προμηθευτή μετά την αντιστοίχιση (`statusMap`, αλλιώς αυτόματη αναγνώριση) */
+  supplierStatus?: "active" | "obsolete" | null;
+  /** προειδοποιήσεις της ανάγνωσης (αμφίσημο ποσό, διαστάσεις με υποθετική σειρά/μονάδα) — περνούν στη γραμμή του σχεδίου */
+  warnings?: string[];
+  /** γραμμή χωρίς κατηγορία: τα κελιά χαρακτηριστικών (και «Ετικέτα: τιμή» της περιγραφής, `desc`) περιμένουν την κατηγορία του καταρράκτη (`applyCellsLater`) */
+  cellsLater?: { cells: string[]; desc?: true };
 };
 
-/** Κανονικοποίηση για σύγκριση κειμένου: κενά στις άκρες, πεζά, χωρίς τόνους, ένα κενό ανάμεσα. */
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-const txt = (v: unknown) => (v == null ? "" : String(v)).trim();
-
-// ---------- Επικεφαλίδες ----------
-
-/** «Ετικέτα» = κείμενο επικεφαλίδας: ≥ 2 γράμματα, γράμματα ≥ 50% των μη κενών χαρακτήρων, όχι URL (οι αριθμοί, EAN, τιμές και σύνδεσμοι είναι δεδομένα). */
-const isLabel = (c: string) => {
-  const t = txt(c).replace(/\s+/g, "");
-  if (!t || /^(https?:\/\/|www\.)/i.test(t)) return false;
-  const letters = (t.match(/\p{L}/gu) ?? []).length;
-  return letters >= 2 && letters * 2 >= t.length;
-};
-
-/** Επικεφαλίδα: στις πρώτες 30 γραμμές που έχουν μη κενή γραμμή από κάτω, score = πλήθος κελιών-ετικετών (συγχωνευμένος τίτλος με ίδιο κείμενο παντού → 1).
- * Επιλέγεται η ΠΡΩΤΗ γραμμή με score ≥ 0,8 × το καλύτερο· αν κανένα κελί δεν μοιάζει με ετικέτα → 0. */
-export function detectHeaderRow(matrix: string[][]): number {
-  const filled = (r: string[]) => r.some((c) => txt(c));
-  const scores: number[] = [];
-  for (let i = 0; i < Math.min(matrix.length, 30); i++) {
-    const cells = matrix[i].map(txt).filter(Boolean);
-    scores.push(cells.length && matrix.slice(i + 1).some(filled) ? (new Set(cells).size === 1 ? Number(isLabel(cells[0])) : cells.filter(isLabel).length) : 0);
-  }
-  const best = Math.max(0, ...scores);
-  return best > 0 ? scores.findIndex((n) => n >= 0.8 * best) : 0;
-}
-
-/** Η προεπισκόπηση στέλνει στον browser κελιά έως τόσους χαρακτήρες (τα μεγαλύτερα κόβονται με «…»). */
-export const PREVIEW_CELL = 160;
-/**
- * Κλειδί επικεφαλίδας: κανονικοποιημένο και ΜΟΝΟ από τους πρώτους PREVIEW_CELL−1 χαρακτήρες (χωρίς τελικό «…»), ώστε η
- * κομμένη επικεφαλίδα της προεπισκόπησης και η πλήρης του αρχείου να δίνουν το ίδιο κλειδί/υπογραφή.
- */
-const headKey = (h: string) => norm(txt(h).replace(/…$/, "").slice(0, PREVIEW_CELL - 1)).replace(/ /g, "");
-
-/** Υπογραφή συνόλου επικεφαλίδων — ίδια για διαφορετική σειρά, πεζά/κεφαλαία, τόνους και κενά (για να θυμόμαστε αντιστοιχίσεις). */
-export function headerSignature(headers: string[]): string {
-  return headers.map(headKey).filter(Boolean).sort().join("|");
-}
+/** Γραμμή του σχεδίου για ποσό «1.299» / «1,299»: διαβάζεται όπως πάντα (parseMoney), αλλά δεν αποφασίζεται σιωπηλά. */
+export const ambiguousPriceNote = (v: string) => `Η τιμή “${v}” είναι αμφίσημη (${v} ή ${v.replace(/[.,]/g, "")}) — έλεγξέ την`;
+/** Στήλη ή ετικέτα με πολλές τιμές που δεν αποκωδικοποιήθηκε (σειρά/μονάδα άγνωστη): δεν γράφεται τίποτα, η γραμμή το λέει. */
+export const decodeNote = (name: string, what: "στήλη" | "ετικέτα" = "στήλη") => `Η ${what} «${name}» θέλει αποκωδικοποίηση (ποια τιμή είναι τι, σε ποια μονάδα) — δεν γράφτηκε`;
+/** Η μονάδα κάθε στόχου-πεδίου του σύνθετου κελιού (τα χαρακτηριστικά παίρνουν το κομμάτι όπως είναι). */
+export const COMPOSITE_UNITS: Record<string, string> = { "field:widthCm": "cm", "field:heightCm": "cm", "field:lengthCm": "cm", "field:weightKg": "kg" };
+const warn = (row: ForeignRow, w: string) => { if (!row.warnings?.includes(w)) (row.warnings ??= []).push(w); };
 
 // ---------- Αποθηκευμένες αντιστοιχίσεις ----------
 
 /** sheetBrandId / sheetCategoryId / sheetUnitId / sheetMarkId: μάρκα, κατηγορία, μονάδα και εμπορική σήμανση για ΟΛΟ το φύλλο, όταν η γραμμή δεν έχει τιμή στη στήλη (ή δεν υπάρχει στήλη — π.χ. τιμοκατάλογος μίας μάρκας, feed όπου όλα είναι τεμάχια). */
 type SheetDefaults = { sheetBrandId?: string | null; sheetCategoryId?: string | null; sheetUnitId?: string | null; sheetMarkId?: string | null };
 /** Αντιστοιχίσεις τιμή-προς-τιμή: η τιμή του αρχείου → δικό μας id (null = ο χρήστης την άφησε χωρίς αντιστοίχιση). */
-type ValueMaps = { brandMap: Record<string, string | null>; categoryMap: Record<string, string | null>; unitMap?: Record<string, string | null>; markMap?: Record<string, string | null>; availMap?: Record<string, string | null> };
+type ValueMaps = { brandMap: Record<string, string | null>; categoryMap: Record<string, string | null>; unitMap?: Record<string, string | null>; markMap?: Record<string, string | null>; availMap?: Record<string, string | null>; statusMap?: Record<string, "active" | "obsolete" | null> };
 /** Ένα κομμάτι σύνθετου πεδίου: στήλη του αρχείου, η μάρκα της γραμμής ή σταθερό κείμενο. */
 export type ComposePart = { kind: "col"; col: number } | { kind: "brand" } | { kind: "text"; text: string };
 /** Σύνθετο πεδίο: τα κομμάτια ενώνονται με κενό (τα κενά παραλείπονται) και γράφονται στον στόχο — υπερισχύει της απλής στήλης. */
@@ -100,16 +98,32 @@ export type MappingConfig = {
   columns: Record<number, Target>; compose?: ComposeField[]; catSpecs?: CatSpecs;
   /** κατηγορία ανά γραμμή (αριθμός γραμμής Excel → id), από τις προτάσεις AI που δέχτηκε ο χρήστης — μόνο γι' αυτό το αρχείο, δεν αποθηκεύεται */
   rowCats?: Record<number, string>;
+  specCellMap?: SpecCellMap;
+  /** γραμμές «Ετικέτα: τιμή» της περιγραφής → χαρακτηριστικά, με την ίδια αντιστοίχιση ετικετών (`specCellMap`) */
+  specsFromDesc?: boolean;
+  /** κατηγορία από πολλές στήλες (π.χ. Group / Category / SubCategory1 / SubCategory2), με τη σειρά τους → «A > B > C» */
+  pathColumns?: number[];
+  /** ετικέτα του κελιού (labelNorm) με σύνθετη τιμή («Διαστάσεις: 10 x 20 x 30») → η αποκωδικοποίηση που επιβεβαίωσε ο χρήστης */
+  specCellDecode?: Record<string, CompositeDecode>;
+  /** ομάδα → χαρακτηριστικό → valueNorm τιμής του αρχείου → η δική μας τιμή («Σε υπάρχουσα…» του πίνακα «Τιμές») — μόνο γι' αυτό το αρχείο */
+  specValueMap?: SpecValueMap;
+  /** ομάδα → labelNorm ετικέτας του ICECAT → χαρακτηριστικό | "ignore": οι βέβαιες και όσες δέχτηκε ο χρήστης στο βήμα «Χαρακτηριστικά»
+   *  (οι προτάσεις χωρίς έγκριση δεν γεμίζουν) — μόνο γι' αυτό το αρχείο */
+  icecatMap?: SpecCellMap;
 } & ValueMaps & SheetDefaults;
+export type SpecValueMap = Record<string, Record<string, Record<string, string>>>;
+/** Ομάδα (groupS1Id) → labelNorm ετικέτας → όνομα χαρακτηριστικού | "ignore" (παράλειψη) | "desc" (γραμμή «Ετικέτα: τιμή» στην περιγραφή)
+ *  | "site" (μόνο στη βάση μας με το όνομα της ετικέτας, ποτέ στο SoftOne). */
+export type SpecCellMap = Record<string, Record<string, string | "ignore" | "desc" | "site">>;
 /** Ό,τι αποθηκεύεται: οι στήλες με κλειδί την κανονικοποιημένη επικεφαλίδα (όχι θέση), ώστε να ισχύουν και όταν αλλάζει η σειρά. */
 /** Οι επιλογές τιμής του βήματος 3 (από ποια στήλη, αν έχει ΦΠΑ, markup) — αποθηκεύονται μαζί με την αντιστοίχιση. */
 export type SavedPrice = { priceMode: "cost" | "retail"; vatIncluded: boolean; markupPercent: number | null };
 /** Στο αποθηκευμένο σύνθετο πεδίο η στήλη είναι κλειδί επικεφαλίδας (όχι θέση), όπως στο `columns`. */
 type SavedPart = { kind: "col"; col: string } | { kind: "brand" } | { kind: "text"; text: string };
-export type SavedConfig = { columns: Record<string, Target>; compose?: { target: ComposeField["target"]; parts: SavedPart[] }[]; catSpecs?: Record<string, Record<string, string>> } & ValueMaps & SheetDefaults & { price?: SavedPrice };
+export type SavedConfig = { columns: Record<string, Target>; compose?: { target: ComposeField["target"]; parts: SavedPart[] }[]; catSpecs?: Record<string, Record<string, string>>; specCellMap?: SpecCellMap; specCellDecode?: Record<string, CompositeDecode>; specsFromDesc?: boolean; pathColumns?: string[] } & ValueMaps & SheetDefaults & { price?: SavedPrice };
 const sheetDefaults = (c: SheetDefaults): SheetDefaults => ({ ...(c.sheetBrandId ? { sheetBrandId: c.sheetBrandId } : {}), ...(c.sheetCategoryId ? { sheetCategoryId: c.sheetCategoryId } : {}), ...(c.sheetUnitId ? { sheetUnitId: c.sheetUnitId } : {}), ...(c.sheetMarkId ? { sheetMarkId: c.sheetMarkId } : {}) });
 /** Οι χάρτες τιμών όπως ταξιδεύουν μαζί (αποθήκευση ↔ χρήση)· μόνο όσοι έχουν περιεχόμενο αποθηκεύονται. */
-const valueMaps = (c: ValueMaps): ValueMaps => ({ brandMap: c.brandMap ?? {}, categoryMap: c.categoryMap ?? {}, ...(c.unitMap && Object.keys(c.unitMap).length ? { unitMap: c.unitMap } : {}), ...(c.markMap && Object.keys(c.markMap).length ? { markMap: c.markMap } : {}), ...(c.availMap && Object.keys(c.availMap).length ? { availMap: c.availMap } : {}) });
+const valueMaps = (c: ValueMaps): ValueMaps => ({ brandMap: c.brandMap ?? {}, categoryMap: c.categoryMap ?? {}, ...(c.unitMap && Object.keys(c.unitMap).length ? { unitMap: c.unitMap } : {}), ...(c.markMap && Object.keys(c.markMap).length ? { markMap: c.markMap } : {}), ...(c.availMap && Object.keys(c.availMap).length ? { availMap: c.availMap } : {}), ...(c.statusMap && Object.keys(c.statusMap).length ? { statusMap: c.statusMap } : {}) });
 
 /** Κλειδί ανά στήλη: κανονικοποιημένη επικεφαλίδα (όπως στο headerSignature)· η 2η, 3η… ίδια επικεφαλίδα παίρνει «#2», «#3»· κενή → null. */
 function headerKeys(headers: string[]): (string | null)[] {
@@ -130,7 +144,8 @@ export function configToSaved(config: MappingConfig, headers: string[]): SavedCo
   for (const [i, t] of Object.entries(config.columns)) { const k = keys[Number(i)]; if (k) columns[k] = t; }
   const compose = (config.compose ?? []).map((f) => ({ target: f.target, parts: f.parts.flatMap((p): SavedPart[] => (p.kind !== "col" ? [p] : keys[p.col] ? [{ kind: "col", col: keys[p.col]! }] : [])) }));
   const catSpecs = Object.entries(config.catSpecs ?? {}).map(([cat, m]) => [cat, Object.fromEntries(Object.entries(m).flatMap(([i, l]) => (keys[Number(i)] ? [[keys[Number(i)]!, l]] : [])))] as const).filter(([, m]) => Object.keys(m).length);
-  return { columns, ...(compose.length ? { compose } : {}), ...(catSpecs.length ? { catSpecs: Object.fromEntries(catSpecs) } : {}), ...valueMaps(config), ...sheetDefaults(config) };
+  const path = (config.pathColumns ?? []).flatMap((i) => (keys[i] ? [keys[i]!] : []));
+  return { columns, ...(compose.length ? { compose } : {}), ...(catSpecs.length ? { catSpecs: Object.fromEntries(catSpecs) } : {}), ...(config.specCellMap && Object.keys(config.specCellMap).length ? { specCellMap: config.specCellMap } : {}), ...(config.specCellDecode && Object.keys(config.specCellDecode).length ? { specCellDecode: config.specCellDecode } : {}), ...(config.specsFromDesc ? { specsFromDesc: true } : {}), ...(path.length ? { pathColumns: path } : {}), ...valueMaps(config), ...sheetDefaults(config) };
 }
 
 /** Αποθηκευμένη αντιστοίχιση → δείκτες στηλών για τις επικεφαλίδες ΑΥΤΟΥ του αρχείου· άγνωστες επικεφαλίδες μένουν χωρίς στόχο. */
@@ -141,44 +156,9 @@ export function configForHeaders(saved: SavedConfig, headers: string[]): Mapping
   // Κομμάτι-στήλη που δεν υπάρχει σε αυτό το αρχείο απλώς φεύγει· σύνθετο πεδίο χωρίς κομμάτια δεν κρατιέται
   const compose = (saved.compose ?? []).map((f) => ({ target: f.target, parts: f.parts.flatMap((p): ComposePart[] => (p.kind !== "col" ? [p] : keys.includes(p.col) ? [{ kind: "col", col: keys.indexOf(p.col) }] : [])) })).filter((f) => f.parts.length);
   const catSpecs = Object.entries(saved.catSpecs ?? {}).map(([cat, m]) => [cat, Object.fromEntries(Object.entries(m).flatMap(([k, l]) => (keys.includes(k) ? [[keys.indexOf(k), l]] : [])))] as const).filter(([, m]) => Object.keys(m).length);
-  return { columns, ...(compose.length ? { compose } : {}), ...(catSpecs.length ? { catSpecs: Object.fromEntries(catSpecs) } : {}), ...valueMaps(saved), ...sheetDefaults(saved) };
-}
-
-// ---------- CSV ----------
-
-/** Διαχωριστής CSV: το συχνότερο από ; , tab στις πρώτες 10 μη κενές γραμμές (εκτός εισαγωγικών — ένας τίτλος με κόμμα στην αρχή δεν μετρά)· ισοπαλία/τίποτα → κόμμα. */
-export function detectDelimiter(text: string): string {
-  const t = text.replace(/^\uFEFF/, "");
-  const n: Record<string, number> = { ";": 0, ",": 0, "\t": 0 };
-  let q = false, lines = 0, filled = false;
-  for (const ch of t) {
-    if (ch === '"') { q = !q; filled = true; }
-    else if (!q && (ch === "\n" || ch === "\r")) { if (filled && ++lines >= 10) break; filled = false; }
-    else { if (!q && ch in n) n[ch]++; if (ch.trim()) filled = true; }
-  }
-  return n[";"] > n[","] && n[";"] >= n["\t"] ? ";" : n["\t"] > n[","] ? "\t" : ",";
-}
-
-/** Μικρός parser RFC-4180: εισαγωγικά, "" ως ", αλλαγή γραμμής μέσα σε εισαγωγικά, BOM, CRLF. Κελιά trimmed, ουρά κενών κομμένη, κενή γραμμή → [] (ώστε index = γραμμή Excel − 1). */
-export function parseCsv(text: string, delimiter?: string): string[][] {
-  const src = text.replace(/^\uFEFF/, "");
-  const d = delimiter ?? detectDelimiter(src);
-  const rows: string[][] = [];
-  let row: string[] = [], cell = "", q = false, any = false;
-  const endCell = () => { row.push(cell.trim()); cell = ""; };
-  const endRow = () => { endCell(); while (row.length && !row[row.length - 1]) row.pop(); rows.push(row); row = []; any = false; };
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (q) {
-      if (ch === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; }
-      else cell += ch;
-    } else if (ch === '"' && !cell.trim()) { q = true; cell = ""; any = true; }
-    else if (ch === d) { endCell(); any = true; }
-    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && src[i + 1] === "\n") i++; endRow(); }
-    else { cell += ch; any = true; }
-  }
-  if (any || cell || row.length) endRow(); // τελευταία γραμμή χωρίς newline
-  return rows;
+  // διαδρομή κατηγορίας: κρατιέται μόνο αν υπάρχουν ΟΛΕΣ οι στήλες της (μισή διαδρομή θα έδινε άλλα κλειδιά στο categoryMap)
+  const path = (saved.pathColumns ?? []).map((k) => keys.indexOf(k));
+  return { columns, ...(compose.length ? { compose } : {}), ...(catSpecs.length ? { catSpecs: Object.fromEntries(catSpecs) } : {}), ...(saved.specCellMap && Object.keys(saved.specCellMap).length ? { specCellMap: saved.specCellMap } : {}), ...(saved.specCellDecode && Object.keys(saved.specCellDecode).length ? { specCellDecode: saved.specCellDecode } : {}), ...(saved.specsFromDesc ? { specsFromDesc: true } : {}), ...(path.length && !path.includes(-1) ? { pathColumns: path } : {}), ...valueMaps(saved), ...sheetDefaults(saved) };
 }
 
 /** Μοτίβα ανά στόχο, με σειρά: τα πιο ειδικά πρώτα. `w` = ολόκληρη λέξη (λατινικά/σύντομα), `s` = υπο-συμβολοσειρά. */
@@ -187,7 +167,7 @@ const RULES: { target: Target; w?: string[]; s?: string[] }[] = [
   { target: { kind: "media", type: "banner" }, w: ["banner"], s: ["μπανερ"] },
   { target: { kind: "media", type: "video" }, w: ["video"], s: ["βιντεο"] },
   { target: { kind: "media", type: "image" }, w: ["image", "img", "photo", "picture", "pic"], s: ["φωτογραφι", "εικονα", "εικονες", "εικονας"] },
-  { target: { kind: "field", key: "factoryCode" }, w: ["mpn", "model", "part"], s: ["κωδικος κατασκευαστη", "κωδ κατασκευαστη", "manufacturer code", "manufacturer part", "mfr", "μοντελο"] },
+  { target: { kind: "field", key: "factoryCode" }, w: ["mpn", "model", "part"], s: ["κωδικος κατασκευαστη", "κωδ κατασκευαστη", "manufacturer code", "manufacturer part", "partnumber", "mfr", "μοντελο"] },
   { target: { kind: "field", key: "barcode" }, w: ["ean", "barcode", "gtin", "upc"], s: ["μπαρκοντ"] },
   { target: { kind: "brand" }, w: ["brand", "manufacturer"], s: ["μαρκα", "κατασκευαστη", "εταιρεια", "εταιρια"] },
   { target: { kind: "category" }, w: ["category"], s: ["κατηγορια"] },
@@ -205,7 +185,32 @@ const RULES: { target: Target; w?: string[]; s?: string[] }[] = [
 const CODE_HEADERS = new Set(["κωδικος", "κωδ", "code", "sku", "κωδικος ειδους", "κωδ ειδους", "item code", "product code", "κωδικος προιοντος"]);
 
 /** Πρόταση στόχου για μια επικεφαλίδα (ο χρήστης μπορεί πάντα να την αλλάξει). Τελικοί αριθμοί π.χ. «Φωτογραφία 2» αγνοούνται. */
-export const suggestTarget = (header: string): Target => suggest(header) ?? { kind: "ignore" };
+export const suggestTarget = (header: string, /** δείγματα κελιών της στήλης — για να αναγνωριστεί κελί με πολλά χαρακτηριστικά ή το περιεχόμενο */ samples?: string[]): Target => specCellHeader(header, samples) ?? byContent(suggest(header), samples) ?? { kind: "ignore" };
+
+/** Περιεχόμενο που λέει με σιγουριά τι είναι η στήλη → στόχος, και οι προτάσεις επικεφαλίδας που μπορεί να διαψεύσει. */
+const CONTENT: Partial<Record<ValueGuess, { target: Target; over: string[] }>> = {
+  barcode: { target: { kind: "field", key: "barcode" }, over: ["field:code", "field:factoryCode"] }, // «PartNumber» με EAN
+  "url-image": { target: { kind: "media", type: "image" }, over: [] },
+  "spec-cell": { target: { kind: "specCell" }, over: [] }, // όχι πάνω από «Περιγραφή»: το κείμενο εκτός ζευγών θα χανόταν
+  status: { target: { kind: "supplierStatus" }, over: ["availability"] },
+  // «a x b x c»: ποια διάσταση είναι ποια (και σε ποια μονάδα) το λέει ο χρήστης — ένα αριθμητικό πεδίο δεν χωρά τρεις τιμές
+  dims: { target: { kind: "composite" }, over: ["field:widthCm", "field:heightCm", "field:lengthCm", "field:weightKg"] },
+};
+const COMPOSITE = { target: { kind: "composite" } as Target, over: ["field:widthCm", "field:heightCm", "field:lengthCm", "field:weightKg", "field:guaranteeMonths"] };
+const targetKey = (t: Target) => (t.kind === "field" ? `field:${t.key}` : t.kind);
+/** Η επικεφαλίδα δεν αναγνωρίστηκε (ή αγνοείται) ή το περιεχόμενο τη διαψεύδει → στόχος από το `guessFromValues`. */
+function byContent(fromHeader: Target | null, samples?: string[]): Target | null {
+  if (!samples?.length) return fromHeader;
+  const c = CONTENT[guessFromValues(samples).guess] ?? (detectComposite(samples) ? COMPOSITE : undefined);
+  if (!c) return fromHeader;
+  return !fromHeader || fromHeader.kind === "ignore" || c.over.includes(targetKey(fromHeader)) ? c.target : fromHeader;
+}
+const SPEC_CELL_HEADERS = new Set(["χαρακτηριστικα", "specifications", "specification", "specs", "τεχνικα χαρακτηριστικα", "features", "περιγραφη τεχνικη"]);
+/** «Χαρακτηριστικά» κ.ά. → specCell, μόνο όταν τα δείγματα δίνουν ≥ 2 ζεύγη ετικέτα: τιμή· χωρίς δείγματα δεν μαντεύεται. */
+function specCellHeader(header: string, samples?: string[]): Target | null {
+  if (!samples || !SPEC_CELL_HEADERS.has(norm(txt(header)))) return null;
+  return samples.some((c) => parseSpecCell(c).pairs.length >= 2) ? { kind: "specCell" } : null;
+}
 /** Επικεφαλίδα που δεν αναγνωρίστηκε καθόλου (όχι όσες αγνοούνται εν γνώσει μας, π.χ. ΦΠΑ) — ο οδηγός ρωτά τον χρήστη τι είναι. */
 export const unknownHeader = (header: string): boolean => suggest(header) === null;
 
@@ -229,68 +234,6 @@ function suggest(header: string): Target | null {
     if (r.s?.some((s) => h.includes(norm(s)))) return r.target;
   }
   return CODE_HEADERS.has(h) ? { kind: "field", key: "code" } : null;
-}
-
-// ---------- EAN ----------
-
-/** Ψηφίο ελέγχου GS1 (EAN-8/UPC-A/EAN-13/GTIN-14): ίδιος υπολογισμός για κάθε μήκος — τα αριστερά μηδενικά δεν τον αλλάζουν. */
-export function gs1Valid(d: string): boolean {
-  if (!/^\d{2,}$/.test(d)) return false;
-  let sum = 0;
-  for (let i = d.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += Number(d[i]) * w;
-  return (10 - (sum % 10)) % 10 === Number(d[d.length - 1]);
-}
-
-/**
- * Έγκυρο EAN/UPC/GTIN ως ψηφία ή null (λάθος ψηφίο ελέγχου = άκυρο). Η επιστημονική μορφή (Excel) δεχόμαστε μόνο όταν δεν
- * έχουν χαθεί ψηφία. 9–11 ψηφία = EAN-13/UPC-A που το Excel έχασε τα αριστερά μηδενικά → συμπληρώνεται σε 13.
- * Η μορφή που επιστρέφεται είναι αυτή που γράφεται· για σύγκριση/αναζήτηση χρησιμοποίησε το `gtin14`.
- */
-export function normEan(v: string): string | null {
-  const s = txt(v).replace(/\s+/g, "");
-  let d: string | null = null;
-  let m: RegExpExecArray | null;
-  if ((m = /^(\d+)(?:\.0*)?$/.exec(s))) d = m[1];
-  else if ((m = /^(\d+)(?:\.(\d+))?[eE]\+?(\d+)$/.exec(s))) {
-    const frac = m[2] ?? "";
-    if (frac.length !== Number(m[3])) return null; // θα χρειαζόταν συμπλήρωση με μηδενικά = χαμένα ψηφία
-    d = m[1] + frac;
-  }
-  if (!d || d.length < 8 || d.length > 14 || /^0+$/.test(d) || !gs1Valid(d)) return null;
-  return d.length >= 9 && d.length <= 11 ? d.padStart(13, "0") : d;
-}
-
-/** Κλειδί σύγκρισης EAN: GTIN-14 (αριστερά μηδενικά ως τα 14) — «012345678905», «0012345678905» και «12345678905» είναι το ίδιο. */
-export const gtin14 = (v: string | null | undefined): string | null => (v ? normEan(v)?.padStart(14, "0") ?? null : null);
-
-/** Οι μορφές με τις οποίες μπορεί να είναι γραμμένο το ίδιο EAN στο SoftOne (8/12/13/14 ψηφία) — για αναζήτηση με `in`. */
-export function eanVariants(v: string | null | undefined): string[] {
-  const g = gtin14(v);
-  if (!g) return [];
-  const s = g.replace(/^0+/, "");
-  return [8, 12, 13, 14].filter((n) => n >= s.length).map((n) => s.padStart(n, "0"));
-}
-
-/** Ίδιο barcode: ίδιο GTIN-14 όταν και τα δύο είναι έγκυρα EAN, αλλιώς ίδιο κείμενο (trim). */
-/** Κλειδί σύγκρισης barcode: GTIN-14 όταν είναι έγκυρο EAN, αλλιώς το ίδιο το κείμενο (προμηθευτές με δικούς τους κωδικούς στη στήλη barcode). */
-export const barcodeKey = (v: string | null | undefined): string | null => gtin14(v) ?? (txt(v) || null);
-
-export const sameEan = (a: string | null | undefined, b: string | null | undefined) => {
-  const ga = gtin14(a), gb = gtin14(b);
-  return ga && gb ? ga === gb : !!a && (a ?? "").trim() === (b ?? "").trim();
-};
-
-/**
- * Κελί xlsx που είναι αριθμός (ή τύπος με αριθμητικό αποτέλεσμα) → κείμενο που δεν διαβάζεται λάθος από το parseMoney:
- * ο αριθμός 1.234 (ένα κόμμα διακόσια…) θα έβγαινε «1.234» = χίλια διακόσια τριάντα τέσσερα στον κανόνα χιλιάδων. Γι' αυτό
- * μόνο όταν το String() μοιάζει με «χιλιάδες» (1–3 ψηφία, τελεία, ακριβώς 3 ψηφία) προστίθεται ένα «0» — ίδια αριθμητική τιμή.
- * Ακέραιοι (π.χ. EAN) μένουν ως έχουν. Κείμενο → null (το χειρίζεται το cellText).
- */
-export function numCell(v: unknown): string | null {
-  const n = typeof v === "number" ? v : v && typeof v === "object" && "result" in v && typeof (v as { result: unknown }).result === "number" ? (v as { result: number }).result : null;
-  if (n == null || !Number.isFinite(n)) return null;
-  const s = String(n);
-  return /^-?\d{1,3}\.\d{3}$/.test(s) ? `${s}0` : s;
 }
 
 // ---------- Διαθεσιμότητα προμηθευτή ----------
@@ -318,29 +261,55 @@ const urls = (cell: string) => cell.split(URL_SPLIT).filter((u) => /^https?:\/\/
  * Μετατρέπει τον πίνακα (μετά την επικεφαλίδα) σε γραμμές εισαγωγής. Κενές γραμμές (όλες οι αντιστοιχισμένες στήλες κενές) παραλείπονται.
  * Κενό κελί μάρκας/κατηγορίας (ή καμία τέτοια στήλη) → μάρκα/κατηγορία του φύλλου· τιμή που ο χρήστης άφησε χωρίς αντιστοίχιση μένει null.
  */
-export function toRows(matrix: string[][], headerRow: number, config: MappingConfig, /** όνομα δικής μας μάρκας — για το κομμάτι «Μάρκα» των σύνθετων πεδίων */ brandName?: (id: string) => string | undefined): ForeignRow[] {
+/**
+ * Κωδικοί για Icecat / EPREL από γραμμή του αρχείου: MPN = κωδικός κατασκευαστή, μάρκα = η δική μας, αλλιώς το κείμενο της στήλης.
+ * Χωρίς μάρκα το Icecat δεν ψάχνει με MPN — και στο βήμα 2 οι μάρκες δεν έχουν ακόμη αντιστοίχιση (γίνεται στο βήμα 3).
+ */
+export const enrichIdsOf = (r: ForeignRow, ourBrand?: string | null) => ({
+  code: (r.fields.code ?? "").trim() || (r.fields.factoryCode ?? "").trim(), model: (r.fields.factoryCode ?? "").trim() || null, brand: ourBrand || r.brandRaw || "",
+});
+
+export function toRows(matrix: string[][], headerRow: number, config: MappingConfig, /** όνομα δικής μας μάρκας — για το κομμάτι «Μάρκα» των σύνθετων πεδίων */ brandName?: (id: string) => string | undefined, /** ομάδα χαρακτηριστικών (groupS1Id) μιας κατηγορίας — για τη στήλη `specCell`· χωρίς αυτήν το κελί αγνοείται */ groupOf?: (categoryId: string) => number | null | undefined): ForeignRow[] {
   const cols = Object.entries(config.columns).map(([i, t]) => [Number(i), t] as const).filter(([, t]) => t.kind !== "ignore").sort((a, b) => a[0] - b[0]);
   const out: ForeignRow[] = [];
+  const head = (i: number) => txt(matrix[headerRow]?.[i]) || `Στήλη ${i + 1}`;
+  // Μορφή αριθμών ανά στήλη τιμής (1.234,50 ή 1,234.50), από όλες τις γραμμές. Τα αμφίσημα «1.299» / «1,299» ΔΕΝ τα
+  // αποφασίζει η μορφή: μένουν όπως ήταν (το parseMoney τα διαβάζει όπως πάντα) και η γραμμή παίρνει προειδοποίηση.
+  const fmt = new Map(cols.filter(([, t]) => t.kind === "cost" || t.kind === "rrp").map(([i]) => [i, detectNumFormat(matrix.slice(headerRow + 1).map((l) => txt(l?.[i])))]));
+  const money = (row: ForeignRow, c: string, i: number) => {
+    if (ambiguousAmount(c)) { warn(row, ambiguousPriceNote(c.trim())); return c; }
+    const n = parseNumber(c, fmt.get(i) ?? "el");
+    return n != null && n > 0 ? numCell(n) ?? c : c;
+  };
   for (let r = headerRow + 1; r < matrix.length; r++) {
     const line = matrix[r] ?? [];
-    const cells = cols.map(([i, t]) => [t, txt(line[i])] as const);
+    const cells = cols.map(([i, t]) => [t, txt(line[i]), i] as const);
     if (cells.every(([, c]) => !c) && !config.compose?.some((f) => f.parts.some((p) => p.kind === "col" && txt(line[p.col])))) continue;
-    const row: ForeignRow = { rowNo: r + 1, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: config.sheetBrandId ?? null, categoryId: config.sheetCategoryId ?? null, unitId: config.sheetUnitId ?? null, markId: config.sheetMarkId ?? null, cost: null, rrp: null };
+    const row: ForeignRow = { rowNo: r + 1, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: config.sheetBrandId ?? null, categoryId: config.sheetCategoryId ?? null, ...(config.sheetCategoryId ? { categorySrc: "sheet" as const } : {}), unitId: config.sheetUnitId ?? null, markId: config.sheetMarkId ?? null, cost: null, rrp: null };
+    const specCells: string[] = [];
     let fromCol = false;
-    for (const [t, c] of cells) {
+    for (const [t, c, i] of cells) {
       if (!c) continue;
       switch (t.kind) {
-        case "field": if (!row.fields[t.key]) row.fields[t.key] = c; break;
-        case "spec": row.specs[t.label] = c; break;
+        // barcode που το Excel χάλασε («1,21E+12»): ούτε εύρεση ούτε εγγραφή (το οδηγός το λέει για όλη τη στήλη)
+        case "field": if (!row.fields[t.key] && !(t.key === "barcode" && brokenBarcode(c))) row.fields[t.key] = c; break;
+        case "composite": {
+          if (!t.decode) { warn(row, decodeNote(head(i))); break; }
+          writeDecoded(row, head(i), c, t.decode);
+          break;
+        }
+        case "spec": if (t.site) (row.siteSpecs ??= {})[t.label] = c; else row.specs[t.label] = c; break;
         case "media": row.media[t.type].push(...urls(c)); break;
         // Object.hasOwn: τιμή «constructor» / «toString» δεν είναι ιδιότητα του prototype
-        case "brand": row.brandId = Object.hasOwn(config.brandMap, c) ? config.brandMap[c] ?? null : null; break;
-        case "category": row.categoryId = Object.hasOwn(config.categoryMap, c) ? config.categoryMap[c] ?? null : null; fromCol = true; break;
+        case "brand": row.brandId = Object.hasOwn(config.brandMap, c) ? config.brandMap[c] ?? null : null; row.brandRaw = c; break;
+        case "category": row.categoryId = Object.hasOwn(config.categoryMap, c) ? config.categoryMap[c] ?? null : null; row.categoryRaw = c; row.categorySrc = row.categoryId ? "column" : undefined; fromCol = true; break;
         // Μονάδα / σήμανση: τιμή χωρίς αντιστοίχιση ΔΕΝ ακυρώνει την επιλογή του φύλλου — είναι συμπλήρωμα, όχι κλειδί
         case "unit": row.unitId = (config.unitMap && Object.hasOwn(config.unitMap, c) ? config.unitMap[c] : null) ?? row.unitId; break;
         case "mark": row.markId = (config.markMap && Object.hasOwn(config.markMap, c) ? config.markMap[c] : null) ?? row.markId; break;
-        case "cost": row.cost = c; break;
-        case "rrp": row.rrp = c; break;
+        case "specCell": specCells.push(c); break;
+        case "cost": row.cost = money(row, c, i); break;
+        case "rrp": row.rrp = money(row, c, i); break;
+        case "supplierStatus": row.supplierStatus = (config.statusMap && Object.hasOwn(config.statusMap, c) ? config.statusMap[c] : guessStatus(c)) ?? null; break;
         // τιμή χωρίς αντιστοίχιση: η αυτόματη πρόταση (Διαθέσιμο / Μικρό απόθεμα / …), αλλιώς τίποτα
         case "availability": row.supplierAvail = (config.availMap && Object.hasOwn(config.availMap, c) ? config.availMap[c] : guessAvail(c)) ?? null; break;
       }
@@ -355,12 +324,264 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
         if (f.target.kind === "spec") row.specs[f.target.label] = v; else row.fields[f.target.key] = v;
       }
     }
-    // Κατηγορία ανά γραμμή (πρόταση AI που δέχτηκε ο χρήστης): υπερισχύει της κατηγορίας του φύλλου, όχι της στήλης κατηγορίας
-    if (!fromCol && config.rowCats?.[row.rowNo]) row.categoryId = config.rowCats[row.rowNo];
+    if (config.pathColumns?.length) {
+      const raw = config.pathColumns.map((i) => txt(line[i])).filter(Boolean).join(" > ");
+      if (raw) { row.categoryId = Object.hasOwn(config.categoryMap, raw) ? config.categoryMap[raw] ?? null : null; row.categoryRaw = raw; row.categorySrc = row.categoryId ? "column" : undefined; fromCol = true; }
+    }
+    // Κατηγορία ανά είδος (βήμα 2, AI): μόνο για γραμμές χωρίς στήλη/διαδρομή κατηγορίας — η ρητή επιλογή διαδρομής δεν σκεπάζεται από
+    // παλιότερη πρόταση AI. Η αλλαγή «μόνο για αυτό το είδος» της προεπισκόπησης γράφεται κατευθείαν στις γραμμές (setRowCategories).
+    if (!fromCol && config.rowCats?.[row.rowNo]) { row.categoryId = config.rowCats[row.rowNo]; row.categorySrc = undefined; }
     for (const [i, label] of Object.entries((row.categoryId && config.catSpecs?.[row.categoryId]) || {})) { const v = txt(line[Number(i)]); if (v && label) row.specs[label] = v; }
+    if (specCells.length) {
+      // <li> χωρίς ετικέτα («Ιδανικό για gaming») → γραμμές της περιγραφής
+      const text = specCells.flatMap((c) => parseSpecCell(c).text);
+      if (text.length) row.fields.descText = [row.fields.descText, ...text].filter(Boolean).join("\n");
+      applySpecCells(row, specCells, config.specCellMap, groupOf, false, config.specCellDecode);
+    }
+    // Τελευταία προτεραιότητα: δική της στήλη > κελί χαρακτηριστικών > περιγραφή
+    if (config.specsFromDesc && row.fields.descText) applySpecCells(row, [row.fields.descText], config.specCellMap, groupOf, true, config.specCellDecode);
+    // Χωρίς κατηγορία δεν υπάρχει ομάδα: τα κελιά περνούν όταν τη βρει ο καταρράκτης (και δίνουν τις ετικέτες του αποτυπώματος)
+    if (!row.categoryId && (specCells.length || (config.specsFromDesc && row.fields.descText))) row.cellsLater = { cells: specCells, ...(config.specsFromDesc ? { desc: true as const } : {}) };
     out.push(row);
   }
   return out;
+}
+
+/** Κελιά πολλών χαρακτηριστικών → `specs` (μόνο όπου δεν υπάρχει τιμή από δική της στήλη) ή γραμμές στην περιγραφή. */
+/** Σύνθετη τιμή με την αποκωδικοποίηση του χρήστη → πεδία (μόνο κενά) και χαρακτηριστικά· οι προειδοποιήσεις με το όνομα της πηγής. */
+function writeDecoded(row: ForeignRow, name: string, cell: string, decode: CompositeDecode) {
+  const d = decodeComposite(cell, decode, COMPOSITE_UNITS);
+  for (const w of d.warnings) warn(row, `${name}: ${w}`);
+  for (const [k, v] of Object.entries(d.values)) {
+    if (k.startsWith("spec:")) { if (!row.specs[k.slice(5)]) row.specs[k.slice(5)] = v; }
+    else if (k.startsWith("field:") && !row.fields[k.slice(6) as FieldKey]) row.fields[k.slice(6) as FieldKey] = v;
+  }
+}
+
+function applySpecCells(row: ForeignRow, cells: string[], map: SpecCellMap | undefined, groupOf: ((categoryId: string) => number | null | undefined) | undefined, fromDesc = false, decodes?: Record<string, CompositeDecode>) {
+  const g = row.categoryId ? groupOf?.(row.categoryId) : null;
+  const m = g != null ? map?.[String(g)] : undefined;
+  if (!m) return;
+  // «Διαστάσεις» (και οι τρεις άξονες) ΜΕΤΑ τις ετικέτες ενός άξονα: ο άξονας με δική του ετικέτα μετρά πρώτος, οι «Διαστάσεις» γεμίζουν ό,τι λείπει
+  const pairs = cells.flatMap((cell) => parseSpecCell(cell).pairs), dimsLast = (p: { label: string }) => Number(m[labelNorm(p.label)] === "field:dims");
+  for (const { label, value } of [...pairs].sort((a, b) => dimsLast(a) - dimsLast(b))) {
+    const to = m[labelNorm(label)], v = txt(value);
+    if (!to || to === "ignore" || !v || !Object.hasOwn(m, labelNorm(label))) continue;
+    if (to === "site") { const k = label.trim().replace(/\s*:\s*$/, ""); if (!row.siteSpecs?.[k]) (row.siteSpecs ??= {})[k] = v; continue; }
+    const dec = to !== "desc" ? decodes?.[labelNorm(label)] : undefined;
+    if (dec) writeDecoded(row, label.trim(), v, dec);
+    else if (to === "desc") { if (!fromDesc) row.fields.descText = [row.fields.descText, `${label.trim()}: ${v}`].filter(Boolean).join("\n"); }
+    else if (to.startsWith("field:")) labelField(row, to.slice(6), label, v);
+    else if (!row.specs[to]) row.specs[to] = v;
+  }
+}
+
+/**
+ * Κατηγορία «μόνο για αυτό το είδος» από την προεπισκόπηση: σε γραμμές χωρίς κατηγορία ή με κατηγορία από στήλη / διαδρομή / φύλλο /
+ * προηγούμενη τέτοια επιλογή («row», ώστε να ξαναλλάζει)· όχι πάνω σε πρόταση του καταρράκτη. `valid` = υπαρκτές κατηγορίες.
+ */
+export const pickRowCategories = (rows: ForeignRow[], picks: Record<number, string>, valid: Set<string>): ForeignRow[] =>
+  rows.map((r) => (picks[r.rowNo] && valid.has(picks[r.rowNo]) && (!r.categoryId || r.categorySrc) ? { ...r, categoryId: picks[r.rowNo], categorySrc: "row" as const } : r));
+
+/** Η κατηγορία βγήκε μετά το toRows (καταρράκτης): τα κελιά της γραμμής περνούν τώρα στην ομάδα της — σε αντίγραφο της γραμμής. */
+export function applyCellsLater(row: ForeignRow, groupS1Id: number, map: Record<string, string>, decodes?: Record<string, CompositeDecode>): ForeignRow {
+  if (!row.cellsLater || !row.categoryId) return row;
+  const r: ForeignRow = { ...row, fields: { ...row.fields }, specs: { ...row.specs } }, m = { [String(groupS1Id)]: map }, g = () => groupS1Id;
+  if (row.cellsLater.cells.length) applySpecCells(r, row.cellsLater.cells, m, g, false, decodes);
+  if (row.cellsLater.desc && r.fields.descText) applySpecCells(r, [r.fields.descText], m, g, true, decodes);
+  return r;
+}
+
+/** Οι ετικέτες της γραμμής χωρίς κατηγορία (κελιά χαρακτηριστικών + «Ετικέτα: τιμή» της περιγραφής) — για το αποτύπωμα κατηγορίας. */
+export const cellLabels = (row: ForeignRow): string[] => [...(row.cellsLater?.cells ?? []), row.fields.descText ?? ""].flatMap((c) => parseSpecCell(c).pairs.map((p) => p.label.trim())).filter(Boolean);
+
+/**
+ * Αντιστοίχιση ετικετών για ομάδα που ο χρήστης δεν είδε στο βήμα 3 (η κατηγορία βγήκε στον καταρράκτη): μόνο οι βέβαιες —
+ * μνήμη, ίδιο όνομα, συνώνυμο — όχι οι «παρόμοιες», που θέλουν έγκριση.
+ */
+export function autoCellMap(labels: string[], specNames: string[], memory: Record<string, string | "ignore">): Record<string, string> {
+  const specs: TargetDef[] = specNames.map((n) => ({ key: n, name: n }));
+  const ms = matchLabels(labels.map((label) => ({ label, count: 1, samples: [] })), [...specs, ...fieldLabelDefs(specs)], memory);
+  return Object.fromEntries(ms.flatMap((m, i) => (m.how === "memory" || m.how === "exact" || m.how === "alias") ? [[labelNorm(labels[i]), m.key ?? "ignore"]] : []));
+}
+
+/**
+ * Ετικέτες του κελιού που γίνονται πεδία του είδους (στόχοι `field:…` του specCellMap). Η μάρκα δεν είναι εδώ: η ετικέτα
+ * «Brand» αντιστοιχίζεται σε «ignore» (τη δίνει η στήλη μάρκας). Ονόματα ομάδας που ταιριάζουν ήδη με χαρακτηριστικό τα
+ * αφαιρεί το `fieldLabelDefs`.
+ */
+export const FIELD_LABEL_DEFS: TargetDef[] = [
+  { key: "field:guaranteeMonths", name: "Εγγύηση", kind: "field" },
+  { key: "field:weightKg", name: "Βάρος", kind: "field" },
+  { key: "field:dims", name: "Διαστάσεις", kind: "field" },
+  // ένας άξονας ανά ετικέτα (Icecat: «Πλάτος (χωρίς βάση)» «956 mm»)
+  { key: "field:widthCm", name: "Πλάτος", aliases: ["Width"], kind: "field" },
+  { key: "field:heightCm", name: "Ύψος", aliases: ["Height"], kind: "field" },
+  { key: "field:lengthCm", name: "Βάθος", aliases: ["Depth"], kind: "field" },
+  { key: "ignore", name: "Μάρκα", aliases: ["Brand", "Κατασκευαστής", "Manufacturer"], kind: "field" },
+];
+/** Τα πεδία-στόχοι για μια ομάδα: όσα δεν ταιριάζουν ήδη με δικό της χαρακτηριστικό (αλλιώς η ετικέτα θα ήταν αμφίσημη). */
+export function fieldLabelDefs(specDefs: TargetDef[]): TargetDef[] {
+  const taken = matchLabels(FIELD_LABEL_DEFS.flatMap((d) => [d.name, ...(d.aliases ?? [])]).map((label) => ({ label, count: 1, samples: [] })), specDefs, {});
+  // μόνο ίδιο όνομα / συνώνυμο: «Height» δεν συγκρούεται με «Weight» επειδή μοιάζουν γράμματα
+  const hit = new Set(taken.filter((m) => m.key && m.how !== "similar").map((m) => labelNorm(m.label)));
+  return FIELD_LABEL_DEFS.filter((d) => ![d.name, ...(d.aliases ?? [])].some((x) => hit.has(labelNorm(x))));
+}
+
+/** Ποιο πεδίο λέει ένα όνομα ετικέτας (για πρόταση «θέλει ματιά»· η τιμή πρέπει και να διαβάζεται). Συσκευασία: κανένα. */
+const FIELD_NAME: [RegExp, string][] = [
+  [/^(καθαρο )?βαρο[σς]|weight/, "field:weightKg"], [/εγγυηση|warranty|guarantee/, "field:guaranteeMonths"], [/^διαστασει[σς]|dimensions/, "field:dims"],
+  [/^πλατο[σς]|^width/, "field:widthCm"], [/^υψο[σς]|^height/, "field:heightCm"], [/^(βαθο[σς]|μηκο[σς])|^depth|^length/, "field:lengthCm"],
+];
+/** Πεδία που αφορούν το ΣΩΜΑ του προϊόντος (βάρος, διαστάσεις): όχι από μέρος / εξάρτημα. */
+const BODY = new Set(["field:weightKg", "field:dims", "field:widthCm", "field:heightCm", "field:lengthCm"]);
+type BodyQuality = "net" | "plain" | "mixed" | "part";
+/** Τι μετρά μια ετικέτα βάρους / διαστάσεων: η συσκευή χωρίς βάση (net), σκέτο (plain), μαζί με βάση (mixed), μόνο ένα μέρος της (part). */
+export function bodyQuality(label: string): BodyQuality {
+  const l = norm(label);
+  return NET.test(l) ? "net" : MIXED.test(l) ? "mixed" : PART.test(l) ? "part" : "plain";
+}
+const Q_SCORE: Record<BodyQuality, number> = { net: 0.7, plain: 0.6, mixed: 0.5, part: 0 };
+const Q_REASON: Record<BodyQuality, string> = { net: "η συσκευή χωρίς βάση", plain: "όνομα πεδίου και η τιμή διαβάζεται", mixed: "μαζί με τη βάση — το SoftOne θέλει τη συσκευή χωρίς βάση", part: "" };
+type Suggested = { label: string; samples: string[]; key: string | null; how: string; sure?: boolean; evidence?: { score: number; reason: string; transform?: string } };
+/**
+ * Μετά το όνομα + τις τιμές (`matchLabels` + `decideMatches`), ΙΔΙΟ για ετικέτες αρχείου και Icecat:
+ * (α) συσκευασία / παλέτα / χαρτοκιβώτιο δεν πάει ποτέ σε πεδίο του είδους· (β) ετικέτα χωρίς πρόταση με όνομα πεδίου και τιμή
+ * που διαβάζεται (ίδιοι μετατροπείς με την εκτέλεση) → πρόταση· (γ) ετικέτα χωρίς πρόταση που ονομάζει ένα χαρακτηριστικό
+ * «υπάρχει» («Wi-Fi πρότυπα») → πρόταση στον στόχο με το ίδιο όνομα («WiFi»): Ναι/Όχι → «υπάρχει τιμή → Ναι», αλλιώς η τιμή όπως είναι. Ποτέ βέβαιες.
+ */
+export function moreSuggestions<T extends Suggested>(labels: T[], defs: (TargetDef & { existing?: Existing })[]): (T & Pick<Suggested, "sure" | "evidence">)[] {
+  const has = new Set(defs.map((d) => d.key));
+  // στόχοι με όνομα «υπάρχει» (WiFi, Bluetooth…), Ναι/Όχι ή όχι: η ετικέτα που ονομάζει το ίδιο πράγμα προτείνεται και στους δύο
+  const yn = defs.filter((d) => d.kind !== "field" && presenceName(d.name));
+  return labels.map((l) => {
+    const pack = PACKAGING.test(norm(l.label)), q = bodyQuality(l.label);
+    // συσκευασία ή μέρος / εξάρτημα (βάση, ηχείο, τηλεχειριστήριο…): ποτέ πεδίο του είδους (βάρος, διαστάσεις)
+    if (l.key?.startsWith("field:") && (pack || (BODY.has(l.key) && q === "part"))) return { ...l, key: null, how: "none", sure: false, evidence: undefined };
+    // «με τη βάση» / «χωρίς βάση» / «καθαρό»: πρόταση, όχι βέβαιο — η συσκευή χωρίς βάση πρώτα, η «με βάση» τελευταία
+    if (l.key && BODY.has(l.key) && l.how !== "memory" && (q === "net" || q === "mixed")) {
+      const ex = l.samples.map((x) => labelExample(l.key!, l.label, x)).find(Boolean);
+      return { ...l, how: "similar", sure: false, evidence: { score: Q_SCORE[q], reason: Q_REASON[q], ...(ex ? { transform: ex } : {}) } };
+    }
+    if (l.key || l.how === "memory") return l;
+    const fk = pack ? undefined : FIELD_NAME.find(([re]) => re.test(norm(l.label)))?.[1];
+    const ex = fk && has.has(fk) && !(BODY.has(fk) && q === "part") ? l.samples.map((x) => labelExample(fk, l.label, x)).find(Boolean) : null;
+    if (fk && ex) return { ...l, key: fk, how: "similar", sure: false, evidence: { score: Q_SCORE[q], reason: q === "plain" ? "όνομα πεδίου και η τιμή διαβάζεται" : Q_REASON[q], transform: ex } };
+    const f = presenceFeature(l.label), t = f ? yn.find((d) => presenceFeature(d.name) === f) : undefined;
+    // Ναι/Όχι: «υπάρχει τιμή → Ναι»· στόχος με ελεύθερες τιμές: η τιμή γράφεται όπως είναι (ίδια specWrite σε οθόνη και εγγραφή)
+    if (t) return { ...l, key: t.key, how: "similar", sure: false, evidence: { score: 0.6, reason: `η ετικέτα ονομάζει «${t.name}»`, ...(isYesNoTarget(t.name, t.existing ?? []) ? { transform: "υπάρχει τιμή → Ναι" } : {}) } };
+    return l;
+  });
+}
+
+/**
+ * Πεδία του είδους που γεμίζει ΣΤΗΛΗ του αρχείου (Στήλες): ο στόχος του κελιού γίνεται «αυτόματα · από τη στήλη «X»». Η στήλη
+ * μετρά πρώτη ανά είδος (toRows: στήλες πριν από τα κελιά, `labelField` γράφει μόνο κενά). Διαστάσεις: μόνο αν και οι τρεις άξονες.
+ */
+export function columnFedFields(config: MappingConfig, head: (i: number) => string): Record<string, string> {
+  const by = new Map<string, string>();
+  for (const [i, t] of Object.entries(config.columns)) {
+    const keys = t.kind === "field" ? [`field:${t.key}`] : t.kind === "composite" && "decode" in t && t.decode ? t.decode.parts.map((p) => p.target) : [];
+    for (const k of keys) if (k.startsWith("field:") && !by.has(k)) by.set(k, head(Number(i)));
+  }
+  const out: Record<string, string> = {};
+  for (const k of ["field:weightKg", "field:guaranteeMonths", "field:widthCm", "field:heightCm", "field:lengthCm"]) if (by.has(k)) out[k] = by.get(k)!;
+  const ax = ["field:widthCm", "field:heightCm", "field:lengthCm"].map((k) => by.get(k));
+  if (ax.every(Boolean)) out["field:dims"] = [...new Set(ax)].join("», «");
+  return out;
+}
+
+const isNum = (s: string) => /^\d+(\.\d+)?$/.test(s);
+/** Γραμμάρια: «Βάρος (gr)» ή τιμή «670 gr» / «670g» (όχι kg). */
+const grams = (label: string, v: string) => /\(\s*(g|gr|γρ)\.?\s*\)/i.test(label) || (/\d\s*(g|gr|γρ|γραμμ)/i.test(v) && !/kg|κιλ/i.test(v));
+const kilos = (label: string, v: string) => /kg|κιλ/i.test(`${label} ${v}`);
+const FIRST_NUM = /\d+(?:[.,]\d+)*/;
+const DIM_FIELD = { w: "widthCm", h: "heightCm", d: "lengthCm" } as const, DIM_KEYS = Object.values(DIM_FIELD);
+/**
+ * Μία ετικέτα κελιού → πεδίο (μόνο αν δεν το έδωσε ήδη δική του στήλη): βάρος σε κιλά, εγγύηση σε μήνες, διαστάσεις σε εκ.
+ * Βάρος μόνο με ρητή μονάδα: κιλά με έναν διαχωριστή = υποδιαστολή («2,350 kg» = 2,35, «1.009 kg» = 1,009 — χιλιάδες κιλών
+ * δεν υπάρχουν)· γραμμάρια με «1.250 gr» = 1.250 γραμμάρια (χιλιάδες γραμμαρίων υπάρχουν)· σκέτο «670» δεν μαντεύεται.
+ */
+function labelField(row: ForeignRow, key: string, label: string, v: string) {
+  const set = (k: FieldKey, x: string | null | undefined) => { if (x && isNum(x) && !row.fields[k]) row.fields[k] = x; };
+  // συσκευασία / παλέτα / χαρτοκιβώτιο, μέρος / εξάρτημα (βάση, ηχείο, τηλεχειριστήριο): ποτέ βάρος ή διαστάσεις του προϊόντος
+  if (PACKAGING.test(norm(label)) || (key !== "guaranteeMonths" && bodyQuality(label) === "part")) return;
+  let first = v.match(FIRST_NUM)?.[0] ?? "";
+  // «A / B»: μόνο όταν λέει ποιο είναι ποιο — «καθαρό /μικτό» στην ετικέτα ή «(net)» στην τιμή → το καθαρό / χωρίς βάση
+  const pair = /^\s*\d+(?:[.,]\d+)?[^\d/]*\/\s*\d/.exec(v);
+  if (pair && key === "weightKg") {
+    const pick = (parts: string[]) => parts.length === 2 ? parts.findIndex((p) => NET.test(norm(p))) : -1;
+    const iv = pick(v.split("/")), il = pick(label.split("/")), i = iv >= 0 ? iv : il;
+    if (i < 0) return;
+    first = v.split("/")[i].match(FIRST_NUM)?.[0] ?? "";
+  }
+  if (key === "weightKg") {
+    const g = grams(label, v);
+    if (!g && !kilos(label, v)) return;
+    const n = g ? parseNumber(first, "el") : parseMeasure(first);
+    if (n != null && n > 0) set("weightKg", applyTransform(numCell(n) ?? "", g ? "g_kg" : "none"));
+  } else if (key === "guaranteeMonths") {
+    const n = parseNumber(first, "el");
+    // «2 έτη» / «2 χρόνια» / «2 years» → 24· «24 μήνες» ή σκέτος αριθμός → μήνες
+    if (n != null && n > 0) set("guaranteeMonths", String(Math.round(/χρον|ετ(ος|η|ων)|year|yr/i.test(norm(`${label} ${v}`)) ? n * 12 : n))); // και «Εγγύηση (έτη)»
+  } else if (key === "dims") {
+    const p = parseDims(v, label); // «Διαστάσεις (HxWxD, mm)»: σειρά και μονάδα από την ετικέτα
+    if (!p || DIM_KEYS.every((k) => row.fields[k])) return;
+    // Χωρίς ρητή σειρά αξόνων ΚΑΙ μονάδα δεν μαντεύουμε (Π×Υ×Β; mm;): τίποτα δεν γράφεται, η γραμμή λέει ότι θέλει αποκωδικοποίηση
+    if (!p.order || !p.unit) { warn(row, decodeNote(label.trim(), "ετικέτα")); return; }
+    const f = p.unit === "mm" ? 0.1 : 1;
+    p.order.forEach((a, i) => set(DIM_FIELD[a], String(Math.round(p.dims[i] * f * 10000) / 10000)));
+  } else if (key === "widthCm" || key === "heightCm" || key === "lengthCm") {
+    // ένας άξονας: μόνο με ρητή μονάδα (τιμή ή ετικέτα) — σκέτο «95» δεν μαντεύεται
+    const u = /(\d|\s|^)(mm|cm|εκ|m)\b\.?/i.exec(v)?.[2] ?? /\b(mm|cm|εκ)\b/i.exec(label)?.[1], n = parseNumber(first, "el");
+    if (!u || n == null || n <= 0) return;
+    const f = /^mm$/i.test(u) ? 0.1 : /^m$/i.test(u) ? 100 : 1;
+    set(key, String(Math.round(n * f * 10000) / 10000));
+  }
+}
+
+const PACKAGING = /συσκευασ|πακετ|παλετ|χαρτοκιβωτ|κιβωτ|package|packag|pallet|carton|shipping|μεταφορ/;
+const NET = /καθαρ|\bnet\b|χωρι[σς] (την? )?βασ|without (the )?stand/;
+const MIXED = /με (την? )?βασ|with (the )?stand|incl\w* (the )?stand|μικτ|gross/;
+// σκέτο «βάση» σε γενική («Πλάτος/Βάθος βάσης») ή άλλο μέρος / εξάρτημα — όχι «χωρίς βάση» / «με βάση» (αυτά τα πιάνουν NET / MIXED)
+const PART = /βαση[σς]|stand([^a-z]|$)|(^|[^a-z])base([^a-z]|$)|ηχει|subwoofer|τηλεχειρ|remote|μπαταρι|battery/;
+/** Πεδία από μία ετικέτα (ίδιοι μετατροπείς με την εκτέλεση): «2 έτος(η)» → 24 μήνες, «285 g» → 0,285 κιλά, «956 mm» → 95,6 εκ. */
+export function fieldsFromLabel(target: string, label: string, value: string): Partial<Record<FieldKey, string>> {
+  if (!target.startsWith("field:") || !value.trim()) return {};
+  const row: ForeignRow = { rowNo: 0, fields: {}, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null };
+  labelField(row, target.slice(6), label, value);
+  return row.fields;
+}
+
+/**
+ * Πεδία από ετικέτες του Icecat (βάρος, εγγύηση, άξονες) σε μία γραμμή: μόνο όπου το αρχείο δεν έχει τιμή· «Διαστάσεις» μετά τους
+ * άξονες (όπως στο αρχείο). Υπάρχον είδος: ανά πεδίο η πολιτική της ομάδας του (Τεχνικά / Περιγραφές) — «όχι» = τίποτα — και μόνο
+ * στο πέρασμα «μόνο κενά» (`parsed`). Νέο: στη γραμμή. Επιστρέφει όσα γράφτηκαν στη γραμμή του νέου (για τις αλλαγές του πλάνου).
+ */
+export function icecatFieldsInto(fields: { key: string; label: string; value: string }[], row: ForeignRow, parsed: { fields: Partial<Record<FieldKey, string>> } | null | undefined, existing: boolean, policy: Pick<UpdatePolicy, "content" | "tech">): [FieldKey, string][] {
+  const out: [FieldKey, string][] = [], dimsLast = (x: { key: string }) => Number(x.key === "field:dims");
+  for (const x of [...fields].sort((a, b) => dimsLast(a) - dimsLast(b))) for (const [k, v] of Object.entries(fieldsFromLabel(x.key, x.label, x.value)) as [FieldKey, string][]) {
+    if (txt(row.fields[k])) continue;
+    const grp = groupOfField(k);
+    if (existing && ((grp !== "tech" && grp !== "content") || policy[grp] === "off")) continue;
+    if (!existing) { row.fields[k] = v; out.push([k, v]); }
+    else if (parsed && !parsed.fields[k]) parsed.fields[k] = v;
+  }
+  return out;
+}
+
+/**
+ * Παράδειγμα για την κοινή ετικέτα: πώς διαβάζεται ένα δείγμα με τον στόχο-πεδίο («1230x770x240» → Π 123 · Υ 77 · Β 24 εκ.).
+ * Ίδιος κανόνας με την εκτέλεση (labelField): ό,τι δεν διαβάζεται από την ετικέτα (μονάδα/σειρά) → null, όχι μάντεμα.
+ */
+export function labelExample(target: string, label: string, sample: string): string | null {
+  const f = fieldsFromLabel(target, label, sample), el = (x: string) => x.replace(".", ","), q = `«${sample.trim()}» → `;
+  const axis = { "field:widthCm": f.widthCm, "field:heightCm": f.heightCm, "field:lengthCm": f.lengthCm }[target];
+  if (axis) return `${q}${el(axis)} εκ.`;
+  if (target === "field:dims") return f.widthCm && f.heightCm && f.lengthCm ? `${q}Π ${el(f.widthCm)} · Υ ${el(f.heightCm)} · Β ${el(f.lengthCm)} εκ.` : null;
+  if (target === "field:weightKg") return f.weightKg ? `${q}${el(f.weightKg)} κιλά` : null;
+  if (target === "field:guaranteeMonths") return f.guaranteeMonths ? `${q}${f.guaranteeMonths} μήνες` : null;
+  return null;
 }
 
 /** Η τιμή ενός σύνθετου πεδίου για μία γραμμή: τα μη κενά κομμάτια με ένα κενό ανάμεσα. */
@@ -509,9 +730,6 @@ export function blankOnly(current: Partial<Record<FieldKey, string | null>>, inc
   }
   return out;
 }
-
-/** ΠΡΕΠΕΙ να μένει ίδια με το `plain` του supplier-sheet.ts (εκεί είναι server-only): ς→σ, χωρίς τελικό «*», ένα κενό. Αλλιώς το newSpecs θα θεωρεί «νέα» μια ετικέτα που το composeMemo θα αντικαταστήσει. */
-export const labelKey = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ς/g, "σ").replace(/\s*\*\s*$/, "").replace(/\s+/g, " ").trim();
 
 // Ίδια γραμμή «Ετικέτα : τιμή» με το composeMemo του supplier-sheet (εκεί ζουν τα χαρακτηριστικά ενός είδους).
 const SPEC_LINE = /^(?:[•\-–*·]\s*)?([^:\n]{2,60}?)\s*:\s*(\S.*)$/;
