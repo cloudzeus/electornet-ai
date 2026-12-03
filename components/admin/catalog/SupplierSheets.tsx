@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, CircleAlert, Download, FileArchive, FileSpreadsheet, FileUp, Images, Info, Loader2, Plus, Search, Upload, X } from "lucide-react";
 import { loadBrandOverview } from "@/app/admin/(shell)/catalog/templates/actions";
 import type { BrandOverview } from "@/lib/catalog/supplier-sheet";
@@ -11,6 +12,9 @@ import type { WriteMode } from "@/components/data-import/WritePolicy";
 import { TemplatePreview } from "@/components/admin/catalog/import-hub/TemplatePreview";
 import type { HubHandoff } from "@/lib/catalog/import-hub/hub-file";
 import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoader";
+import { handOff } from "@/lib/catalog/import-hub/hub-file";
+import { hubTarget } from "@/lib/catalog/import-hub/hub-core";
+import { suggestIntent, type FileKind } from "@/lib/data-import/detect";
 
 type BrandOpt = { id: string; name: string; products: number; s1: boolean };
 type GroupOpt = { id: number; name: string };
@@ -221,6 +225,20 @@ function Import({ brands, canErp, writeOn, flagOn, hub }: { brands: BrandOpt[]; 
   const erpReason = !canErp ? "Χρειάζονται τα δικαιώματα «Επεξεργασία προϊόντων» και «Εκτέλεση συγχρονισμού ERP»." : !writeOn ? "Η εγγραφή στο SoftOne είναι κλειστή (Ρυθμίσεις → SoftOne)." : null;
 
   const reset = () => { setPlan(null); setResults({}); setProgress(null); setErr(null); };
+  const router = useRouter();
+  // αρχείο που ΔΕΝ είναι δικό μας template (Excel/CSV προμηθευτή, λίστα κωδικών) → πάει στον σωστό οδηγό, όχι «απέτυχε»
+  const [elsewhere, setElsewhere] = useState<{ file: File; kind: FileKind } | null>(null);
+  const pick = async (f: File) => {
+    setFile(null); setElsewhere(null); reset(); setChecking(true);
+    try {
+      const fd = new FormData(); fd.set("file", f);
+      const r = await fetch("/api/admin/catalog/import-hub/inspect", { method: "POST", body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? "Το αρχείο δεν διαβάστηκε.");
+      if (j.kind?.kind === "template") setFile(f); else setElsewhere({ file: f, kind: j.kind as FileKind });
+    } catch (e) { setErr((e as Error).message); } finally { setChecking(false); }
+  };
+  const openElsewhere = () => { if (elsewhere) router.push(hubTarget(elsewhere.kind.kind, suggestIntent(elsewhere.kind), handOff(elsewhere.file), { icecat: false, eprel: false })); };
   const form = (extra?: Record<string, string>, rep = replace, o: { mode: WriteMode; flag: WebExcludedChoice } = { mode, flag }) => {
     const f = new FormData(); f.set("file", file!); f.set("brandId", brandId); f.set("toSoftone", toSoftone ? "1" : "0"); f.set("activate", activate ? "1" : "0"); f.set("replace", rep ? "1" : "0");
     f.set("onlyBlank", o.mode === "blank" ? "1" : "0");
@@ -275,15 +293,25 @@ function Import({ brands, canErp, writeOn, flagOn, hub }: { brands: BrandOpt[]; 
         </div>
         {hub && <HubFileLoader token={hub.token} onFile={setFile} onError={setErr} />}
         {hub?.noCreate && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
-        <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { setFile(f); reset(); } }}
+        <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) void pick(f); }}
           className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-dashed border-eu-line-2 bg-eu-surface/50 p-4 cursor-pointer hover:border-eu-blue">
           <Upload className="size-6 text-eu-blue shrink-0" aria-hidden />
           <span className="min-w-0 flex-1 grid">
-            <span className="font-bold text-eu-ink text-[length:var(--fs-15)] break-all">{file ? file.name : "Διάλεξε ή σύρε εδώ ένα .xlsx"}</span>
+            <span className="font-bold text-eu-ink text-[length:var(--fs-15)] break-all">{file ? file.name : checking && !plan ? "Διαβάζω το αρχείο…" : "Διάλεξε ή σύρε εδώ ένα αρχείο (.xlsx ή .csv)"}</span>
             <span className="text-eu-muted text-[length:var(--fs-12)]">{file ? `${Math.round(file.size / 1024)} KB` : "Έως 20 MB"}</span>
           </span>
-          <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); reset(); } e.target.value = ""; }} />
+          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pick(f); e.target.value = ""; }} />
         </label>
+        {elsewhere && (
+          <div data-help="templates.elsewhere" className="flex flex-wrap gap-3 items-start rounded-xl border border-eu-blue/30 bg-eu-chip px-3 py-3 text-eu-navy">
+            <Info className="size-5 text-eu-blue shrink-0 mt-0.5" aria-hidden />
+            <span className="min-w-0 flex-1 grid gap-0.5 text-[length:var(--fs-14)]">
+              <b className="break-all">{elsewhere.file.name}: {elsewhere.kind.kind === "keys" ? "λίστα κωδικών" : "αρχείο προμηθευτή"}, όχι δικό μας template</b>
+              <span className="text-[length:var(--fs-13)]">{elsewhere.kind.kind === "keys" ? "Το ανοίγω στην «Απενεργοποίηση από λίστα», που διαβάζει μόνο κωδικούς." : `${elsewhere.kind.rows.toLocaleString("el-GR")} γραμμές. Το ανοίγω στην «Εισαγωγή από άλλο Excel», που διαβάζει τις δικές του στήλες. Τίποτα δεν γράφεται πριν δεις την προεπισκόπηση.`}</span>
+            </span>
+            <button type="button" className={primary} onClick={openElsewhere}>Άνοιξέ το εκεί</button>
+          </div>
+        )}
         <div className="grid gap-3 @lg:grid-cols-2">
           <label className="grid gap-1 content-start">
             <span className="text-eu-ink-2 font-bold text-[length:var(--fs-13)]">Μάρκα (μόνο αν το αρχείο δεν είναι δικό μας template)</span>
