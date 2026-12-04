@@ -335,7 +335,8 @@ export async function savePlacementAction(input: PlacementInput) {
 }
 
 /** Γρήγορη αλλαγή κατάστασης από τη λίστα: παύση/επανενεργοποίηση ή διαγραφή (= αρχείο, όπως παντού εδώ — δεν φαίνεται πουθενά πια). */
-export async function setPlacementStatusAction(id: string, status: "active" | "paused" | "archived") {
+/** «archived» = διαγραφή (το banner φεύγει από παντού, η γραμμή μένει στη βάση)· «draft» χρειάζεται για την αναίρεση διαγραφής ενός πρόχειρου. */
+export async function setPlacementStatusAction(id: string, status: "draft" | "active" | "paused" | "archived") {
   const user = await requirePermission(PERM);
   const before = await db.adPlacement.findUnique({ where: { id } });
   if (!before) return { ok: false as const, error: "Δεν βρέθηκε." };

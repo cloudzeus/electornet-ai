@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink, Link2, Loader2, Pause, Pencil, Play, Plus, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { Check, ExternalLink, Link2, Loader2, Pause, Pencil, Play, Plus, SlidersHorizontal, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { sx } from "@/components/ui/sx";
 import { DesignedBanner } from "@/components/promo/DesignedBanner";
 import { SLOTS } from "@/lib/promo/landing-blocks";
@@ -12,7 +12,7 @@ import { BANNER_STATE, clickRate, textIssues, type BannerState, type TextCheck }
 import type { StatusBanner, StatusData } from "@/lib/promo/campaign-status";
 import { savePlacementAction, setPlacementStatusAction, type PlacementInput } from "@/app/admin/(shell)/prosfores/actions";
 import { campaignStateAction } from "@/app/admin/(shell)/prosfores/kampanies/actions";
-import { btn, btnPri, card, field, h3, Lamp, secH, TextCheckChip } from "./status-ui";
+import { btn, btnDanger, btnPri, card, ConfirmDialog, field, h3, Lamp, secH, TextCheckChip } from "./status-ui";
 import { QuickBasics, QuickProducts, useLiveProducts } from "./BannerQuick";
 import { ImageUrlField } from "./ImageUrlField";
 import { HOME_TABS, HomeTiles, HomeZone, homeIssues, isHomeKey, type HomeKey } from "./CampaignHome";
@@ -95,6 +95,16 @@ export function CampaignStatus({ data }: { data: StatusData }) {
 
   const publish = (b: PlacementInput) => savePlacementAction({ ...b, status: "active" });
   const toggle = (r: Row) => run(() => (r.input.status === "active" ? setPlacementStatusAction(r.input.id, "paused") : publish(r.input)));
+  // διαγραφή banner: αν είναι δημοσιευμένο ρωτάμε πρώτα· αλλιώς σβήνεται αμέσως, με «Αναίρεση» για το λάθος κλικ
+  const [askDel, setAskDel] = useState<Row | null>(null);
+  const [gone, setGone] = useState<{ id: string; title: string; back: "draft" | "active" | "paused" } | null>(null);
+  const remove = (r: Row) => start(async () => {
+    setErr(null); setAskDel(null);
+    const x = await setPlacementStatusAction(r.input.id, "archived");
+    if (!x.ok) setErr(x.error); else setGone({ id: r.input.id, title: r.input.title, back: r.input.status === "archived" ? "draft" : r.input.status });
+    router.refresh();
+  });
+  const undoRemove = () => { const g = gone; if (!g) return; setGone(null); run(() => setPlacementStatusAction(g.id, g.back)); };
   const publishReady = () => run(async () => { for (const r of ready) { const x = await publish(r.input); if (!x.ok) return { ok: false, error: `${r.input.title}: ${x.error}` }; } return { ok: true }; });
 
   // ---- κεφαλίδα: κατάσταση και πόσος χρόνος μένει ----
@@ -242,6 +252,13 @@ export function CampaignStatus({ data }: { data: StatusData }) {
             );
           })}
         </div>
+        {gone && (
+          <p role="status" className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-eu-line bg-eu-surface-2 px-4 py-2.5 text-eu-ink-2 text-[length:var(--fs-14)]">
+            <span className="flex-1 basis-72">Το banner <b>«{gone.title}»</b> διαγράφηκε{gone.back === "active" ? " και έφυγε από το site" : ""}.</span>
+            <button type="button" disabled={pending} onClick={undoRemove} className={btn}><Undo2 className="size-4" aria-hidden />Αναίρεση</button>
+            <button type="button" onClick={() => setGone(null)} aria-label="Κλείσιμο μηνύματος" className="size-9 grid place-items-center rounded-full hover:bg-white"><X className="size-4" aria-hidden /></button>
+          </p>
+        )}
         {rows.length > 0 && (
           <table data-help="status.table" className="w-full border-collapse text-[length:var(--fs-13)] [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_th]:text-eu-muted [&_th]:border-y [&_th]:border-eu-line-2 [&_th]:whitespace-nowrap [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_tr+tr_td]:border-t [&_tr+tr_td]:border-eu-line-2 [&_th:first-child]:pl-5 [&_td:first-child]:pl-5 [&_th:last-child]:pr-5 [&_td:last-child]:pr-5">
             <thead><tr><th className="w-[28%]">Banner</th><th>Θέση στο site</th><th>Κατάσταση</th><th className="text-right!">Προβολές · κλικ</th><th>Έλεγχος κειμένου</th><th><span className="sr-only">Ενέργεια</span></th></tr></thead>
@@ -258,6 +275,7 @@ export function CampaignStatus({ data }: { data: StatusData }) {
                   <td><span className="flex justify-end gap-2">
                     <button type="button" onClick={() => setZone({ slot: r.input.slot, pick: r.input.id, edit: true })} title="Άλλαξε κείμενα και σύνδεσμο" className={btn}><Pencil className="size-4" aria-hidden />Επεξεργασία</button>
                     {!over && <button type="button" disabled={pending || (r.input.status !== "active" && !hasArt(r.input))} onClick={() => toggle(r)} className={btn}>{r.input.status === "active" ? "Παύση" : "Δημοσίευση"}</button>}
+                    <button type="button" data-help="status.delete" disabled={pending} onClick={() => (r.input.status === "active" ? setAskDel(r) : remove(r))} aria-label={`Διαγραφή του banner «${r.input.title}»`} title={r.input.status === "active" ? "Διαγραφή (είναι δημοσιευμένο: θα σε ρωτήσει πρώτα)" : "Διαγραφή banner"} className="size-9 shrink-0 grid place-items-center rounded-full border border-eu-line bg-white text-eu-red cursor-pointer hover:border-eu-red hover:bg-eu-red/10 disabled:opacity-45 disabled:cursor-default"><Trash2 className="size-4" aria-hidden /></button>
                   </span></td>
                 </tr>
               ))}
@@ -308,6 +326,19 @@ export function CampaignStatus({ data }: { data: StatusData }) {
         </section>
       </div>
 
+      <ConfirmDialog open={!!askDel} onClose={() => setAskDel(null)} title={askDel?.on ? "Το banner το βλέπουν τώρα οι πελάτες. Να διαγραφεί;" : "Το banner είναι δημοσιευμένο. Να διαγραφεί;"}>
+        {askDel && <>
+          <p className="m-0 text-eu-ink-2 text-[length:var(--fs-14)] leading-relaxed">
+            <b>«{askDel.input.title}»</b> · {zoneOf(askDel.input.slot).name}{askDel.impressions > 0 && <> · {n(askDel.impressions)} προβολές, {n(askDel.clicks)} κλικ</>}.<br />
+            {askDel.on ? "Με τη διαγραφή φεύγει αμέσως από το site και από αυτή τη λίστα." : "Δεν φαίνεται αυτή τη στιγμή στο site, αλλά θα φαινόταν μόλις έρθει η ώρα του. Με τη διαγραφή φεύγει από τη λίστα."} Αν θέλεις μόνο να μη φαίνεται, διάλεξε «Παύση»: το banner μένει εδώ και το ξαναδημοσιεύεις όποτε θέλεις.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" autoFocus onClick={() => setAskDel(null)} className={btn}>Άκυρο</button>
+            <button type="button" disabled={pending} onClick={() => { const r = askDel; setAskDel(null); toggle(r); }} className={btn}><Pause className="size-4" aria-hidden />Μόνο παύση</button>
+            <button type="button" disabled={pending} onClick={() => remove(askDel)} className={btnDanger}><Trash2 className="size-4" aria-hidden />Διαγραφή</button>
+          </div>
+        </>}
+      </ConfirmDialog>
       <ZoneDialog zone={zone} setZone={setZone} home={data.home} promos={data.promotions} rows={rows} check={check} pending={pending} over={over} onToggle={toggle} onSaved={() => router.refresh()} />
     </div>
   );
