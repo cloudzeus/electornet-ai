@@ -40,14 +40,22 @@ export const BLOCKS: { type: BlockType; label: string; help: string; make: () =>
   { type: "faq", label: "Συχνές ερωτήσεις", help: "Ερωτήσεις και απαντήσεις", make: () => ({ title: "Συχνές ερωτήσεις", items: [{ q: "", a: "" }] }) },
 ];
 
-export const SLOTS: { key: string; label: string; size: string }[] = [
-  { key: "home-strip", label: "Αρχική · λωρίδα πριν το κάτω μέρος", size: "1600×300 (κινητό 800×400)" },
-  { key: "offers-top", label: "Σελίδα προσφορών · πάνω", size: "1600×300" },
-  { key: "listing-top", label: "Λίστες κατηγοριών · πάνω από τα προϊόντα", size: "1600×200" },
-  { key: "pdp-below-buybox", label: "Σελίδα προϊόντος · κάτω από τη φωτογραφία (κινητό: μετά την αγορά)", size: "800×400" },
-  { key: "cart-top", label: "Καλάθι · πάνω", size: "1600×200" },
-  { key: "info-top", label: "Πληροφοριακές σελίδες · σε όλο το πλάτος (ζώνες σελίδων)", size: "1600×300 (κινητό 800×400)" },
-  { key: "info-aside", label: "Πληροφοριακές σελίδες · πλευρική στήλη (ζώνες σελίδων)", size: "600×600" },
+/**
+ * `w`: το πλάτος που έχει το banner μέσα στη ζώνη σε οθόνη υπολογιστή 1440px (μετρημένο στο site: καμβάς 1360 − περιθώρια,
+ * στήλη λίστας, στήλη φωτογραφίας προϊόντος). Με αυτό στήνεται η προεπισκόπηση της διαχείρισης, ώστε να δείχνει όσα τετράγωνα
+ * ανά σειρά δείχνει και το site. `info-aside`: εκτίμηση (η πλευρική στήλη εξαρτάται από τη σελίδα).
+ */
+export const SLOTS: { key: string; label: string; size: string; w: number; square?: true; bleed?: true }[] = [
+  { key: "home-strip", label: "Αρχική · λωρίδα πριν το κάτω μέρος", size: "1600×300 (κινητό 800×400)", w: 1308 },
+  { key: "offers-top", label: "Σελίδα προσφορών · πάνω", size: "1600×300", w: 1440, bleed: true },
+  { key: "listing-top", label: "Λίστες κατηγοριών · πάνω από τα προϊόντα", size: "1600×200", w: 1004 },
+  { key: "pdp-below-buybox", label: "Σελίδα προϊόντος · κάτω από τη φωτογραφία (κινητό: μετά την αγορά)", size: "800×400", w: 808 },
+  { key: "cart-top", label: "Καλάθι · πάνω", size: "1600×200", w: 1308 },
+  { key: "info-top", label: "Πληροφοριακές σελίδες · σε όλο το πλάτος (ζώνες σελίδων)", size: "1600×300 (κινητό 800×400)", w: 1308 },
+  { key: "info-aside", label: "Πληροφοριακές σελίδες · πλευρική στήλη (ζώνες σελίδων)", size: "600×600", w: 380, square: true },
 ];
+
+/** Πλάτος του banner μέσα στη ζώνη ανά συσκευή (px): υπολογιστής = `w` της ζώνης· σε tablet (768) και κινητό (375) κάθε ζώνη πιάνει όλο το πλάτος μείον τα περιθώρια της σελίδας. */
+export const slotWidth = (slot: string, device: "desktop" | "tablet" | "mobile") => device === "mobile" ? 347 : device === "tablet" ? 722 : SLOTS.find((s) => s.key === slot)?.w ?? 1308;
 
 export const newBlockId = () => Math.random().toString(36).slice(2, 10);

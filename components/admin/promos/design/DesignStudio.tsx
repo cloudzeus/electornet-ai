@@ -7,6 +7,7 @@ import { ChevronLeft, Check, CopyPlus, Loader2, MapPin, Monitor, Plus, Smartphon
 import { DesignedBanner } from "@/components/promo/DesignedBanner";
 import type { BannerDesign, BannerProduct } from "@/lib/promo/banner-design";
 import { applyProps, sameValue } from "@/lib/promo/banner-props";
+import { SLOTS, slotWidth } from "@/lib/promo/landing-blocks";
 import type { StickerParams } from "@/lib/stickers/model";
 import { deleteDesignAction, designImpactAction, saveDesignAction, type ZoneImpact } from "@/app/admin/(shell)/prosfores/banner-design/actions";
 import { bannerSampleProductsAction } from "@/app/admin/(shell)/prosfores/theseis/actions";
@@ -16,7 +17,7 @@ import { ImpactDialog } from "./ImpactDialog";
 import { Modal, Scaled, btn, btnPrimary } from "./ui";
 
 export interface StudioZone { id: string; title: string; slot: string; status: string; campaign: string | null }
-const DEVICES = [{ key: "desktop", label: "Υπολογιστής", width: 1200, Icon: Monitor }, { key: "tablet", label: "Tablet", width: 768, Icon: Tablet }, { key: "mobile", label: "Κινητό", width: 375, Icon: Smartphone }] as const;
+const DEVICES = [{ key: "desktop", label: "Υπολογιστής", Icon: Monitor }, { key: "tablet", label: "Tablet", Icon: Tablet }, { key: "mobile", label: "Κινητό", Icon: Smartphone }] as const;
 const ST: Record<string, { label: string; cls: string }> = { active: { label: "Ενεργό", cls: "bg-eu-green/10 text-eu-green" }, draft: { label: "Πρόχειρο", cls: "bg-eu-surface-2 text-eu-muted" }, paused: { label: "Σε παύση", cls: "bg-eu-amber/10 text-eu-amber" } };
 const href = (key: string) => `/admin/prosfores/banner-design/${encodeURIComponent(key)}`;
 
@@ -31,6 +32,7 @@ export function DesignStudio({ designKey, builtIn, initial, zones, products: pro
   const [d, setD] = useState(initial.design);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
   const [device, setDevice] = useState<(typeof DEVICES)[number]["key"]>("desktop");
+  const [slot, setSlot] = useState(zones[0]?.slot && SLOTS.some((s) => s.key === zones[0].slot) ? zones[0].slot : SLOTS[0].key);
   const [products, setProducts] = useState(products0);
   const [sticker, setSticker] = useState(sticker0);
   const [impact, setImpact] = useState<ZoneImpact[] | null>(null);
@@ -73,7 +75,7 @@ export function DesignStudio({ designKey, builtIn, initial, zones, products: pro
   const confirm = () => start(async () => done(await saveDesignAction({ key: designKey, name, help, design: d }), false));
   const saveAsNew = () => start(async () => { const r = await saveDesignAction({ key: null, name: asNew ?? "", help, design: d }); if (r.ok) setName(asNew ?? name); done(r, true); });
   const remove = () => start(async () => { const r = await deleteDesignAction(designKey!); if (r.ok) { setSaved(JSON.stringify({ name, help, design: d })); router.replace("/admin/prosfores/banner-design"); } });
-  const dev = DEVICES.find((x) => x.key === device)!;
+  const zone = SLOTS.find((s) => s.key === slot) ?? SLOTS[0], width = slotWidth(zone.key, device);
 
   return (
     <div className="@container grid gap-4 min-w-0">
@@ -102,6 +104,11 @@ export function DesignStudio({ designKey, builtIn, initial, zones, products: pro
           <section data-help="bd.preview" aria-label="Προεπισκόπηση" className="grid gap-2 rounded-2xl border border-eu-line bg-white p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Έτσι φαίνεται στο site</h3>
+              <label data-help="bd.zone" className="inline-flex items-center gap-2 font-bold text-eu-ink-2 text-[length:var(--fs-13)]"><MapPin className="size-4 text-eu-muted" aria-hidden />Στη ζώνη
+                <select value={slot} onChange={(e) => setSlot(e.target.value)} className="rounded-full border-2 border-eu-line bg-white pl-3 pr-8 min-h-10 max-w-64 font-bold text-eu-ink text-[length:var(--fs-13)] cursor-pointer focus-visible:outline-2 focus-visible:outline-eu-blue">
+                  {SLOTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                </select>
+              </label>
               <div role="radiogroup" aria-label="Συσκευή προεπισκόπησης" className="inline-flex rounded-full border border-eu-line bg-eu-surface p-1">
                 {DEVICES.map((x) => <button key={x.key} type="button" role="radio" aria-checked={device === x.key} onClick={() => setDevice(x.key)} className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-9 font-bold text-[length:var(--fs-13)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-eu-blue ${device === x.key ? "bg-eu-navy text-white" : "text-eu-ink-2 hover:bg-white"}`}><x.Icon className="size-4" aria-hidden />{x.label}</button>)}
               </div>
@@ -109,9 +116,9 @@ export function DesignStudio({ designKey, builtIn, initial, zones, products: pro
             <div className="rounded-xl bg-eu-line-2 p-3">
               {d.layout === "posts" && !products.length
                 ? <p className="m-0 grid place-items-center min-h-40 text-eu-muted text-[length:var(--fs-14)]">Δεν υπάρχουν προϊόντα σε προσφορά τώρα για δείγμα. Το σχέδιο αποθηκεύεται κανονικά.</p>
-                : <div inert><Scaled width={dev.width}><DesignedBanner d={d} products={products} shape="wide" href="#" sticker={d.stickerKey ? sticker : null} /></Scaled></div>}
+                : <div inert><Scaled key={`${slot}-${device}`} width={width}><DesignedBanner d={d} products={products} shape={zone.square ? "square" : "wide"} bleed={!!zone.bleed} href="#" sticker={d.stickerKey ? sticker : null} /></Scaled></div>}
             </div>
-            <p className="m-0 text-eu-muted text-[length:var(--fs-13)] leading-snug">Πλάτος {dev.width} px, μικρυμένο για να χωρά. Τα προϊόντα είναι δείγμα από τις τωρινές προσφορές· σε κάθε ζώνη φαίνονται τα δικά της.</p>
+            <p className="m-0 text-eu-muted text-[length:var(--fs-13)] leading-snug">Το banner στο πλάτος που έχει μέσα σε αυτή τη ζώνη ({width} px{device === "desktop" ? " σε οθόνη υπολογιστή" : device === "tablet" ? " σε tablet" : " σε κινητό"}), μικρυμένο για να χωρά. Τα προϊόντα είναι δείγμα από τις τωρινές προσφορές· σε κάθε ζώνη φαίνονται τα δικά της.</p>
           </section>
 
           <section data-help="bd.zones" aria-label="Πού χρησιμοποιείται" className="grid gap-2 rounded-2xl border border-eu-line bg-white p-3">

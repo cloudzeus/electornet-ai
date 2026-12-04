@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { CalendarClock, Check, ChevronLeft, Eye, Image as ImageIcon, LayoutTemplate, Loader2, Monitor, MousePointerClick, PaintBucket, ShoppingBag, Smartphone, Type, X } from "lucide-react";
-import { SLOTS } from "@/lib/promo/landing-blocks";
+import { SLOTS, slotWidth } from "@/lib/promo/landing-blocks";
 import { BANNER_ANIMS, BANNER_PRESETS, DEFAULT_BANNER_DESIGN, MAX_BANNER_PRODUCTS, BANNER_TEMPLATES, STICKER_POSITIONS, PER_ROW, POST_STYLES, PRICE_SHAPES, TILE_ANIMS, applyLook, bannerDesignIssue, type BannerDesign, type BannerProduct, type BannerTemplate } from "@/lib/promo/banner-design";
 import { savePlacementAction, type PlacementInput } from "@/app/admin/(shell)/prosfores/actions";
 import { BANNER_ELEMENTS, BG_ZOOMS, ELEMENT_ANIMS, type BgZoom } from "@/lib/promo/banner-design";
@@ -18,6 +18,7 @@ import type { StickerParams } from "@/lib/stickers/model";
 import { ProductBrowser, type BrowseProduct } from "./ProductBrowser";
 import { CutoutList } from "@/components/admin/cms/CutoutList";
 import { DesignLink, type LinkDesign } from "./design/DesignLink";
+import { Scaled } from "./design/ui";
 import type { BannerProps } from "@/lib/promo/banner-props";
 
 type Opt = { id: string; label: string };
@@ -100,7 +101,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
     if (!el || !box || !key || !g) { setSel(null); return; }
     e.preventDefault();
     setSel(key);
-    if (key === "image") setDim({ w: Math.round((el.offsetWidth / box.width) * 100), h: Math.round((el.offsetHeight / box.height) * 100), framed: getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)" });
+    if (key === "image") setDim({ w: Math.round((el.getBoundingClientRect().width / box.width) * 100), h: Math.round((el.getBoundingClientRect().height / box.height) * 100), framed: getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)" });
     const s = free[key]?.s ?? 1;
     // το στοιχείο ακολουθεί το δάχτυλο από το σημείο που το έπιασες (όχι από το κέντρο του)
     const c0 = centerOf(el), grab = { x: ((e.clientX - box.left) / box.width) * 100 - c0.x, y: ((e.clientY - box.top) / box.height) * 100 - c0.y };
@@ -414,7 +415,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
           )}
           <div className="rounded-2xl border border-eu-line bg-eu-line-2 p-3 @md:p-5">
             <div className={`mx-auto ${one ? "max-w-[26rem]" : square ? "max-w-80" : device === "mobile" ? "max-w-[22.5rem]" : ""}`}>
-              {g ? <div data-help="banner.drag" onPointerDown={dragStart} onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }} className="[&_[data-drag]]:pointer-events-auto [&_[data-drag]]:cursor-grab [&_[data-drag]]:touch-none [&_[data-drag]]:outline-dashed [&_[data-drag]]:outline-2 [&_[data-drag]]:outline-offset-2 [&_[data-drag]]:outline-white/70 [&_[data-drag]]:[outline-color:color-mix(in_srgb,currentColor_55%,transparent)]">{sel && <SelMark k={sel} />}<DesignedBanner d={one ? { ...g, slider: false } : g} products={one ? products.slice(0, 1) : products} shape={square ? "square" : "wide"} href={d.href ?? (d.landingId ? "#" : null)} sticker={g.stickerKey ? sticker : null} /></div>
+              {g ? <div data-help="banner.drag" onPointerDown={dragStart} onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }} className="[&_[data-drag]]:pointer-events-auto [&_[data-drag]]:cursor-grab [&_[data-drag]]:touch-none [&_[data-drag]]:outline-dashed [&_[data-drag]]:outline-2 [&_[data-drag]]:outline-offset-2 [&_[data-drag]]:outline-white/70 [&_[data-drag]]:[outline-color:color-mix(in_srgb,currentColor_55%,transparent)]">{sel && <SelMark k={sel} />}{(() => { const banner = <DesignedBanner d={one ? { ...g, slider: false } : g} products={one ? products.slice(0, 1) : products} shape={square ? "square" : "wide"} href={d.href ?? (d.landingId ? "#" : null)} sticker={g.stickerKey ? sticker : null} />; /* όλο το banner σε υπολογιστή: στο πλάτος που έχει η ζώνη στο site, μικρυμένο — αλλιώς ο στενός πίνακας έδειχνε διάταξη tablet */ return !one && !square && device === "desktop" ? <Scaled width={slotWidth(d.slot, "desktop")}>{banner}</Scaled> : banner; })()}</div>
                 : d.image ? <img src={device === "mobile" && d.imageMobile ? d.imageMobile : d.image} alt={d.alt ?? ""} className="block w-full h-auto rounded-2xl" />
                 : <div className="grid place-items-center rounded-2xl border-2 border-dashed border-eu-line bg-white min-h-40 text-eu-muted text-[length:var(--fs-14)]">Διάλεξε εικόνα για να τη δεις εδώ</div>}
             </div>
