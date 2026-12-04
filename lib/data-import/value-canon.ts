@@ -42,12 +42,14 @@ export const decimalComma = (v: string): string => (/^\d+[.,]\d+$/.test(v) ? v.r
 
 /** Χαρακτηριστικό με κλάση ετικέτας ΕΕ (ενεργειακή, κλιματική): τα γράμματα της κλάσης γράφονται λατινικά. */
 export const isClassKey = (key: string) => /ενεργειακ|κλιματικη κλαση|energy|^ψυξη$|^θερμανση$/.test(fold(key));
-const GR_LAT: Record<string, string> = { Α: "A", Β: "B", Ε: "E", Τ: "T", Ν: "N", Κ: "K" };
+// ομόγλυφα + η ελληνική σειρά της ετικέτας ΕΕ (Α Β Γ Δ Ε ΣΤ Ζ = A–G): «Α έως Ζ» = «A έως G», απόφαση χρήστη 4/12/2026
+const GR_LAT: Record<string, string> = { Α: "A", Β: "B", Γ: "C", Δ: "D", Ε: "E", ΣΤ: "F", Ζ: "G", Τ: "T", Ν: "N", Κ: "K" };
+const grLat = (t: string) => GR_LAT[t] ?? [...t].map((c) => GR_LAT[c] ?? c).join("");
 /** «Ε» → «E», «Α++» → «A++», «Πλύσης Β / Στύψιμο Β» → «… B», «Τ» (κλιματική) → «T»: μόνο αυτόνομα γράμματα 1–2, όχι μέσα σε λέξη.
  * Αν υπάρχει αυτόνομο ελληνικό γράμμα χωρίς λατινικό δίδυμο («Α έως Ζ» του Icecat), η τιμή μένει ως έχει — θέλει απόφαση ανθρώπου. */
 const CLASS_TOKEN = /(?<!\p{L})(\p{Lu}{1,2})(?=\+*(?!\p{L}))/gu;
 const classLatin = (v: string) =>
-  [...v.matchAll(CLASS_TOKEN)].some((m) => /[Α-Ω]/.test(m[1]) && [...m[1]].some((c) => !GR_LAT[c])) ? v : v.replace(CLASS_TOKEN, (m) => [...m].map((c) => GR_LAT[c] ?? c).join(""));
+  [...v.matchAll(CLASS_TOKEN)].some((m) => /[Α-Ω]/.test(m[1]) && /[Α-Ω]/.test(grLat(m[1]))) ? v : v.replace(CLASS_TOKEN, grLat);
 
 /** Κλειδί ομάδας: ίδιο για παραλλαγές γραφής (τόνοι, κεφαλαία, ελλ./λατ. ομόγλυφα, κενά, «9,0»/«9», «1.200»/«1200», Wi-Fi/WiFi). */
 export function variantKey(v: string): string {
