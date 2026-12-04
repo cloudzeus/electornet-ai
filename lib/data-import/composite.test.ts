@@ -86,3 +86,14 @@ test("suggestDecode: σειρά αξόνων και μονάδα από επικ
   const w = suggestDecode(detectComposite(["1200W/230V"])!, "Spec", {});
   assert.deepEqual(w.parts, [{ target: "", unit: "w" }, { target: "", unit: "v" }]);
 });
+
+test("suggestDecode: κελιά με και χωρίς μονάδα → καμία μονάδα από το πρώτο κελί (όχι 17.1 mm αντί για εκ.)", () => {
+  const g = detectComposite(["160 x 68 x 76.9 mm", "17.1 x 15 x 26", "35 x 20.3 x 18.5"])!;
+  const s = suggestDecode(g, "Διαστάσεις", { w: "field:widthCm", h: "field:heightCm", d: "field:lengthCm" });
+  assert.deepEqual(s.parts.map((p) => p.unit), [undefined, undefined, undefined]);
+  const d: CompositeDecode = { ...s, parts: s.parts.map((p, i) => ({ ...p, target: ["field:widthCm", "field:heightCm", "field:lengthCm"][i] })) };
+  const units = { "field:widthCm": "cm", "field:heightCm": "cm", "field:lengthCm": "cm" };
+  assert.equal(decodeComposite("160 x 68 x 76.9 mm", d, units).values["field:widthCm"], "16");
+  assert.deepEqual(decodeComposite("17.1 x 15 x 26", d, units).values, {}); // χωρίς μονάδα: δεν γράφεται
+  assert.equal(decodeComposite("17.1 x 15 x 26", { ...d, defaultUnit: "cm" }, units).values["field:widthCm"], "17.1");
+});

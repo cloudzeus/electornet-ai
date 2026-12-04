@@ -7,7 +7,7 @@ test("barcode «5,21302E+12» → ean-scientific με σωστούς μετρη�
   const w = fileHealth(["SKU", "barcode"], rows, { 1: "field:barcode" });
   assert.equal(w.length, 1);
   assert.deepEqual({ ...w[0], message: undefined }, { column: "barcode", kind: "ean-scientific", rows: 2, total: 4, message: undefined });
-  assert.equal(w[0].message, "Το barcode χάλασε από το Excel σε 2 από 4 γραμμές (επιστημονική μορφή). Το ταίριασμα θα γίνει με κωδικό κατασκευαστή και μάρκα. Για πλήρη αποτελέσματα ζήτα το αρχείο ξανά ή άνοιξέ το με τη στήλη ως Κείμενο.");
+  assert.equal(w[0].message, "Το barcode χάλασε από το Excel σε 2 από 4 γραμμές (επιστημονική μορφή). Στα είδη που υπάρχουν μένει το barcode του SoftOne. Στα νέα μπαίνει από το Icecat μόνο όταν ταιριάζει με τα ψηφία που έμειναν στο αρχείο· τα υπόλοιπα μένουν χωρίς barcode. Καλύτερα: το αρχικό .xlsx ή η στήλη σωσμένη ως Κείμενο.");
 });
 test("χιλιάδες στο μήνυμα με τελεία", () => {
   const rows = Array.from({ length: 1200 }, () => ["5.21302E+12"]);

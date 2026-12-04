@@ -27,9 +27,9 @@ export const SKIPPED_NOTE = "Icecat/EPREL: δεν έγινε (όριο χρόν�
 
 export interface EnrichRow { key: string; ean: string | null; code: string; model: string | null; brand: string; /** η μάρκα όπως στο αρχείο: δεύτερη δοκιμή στο Icecat αν η δική μας δεν βρει */ brandRaw?: string; title: string; groupS1Id: number | null; /** υπάρχον προϊόν: για την cache (ProductEnrichment / EPREL) */ productId?: string | null; /** το είδος έχει ήδη φωτογραφίες (ή τις φέρνει το αρχείο): του Icecat δεν προστίθενται */ hasImages?: boolean; /** η απάντηση Icecat που φέραμε ήδη (πριν την κατηγορία): δεν ξαναζητείται */ icecat?: IcecatHit }
 /** `later`: δεν έγινε ακόμη (όριο γραμμών ή χρόνου)· `eprelModel`: βρέθηκε ΤΩΡΑ στο EPREL (όχι από cache) — η ετικέτα δένεται στο προϊόν μετά την εκτέλεση */
-export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; /** ετικέτες Icecat που ο χρήστης έστειλε σε πεδίο του είδους (βάρος, εγγύηση, άξονες) — μετατρέπονται στον server */ fields?: { key: string; label: string; value: string }[]; groupS1Id: number | null; eprelModel?: string; later?: boolean; /** η κατηγορία του προϊόντος στο Icecat (τεκμήριο κατηγορίας) */ icecatCategory?: string; /** γραμμή χωρίς ομάδα: η απάντηση Icecat που φέραμε για την κατηγορία — η εκτέλεση δεν ξαναρωτά */ icecatHit?: IcecatHit }
+export interface Enriched { layers: SourcedSpecs[]; images: string[]; notes: string[]; /** ετικέτες Icecat που ο χρήστης έστειλε σε πεδίο του είδους (βάρος, εγγύηση, άξονες) — μετατρέπονται στον server */ fields?: { key: string; label: string; value: string }[]; groupS1Id: number | null; eprelModel?: string; later?: boolean; /** η κατηγορία του προϊόντος στο Icecat (τεκμήριο κατηγορίας) */ icecatCategory?: string; /** γραμμή χωρίς ομάδα: η απάντηση Icecat που φέραμε για την κατηγορία — η εκτέλεση δεν ξαναρωτά */ icecatHit?: IcecatHit; /** τα EAN του Icecat (γραμμή με ομάδα) */ icecatEans?: string[] }
 
-export type IcecatHit = { status: "found" | "none" | "failed"; specs: { key: string; value: string }[]; images?: string[]; error?: string; category?: string };
+export type IcecatHit = { status: "found" | "none" | "failed"; specs: { key: string; value: string }[]; images?: string[]; error?: string; category?: string; /** έγκυρα EAN του προϊόντος στο Icecat — για barcode που χάλασε από το Excel (`sciMatches`) */ eans?: string[] };
 export type EprelHit = { status: "matched" | "ambiguous" | "none"; model: string | null; energyClass?: string | null };
 export type Cached = { icecat?: IcecatHit; eprel?: EprelHit };
 export interface EnrichDeps {
@@ -93,6 +93,7 @@ export async function runEnrich(rows: EnrichRow[], opts: EnrichOpts, d: EnrichDe
     if (opts.icecat) {
       try {
         const hit = c?.icecat ?? r.icecat ?? (await askIcecat(d, r));
+        if (hit.eans?.length) e.icecatEans = hit.eans;
         if (hit.status === "found") {
           if (hit.category) e.icecatCategory = hit.category;
           const defs = g.specs.map((s) => ({ key: s.name, name: s.name }));
@@ -180,6 +181,7 @@ export function fillFrom(current: Record<string, string>, file: Record<string, s
     if (!s || s === "file") continue;
     const opts = def.options.map((o) => o.name);
     const v = write ? write(def.name, m.specs[def.name]) : opts.length ? matchValue(m.specs[def.name], opts, valueMem[def.code] ?? {}).option ?? m.specs[def.name] : m.specs[def.name];
+    if (!v) continue; // «Αγνόηση» στον πίνακα «Τιμές»
     add[def.name] = v; from[def.name] = s;
   }
   for (const c of m.conflicts) warnings.push(`«${c.spec}»: το αρχείο γράφει «${c.file}», το EPREL «${c.eprel}» — κρατήθηκε η τιμή του αρχείου, έλεγξέ τη.`);

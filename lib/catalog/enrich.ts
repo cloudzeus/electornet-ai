@@ -6,6 +6,7 @@ import { readProductPage, searchSiteForModel } from "./enrich-page";
 import { brandSites } from "./brand-sites";
 import { CATALOG_TEXT_MODEL, WEB_SEARCH_MODEL } from "./ai-models";
 import { suggestFromResult } from "./enrich-suggestions";
+import { normEan } from "@/lib/data-import/values";
 
 /**
  * Εμπλουτισμός χαρακτηριστικών από ΕΞΩΤΕΡΙΚΕΣ πηγές — για να ξέρει ο Ερμής (και η σελίδα προϊόντος) τα πάντα, ακόμη κι όταν
@@ -31,7 +32,7 @@ import { suggestFromResult } from "./enrich-suggestions";
  * ώστε ο διαχειριστής να βλέπει από πού προήλθε κάθε στοιχείο και η διαδικασία να συνεχίζει από εκεί που σταμάτησε.
  */
 export type EnrichSource = "icecat" | "channel3" | "web" | "shop" | "kotsovolos";
-export interface EnrichResult { source: EnrichSource; status: "found" | "none" | "failed"; url?: string; sourceName?: string; specs: { group: string; key: string; value: string }[]; images?: string[]; /** HTML σελίδα του προϊόντος για φωτογραφίες, όταν η πηγή είναι PDF */ pageUrl?: string; /** ενεργειακή ετικέτα που δημοσιεύει η σελίδα του προϊόντος */ labelUrl?: string; confidence?: number; costUsd: number; error?: string; /** Icecat: η κατηγορία του προϊόντος (τεκμήριο κατηγορίας στην εισαγωγή) */ category?: string }
+export interface EnrichResult { source: EnrichSource; status: "found" | "none" | "failed"; url?: string; sourceName?: string; specs: { group: string; key: string; value: string }[]; images?: string[]; /** HTML σελίδα του προϊόντος για φωτογραφίες, όταν η πηγή είναι PDF */ pageUrl?: string; /** ενεργειακή ετικέτα που δημοσιεύει η σελίδα του προϊόντος */ labelUrl?: string; confidence?: number; costUsd: number; error?: string; /** Icecat: η κατηγορία του προϊόντος (τεκμήριο κατηγορίας στην εισαγωγή) */ category?: string; /** Icecat: τα έγκυρα EAN του προϊόντος (GeneralInfo.GTIN) */ eans?: string[] }
 
 const ICECAT = () => ({ shop: process.env.ICECAT_SHOPNAME || "openIcecat-live", key: process.env.ICECAT_APP_KEY || "" });
 const clean = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -40,7 +41,7 @@ const USELESS = /^(ναι|yes|y|-|—|n\/a|na|null|0|όχι|no)$/i;
 
 // ---------- Icecat ----------
 
-interface IcecatData { GeneralInfo?: { Category?: { Name?: { Value?: string } }; Title?: string; Brand?: string; ProductName?: string; IcecatId?: number; Description?: { LongDesc?: string }; SummaryDescription?: { ShortSummaryDescription?: string } }; FeaturesGroups?: { FeatureGroup?: { Name?: { Value?: string } }; Features?: { Feature?: { Name?: { Value?: string } }; PresentationValue?: string; Value?: string }[] }[]; Gallery?: { Pic?: string; Pic500x500?: string }[] }
+interface IcecatData { GeneralInfo?: { GTIN?: unknown[]; Category?: { Name?: { Value?: string } }; Title?: string; Brand?: string; ProductName?: string; IcecatId?: number; Description?: { LongDesc?: string }; SummaryDescription?: { ShortSummaryDescription?: string } }; FeaturesGroups?: { FeatureGroup?: { Name?: { Value?: string } }; Features?: { Feature?: { Name?: { Value?: string } }; PresentationValue?: string; Value?: string }[] }[]; Gallery?: { Pic?: string; Pic500x500?: string }[] }
 
 async function icecatFetch(params: Record<string, string>): Promise<{ status: number; data: IcecatData | null; msg?: string }> {
   const { shop, key } = ICECAT();
@@ -75,7 +76,8 @@ export async function enrichFromIcecat(p: { ean: string | null; sku: string; mod
   }
   const images = icecatImages(d.Gallery);
   const id = d.GeneralInfo?.IcecatId;
-  return { source: "icecat", status: specs.length || images.length ? "found" : "none", url: id ? `https://icecat.biz/p/${id}.html` : `https://icecat.biz/`, sourceName: `Icecat · ${clean(d.GeneralInfo?.Brand) || p.brand}`, specs, images, confidence: 1, costUsd: 0, ...(clean(d.GeneralInfo?.Category?.Name?.Value) ? { category: clean(d.GeneralInfo?.Category?.Name?.Value) } : {}) };
+  const eans = [...new Set((d.GeneralInfo?.GTIN ?? []).map((g) => normEan(String(g ?? ""))).filter((e): e is string => !!e))];
+  return { source: "icecat", status: specs.length || images.length ? "found" : "none", url: id ? `https://icecat.biz/p/${id}.html` : `https://icecat.biz/`, sourceName: `Icecat · ${clean(d.GeneralInfo?.Brand) || p.brand}`, specs, images, confidence: 1, costUsd: 0, ...(clean(d.GeneralInfo?.Category?.Name?.Value) ? { category: clean(d.GeneralInfo?.Category?.Name?.Value) } : {}), ...(eans.length ? { eans } : {}) };
 }
 
 // ---------- Web (επίσημος ιστότοπος) ----------

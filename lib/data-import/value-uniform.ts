@@ -7,6 +7,9 @@ import { existingKind, isInchCm, type Existing } from "./value-evidence";
 /** Χαρακτηριστικό με έως τόσες διαφορετικές δικές μας τιμές = απαριθμητό (ρωτάμε για νέες τιμές)· πάνω από αυτό = ελεύθερο κείμενο. */
 export const ENUM_MAX = 40;
 
+/** Απόφαση «Αγνόηση» στον πίνακα «Τιμές»: η τιμή του αρχείου δεν γράφεται (μόνο γι' αυτό το αρχείο — δεν μπαίνει στη μνήμη). */
+export const SPEC_VALUE_IGNORE = "∅ αγνόηση";
+
 /** `ours`: σε πόσα δικά μας προϊόντα υπάρχει η τιμή · `chosen`: απόφαση του χρήστη (μνήμη ή αυτό το αρχείο) · `proposal`: αβέβαιο συνώνυμο. */
 export interface Uniform { value: string; changed: boolean; isNew: boolean; ours?: number; chosen?: boolean; proposal?: string }
 
@@ -70,8 +73,9 @@ const yesNoShare = (key: string, existing: Existing) => {
  * Η τιμή που γράφεται σε χαρακτηριστικό του SoftOne: `uniformValue` και μετά, αν έχει επιλογές, το ακριβές κείμενο της επιλογής
  * (`unmatched`: καμία επιλογή δεν ταιριάζει — γράφεται όπως είναι). ΙΔΙΑ συνάρτηση στην εγγραφή, στο «τι θα γραφτεί» και στις «Τιμές».
  */
-export function specWrite(key: string, raw: string, existing: Existing, choice: Record<string, string> = {}, options: string[] = []): Uniform & { unmatched?: boolean } {
+export function specWrite(key: string, raw: string, existing: Existing, choice: Record<string, string> = {}, options: string[] = []): Uniform & { unmatched?: boolean; ignored?: boolean } {
   const u = uniformValue(key, raw, existing, choice);
+  if (u.value === SPEC_VALUE_IGNORE) return { value: "", changed: true, isNew: false, chosen: true, ignored: true };
   if (!options.length) return u;
   const m = matchValue(u.value, options, choice);
   return m.option == null ? { ...u, unmatched: true } : { ...u, value: m.option, changed: m.option !== raw.trim(), isNew: false };
@@ -81,13 +85,15 @@ export interface ValueChanges {
   /** τιμές του αρχείου που γράφονται αλλιώς, ομαδοποιημένες ανά τελική μορφή (`ours` = 0: νέα μορφή) */
   conversions: { to: string; from: string[]; ours: number }[];
   /** νέες τιμές σε απαριθμητό χαρακτηριστικό χωρίς απόφαση: «Δέξου ως νέα» / «Σε υπάρχουσα…» (`norm` = κλειδί της απόφασης) */
-  fresh: { value: string; norm: string; proposal?: string }[];
+  fresh: { value: string; norm: string; proposal?: string; ignored?: boolean }[];
 }
 /** Για τον πίνακα «Τιμές»: τι αλλάζει στα δείγματα ενός χαρακτηριστικού. `distinct` = πόσες διαφορετικές δικές μας τιμές έχει (0 = καμία: δεν ρωτάμε). */
 export function valueChanges(key: string, samples: string[], existing: Existing, choice: Record<string, string>, distinct: number, options: string[] = []): ValueChanges {
   const conv = new Map<string, { to: string; from: string[]; ours: number }>(), fresh = new Map<string, ValueChanges["fresh"][number]>();
   for (const s of new Set(samples.map((x) => x.trim()).filter(Boolean))) {
     const u = specWrite(key, s, existing, choice, options);
+    // αγνοημένη: μένει στις «νέες τιμές» (με το κλειδί χωρίς την απόφαση) ώστε να αλλάζει γνώμη ο χρήστης
+    if (u.ignored) { const b = specWrite(key, s, existing, {}, options); if (!fresh.has(b.value)) fresh.set(b.value, { value: b.value, norm: valueNorm(b.value), ignored: true }); continue; }
     if (u.changed) { const x = conv.get(u.value) ?? { to: u.value, from: [], ours: u.ours ?? 0 }; x.from.push(s); conv.set(u.value, x); }
     if (u.isNew && distinct > 0 && distinct <= ENUM_MAX && !fresh.has(u.value)) fresh.set(u.value, { value: u.value, norm: valueNorm(u.value), ...(u.proposal ? { proposal: u.proposal } : {}) });
   }

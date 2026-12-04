@@ -1,11 +1,11 @@
 import { labelNorm, LABEL_ALIASES } from "./label-match";
 import { categorySynonym } from "./synonyms";
 
-export interface CatNode { id: string; path: string[] /* ρίζα → φύλλο */; groupS1Id: number | null }
+export interface CatNode { id: string; path: string[] /* ρίζα → φύλλο */; groupS1Id: number | null; /** όνομα της ομάδας χαρακτηριστικών (SoftOne), όταν διαφέρει από το φύλλο */ group?: string }
 /** Είδος μας της ίδιας μάρκας· `title` = το όνομά του (για ομοιότητα ονόματος) */
 export interface Sibling { brand: string; model: string; categoryId: string; title?: string }
 /** `file` = ήδη γνωστά είδη του ίδιου αρχείου, `specs` = αποτύπωμα χαρακτηριστικών, `icecat` / `eprel` = κατηγορία της πηγής, `synonym` = όνομα διαδρομής συνώνυμο (λεξικό) */
-export type CatHow = "memory" | "path" | "sibling" | "keywords" | "file" | "specs" | "icecat" | "eprel" | "synonym";
+export type CatHow = "memory" | "path" | "sibling" | "keywords" | "file" | "specs" | "icecat" | "eprel" | "synonym" | "folder";
 export interface CatPick { categoryId: string; how: CatHow; sure: boolean; why: string }
 /** κλειδί (διαδρομή / κατηγορία Icecat / ομάδα EPREL) → δική μας κατηγορία → πόσα είδη μας */
 export type Votes = Record<string, Record<string, number>>;
@@ -63,6 +63,46 @@ const wordEq = (a: string, b: string) => {
 const strictEq = (a: string[], b: string[]) => a.length === b.length && a.every((w, i) => w === b[i]);
 /** Ίδιες λέξεις· με `cut` η ΤΕΛΕΥΤΑΙΑ λέξη του αρχείου (`b`) μπορεί να είναι κομμένη («Περιφερι», «Ηχ…»): αρκεί να είναι πρόθεμα ≥ 3 γραμμάτων. */
 const sameWords = (a: string[], b: string[], cut = false) => a.length === b.length && a.every((w, i) => wordEq(w, b[i]) || (cut && i === b.length - 1 && b[i].length >= 3 && w.startsWith(b[i])));
+/** Λέξεις σύνδεσης που δεν αλλάζουν το νόημα ονόματος κατηγορίας. */
+const LINK_WORDS = new Set(["για", "και", "με", "σε", "του", "της", "των", "for", "and", "with", "of", "the", "&"].map(labelNorm));
+/** Λέξεις που σημαίνουν το ίδιο μέσα σε ονόματα κατηγοριών (μέρος φράσης, όχι ολόκληρη — αυτό κάνει το CATEGORY_SYNONYMS). Οι κλίσεις τις πιάνει το wordEq. */
+const WORD_SYN = [
+  ["αξεσουαρ", "acces", "accessories", "accessory", "acc", "accs"],
+  ["κινητων", "κινητα", "κινητο", "κινητη", "smartphone", "smartphones", "mobile", "mobiles", "phone", "phones"],
+  ["θηκες", "θηκη", "θηκων", "cases", "case", "covers", "cover"],
+  ["tablet", "tablets", "ταμπλετες", "ipad"],
+  ["προτζεκτορες", "προτζεκτορας", "projectors", "projector", "προβολεις", "προβολεας"],
+  ["σωματος", "μπανιου"],
+  ["πατινια", "πατινι", "scooters", "scooter"],
+  ["οθονης", "οθονη", "screen", "display"],
+  ["προστασια", "protection", "protector", "protectors"],
+  ["καλωδια", "καλωδιο", "cables", "cable"],
+].map((g) => g.map(labelNorm));
+const synWordEq = (a: string, b: string) => wordEq(a, b) || WORD_SYN.some((g) => g.includes(a) && g.includes(b));
+const words = (s: string) => labelNorm(s.replace(/(\p{Ll}{2})(\p{Lu})/gu, "$1 $2")).replace(/smarthome/g, "smart home").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !LINK_WORDS.has(w));
+/** Όλες οι λέξεις του ονόματος της κατηγορίας υπάρχουν στο φύλλο του αρχείου (κολλητές λέξεις «AccesWearables» χωρίζονται). */
+const wordsIn = (name: string, leaf: string) => { const n = words(name), l = words(leaf); return n.length > 0 && n.every((w) => l.some((x) => synWordEq(w, x))); };
+/**
+ * Με όλη τη διαδρομή του αρχείου: κάθε λέξη του φύλλου του υπάρχει στο φύλλο μας (με λεξικό λέξεων: smartphone = κινητό) και κάθε λέξη
+ * του φύλλου μας κάπου στη διαδρομή του — το πολύ μία όχι. null = δεν ταιριάζει. Βαθμός: ίδιοι φάκελοι γονέων ×100, πρώτη λέξη
+ * του δικού μας ονόματος = λέξη του αρχείου +10, ακριβής λέξη (όχι συνώνυμο) +3, έξτρα λέξη −5.
+ * «Κινητή Τηλεφωνία › … › Θήκες για Smartphone» → «Θήκες Κινητών» · «Mobiles › Smartphones» → «Κινητά - Smartphones» (όχι «Κινητά Τηλέφωνα»)
+ * · «Tablets › Tablets» → «Tablets – iPad» · «Περιφερειακά PC › Headset» → «Περιφερειακά PC › Ακουστικά – Headsets».
+ */
+const contextScore = (n: CatNode, segs: string[]): number | null => {
+  const l = words(segs[segs.length - 1] ?? ""), o = words(leafOf(n)), all = segs.flatMap(words);
+  if (!o.length || !l.length || !l.every((w) => o.some((x) => synWordEq(w, x)))) return null;
+  const extra = o.filter((w) => !all.some((x) => synWordEq(w, x))).length;
+  // μία έξτρα λέξη μόνο σε φύλλο μίας ολόκληρης λέξης («Handsfree» → «Handsfree Bluetooth»), όχι σε κομμένη («Πλυντ.» ≠ «Πλυντήρια ρούχων»)
+  if (extra > 1 || (extra === 1 && !(l.length === 1 && o.some((x) => synWordEq(l[0], x) && Math.abs(x.length - l[0].length) <= 2)))) return null;
+  const agree = segs.slice(0, -1).filter((p) => n.path.slice(0, -1).some((a) => sameWords(wordsOf(a), wordsOf(p), true))).length;
+  return agree * 100 + (l.some((w) => synWordEq(w, o[0])) ? 10 : 0) + l.filter((w) => o.some((x) => wordEq(w, x))).length * 3 - extra * 5;
+};
+const bestByContext = (nodes: CatNode[], segs: string[]): CatNode[] => {
+  const sc = nodes.flatMap((n) => { const v = contextScore(n, segs); return v == null ? [] : [{ n, v }]; });
+  const top = Math.max(...sc.map((x) => x.v));
+  return sc.filter((x) => x.v === top).map((x) => x.n);
+};
 const leafOf = (n: CatNode) => n.path[n.path.length - 1] ?? "";
 
 /** Ένα τεκμήριο: ψήφος με βάρος `w` για μία κατηγορία· `strong` = αρκεί μόνο του για «σίγουρο» (αν έχει καθαρό προβάδισμα). */
@@ -74,7 +114,7 @@ const settled = (n: number, total: number) => total >= 3 && n / total >= 0.8;
 
 const fromPath = (value: string, nodes: CatNode[]): Ev[] => {
   const segs = splitCategoryPath(value);
-  const leaf = wordsOf(segs[segs.length - 1] ?? "");
+  const leaf = wordsOf(segs[segs.length - 1] ?? ""), bare = leaf.filter((w) => !LINK_WORDS.has(w));
   if (!leaf.length) return [];
   // ίδιο όνομα πρώτα, μετά κλίση, μετά πρόθεμα κομμένης λέξης («CPU» δεν πάει στο «CPUs»), τελευταίο το λεξικό συνωνύμων.
   // Βέβαιο ΜΟΝΟ το ίδιο όνομα σε μία κατηγορία· κλίση / κομμένο / συνώνυμο = πρόταση.
@@ -82,17 +122,28 @@ const fromPath = (value: string, nodes: CatNode[]): Ev[] => {
     [nodes.filter((n) => strictEq(wordsOf(leafOf(n)), leaf)), "exact"],
     [nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf)), "near"],
     [nodes.filter((n) => sameWords(wordsOf(leafOf(n)), leaf, true)), "near"],
+    // όλη η διαδρομή με λεξικό λέξεων (smartphone = κινητό, case = θήκη): πριν από τα συνώνυμα φράσεων· πρόταση, όχι βέβαιο
+    [bestByContext(nodes, segs), "near"],
+    // το όνομα της ομάδας χαρακτηριστικών της κατηγορίας μας («Φορητά Ηχεία» για μια κατηγορία με άλλο όνομα)
+    [nodes.filter((n) => n.group && labelNorm(n.group) !== labelNorm(leafOf(n)) && sameWords(wordsOf(n.group), leaf)), "near"],
+    // ένα από τα μέρη του ονόματός μας, με ≥ 2 λέξεις: «Καθαριστές Αέρα» → «Ιονιστές - Υγραντήρες - Καθαριστές Αέρα» (όχι «microSD» → «Mini - Micro»)
+    [nodes.filter((n) => leafOf(n).split(/\s[-–]\s|,/).length > 1 && leafOf(n).split(/\s[-–]\s|,/).some((part) => wordsOf(part).length > 1 && sameWords(wordsOf(part), leaf))), "near"],
     [nodes.filter((n) => categorySynonym(leafOf(n), segs[segs.length - 1])), "synonym"],
+    // χωρίς τις μικρές λέξεις σύνδεσης: «Θήκες για Tablet» ≈ «Θήκες Tablets» (πρόταση, όχι βέβαιο)
+    ...(bare.length && bare.length < leaf.length ? [[nodes.filter((n) => sameWords(wordsOf(leafOf(n)).filter((w) => !LINK_WORDS.has(w)), bare)), "near"] as [CatNode[], "near"]] : []),
   ];
   const [cands, tier] = tiers.find(([c]) => c.length) ?? [[], "exact"];
   if (!cands.length) return [];
   const parents = segs.slice(0, -1).map(wordsOf);
-  const score = (n: CatNode) => parents.filter((p) => n.path.slice(0, -1).some((a) => sameWords(wordsOf(a), p, true))).length;
+  // ίδιος γονέας μετρά πρώτος· ισοβαθμία → κοινές λέξεις γονέων («Κινητή Τηλεφωνία» → «Τηλεφωνία › Ακουστικά», όχι «Εικόνα και Ήχος › Ακουστικά»)
+  const pw = parents.flat();
+  const score = (n: CatNode) => parents.filter((p) => n.path.slice(0, -1).some((a) => sameWords(wordsOf(a), p, true))).length * 100
+    + new Set(n.path.slice(0, -1).flatMap(wordsOf).filter((w) => w.length >= 4 && pw.some((x) => wordEq(w, x)))).size;
   const scored = cands.map((n) => ({ n, s: score(n) })).sort((a, b) => b.s - a.s);
   if (scored.length > 1 && scored[0].s === scored[1].s) return []; // ισοβαθμία: δεν μαντεύουμε
   const n = scored[0].n, strong = tier === "exact" && cands.length === 1;
   if (tier === "synonym") return [{ categoryId: n.id, how: "synonym", w: W.synonym, why: `«${segs[segs.length - 1]}» = «${leafOf(n)}» στο λεξικό συνωνύμων (έλεγξέ το)` }];
-  return [{ categoryId: n.id, how: "path", w: strong ? W.path : W.pathWeak, strong, why: tier === "exact" ? `Ίδιο όνομα: η διαδρομή «${segs.join(" › ")}» → «${n.path.join(" › ")}»` : `Η διαδρομή «${segs.join(" › ")}» μοιάζει με την κατηγορία «${n.path.join(" › ")}»` }];
+  return [{ categoryId: n.id, how: "path", w: strong ? W.path : W.pathWeak, strong, why: tier === "exact" ? `Ο φάκελος «${segs[segs.length - 1]}» έχει το ίδιο όνομα με την κατηγορία μας «${leafOf(n)}»` : `Ο φάκελος «${segs[segs.length - 1]}» μοιάζει με την κατηγορία μας «${leafOf(n)}»${n.path.length > 1 && segs.length > 1 && n.path.slice(0, -1).some((a) => segs.slice(0, -1).some((x) => sameWords(wordsOf(a), wordsOf(x), true))) ? " και οι φάκελοι πάνω της ταιριάζουν" : ""}` }];
 };
 
 /** Μοντέλο χωρίς κενά/«-»/«/», κεφαλαία, κάθε ψηφίο → «#»: WW90T554DAW και WW80T554DAW έχουν το ίδιο σχήμα. */
@@ -163,7 +214,7 @@ const fromKeywords = (name: string, nodes: CatNode[]): Ev[] => {
     const c = nw.join(" ").length;
     if (found && (!best || nw.length > best.w || (nw.length === best.w && c > best.c))) best = { n, w: nw.length, c };
   }
-  return best ? [{ categoryId: best.n.id, how: "keywords", w: W.keywords, why: `Το όνομα περιέχει «${leafOf(best.n)}»` }] : [];
+  return best ? [{ categoryId: best.n.id, how: "keywords", w: W.keywords, why: `Τα ονόματα των ειδών λένε «${leafOf(best.n)}»` }] : [];
 };
 
 /**
@@ -239,23 +290,46 @@ const prepLabels = (gl: Record<number, string[]>) => {
   }
   return p;
 };
+/**
+ * Ετικέτα του αρχείου ↔ χαρακτηριστικό ομάδας με νόημα, όχι μόνο ίδιο όνομα: όλες οι λέξεις του χαρακτηριστικού μέσα στην ετικέτα
+ * (λεξικό λέξεων, κλίσεις): «Μέγιστη ισχύς σε WATT» → «Ισχύς», «Τύπος σύνδεσης» → «Σύνδεση». Αποτέλεσμα: οι ομάδες που την έχουν.
+ */
+const specWordsOf = new WeakMap<object, Map<number, string[][]>>();
+const hitCache = new WeakMap<object, Map<string, Set<number>>>();
+const groupsWith = (label: string, gl: Record<number, string[]>): Set<number> => {
+  let cache = hitCache.get(gl);
+  if (!cache) hitCache.set(gl, (cache = new Map()));
+  const c = canon(label);
+  const got = cache.get(c);
+  if (got) return got;
+  let sw = specWordsOf.get(gl);
+  if (!sw) specWordsOf.set(gl, (sw = new Map(Object.entries(gl).map(([g, ls]) => [Number(g), ls.filter((l) => !GENERIC.has(canon(l))).map(words).filter((w) => w.length > 0)]))));
+  const { sets } = prepLabels(gl), lw = words(label), out = new Set<number>();
+  for (const [g, set] of sets) {
+    if (set.has(c)) { out.add(g); continue; }
+    if (lw.length && sw.get(g)!.some((w) => w.length <= lw.length && w.every((x) => lw.some((y) => synWordEq(x, y))))) out.add(g);
+  }
+  cache.set(c, out);
+  return out;
+};
 
 /**
  * Αποτύπωμα χαρακτηριστικών: οι ετικέτες της γραμμής συγκρίνονται με τις ετικέτες κάθε ομάδας, με βάρος IDF (ετικέτα που έχουν
  * πολλές ομάδες μετρά λίγο, οι γενικές τίποτα). Ψηφίζουν οι ομάδες με ≥ 2 κοινές ειδικές ετικέτες και κάλυψη ≥ 50%.
  */
 const fromSpecs = (labels: string[], gl: Record<number, string[]>, nodes: CatNode[]): Ev[] => {
-  const { sets, df } = prepLabels(gl);
+  const { sets } = prepLabels(gl);
   if (sets.size < 2) return [];
-  const idf = (l: string) => Math.log(sets.size / (df.get(l) ?? sets.size));
   const shown = new Map<string, string>();
   for (const l of labels) { const c = canon(l); if (!shown.has(c)) shown.set(c, l.trim().replace(/\s*:\s*$/, "")); }
-  const mine = [...shown.keys()].filter((l) => !GENERIC.has(l) && df.has(l) && idf(l) > 0);
+  const gw = new Map([...shown].map(([c, l]) => [c, groupsWith(l, gl)]));
+  const idf = (l: string) => Math.log(sets.size / (gw.get(l)?.size || sets.size));
+  const mine = [...shown.keys()].filter((l) => !GENERIC.has(l) && gw.get(l)!.size > 0 && idf(l) > 0);
   if (mine.length < 2) return [];
   const total = mine.reduce((a, l) => a + idf(l), 0);
   const out: Ev[] = [];
-  for (const [g, set] of sets) {
-    const hit = mine.filter((l) => set.has(l));
+  for (const [g] of sets) {
+    const hit = mine.filter((l) => gw.get(l)!.has(g));
     if (hit.length < 2) continue;
     const cov = hit.reduce((a, l) => a + idf(l), 0) / total;
     if (cov < 0.5) continue;
@@ -271,8 +345,10 @@ const fromSpecs = (labels: string[], gl: Record<number, string[]>, nodes: CatNod
 export function pathCoverage(labels: string[], groupLabels: string[]): { hit: number; of: number } | null {
   const mine = [...new Set(labels.map(canon))].filter((l) => l && !GENERIC.has(l));
   if (!mine.length) return null;
-  const set = new Set(groupLabels.map(canon));
-  return { hit: mine.filter((l) => set.has(l)).length, of: mine.length };
+  const set = new Set(groupLabels.map(canon)), specs = groupLabels.filter((l) => !GENERIC.has(canon(l))).map(words).filter((w) => w.length > 0);
+  // ίδιο όνομα ή όλες οι λέξεις ενός χαρακτηριστικού μέσα στην ετικέτα («Μέγιστη ισχύς σε WATT» → «Ισχύς»)
+  const hit = (l: string) => set.has(l) || specs.some((w) => { const lw = words(l); return w.length <= lw.length && w.every((x) => lw.some((y) => synWordEq(x, y))); });
+  return { hit: mine.filter(hit).length, of: mine.length };
 }
 
 /**
@@ -401,7 +477,8 @@ export function scorePaths(rows: PathRowInput[], max = 5, /** για την κά
     const total = ranked.reduce((s, [, a]) => s + a.score, 0);
     const candidates = ranked.slice(0, max).map(([categoryId, a]) => ({
       categoryId, score: Math.round(a.score * 100) / 100, share: a.score === Infinity ? 1 : total ? a.score / total : 0, rows: a.rows, kinds: [...a.kinds], ...(a.coverage ? { coverage: a.coverage } : {}),
-      evidence: [...a.ev].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([e]) => e),
+      // τεκμήριο που δεν ισχύει σε όλα τα είδη λέει σε πόσα
+      evidence: [...a.ev].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([e, k]) => (p.rows > 1 && k < p.rows ? `${e} (${k} από ${p.rows} είδη)` : e)),
     }));
     const top = ranked[0]?.[1], second = ranked[1]?.[1].score ?? 0;
     const memory = !!top?.kinds.has("memory");
@@ -409,3 +486,91 @@ export function scorePaths(rows: PathRowInput[], max = 5, /** για την κά
     return { path: p.path, key, raws: [...p.raws], rows: p.rows, names: p.names, candidates, pick: ranked[0]?.[0] ?? null, sure, ...(memory ? { memory: true as const } : {}) };
   }).sort((a, b) => b.rows - a.rows);
 }
+
+/** Λέξεις που δεν δείχνουν είδος προϊόντος (δεν αρκούν για να ταιριάξει φάκελος). */
+const GENERIC_W = new Set(["αξεσουαρ", "acces", "accessories", "accessory", "acc", "λοιπα", "διαφορα", "other", "gadgets"].map(labelNorm));
+/**
+ * Διαδρομή χωρίς πρόταση (ή μόνο με λέξεις από ονόματα προϊόντων) → πρόταση από τον ίδιο φάκελο του αρχείου: ένας δικός μας γονέας
+ * όπου πάνε οι αδελφές της (με βέβαιη πρόταση ή από το όνομα της διαδρομής) και τα παιδιά του. Γονέας γίνεται δεκτός όταν (α) κάποιο
+ * παιδί του έχει το όνομα του φύλλου («AccesWearables» ≈ «Αξεσουάρ Wearables», «Handsfree» ≈ «Handsfree Bluetooth»), ή (β) το όνομά του
+ * είναι λέξη της διαδρομής του αρχείου («Κινητή Τηλεφωνία › … › Αντάπτορας Ταξιδιού» → «Τηλεφωνία › Κινητή Τηλεφωνία»), ή (γ) έχει
+ * από κάτω ≥ 2 αδελφές. Επιλογές (έως FOLDER_MAX): παιδιά με το όνομα του φύλλου, παιδιά με κοινή λέξη, ο γονέας, παιδιά όπου πάνε
+ * αδελφές, τα υπόλοιπα· οι προτάσεις από λέξεις ονομάτων στο τέλος. Πάντα πρόταση (ποτέ βέβαιη), ποτέ σκέτη ρίζα.
+ */
+export function folderFallback(paths: PathScore[], cats: { id: string; path: string }[]): PathScore[] {
+  // Ο αρχικός φάκελος του αρχείου («Κινητή Τηλεφωνία») → οι δικές μας κατηγορίες με το ίδιο όνομα και η ρίζα τους («Τηλεφωνία»)
+  const keyW = (s: string) => words(s).filter((w) => !GENERIC_W.has(w));
+  const same = (a: string[], b: string[]) => a.length > 0 && b.length > 0 && a.every((w) => b.some((x) => synWordEq(w, x))) && b.every((w) => a.some((x) => synWordEq(w, x)));
+  // μόνο οι πιο ψηλές: «Κινητή Τηλεφωνία» = «Τηλεφωνία › Κινητή Τηλεφωνία», όχι και το «… › Κινητά Τηλέφωνα» από κάτω
+  const anchorOf = (root: string) => {
+    const r = keyW(root), m = cats.filter((c) => same(r, keyW(c.path.split(" › ").pop()!))).map((c) => c.path);
+    const top = Math.min(...m.map((x) => x.split(" › ").length));
+    return m.filter((x) => x.split(" › ").length === top);
+  };
+  const idOf = new Map(cats.map((c) => [c.path, c.id])), trailOf = new Map(cats.map((c) => [c.id, c.path.split(" › ")]));
+  const parentKey = (p: PathScore) => p.key.split(" > ").slice(0, -1).join(" > ");
+  const weak = (p: PathScore) => !p.candidates.some((c) => c.kinds.some((k) => k !== "keywords"));
+  const pathOf = new Map(cats.map((c) => [c.id, c.path]));
+  const last = (path: string) => path.split(" › ").pop()!;
+  const kidsOf = (at: string) => cats.filter((c) => c.path.startsWith(`${at} › `) && c.path.split(" › ").length === at.split(" › ").length + 1);
+  return paths.map((p) => {
+    const pk = parentKey(p);
+    const anchors = pk ? anchorOf(splitCategoryPath(p.path)[0]) : [], roots = new Set(anchors.map((a) => a.split(" › ")[0]));
+    const inRoot = (id: string) => roots.has((pathOf.get(id) ?? "").split(" › ")[0]);
+    // βέβαιο όνομα σε άλλη ρίζα από τον αρχικό φάκελο του αρχείου («Κινητή Τηλεφωνία › … › Καλώδια» → TV Καλώδια): όχι βέβαιο, πρώτα ο φάκελος
+    const offRoot = roots.size > 0 && !!p.pick && !inRoot(p.pick) && (p.sure || weak(p));
+    if (roots.size && !offRoot) {
+      const c = [...p.candidates.filter((x) => inRoot(x.categoryId)), ...p.candidates.filter((x) => !inRoot(x.categoryId))];
+      if (c[0] && c[0].categoryId !== p.pick) p = { ...p, candidates: c, pick: c[0].categoryId, sure: false };
+    }
+    if (!pk || !(weak(p) || offRoot)) return p;
+    const good = (s: PathScore) => s !== p && !!s.pick && (s.sure || !!s.candidates[0]?.kinds.some((k) => k === "path" || k === "synonym" || k === "memory"));
+    const rootOf = (x: PathScore) => x.key.split(" > ")[0];
+    // αδελφές στον ίδιο φάκελο· αν δεν υπάρχουν, στον ίδιο ΑΡΧΙΚΟ φάκελο του αρχείου («Έξυπνη Μετακίνηση › … › e-Scooters» → Ηλεκτρικά Πατίνια
+    // για τους «Φορτιστές Ηλ. Οχημάτων»): ίδια περιοχή του δέντρου μας
+    const sameDir = paths.filter((s) => good(s) && parentKey(s) === pk), byRoot = !sameDir.length;
+    const sibs = byRoot ? paths.filter((s) => good(s) && rootOf(s) === rootOf(p)) : sameDir;
+    const segs = splitCategoryPath(p.path), leaf = segs[segs.length - 1], folder = segs[segs.length - 2] ?? pk;
+    const mine = segs.flatMap(words).filter((w) => !GENERIC_W.has(w)), leafW = words(leaf).filter((w) => !GENERIC_W.has(w));
+    const nameHit = (name: string) => wordsIn(name, leaf) || wordsIn(leaf, name);
+    const count = new Map<string, number>(anchors.filter((a) => a.includes(" › ")).map((a) => [a, 0]));
+    // γονείς της κατηγορίας κάθε αδελφής — και η ίδια, όταν έχει παιδιά («Gaming › Ηλεκτρικά Πατίνια» → «Αξεσουάρ»)
+    for (const s of sibs) { const t = trailOf.get(s.pick!); if (t) for (let n = 2; n <= t.length; n++) { const at = t.slice(0, n).join(" › "); if (n < t.length || kidsOf(at).length) count.set(at, (count.get(at) ?? 0) + 1); } }
+    const best = [...count].filter(([at]) => idOf.has(at)).map(([at, n]) => ({
+      at, n, depth: at.split(" › ").length, hit: kidsOf(at).some((c) => nameHit(last(c.path))), fit: anchors.includes(at) || words(last(at)).some((w) => !GENERIC_W.has(w) && mine.some((x) => synWordEq(w, x))),
+    })).filter((x) => x.hit || x.fit || x.n >= 2 || (byRoot && x.n >= 1)).sort((a, b) => Number(b.hit) - Number(a.hit) || Number(b.fit) - Number(a.fit) || b.n - a.n || b.depth - a.depth)[0];
+    const share = (c: { path: string }) => words(last(c.path)).filter((w) => !GENERIC_W.has(w) && leafW.some((x) => synWordEq(w, x))).length;
+    if (!best) {
+      // χωρίς γονέα: η κατηγορία μιας αδελφής με κοινή λέξη («Οθόνες» → «Οθόνες Υπολογιστών» για τις «Gaming Οθόνες»)
+      const near = [...new Set(sibs.map((s) => s.pick!))].flatMap((id) => { const path = pathOf.get(id); return path && share({ path }) > 0 ? [id] : []; });
+      if (!near.length) return p;
+      const list = near.slice(0, FOLDER_MAX).map((id, i, a) => ({ categoryId: id, score: (a.length - i) / a.length, share: 0, rows: p.rows, kinds: ["folder" as CatHow], evidence: [`Ίδιος φάκελος «${folder}» του αρχείου: εκεί πάει άλλη διαδρομή του, με κοινή λέξη με «${leaf}»`] }));
+      const all = [...list, ...p.candidates.filter((c) => !near.includes(c.categoryId)).map((c) => ({ ...c, score: 0.01 }))], total = all.reduce((a, x) => a + x.score, 0);
+      return { ...p, candidates: all.map((c) => ({ ...c, share: c.score / total })), pick: all[0].categoryId, sure: false };
+    }
+    const kids = kidsOf(best.at);
+    const under = new Set(sibs.flatMap((s) => { const t = trailOf.get(s.pick!); return t && t.length > best.depth ? [t.slice(0, best.depth + 1).join(" › ")] : []; }));
+    const n = sibs.filter((s) => trailOf.get(s.pick!)?.slice(0, best.depth).join(" › ") === best.at).length;
+    const why = byRoot && n ? `Ίδιος αρχικός φάκελος «${segs[0]}» του αρχείου: ${n === 1 ? "εκεί πάει «" + splitCategoryPath(sibs.find((s) => trailOf.get(s.pick!)?.slice(0, best.depth).join(" › ") === best.at)!.path).pop() + "»" : `${n} διαδρομές του πάνε κάτω από «${best.at}»`}`
+      : n || !anchors.includes(best.at) ? `Ίδιος φάκελος «${folder}» του αρχείου: ${n === 1 ? "η άλλη διαδρομή του πάει" : `${n} διαδρομές του πάνε`} κάτω από «${best.at}»` : `Ο αρχικός φάκελος «${splitCategoryPath(p.path)[0]}» του αρχείου είναι το «${best.at}»`;
+    const order: { id: string; ev: string[] }[] = [
+      ...kids.filter((c) => nameHit(last(c.path))).map((c) => ({ id: c.id, ev: [`«${leaf}» ≈ «${last(c.path)}»`, why] })),
+      ...kids.filter((c) => share(c) > 0).sort((a, b) => share(b) - share(a)).map((c) => ({ id: c.id, ev: [`κοινή λέξη με «${leaf}»`, why] })),
+      { id: idOf.get(best.at)!, ev: [why] },
+      ...kids.filter((c) => under.has(c.path)).map((c) => ({ id: c.id, ev: [`εκεί πάει άλλη διαδρομή του φακέλου «${folder}»`] })),
+      ...kids.map((c) => ({ id: c.id, ev: [`υποκατηγορία του «${best.at}»`] })),
+    ].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, FOLDER_MAX);
+    const list = order.map((x, i) => ({ categoryId: x.id, score: Math.round(((order.length - i) / order.length) * 100) / 100, share: 0, rows: p.rows, kinds: ["folder" as CatHow], evidence: x.ev }));
+    // οι προτάσεις από λέξεις ονομάτων μένουν, στο τέλος· το ίδιο όνομα σε άλλη ρίζα μένει πρώτο όταν είναι μοναδικό και ο φάκελος δεν έχει
+    // τίποτα με λέξη του φύλλου, αλλιώς πάει τελευταίο — πάντα πρόταση
+    const rest = p.candidates.filter((c) => !list.some((x) => x.categoryId === c.categoryId));
+    // («Καλώδια» υπάρχει σε πολλές δικές μας κατηγορίες → γενικό όνομα, μετρά ο φάκελος· «Φορητά Ηχεία» σε μία → μένει πρώτο)
+    const unique = cats.filter((c) => wordsIn(leaf, last(c.path))).length === 1;
+    const keep = offRoot && p.sure && unique && !kids.some((c) => nameHit(last(c.path)) || share(c) > 0);
+    const all = keep ? [...rest.map((c) => ({ ...c, score: 2 })), ...list] : [...list, ...rest.map((c) => ({ ...c, score: 0.01 }))];
+    const total = all.reduce((a, x) => a + x.score, 0);
+    return { ...p, candidates: all.map((c) => ({ ...c, share: c.score / total })), pick: all[0].categoryId, sure: false };
+  });
+}
+
+const FOLDER_MAX = 6;

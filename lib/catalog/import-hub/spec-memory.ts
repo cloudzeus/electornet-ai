@@ -37,3 +37,11 @@ export async function rememberLabels(groupS1Id: number, map: Record<string, stri
   } catch (e) { return swallowMissing(e) ?? false; }
   return true;
 }
+
+/** Οι αποδοχές ψευδο-ετικετών (ετικέτα που αρχίζει με `prefix`, π.χ. «λεξη του ονοματοσ») σε ΟΛΕΣ τις ομάδες — όχι οι απορρίψεις. */
+export async function acceptedByPrefix(prefix: string): Promise<{ groupS1Id: number; specName: string }[]> {
+  try {
+    const rows = await db.specLabelAlias.findMany({ where: { label: { startsWith: prefix }, specName: { not: null } }, select: { groupS1Id: true, specName: true }, take: 5000 });
+    return rows.flatMap((r) => (r.specName ? [{ groupS1Id: r.groupS1Id, specName: r.specName }] : []));
+  } catch (e) { swallowMissing(e); return []; }
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchCategory, splitCategoryPath, categoryMemoryKey, agreedCategories, type CatNode, type CatContext } from "./category-match";
+import { matchCategory, splitCategoryPath, categoryMemoryKey, agreedCategories, folderFallback, type CatHow, type CatNode, type CatContext } from "./category-match";
 import { labelNorm } from "./label-match";
 
 const nodes: CatNode[] = [
@@ -363,4 +363,143 @@ test("scorePaths με κάλυψη: όταν οι γραμμές μέτρησα�
   assert.deepEqual(mob.coverage, { hit: 4, of: 4 });
   assert.equal(mob.score, plain.candidates.find((c) => c.categoryId === "mob")!.score);
   assert.equal(p.sure, false);
+});
+
+test("folderFallback: διαδρομή χωρίς υποψήφια παίρνει τον γονέα όπου πάνε οι αδελφές της, ποτέ βέβαιη", () => {
+  const cats = [{ id: "tel", path: "Τηλεφωνία" }, { id: "wear", path: "Τηλεφωνία › Wearables" }, { id: "sw", path: "Τηλεφωνία › Wearables › Smartwatches" }, { id: "bands", path: "Τηλεφωνία › Wearables › Fitness Bands" }, { id: "acc", path: "Τηλεφωνία › Wearables › Αξεσουάρ Wearables" }];
+  const P = (path: string, pick: string | null) => ({ path, key: categoryMemoryKey(path), raws: [path], rows: 3, names: [], candidates: pick ? [{ categoryId: pick, score: 5, share: 1, rows: 3, kinds: ["path" as const], evidence: [] }] : [], pick, sure: !!pick });
+  const [sw, acc] = folderFallback([P("Κινητή Τηλεφωνία › Wearables1 › Smartwatch2", "sw"), P("Κινητή Τηλεφωνία › Wearables1 › AccesWearables", null)], cats);
+  assert.equal(sw.pick, "sw");
+  // παιδί του γονέα με όνομα που ταιριάζει («AccesWearables» ≈ «Αξεσουάρ Wearables») πρώτο, ο γονέας δεύτερος
+  assert.equal(acc.pick, "acc"); assert.equal(acc.sure, false); assert.deepEqual(acc.candidates.map((c) => c.categoryId), ["acc", "wear", "sw", "bands"]);
+  assert.deepEqual(acc.candidates[0].kinds, ["folder"]);
+  assert.match(acc.candidates[1].evidence[0], /Wearables.*Τηλεφωνία › Wearables/);
+  // αδελφές σε διαφορετικά φύλλα → ο κοινός γονέας· μόνο ρίζα → τίποτα
+  assert.equal(folderFallback([P("A › B › x", "sw"), P("A › B › y", "bands"), P("A › B › z", null)], cats)[2].pick, "wear");
+  assert.equal(folderFallback([P("A › B › x", "tel"), P("A › B › z", null)], cats)[1].pick, null);
+  // χωρίς αδελφές → τίποτα
+  assert.equal(folderFallback([P("A › z", null)], cats)[0].pick, null);
+});
+
+test("folderFallback: αδελφή με αβέβαιη πρόταση από λέξεις δεν δίνει φάκελο", () => {
+  const cats = [{ id: "cam", path: "Imaging › Φωτογραφικές Μηχανές › Mirrorless" }, { id: "img", path: "Imaging › Φωτογραφικές Μηχανές" }];
+  const P = (path: string, pick: string | null, kinds: CatHow[] = []) => ({ path, key: categoryMemoryKey(path), raws: [path], rows: 3, names: [], candidates: pick ? [{ categoryId: pick, score: 1, share: 1, rows: 3, kinds, evidence: [] }] : [], pick, sure: false });
+  assert.equal(folderFallback([P("A › B › x", "cam", ["keywords"]), P("A › B › z", null)], cats)[1].pick, null);
+  assert.equal(folderFallback([P("A › B › x", "cam", ["path"]), P("A › B › z", null)], cats)[1].pick, null); // άσχετος φάκελος, μία αδελφή
+  assert.equal(folderFallback([P("Κάμερες › Φωτογραφικές Μηχανές › x", "cam", ["path"]), P("Κάμερες › Φωτογραφικές Μηχανές › z", null)], cats)[1].pick, "img");
+});
+
+test("διαδρομή: ισοβαθμία συνωνύμων σπάει με κοινές λέξεις γονέων («Κινητή Τηλεφωνία» → Τηλεφωνία)", () => {
+  const nodes: CatNode[] = [
+    { id: "av", path: ["Εικόνα και Ήχος", "Ακουστικά", "Ακουστικά Ψείρες"], groupS1Id: 1 }, { id: "tel", path: ["Τηλεφωνία", "Ακουστικά", "Ακουστικά Ψείρες"], groupS1Id: 2 },
+  ];
+  const r = matchCategory({ value: "Κινητή Τηλεφωνία › Αξεσουάρ Ήχου › True Wireless", name: "x" }, { nodes, memory: {}, siblings: [] } as unknown as CatContext);
+  assert.equal(r?.categoryId, "tel"); assert.equal(r?.how, "synonym"); assert.equal(r?.sure, false);
+});
+
+test("διαδρομή: «Θήκες για Tablet» ≈ «Θήκες Tablets» χωρίς τη λέξη «για» — πρόταση, όχι βέβαιο", () => {
+  const nodes: CatNode[] = [{ id: "tab", path: ["Computing", "Laptops-Tablets- iPad", "Θήκες Tablets"], groupS1Id: 1 }, { id: "mob", path: ["Τηλεφωνία", "Κινητή Τηλεφωνία", "Θήκες Κινητών"], groupS1Id: 2 }];
+  const r = matchCategory({ value: "Κινητή Τηλεφωνία › Αξεσουάρ Προστασίας › Θήκες για Tablet", name: "x" }, { nodes, memory: {}, siblings: [] } as unknown as CatContext);
+  assert.equal(r?.categoryId, "tab"); assert.equal(r?.sure, false);
+});
+
+test("διαδρομή με όλο το πλαίσιο: «Κινητή Τηλεφωνία › Αξεσουάρ Προστασίας › Θήκες για Smartphone» → Θήκες Κινητών, «Προστασία Οθόνης» → Προστασία Οθόνης Κινητών", () => {
+  const nodes: CatNode[] = [
+    { id: "case", path: ["Τηλεφωνία", "Κινητή Τηλεφωνία", "Θήκες Κινητών"], groupS1Id: 1 }, { id: "scr", path: ["Τηλεφωνία", "Κινητή Τηλεφωνία", "Προστασία Οθόνης Κινητών"], groupS1Id: 2 },
+    { id: "tab", path: ["Computing", "Laptops-Tablets- iPad", "Θήκες Tablets"], groupS1Id: 3 }, { id: "cam", path: ["Imaging", "Φωτογραφικές Μηχανές", "Θήκες Φωτογραφικής"], groupS1Id: 4 },
+    { id: "mon", path: ["Computing", "Οθόνες Υπολογιστών", "Όλες οι οθόνες"], groupS1Id: 5 },
+  ];
+  const ctx = { nodes, memory: {}, siblings: [] } as unknown as CatContext;
+  const m = (v: string) => matchCategory({ value: v, name: "x" }, ctx);
+  assert.equal(m("Κινητή Τηλεφωνία › Αξεσουάρ Προστασίας › Θήκες για Smartphone")?.categoryId, "case");
+  assert.equal(m("Κινητή Τηλεφωνία › Αξεσουάρ Προστασίας › Προστασία Οθόνης")?.categoryId, "scr");
+  assert.equal(m("Κινητή Τηλεφωνία › Αξεσουάρ Προστασίας › Θήκες για Tablet")?.categoryId, "tab");
+  assert.equal(m("Κινητή Τηλεφωνία › Αξεσουάρ Προστασίας › Θήκες για Smartphone")?.sure, false);
+  // λέξη της κατηγορίας μας που δεν υπάρχει πουθενά στη διαδρομή: όχι
+  assert.equal(m("Αξεσουάρ › Προστασία Οθόνης")?.categoryId ?? null, null);
+});
+
+test("folderFallback: γονέας από τον αρχικό φάκελο του αρχείου, παιδί με κοινή λέξη πρώτο, λέξεις ονομάτων στο τέλος", () => {
+  const cats = [{ id: "tel", path: "Τηλεφωνία" }, { id: "mob", path: "Τηλεφωνία › Κινητή Τηλεφωνία" }, { id: "pb", path: "Τηλεφωνία › Κινητή Τηλεφωνία › Power Bank" },
+    { id: "acc", path: "Τηλεφωνία › Κινητή Τηλεφωνία › Αξεσουάρ Κινητών" }, { id: "case", path: "Τηλεφωνία › Κινητή Τηλεφωνία › Θήκες Κινητών" },
+    { id: "tv", path: "Εικόνα και Ήχος › Τηλεοράσεις & Αξεσουάρ" }, { id: "cab", path: "Εικόνα και Ήχος › Τηλεοράσεις & Αξεσουάρ › Καλώδια" }, { id: "cmp", path: "Imaging › Compact" },
+    { id: "hub", path: "Computing › Περιφερειακά PC › Καλώδια – Hubs" }]; // «Καλώδια» σε δύο κατηγορίες = γενικό όνομα
+  const P = (path: string, pick: string | null, kinds: CatHow[] = ["path"], sure = false) => ({ path, key: categoryMemoryKey(path), raws: [path], rows: 3, names: [], candidates: pick ? [{ categoryId: pick, score: 1, share: 1, rows: 3, kinds, evidence: [] }] : [], pick, sure });
+  const out = folderFallback([P("Κινητή Τηλεφωνία › Αξεσουάρ Φόρτισης › Καλώδια", "cab", ["path"], true), P("Κινητή Τηλεφωνία › Αξεσουάρ Φόρτισης › Powerbanks", "pb", ["synonym"]),
+    P("Κινητή Τηλεφωνία › Αξεσουάρ Φόρτισης › Αντάπτορας Ταξιδιού", "cmp", ["keywords"])], cats)[2];
+  assert.equal(out.pick, "mob"); assert.equal(out.sure, false);
+  assert.equal(out.candidates.at(-1)?.categoryId, "cmp"); // η πρόταση από λέξεις μένει, τελευταία
+  assert.ok(!out.candidates.some((c) => c.categoryId === "tv")); // «Αξεσουάρ» μόνο του δεν ταιριάζει φάκελο
+  const air = folderFallback([P("Κινητή Τηλεφωνία › Αξεσουάρ Προστασίας › Θήκες για Smartphone", "case"), P("Κινητή Τηλεφωνία › Αξεσουάρ Προστασίας › Θήκες για Airpods", null)], cats)[1];
+  assert.equal(air.pick, "case"); // κοινή λέξη «Θήκες» πριν από τον γονέα
+  // άσχετος αρχικός φάκελος με μία αδελφή: τίποτα
+  assert.equal(folderFallback([P("Διάφορα › Αξεσουάρ Σπιτιού › Σταθερή", "cab", ["path"], true), P("Διάφορα › Αξεσουάρ Σπιτιού › Smarthome", null)], cats)[1].pick, null);
+  // ο αρχικός φάκελος μόνος του αρκεί, χωρίς αδελφές
+  assert.equal(folderFallback([P("Κινητή Τηλεφωνία › Φόρτιση › Αντάπτορας Αυτοκινήτου", null)], cats)[0].pick, "mob");
+  // βέβαιο ίδιο όνομα σε άλλη ρίζα («Καλώδια» → TV) γίνεται πρόταση, πρώτα ο φάκελος του αρχείου, η TV μένει τελευταία
+  const cab = folderFallback([P("Κινητή Τηλεφωνία › Αξεσουάρ Φόρτισης › Καλώδια", "cab", ["path"], true)], cats)[0];
+  assert.equal(cab.sure, false); assert.equal(cab.pick, "mob"); assert.equal(cab.candidates.at(-1)?.categoryId, "cab");
+});
+
+test("διαδρομή με όλο το πλαίσιο: Smartphones → «Κινητά - Smartphones», Tablets → «Tablets – iPad», Headset → «Περιφερειακά PC › Ακουστικά – Headsets», Handsfree → «Handsfree Bluetooth»", () => {
+  const nodes: CatNode[] = [
+    { id: "sp", path: ["Τηλεφωνία", "Κινητή Τηλεφωνία", "Κινητά - Smartphones"], groupS1Id: 1 }, { id: "kt", path: ["Τηλεφωνία", "Κινητή Τηλεφωνία", "Κινητά Τηλέφωνα"], groupS1Id: 2 },
+    { id: "tab", path: ["Computing", "Laptops-Tablets- iPad", "Tablets – iPad"], groupS1Id: 3 }, { id: "tcase", path: ["Computing", "Laptops-Tablets- iPad", "Θήκες Tablets"], groupS1Id: 4 },
+    { id: "tacc", path: ["Computing", "Laptops-Tablets- iPad", "Αξεσουάρ Tablet"], groupS1Id: 5 },
+    { id: "hs", path: ["Computing", "Περιφερειακά PC", "Ακουστικά – Headsets"], groupS1Id: 6 }, { id: "ghs", path: ["Gaming", "PC", "Gaming Headsets"], groupS1Id: 7 },
+    { id: "hf", path: ["Τηλεφωνία", "Ακουστικά", "Handsfree Bluetooth"], groupS1Id: 8 },
+  ];
+  const ctx = { nodes, memory: {}, siblings: [] } as unknown as CatContext;
+  const m = (v: string) => matchCategory({ value: v, name: "x" }, ctx)?.categoryId ?? null;
+  assert.equal(m("Κινητή Τηλεφωνία › Mobiles › Smartphones"), "sp");
+  assert.equal(m("Κινητή Τηλεφωνία › Tablets › Tablets"), "tab");
+  assert.equal(m("ΙΤAccessories&Gaming › Περιφερειακά PC › Headset"), "hs");
+  assert.equal(m("Κινητή Τηλεφωνία › Αξεσουάρ Ήχου › Handsfree"), "hf");
+});
+
+test("folderFallback: ο αρχικός φάκελος είναι η πιο ψηλή κατηγορία με το όνομά του· ίδιο όνομα χωρίς αντίστοιχο στον φάκελο μένει πρώτο", () => {
+  const cats = [{ id: "tel", path: "Τηλεφωνία" }, { id: "mob", path: "Τηλεφωνία › Κινητή Τηλεφωνία" }, { id: "kt", path: "Τηλεφωνία › Κινητή Τηλεφωνία › Κινητά Τηλέφωνα" },
+    { id: "kt2", path: "Τηλεφωνία › Κινητή Τηλεφωνία › Κινητά Τηλέφωνα › Όλα" }, { id: "spk", path: "Εικόνα και Ήχος › Ηχος › Φορητά Ηχεία" },
+    { id: "mon", path: "Computing › Οθόνες Υπολογιστών" }];
+  const P = (path: string, pick: string | null, kinds: CatHow[] = ["path"], sure = false) => ({ path, key: categoryMemoryKey(path), raws: [path], rows: 3, names: [], candidates: pick ? [{ categoryId: pick, score: 1, share: 1, rows: 3, kinds, evidence: [] }] : [], pick, sure });
+  assert.equal(folderFallback([P("Κινητή Τηλεφωνία › Gadgets › Smart Pen", null)], cats)[0].pick, "mob");
+  const spk = folderFallback([P("Κινητή Τηλεφωνία › Αξεσουάρ Ήχου › Φορητά Ηχεία", "spk", ["path"], true)], cats)[0];
+  assert.equal(spk.pick, "spk"); assert.equal(spk.sure, false); assert.ok(spk.candidates.some((c) => c.categoryId === "mob"));
+  // χωρίς γονέα: η κατηγορία της αδελφής με κοινή λέξη
+  assert.equal(folderFallback([P("IT › Οθόνες Υπολογιστών C › Οθόνες", "mon"), P("IT › Οθόνες Υπολογιστών C › Gaming Οθόνες", null)], cats)[1].pick, "mon");
+});
+
+test("μέρος ονόματος και λεξικό: «Καθαριστές Αέρα», «Προτζέκτορες-Προβο»", () => {
+  const nodes: CatNode[] = [
+    { id: "air", path: ["Κλιματισμός & Θέρμανση", "Ιονιστές - Υγραντήρες - Καθαριστές Αέρα"], groupS1Id: 1 }, { id: "tvc", path: ["Εικόνα και Ήχος", "Τηλεοράσεις & Αξεσουάρ", "Καθαριστικά"], groupS1Id: 2 },
+    { id: "pr", path: ["Εικόνα και Ήχος", "Home Cinema", "Projectors, Προβολείς"], groupS1Id: 3 },
+  ];
+  const ctx = { nodes, memory: {}, siblings: [] } as unknown as CatContext;
+  const m = (v: string) => matchCategory({ value: v, name: "x" }, ctx)?.categoryId ?? null;
+  assert.equal(m("Ψύξη & Θέρμανση › Καθαριστές Αέρα › Καθαριστές Αέρα"), "air");
+  assert.equal(m("Εικόνα & Ήχος › Προτζ-Προβ-Αξεσο › Προτζέκτορες-Προβο"), "pr");
+  assert.notEqual(matchCategory({ value: "Κινητή Τηλεφωνία › Μνήμη › microSD", name: "x" }, { nodes: [{ id: "mm", path: ["Εικόνα και Ήχος", "Ηχος", "Mini - Micro"], groupS1Id: 9 }], memory: {}, siblings: [] } as unknown as CatContext)?.categoryId, "mm");
+});
+
+test("folderFallback: χωρίς αδελφή στον ίδιο φάκελο → αδελφές στον ίδιο αρχικό φάκελο (Έξυπνη Μετακίνηση → Ηλεκτρικά Πατίνια)", () => {
+  const cats = [{ id: "gam", path: "Gaming" }, { id: "sc", path: "Gaming › Ηλεκτρικά Πατίνια" }, { id: "scall", path: "Gaming › Ηλεκτρικά Πατίνια › Όλα τα ηλεκτρικά πατίνια" },
+    { id: "scacc", path: "Gaming › Ηλεκτρικά Πατίνια › Αξεσουάρ" }];
+  const P = (path: string, pick: string | null, kinds: CatHow[] = ["path"]) => ({ path, key: categoryMemoryKey(path), raws: [path], rows: 3, names: [], candidates: pick ? [{ categoryId: pick, score: 1, share: 1, rows: 3, kinds, evidence: [] }] : [], pick, sure: false });
+  const out = folderFallback([P("Έξυπνη Μετακίνηση › Ηλεκτροκίνητα Οχήματ › e-Scooters", "sc"), P("Έξυπνη Μετακίνηση › Ηλεκτροκίνητα Οχήματ › ΑξεσουάρΗλεκτροκινητ", null),
+    P("Έξυπνη Μετακίνηση › Φόρτιση Ηλ. Οχημάτων › Φορτιστές Ηλ. Οχημάτ", null), P("Άλλο › Κάτι › Φορτιστές", null)], cats);
+  assert.equal(out[1].pick, "scacc"); // ίδιος φάκελος, παιδί «Αξεσουάρ»
+  assert.equal(out[2].pick, "sc"); assert.equal(out[2].sure, false); // ίδιος αρχικός φάκελος
+  assert.equal(out[3].pick, null); // άλλος αρχικός φάκελος: τίποτα
+  const nodes: CatNode[] = [{ id: "sc", path: ["Gaming", "Ηλεκτρικά Πατίνια"], groupS1Id: 1 }];
+  assert.equal(matchCategory({ value: "Έξυπνη Μετακίνηση › Ηλεκτροκίνητα Οχήματ › e-Scooters", name: "x" }, { nodes, memory: {}, siblings: [] } as unknown as CatContext)?.categoryId, "sc");
+});
+
+test("ομάδα χαρακτηριστικών: όνομα ομάδας ως όνομα κατηγορίας, και ετικέτες με νόημα («Μέγιστη ισχύς σε WATT» = «Ισχύς»)", () => {
+  const nodes: CatNode[] = [{ id: "spk", path: ["Εικόνα και Ήχος", "Ηχος", "Bluetooth Ηχεία"], groupS1Id: 1, group: "Φορητά Ηχεία" }, { id: "tv", path: ["Εικόνα και Ήχος", "Τηλεοράσεις"], groupS1Id: 2 }, { id: "fr", path: ["Λευκές", "Ψυγεία"], groupS1Id: 3 }];
+  const ctx = { nodes, memory: {}, siblings: [] } as unknown as CatContext;
+  assert.equal(matchCategory({ value: "Ήχος › Φορητά Ηχεία", name: "x" }, ctx)?.categoryId, "spk");
+  const gl = { 1: ["Ισχύς", "Σύνδεση", "Εταιρία"], 2: ["Διαγώνιος", "Ανάλυση", "Εταιρία"], 3: ["Χωρητικότητα", "Ενεργειακή κλάση", "Εταιρία"] };
+  const r = scoreCategories({ value: "", name: "Marshall Emberton", labels: ["Μέγιστη ισχύς σε WATT", "Τύπος σύνδεσης", "Χρώμα"] }, { ...ctx, groupLabels: gl } as CatContext);
+  assert.equal(r.candidates[0]?.categoryId, "spk");
+  assert.deepEqual(pathCoverage(["Μέγιστη ισχύς σε WATT", "Τύπος σύνδεσης", "Χρώμα"], gl[1]), { hit: 2, of: 2 });
 });

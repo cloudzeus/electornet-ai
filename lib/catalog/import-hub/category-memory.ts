@@ -34,10 +34,14 @@ export async function loadCategoryContext(brandIds: string[]): Promise<CatContex
     return { id: c.id, path, groupS1Id: g ? Number(g[1]) : null };
   });
   const groupIds = [...new Set(nodes.map((n) => n.groupS1Id).filter((g): g is number => g != null))];
-  const [defs, labelMem] = await Promise.all([
+  const [defs, labelMem, groups] = await Promise.all([
     db.s1SpecDef.findMany({ where: { groupS1Id: { in: groupIds }, missing: false, active: true }, select: { groupS1Id: true, name: true } }),
     loadLabelMemory(groupIds),
+    db.s1SpecGroup.findMany({ where: { s1Id: { in: groupIds } }, select: { s1Id: true, name: true } }),
   ]);
+  // το όνομα της ομάδας χαρακτηριστικών είναι κι αυτό όνομα της κατηγορίας (τεκμήριο διαδρομής)
+  const gName = new Map(groups.map((g) => [g.s1Id, g.name]));
+  for (const n of nodes as { groupS1Id: number | null; group?: string }[]) { const g = n.groupS1Id != null ? gName.get(n.groupS1Id) : undefined; if (g) n.group = g; }
   const groupLabels: Record<number, string[]> = {};
   for (const d of defs) (groupLabels[d.groupS1Id] ??= []).push(d.name);
   // ετικέτες του προμηθευτή που ο χρήστης έχει ήδη αντιστοιχίσει σε χαρακτηριστικό της ομάδας

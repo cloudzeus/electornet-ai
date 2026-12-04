@@ -97,7 +97,7 @@ export function valuesAfter(col: ColValues | undefined, headerRow: number): stri
 
 // ---------- Στόχοι ----------
 
-export const FIELD_KEYS: FieldKey[] = ["mtrl", "code", "name", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg"];
+export const FIELD_KEYS: FieldKey[] = ["mtrl", "code", "name", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
 
 /** Τιμή <option> για έναν στόχο: "field:name", "spec", "media:image", "brand", … */
 export function encodeTarget(t: Target): string {
@@ -241,9 +241,17 @@ export function parseConfig(raw: unknown): MappingConfig {
     ...(Object.keys(parseCellDecode(raw.specCellDecode)).length ? { specCellDecode: parseCellDecode(raw.specCellDecode) } : {}),
     ...(Object.keys(parseSpecValueMap(raw.specValueMap)).length ? { specValueMap: parseSpecValueMap(raw.specValueMap) } : {}),
     ...(Object.keys(parseSpecCellMap(raw.icecatMap)).length ? { icecatMap: parseSpecCellMap(raw.icecatMap) } : {}),
+    ...(parseExcludeCats(raw.excludeCats).length ? { excludeCats: parseExcludeCats(raw.excludeCats) } : {}),
     brandMap: parseMap(raw.brandMap), categoryMap: parseMap(raw.categoryMap), unitMap: parseMap(raw.unitMap), markMap: parseMap(raw.markMap),
     sheetBrandId: idOrNull(raw.sheetBrandId), sheetCategoryId: idOrNull(raw.sheetCategoryId), sheetUnitId: idOrNull(raw.sheetUnitId), sheetMarkId: idOrNull(raw.sheetMarkId),
   };
+}
+
+/** Εξαιρεμένες διαδρομές κατηγορίας: έως 2.000 κείμενα έως 500 χαρακτήρες, κενά πετιούνται. */
+export function parseExcludeCats(raw: unknown): string[] {
+  if (raw == null) return [];
+  if (!Array.isArray(raw) || raw.length > 2000 || raw.some((v) => typeof v !== "string" || v.length > 500)) throw new UserError("Μη έγκυρη λίστα εξαιρεμένων κατηγοριών.");
+  return [...new Set((raw as string[]).filter((v) => v.trim()))];
 }
 
 /** Μνήμη ετικετών κελιού χαρακτηριστικών: έως 200 ομάδες × 2000 ετικέτες, όνομα έως 80 χαρακτήρες. */
@@ -370,7 +378,14 @@ export type ColWhy = { kind: "hier"; link: HierLink; level: number } | { kind: "
  * 2. Περιεχόμενο: πάνω από αδύναμη πρόταση επικεφαλίδας (αγνόηση, όνομα, περιγραφή) — ίδια με το Όνομα, μακρύ ελληνικό κείμενο,
  *    αγγλικό αντίγραφο, λίγοι σύντομοι κωδικοί.
  */
-export function smartColumns(sh: Pick<InspectSheet, "links" | "profiles" | "same">, headers: string[], base: Target[]): { targets: Record<number, Target | "pathPart">; pathOrder: number[]; why: Record<number, ColWhy> } {
+/** Μερίδιο κελιών (με τις επαναλήψεις) που είναι ακριβώς μία από τις δικές μας μάρκες (χωρίς πεζά/τόνους/σημεία στίξης). */
+export function brandShare(col: ColValues | undefined, names: Set<string>): number {
+  if (!col || col.many || !names.size) return 0;
+  let all = 0, hit = 0;
+  for (const { v, n = 1 } of col.values) { all += n; if (names.has(sameKey(v))) hit += n; }
+  return all ? hit / all : 0;
+}
+export function smartColumns(sh: Pick<InspectSheet, "links" | "profiles" | "same"> & { cols?: ColValues[] }, headers: string[], base: Target[], brandNames: string[] = []): { targets: Record<number, Target | "pathPart">; pathOrder: number[]; why: Record<number, ColWhy> } {
   const targets: Record<number, Target | "pathPart"> = {}, why: Record<number, ColWhy> = {};
   const links = sh.links ?? [];
   const soft = (t: Target) => t.kind === "spec" || t.kind === "ignore" || t.kind === "category";
@@ -396,5 +411,14 @@ export function smartColumns(sh: Pick<InspectSheet, "links" | "profiles" | "same
     targets[i] = decodeTarget(f.target);
     why[i] = { kind: "content", finding: f };
   });
+  // 3. Μάρκα από τις τιμές: στήλη χωρίς ρητό στόχο που γράφει δικές μας μάρκες («fItemFamilyCode»: TP-Link · HUAWEI · MARSHALL)
+  const names = new Set(brandNames.map(sameKey).filter(Boolean));
+  if (names.size && !base.some((t) => t.kind === "brand")) {
+    const best = base.map((t, i) => ({ i, share: !locked.has(i) && !targets[i] && i !== nameCol && t.kind !== "category" ? brandShare(sh.cols?.[i], names) : 0 })).sort((a, b) => b.share - a.share)[0];
+    if (best && best.share >= 0.5) {
+      targets[best.i] = { kind: "brand" };
+      why[best.i] = { kind: "content", finding: { target: "brand", rule: "brands", sure: best.share >= 0.8, meter: best.share, why: `Δικές μας μάρκες σε ${Math.round(best.share * 100)}% των ειδών` } };
+    }
+  }
   return { targets, pathOrder, why };
 }

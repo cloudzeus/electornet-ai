@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-03T13:52:12.021Z",
+ "generatedAt": "2026-12-04T03:46:31.005Z",
  "routes": [
   {
    "route": "/admin",
@@ -3110,6 +3110,11 @@
    ],
    "changes": [
     {
+     "hash": "3a4d386f",
+     "date": "2026-12-03T15:53:03+02:00",
+     "text": "Κατάθεση σε τράπεζα: αυτόματη αντιστοίχιση με το webhook «Account Transaction Created» (2054) της Viva"
+    },
+    {
      "hash": "5070839c",
      "date": "2026-11-30T17:01:55+02:00",
      "text": "Παραγγελία: σταθερή αρίθμηση σε ταυτόχρονη παραγγελία, πλήρη στοιχεία παραστατικού στην καρτέλα"
@@ -3153,14 +3158,9 @@
      "hash": "ceb5fb84",
      "date": "2026-11-24T21:38:30+02:00",
      "text": "Μεταφορικά courier από το ASAP price calculator"
-    },
-    {
-     "hash": "1bdea99a",
-     "date": "2026-11-24T15:58:33+02:00",
-     "text": "Email προσωπικού: βήματα με τη σειρά, έκδοση voucher, δελτίο παράδοσης, εξηγήσεις"
     }
    ],
-   "updatedAt": "2026-11-30T17:01:55+02:00",
+   "updatedAt": "2026-12-03T15:53:03+02:00",
    "shots": {}
   },
   {
@@ -3362,12 +3362,17 @@
    ],
    "changes": [
     {
+     "hash": "3a4d386f",
+     "date": "2026-12-03T15:53:03+02:00",
+     "text": "Κατάθεση σε τράπεζα: αυτόματη αντιστοίχιση με το webhook «Account Transaction Created» (2054) της Viva"
+    },
+    {
      "hash": "e8a622ec",
      "date": "2026-11-24T15:27:33+02:00",
      "text": "Ιστορικό πληρωμής: κάθε προσπάθεια με την αιτία της, και σελίδα «Αποτυχημένες πληρωμές»"
     }
    ],
-   "updatedAt": "2026-11-24T15:27:33+02:00",
+   "updatedAt": "2026-12-03T15:53:03+02:00",
    "shots": {}
   },
   {
@@ -5405,6 +5410,12 @@
  ],
  "recent": [
   {
+   "hash": "3a4d386f",
+   "date": "2026-12-03T15:53:03+02:00",
+   "text": "Κατάθεση σε τράπεζα: αυτόματη αντιστοίχιση με το webhook «Account Transaction Created» (2054) της Viva",
+   "routes": []
+  },
+  {
    "hash": "7e1e8a37",
    "date": "2026-12-03T15:44:03+02:00",
    "text": "Πληρωμές: αντιστοίχιση Viva χωρίς webhook και ίδια παραγγελία όταν ο πελάτης ξαναστέλνει το ίδιο καλάθι",
@@ -5665,12 +5676,6 @@
    "hash": "29aef069",
    "date": "2026-12-03T04:36:04+02:00",
    "text": "Κέντρο εισαγωγής: έξυπνη αντιστοίχιση (πυρήνες)",
-   "routes": []
-  },
-  {
-   "hash": "168315b9",
-   "date": "2026-12-03T03:39:52+02:00",
-   "text": "Templates & excel → «Εισαγωγή»: αρχείο προμηθευτή (Excel/CSV) ή λίστα κωδικών δεν βγάζει πια σφάλμα",
    "routes": []
   }
  ],
@@ -6501,6 +6506,9 @@
   "foreign.categories-ai": [
    "components/admin/catalog/ForeignCategories.tsx"
   ],
+  "foreign.categories-cell": [
+   "components/admin/catalog/ForeignCategories.tsx"
+  ],
   "foreign.categories-rows": [
    "components/admin/catalog/ForeignCategories.tsx"
   ],
@@ -6735,6 +6743,12 @@
   ],
   "templates.elsewhere": [
    "components/admin/catalog/SupplierSheets.tsx"
+  ],
+  "foreign.draft": [
+   "components/admin/catalog/import-hub/DraftBar.tsx"
+  ],
+  "hub.drafts": [
+   "components/admin/catalog/import-hub/DraftList.tsx"
   ],
   "hub.upload": [
    "components/admin/catalog/import-hub/ImportHub.tsx"
@@ -7643,6 +7657,9 @@
   "foreign.pathcats.coverage": [
    "components/data-import/PathCategoryMapper.tsx"
   ],
+  "foreign.pathcats.similar": [
+   "components/data-import/PathCategoryMapper.tsx"
+  ],
   "hub.summary": [
    "components/data-import/PreviewSummary.tsx"
   ],
@@ -7657,6 +7674,12 @@
   ],
   "hub.retry": [
    "components/data-import/RunProgress.tsx"
+  ],
+  "foreign.specs.meaning": [
+   "components/data-import/TargetGroup.tsx"
+  ],
+  "foreign.specs.values.similar": [
+   "components/data-import/ValuesPanel.tsx"
   ],
   "hub.policy": [
    "components/data-import/WritePolicy.tsx"

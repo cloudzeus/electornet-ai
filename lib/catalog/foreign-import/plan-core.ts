@@ -1,6 +1,7 @@
 import type { CatHow, Source, PreviewRow, RowStatus as PreviewStatus } from "@/lib/data-import";
 import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 import { previewGroups, addChanges, diffOf, targetsOf, MATCHED, newItemNote, PRICE_LABEL, FLAG_LABEL, SOFTONE, ESHOP } from "@/lib/catalog/supplier-import-preview";
+import { gtin14 } from "@/lib/data-import/values";
 import { labelKey, normEan, barcodeKey, type ForeignRow, type MatchKind } from "@/lib/catalog/foreign-import/core";
 import { parseMoney, priceFrom, type Rounding } from "@/lib/catalog/pricing/markup";
 import { NO_CREATE_NOTE } from "@/lib/catalog/supplier-import-core";
@@ -171,6 +172,30 @@ export function sectionTitle(r: ForeignRow): boolean {
   return new Set(texts).size <= 1;
 }
 
+/** Σημειώσεις για νέο είδος με barcode που χάλασε από το Excel (`pickLostBarcodes`). */
+export const LOST_BARCODE = {
+  icecat: "Barcode από το Icecat: ταιριάζει με τα ψηφία που έμειναν στο αρχείο.",
+  none: "Το barcode χάλασε από το Excel και δεν βρέθηκε στο Icecat κάποιο που να ταιριάζει — μένει κενό.",
+  many: "Το barcode χάλασε από το Excel και ταιριάζουν πολλά barcode του Icecat — μένει κενό.",
+  taken: "Το barcode του Icecat υπάρχει ήδη σε άλλο είδος ή σε άλλη γραμμή — μένει κενό.",
+  off: "Το barcode χάλασε από το Excel — μένει κενό (η συμπλήρωση από Icecat είναι κλειστή).",
+} as const;
+
+/**
+ * Νέα είδη με χαλασμένο barcode: `cands[i]` = τα EAN του Icecat που ταιριάζουν με τα ψηφία που έμειναν (`sciMatches`).
+ * Μπαίνει μόνο όταν είναι ακριβώς ένα, δεν υπάρχει σε είδος του SoftOne (`taken`, GTIN-14) και δεν βγαίνει σε 2+ γραμμές.
+ */
+export function pickLostBarcodes(cands: string[][], taken: Set<string | null>): { ean: string | null; note: string }[] {
+  const seen = new Map<string | null, number>();
+  for (const m of cands) if (m.length === 1) seen.set(gtin14(m[0]), (seen.get(gtin14(m[0])) ?? 0) + 1);
+  return cands.map((m) => {
+    if (m.length > 1) return { ean: null, note: LOST_BARCODE.many };
+    if (!m.length) return { ean: null, note: LOST_BARCODE.none };
+    const g = gtin14(m[0]);
+    return taken.has(g) || seen.get(g) !== 1 ? { ean: null, note: LOST_BARCODE.taken } : { ean: m[0], note: LOST_BARCODE.icecat };
+  });
+}
+
 /** Σημείωση στις γραμμές με τιμή όταν η εγγραφή τιμής web (S1_WEB_PRICE_WRITE) είναι κλειστή. */
 export const PRICE_OFF_NOTE = "Η τιμή δεν θα γραφτεί — η εγγραφή τιμής δεν έχει ενεργοποιηθεί.";
 
@@ -250,7 +275,7 @@ export const mergeRowFlags = (cur: WebExcludedOpts | undefined, rows: Record<num
 /** Γραμμή «Σε αναμονή» (κλειστή εγγραφή στο SoftOne): στην προεπισκόπηση είναι ενημέρωση με τα επίπεδα SoftOne σε αναμονή. */
 export const WAITING_NOTE = "Σε αναμονή: η εγγραφή στο SoftOne είναι κλειστή — όσα γράφονται εκεί δεν γράφονται τώρα.";
 export const PREVIEW_STATUS: Record<RowStatus, PreviewStatus> = { new: "create", update: "update", waiting: "update", unchanged: "unchanged", problem: "problem" };
-export const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", file: "ίδια με γνωστά είδη του αρχείου", specs: "τα χαρακτηριστικά του", icecat: "Icecat", eprel: "EPREL", synonym: "συνώνυμο (λεξικό)", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου", row: "το διάλεξες για αυτό το είδος" };
+export const CAT_SOURCE: Record<NonNullable<ForeignPlanRow["categoryHow"]>, string> = { memory: "μνήμη", path: "διαδρομή κελιού", sibling: "παρόμοιο είδος", keywords: "λέξεις του ονόματος", file: "ίδια με γνωστά είδη του αρχείου", specs: "τα χαρακτηριστικά του", icecat: "Icecat", eprel: "EPREL", synonym: "συνώνυμο (λεξικό)", folder: "ίδιος φάκελος του αρχείου", ai: "AI (το διάλεξες)", column: "στήλη του αρχείου", sheet: "φύλλο του αρχείου", row: "το διάλεξες για αυτό το είδος" };
 /** Νέο είδος με αβέβαιη πρόταση κατηγορίας: δεν εφαρμόζεται χωρίς ρητή επιλογή από τις υποψήφιες. */
 export const NO_CATEGORY_YET = "Χωρίς κατηγορία: διάλεξε μία από τις προτάσεις";
 const eur = (n: number) => `${n.toLocaleString("el-GR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;

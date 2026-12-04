@@ -87,23 +87,56 @@ export function gs1Valid(d: string): boolean {
   return (10 - (sum % 10)) % 10 === Number(d[d.length - 1]);
 }
 
+/** Ένα κελί ως ψηφία, χωρίς τα σκουπίδια του Excel/CSV: «'…», «="…"», κενά/NBSP, παύλες, «,00», χιλιάδες, επιστημονική χωρίς χαμένα ψηφία. */
+function eanDigits(v: string): string | null {
+  const s = v.trim().replace(/^="(.*)"$/, "$1").replace(/^'/, "").replace(/[\s\u00A0\u202F]/g, "").replace(/(\d)-(?=\d)/g, "$1");
+  let m: RegExpExecArray | null;
+  if ((m = /^(\d+)(?:[.,]0*)?$/.exec(s))) return m[1];
+  // χιλιάδες «5.213.020.000.005» / «5,213,020,000,005» (ίδιο διαχωριστικό, 2+ ομάδες) και προαιρετικά «,00» με το άλλο
+  if ((m = /^(\d{1,3}(?:([.,])\d{3}){2,})(?:(?!\2)[.,]0+)?$/.exec(s))) return m[1].replace(/\D/g, "");
+  if ((m = /^(\d+)(?:[.,](\d+))?[eE]\+?(\d+)$/.exec(s))) {
+    const frac = m[2] ?? "";
+    return frac.length === Number(m[3]) ? m[1] + frac : null; // θα χρειαζόταν συμπλήρωση με μηδενικά = χαμένα ψηφία
+  }
+  return null;
+}
+
 /**
- * Έγκυρο EAN/UPC/GTIN ως ψηφία ή null (λάθος ψηφίο ελέγχου = άκυρο). Η επιστημονική μορφή (Excel) δεχόμαστε μόνο όταν δεν
- * έχουν χαθεί ψηφία. 9–11 ψηφία = EAN-13/UPC-A που το Excel έχασε τα αριστερά μηδενικά → συμπληρώνεται σε 13.
+ * Έγκυρο EAN/UPC/GTIN ως ψηφία ή null (λάθος ψηφίο ελέγχου = άκυρο). Δέχεται τις μορφές που αφήνει το Excel όταν ΔΕΝ έχουν
+ * χαθεί ψηφία (`eanDigits`)· δύο κωδικοί στο ίδιο κελί («… / …», «;», «|», «,» πριν από 8+ ψηφία, 2+ κενά) → ο πρώτος έγκυρος. 9–11 ψηφία =
+ * EAN-13/UPC-A που το Excel έχασε τα αριστερά μηδενικά → συμπληρώνεται σε 13. Ποτέ μαντεψιά ψηφίων.
  * Η μορφή που επιστρέφεται είναι αυτή που γράφεται· για σύγκριση/αναζήτηση χρησιμοποίησε το `gtin14`.
  */
 export function normEan(v: string): string | null {
-  const s = txt(v).replace(/\s+/g, "");
-  let d: string | null = null;
-  let m: RegExpExecArray | null;
-  if ((m = /^(\d+)(?:\.0*)?$/.exec(s))) d = m[1];
-  else if ((m = /^(\d+)(?:\.(\d+))?[eE]\+?(\d+)$/.exec(s))) {
-    const frac = m[2] ?? "";
-    if (frac.length !== Number(m[3])) return null; // θα χρειαζόταν συμπλήρωση με μηδενικά = χαμένα ψηφία
-    d = m[1] + frac;
+  const s = txt(v);
+  for (const part of [s, ...s.split(/\s*[/;|]\s*|\s*,\s*(?=\d{8})|\s{2,}|\s+-\s+/)]) {
+    const d = eanDigits(part);
+    if (d && d.length >= 8 && d.length <= 14 && !/^0+$/.test(d) && gs1Valid(d)) return d.length >= 9 && d.length <= 11 ? d.padStart(13, "0") : d;
   }
-  if (!d || d.length < 8 || d.length > 14 || /^0+$/.test(d) || !gs1Valid(d)) return null;
-  return d.length >= 9 && d.length <= 11 ? d.padStart(13, "0") : d;
+  return null;
+}
+
+/** Barcode σε επιστημονική μορφή που έχασε ψηφία («5,21302E+12»): τα σημαντικά ψηφία που έμειναν και το πραγματικό μήκος (χωρίς αριστερά μηδενικά). */
+export function sciHint(v: string): { digits: string; length: number } | null {
+  const m = /^(\d+)(?:[.,](\d+))?[eE]\+?(\d+)$/.exec(txt(v));
+  if (!m || normEan(v)) return null;
+  const digits = (m[1] + (m[2] ?? "")).replace(/^0+/, ""), length = m[1].replace(/^0+/, "").length + Number(m[3]);
+  return digits && digits.length < length ? { digits, length } : null;
+}
+
+/** Το έγκυρο EAN `ean` ταιριάζει με τα ψηφία που έμειναν στο χαλασμένο κελί: ίδιο μήκος και, στρογγυλεμένο όπως το Excel στα ίδια σημαντικά ψηφία, ίδιο. */
+export function sciCompatible(broken: string, ean: string): boolean {
+  const h = sciHint(broken), e = normEan(ean)?.replace(/^0+/, "");
+  if (!h || !e || e.length !== h.length) return false;
+  // στρογγύλευση μισό-προς-τα-πάνω: το πρώτο ψηφίο που κόπηκε ≥ 5 → +1 (έως 14 ψηφία: ακέραιοι ακριβείς στο Number)
+  return Number(e.slice(0, h.digits.length)) + (e[h.digits.length] >= "5" ? 1 : 0) === Number(h.digits);
+}
+
+/** Τα EAN της λίστας που ταιριάζουν με το χαλασμένο κελί, ένα ανά GTIN — μόνο όταν βγαίνει ακριβώς ένα είναι ασφαλές να μπει. */
+export function sciMatches(broken: string, eans: string[]): string[] {
+  const out = new Map<string | null, string>();
+  for (const e of eans) if (sciCompatible(broken, e) && !out.has(gtin14(e))) out.set(gtin14(e), normEan(e)!);
+  return [...out.values()];
 }
 
 /** Κλειδί σύγκρισης EAN: GTIN-14 (αριστερά μηδενικά ως τα 14) — «012345678905», «0012345678905» και «12345678905» είναι το ίδιο. */

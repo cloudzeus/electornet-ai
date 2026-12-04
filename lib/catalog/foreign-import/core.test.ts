@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf, fieldsFromLabel, moreSuggestions, columnFedFields, icecatFieldsInto, bodyQuality } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf, fieldsFromLabel, moreSuggestions, columnFedFields, icecatFieldsInto, bodyQuality, wordInText, nameWordSuggestions, nameLabel, isNameLabel } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -200,6 +200,9 @@ test("suggestTarget: επικεφαλίδες προμηθευτών που πα
   assert.deepEqual(suggestTarget("Model"), F("factoryCode"));
   assert.deepEqual(suggestTarget("Net weight"), F("weightKg"));
   assert.deepEqual(suggestTarget("Βάρος"), F("weightKg"));
+  assert.deepEqual(suggestTarget("Καθαρό βάρος"), F("weightKg"));
+  // μικτό βάρος / βάρος συσκευασίας → grossWeightKg (όχι το γενικό βάρος)
+  for (const h of ["Βάρος συσκευασίας", "Μικτό βάρος", "Μικτό Βάρος (kg)", "Gross weight", "Package weight", "Shipping weight", "Weight (gross)", "gross_weight"]) assert.deepEqual(suggestTarget(h), F("grossWeightKg"), h);
   assert.deepEqual(suggestTarget("Net"), { kind: "cost" });
   for (const h of ["Vendor code", "Vendor", "Κωδικός προμηθευτή", "Supplier code", "Κωδικός χρώματος", "Color code", "Κατηγορία ΦΠΑ", "VAT category", "ΦΠΑ"]) {
     assert.deepEqual(suggestTarget(h), { kind: "ignore" }, h);
@@ -610,6 +613,19 @@ test("toRows: κατάσταση προμηθευτή (statusMap > αυτόμα�
   assert.deepEqual(rows.map((r) => r.supplierStatus), ["obsolete", "active", "obsolete"]);
 });
 
+test("toRows: εξαιρεμένη διαδρομή / κατηγορία → οι γραμμές της δεν μπαίνουν καθόλου (excludeCats)", () => {
+  const m = [["k", "G", "C"], ["A", "Κινητή Τηλεφωνία", "SIM Cards"], ["B", "Κινητή Τηλεφωνία", "Θήκες"], ["C", "B2B Λύσεις", "Signage"]];
+  const rows = toRows(m, 0, { columns: { 0: { kind: "field", key: "code" } }, pathColumns: [1, 2], brandMap: {}, categoryMap: {}, excludeCats: ["Κινητή Τηλεφωνία > SIM Cards", "B2B Λύσεις > Signage"] });
+  assert.deepEqual(rows.map((r) => r.fields.code), ["B"]);
+  // και με απλή στήλη κατηγορίας
+  const one = toRows([["k", "cat"], ["A", "SIM"], ["B", "Θήκες"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "category" } }, brandMap: {}, categoryMap: {}, excludeCats: ["SIM"] });
+  assert.deepEqual(one.map((r) => r.fields.code), ["B"]);
+  // θυμάται με την αποθηκευμένη αντιστοίχιση (επόμενο αρχείο του ίδιου προμηθευτή)
+  const saved = configToSaved({ columns: {}, brandMap: {}, categoryMap: {}, excludeCats: ["SIM"] }, ["k", "cat"]);
+  assert.deepEqual(configForHeaders(saved, ["k", "cat"]).excludeCats, ["SIM"]);
+  assert.equal(configToSaved({ columns: {}, brandMap: {}, categoryMap: {} }, ["k"]).excludeCats, undefined);
+});
+
 test("toRows: κατηγορία από πολλές στήλες (pathColumns) με τον χάρτη της διαδρομής", () => {
   const m = [["k", "G", "C", "S1", "S2"], ["A", "Κινητή Τηλεφωνία", "Wearables1", "Smartwatch2", ""]];
   const rows = toRows(m, 0, { columns: { 0: { kind: "field", key: "code" } }, pathColumns: [1, 2, 3, 4], brandMap: {}, categoryMap: { "Κινητή Τηλεφωνία > Wearables1 > Smartwatch2": "c9" } });
@@ -718,6 +734,8 @@ test("σύνθετη στήλη: με αποκωδικοποίηση γράφε�
 test("barcode σε επιστημονική μορφή («1,21E+12») δεν περνά (ούτε για εύρεση ούτε για εγγραφή)", () => {
   const rows = toRows([["k", "ean"], ["A", "1,21E+12"], ["B", "4006381333931"]], 0, { columns: { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "barcode" } }, brandMap: {}, categoryMap: {} });
   assert.deepEqual(rows.map((r) => r.fields.barcode), [undefined, "4006381333931"]);
+  // τα ψηφία που έμειναν κρατιούνται ως ίχνος (για το Icecat στα νέα), όχι ως barcode
+  assert.deepEqual(rows.map((r) => r.barcodeHint), ["1,21E+12", undefined]);
 });
 
 test("suggestTarget με δείγματα: διαστάσεις / σύνθετο κελί → composite (χωρίς αποκωδικοποίηση)· «Βάρος» με δύο τιμές → composite", () => {
@@ -908,4 +926,80 @@ test("14f-2 «υπάρχει» στο όνομα της ετικέτας → π�
   // στόχος Ναι/Όχι: όπως πριν
   const yn = moreSuggestions([L("Wi-Fi πρότυπα", ["Wi-Fi 6 (802.11ax)"])], [{ key: "WiFi", name: "WiFi", existing: [{ value: "Ναι", count: 30 }, { value: "Όχι", count: 3 }] }]);
   assert.equal(yn[0].evidence?.transform, "υπάρχει τιμή → Ναι");
+});
+
+import { meaningSuggestions } from "./core";
+test("meaningSuggestions: τιμές = δικές μας τιμές (α), όνομα = δική μας τιμή (β), ποτέ βέβαιες, όχι σε πιασμένο στόχο", () => {
+  const defs = [
+    { key: "Σύνδεση", name: "Σύνδεση", existing: [{ value: "Ασύρματη", count: 7 }, { value: "Bluetooth", count: 3 }, { value: "3,5 mm", count: 3 }] },
+    { key: "Χρώμα", name: "Χρώμα", existing: [{ value: "Μαύρο", count: 9 }] },
+  ];
+  const lab = (label: string, samples: string[], key: string | null = null, how = "none") => ({ label, samples, key, how });
+  // (α) «Συμβατότητα: Bluetooth» → Σύνδεση· η «Bluetooth: 5.3» δεν παίρνει τον ίδιο στόχο
+  const a = meaningSuggestions([lab("Bluetooth", ["5.3", "5.2"]), lab("Συμβατότητα", ["Bluetooth"])], defs); // η σειρά του αρχείου δεν μετρά
+  assert.equal(a.labels[1].key, "Σύνδεση"); assert.equal(a.labels[1].how, "meaning"); assert.equal(a.labels[1].sure, false);
+  assert.equal(a.labels[0].key, null);
+  // (β) μόνη της η «Bluetooth: 5.3 / Όχι» → Σύνδεση με υπόδειξη τιμής προς «Bluetooth» (όχι για το «Όχι»)
+  const b = meaningSuggestions([lab("Bluetooth", ["5.3", "Όχι"])], defs);
+  assert.equal(b.labels[0].key, "Σύνδεση"); assert.match(b.labels[0].evidence!.reason, /είναι τιμή μας/);
+  assert.deepEqual(Object.values(b.hints["Σύνδεση"]).map((h) => h.to), ["Bluetooth"]);
+  // πιασμένος στόχος, αριθμοί, μνήμη: τίποτα
+  assert.equal(meaningSuggestions([lab("Χ", ["x"], "Σύνδεση", "exact"), lab("Συμβατότητα", ["Bluetooth"])], defs).labels[1].key, null);
+  assert.equal(meaningSuggestions([lab("Ισχύς", ["20W", "50 W"])], defs).labels[0].key, null);
+  assert.equal(meaningSuggestions([lab("Bluetooth", ["5.3"], null, "memory")], defs).labels[0].key, null);
+  // μόνο μία κοινή λέξη ανάμεσα σε πολλές άσχετες: όχι
+  assert.equal(meaningSuggestions([lab("Τύπος", ["Bluetooth", "Android", "iOS"])], defs).labels[0].key, null);
+});
+
+test("wordInText: ολόκληρη λέξη χωρίς τόνους, η μεγαλύτερη φράση, δύο διαφορετικές = τίποτα", () => {
+  assert.equal(wordInText("Ηχείο JBL Go 4 ΜΑΥΡΟ", ["Μαύρο", "Λευκό"]), "Μαύρο");
+  assert.equal(wordInText("Ηχείο Μαυροβούνιο", ["Μαύρο"]), null); // όχι μέρος λέξης
+  assert.equal(wordInText("Θήκη Μαύρο Ματ", ["Μαύρο", "Μαύρο Ματ"]), "Μαύρο Ματ");
+  assert.equal(wordInText("Διαθέσιμο σε Μαύρο / Λευκό", ["Μαύρο", "Λευκό"]), null);
+  assert.equal(wordInText("Ακουστικά Bluetooth 5.3", ["Bluetooth", "Wi-Fi"]), "Bluetooth");
+  assert.equal(wordInText("USB-C (2m)", ["Wi-Fi", "Ok"]), null); // κάτω από 3 γράμματα δεν μετρά
+});
+
+test("nameWordSuggestions: πρόταση από νόημα μόνο σε ελεύθερο στόχο, μνήμη = βέβαιη, απόρριψη = τίποτα, κοινή λέξη = τίποτα", () => {
+  const rows = [{ name: "Ηχείο Go Μαύρο" }, { name: "Ηχείο Flip Λευκό" }, { name: "Ηχείο Clip" }, { name: "Ηχείο Mini", descText: "Σύνδεση Bluetooth" }];
+  const defs = [
+    { key: "Χρώμα", name: "Χρώμα", existing: [{ value: "Μαύρο", count: 9 }, { value: "Λευκό", count: 4 }] },
+    { key: "Σύνδεση", name: "Σύνδεση", existing: [{ value: "Bluetooth", count: 9 }] },
+    { key: "Εταιρία", name: "Εταιρία", auto: "από τη στήλη μάρκας", existing: [{ value: "Clip", count: 1 }] },
+    { key: "Τύπος", name: "Τύπος", existing: [{ value: "Clip", count: 1 }, { value: "Mini", count: 1 }] },
+    { key: "Είδος", name: "Είδος", existing: [{ value: "Mini", count: 1 }] },
+  ];
+  const out = nameWordSuggestions(rows, defs, new Set(), {}, new Map([[labelNorm("Χρώμα"), 2]]));
+  const c = out.find((l) => l.key === "Χρώμα")!;
+  assert.equal(c.label, nameLabel("Χρώμα"));
+  assert.ok(isNameLabel(labelNorm(c.label)));
+  assert.equal(c.how, "meaning"); assert.equal(c.sure, false); assert.equal(c.count, 2);
+  assert.deepEqual(c.samples.sort(), ["Λευκό", "Μαύρο"]);
+  assert.match(c.evidence!.reason, /2 από 4 είδη.*2 άλλες ομάδες/);
+  const conn = out.find((l) => l.key === "Σύνδεση")!; // 1 στα 4 (25 % ≥ 20 %), από την περιγραφή — λέγεται ρητά
+  assert.deepEqual(conn.samples, ["Bluetooth"]);
+  assert.match(conn.evidence!.reason, /^η περιγραφή έχει .*από περιγραφή π\.χ\. «Ηχείο Mini» → Bluetooth, έλεγξέ το/);
+  assert.ok(!nameWordSuggestions([...rows, ...rows.slice(0, 3)], defs, new Set()).some((l) => l.key === "Σύνδεση")); // 1 στα 7: λίγο
+  assert.ok(!out.some((l) => l.key === "Εταιρία")); // αυτόματο
+  assert.ok(!out.some((l) => l.key === "Είδος" || l.key === "Τύπος" && l.samples.includes("Mini"))); // «Mini» ανήκει σε δύο
+  // πιασμένος στόχος → τίποτα· μνήμη → βέβαιη ακόμη κι αν πιασμένος· απόρριψη στη μνήμη → τίποτα
+  assert.ok(!nameWordSuggestions(rows, defs, new Set(["Χρώμα"])).some((l) => l.key === "Χρώμα"));
+  const k = labelNorm(nameLabel("Χρώμα"));
+  assert.equal(nameWordSuggestions(rows, defs, new Set(["Χρώμα"]), { [k]: "Χρώμα" }).find((l) => l.key === "Χρώμα")?.how, "memory");
+  const no = nameWordSuggestions(rows, defs, new Set(), { [k]: "ignore" }).find((l) => l.label === nameLabel("Χρώμα"))!;
+  assert.equal(no.key, null); assert.equal(no.how, "memory"); // ρητό «Όχι»: μένει ως αγνόηση, όχι πρόταση
+});
+
+test("toRows / applyCellsLater: η λέξη του ονόματος γράφει μόνο με στόχο στο specCellMap και μόνο σε κενό", () => {
+  const k = labelNorm(nameLabel("Χρώμα"));
+  const m = [["Όνομα", "Χρώμα"], ["Ηχείο Go Μαύρο", ""], ["Ηχείο Flip Μαύρο", "Κόκκινο"]];
+  const base = { columns: { 0: { kind: "field", key: "name" }, 1: { kind: "spec", label: "Χρώμα" } } as Record<number, Target>, brandMap: {}, categoryMap: {}, sheetCategoryId: "c1", specNameWords: { "7": { [k]: ["Μαύρο", "Λευκό"] } } };
+  const g = (c: string) => (c === "c1" ? 7 : null);
+  assert.deepEqual(toRows(m, 0, base, undefined, g).map((r) => r.specs["Χρώμα"]), [undefined, "Κόκκινο"]); // χωρίς «Δέξου»
+  const yes = { ...base, specCellMap: { "7": { [k]: "Χρώμα" } } };
+  assert.deepEqual(toRows(m, 0, yes, undefined, g).map((r) => r.specs["Χρώμα"]), ["Μαύρο", "Κόκκινο"]); // η στήλη μετρά πρώτη
+  assert.equal(toRows(m, 0, { ...yes, specCellMap: { "7": { [k]: "ignore" } } }, undefined, g)[0].specs["Χρώμα"], undefined);
+  // καταρράκτης: κατηγορία βρέθηκε αργότερα
+  const later = applyCellsLater({ rowNo: 2, fields: { name: "Ηχείο Λευκό" }, specs: {}, categoryId: "c1" } as unknown as ForeignRow, 7, { [k]: "Χρώμα" }, undefined, { [k]: ["Μαύρο", "Λευκό"] });
+  assert.equal(later.specs["Χρώμα"], "Λευκό");
 });

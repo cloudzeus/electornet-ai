@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import { AlertTriangle, Check, Copy, FileText, Globe, Ban, Info, ListChecks, Lightbulb, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, Copy, FileText, Globe, Ban, Info, ListChecks, Lightbulb, Loader2, Sparkles, X } from "lucide-react";
 import { ChoiceSelect, Tag, type Choice, type Tone } from "./ChoiceSelect";
 import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
 import type { Existing, TVGroup, TVLabel, TVTarget, TargetStatus, RestDest } from "@/lib/data-import";
@@ -9,15 +9,18 @@ import type { Existing, TVGroup, TVLabel, TVTarget, TargetStatus, RestDest } fro
 export type CellLabel = TVLabel;
 /** Ομάδα χαρακτηριστικών: οι στόχοι της (με τις δικές μας τιμές) και οι ετικέτες του αρχείου. */
 /** `options`: επιλογές του χαρακτηριστικού · `memory`: μνήμη τιμών (valueNorm → τιμή) — για το ίδιο «τι θα γραφτεί» με την εγγραφή */
-export type CellGroup = Omit<TVGroup, "targets"> & { items?: number; targets: (TVTarget & { existing?: Existing; distinct?: number; options?: string[]; memory?: Record<string, string> })[] };
+export type CellGroup = Omit<TVGroup, "targets"> & { items?: number; targets: (TVTarget & { existing?: Existing; distinct?: number; options?: string[]; memory?: Record<string, string>; /** ίδια απόφαση τιμής σε άλλη ομάδα (πρόταση) */ hints?: Record<string, { to: string; group?: string; why?: string }> })[] };
 
 /** Μία γραμμή στόχου, έτοιμη για εμφάνιση (την υπολογίζει ο καλών από το `targetRows`). `source`: 14e προσθέτει Icecat / EPREL. */
 export type TargetView = {
   key: string; name: string; kind: "spec" | "field"; status: TargetStatus; source: "file" | "auto" | "empty" | "icecat" | "eprel";
   /** η ετικέτα του αρχείου (κείμενο) */ label?: string; /** από πού, όταν είναι αυτόματο */ autoText?: string;
-  tag?: { tone: Tone; text: string }; /** «τιμή αρχείου» → «τι θα γραφτεί» */ example?: string; /** η τιμή δεν διαβάζεται: τίποτα δεν γράφεται (προειδοποίηση) */ exampleWarn?: boolean; /** τεκμήρια σε απλά ελληνικά */ why: string[];
+  tag?: { tone: Tone; text: string }; /** «τιμή αρχείου» → «τι θα γραφτεί» */ example?: string; /** τι θα γραφτεί (πρώτο δείγμα), μεγάλο */ write?: string;
+  /** μία επιλογή για όλα τα είδη μέσα στη γραμμή (σειρά αξόνων διαστάσεων, μονάδα) */ axes?: { ask: string; options: AxisOption[]; unit?: { ask: string; options: AxisOption[] } };
+  /** τεκμήρια που δεν αρκούν μόνα τους (π.χ. «1 από 15»): ουδέτερα, όχι πράσινο ✓ */ weakWhy?: string[]; /** πρόταση του ελέγχου νοήματος */ meaning?: boolean; /** η «ετικέτα» είναι λέξη του ονόματος/της περιγραφής, όχι ετικέτα του αρχείου */ fromName?: boolean; /** η τιμή δεν διαβάζεται: τίποτα δεν γράφεται (προειδοποίηση) */ exampleWarn?: boolean; /** τεκμήρια σε απλά ελληνικά */ why: string[];
   /** τρέχουσα ετικέτα (κλειδί) ή "" */ value: string; options: Choice[]; /** πρόταση που θέλει «Δέξου» */ proposalKey?: string;
 };
+export type AxisOption = { key: string; label: string; on: boolean; pick: () => void };
 export type RestPill = { key: string; label: string; count: number; /** προορισμός διαφορετικός από τον κοινό */ own?: string };
 
 const NONE = "__none";
@@ -43,29 +46,53 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
 }) {
   const L = labels.cells.group, aiId = useId();
   const [all, setAll] = useState(false), [edit, setEdit] = useState<string | null>(null), [copied, setCopied] = useState(false), [restAllDone, setRestAllDone] = useState(false);
+  /** γραμμές με πρόταση όπου ο χρήστης ζήτησε «Άλλη ετικέτα…» (εμφανίζεται η λίστα) */
+  const [other, setOther] = useState<Set<string>>(new Set());
+  const meanings = rows.filter((r) => r.meaning && r.proposalKey).length;
+  const bar = [{ n: counts.ready, c: "#1e3a8a", t: L.legendFile }, { n: counts.auto, c: "#9aa3b5", t: L.legendAuto }, { n: counts.look, c: "#e0b25a", t: L.legendLook }, { n: counts.empty, c: "#e8a39a", t: L.legendEmpty }];
+  const total = bar.reduce((a, b) => a + b.n, 0) || 1;
   const specs = rows.filter((r) => r.kind === "spec"), fields = rows.filter((r) => r.kind === "field");
   const shown = all ? rest : rest.slice(0, 12), editing = rest.find((r) => r.key === edit);
   const row = (r: TargetView) => (
     <li key={r.key} className={`grid gap-2 px-4 py-3 min-w-0 md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_minmax(0,15rem)] md:items-center ${r.status === "look" ? "bg-[#fbf0db]/40" : ""}`}>
       <b className={`font-semibold text-[length:var(--fs-15)] [overflow-wrap:anywhere] ${r.status === "empty" ? "text-eu-muted" : "text-eu-ink"}`}>{r.name}</b>
       <div className="grid gap-1 min-w-0">
+        {r.write && <span className={`font-semibold text-[length:var(--fs-17)] [overflow-wrap:anywhere] tabular-nums ${r.status === "look" ? "text-[#73480a]" : "text-eu-ink"}`}>{r.write}</span>}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-[length:var(--fs-14)]">
           <span className={`rounded-md px-2 py-0.5 font-semibold text-[length:var(--fs-13)] ${SRC[r.source]}`}>{r.source === "file" ? L.file : r.source === "auto" ? L.auto : r.source === "empty" ? L.empty : r.source === "icecat" ? "Icecat" : "EPREL"}</span>
-          {r.label && <span className="min-w-0 [overflow-wrap:anywhere] text-eu-ink-2">«{r.label}»</span>}
+          {r.tag && <Tag tone={r.tag.tone}>{r.tag.text}</Tag>}
+          {r.label && (r.fromName
+            ? <span className="min-w-0 [overflow-wrap:anywhere] text-eu-ink-2">{L.fromName}</span>
+            : <span className="min-w-0 [overflow-wrap:anywhere] text-eu-ink-2">{L.labelOf} <b className="font-semibold">«{r.label}»</b></span>)}
           {r.autoText && <span className="text-eu-ink-3">{r.autoText}</span>}
           {r.source === "empty" && !r.label && <span className="text-eu-muted">{L.emptyText}</span>}
-          {r.tag && <Tag tone={r.tag.tone}>{r.tag.text}</Tag>}
         </span>
         {r.example && (r.exampleWarn
           ? <span className="inline-flex items-start gap-1.5 text-[#73480a] text-[length:var(--fs-14)] [overflow-wrap:anywhere] tabular-nums"><AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden />{r.example}</span>
           : <span className="text-eu-ink-3 text-[length:var(--fs-14)] [overflow-wrap:anywhere] tabular-nums">{r.example}</span>)}
-        {r.why.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-eu-muted text-[length:var(--fs-13)]">{r.why.map((w) => <span key={w} className="inline-flex items-center gap-1"><Check className="size-3.5 text-eu-green" aria-hidden />{w}</span>)}</span>}
+        {r.axes && [{ ask: r.axes.ask, options: r.axes.options }, ...(r.axes.unit ? [r.axes.unit] : [])].map((q) => (
+          <div key={q.ask} className="grid gap-1.5 min-w-0">
+            <span className="text-[#73480a] text-[length:var(--fs-14)]">{q.ask}</span>
+            <div role="group" aria-label={q.ask} className="flex flex-wrap gap-2 min-w-0">{q.options.map((o) => (
+              <button key={o.key} type="button" aria-pressed={o.on} onClick={o.pick} className={`min-h-11 max-w-full rounded-[10px] border px-3 text-left font-semibold text-[length:var(--fs-14)] tabular-nums [overflow-wrap:anywhere] ${o.on ? "border-eu-navy bg-eu-navy text-white" : "border-eu-line bg-white text-eu-ink hover:bg-eu-surface"}`}>{o.label}</button>
+            ))}</div>
+          </div>
+        ))}
+        {r.why.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-eu-muted text-[length:var(--fs-13)]">{r.why.map((w) => (
+          <span key={w} className="inline-flex items-center gap-1">{r.weakWhy?.includes(w) ? <Info className="size-3.5 text-eu-muted" aria-label={L.weak} /> : <Check className="size-3.5 text-eu-green" aria-hidden />}{w}</span>
+        ))}</span>}
       </div>
-      <div className="flex items-center gap-2 min-w-0">
-        <ChoiceSelect label={fmt(L.pick, { t: r.name })} value={r.value || (r.status === "look" ? "" : NONE)} placeholder={labels.pick.choose}
-          // EPREL: η κλάση γράφεται όταν βρεθεί (διακόπτης του Κέντρου) — «Κανένα» εδώ θα έλεγε ψέματα
-          choices={[...(r.source === "eprel" ? [] : [{ key: NONE, label: r.autoText ? L.autoPick : L.none }]), ...r.options]} onChange={(k) => onPick(r.key, k === NONE ? null : k)} />
-        {r.proposalKey && <button type="button" onClick={() => onPick(r.key, r.proposalKey!)} className="shrink-0 min-h-11 rounded-[10px] bg-eu-navy px-3 font-semibold text-white text-[length:var(--fs-14)]">{L.acceptOne}</button>}
+      <div className="flex flex-wrap items-center gap-2 min-w-0">
+        {r.proposalKey && !other.has(r.key) ? <>
+          {/* πρόταση: «Δέξου / Όχι» στη θέση της λίστας· «Άλλη ετικέτα…» ανοίγει τη λίστα */}
+          <button type="button" onClick={() => onPick(r.key, r.proposalKey!)} className="flex-1 min-h-11 rounded-[10px] bg-eu-navy px-3 font-semibold text-white text-[length:var(--fs-14)]">{L.acceptOne}</button>
+          <button type="button" onClick={() => onPick(r.key, null)} className="inline-flex items-center gap-1.5 min-h-11 rounded-[10px] border border-eu-line bg-white px-3 font-semibold text-eu-ink text-[length:var(--fs-14)]"><X className="size-4" aria-hidden />{L.no}</button>
+          <button type="button" onClick={() => setOther((o) => new Set(o).add(r.key))} className="min-h-11 px-1 font-semibold text-eu-blue text-[length:var(--fs-13)]">{L.other}</button>
+        </> : (
+          <ChoiceSelect label={fmt(L.pick, { t: r.name })} value={r.value || (r.status === "look" ? "" : NONE)} placeholder={labels.pick.choose}
+            // EPREL: η κλάση γράφεται όταν βρεθεί (διακόπτης του Κέντρου) — «Κανένα» εδώ θα έλεγε ψέματα
+            choices={[...(r.source === "eprel" ? [] : [{ key: NONE, label: r.autoText ? L.autoPick : L.none }]), ...r.options]} onChange={(k) => onPick(r.key, k === NONE ? null : k)} />
+        )}
       </div>
     </li>
   );
@@ -78,7 +105,13 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
             <Check className="size-4" aria-hidden />{checked ? L.accepted : fmt(L.accept, { n: counts.ready })}
           </button>
         </div>
-        <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums" aria-live="polite">{meta} · <b className="font-semibold text-eu-ink">{fmt(L.head, { ready: counts.ready, auto: counts.auto, look: counts.look, empty: counts.empty })}</b></p>
+        <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] tabular-nums">{meta}</p>
+        {/* από πού έρχεται κάθε χαρακτηριστικό: μία μπάρα + υπόμνημα με τους αριθμούς */}
+        <div className="flex h-2 overflow-hidden rounded-full bg-eu-surface-2" aria-hidden>{bar.map((b) => b.n > 0 && <i key={b.t} style={{ width: `${(b.n / total) * 100}%`, background: b.c }} />)}</div>
+        <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-eu-ink-2 text-[length:var(--fs-13)] tabular-nums" aria-live="polite">{bar.map((b) => (
+          <span key={b.t} className="inline-flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-[3px]" style={{ background: b.c }} aria-hidden />{b.t} <b className="font-semibold text-eu-ink">{b.n}</b></span>
+        ))}</p>
+        {meanings > 0 && <p data-help="foreign.specs.meaning" className="m-0 flex gap-2 rounded-[10px] bg-[#f3f0fc] px-3 py-2 text-[#3a2470] text-[length:var(--fs-14)]"><Sparkles className="size-4 shrink-0 mt-0.5" aria-hidden /><span><b className="font-semibold">{L.meaningTitle}</b>: {meanings === 1 ? L.meaningOne : fmt(L.meaningText, { n: meanings })}</span></p>}
         {ai && (() => {
           const off = ai.off ?? (ai.asks === 0 ? L.aiNothing : null);
           return (

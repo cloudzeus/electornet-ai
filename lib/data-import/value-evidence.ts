@@ -29,6 +29,9 @@ function kindOf(key: string, v: string): string {
   return `num:${u ? FAMILY.find(([re]) => re.test(u))?.[1] ?? `?${u}` : ""}`;
 }
 
+/** Τιμή-λέξη («Bluetooth», «Ασύρματη») — όχι αριθμός, ζεύγος, Ναι/Όχι ή κενό (N/A, «-»): μόνο τέτοιες κουβαλούν νόημα για τον έλεγχο νοήματος. */
+export const isWordValue = (v: string) => kindOf("", v) === "word" && /\p{L}{2}/u.test(v) && !/^(n\/?a|none|κανεν\p{L}*|δεν υπαρχει)$/u.test(fold(v.trim()));
+
 /** Το συχνότερο είδος (με βάρος) και το μερίδιό του. */
 function dominant(items: { kind: string; w: number }[]): { kind: string; share: number } {
   const t = new Map<string, number>();
@@ -109,8 +112,8 @@ function sameUnit(samples: string[], existing: Existing, key: string): string | 
 
 /** Ετικέτα με την πρόταση του ονόματος (`matchLabels`). */
 export interface EvidenceLabel { label: string; count: number; samples: string[]; key: string | null; how: MatchHow }
-/** `value` = πρόταση μόνο από τις τιμές (χωρίς ταίριασμα ονόματος). */
-export type DecidedHow = MatchHow | "value";
+/** `value` = πρόταση μόνο από τις τιμές (χωρίς ταίριασμα ονόματος) · `rag` = παρόμοια προηγούμενη απόφαση του χρήστη (μνήμη RAG) · `meaning` = έλεγχος νοήματος (`meaningSuggestions`). */
+export type DecidedHow = MatchHow | "value" | "rag" | "meaning";
 export interface Decided { key: string | null; how: DecidedHow; sure: boolean; evidence?: Evidence }
 
 const SURE = 0.7, VALUE_ONLY = 0.6, CLOSE = 0.15, MARGIN = 0.05, STRONG = 0.85;

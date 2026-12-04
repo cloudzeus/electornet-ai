@@ -168,3 +168,20 @@ test("14f-1 μετρητές: πεδίο του είδους με πρόταση
   assert.equal(rows.find((r) => r.target.key === "field:weightKg")?.status, "look");
   assert.deepEqual(groupCounts(rows), { ready: 2, icecat: 0, eprel: 0, look: 2, auto: 1, empty: 1 });
 });
+
+test("ψευδο-ετικέτα ενός στόχου (`only`): όχι στο υπόλοιπο, όχι σε άλλους στόχους, «Όχι» = αγνόηση, φεύγει = σβήνεται", () => {
+  const g: TVGroup = { key: "7", title: "Ηχεία", targets: [{ key: "Χρώμα", label: "Χρώμα" }, { key: "Ισχύς", label: "Ισχύς" }], labels: [
+    { key: "χρωμα", label: "Χρώμα", count: 3, samples: ["Μαύρο"] },
+    { key: "λεξη: χρωμα", label: "Λέξη του ονόματος: Χρώμα", count: 5, samples: ["Μαύρο", "Λευκό"], only: "Χρώμα", suggestion: { key: "Χρώμα", how: "meaning", sure: false } },
+  ] };
+  const { map } = prefillGroup(g, {});
+  assert.equal(map["λεξη: χρωμα"], undefined); // όχι «μόνο στο site»
+  assert.deepEqual(restOf(g, map).map((l) => l.key), ["χρωμα"]);
+  const rows = targetRows(g, map);
+  assert.ok(!rows.find((r) => r.target.key === "Ισχύς")!.options.some((o) => o.key === "λεξη: χρωμα"));
+  assert.equal(rows.find((r) => r.target.key === "Χρώμα")!.proposal?.key, "λεξη: χρωμα");
+  const yes = pickLabel(g, map, "Χρώμα", "λεξη: χρωμα");
+  assert.equal(yes["λεξη: χρωμα"], "Χρώμα");
+  assert.equal(pickLabel(g, yes, "Χρώμα", "χρωμα")["λεξη: χρωμα"], undefined); // άλλη ετικέτα στον στόχο: σβήνεται, όχι «site»
+  assert.equal(pickLabel(g, map, "Χρώμα", null)["λεξη: χρωμα"], "ignore"); // «Όχι»
+});

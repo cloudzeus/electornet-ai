@@ -64,7 +64,7 @@ export interface ImportOptions {
   run?: RunRef;
 }
 export type ExtraItem = NonNullable<ReturnType<typeof mapItem>>;
-type Item = Pick<S1Item, "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg">;
+type Item = Pick<S1Item, "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg" | "grossWeightKg">;
 /** `source`: από πού ήρθε η τιμή όταν δεν είναι από το αρχείο («από Icecat» / «από EPREL») */
 export interface Change { label: string; from: string; to: string; source?: Source }
 export interface PlanRow {
@@ -83,9 +83,10 @@ export interface PlanRow {
 }
 export interface Plan { brand: { id: string; name: string; s1Id: string | null } | null; kind: "existing" | "new" | "media" | null; rows: PlanRow[]; warnings: string[]; counts: Record<PlanRow["action"], number> }
 
-const LABEL = Object.fromEntries(FIELDS.map((f) => [f.key, f.header])) as Record<FieldKey, string>;
-const KIND = Object.fromEntries(FIELDS.map((f) => [f.key, f.kind])) as Record<FieldKey, "text" | "int" | "num">;
-const EDITABLE: FieldKey[] = ["name", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg"];
+// το μικτό βάρος δεν έχει στήλη στο template προμηθευτή (FIELDS)· έρχεται μόνο από τον οδηγό εισαγωγής
+const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: ITEM_FIELDS.grossWeightKg.label } as Record<FieldKey, string>;
+const KIND = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.kind])), grossWeightKg: "num" } as Record<FieldKey, "text" | "int" | "num">;
+const EDITABLE: FieldKey[] = ["name", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
 const toNum = (s: string) => { const n = Number(s.replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
 const normField = (k: FieldKey, s: string | undefined | null) => {
   const v = (s ?? "").replace(/\r\n?/g, "\n").trim();
@@ -176,7 +177,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
     const filled = (current: Record<string, string>) => { const f = fillFrom(current, r.specs, en, g.specs, valueMem[g.s1Id]); out.warnings.push(...f.warnings); return { specs: { ...r.specs, ...f.add }, from: f.from }; };
     const src = (from: Record<string, Source>, k: string) => (from[k] ? { source: from[k] } : {});
     const fieldErrs: string[] = [];
-    for (const k of ["guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg"] as FieldKey[]) {
+    for (const k of ["guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"] as FieldKey[]) {
       const v = r.fields[k]; if (v && (!Number.isFinite(toNum(v)) || toNum(v) < 0)) fieldErrs.push(`«${LABEL[k]}»: «${v}» δεν είναι αριθμός.`);
     }
     if ((r.fields.name ?? "").length > 128) fieldErrs.push(`Το όνομα έχει ${r.fields.name!.length} χαρακτήρες (έως 128).`);
@@ -344,7 +345,7 @@ export const toPreview = (plan: Plan, toSoftone: boolean): PreviewRow[] => plan.
 
 export interface ApplyResult { key: string; ok: boolean; message: string; /** δεν εκτελέστηκε: άλλαξε από την προεπισκόπηση */ stale?: boolean; mtrl?: number; /** το είδος υπήρχε ήδη πριν τη δημιουργία (δεν το φτιάξαμε εμείς) */ existing?: boolean; /** η δημιουργία δεν επιχειρήθηκε (κλείδωμα, όριο χρόνου, επανάληψη): τίποτα δεν γράφτηκε, ξαναδοκιμάζεται */ notAttempted?: boolean; productId?: string; warnings?: string[] }
 
-const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg" };
+const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg", grossWeightKg: "grossWeightKg" };
 const DIM_KEYS = ["weightKg", "lengthCm", "widthCm", "heightCm"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

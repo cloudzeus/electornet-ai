@@ -1,15 +1,16 @@
 "use client";
 import { useState } from "react";
-import { ArrowRight, AlertTriangle, Info } from "lucide-react";
+import { ArrowRight, AlertTriangle, History, Info } from "lucide-react";
 import { ChoiceSelect, type Choice } from "./ChoiceSelect";
 import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
+import { SPEC_VALUE_IGNORE } from "@/lib/data-import/value-uniform";
 
 export type ValueConversion = { id: string; target: string; from: string[]; to: string; ours: number };
-export type FreshValue = { id: string; target: string; value: string; options: Choice[]; /** η δική μας τιμή που διάλεξε ο χρήστης, "" = ως νέα */ chosen: string; proposal?: string };
+export type FreshValue = { id: string; target: string; value: string; options: Choice[]; /** η δική μας τιμή που διάλεξε ο χρήστης, "" = ως νέα, SPEC_VALUE_IGNORE = αγνόηση */ chosen: string; proposal?: string; /** ίδια απόφαση σε άλλη ομάδα με χαρακτηριστικό ίδιου ονόματος — πρόταση, ποτέ αυτόματα */ similar?: { to: string; group?: string; why?: string } };
 
 /**
  * «Τιμές»: πώς θα γραφτούν οι τιμές του αρχείου (με τη μορφή που ήδη έχουμε) και οι νέες τιμές σε χαρακτηριστικά με λίγες τιμές,
- * με «Δέξου ως νέα» (προεπιλογή) ή «Σε υπάρχουσα…».
+ * με «Δέξου ως νέα» (προεπιλογή), «Σε υπάρχουσα…» ή «Αγνόηση» (δεν γράφεται).
  */
 export function ValuesPanel({ help, conversions, fresh, onChoose, memoryOn, labels = LABELS_EL }: {
   help?: string; conversions: ValueConversion[]; fresh: FreshValue[]; /** null = ως νέα */ onChoose: (id: string, value: string | null) => void; memoryOn: boolean; labels?: ImportLabels;
@@ -18,6 +19,8 @@ export function ValuesPanel({ help, conversions, fresh, onChoose, memoryOn, labe
   const [picking, setPicking] = useState<Set<string>>(new Set());
   const seg = (on: boolean) => `min-h-11 rounded-[8px] px-3 font-semibold text-[length:var(--fs-14)] ${on ? "bg-eu-navy text-white" : "text-eu-ink-3"}`;
   const rowCls = "grid gap-x-3 gap-y-1 px-4 py-2.5 min-w-0 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:items-center";
+  // νέες τιμές: οι επιλογές σε δεύτερη γραμμή, κάτω από την τιμή, ώστε να χωράει και η λίστα των υπαρχουσών
+  const freshCls = "grid gap-x-3 gap-y-2 px-4 py-3 min-w-0 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center";
   return (
     <section data-help={help} aria-label={L.title} className="rounded-[14px] border border-eu-line bg-white min-w-0">
       <div className="grid gap-1 px-4 py-3 border-b border-eu-line">
@@ -36,20 +39,32 @@ export function ValuesPanel({ help, conversions, fresh, onChoose, memoryOn, labe
           </li>
         ))}
         {fresh.map((f) => {
-          const pick = picking.has(f.id) || !!f.chosen;
+          const ignored = f.chosen === SPEC_VALUE_IGNORE, existing = !!f.chosen && !ignored;
+          const pick = !ignored && (picking.has(f.id) || existing);
+          const mode = ignored ? "ignore" : pick ? "existing" : "new";
+          const unpick = () => setPicking((s) => { const x = new Set(s); x.delete(f.id); return x; });
           return (
-            <li key={f.id} className={`${rowCls} bg-[#fbf0db]/40`}>
+            <li key={f.id} className={`${freshCls} ${ignored ? "bg-eu-surface-2/60" : "bg-[#fbf0db]/40"}`}>
               <b className="font-semibold text-eu-ink text-[length:var(--fs-14)] [overflow-wrap:anywhere]">{f.target}</b>
-              <span className="text-eu-ink text-[length:var(--fs-14)] [overflow-wrap:anywhere]">{f.value}</span>
+              <span className={`text-[length:var(--fs-14)] [overflow-wrap:anywhere] ${ignored ? "text-eu-muted line-through" : "text-eu-ink"}`}>{f.value}</span>
               <ArrowRight className="hidden sm:block size-4 text-eu-muted" aria-hidden />
-              <span className="grid gap-1 min-w-0 text-[length:var(--fs-14)]">
-                <span className="text-[#73480a]">{f.chosen ? `«${f.chosen}»` : L.fresh}</span>
-                {f.proposal && !f.chosen && <span className="text-eu-muted text-[length:var(--fs-13)]">{fmt(L.proposal, { p: f.proposal })}</span>}
-                {pick && <ChoiceSelect label={fmt(L.pickExisting, { v: f.value })} value={f.chosen} placeholder={L.toExisting} choices={f.options} onChange={(v) => onChoose(f.id, v)} />}
+              <span className="grid gap-0.5 min-w-0 text-[length:var(--fs-14)]">
+                <span className={ignored ? "text-eu-ink-3" : "text-[#73480a]"}>{ignored ? L.ignored : existing ? `«${f.chosen}»` : L.fresh}</span>
+                {f.proposal && mode === "new" && <span className="text-eu-muted text-[length:var(--fs-13)]">{fmt(L.proposal, { p: f.proposal })}</span>}
+                {f.similar && mode === "new" && (
+                  <span data-help="foreign.specs.values.similar" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-eu-ink-2 text-[length:var(--fs-13)]">
+                    <History className="size-3.5 shrink-0 text-eu-blue" aria-hidden />{f.similar.why ? fmt(L.meaning, { why: f.similar.why, v: f.value, to: f.similar.to }) : fmt(L.similar, { g: f.similar.group ?? "", v: f.value, to: f.similar.to })}
+                    <button type="button" onClick={() => onChoose(f.id, f.similar!.to)} className="min-h-11 rounded-[10px] border border-eu-line bg-white px-3 font-semibold text-eu-ink hover:bg-eu-surface">{L.similarUse}</button>
+                  </span>
+                )}
               </span>
-              <span role="group" aria-label={f.value} className="inline-flex justify-self-start rounded-[10px] border border-eu-line bg-white p-0.5">
-                <button type="button" aria-pressed={!pick} className={seg(!pick)} onClick={() => { setPicking((s) => { const x = new Set(s); x.delete(f.id); return x; }); onChoose(f.id, null); }}>{L.asNew}</button>
-                <button type="button" aria-pressed={pick} className={seg(pick)} onClick={() => setPicking((s) => new Set(s).add(f.id))}>{L.toExisting}</button>
+              <span className="sm:col-start-2 sm:col-span-3 flex flex-wrap items-center gap-2 min-w-0">
+                <span role="group" aria-label={f.value} className="inline-flex rounded-[10px] border border-eu-line bg-white p-0.5">
+                  <button type="button" aria-pressed={mode === "new"} className={seg(mode === "new")} onClick={() => { unpick(); onChoose(f.id, null); }}>{L.asNew}</button>
+                  <button type="button" aria-pressed={mode === "existing"} className={seg(mode === "existing")} onClick={() => { setPicking((s) => new Set(s).add(f.id)); if (ignored) onChoose(f.id, null); }}>{L.toExisting}</button>
+                  <button type="button" aria-pressed={mode === "ignore"} className={seg(mode === "ignore")} onClick={() => { unpick(); onChoose(f.id, SPEC_VALUE_IGNORE); }}>{L.ignore}</button>
+                </span>
+                {pick && <span className="min-w-[16rem] flex-1 max-w-[24rem]"><ChoiceSelect label={fmt(L.pickExisting, { v: f.value })} value={existing ? f.chosen : ""} placeholder={L.toExisting} choices={f.options} onChange={(v) => onChoose(f.id, v)} /></span>}
               </span>
             </li>
           );

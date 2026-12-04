@@ -21,7 +21,7 @@ import type { SourcePicks } from "@/lib/data-import/target-view";
 import type { CellGroup } from "@/components/data-import/TargetGroup";
 import type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { PriceOptions, type PriceOpts } from "@/components/admin/catalog/PriceOptions";
-import { lookupMapping, liveCardInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, saveSpecCellMap, saveSpecValueMap, rememberPathCats, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
+import { lookupMapping, liveCardInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, saveSpecCellMap, saveSpecValueMap, rememberPathCats, rememberImportDecisions, rememberLabelChoices, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import { retryKeys, seenSig, summarize, type PreviewRow, type RunOutcome } from "@/lib/data-import/diff";
 import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
@@ -38,6 +38,10 @@ import type { Settings } from "@/lib/cms/settings";
 import { CardPeek } from "@/components/admin/catalog/CardPeek";
 import type { HubHandoff } from "@/lib/catalog/import-hub/hub-file";
 import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoader";
+import { useImportDraft, fetchDraft, fetchDraftState } from "@/components/admin/catalog/import-hub/useImportDraft";
+import { DraftBar } from "@/components/admin/catalog/import-hub/DraftBar";
+import type { Decision } from "@/lib/catalog/import-hub/decision-memory-core";
+import { draftProgress, resumeStep, toArr, toSet, recToArr, recToSet, type DraftState } from "@/lib/catalog/import-hub/draft-core";
 
 type Brand = { id: string; name: string; s1: boolean };
 type Category = { id: string; name: string; path: string };
@@ -118,7 +122,7 @@ const JOB_STATUS: Record<string, string> = { draft: "Προεπισκόπηση"
 const when = new Intl.DateTimeFormat("el-GR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Athens" }); // ίδια ώρα σε server και browser (hydration)
 
 /** Οδηγός εισαγωγής από ξένο Excel: 1 αρχείο · 2 στήλες (με ερωτήσεις για ό,τι δεν αναγνωρίστηκε) · 3 τιμή & τιμές μάρκας/κατηγορίας · 4 προεπισκόπηση & εκτέλεση · 5 δημιουργία νέων ειδών & όσα λείπουν από το αρχείο. */
-export function ForeignImportWizard({ brands, categories, writeOn, canSync, flagOn = false, recent, settings, hub }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; /** S1_WEB_FLAG_WRITE: γράφεται η «Εξαίρεση Web» */ flagOn?: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null }) {
+export function ForeignImportWizard({ brands, categories, writeOn, canSync, flagOn = false, recent, settings, hub, draftId }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; /** S1_WEB_FLAG_WRITE: γράφεται η «Εξαίρεση Web» */ flagOn?: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null; /** «Συνέχεια» δουλειάς σε εξέλιξη (?draft=…) */ draftId?: string | null }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(1);
   const [file, setFile] = useState<File | null>(null);
@@ -193,6 +197,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const [valTouched, setValTouched] = useState<Set<string>>(new Set());
   /** διαδρομές του προμηθευτή με τις προτάσεις τους (όλο το φύλλο)· οι επιλογές γράφονται στο categoryMap, μία ανά γραφή */
   const [paths, setPaths] = useState<PathCategory[] | null>(null);
+  /** τιμές κατηγορίας / διαδρομές που ο χρήστης εξαίρεσε («Εξαίρεση»): τα είδη τους δεν εισάγονται· μένουν στην αποθηκευμένη αντιστοίχιση */
+  const [excludedRaws, setExcludedRaws] = useState<Set<string>>(new Set());
   /** διαδρομές που ο χρήστης διάλεξε ή επιβεβαίωσε ρητά — μόνο αυτές γίνονται μνήμη */
   const [pathTouched, setPathTouched] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<"inspect" | "plan" | `replan:${string}` | null>(null);
@@ -201,6 +207,9 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const [webExcl, setWebExcl] = useState<"keep" | "hide" | "show">("keep");
   const [priceOpts, setPriceOpts] = useState<PriceOpts>({ priceMode: "cost", vatIncluded: false, markupPercent: null });
   const lookupSeq = useRef(0);
+  /** «Μόνο συμπλήρωση» / Icecat-EPREL: από το URL του Κέντρου ή από τη δουλειά που συνεχίζεται */
+  const [draftHub, setDraftHub] = useState<{ noCreate: boolean; enrich?: string } | null>(null);
+  const hubOpts = hub ? { noCreate: hub.noCreate, ...(hub.enrich ? { enrich: hub.enrich } : {}) } : draftHub;
 
   const sheet = sheets?.[sheetIdx] ?? null;
   const headers = useMemo(() => sheet?.preview[headerRow] ?? [], [sheet, headerRow]);
@@ -227,7 +236,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     }
     for (const i of cfg?.pathColumns ?? []) next[i] = "pathPart";
     // χωρίς αποθηκευμένη αντιστοίχιση: ιεραρχία στηλών και περιεχόμενο πάνω από τις αδύναμες προτάσεις της επικεφαλίδας
-    const sm = cfg ? null : smartColumns(sh, hs, base);
+    const sm = cfg ? null : smartColumns(sh, hs, base, brands.map((b) => b.name));
     for (const [k, t] of Object.entries(sm?.targets ?? {})) {
       const i = Number(k), w = sm!.why[i];
       next[i] = t === "pathPart" ? "pathPart" : encodeTarget(t);
@@ -235,7 +244,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       if (w?.kind === "hier" || (w?.kind === "content" && w.finding.sure)) ask.delete(i);
     }
     setColWhy(sm?.why ?? {});
-    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setSpecValueMap({}); setCellGroups([]); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setCellDismissed({}); setAiPicks({}); setPaths(null); setPathTouched(new Set()); setValTouched(new Set());
+    setDecodes(dec); setDecoded(ok); setPathOrder(cfg?.pathColumns ?? sm?.pathOrder ?? []); setStatusMap(cfg?.statusMap ?? {}); setSpecCellMap(cfg?.specCellMap ?? {}); setSpecCellDecode(cfg?.specCellDecode ?? {}); setSpecValueMap({}); setCellGroups([]); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setCellDismissed({}); setAiPicks({}); setPaths(null); setExcludedRaws(new Set(cfg?.excludeCats ?? [])); setPathTouched(new Set()); setValTouched(new Set());
     setCols(next); setLabels(lbl); setUnsure(ask); setCompose(cfg?.compose ?? []); setLiveIdx(0);
     setCatSpecs(cfg?.catSpecs ?? {}); setRowCats({}); setAi(null); aiSeq.current++; setCatMode(cfg?.sheetCategoryId ? "one" : "ai");
     if (m?.config.price) setPriceOpts(m.config.price);
@@ -252,7 +261,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     lookupMapping(sh.preview[hr] ?? []).then((m) => { if (seq === lookupSeq.current) setSaved(m); }).catch(() => {});
   };
 
-  const inspect = async (f: File) => {
+  const inspect = async (f: File, restore?: { id: string; state: DraftState; step: number }) => {
+    if (restore) draft.adopt(restore.id); else void draft.checkFile(f);
     setFile(f); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setCellDismissed({}); setAiPicks({}); setMediaFile(null); setMediaExtra(null); mediaSeq.current++; setSheets(null); setPlan(null); setErr(null); setBusy("inspect"); setStep(1); setSaveAs("");
     try {
       const body = new FormData(); body.set("file", f);
@@ -262,7 +272,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       const list = j.sheets as InspectSheet[];
       setSheets(list);
       const first = list.reduce((best, s, i) => (s.rowCount > list[best].rowCount ? i : best), 0); // το φύλλο με τις περισσότερες γραμμές
-      choose(list[first], first, list[first].headerRow, list[first].mapping);
+      if (restore && list[restore.state.sheetIdx]) applyDraft(list, restore.state, restore.step);
+      else choose(list[first], first, list[first].headerRow, list[first].mapping);
     } catch (e) { setErr((e as Error).message); setFile(null); } finally { setBusy(null); }
   };
 
@@ -298,7 +309,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     setPaths(list);
     setCategoryMap((m) => {
       const x = { ...m };
-      for (const p of list) if (p.sure && p.pick && !p.raws.some((r) => x[r])) for (const r of p.raws) x[r] = p.pick;
+      for (const p of list) if (p.sure && p.pick && !p.raws.some((r) => x[r]) && !pathTouched.has(p.key)) for (const r of p.raws) x[r] = p.pick;
       return x;
     });
   };
@@ -309,7 +320,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const statusRows = sheet ? statusCols.flatMap((i) => statusValues(countsAfter(sheet.cols[i], headerRow) ?? [], statusMap)) : [];
   /** Barcode σε επιστημονική μορφή (χάλασε από το Excel): πόσα κελιά και ένα παράδειγμα, ανά στήλη barcode. */
   /** διακόπτες Icecat / EPREL του Κέντρου (JSON στο handoff)· null = όχι από το Κέντρο */
-  const enrichState = (() => { try { const e = hub?.enrich ? JSON.parse(hub.enrich) : null; return e ? { icecat: !!e.icecat, eprel: !!e.eprel } : null; } catch { return null; } })();
+  const enrichState = (() => { try { const e = hubOpts?.enrich ? JSON.parse(hubOpts.enrich) : null; return e ? { icecat: !!e.icecat, eprel: !!e.eprel } : null; } catch { return null; } })();
   const broken = !sheet ? [] : colsOf("field:barcode").flatMap((i) => {
     const vals = countsAfter(sheet.cols[i], headerRow) ?? sheet.preview.slice(headerRow + 1).map((r) => ({ value: (r[i] ?? "").trim(), count: 1 }));
     const bad = vals.filter((v) => brokenBarcode(v.value));
@@ -329,7 +340,24 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     // Μνήμη μόνο με επιβεβαίωση: διαδρομές που διάλεξε/επιβεβαίωσε ο χρήστης και ετικέτες κελιού. Χωρίς πίνακα μνήμης απλώς δεν κρατιούνται.
     const confirmed = Object.fromEntries((paths ?? []).flatMap((p) => (pathTouched.has(p.key) && pathValue[p.key] ? [[p.path, pathValue[p.key]!]] : [])));
     if (Object.keys(confirmed).length) void rememberPathCats(confirmed).catch(() => {});
+    // Μνήμη RAG: κάθε ρητή απόφαση (κατηγορία, «χωρίς κατηγορία», εξαίρεση) γίνεται πρόταση για ΠΑΡΟΜΟΙΕΣ διαδρομές άλλων προμηθευτών
+    const decisions = (paths ?? []).flatMap((p): Decision[] => {
+      const base = { path: p.path, names: p.names };
+      if (p.raws.some((r) => excludedRaws.has(r))) return [{ ...base, decision: "exclude" as const }];
+      if (!pathTouched.has(p.key)) return [];
+      return pathValue[p.key] ? [{ ...base, decision: "category" as const, categoryId: pathValue[p.key] }] : [{ ...base, decision: "none" as const }];
+    });
+    if (decisions.length) void rememberImportDecisions(decisions, file?.name ?? "").catch(() => {});
     if (colsOf("specCell").length && Object.keys(specCellMap).length) void saveSpecCellMap(specCellMap).catch(() => {});
+    // Μνήμη RAG ετικετών: στόχος που επιβεβαίωσε ο χρήστης (όχι το ίδιο όνομα / μνήμη — αυτά τα βρίσκει ήδη) ή ρητή «Αγνόηση»
+    const labelChoices = colsOf("specCell").length ? cellGroups.flatMap((g) => g.labels.flatMap((l) => {
+      if (l.only) return []; // «Λέξη του ονόματος»: τη θυμάται η μνήμη ετικετών της ομάδας (και προτείνεται σε άλλες ομάδες από εκεί)
+      const v = specCellMap[g.key]?.[l.key], t = g.targets.find((x) => x.key === v), how = l.suggestion?.key === v ? l.suggestion?.how : undefined;
+      const explicitIgnore = v === "ignore" && !!cellTouched.current[g.key]?.has(l.key);
+      if (!(t && !["exact", "alias", "memory"].includes(how ?? "")) && !explicitIgnore) return [];
+      return [{ label: l.label, samples: l.samples.slice(0, 3), target: v!, targetName: t ? t.label : "Αγνόηση", groupId: Number(g.key), group: g.title }];
+    })) : [];
+    if (labelChoices.length) void rememberLabelChoices(labelChoices, file?.name ?? "").catch(() => {});
     if (colsOf("specCell").length && Object.keys(specValueMap).length) void saveSpecValueMap(specValueMap).catch(() => {});
     setStep(3);
   };
@@ -360,6 +388,9 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       columns[i] = t === "composite" ? { kind: "composite", ...(decoded.has(i) && decodes[i] ? { decode: decodes[i] } : {}) } : decodeTarget(t, (labels[i] ?? "").trim());
     }
     const pick = (m: Record<string, string | null>, vals: string[]) => Object.fromEntries(vals.map((v) => [v, m[v] ?? null]));
+    // «Λέξη του ονόματος: X» → οι δικές μας τιμές που βρέθηκαν στα ονόματα· γράφουν μόνο αν η ετικέτα έχει στόχο στο specCellMap
+    const nw = colsOf("specCell").length ? cellGroups.flatMap((g) => { const m = Object.fromEntries(g.labels.filter((l) => l.only && specCellMap[g.key]?.[l.key] === l.only).map((l) => [l.key, l.samples])); return Object.keys(m).length ? [[g.key, m] as const] : []; }) : [];
+    const nameWords = nw.length ? Object.fromEntries(nw) : undefined;
     const comp = compose.filter((f) => f.parts.length);
     const cs = Object.fromEntries(Object.entries(catSpecs).filter(([, m]) => Object.keys(m).length));
     const rc = catMode === "ai" && Object.keys(rowCats).length ? { rowCats } : {};
@@ -369,9 +400,11 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       ...(pathCols.length ? { pathColumns: pathCols } : {}), ...(statusCols.length && Object.keys(status).length ? { statusMap: status } : {}), ...(colsOf("specCell").length && Object.keys(specCellMap).length ? { specCellMap } : {}),
       ...(colsOf("specCell").length && Object.keys(specCellDecode).length ? { specCellDecode } : {}),
       ...(colsOf("specCell").length && Object.keys(specValueMap).length ? { specValueMap } : {}),
+      ...(nameWords ? { specNameWords: nameWords } : {}),
       // ετικέτες του Icecat όπως φάνηκαν στο «Ψάξε τώρα»: βέβαιες / δεκτές γεμίζουν, προτάσεις όχι (ίδιο με την οθόνη)
       ...(enrichFound && enrichFound.key === cellsKey && cellGroups.length ? { icecatMap: icecatMapFor(enrichFound.data, cellGroups, specCellMap, cellDismissed, sourcePicks, aiPicks) } : {}),
       // διαδρομές που δεν φορτώθηκαν ακόμη: οι αποθηκευμένες αποφάσεις πάνε όπως είναι (όχι σιωπηλή απώλεια)
+      ...(excludedRaws.size ? { excludeCats: [...excludedRaws] } : {}),
       brandMap: pick(brandMap, brandVals.values), categoryMap: categoryMapFor(categoryMap, catVals.values, paths || !pathCols.length ? pathRaws : null), sheetBrandId, sheetCategoryId,
     };
   };
@@ -494,6 +527,52 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     return { target: { kind: "field", key: "name" }, parts: [...(nameCol != null ? [{ kind: "col" as const, col: nameCol }] : []), { kind: "brand" as const }, ...(modelCol != null ? [{ kind: "col" as const, col: modelCol }] : [])] };
   };
 
+  // ---- αυτόματη αποθήκευση της δουλειάς στον server (ImportDraft) ----
+  /** Οι επιλογές του οδηγού ως JSON — ό,τι χρειάζεται για να συνεχίσει κάποιος από το ίδιο σημείο (όχι αποτελέσματα AI / «Ψάξε τώρα»). */
+  const snapshot = (): DraftState => ({
+    v: 1, sheetIdx, headerRow, hub: hubOpts, cols, labels, unsure: toArr(unsureRaw), sheetBrandId, sheetCategoryId, saveAs, compose, catTab, catMode, rowCats, catSpecs,
+    brandMap, categoryMap, decodes, decoded: toArr(decoded), pathOrder, statusMap, specCellMap, colWhy, specCellDecode, cellTouched: recToArr(cellTouched.current),
+    sourcePicks, cellDismissed: recToArr(cellDismissed), aiPicks, specValueMap, valTouched: toArr(valTouched), excludedRaws: toArr(excludedRaws), pathTouched: toArr(pathTouched),
+    webExcl, priceOpts, usedMapping,
+  });
+  /** «Συνέχεια»: πρώτα οι προτάσεις του φύλλου (όπως με νέο αρχείο), μετά από πάνω οι σωσμένες επιλογές. */
+  const applyDraft = (list: InspectSheet[], st: DraftState, stp: number) => {
+    const sh = list[st.sheetIdx], g = st as Record<string, unknown>;
+    const obj = <T,>(k: string, d: T): T => (g[k] && typeof g[k] === "object" ? (g[k] as T) : d);
+    choose(sh, st.sheetIdx, st.headerRow);
+    setDraftHub(obj<{ noCreate: boolean; enrich?: string } | null>("hub", null));
+    setCols(obj("cols", {})); setLabels(obj("labels", {})); setUnsure(toSet<number>(g.unsure)); setSheetBrandId((g.sheetBrandId as string) ?? null); setSheetCategoryId((g.sheetCategoryId as string) ?? null);
+    setSaveAs(typeof g.saveAs === "string" ? g.saveAs : ""); setCompose(obj("compose", [])); setCatTab(g.catTab === "cats" ? "cats" : "cols"); if (g.catMode) setCatMode(g.catMode as CatMode);
+    setRowCats(obj("rowCats", {})); setCatSpecs(obj("catSpecs", {})); setBrandMap(obj("brandMap", {})); setCategoryMap(obj("categoryMap", {}));
+    setDecodes(obj("decodes", {})); setDecoded(toSet<number>(g.decoded)); setPathOrder(obj("pathOrder", [])); setStatusMap(obj("statusMap", {})); setSpecCellMap(obj("specCellMap", {}));
+    setColWhy(obj("colWhy", {})); setSpecCellDecode(obj("specCellDecode", {})); cellTouched.current = recToSet(g.cellTouched);
+    setSourcePicks(obj("sourcePicks", {})); setCellDismissed(recToSet(g.cellDismissed)); setAiPicks(obj("aiPicks", {})); setSpecValueMap(obj("specValueMap", {}));
+    setValTouched(toSet<string>(g.valTouched)); setExcludedRaws(toSet<string>(g.excludedRaws)); setPathTouched(toSet<string>(g.pathTouched));
+    if (g.webExcl === "hide" || g.webExcl === "show") setWebExcl(g.webExcl); if (g.priceOpts) setPriceOpts(g.priceOpts as PriceOpts);
+    setUsedMapping(obj<SavedMappingRef | null>("usedMapping", null));
+    setStep(resumeStep(stp) as Step);
+  };
+  const decidedPaths = new Set(Object.keys(pathValue));
+  const draft = useImportDraft(file, sheet && !busy ? { state: snapshot(), step, progress: draftProgress(sheet.rowCount - headerRow - 1, paths, decidedPaths, excludedRaws) } : null);
+  /** «Συνέχεια» από τη λίστα «Σε εξέλιξη» (?draft=…): φορτώνει αρχείο + επιλογές μία φορά */
+  const draftLoaded = useRef(false);
+  useEffect(() => {
+    if (!draftId || draftLoaded.current) return;
+    draftLoaded.current = true;
+    setBusy("inspect");
+    fetchDraft(draftId).then((r) => { if ("error" in r) { setErr(r.error); setBusy(null); } else void inspect(r.file, { id: draftId, ...r }); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- μία φορά, στο άνοιγμα
+  }, [draftId]);
+  /** «Υπάρχει δουλειά για αυτό το αρχείο» → Συνέχεια: ίδιο αρχείο, μόνο οι επιλογές */
+  const resumeMatch = async () => {
+    const m = draft.match;
+    if (!m || !sheets) return;
+    const r = await fetchDraftState(m.id);
+    if ("error" in r) { setErr(r.error); return; }
+    draft.adopt(m.id);
+    if (sheets[r.state.sheetIdx]) applyDraft(sheets, r.state, r.step);
+  };
+
   const preview = async () => {
     if (!file || !sheet) return;
     setBusy("plan"); setErr(null); setPlan(null);
@@ -503,15 +582,15 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       if (saveAs.trim()) body.set("saveAs", saveAs.trim());
       if (usedMapping) body.set("mappingId", usedMapping.id);
       if (mediaFile) body.set("mediaFile", mediaFile);
-      if (hub?.noCreate) body.set("noCreate", "1");
-      if (hub?.enrich) body.set("enrich", hub.enrich);
+      if (hubOpts?.noCreate) body.set("noCreate", "1");
+      if (hubOpts?.enrich) body.set("enrich", hubOpts.enrich);
       const r = await fetch("/api/admin/catalog/foreign-import/plan", { method: "POST", body });
       const j = await r.json().catch(() => ({ error: "Η προεπισκόπηση απέτυχε." }));
       if (!r.ok) throw new Error(j.error ?? "Η προεπισκόπηση απέτυχε.");
       // μνήμη μόνο από ρητές επιλογές του βήματος 3 (οι αυτόματες προεπιλογές δεν μαθαίνονται)
       const picked = Object.fromEntries([...valTouched].flatMap((v) => (categoryMap[v] ? [[v, categoryMap[v]!]] : [])));
       if (Object.keys(picked).length) void rememberPathCats(picked).catch(() => {});
-      setPlan({ jobId: j.jobId, rows: j.rows, preview: j.preview, writeOn: j.writeOn, webExcluded: j.webExcluded, ...(hub?.noCreate ? { noCreate: true } : {}), ...(j.mediaMatch && mediaFile ? { mediaMatch: { ...j.mediaMatch, file: mediaFile.name } } : {}) });
+      setPlan({ jobId: j.jobId, rows: j.rows, preview: j.preview, writeOn: j.writeOn, webExcluded: j.webExcluded, ...(hubOpts?.noCreate ? { noCreate: true } : {}), ...(j.mediaMatch && mediaFile ? { mediaMatch: { ...j.mediaMatch, file: mediaFile.name } } : {}) });
       // Μόλις αποθηκεύτηκε: ξαναδιαβάζεται, ώστε να φαίνεται ως η αντιστοίχιση σε χρήση
       if (saveAs.trim()) { setSaveAs(""); lookupMapping(headers).then((m) => { if (m) { setSaved(m); setUsedMapping(m); } }).catch(() => {}); }
       setStep(4);
@@ -552,7 +631,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       </ol>
 
       {hub && <HubFileLoader token={hub.token} onFile={inspect} onError={setErr} />}
-      {(plan ? plan.noCreate : hub?.noCreate) && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
+      {file && sheet && <DraftBar status={draft.status} match={draft.match} onResume={() => void resumeMatch()} onFresh={draft.fresh} />}
+      {(plan ? plan.noCreate : hubOpts?.noCreate) && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
 
       {step === 1 && (
@@ -724,7 +804,9 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                   <section className={card}>
                     <PathCategories file={file} sheet={sheet.name} headerRow={headerRow} config={config} reloadKey={JSON.stringify([colsOf("category"), pathCols])}
                       paths={paths} onPaths={onPaths} value={pathValue} onChange={setPathCat} options={catChoices}
-                      confirmed={pathTouched} onAccept={(keys) => setPathTouched((t) => new Set([...t, ...keys]))} />
+                      confirmed={pathTouched} onAccept={(keys) => setPathTouched((t) => new Set([...t, ...keys]))}
+                      excluded={new Set((paths ?? []).filter((p) => p.raws.some((r) => excludedRaws.has(r))).map((p) => p.key))}
+                      onExclude={(key, on) => { const p = paths?.find((x) => x.key === key); if (!p) return; setExcludedRaws((s) => { const n = new Set(s); for (const r of p.raws) if (on) n.add(r); else n.delete(r); return n; }); touch(); }} />
                   </section>
                 )}
                 {colsOf("specCell").length > 0 && (
@@ -748,7 +830,10 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 <CategorySpecsTab mode={catMode} onMode={(m) => { setCatMode(m); touch(); }} sheetCategoryId={sheetCategoryId} onSheetCategory={(v) => { setSheetCategoryId(v); touch(); }} catOpts={catOpts}
                   columnCats={columnCats} ai={ai} onAsk={askAi} aiDisabled={!file ? "Χρειάζεται το αρχείο στον browser — ανέβασέ το ξανά στο βήμα 1." : null}
                   rowCats={rowCats} onRowCat={(rowNos, id) => { setRowCats((m) => { const x = { ...m }; for (const n of rowNos) { if (id) x[n] = id; else delete x[n]; } return x; }); touch(); }}
-                  specInfo={specInfo} cols={catCols(all)} catSpecs={catSpecs} onCatSpec={setCatSpec} usedCols={usedCols} />
+                  specInfo={specInfo} cols={catCols(all)} catSpecs={catSpecs} onCatSpec={setCatSpec} usedCols={usedCols}
+                  // παραδείγματα ανά κατηγορία από τα είδη των διαδρομών της (όχι από τις πρώτες γραμμές του φύλλου)
+                  exFor={(id) => { const ps = (paths ?? []).filter((p) => pathValue[p.key] === id && p.colEx); return ps.length ? Object.assign({}, ...ps.map((p) => p.colEx).reverse()) : undefined; }}
+                  specCellCols={colsOf("specCell").map((i) => (headers[i] ?? "").trim() || colName(i))} />
               </>) : (<>
               <section data-help="foreign.columns" className="rounded-xl border border-eu-line bg-white min-w-0" aria-labelledby="f-cols">
                 <div className="grid gap-1 p-3 md:p-4 border-b border-eu-line">
@@ -942,7 +1027,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
         </>
       )}
 
-      {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} plan={plan} catChoices={catChoices} canSync={canSync} flagOn={flagOn} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => setStep(5)}
+      {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} plan={plan} catChoices={catChoices} canSync={canSync} flagOn={flagOn} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => { draft.finish(); setStep(5); }}
         onReplanned={(r) => setPlan((p) => (p ? { ...p, rows: r.rows, preview: r.preview, writeOn: r.writeOn, webExcluded: r.webExcluded ?? p.webExcluded } : p))} />}
       {step === 5 && plan && <Finish jobId={plan.jobId} brands={brandOpts} settings={settings} onBack={() => setStep(4)} />}
     </div>

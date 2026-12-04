@@ -18,6 +18,8 @@ const SWITCH_CHANGED = "Ο διακόπτης του SoftOne άλλαξε από
 import { parseConfig, parsePrice, parseSpecCellMap, parseSpecValueMap, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 import { parseSeen, SEEN_REQUIRED, type PreviewRow } from "@/lib/data-import";
+import { rememberDecisions, rememberLabelDecisions } from "@/lib/catalog/import-hub/decision-memory";
+import { parseDecisions, parseLabelDecisions } from "@/lib/catalog/import-hub/decision-memory-core";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 
 /** Αποθηκευμένη αντιστοίχιση για αυτές τις επικεφαλίδες (όταν ο χρήστης αλλάζει φύλλο ή γραμμή επικεφαλίδας). */
@@ -216,6 +218,36 @@ export async function saveSpecValueMap(raw: unknown): Promise<{ ok: true; memory
     if (e instanceof UserError) return { error: e.message };
     console.error("[foreign-import/spec-value-memory]", e);
     return { error: "Δεν αποθηκεύτηκε η μνήμη τιμών." };
+  }
+}
+
+/** Βήμα 2: οι ρητές αποφάσεις ανά διαδρομή (κατηγορία / εξαίρεση / χωρίς κατηγορία) → μνήμη RAG για παρόμοιες διαδρομές όλων των προμηθευτών. Δεν αγγίζει προϊόντα. */
+export async function rememberImportDecisions(raw: unknown, file: unknown): Promise<{ ok: true; saved: number } | { error: string }> {
+  const user = await requirePermission("catalog.products.write");
+  try {
+    const list = parseDecisions(raw);
+    if (!list.length) return { ok: true, saved: 0 };
+    const saved = await rememberDecisions(list, typeof file === "string" ? file : null);
+    await audit(user.id, "catalog.foreign-import.decision-memory", "VectorDoc", "bulk", null, { decisions: saved });
+    return { ok: true, saved };
+  } catch (e) {
+    console.error("[foreign-import/decision-memory]", e);
+    return { error: "Δεν αποθηκεύτηκε η μνήμη αποφάσεων." };
+  }
+}
+
+/** Βήμα 2, ετικέτες κελιού: οι ρητές αποφάσεις (στόχος / «Αγνόηση») → μνήμη RAG για παρόμοιες ετικέτες όλων των προμηθευτών. Δεν αγγίζει προϊόντα. */
+export async function rememberLabelChoices(raw: unknown, file: unknown): Promise<{ ok: true; saved: number } | { error: string }> {
+  const user = await requirePermission("catalog.products.write");
+  try {
+    const list = parseLabelDecisions(raw);
+    if (!list.length) return { ok: true, saved: 0 };
+    const saved = await rememberLabelDecisions(list, typeof file === "string" ? file : null);
+    await audit(user.id, "catalog.foreign-import.label-memory", "VectorDoc", "bulk", null, { labels: saved });
+    return { ok: true, saved };
+  } catch (e) {
+    console.error("[foreign-import/label-memory]", e);
+    return { error: "Δεν αποθηκεύτηκε η μνήμη ετικετών." };
   }
 }
 
