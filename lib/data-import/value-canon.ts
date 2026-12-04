@@ -60,13 +60,16 @@ export function variantKey(v: string): string {
 }
 
 const tidy = (v: string) => v.replace(/\s+/g, " ").trim();
+/** «-», «–», «-/-», «N/A», «NA», «n.a.»: καμία τιμή (απόφαση χρήστη 4/12/2026) — ούτε «Όχι» ούτε «Ναι», το χαρακτηριστικό μένει κενό. */
+export const isPlaceholder = (v: string) => /^\s*(?:[-–—]+(?:\s*\/\s*[-–—]+)?|n\s*\/\s*a|n\.?\s*a\.?)\s*$/i.test(v);
 
-export type CanonWhy = "class-latin" | "class-note" | "synonym" | "unit" | "spacing" | "phrase";
+export type CanonWhy = "placeholder" | "class-latin" | "class-note" | "synonym" | "unit" | "spacing" | "phrase";
 export interface Canon { value: string; why: CanonWhy[]; proposal?: ValueSynonym }
 
 /** Ντετερμινιστική κανονική μορφή μιας τιμής (χωρίς συχνότητες). Τα `sure: false` συνώνυμα δεν εφαρμόζονται, επιστρέφονται ως `proposal`. */
 export function canonValue(key: string, value: string): Canon {
   const why: CanonWhy[] = [];
+  if (isPlaceholder(value)) return { value: "", why: ["placeholder"] };
   let v = tidy(value);
   if (v !== value) why.push("spacing");
   const fk = fold(key), cls = isClassKey(key);
@@ -132,11 +135,11 @@ export const plainText = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "
 // το \b της JavaScript ξέρει μόνο λατινικά: «δεν ακολουθεί γράμμα/ψηφίο». «no» μόνο σκέτο («No Frost» δεν είναι «Όχι»), «Μη διαθέσιμο» = Όχι
 const YN_E = "(?![a-zα-ω0-9])";
 // μετά το plainText οι κάθετοι γίνονται κενά: «δ/υ» → «δ υ», «N/A» → «n a»
-const YES = new RegExp(`^(ναι|yes|υπαρχει|διαθετει|περιλαμβανεται|υποστηριζεται|true)${YN_E}`), NO = new RegExp(`^(οχι|no(?=\\s*(?:$|[,.;(]))|not|none|without|n ?a|δεν|χωρισ|false|δ ?υ|μη)${YN_E}`);
+const YES = new RegExp(`^(ναι|yes|υπαρχει|διαθετει|περιλαμβανεται|υποστηριζεται|true)${YN_E}`), NO = new RegExp(`^(οχι|no(?=\\s*(?:$|[,.;(]))|not|none|without|δεν|χωρισ|false|δ ?υ|μη)${YN_E}`);
 /** «Ναι» / «Όχι» μόνο όταν το λέει ρητά η τιμή («ΝΑΙ», «Yes», «Δεν υποστηρίζεται», «✓»)· αλλιώς null. */
-export const yesNoValue = (v: string): "Ναι" | "Όχι" | null => { const t = plainText(v); return YES.test(t) || /^[✓✔]/.test(v.trim()) ? "Ναι" : NO.test(t) || /^[-–✗✘x]$/i.test(v.trim()) ? "Όχι" : null; };
+export const yesNoValue = (v: string): "Ναι" | "Όχι" | null => { if (isPlaceholder(v)) return null; const t = plainText(v); return YES.test(t) || /^[✓✔]/.test(v.trim()) ? "Ναι" : NO.test(t) || /^[✗✘x]$/i.test(v.trim()) ? "Όχι" : null; };
 /** Δυνατότητα (WiFi, Smart TV, Bluetooth): «Όχι» μόνο ρητά· κάθε άλλη περιγραφή («BT 5.4», «Google TV») σημαίνει ότι υπάρχει. */
-export const presenceValue = (v: string): "Ναι" | "Όχι" | null => yesNoValue(v) ?? (/^0+$/.test(v.trim()) ? "Όχι" : /[a-zα-ω0-9]/i.test(v) ? "Ναι" : null);
+export const presenceValue = (v: string): "Ναι" | "Όχι" | null => isPlaceholder(v) ? null : yesNoValue(v) ?? (/^0+$/.test(v.trim()) ? "Όχι" : /[a-zα-ω0-9]/i.test(v) ? "Ναι" : null);
 /** Χαρακτηριστικά «υπάρχει / δεν υπάρχει» από το όνομα — ίδιος κανόνας στα φίλτρα του eshop (facet-values) και στην εισαγωγή. */
 export const SMART_NAME = /^smart( tv)?$/, PRESENCE_NAME = /^(wi ?fi|bluetooth|nfc|airplay|chromecast|ασυρματη)/;
 export const presenceName = (name: string) => { const t = plainText(name); return SMART_NAME.test(t) || PRESENCE_NAME.test(t); };

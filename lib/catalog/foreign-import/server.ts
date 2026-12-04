@@ -334,7 +334,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     plan.warnings.push(...rk.warnings);
     // Ενιαίες τιμές (ίδια συνάρτηση με τον πίνακα «Τιμές» του βήματος 2): απόφαση χρήστη/μνήμη → κανονική μορφή → η συχνότερη δική μας
     // μορφή. Μετά, χαρακτηριστικό με επιλογές: το ακριβές κείμενο της επιλογής· χωρίς ταίριασμα μένει όπως είναι (προειδοποίηση μόνο σε φίλτρο)
-    if (row.siteSpecs) row.siteSpecs = Object.fromEntries(Object.entries(row.siteSpecs).map(([k, v]) => [k, uniformValue(k, v, siteVals[k]?.values ?? []).value]));
+    if (row.siteSpecs) row.siteSpecs = Object.fromEntries(Object.entries(row.siteSpecs).map(([k, v]) => [k, uniformValue(k, v, siteVals[k]?.values ?? []).value]).filter(([, v]) => v !== "")); // «-» / N/A = καμία τιμή
     if (g) for (const def of g.specs) {
       const raw = rk.specs[def.name], mem = valueMem[g.s1Id]?.[def.code] ?? {};
       if (raw == null) continue;

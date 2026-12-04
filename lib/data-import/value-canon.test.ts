@@ -109,3 +109,8 @@ test("No Frost / Low Frost: μία γραφή", () => {
   assert.equal(cv("Τύπος Ψύξης", "Total No Frost"), "Total No Frost");
   assert.equal(cv("Τύπος Ψύξης", "NanoFrost"), "NanoFrost");
 });
+
+test("«-» / N/A: καμία τιμή (απόφαση χρήστη 4/12)", () => {
+  for (const v of ["-", " – ", "—", "-/-", "N/A", "n/a", "NA", "n.a."]) assert.equal(cv("Ραδιόφωνο", v), "", v);
+  for (const v of ["0", "Ναι", "NAS", "Nano", "A-", "5 - 10"]) assert.notEqual(cv("Χ", v), "", v);
+});

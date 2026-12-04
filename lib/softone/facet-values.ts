@@ -1,6 +1,6 @@
 import { slugify } from "@/lib/slug";
 import { extractDims } from "@/lib/catalog/dimensions";
-import { canonValue, decimalComma, plainText, presenceValue, PRESENCE_NAME, SMART_NAME, yesNoValue } from "@/lib/data-import/value-canon";
+import { canonValue, decimalComma, isPlaceholder, plainText, presenceValue, PRESENCE_NAME, SMART_NAME, yesNoValue } from "@/lib/data-import/value-canon";
 
 /**
  * Από τι παίρνει τιμή ένα φίλτρο του SoftOne για ένα συγκεκριμένο προϊόν.
@@ -148,6 +148,7 @@ function near(text: string, stems: string[]) {
 
 /** Όλες οι τιμές ενός προϊόντος για τα φίλτρα του τύπου του. */
 export function resolveFacets(facets: FacetDef[], p: ProductInput): FacetValue[] {
+  p = { ...p, specs: p.specs.filter((s) => !isPlaceholder(s.value)) }; // «-» / N/A = καμία τιμή, ούτε στο κείμενο
   const specs = p.specs.map((s) => ({ ...s, k: base(s.key) }));
   let text: string | null = null; // υπολογίζεται μόνο αν χρειαστεί
   const out: FacetValue[] = [];

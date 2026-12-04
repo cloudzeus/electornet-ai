@@ -90,7 +90,9 @@ test("Ναι/Όχι από το όνομα (κανόνας φίλτρων): αν
 });
 
 test("αγγλικά αρνητικά και «0» = Όχι στον κανόνα «υπάρχει» (κοινός με τα φίλτρα)", () => {
-  for (const v of ["None", "Not supported", "N/A", "n/a", "NA", "Without", "δ/υ", "0"]) assert.equal(presenceValue(v), "Όχι", v);
+  for (const v of ["None", "Not supported", "Without", "δ/υ", "0"]) assert.equal(presenceValue(v), "Όχι", v);
+  for (const v of ["N/A", "n/a", "NA", "-", "–", "-/-", "n.a."]) assert.equal(presenceValue(v), null, v); // καμία τιμή, απόφαση χρήστη 4/12
+  assert.equal(specWrite("Ραδιόφωνο", "-", ex(["Ναι", 5], ["Όχι", 5])).ignored, true); // η εισαγωγή δεν γράφει τίποτα
   for (const v of ["Note 10", "Nano Cell", "802.11ax", "Notifications", "10"]) assert.equal(presenceValue(v), "Ναι", v);
 });
 

@@ -88,6 +88,7 @@ test("δυνατότητα: και ο αριθμός λέει ότι το έχε
 });
 
 test("«υπάρχει» στα φίλτρα: αγγλικά αρνητικά και «0» = Όχι, περιγραφή = Ναι (ίδιος κανόνας με την εισαγωγή)", () => {
-  for (const v of ["None", "Not supported", "N/A", "0"]) assert.equal(val([f("Bluetooth")], [{ key: "Bluetooth", value: v }], "Bluetooth"), "Όχι", v);
+  for (const v of ["None", "Not supported", "0"]) assert.equal(val([f("Bluetooth")], [{ key: "Bluetooth", value: v }], "Bluetooth"), "Όχι", v);
+  for (const v of ["N/A", "-"]) assert.equal(val([f("Bluetooth")], [{ key: "Bluetooth", value: v }], "Bluetooth"), null, v); // καμία τιμή, απόφαση χρήστη 4/12
   assert.equal(val([f("Bluetooth")], [{ key: "Bluetooth", value: "5.3 LE" }], "Bluetooth"), "Ναι");
 });

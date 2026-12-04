@@ -1,6 +1,6 @@
 // Ενιαίες τιμές για ΝΕΕΣ εγγραφές της εισαγωγής: η τιμή του αρχείου γράφεται με τη μορφή που ήδη χρησιμοποιούμε («BLACK» →
 // «Μαύρο», «Ε» → «E»). Ίδια συνάρτηση στην προεπισκόπηση και στην εγγραφή. Τα υπάρχοντα Spec δεν αλλάζουν ποτέ. Καθαρή TS.
-import { canonValue, pickCanon, presenceExact, presenceName, presenceValue, resolutionOf, variantKey } from "./value-canon";
+import { canonValue, isPlaceholder, pickCanon, presenceExact, presenceName, presenceValue, resolutionOf, variantKey } from "./value-canon";
 import { matchValue, valueNorm } from "./value-match";
 import { existingKind, isInchCm, type Existing } from "./value-evidence";
 
@@ -75,7 +75,7 @@ const yesNoShare = (key: string, existing: Existing) => {
  */
 export function specWrite(key: string, raw: string, existing: Existing, choice: Record<string, string> = {}, options: string[] = []): Uniform & { unmatched?: boolean; ignored?: boolean } {
   const u = uniformValue(key, raw, existing, choice);
-  if (u.value === SPEC_VALUE_IGNORE) return { value: "", changed: true, isNew: false, chosen: true, ignored: true };
+  if (u.value === SPEC_VALUE_IGNORE || isPlaceholder(raw)) return { value: "", changed: true, isNew: false, chosen: true, ignored: true };
   if (!options.length) return u;
   const m = matchValue(u.value, options, choice);
   return m.option == null ? { ...u, unmatched: true } : { ...u, value: m.option, changed: m.option !== raw.trim(), isNew: false };
