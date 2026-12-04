@@ -336,6 +336,7 @@ export const TARGETS: { group: string; items: { value: string; label: string; he
     { value: "field:heightCm", label: "Ύψος (εκ.)", help: "Διάσταση του τεμαχίου σε εκατοστά — δες τη μονάδα δίπλα." },
     { value: "field:lengthCm", label: "Βάθος (εκ.)", help: "Διάσταση του τεμαχίου σε εκατοστά — δες τη μονάδα δίπλα." },
     { value: "field:weightKg", label: "Βάρος (kg)", help: "Καθαρό βάρος του τεμαχίου σε κιλά — δες τη μονάδα δίπλα." },
+    { value: "field:grossWeightKg", label: "Βάρος συσκευασίας (μικτό, kg)", help: "Μικτό βάρος με τη συσκευασία σε κιλά (το παίρνουν οι courier) — δες τη μονάδα δίπλα· μόνο αν λείπει." },
     { value: "field:guaranteeMonths", label: "Εγγύηση (μήνες)", help: "Ακέραιος αριθμός μηνών· μόνο αν λείπει." },
   ] },
   { group: "Χαρακτηριστικά & φωτογραφίες", items: [
@@ -368,7 +369,7 @@ export function sectionOf(target: string | undefined): Section {
 }
 
 /** Αριθμητικά πεδία: θέλουν `inputMode="decimal"` στο modal. */
-const DECIMAL = new Set(["field:widthCm", "field:heightCm", "field:lengthCm", "field:weightKg", "field:guaranteeMonths", "cost", "rrp"]);
+const DECIMAL = new Set(["field:widthCm", "field:heightCm", "field:lengthCm", "field:weightKg", "field:grossWeightKg", "field:guaranteeMonths", "cost", "rrp"]);
 export const isDecimal = (target: string | undefined) => !!target && DECIMAL.has(target);
 
 export const PRICE_MODES: { value: PriceMode; label: string; help: string }[] = [

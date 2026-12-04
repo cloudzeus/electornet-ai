@@ -3,7 +3,7 @@ import { setShipFacts } from "@/lib/catalog/set-core";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { categoryPaths } from "@/lib/warranty/pricing";
-import { decideShipping, normalizeBulkyRules, shippingWeight, type BulkyRules, type ShipVerdict } from "./bulky";
+import { decideShipping, courierKg, normalizeBulkyRules, shippingWeight, type BulkyRules, type ShipVerdict } from "./bulky";
 
 /**
  * Οι κανόνες «μεγάλων συσκευών» της διαχείρισης (Εμπόριο → Αποστολές & μεγάλες συσκευές): επιλογή ανά κατηγορία και όρια
@@ -33,7 +33,7 @@ export type ShipLimit = ShipVerdict & { weightKg: number | null; dimsCm: [number
 /** Τα στοιχεία ενός προϊόντος που κρίνουν την αποστολή (χωρίς τους κανόνες): κατηγορία με τις γονικές, βάρος, διαστάσεις. */
 export type ShipFactsRow = { id: string; categoryId: string; path: string[]; weightKg: number | null; dimsCm: [number, number, number] | null };
 
-/** Βάρος: ERP (CCCWEIGHT) → βάρος του eshop (Product.weightKg) → χαρακτηριστικά (πρώτα της συσκευασίας)· διαστάσεις: ERP (CCCLENGTH/WIDTH/HEIGHT) → χειροκίνητες του eshop. */
+/** Βάρος (το δέμα που παραλαμβάνει ο courier): ERP μικτό (GWEIGHT) → ERP CCCWEIGHT → βάρος του eshop (Product.weightKg) → χαρακτηριστικά (πρώτα της συσκευασίας)· διαστάσεις: ERP (CCCLENGTH/WIDTH/HEIGHT) → χειροκίνητες του eshop. */
 export async function shippingFacts(productIds: string[]): Promise<ShipFactsRow[]> {
   const ids = [...new Set(productIds.filter(Boolean))];
   if (!ids.length) return [];
@@ -49,7 +49,7 @@ export async function shippingFacts(productIds: string[]): Promise<ShipFactsRow[
   const setLines = spcs.length ? await db.s1SetLine.findMany({ where: { spcs: { in: spcs } }, select: { spcs: true, mtrl: true, qty: true } }) : [];
   const mtrls = [...new Set([...prods.map((p) => Number(p.erpCode)), ...setLines.map((l) => l.mtrl)])].filter((n) => Number.isInteger(n) && n > 0);
   const [items, paths] = await Promise.all([
-    mtrls.length ? db.s1Item.findMany({ where: { mtrl: { in: mtrls } }, select: { mtrl: true, lengthCm: true, widthCm: true, heightCm: true, weightKg: true } }) : Promise.resolve([]),
+    mtrls.length ? db.s1Item.findMany({ where: { mtrl: { in: mtrls } }, select: { mtrl: true, lengthCm: true, widthCm: true, heightCm: true, weightKg: true, grossWeightKg: true } }) : Promise.resolve([]),
     categoryPaths(prods.map((p) => p.categoryId)),
   ]);
   const im = new Map(items.map((i) => [String(i.mtrl), i]));
@@ -60,14 +60,14 @@ export async function shippingFacts(productIds: string[]): Promise<ShipFactsRow[
       const seen = new Set<number>();
       const members = setLines.filter((l) => l.spcs === p.setSpcs && (seen.has(l.mtrl) ? false : (seen.add(l.mtrl), true))).map((l) => {
         const it = im.get(String(l.mtrl));
-        return { weightKg: it?.weightKg && it.weightKg > 0 ? it.weightKg : null, dims: it?.lengthCm && it.widthCm && it.heightCm ? ([it.lengthCm, it.widthCm, it.heightCm] as [number, number, number]) : null, qty: l.qty };
+        return { weightKg: courierKg(it), dims: it?.lengthCm && it.widthCm && it.heightCm ? ([it.lengthCm, it.widthCm, it.heightCm] as [number, number, number]) : null, qty: l.qty };
       });
       const f = setShipFacts(members);
       return { id: p.id, categoryId: p.categoryId, path: paths.get(p.categoryId) ?? [], weightKg: f.weightKg ?? p.weightKg ?? shippingWeight(sm.get(p.id) ?? []), dimsCm: f.dimsCm };
     }
     const it = p.erpCode ? im.get(p.erpCode) : undefined;
     const dimsCm = it?.lengthCm && it.widthCm && it.heightCm ? ([it.lengthCm, it.widthCm, it.heightCm] as [number, number, number]) : md.get(p.id) ?? null;
-    const weightKg = (it?.weightKg && it.weightKg > 0 ? it.weightKg : null) ?? p.weightKg ?? shippingWeight(sm.get(p.id) ?? []);
+    const weightKg = courierKg(it) ?? p.weightKg ?? shippingWeight(sm.get(p.id) ?? []);
     return { id: p.id, categoryId: p.categoryId, path: paths.get(p.categoryId) ?? [], weightKg, dimsCm };
   });
 }

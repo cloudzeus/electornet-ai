@@ -18,6 +18,16 @@ test("συναλλαγή: πληρωμένη μόνο με ίδιο κωδικό
   assert.equal(judgeTransaction({ statusId: "E", amount: 401.9, orderCode: "123" }, e), "failed");
 });
 
+test("λίστα συναλλαγών: μόνο ολοκληρωμένες χρεώσεις με κωδικό payment order", async () => {
+  const { completedCharges } = await import("./viva-core");
+  assert.deepEqual(completedCharges([
+    { TransactionId: "a", StatusId: "F", Amount: 129, Order: { OrderCode: 4289490765572608 } },
+    { TransactionId: "b", StatusId: "E", Amount: 129, Order: { OrderCode: 1 } },
+    { TransactionId: "c", StatusId: "F", Amount: -129, Order: { OrderCode: 2 } },
+    { TransactionId: "d", StatusId: "F", Amount: 50, Order: null },
+  ]), [{ txId: "a", code: "4289490765572608" }]);
+});
+
 test("τρόποι στο checkout: μόνο με Viva, η κάρτα πάντα, τα υπόλοιπα με διακόπτη", async () => {
   const { enabledVivaPays } = await import("./viva-core");
   assert.deepEqual(enabledVivaPays({ provider: "stripe", paypal: true }), []);

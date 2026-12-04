@@ -198,9 +198,8 @@ async function sendSaldocRun(orderId: string, staffId?: string | null): Promise<
     note(`Ανάγνωση του παραστατικού (getData ${ORDER_OBJECT})`, !!back?.success, back?.success ? { FINDOC: findoc, ...h } : back);
     return {
       fincode: String(h.FINCODE ?? ""), docNo: erpDocNo(h.FINCODE, h.SERIESNUM), sum: Math.round(Number(h.SUMAMNT ?? NaN) * 100) / 100,
-      // SALDOC.SERIES/FPRMS/CMPFINCODE όπως τα κρατά το SoftOne. ΠΡΟΣΟΧΗ: το CMPFINCODE στα Παραστατικά λιανικής (RETAILDOC)
-      // είναι σκέτο «PES» σε ΟΛΑ τα παραστατικά (επαληθεύτηκε 30/11/2026, getData RETAILDOC) — δεν είναι μοναδικό ανά
-      // παραγγελία. Ο πραγματικός αριθμός είναι ήδη το docNo (FINCODE + SERIESNUM, π.χ. «PES 153») ή το NUM01.
+      // SALDOC.SERIES/FPRMS/CMPFINCODE όπως τα κρατά το SoftOne. Το CMPFINCODE είναι ο αριθμός eshop από 3/12/2026· όσα
+      // στάλθηκαν πριν (χωρίς CMPFINCODE) έχουν σκέτο «PES» — εκεί ξεχωρίζουν από το docNo («PES 153») ή το NUM01.
       series: named(h.SERIES), fprms: named(h.FPRMS), cmpFincode: bare(h.CMPFINCODE),
     };
   };
@@ -250,9 +249,8 @@ async function sendSaldocRun(orderId: string, staffId?: string | null): Promise<
   // «επιτυχία» ≠ αποθηκεύτηκε: το παραστατικό διαβάζεται πίσω και με τον αριθμό μας, αν το setData δεν επέστρεψε id
   const findoc = Number(r.id) || (await findocOf(o.number, o.createdAt, Number(o.total)).catch(() => 0)) || 0;
   if (!findoc) return fail("Το SoftOne απάντησε «επιτυχία» αλλά το παραστατικό δεν βρίσκεται — έλεγξε στο ERP πριν ξαναστείλεις.");
-  // το SoftOne βάζει σκέτο τον κωδικό της σειράς («PES») + δικό του αύξοντα (SERIESNUM) — ποτέ το FINCODE που στέλνουμε.
-  // Δοκιμάστηκε και η διόρθωσή του με δεύτερο setData: απαντά «success» αλλά ΔΕΝ αλλάζει τίποτα (RETAILDOC, κύκλος
-  // Λιανικής — ίδιο «success ≠ αποθηκεύτηκε» με τις κατηγορίες, βλ. CLAUDE.md). Μένει το πραγματικό: erpDocNo() εδώ.
+  // το FINCODE το βγάζει το SoftOne από το CMPFINCODE κατά την αποθήκευση (χωρίς CMPFINCODE έμενε σκέτο «PES»)· δεύτερο
+  // setData για διόρθωση απαντά «success» αλλά δεν αλλάζει τίποτα. Γι' αυτό διαβάζεται πίσω και κρατιέται το πραγματικό.
   const { docNo, sum, series, fprms, cmpFincode } = await readBack(findoc);
   const name = docNo ?? `FINDOC ${findoc}`;
   const eurS = (n: number) => n.toLocaleString("el-GR", { style: "currency", currency: "EUR" });

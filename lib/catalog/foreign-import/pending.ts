@@ -2,6 +2,8 @@ import "server-only";
 import type { PendingItem } from "@prisma/client";
 import { db } from "@/lib/db";
 import { applyImport, siblingErpMany } from "@/lib/catalog/supplier-import";
+// τα χαρακτηριστικά Icecat/EPREL μπήκαν ήδη στο PendingItem από την προεπισκόπηση — η έγκριση δεν ψάχνει ξανά
+import { ENRICH_OFF } from "@/lib/catalog/import-hub/enrich-sources";
 import { applyMedia } from "@/lib/catalog/supplier-media";
 import { loadGroups } from "@/lib/catalog/supplier-sheet";
 import { syncItem } from "@/lib/softone/catalog";
@@ -9,8 +11,10 @@ import { projectItem } from "@/lib/softone/project";
 import { itemWriteEnabled, itemCodeTaken, writeItem, writeWebPrice, webPriceWriteEnabled, writeWebExcluded, webFlagWriteEnabled } from "@/lib/softone/item-write";
 import type { ItemErpRefs } from "@/lib/softone/item-write";
 import { acnOptions } from "@/lib/catalog/foreign-import/options";
-import { OPEN, pendingErp, erpValueOk, ERP_KEYS, type PendingErp, pendingMissing, pendingRow, pendingMedia, pendingFields, pendingSpecs, isStaleCreating, canApprove, staleBefore, missingSpecs, renameSpec, type MissingSpec, type PendingFields } from "@/lib/catalog/foreign-import/pending-core";
+import { OPEN, pendingErp, erpValueOk, ERP_KEYS, type PendingErp, pendingMissing, pendingRow, pendingMedia, pendingFields, pendingFieldsJson, pendingSite, pendingSpecs, isStaleCreating, canApprove, staleBefore, missingSpecs, renameSpec, type MissingSpec, type PendingFields, newItemActivation, activateFailNote } from "@/lib/catalog/foreign-import/pending-core";
 import { UserError, labelKey } from "@/lib/catalog/foreign-import/core";
+import { writeSiteSpecs } from "@/lib/catalog/foreign-import/site-specs";
+import { siteSkipNote } from "@/lib/catalog/foreign-import/plan-core";
 import { changeSpecGroup } from "@/lib/softone/spec-write";
 import type { RowRefs } from "@/lib/catalog/supplier-sheet";
 import type { PendingView, ErpRef } from "@/components/admin/catalog/PendingItems";
@@ -188,13 +192,14 @@ async function approveOne(id: string, staffId: string, opts: ApproveOpts): Promi
     const refs = await rowRefs(q, sp.warnings);
 
     // ---- δημιουργία: η μηχανή του template (έλεγχοι διπλών κωδικού/barcode, αδελφό είδος, createItem, συγχρονισμός, προβολή) ----
-    const [r] = await applyImport({ meta: null, rows: [pendingRow({ ...q, specs: sp.specs }, SHEET, groupS1Id, refs)], warnings: [], sheets: [] }, { brandId: q.brandId!, toSoftone: true, activate: false }, [`${SHEET}#${q.rowNo}`]);
+    const [r] = await applyImport({ meta: null, rows: [pendingRow({ ...q, specs: sp.specs }, SHEET, groupS1Id, refs)], warnings: [], sheets: [] }, { brandId: q.brandId!, toSoftone: true, activate: false, createOnly: true, enrich: ENRICH_OFF, run: { jobId: q.jobId, staffId, fileName: null } }, [`${SHEET}#${q.rowNo}`]);
     if (r?.ok && r.mtrl) { mtrl = r.mtrl; return await finish(q, staffId, r.mtrl, r.productId ?? null, [...sp.warnings, ...(r.warnings ?? [])], true, opts); }
     // Αποτυχία — αλλά το createItem μπορεί να έγραψε και να απέτυχε μετά (επαλήθευση/συγχρονισμός): ο κωδικός το ξέρει
     const msg = r?.message || "Η γραμμή δεν εκτελέστηκε.";
-    const made = await itemCodeTaken(code).catch(() => null);
+    // Το είδος υπήρχε ήδη πριν τη δημιουργία, ή η δημιουργία δεν επιχειρήθηκε: δεν είναι δικό μας — ποτέ σύνδεση (το «error» μένει εγκρίσιμο)
+    const made = r?.existing || r?.notAttempted ? null : await itemCodeTaken(code).catch(() => null);
     if (made) { mtrl = made; return await finish(q, staffId, made, null, [`Δημιουργήθηκε στο SoftOne αλλά: ${msg}`], false, opts); }
-    return await fail(r?.mtrl ? `${msg} (το SoftOne ανέφερε MTRL ${r.mtrl}, αλλά ο κωδικός δεν βρέθηκε εκεί)` : msg);
+    return await fail(r?.mtrl && !r.existing ? `${msg} (το SoftOne ανέφερε MTRL ${r.mtrl}, αλλά ο κωδικός δεν βρέθηκε εκεί)` : msg);
   } catch (e) {
     // Μετά τη δημιουργία το είδος μένει «created» — το σφάλμα γράφεται ως σημείωση
     if (mtrl) { await db.pendingItem.update({ where: { id }, data: { status: "created", mtrl, approvedById: staffId, error: errMsg(e) } }).catch(() => null); return { id, ok: true, mtrl, error: errMsg(e) }; }
@@ -213,12 +218,10 @@ async function finish(p: PendingItem, staffId: string, mtrl: number, productId: 
   // Με επιβεβαιωμένη εξαίρεση το είδος ΕΝΕΡΓΟΠΟΙΕΙΤΑΙ στο ERP (χρησιμοποιείται κανονικά, απλώς δεν ανεβαίνει στο site).
   // Αν η εξαίρεση δεν γράφτηκε, μένει ανενεργό: ενεργό χωρίς εξαίρεση θα έβγαινε στο web χωρίς έλεγχο.
   if (opts.webExcluded) {
-    if (!webFlagWriteEnabled()) notes.push("Ζήτησες «Εξαίρεση Web» αλλά η εγγραφή της δεν έχει ενεργοποιηθεί — το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne και ενεργοποίησέ το.");
-    else {
-      const w = await writeWebExcluded(mtrl, true);
-      if (!w.ok) notes.push(`«Εξαίρεση Web»: ${w.error ?? "δεν γράφτηκε."} Το είδος έμεινε ανενεργό· τσέκαρέ τη στο SoftOne πριν το ενεργοποιήσεις.`);
-      else { const a = await writeItem(mtrl, { active: { from: false, to: true } }); if (!a.ok) notes.push(`Ενεργοποίηση: ${a.error ?? "δεν έγινε."} Το είδος έμεινε ανενεργό στο SoftOne.`); }
-    }
+    const flagOn = webFlagWriteEnabled();
+    const d = newItemActivation({ flagOn, flag: flagOn ? await writeWebExcluded(mtrl, true) : null, activate: true });
+    if (d.note) notes.push(d.note);
+    if (d.activate) { const a = await writeItem(mtrl, { active: { from: false, to: true } }); if (!a.ok) notes.push(activateFailNote(a.error)); }
   }
   if (!productId) { await syncItem(mtrl, "manual"); productId = (await projectItem(mtrl)).productId ?? null; }
 
@@ -247,6 +250,15 @@ async function finish(p: PendingItem, staffId: string, mtrl: number, productId: 
       const key = `${SHEET}#${p.rowNo}`;
       const res = await applyMedia([{ sheet: SHEET, rowNo: p.rowNo, groupS1Id: p.specGroupS1Id, ids: { mtrl: String(mtrl) }, ...m }], [key], false, staffId);
       for (const x of res) if (!x.ok || x.message.includes("Δεν πέρασαν")) notes.push(`Φωτογραφίες: ${x.message}`);
+    }
+  }
+  // ---- «Μόνο στο site»: τοπικά Spec του προϊόντος (source "import"), ποτέ SoftOne ----
+  const site = pendingSite(p.fields);
+  if (Object.keys(site).length) {
+    if (!productId) notes.push("Τα χαρακτηριστικά «μόνο στο site» δεν γράφτηκαν — το είδος δεν έγινε ακόμη προϊόν του καταστήματος· ξανατρέξε την εισαγωγή μετά τον συγχρονισμό.");
+    else {
+      try { const w = await writeSiteSpecs(productId, site); notes.push(...w.skipped.map(siteSkipNote)); }
+      catch (e) { notes.push(`Χαρακτηριστικά «μόνο στο site»: ${errMsg(e)}`); }
     }
   }
   const note = notes.length ? notes.join(" · ") : null;
@@ -299,8 +311,8 @@ export async function updatePending(id: string, patch: PendingPatch): Promise<{ 
     if (erp.busUnit != null && !(await db.businessUnit.findFirst({ where: { s1Id: String(erp.busUnit) }, select: { id: true } }))) return { ok: false, error: "Το business unit δεν βρέθηκε." };
     if (erp.acn != null && !(await acnOptions()).some((a) => Number(a.id) === erp.acn)) return { ok: false, error: "Η λογιστική κατηγορία δεν βρέθηκε στο SoftOne." };
   }
-  // Τα πεδία ERP ζουν στο fields._erp: κάθε εγγραφή του fields τα ξαναγράφει, αλλιώς θα χάνονταν
-  if (patch.fields || patch.erp) data.fields = { ...merged, ...(Object.keys(erp).length ? { _erp: erp } : {}) };
+  // Τα πεδία ERP (fields._erp) και τα «μόνο στο site» (fields._site): κάθε εγγραφή του fields τα ξαναγράφει, αλλιώς θα χάνονταν
+  if (patch.fields || patch.erp) data.fields = pendingFieldsJson(merged, pendingSite(p.fields), erp);
   if (patch.brandId !== undefined) {
     if (patch.brandId && !(await db.brand.findUnique({ where: { id: patch.brandId }, select: { id: true } }))) return { ok: false, error: "Η μάρκα δεν βρέθηκε." };
     data.brandId = patch.brandId || null;

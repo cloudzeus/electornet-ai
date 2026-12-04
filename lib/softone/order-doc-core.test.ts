@@ -18,10 +18,10 @@ test("τιμή χωρίς ΦΠΑ, όπως στο σημερινό eshop (249,90
   assert.deepEqual(d.needs, []);
 });
 
-test("κεφαλίδα: Παραστατικά λιανικής, σειρά, λιανική 200, «PES dddd» στο FINCODE, κωδικός πληρωμής, ονοματεπώνυμο, email στις παρατηρήσεις· χωρίς SHIPMENT", () => {
+test("κεφαλίδα: Παραστατικά λιανικής, σειρά, λιανική 200, ο αριθμός eshop στο FINCODE και CMPFINCODE, κωδικός πληρωμής, ονοματεπώνυμο, email στις παρατηρήσεις· χωρίς SHIPMENT", () => {
   const d0 = composeSaldoc(base, S), h = d0.data.SALDOC[0];
   assert.equal(d0.OBJECT, "RETAILDOC"); // κύκλος Λιανικής, όχι Παραστατικά πωλήσεων (SALDOC)
-  assert.equal(h.SERIES, 7005); assert.equal(h.TRDR, 200); assert.equal(h.FINCODE, "PES 0007"); assert.equal(h.NUM01, 202610160007);
+  assert.equal(h.SERIES, 7005); assert.equal(h.TRDR, 200); assert.equal(h.FINCODE, "EUR-20261016-0007"); assert.equal(h.CMPFINCODE, "EUR-20261016-0007"); assert.equal(h.NUM01, 202610160007);
   assert.equal(h.PAYMENT, 1001); assert.ok(!("SHIPMENT" in h), "ο πίνακας «Τρόποι αποστολής» του SoftOne δεν στέλνεται");
   assert.equal(h.COMMENTS1, "Μαρία Παπά");
   assert.match(String(h.COMMENTS), /e-shop EUR-20261016-0007 · Courier ACS · Κάρτα/);

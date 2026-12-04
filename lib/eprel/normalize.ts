@@ -1,5 +1,6 @@
 import type { EprelRaw } from "./client";
 import { FIELDS_EL, HIDDEN_FIELDS } from "./fields";
+import { isPlaceholder } from "@/lib/data-import/value-canon";
 
 /**
  * Από την ακατέργαστη εγγραφή του EPREL στις στήλες του μοντέλου μας.
@@ -73,7 +74,7 @@ export function customerLines(data: unknown): { label: string; value: string }[]
   const f = (v: number, d = 0) => v.toLocaleString("el-GR", { maximumFractionDigits: d });
   const first = (...keys: string[]) => { for (const k of keys) { const v = n(k); if (v != null) return v; } return null; };
   const out: { label: string; value: string }[] = [];
-  const add = (label: string, value: string | null) => { if (value && out.length < 8) out.push({ label, value }); };
+  const add = (label: string, value: string | null) => { if (value && !isPlaceholder(value) && out.length < 8) out.push({ label, value }); }; // «NA» (π.χ. κλάση HDR) = καμία τιμή
 
   const annual = first("energyConsAnnual", "energyConsAnnualV2", "energyAnnual");
   const per100 = first("energyConsPer100Cycle", "energyCons100", "energyConsDry", "energyConsumption100Wash");

@@ -167,7 +167,8 @@ export function softoneTotals(lines: NetLine[], headerDisc = 0, charges: NetLine
  */
 /**
  * Ο αριθμός με τον οποίο βρίσκεται το παραστατικό ΜΕΣΑ στο SoftOne: κωδικός + αύξων αριθμός της σειράς («PES 83»). Το FINDOC
- * είναι εσωτερικό id και δεν φαίνεται στις οθόνες του ERP· το FINCODE της σειράς 7005 είναι σκέτο «PES» σε όλα τα παραστατικά.
+ * είναι εσωτερικό id και δεν φαίνεται στις οθόνες του ERP. Έως 3/12/2026 το FINCODE της σειράς 7005 ήταν σκέτο «PES»· από τότε
+ * είναι ο αριθμός eshop (στέλνεται στο CMPFINCODE) και ο αύξων φαίνεται σε παρένθεση.
  * Όπου το FINCODE έχει ήδη μέσα τον αύξοντα («ΑΠΛ0000083») μένει όπως είναι.
  */
 export function erpDocNo(fincode: unknown, seriesnum: unknown): string | null {
@@ -341,9 +342,9 @@ export function composeSaldoc(o: SaldocOrder, s: SaldocSettings): SaldocDoc {
     OBJECT: ORDER_OBJECT,
     data: {
       SALDOC: [{
-        // FINCODE «PES dddd» όπως το γράφει το προσωπικό· αν το SoftOne το αντικαταστήσει, η αποστολή το ξαναγράφει μετά την
-        // εγγραφή. Ο πλήρης αριθμός μας μένει στο NUM01 και στο COMMENTS
-        SERIES: Number(series), TRDR: trdr ? Number(trdr) : null, FINCODE: pesCode(o.number) ?? o.number, ...(orderNum01(o.number) ? { NUM01: orderNum01(o.number) } : {}),
+        // ο αριθμός της παραγγελίας eshop στο «Παραστατικό». Το SoftOne στην αποθήκευση ξαναβγάζει το FINCODE από το CMPFINCODE
+        // (χωρίς αυτό έμενε σκέτο «PES» σε όλα — 3/12/2026)· γι' αυτό στέλνονται και τα δύο. Ο αριθμός μένει και στο NUM01
+        SERIES: Number(series), TRDR: trdr ? Number(trdr) : null, FINCODE: cut(o.number, 30), CMPFINCODE: cut(o.number, 30), ...(orderNum01(o.number) ? { NUM01: orderNum01(o.number) } : {}),
         // χωρίς κωδικό: ρητά κενό. Αν το πεδίο λείπει, το SoftOne βάζει μόνο του την προεπιλογή του πελάτη 200 («Μετρητά-
         // Πιστωτική κάρτα-Προκαταβολή»), που θα ήταν λάθος οδηγία (calculate 23/11/2026)
         PAYMENT: S1_PAYMENT[o.payment] ?? null,

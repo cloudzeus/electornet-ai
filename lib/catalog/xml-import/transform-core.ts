@@ -33,6 +33,7 @@ const GUESS: Partial<Record<FieldKey, { over: number; then: Transform }>> = {
   // 1.000 g = 1 kg· συσκευή 1.000 kg δεν υπάρχει στον κατάλογό μας
   weightKg: { over: 1000, then: "g_kg" },
   // 500 cm = 5 m· κανένα είδος δεν είναι 5 μέτρα, άρα είναι χιλιοστά
+  grossWeightKg: { over: 1000, then: "g_kg" },
   widthCm: { over: 500, then: "mm_cm" },
   heightCm: { over: 500, then: "mm_cm" },
   lengthCm: { over: 500, then: "mm_cm" },

@@ -504,6 +504,7 @@ model S1Item {
   onOrder          Boolean      @default(false) // MTRONORDER
   replacedByMtrl   Int? // MTRRPLCODE
   weightKg         Float? // CCCWEIGHT
+  grossWeightKg    Float? // GWEIGHT (μικτό βάρος / βάρος συσκευασίας) — το βάρος που παίρνουν οι courier
   lengthCm         Float? // CCCLENGTH
   widthCm          Float? // CCCWIDTH
   heightCm         Float? // CCCHEIGHT
@@ -3277,6 +3278,51 @@ model ImportJob {
   updatedAt   DateTime @updatedAt
 }
 
+/// Δουλειά του οδηγού εισαγωγής σε εξέλιξη (αυτόματη αποθήκευση) — αρχείο + επιλογές (prisma/sql/2026-12-04-import-draft.sql)
+model ImportDraft {
+  id          String   @id @default(cuid())
+  fileName    String
+  fileType    String
+  fileSize    Int
+  /// sha256 του αρχείου: ίδιο αρχείο ξανά → ίδια δουλειά
+  fileHash    String
+  fileData    Bytes
+  state       Json
+  step        Int      @default(1)
+  /// σύνοψη για τη λίστα «Σε εξέλιξη»
+  progress    Json?
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([updatedAt])
+  @@index([fileHash])
+}
+
+/// Μία εγγραφή που έκανε το κέντρο εισαγωγής: για ιστορικό και αναίρεση (prisma/sql/2026-12-03-import-write.sql)
+model ImportWrite {
+  id        String    @id @default(cuid())
+  /// ImportJob.id (ξένο Excel / XML / έγκριση νέων) ή «tpl-…» / «deact-…» (template / απενεργοποίηση: ίδιο αρχείο, άτομο, μέρα)
+  jobId     String
+  mtrl      Int
+  field     String // ItemField ή "webPrice" / "webExcluded" / "created" / ό,τι δεν αναιρείται ("media", "siteSpecs", "specTable")
+  before    String?
+  after     String?
+  undoneAt  DateTime?
+  createdAt DateTime  @default(now())
+  /// ποιος έτρεξε την εισαγωγή (κενό = αυτόματη) και το αρχείο: για εκτελέσεις χωρίς ImportJob
+  staffId   String?
+  fileName  String?
+  /// περιγραφή (longDesc): πλήθος χαρακτηριστικών πριν/μετά, μετρημένο στην εγγραφή — το ιστορικό δεν ξαναδιαβάζει περιγραφές
+  specsBefore Int?
+  specsAfter  Int?
+
+  @@index([jobId, mtrl])
+  /// οι πρόσφατες εκτελέσεις (index-only: ημερομηνία + εκτέλεση)
+  @@index([createdAt, jobId])
+}
+
 /// Νέο είδος που περιμένει έγκριση πριν δημιουργηθεί στο SoftOne. Τα brandId/webCategoryId/jobId χωρίς FK.
 model PendingItem {
   id            String   @id @default(cuid())
@@ -3698,4 +3744,38 @@ model AdvisorGuide {
   rules      Json
   model      String
   updatedAt  DateTime @updatedAt
+}
+
+/// Μνήμη αντιστοίχισης ετικέτας αρχείου → χαρακτηριστικό ομάδας, κοινή για όλους τους προμηθευτές
+model SpecLabelAlias {
+  id        String   @id @default(cuid())
+  label     String // labelNorm
+  groupS1Id Int
+  specName  String? // null = αγνόηση
+  uses      Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@unique([label, groupS1Id])
+}
+
+/// Τιμή κατηγορίας αρχείου (ή διαδρομή) → δική μας κατηγορία, κοινή για όλους τους προμηθευτές
+model CategoryAlias {
+  id         String   @id @default(cuid())
+  value      String   @unique // labelNorm της τιμής/διαδρομής
+  categoryId String? // null = ο χρήστης την άφησε ρητά χωρίς κατηγορία
+  uses       Int      @default(1)
+  updatedAt  DateTime @updatedAt
+}
+
+/// Τιμή χαρακτηριστικού αρχείου → επιλογή μας (S1SpecOption), ανά χαρακτηριστικό
+model SpecValueAlias {
+  id        String   @id @default(cuid())
+  groupS1Id Int
+  specCode  Int
+  value     String // valueNorm
+  option    String // η τιμή όπως είναι στις επιλογές μας
+  uses      Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@unique([groupS1Id, specCode, value])
 }

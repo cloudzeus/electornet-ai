@@ -53,11 +53,18 @@ export const JOBS: JobDef[] = [
     run: async () => (await import("@/lib/orders/erp-stages")).runErpStages(),
   },
   {
-    key: "unpaid-orders", label: "Απλήρωτες online παραγγελίες: email με σύνδεσμο πληρωμής στον πελάτη και ενημέρωση προσωπικού στα 30′, ακύρωση στις 24 ώρες", schedule: { everyMin: 5 }, group: "unpaid-orders", maxMin: 5,
+    key: "unpaid-orders", label: "Απλήρωτες online παραγγελίες: αντιστοίχιση με τις ολοκληρωμένες συναλλαγές της Viva (χωρίς webhook), email με σύνδεσμο πληρωμής στον πελάτη και ενημέρωση προσωπικού στα 30′, ακύρωση στις 24 ώρες", schedule: { everyMin: 5 }, group: "unpaid-orders", maxMin: 5,
     run: async () => {
       const m = await import("@/lib/payments/order-payment");
+      // πρώτα η αντιστοίχιση: όποιος πλήρωσε δεν παίρνει υπενθύμιση ούτε ακύρωση
+      const s = await m.sweepViva().catch((e: Error) => ({ settled: [] as string[], onCancelled: [] as string[], error: e.message }));
       const r = await m.remindUnpaidOnline(), c = await m.cancelUnpaidOnline(24);
-      return { ok: true, message: `${r.sent} υπενθυμίσεις · ${c.cancelled} ακυρώσεις`, idle: !r.sent && !c.cancelled };
+      const err = "error" in s ? s.error : null;
+      return {
+        ok: !err && !s.onCancelled.length,
+        message: [s.settled.length ? `Viva: πληρωμένες χωρίς webhook ${s.settled.join(", ")}` : "", s.onCancelled.length ? `Viva: πληρωμή σε ΑΚΥΡΩΜΕΝΗ παραγγελία ${s.onCancelled.join(", ")} — έλεγχος από το προσωπικό` : "", err ? `Viva: η λίστα συναλλαγών απέτυχε (${err})` : "", `${r.sent} υπενθυμίσεις · ${c.cancelled} ακυρώσεις`].filter(Boolean).join(" · "),
+        idle: !s.settled.length && !s.onCancelled.length && !err && !r.sent && !c.cancelled,
+      };
     },
   },
   {

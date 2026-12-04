@@ -5,6 +5,7 @@ import { audit } from "@/lib/rbac/audit";
 import { resetCatalogCache } from "@/lib/data/db-catalog";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { deactivateItems, type DeactResult } from "@/lib/catalog/deactivate";
+import { runIdOf } from "@/lib/catalog/import-hub/history";
 import type { DeactMode } from "@/lib/catalog/deactivate-core";
 
 /**
@@ -18,9 +19,10 @@ export async function runDeactivation(mtrls: number[], mode: DeactMode, fileName
   const list = [...new Set((Array.isArray(mtrls) ? mtrls : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 20);
   if (!list.length) return { error: "Δεν επιλέχθηκε κανένα είδος." };
   try {
-    const res = await deactivateItems(list, m);
+    const file = String(fileName ?? "").slice(0, 200);
+    const res = await deactivateItems(list, m, { jobId: runIdOf("deact", user.id, file), staffId: user.id, fileName: file });
     if (res.some((r) => r.ok)) resetCatalogCache();
-    await audit(user.id, "catalog.deactivate.excel", "S1Item", null, null, { mode: m, file: String(fileName ?? "").slice(0, 200), results: res });
+    await audit(user.id, "catalog.deactivate.excel", "S1Item", null, null, { mode: m, file, results: res });
     return res;
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };

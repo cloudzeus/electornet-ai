@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, Layers, Loader2, RefreshCw, Sparkles, Tag } from "lucide-react";
-import { labelKey } from "@/lib/catalog/foreign-import/core";
+import { labelKey, autoSpecSource } from "@/lib/catalog/foreign-import/core";
 import { OptionPicker, type PickOpt } from "@/components/admin/catalog/OptionPicker";
 import type { CategorySpecs } from "@/lib/catalog/foreign-import/server";
 
@@ -45,6 +45,10 @@ export function CategorySpecsTab(p: {
   catSpecs: Record<string, Record<number, string>>; onCatSpec: (catId: string, col: number | null, spec: string) => void;
   /** στήλες που ήδη περνούν κάπου από την καρτέλα «Στήλες» (πεδίο, μάρκα, τιμή, σύνθετο…) */
   usedCols: Set<number>;
+  /** κατηγορία → στήλη → παράδειγμα από τα είδη ΑΥΤΗΣ της κατηγορίας (undefined = δεν ξέρουμε, πρώτες γραμμές του φύλλου) */
+  exFor?: (categoryId: string) => Record<number, string> | undefined;
+  /** τίτλοι των στηλών «κελί χαρακτηριστικών»: από εκεί γεμίζουν τα χαρακτηριστικά, όχι από στήλες */
+  specCellCols?: string[];
 }) {
   const nameOf = (id: string) => p.specInfo[id]?.name ?? p.catOpts.find((o) => o.id === id)?.name ?? "…";
   const groups: Group[] = (() => {
@@ -101,15 +105,15 @@ export function CategorySpecsTab(p: {
         <p className="m-0 p-3 md:p-4 text-eu-ink-3 text-[length:var(--fs-13)]">{p.mode === "one" ? "Διάλεξε κατηγορία για να δεις τα χαρακτηριστικά της." : "Μόλις υπάρξουν προτάσεις, εδώ βγαίνει μία ομάδα ανά κατηγορία με τα χαρακτηριστικά της."}</p>
       )}
       <div className="grid gap-3 p-3 md:p-4 empty:hidden">
-        {groups.map((g, gi) => <CategoryBlock key={g.id} g={g} open={gi === 0} name={nameOf(g.id)} info={p.specInfo[g.id]} cols={p.cols} map={p.catSpecs[g.id] ?? {}} onSpec={(col, sp) => p.onCatSpec(g.id, col, sp)} usedCols={p.usedCols} catOpts={p.catOpts} onRowCat={p.onRowCat} />)}
-        {unplaced.length > 0 && <CategoryBlock g={{ id: "", rows: unplaced.map((r) => ({ ...r, categoryId: "" })), fromColumn: false }} open={false} name="Χωρίς κατηγορία" info={undefined} cols={p.cols} map={{}} onSpec={() => {}} usedCols={p.usedCols} catOpts={p.catOpts} onRowCat={p.onRowCat} />}
+        {groups.map((g, gi) => <CategoryBlock key={g.id} g={g} open={gi === 0} name={nameOf(g.id)} info={p.specInfo[g.id]} cols={p.cols} map={p.catSpecs[g.id] ?? {}} onSpec={(col, sp) => p.onCatSpec(g.id, col, sp)} usedCols={p.usedCols} catOpts={p.catOpts} onRowCat={p.onRowCat} ex={p.exFor?.(g.id)} specCellCols={p.specCellCols ?? []} />)}
+        {unplaced.length > 0 && <CategoryBlock g={{ id: "", rows: unplaced.map((r) => ({ ...r, categoryId: "", label: r.categoryId ? `${r.label || "(χωρίς όνομα)"} · πρόταση AI: ${nameOf(r.categoryId)}` : r.label })), fromColumn: false }} open={false} name="Χωρίς κατηγορία" info={undefined} cols={p.cols} map={{}} onSpec={() => {}} usedCols={p.usedCols} catOpts={p.catOpts} onRowCat={p.onRowCat} />}
       </div>
     </section>
   );
 }
 
-function CategoryBlock({ g, open, name, info, cols, map, onSpec, usedCols, catOpts, onRowCat }: {
-  g: Group; open: boolean; name: string; info: CategorySpecs[string] | undefined; cols: Col[]; map: Record<number, string>;
+function CategoryBlock({ g, open, name, info, cols, map, onSpec, usedCols, catOpts, onRowCat, ex, specCellCols = [] }: {
+  g: Group; open: boolean; name: string; info: CategorySpecs[string] | undefined; cols: Col[]; map: Record<number, string>; ex?: Record<number, string>; specCellCols?: string[];
   onSpec: (col: number | null, spec: string) => void; usedCols: Set<number>; catOpts: PickOpt[]; onRowCat: (rowNos: number[], id: string | null) => void;
 }) {
   const [showRows, setShowRows] = useState(false);
@@ -120,13 +124,18 @@ function CategoryBlock({ g, open, name, info, cols, map, onSpec, usedCols, catOp
   const toggle = (n: number) => setSel((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   const move = (id: string | null) => { onRowCat(picked, id); setSel(new Set()); setMoveTo(null); };
   const colOf = (sp: string) => Object.entries(map).find(([, l]) => labelKey(l) === labelKey(sp))?.[0];
-  const specs = info?.specs ?? [];
+  const all = info?.specs ?? [];
+  // «Εταιρία» / «Εύρος τιμής»: γεμίζουν αυτόματα από μάρκα και τιμή — δεν ρωτάμε στήλη
+  const auto = all.filter((sp) => autoSpecSource(sp)), specs = all.filter((sp) => !autoSpecSource(sp));
   const done = specs.filter((sp) => colOf(sp) != null).length;
   const mine = new Set(Object.keys(map).map(Number));
-  const spare = cols.filter((c) => c.ex.length && !usedCols.has(c.i) && !mine.has(c.i));
+  /** παράδειγμα στήλης από τα είδη αυτής της κατηγορίας όταν τα ξέρουμε, αλλιώς από τις πρώτες γραμμές του φύλλου */
+  const exOf = (c: Col) => (ex ? ex[c.i] : c.ex[0]);
+  const spare = cols.filter((c) => exOf(c) && !usedCols.has(c.i) && !mine.has(c.i));
+  const cell = specCellCols.length > 0;
   const unsure = g.rows.filter((r) => !r.sure).length;
   const none = !g.id;
-  const ok = !none && (specs.length > 0 && done === specs.length || (spare.length === 0 && unsure === 0));
+  const ok = !none && (cell || done === specs.length || (spare.length === 0 && unsure === 0));
   return (
     <details open={open} className={`group rounded-lg min-w-0 ${ok ? "border border-eu-line" : "border-2 border-eu-amber/60"}`}>
       <summary className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 min-h-11 cursor-pointer list-none">
@@ -134,15 +143,29 @@ function CategoryBlock({ g, open, name, info, cols, map, onSpec, usedCols, catOp
         <span className="font-semibold text-eu-ink text-[length:var(--fs-14)] min-w-0 [overflow-wrap:anywhere]">{name}</span>
         <span className="text-eu-ink-3 text-[length:var(--fs-13)] tabular-nums">{g.fromColumn ? "από τη στήλη κατηγορίας" : g.rows.length ? `${g.rows.length} ${g.rows.length === 1 ? "προϊόν" : "προϊόντα"}` : "όλο το φύλλο"}</span>
         {none && <span className="sm:ml-auto rounded-md bg-eu-amber/20 px-2 py-0.5 text-[length:var(--fs-12)] font-semibold text-eu-ink">παίρνουν την κατηγορία του βήματος 3, αν οριστεί</span>}
-        {info && (specs.length ? (
+        {info && (all.length ? (
           <span className={`sm:ml-auto inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[length:var(--fs-12)] font-semibold tabular-nums ${ok ? "bg-eu-green/15 text-eu-ink" : "bg-eu-amber/20 text-eu-ink"}`}>
-            {ok ? <Check className="size-3.5 text-eu-green" aria-hidden /> : <AlertTriangle className="size-3.5 text-eu-navy" aria-hidden />}{done} από {specs.length} χαρακτηριστικά έχουν στήλη{spare.length ? ` · ${spare.length} ${spare.length === 1 ? "στήλη περισσεύει" : "στήλες περισσεύουν"}` : ""}{unsure ? ` · ${unsure} αβέβαιες προτάσεις` : ""}
+            {ok ? <Check className="size-3.5 text-eu-green" aria-hidden /> : <AlertTriangle className="size-3.5 text-eu-navy" aria-hidden />}
+            {cell ? `${all.length} χαρακτηριστικά · από το κελί «${specCellCols.join("», «")}»${auto.length ? `, ${auto.length} αυτόματα` : ""}` : `${done} από ${specs.length} χαρακτηριστικά έχουν στήλη${auto.length ? ` · ${auto.length} αυτόματα` : ""}${spare.length ? ` · ${spare.length} ${spare.length === 1 ? "στήλη χωρίς θέση" : "στήλες χωρίς θέση"}` : ""}`}{unsure ? ` · ${unsure} αβέβαιες προτάσεις` : ""}
           </span>
         ) : <span className="sm:ml-auto rounded-md bg-eu-amber/20 px-2 py-0.5 text-[length:var(--fs-12)] font-semibold text-eu-ink">χωρίς ομάδα χαρακτηριστικών</span>)}
         {!info && !none && <Loader2 className="sm:ml-auto size-4 animate-spin text-eu-ink-3" aria-label="Φορτώνουν τα χαρακτηριστικά" />}
       </summary>
       <div className="grid gap-2 border-t border-eu-line px-3 py-2.5 min-w-0">
-        {info && !specs.length && <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)]">Αυτή η κατηγορία δεν έχει ομάδα χαρακτηριστικών στο SoftOne, άρα νέα είδη δεν δημιουργούνται σε αυτή. Διάλεξε πιο συγκεκριμένη κατηγορία.</p>}
+        {info && !all.length && <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)]">Αυτή η κατηγορία δεν έχει ομάδα χαρακτηριστικών στο SoftOne, άρα νέα είδη δεν δημιουργούνται σε αυτή. Διάλεξε πιο συγκεκριμένη κατηγορία.</p>}
+        {cell && all.length > 0 && (
+          <p data-help="foreign.categories-cell" className="m-0 flex gap-2 items-start rounded-lg bg-eu-chip px-3 py-2 text-eu-ink text-[length:var(--fs-13)]"><Layers className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden />
+            <span className="min-w-0">Τα χαρακτηριστικά αυτής της κατηγορίας γεμίζουν από το κελί «{specCellCols.join("», «")}» του αρχείου, στο «Χαρακτηριστικά ανά ομάδα» πιο κάτω. Εδώ διαλέγεις στήλη μόνο αν κάποιο χαρακτηριστικό έχει δική του στήλη στο αρχείο.</span></p>
+        )}
+        {auto.length > 0 && (
+          <ul className="m-0 p-0 list-none divide-y divide-eu-line min-w-0">{auto.map((sp) => (
+            <li key={sp} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] gap-x-3 gap-y-1 items-center py-1.5 min-w-0">
+              <span className="text-eu-ink text-[length:var(--fs-14)] [overflow-wrap:anywhere]">{sp}</span>
+              <span className="inline-flex items-center gap-1.5 text-eu-ink-2 text-[length:var(--fs-14)]"><Check className="size-4 text-eu-green" aria-hidden />Αυτόματα, {autoSpecSource(sp)}</span>
+              <span className="text-eu-ink-3 text-[length:var(--fs-13)]">δεν θέλει στήλη</span>
+            </li>
+          ))}</ul>
+        )}
         {specs.length > 0 && (
           <>
             <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] gap-3 text-eu-muted text-[length:var(--fs-12)]"><span>Χαρακτηριστικό κατηγορίας</span><span>Στήλη του Excel</span><span>Π.χ. τιμή</span></div>
@@ -156,7 +179,7 @@ function CategoryBlock({ g, open, name, info, cols, map, onSpec, usedCols, catOp
                       <option value="">— καμία στήλη —</option>
                       {cols.map((x) => <option key={x.i} value={x.i}>{x.letter} · {x.title}{map[x.i] && labelKey(map[x.i]) !== labelKey(sp) ? ` (πάει σε «${map[x.i]}»)` : ""}</option>)}
                     </select>
-                    <span className="text-eu-ink-3 text-[length:var(--fs-13)] truncate">{col ? (col.ex[0] ?? "κενή στις πρώτες γραμμές") : "—"}</span>
+                    <span className="text-eu-ink-3 text-[length:var(--fs-13)] truncate">{col ? (exOf(col) ?? (ex ? "κενή στα είδη αυτής της κατηγορίας" : "κενή στις πρώτες γραμμές")) : cell ? "από το κελί, αν υπάρχει εκεί" : "—"}</span>
                   </li>
                 );
               })}
@@ -164,7 +187,13 @@ function CategoryBlock({ g, open, name, info, cols, map, onSpec, usedCols, catOp
           </>
         )}
         {spare.length > 0 && specs.length > 0 && (
-          <p className="m-0 flex gap-2 items-start rounded-lg bg-eu-amber/10 px-3 py-2 text-eu-ink text-[length:var(--fs-13)]"><Layers className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Με τιμές αλλά χωρίς θέση εδώ: {spare.map((x) => `${x.letter} «${x.title}»${x.ex[0] ? ` (${x.ex[0]})` : ""}`).join(", ")}. Αν κάποια είναι από τα παραπάνω χαρακτηριστικά, διάλεξέ τη· αλλιώς δεν περνά σε αυτή την κατηγορία.</span></p>
+          <details className="rounded-lg bg-eu-amber/10 px-3 py-2 text-eu-ink text-[length:var(--fs-13)] min-w-0">
+            <summary className="flex gap-2 items-start cursor-pointer min-h-11 md:min-h-0"><Layers className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden />
+              <span className="min-w-0">{spare.length} {spare.length === 1 ? "στήλη έχει" : "στήλες έχουν"} τιμές στα είδη αυτής της κατηγορίας αλλά δεν πάνε πουθενά. Αν κάποια είναι ένα από τα χαρακτηριστικά πάνω, διάλεξέ τη στη γραμμή του· αλλιώς δεν γράφεται σε αυτή την κατηγορία. <span className="text-eu-blue font-semibold">Δες ποιες</span></span></summary>
+            <ul className="m-0 mt-2 p-0 list-none grid gap-1 min-w-0">{spare.map((x) => (
+              <li key={x.i} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-2 min-w-0"><span className="text-eu-muted tabular-nums">{x.letter}</span><span className="min-w-0 [overflow-wrap:anywhere]"><b className="font-semibold">{x.title}</b>{exOf(x) ? <span className="text-eu-ink-3"> · π.χ. {exOf(x)}</span> : null}</span></li>
+            ))}</ul>
+          </details>
         )}
         {g.rows.length > 0 && (
           <div className="grid gap-2">

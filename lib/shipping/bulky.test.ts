@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideShipping, normalizeBulkyRules, DEFAULT_RULES, parseKg, shippingWeight } from "./bulky";
+import { decideShipping, normalizeBulkyRules, DEFAULT_RULES, parseKg, shippingWeight, courierKg } from "./bulky";
 
 test("βάρος από τα χαρακτηριστικά: πρώτα της συσκευασίας", () => {
   assert.equal(parseKg("65,5 κιλά"), 65.5);
@@ -43,4 +43,13 @@ test("μεταφορική: η κατηγορία κερδίζει προεπι�
   assert.equal(decideShipping({ categoryPath: ["kinita-smartphones"], weightKg: 0.4, dimsCm: [16, 8, 1] }, r).freight, true);
   assert.equal(decideShipping({ categoryPath: ["koyzines"], weightKg: 50, dimsCm: null }, r).freight, false);
   assert.equal(decideShipping({ categoryPath: ["foyrnoi"], weightKg: 34, dimsCm: null }, r).freight, false);
+});
+
+test("βάρος courier: μικτό (GWEIGHT) πριν το CCCWEIGHT, αγνοεί 0 / κενό", () => {
+  assert.equal(courierKg({ grossWeightKg: 12.5, weightKg: 10 }), 12.5);
+  assert.equal(courierKg({ grossWeightKg: null, weightKg: 10 }), 10);
+  assert.equal(courierKg({ grossWeightKg: 0, weightKg: 10 }), 10);
+  assert.equal(courierKg({ grossWeightKg: 12.5, weightKg: null }), 12.5);
+  assert.equal(courierKg({ grossWeightKg: 0, weightKg: 0 }), null);
+  assert.equal(courierKg(undefined), null);
 });

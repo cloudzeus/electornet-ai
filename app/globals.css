@@ -136,6 +136,29 @@
   --sidebar-accent-foreground: var(--eu-ink);
   --sidebar-border: var(--eu-line);
   --sidebar-ring: var(--eu-blue);
+
+  /* γενικά components εισαγωγής (components/data-import) → παλέτα Euronics, μόνο εδώ */
+  --di-accent: var(--eu-navy);
+  --di-accent-2: var(--eu-blue-light);
+  --di-accent-ink: var(--eu-navy);
+  --di-accent-soft: var(--eu-chip);
+  --di-ok: var(--eu-green);
+  --di-warn: var(--eu-amber);
+  --di-warn-soft: #fbf0db;
+  --di-warn-ink: #73480a;
+  --di-reco: #fff6cc;
+  --di-reco-line: #f0dc8a;
+  --di-why: #fffbea;
+  --di-why-line: #f3e4a6;
+  --di-new: var(--eu-blue-light);
+  --di-fill: #2f8f5b;
+  --di-update: #d39a2c;
+  --di-same: #b9bec8;
+  --di-problem: #c8321f;
+  --di-ok-soft: #e6f2ea;
+  --di-ok-ink: #1d5a33;
+  --di-bad-soft: #fbe9e6;
+  --di-bad-ink: #8f2414;
 }
 
 @theme inline {

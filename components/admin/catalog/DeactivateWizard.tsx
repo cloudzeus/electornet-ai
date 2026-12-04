@@ -5,6 +5,8 @@ import { AlertTriangle, ArrowLeft, Check, CircleAlert, EyeOff, Loader2, PowerOff
 import { runDeactivation } from "@/app/admin/(shell)/catalog/templates/apenergopoiisi/actions";
 import { deactApplies, DEACT_LABEL, type DeactMode, type DeactState } from "@/lib/catalog/deactivate-core";
 import type { DeactRow } from "@/lib/catalog/deactivate";
+import type { HubHandoff } from "@/lib/catalog/import-hub/hub-file";
+import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoader";
 
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 const secondary = `${btn} border-2 border-eu-navy text-eu-navy hover:bg-eu-chip`;
@@ -27,7 +29,7 @@ const HINT: Record<DeactState, string> = { live: "θα φύγουν", "web-off":
  * Απενεργοποίηση από Excel: 1 αρχείο · 2 τι βρήκα (και από πού φεύγουν) · 3 αποτέλεσμα. Το αρχείο μένει στον browser· ο
  * server απαντά ποιο είδος είναι κάθε γραμμή και τι είναι σήμερα. Τίποτα δεν αλλάζει πριν από το κουμπί της εκτέλεσης.
  */
-export function DeactivateWizard() {
+export function DeactivateWizard({ hub }: { /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null } = {}) {
   const [step, setStep] = useState<Step>(1);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -94,6 +96,7 @@ export function DeactivateWizard() {
         ))}
       </ol>
 
+      {hub && <HubFileLoader token={hub.token} onFile={upload} onError={setErr} />}
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
 
       {step === 1 && (
@@ -168,6 +171,7 @@ export function DeactivateWizard() {
                         <span className={`font-bold text-[length:var(--fs-14)] min-w-0 [overflow-wrap:anywhere] ${r.title ? "text-eu-ink" : "text-eu-ink-3"}`}>{r.title ?? (r.fileName || r.key)}</span>
                       </span>
                       <span className="text-eu-muted text-[length:var(--fs-12)] break-all">{[r.code, r.mtrl ? `MTRL ${r.mtrl}` : null, `${r.sheet} · γραμμή ${r.line}`, !r.title ? `στο αρχείο: ${r.key}` : null].filter(Boolean).join(" · ")}</span>
+                      {r.warning && <span className="flex gap-1.5 items-start text-eu-ink text-[length:var(--fs-13)]"><CircleAlert className="size-3.5 text-eu-amber shrink-0 mt-0.5" aria-hidden />{r.warning}</span>}
                       {r.problem && <span className="flex gap-1.5 items-start text-eu-ink text-[length:var(--fs-13)]"><CircleAlert className="size-3.5 text-eu-red shrink-0 mt-0.5" aria-hidden />{r.problem}</span>}
                       {r.state === "notfound" && <span className="text-eu-ink-3 text-[length:var(--fs-13)]">Κανένα είδος με αυτό το κλειδί — έλεγξε τον κωδικό στο αρχείο.</span>}
                       {can && ((r.stock ?? 0) > 0 || (r.price ?? 0) > 0) && <span className="flex gap-1.5 items-start text-eu-ink text-[length:var(--fs-13)]"><AlertTriangle className="size-3.5 text-eu-navy shrink-0 mt-0.5" aria-hidden />{[(r.stock ?? 0) > 0 ? `απόθεμα ${n(r.stock!)} τεμ.` : null, (r.price ?? 0) > 0 ? `τιμή web ${eur.format(r.price!)}` : null].filter(Boolean).join(" · ")} — σίγουρα να φύγει;</span>}

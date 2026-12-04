@@ -26,6 +26,8 @@ export function startScheduler() {
 
 /** Εκτελέσεις αυτής της διεργασίας που δεν έχουν επιστρέψει ακόμη: κλειδί → πότε ξεκίνησαν και αν σημειώθηκαν ήδη ως κολλημένες. */
 const inFlight = new Map<string, { at: number; flagged: boolean }>();
+/** Για την καταγραφή υγείας (lib/health.ts): ποιες εργασίες τρέχουν τώρα και από πότε. */
+export const runningJobs = () => [...inFlight].map(([key, v]) => ({ key, at: v.at }));
 
 let ticking = false;
 export async function tick(now = new Date()) {

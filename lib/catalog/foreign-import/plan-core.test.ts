@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory } from "./plan-core";
+import { foreignRowPreview, WAITING_NOTE, OBSOLETE_NEW, skipNewNote, PRICE_OFF_NOTE, type ForeignPlanRow, rowStatus, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, priceApplies, guessCategory, mergeRowFlags } from "./plan-core";
 import type { ForeignRow } from "./core";
+import { NEW_HIDDEN_NOTE } from "../supplier-import-preview";
+import { NO_CREATE_NOTE } from "../supplier-import-core";
+import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
 
 const row = (rowNo: number, f: ForeignRow["fields"] = {}): ForeignRow => ({ rowNo, fields: f, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: null, rrp: null });
 
@@ -161,4 +164,150 @@ test("guessCategory: προτείνει την κατηγορία που μοι�
   assert.equal(guessCategory(["Inventor Emperor EMPVI-09WFI Κλιματιστικό 9.000 BTU/h"], options, "Κλιματισμός"), "ac");
   assert.equal(guessCategory(["Inventor PSD18155IN Ψυγειοκαταψύκτης Inox"], options), "fr");
   assert.equal(guessCategory(["Καλώδιο HDMI 2m"], options), null);
+});
+test("rowStatus: νέα γραμμή καταργημένη από τον προμηθευτή → unchanged (ακόμη και με πρόβλημα)· υπάρχουσα κανονικά", () => {
+  const base = { problem: false, changes: 2, price: true, photos: 0, writeOn: true };
+  assert.equal(rowStatus({ ...base, mtrl: null, obsolete: true }), "unchanged");
+  assert.equal(rowStatus({ ...base, mtrl: null, obsolete: true, problem: true }), "problem"); // το πρόβλημα αντιστοίχισης μένει ορατό
+  assert.equal(rowStatus({ ...base, mtrl: 5, obsolete: true }), "update");
+  assert.equal(rowStatus({ ...base, mtrl: null }), "new");
+});
+
+import { wantedWebExcluded } from "./plan-core";
+test("wantedWebExcluded: keep/ήδη ίδιο/άγνωστο → null, αλλιώς η νέα τιμή, το override υπερισχύει", () => {
+  assert.equal(wantedWebExcluded(true, "keep"), null);
+  assert.equal(wantedWebExcluded(true, "hide"), null);
+  assert.equal(wantedWebExcluded(false, "hide"), true);
+  assert.equal(wantedWebExcluded(true, "show"), false);
+  assert.equal(wantedWebExcluded(false, "show"), null);
+  assert.equal(wantedWebExcluded(false, "keep", "hide"), true);
+  assert.equal(wantedWebExcluded(false, "hide", "keep"), null);
+  assert.equal(wantedWebExcluded(null, "keep"), null);
+  assert.equal(wantedWebExcluded(null, "hide"), null);
+});
+
+const ON = { priceOn: true, flagOn: true };
+
+test("foreignRowPreview: υπάρχον — αλλαγές, τιμή, Εξαίρεση Web, φωτογραφίες, μόνο eshop, αναμονή", () => {
+  const FIELD_LABELS = new Set(["Όνομα", "Σύντομη περιγραφή"]);
+  const r: ForeignPlanRow = {
+    rowNo: 7, title: "Δοκιμαστική τηλεόραση 55", status: "waiting", mtrl: 900002, code: "TV-55", fileName: "TEST TV 55 INCH", matchedBy: "code",
+    changes: [{ label: "Σύντομη περιγραφή", from: "—", to: "Τηλεόραση 55″" }, { label: "Όνομα (αντικατάσταση)", from: "Παλιό", to: "Νέο" }, { label: "Διαγώνιος", from: "—", to: "55″", source: "eprel" }],
+    shop: [{ label: "Διαθεσιμότητα προμηθευτή", from: "—", to: "Διαθέσιμο" }],
+    media: 3, price: { cost: 300, price: 449, rule: "Γενικός 30%", capped: false, margin: 0.3, was: 429 },
+    webFlag: { from: true, to: false }, warnings: ["Τιμή αμφίσημη"], notes: ["EPREL: βρέθηκε (μοντέλο X)"],
+  };
+  const p = foreignRowPreview(r, FIELD_LABELS, ON);
+  assert.equal(p.key, "7"); assert.equal(p.status, "update");
+  assert.deepEqual(p.ref, { label: "MTRL 900002" });
+  assert.equal(p.matchedBy, "κωδικό"); assert.equal(p.subtitle, "Στο αρχείο: TEST TV 55 INCH");
+  assert.deepEqual(p.groups.map((g) => g.title), ["Πεδία eshop", "Τιμή web", "Χαρακτηριστικά", "Εξαίρεση Web", "Φωτογραφίες", "Μόνο στο eshop"]);
+  const [fields, price, specs, flag, photos, shop] = p.groups;
+  assert.deepEqual(fields.diffs.map((d) => [d.label, d.reason, d.note]), [["Σύντομη περιγραφή", "blank", undefined], ["Όνομα", "changed", "αντικατάσταση"]]);
+  // αναμονή: ό,τι γράφεται στο SoftOne είναι σε αναμονή
+  assert.equal(fields.state, "pending"); assert.equal(photos.state, undefined);
+  assert.deepEqual([price.diffs[0].before, price.diffs[0].after, price.diffs[0].reason, price.diffs[0].note], ["429 €", "449 €", "changed", "Γενικός 30% · κόστος 300 €"]);
+  assert.deepEqual([specs.diffs[0].source], ["EPREL"]);
+  assert.deepEqual([flag.diffs[0].before, flag.diffs[0].after, flag.diffs[0].targets], ["Ναι", "Όχι", ["SoftOne"]]);
+  assert.deepEqual([photos.diffs[0].after, photos.diffs[0].targets], ["3 νέα", ["eshop"]]);
+  assert.deepEqual(shop.diffs.map((d) => [d.label, d.targets]), [["Διαθεσιμότητα προμηθευτή", ["eshop"]]]);
+  assert.equal(p.warnings[0], WAITING_NOTE); assert.ok(p.warnings.includes("Τιμή αμφίσημη"));
+  assert.deepEqual(p.notes, ["EPREL: βρέθηκε (μοντέλο X)"]);
+});
+
+test("foreignRowPreview: νέο με κατηγορία από μνήμη και πρόβλημα / καταργημένο", () => {
+  const n: ForeignPlanRow = { rowNo: 3, title: "Νέο", status: "new", code: "N-1", categoryHow: "memory", card: { brand: "Δοκιμή", images: [], category: "Ψυγεία" }, changes: [{ label: "Όνομα", from: "—", to: "Νέο" }], media: 0, price: { cost: 100, price: 159, rule: "Γενικός 30%", capped: true, margin: 0.3 }, warnings: [] };
+  const p = foreignRowPreview(n, new Set(["Όνομα"]), ON);
+  assert.equal(p.status, "create"); assert.deepEqual(p.category, { label: "Ψυγεία", source: "μνήμη" });
+  assert.deepEqual(p.groups.flatMap((g) => g.diffs.map((d) => [d.label, d.reason])), [["Όνομα", "new"], ["Τιμή web", "new"]]);
+  assert.match(p.groups[1].diffs[0].note!, /ΤΛΤ/);
+  assert.ok(p.notes.includes(NEW_HIDDEN_NOTE));
+  const bad = foreignRowPreview({ rowNo: 4, title: "Χ", status: "problem", problem: "Διπλό EAN", changes: [], media: 0, warnings: [] }, new Set(), ON);
+  assert.equal(bad.status, "problem"); assert.deepEqual(bad.errors, ["Διπλό EAN"]);
+  const obs = foreignRowPreview({ rowNo: 5, title: "Παλιό", status: "unchanged", changes: [], media: 0, warnings: [], notes: [OBSOLETE_NEW] }, new Set(), ON);
+  assert.equal(obs.status, "unchanged"); assert.deepEqual(obs.notes, [OBSOLETE_NEW]);
+});
+
+test("foreignRowPreview: κλειστοί διακόπτες → Τιμή web / Εξαίρεση Web σε αναμονή με την εξήγηση", () => {
+  const r: ForeignPlanRow = { rowNo: 9, title: "Χ", status: "update", mtrl: 900003, changes: [], media: 0, warnings: [], price: { cost: 10, price: 15, rule: "Γενικός 30%", capped: false, margin: 0.3 }, webFlag: { from: false, to: true } };
+  const off = foreignRowPreview(r, new Set(), { priceOn: false, flagOn: false });
+  const [price, flag] = off.groups;
+  assert.deepEqual([price.title, price.state, price.stateNote], ["Τιμή web", "pending", PRICE_OFF_NOTE]);
+  assert.deepEqual([flag.title, flag.state, flag.stateNote], ["Εξαίρεση Web", "pending", WEB_FLAG_OFF]);
+  const on = foreignRowPreview(r, new Set(), ON);
+  assert.deepEqual(on.groups.map((g) => g.state), [undefined, undefined]);
+});
+
+test("foreignRowPreview: κατηγορία από AI που εφαρμόστηκε ≠ «πρόταση»", () => {
+  const p = foreignRowPreview({ rowNo: 2, title: "Ν", status: "new", categoryHow: "ai", card: { brand: "", images: [], category: "Ψυγεία" }, changes: [], media: 0, warnings: [] }, new Set(), ON);
+  assert.deepEqual(p.category, { label: "Ψυγεία", source: "AI (το διάλεξες)" });
+});
+
+test("skipNewNote: νέα γραμμή που δεν γίνεται είδος — καταργημένη ή «Μόνο συμπλήρωση»", () => {
+  assert.equal(skipNewNote(undefined, false), null);
+  assert.equal(skipNewNote("obsolete", false), OBSOLETE_NEW);
+  assert.equal(skipNewNote(undefined, true), NO_CREATE_NOTE);
+  assert.equal(skipNewNote("obsolete", true), OBSOLETE_NEW);
+});
+
+import { NEW_INACTIVE_NOTE } from "../supplier-import-preview";
+test("foreignRowPreview: αβέβαιη κατηγορία = σε αναμονή επιλογής με υποψήφιες· κλειστή Εξαίρεση Web → «ανενεργό»", () => {
+  const r: ForeignPlanRow = { rowNo: 6, title: "Ν", status: "new", card: { brand: "", images: [], category: null }, changes: [], media: 0, warnings: [],
+    categoryHint: { categoryId: "wm", how: "keywords", why: "λέξεις", candidates: [{ categoryId: "wm", path: "Οικιακές › Πλυντήρια", kinds: ["sibling", "keywords"] }, { categoryId: "dr", path: "Οικιακές › Στεγνωτήρια", kinds: ["specs"] }] } };
+  const p = foreignRowPreview(r, new Set(), { priceOn: false, flagOn: false });
+  assert.equal(p.category?.pending, true);
+  assert.deepEqual(p.category?.candidates, [{ id: "wm", label: "Οικιακές › Πλυντήρια", evidence: ["παρόμοιο είδος", "λέξεις του ονόματος"] }, { id: "dr", label: "Οικιακές › Στεγνωτήρια", evidence: ["τα χαρακτηριστικά του"] }]);
+  assert.ok(p.notes.includes(NEW_INACTIVE_NOTE) && !p.notes.includes(NEW_HIDDEN_NOTE));
+  assert.ok(foreignRowPreview(r, new Set(), ON).notes.includes(NEW_HIDDEN_NOTE));
+});
+
+test("mergeRowFlags: «Καμία αλλαγή» ανά γραμμή μένει ρητή παράκαμψη και υπερισχύει του αρχείου", () => {
+  const cur = { file: "hide" as const, rows: { 3: "show" as const } };
+  const m = mergeRowFlags(cur, { 3: "keep", 5: "keep", 7: "hide" });
+  // αρχείο «Κρύψ' τα» + γραμμή «Καμία αλλαγή» → δεν αλλάζει τίποτα
+  assert.equal(wantedWebExcluded(false, m.file, m.rows![5]), null);
+  assert.equal(wantedWebExcluded(false, m.file, m.rows![9]), true);
+  assert.deepEqual(m, { file: "hide", rows: { 3: "keep", 5: "keep", 7: "hide" } }); // τελευταίο: το deepEqual στενεύει τον τύπο του m
+  assert.deepEqual(mergeRowFlags(undefined, { 2: "show" }), { file: "keep", rows: { 2: "show" } });
+});
+
+test("foreignRowPreview: υπάρχον που μόνο συμπληρώνει κενά → «Συμπλήρωση», όχι «Αλλαγή»", () => {
+  const base: ForeignPlanRow = { rowNo: 8, title: "Χ", status: "update", mtrl: 900004, changes: [{ label: "Σύντομη περιγραφή", from: "—", to: "Κάτι" }], media: 2, warnings: [] };
+  assert.equal(foreignRowPreview(base, new Set(["Σύντομη περιγραφή"]), ON).status, "fill");
+  assert.equal(foreignRowPreview({ ...base, status: "waiting" }, new Set(["Σύντομη περιγραφή"]), ON).status, "fill");
+  assert.equal(foreignRowPreview({ ...base, changes: [{ label: "Όνομα", from: "Παλιό", to: "Νέο" }] }, new Set(["Όνομα"]), ON).status, "update");
+});
+
+// ---------- Task 14c: «Μόνο στο site» → τοπικές εγγραφές Spec ----------
+import { siteSpecWrites, siteSkipNote, SITE_SPEC_GROUP } from "./plan-core";
+test("siteSpecWrites: νέες → create (source import), ίδιο κλειδί import με άλλη τιμή → update, ίδια τιμή → τίποτα, κλειδί από άλλη πηγή → δεν αγγίζεται", () => {
+  const existing = [
+    { id: "s1", key: "Υλικό θήκης", value: "Δέρμα", source: "import" },
+    { id: "s2", key: "Χρώμα", value: "Μαύρο", source: "s1-desc" },
+    { id: "s3", key: "Συμβατό μοντέλο", value: "NOVA A55", source: "import" },
+  ];
+  const w = siteSpecWrites(existing, { "υλικό  θήκης": "Σιλικόνη", "Χρώμα": "Λευκό", "Συμβατό μοντέλο": "NOVA A55", "Αδιάβροχο": "IPX7" });
+  assert.deepEqual(w.update, [{ id: "s1", key: "Υλικό θήκης", from: "Δέρμα", value: "Σιλικόνη" }]);
+  assert.deepEqual(w.create, [{ key: "Αδιάβροχο", value: "IPX7", groupName: SITE_SPEC_GROUP, sortNo: 900, source: "import" }]);
+  assert.deepEqual(w.skipped, [{ key: "Χρώμα", source: "s1-desc" }]);
+  assert.equal(siteSkipNote(w.skipped[0]), "«Χρώμα» (μόνο στο site): δεν γράφεται — υπάρχει ήδη από το SoftOne.");
+  assert.equal(siteSkipNote({ key: "Βάρος", source: "" }), "«Βάρος» (μόνο στο site): δεν γράφεται — υπάρχει ήδη από άλλη πηγή.");
+  // ξανατρέξιμο με το αποτέλεσμα: καμία αλλαγή, κανένα διπλό
+  const after = [...existing.map((e) => (e.id === "s1" ? { ...e, value: "Σιλικόνη" } : e)), { id: "s4", key: "Αδιάβροχο", value: "IPX7", source: "import" }];
+  const again = siteSpecWrites(after, { "Υλικό θήκης": "Σιλικόνη", "Αδιάβροχο": "IPX7" });
+  assert.deepEqual([again.create, again.update], [[], []]);
+});
+
+import { pickLostBarcodes, LOST_BARCODE } from "./plan-core";
+test("pickLostBarcodes: μόνο ακριβώς ένα EAN, όχι ήδη σε είδος, όχι σε 2+ γραμμές", () => {
+  const A = "5213020000003", B = "5213016000000", C = "520500000008";
+  const r = pickLostBarcodes([[A], [], [A, B], [C], [B], ["0" + B]], new Set(["0" + "0" + C]));
+  assert.deepEqual(r, [
+    { ean: A, note: LOST_BARCODE.icecat },
+    { ean: null, note: LOST_BARCODE.none },
+    { ean: null, note: LOST_BARCODE.many },
+    { ean: null, note: LOST_BARCODE.taken }, // υπάρχει ήδη στο SoftOne (GTIN-14)
+    { ean: null, note: LOST_BARCODE.taken }, // ίδιο GTIN σε δύο γραμμές
+    { ean: null, note: LOST_BARCODE.taken },
+  ]);
 });

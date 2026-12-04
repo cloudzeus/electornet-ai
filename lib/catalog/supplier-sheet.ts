@@ -16,7 +16,7 @@ import { syncSpecGroups } from "@/lib/softone/catalog";
 export const SHEET_VERSION = 1;
 export type SheetKind = "existing" | "new" | "media";
 
-export type FieldKey = "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "shortDesc" | "descText" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg";
+export type FieldKey = "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "shortDesc" | "descText" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg" | "grossWeightKg";
 type FieldKind = "text" | "int" | "num";
 export const FIELDS: { key: FieldKey; header: string; kind: FieldKind; width: number; note: string; only?: SheetKind; required?: boolean }[] = [
   { key: "mtrl", header: "MTRL", kind: "int", width: 10, only: "existing", note: "Αριθμός είδους στο SoftOne — μην τον αλλάξεις, με αυτόν βρίσκουμε το προϊόν." },
@@ -89,13 +89,13 @@ export async function brandOverview(brandIds: string[]): Promise<BrandOverview[]
 // ---------- Δημιουργία αρχείου ----------
 
 /** Οι τιμές ενός είδους όπως μπαίνουν στο αρχείο — και όπως συγκρίνονται στην εισαγωγή («άλλαξε κάτι;»). */
-export function itemValues(it: { mtrl: number; code: string; name: string; barcode: string | null; factoryCode: string | null; shortDesc: string | null; longDesc: string | null; guaranteeMonths: number | null; widthCm: number | null; heightCm: number | null; lengthCm: number | null; weightKg: number | null }, group: Group) {
+export function itemValues(it: { mtrl: number; code: string; name: string; barcode: string | null; factoryCode: string | null; shortDesc: string | null; longDesc: string | null; guaranteeMonths: number | null; widthCm: number | null; heightCm: number | null; lengthCm: number | null; weightKg: number | null; grossWeightKg?: number | null }, group: Group) {
   const parsed = parseDescription(it.longDesc);
   const byKey = new Map(parsed.specs.map((s) => [plain(s.key), s.value]));
   const fields: Record<FieldKey, string> = {
     mtrl: String(it.mtrl), code: it.code, name: it.name, barcode: it.barcode ?? "", factoryCode: it.factoryCode ?? "", shortDesc: it.shortDesc ? toPlainText(it.shortDesc) : "",
     descText: parsed.text, guaranteeMonths: it.guaranteeMonths ? String(it.guaranteeMonths) : "",
-    widthCm: it.widthCm ? String(it.widthCm) : "", heightCm: it.heightCm ? String(it.heightCm) : "", lengthCm: it.lengthCm ? String(it.lengthCm) : "", weightKg: it.weightKg ? String(it.weightKg) : "",
+    widthCm: it.widthCm ? String(it.widthCm) : "", heightCm: it.heightCm ? String(it.heightCm) : "", lengthCm: it.lengthCm ? String(it.lengthCm) : "", weightKg: it.weightKg ? String(it.weightKg) : "", grossWeightKg: it.grossWeightKg ? String(it.grossWeightKg) : "",
   };
   const specs = Object.fromEntries(group.specs.map((d) => [d.name, byKey.get(plain(d.name)) ?? ""]));
   return { fields, specs };

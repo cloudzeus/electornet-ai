@@ -32,6 +32,13 @@ export function judgeTransaction(t: VivaTransaction, expect: { orderCode: string
   return "failed";
 }
 
+/** Συναλλαγή όπως τη δίνει η λίστα του παλιού API (/api/transactions, Merchant ID + API key). */
+export interface VivaListTx { TransactionId: string; StatusId: string; Amount: number; Order?: { OrderCode?: number | string } | null }
+
+/** Από τη λίστα, μόνο οι ολοκληρωμένες χρεώσεις (F, θετικό ποσό: όχι επιστροφές χρημάτων), με τον κωδικό payment order. */
+export const completedCharges = (tx: VivaListTx[]) =>
+  tx.filter((t) => t.StatusId === "F" && Number(t.Amount) > 0 && t.Order?.OrderCode != null).map((t) => ({ txId: t.TransactionId, code: String(t.Order!.OrderCode) }));
+
 /**
  * Δόσεις προς τη Viva: ακριβώς όσες διάλεξε ο πελάτης στο ταμείο μας (forceMaxInstallments — η Viva δεν ξαναρωτά),
  * ποτέ πάνω από το όριο των ρυθμίσεων. Χωρίς επιλογή δεν στέλνουμε τίποτα: η Viva δεν προσφέρει δόσεις.

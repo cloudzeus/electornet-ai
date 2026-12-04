@@ -1,0 +1,23 @@
+/** Καθαρή μορφοποίηση της γραμμής υγείας του server (lib/health.ts). */
+export interface HealthSample {
+  rssMb: number;
+  heapUsedMb: number;
+  heapTotalMb: number;
+  /** καθυστέρηση του event loop σε ms */
+  lagP99: number;
+  lagMax: number;
+  jobs: { key: string; at: number }[];
+}
+
+const sec = (ms: number) => `${Math.round(ms / 1000)}″`;
+
+export function healthLine(s: HealthSample, now: number): string {
+  const jobs = s.jobs.length ? s.jobs.map((j) => `${j.key} ${sec(now - j.at)}`).join(", ") : "καμία";
+  return `[health] rss ${s.rssMb}MB · heap ${s.heapUsedMb}/${s.heapTotalMb}MB · καθυστέρηση p99 ${s.lagP99}ms max ${s.lagMax}ms · εργασίες: ${jobs}`;
+}
+
+/** Γραμμή όταν ο server «πάγωσε»: πόσο έμεινε χωρίς να απαντά και τι έτρεχε εκείνη την ώρα. */
+export function stallLine(stallMs: number, s: Omit<HealthSample, "lagP99" | "lagMax">, now: number): string {
+  const jobs = s.jobs.length ? s.jobs.map((j) => `${j.key} ${sec(now - j.at)}`).join(", ") : "καμία";
+  return `[health] ΠΑΓΩΣΕ για ${(stallMs / 1000).toFixed(1)}″ · rss ${s.rssMb}MB · heap ${s.heapUsedMb}/${s.heapTotalMb}MB · εργασίες: ${jobs}`;
+}

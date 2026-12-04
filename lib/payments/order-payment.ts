@@ -4,8 +4,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { renderTemplate } from "@/lib/email/templates";
 import { sendMail } from "@/lib/email/send";
-import { checkoutUrl, judgeTransaction, type VivaPay, type VivaVerdict } from "./viva-core";
-import { createVivaOrder, getVivaTransaction, vivaConfig, vivaOrderTransactions } from "./viva";
+import { checkoutUrl, completedCharges, judgeTransaction, type VivaPay, type VivaVerdict } from "./viva-core";
+import { createVivaOrder, getVivaTransaction, vivaConfig, vivaOrderTransactions, vivaTransactionsBetween } from "./viva";
 import { bankTransfer } from "./bank-transfer";
 import { payLabel } from "@/lib/account/labels";
 import { payable, payUntil } from "@/lib/orders/model";
@@ -67,13 +67,18 @@ export async function settleViva(transactionId: string, hint: { source?: string;
   const c = await vivaConfig();
   if (!c) return { number: null, verdict: "unknown" };
   const t = await getVivaTransaction(c, transactionId);
-  const pay = await db.payment.findFirst({ where: { psp: "viva", pspRef: { startsWith: String(t.orderCode) } }, select: { orderId: true, pspRef: true, status: true, order: { select: { number: true, total: true } } } });
+  const sel = { orderId: true, pspRef: true, status: true, order: { select: { number: true, total: true } } } as const;
+  // ο τρέχων κωδικός, αλλιώς παλιότερος της ίδιας παραγγελίας (πριν το «Δοκίμασε ξανά»): πληρώθηκε τελικά η παλιά σελίδα
+  const pay = await db.payment.findFirst({ where: { psp: "viva", pspRef: { startsWith: String(t.orderCode) } }, select: sel })
+    ?? await db.paymentEvent.findFirst({ where: { psp: "viva", kind: "started", pspOrder: String(t.orderCode) }, select: { orderId: true } })
+      .then((e) => (e ? db.payment.findUnique({ where: { orderId: e.orderId }, select: sel }) : null)).catch(() => null);
   if (!pay) {
     // όχι παραγγελία: ίσως αγορά επέκτασης εγγύησης από το προφίλ
     const ext = await import("@/lib/warranty/paid").then((m) => m.settleExtension(t, transactionId));
     return ext ? { ...ext, kind: "warranty" } : { number: null, verdict: "unknown" };
   }
-  const code = pay.pspRef!.split(":")[0];
+  // ο κωδικός της συναλλαγής ανήκει σε αυτή την παραγγελία (βρέθηκε από τα δικά μας δεδομένα): ο έλεγχος ποσού μένει
+  const code = String(t.orderCode);
   const verdict = judgeTransaction(t, { orderCode: code, totalCents: cents(pay.order.total) });
   if (pay.status === "paid") return { number: pay.order.number, verdict: "paid", kind: "order" };
   await logPayment(pay.orderId, verdict === "mismatch" ? "review" : verdict, { source: hint.source ?? "check", psp: "viva", pspOrder: code, txId: transactionId, eventId: verdict === "failed" ? t.eventId || hint.eventId : null, card: cardText(t.cardNumber, t.cardIssuingBank) });
@@ -93,6 +98,35 @@ export async function reconcileViva(orderId: string): Promise<boolean> {
   if (!c) return false;
   const done = (await vivaOrderTransactions(c, pay!.pspRef!.split(":")[0]).catch(() => [])).find((t) => t.StatusId === "F");
   return done ? (await settleViva(done.TransactionId)).verdict === "paid" : false;
+}
+
+/**
+ * Αντιστοίχιση χωρίς webhook: όλες οι ολοκληρωμένες χρεώσεις της Viva των τελευταίων `hours` ωρών, με μία κλήση, ταιριάζουν
+ * με τις απλήρωτες παραγγελίες μας από τον κωδικό payment order (τον τρέχοντα ή παλιότερο, από το ιστορικό πληρωμής).
+ * Καλύπτει: χαμένο webhook, πληρωμή που ολοκληρώθηκε αργά (μετά την υπενθύμιση των 30′, IRIS «σε εξέλιξη»),
+ * πληρωμή στην παλιά σελίδα μετά το «Δοκίμασε ξανά». Η επιβεβαίωση γίνεται πάντα από το settleViva (κωδικός + ποσό).
+ * Πληρωμή σε ήδη ακυρωμένη παραγγελία δεν την ξανανοίγει αυτόματα: επιστρέφεται για να τη δει το προσωπικό.
+ */
+export async function sweepViva(hours = 48) {
+  const c = await vivaConfig();
+  const out = { settled: [] as string[], onCancelled: [] as string[] };
+  if (!c) return out;
+  const done = completedCharges(await vivaTransactionsBetween(c, new Date(Date.now() - hours * 3600_000), new Date(Date.now() + 3600_000)));
+  if (!done.length) return out;
+  const codes = [...new Set(done.map((d) => d.code))];
+  const [cur, prev] = await Promise.all([
+    db.payment.findMany({ where: { psp: "viva", pspRef: { in: codes } }, select: { orderId: true, pspRef: true } }), // απλήρωτες: pspRef = σκέτος κωδικός
+    db.paymentEvent.findMany({ where: { psp: "viva", kind: "started", pspOrder: { in: codes } }, select: { orderId: true, pspOrder: true } }).catch(() => []),
+  ]);
+  const orderOf = new Map<string, string>([...prev.map((e) => [e.pspOrder!, e.orderId] as const), ...cur.map((p) => [p.pspRef!, p.orderId] as const)]);
+  const orders = await db.order.findMany({ where: { id: { in: [...new Set(orderOf.values())] }, payment: { status: { not: "paid" } } }, select: { id: true, number: true, status: true } });
+  for (const d of done) {
+    const o = orders.find((x) => x.id === orderOf.get(d.code));
+    if (!o) continue; // ήδη πληρωμένη ή όχι παραγγελία του eshop (π.χ. επέκταση εγγύησης)
+    if (o.status === "cancelled") { if (!out.onCancelled.includes(o.number)) out.onCancelled.push(o.number); continue; }
+    if ((await settleViva(d.txId, { source: "sweep" }).catch(() => null))?.verdict === "paid") { out.settled.push(o.number); o.status = "paid"; }
+  }
+  return out;
 }
 
 /** Πληρωμένη: κατάσταση, παραστατικό προς ERP, email επιβεβαίωσης. Μόνο μία φορά (ατομικός έλεγχος). */
@@ -150,15 +184,20 @@ export async function cancelUnpaidOnline(hours = 24) {
   const due = await db.order.findMany({ where: { ...UNPAID, createdAt: { lt: since } }, select: { id: true, couponCode: true }, take: 100 });
   for (const o of due) {
     if (await reconcileViva(o.id).catch(() => false)) continue; // πληρώθηκε χωρίς να το μάθουμε: δεν ακυρώνεται
-    await db.$transaction(async (tx) => {
-      const n = await tx.order.updateMany({ where: { id: o.id, status: "pending" }, data: { status: "cancelled" } });
-      if (n.count !== 1) return;
-      await rollbackPromos(tx, o.id, o.couponCode);
-      await tx.payment.update({ where: { orderId: o.id }, data: { status: "cancelled" } });
-      await tx.erpSync.deleteMany({ where: { orderId: o.id, status: "awaiting-payment" } });
-    });
+    await cancelUnpaid(o.id, o.couponCode);
   }
   return { cancelled: due.length };
+}
+
+/** Ακύρωση απλήρωτης online παραγγελίας: χρήσεις προσφορών και κουπονιού πίσω, χωρίς παραστατικό. Μόνο αν είναι ακόμη «pending». */
+export async function cancelUnpaid(orderId: string, couponCode: string | null) {
+  await db.$transaction(async (tx) => {
+    const n = await tx.order.updateMany({ where: { id: orderId, status: "pending" }, data: { status: "cancelled" } });
+    if (n.count !== 1) return;
+    await rollbackPromos(tx, orderId, couponCode);
+    await tx.payment.update({ where: { orderId }, data: { status: "cancelled" } });
+    await tx.erpSync.deleteMany({ where: { orderId, status: "awaiting-payment" } });
+  });
 }
 
 /**

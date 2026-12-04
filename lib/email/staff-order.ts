@@ -8,8 +8,8 @@ import { BRAND, FONT, esc, money, renderEmail, h1, h2, p, note, button, kv, tota
  * βήματα με τη σειρά, μία πρόταση κάτω από κάθε τίτλο για το τι δείχνει η ενότητα, και εξήγηση κάτω από κάθε σύνδεσμο.
  * Όλες οι τιμές είναι κείμενο από τη βάση (και από τον πελάτη): περνούν ΠΑΝΤΑ από esc πριν μπουν στο HTML.
  */
-export type StaffEvent = "new" | "voucher" | "erp" | "erp-doc" | "unpaid";
-const EVENT: Record<StaffEvent, string> = { new: "Νέα παραγγελία", voucher: "Εκδόθηκε voucher", erp: "Καταχωρήθηκε στο SoftOne", "erp-doc": "Νέο παραστατικό στο SoftOne", unpaid: "Δεν πληρώθηκε" };
+export type StaffEvent = "new" | "voucher" | "erp" | "erp-doc" | "unpaid" | "deposit";
+const EVENT: Record<StaffEvent, string> = { new: "Νέα παραγγελία", voucher: "Εκδόθηκε voucher", erp: "Καταχωρήθηκε στο SoftOne", "erp-doc": "Νέο παραστατικό στο SoftOne", unpaid: "Δεν πληρώθηκε", deposit: "Λήφθηκε η κατάθεση" };
 
 type Rows = [string, string][];
 /** σύνδεσμος: ετικέτα, διεύθυνση και (προαιρετικά) τι ανοίγει και τι κάνεις εκεί */

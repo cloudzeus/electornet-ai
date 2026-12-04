@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-04T10:54:28.540Z",
+ "generatedAt": "2026-12-04T13:32:10.112Z",
  "routes": [
   {
    "route": "/admin",
@@ -1461,7 +1461,15 @@
    },
    "dynamic": false,
    "helpKeys": [
-    "templates.foreign"
+    "templates.hub",
+    "templates.foreign",
+    "templates.elsewhere",
+    "hub.summary",
+    "hub.rows",
+    "hub.diff",
+    "hub.run",
+    "hub.retry",
+    "hub.policy"
    ],
    "changes": [
     {
@@ -1541,7 +1549,10 @@
     }
    ],
    "updatedAt": "2026-11-10T14:12:03+02:00",
-   "shots": {}
+   "shots": {
+    "desktop": "/api/help-shot/catalog.templates.apenergopoiisi-d.jpg",
+    "mobile": "/api/help-shot/catalog.templates.apenergopoiisi-m.jpg"
+   }
   },
   {
    "route": "/admin/catalog/templates/import",
@@ -1562,9 +1573,14 @@
     "foreign.tabs",
     "foreign.columns",
     "foreign.questions",
+    "foreign.columns.questions",
+    "foreign.supplierstatus",
     "foreign.idle",
+    "foreign.composite",
     "foreign.sheet-defaults",
+    "foreign.autosure",
     "foreign.price",
+    "foreign.webexcluded",
     "foreign.category",
     "foreign.values",
     "foreign.preview",
@@ -1573,7 +1589,14 @@
     "foreign.run",
     "foreign.create",
     "foreign.missing",
-    "foreign.missing-action"
+    "foreign.missing-action",
+    "foreign.columns.hierarchy",
+    "foreign.columns.content",
+    "hub.summary",
+    "hub.rows",
+    "hub.diff",
+    "hub.run",
+    "hub.retry"
    ],
    "changes": [
     {
@@ -1628,7 +1651,10 @@
     }
    ],
    "updatedAt": "2026-11-11T09:58:20+02:00",
-   "shots": {}
+   "shots": {
+    "desktop": "/api/help-shot/catalog.templates.import-d.jpg",
+    "mobile": "/api/help-shot/catalog.templates.import-m.jpg"
+   }
   },
   {
    "route": "/admin/catalog/templates/kanones-timon",
@@ -1668,6 +1694,29 @@
    ],
    "updatedAt": "2026-10-20T07:03:06+03:00",
    "shots": {}
+  },
+  {
+   "route": "/admin/catalog/templates/kentro",
+   "slug": "catalog.templates.kentro",
+   "file": "app/admin/(shell)/catalog/templates/kentro/page.tsx",
+   "title": "Κέντρο εισαγωγής",
+   "doc": "Κέντρο εισαγωγής: ένα σημείο για κάθε αρχείο — ανέβασμα, αυτόματη αναγνώριση, «Τι θέλεις να κάνεις», συνέχεια στον σωστό οδηγό· από κάτω το ιστορικό εκτελέσεων με «Επαναφορά».",
+   "perm": "catalog.products.write",
+   "nav": null,
+   "dynamic": false,
+   "helpKeys": [
+    "hub.upload",
+    "hub.detected",
+    "hub.intent",
+    "hub.history",
+    "hub.undo"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {
+    "desktop": "/api/help-shot/catalog.templates.kentro-d.jpg",
+    "mobile": "/api/help-shot/catalog.templates.kentro-m.jpg"
+   }
   },
   {
    "route": "/admin/catalog/templates/keyvoto",
@@ -1794,7 +1843,10 @@
     }
    ],
    "updatedAt": "2026-11-11T09:58:20+02:00",
-   "shots": {}
+   "shots": {
+    "desktop": "/api/help-shot/catalog.templates.nea-eidi-d.jpg",
+    "mobile": "/api/help-shot/catalog.templates.nea-eidi-m.jpg"
+   }
   },
   {
    "route": "/admin/catalog/templates/xml",
@@ -2144,6 +2196,11 @@
    ],
    "changes": [
     {
+     "hash": "3ce00f70",
+     "date": "2026-12-04T13:00:15+02:00",
+     "text": "Καμπάνιες: οθόνη κατάστασης με hero, κυλιόμενη λωρίδα και γρήγορη επεξεργασία banners μέσα στο παράθυρο ζώνης"
+    },
+    {
      "hash": "e927d423",
      "date": "2026-12-02T08:25:01+02:00",
      "text": "Περιεχόμενο: «Καμπάνιες κατασκευαστών» στο μενού"
@@ -2187,14 +2244,9 @@
      "hash": "70b17aa9",
      "date": "2026-11-21T11:17:50+02:00",
      "text": "Μεταφορικά 3.0: δωρεάν όπου υπάρχει κατάστημα, χωρίς ελάχιστο ποσό"
-    },
-    {
-     "hash": "39e2740f",
-     "date": "2026-11-18T15:07:41+02:00",
-     "text": "Ζώνες: μία φόρμα (banner προσφοράς / εικόνα / μόνο κείμενα), λίστα προϊόντων ανά ζώνη, banner στη λωρίδα με παράθυρο"
     }
    ],
-   "updatedAt": "2026-12-02T08:25:01+02:00",
+   "updatedAt": "2026-12-04T13:00:15+02:00",
    "shots": {}
   },
   {
@@ -2279,6 +2331,11 @@
    ],
    "changes": [
     {
+     "hash": "3ce00f70",
+     "date": "2026-12-04T13:00:15+02:00",
+     "text": "Καμπάνιες: οθόνη κατάστασης με hero, κυλιόμενη λωρίδα και γρήγορη επεξεργασία banners μέσα στο παράθυρο ζώνης"
+    },
+    {
      "hash": "e927d423",
      "date": "2026-12-02T08:25:01+02:00",
      "text": "Περιεχόμενο: «Καμπάνιες κατασκευαστών» στο μενού"
@@ -2322,14 +2379,9 @@
      "hash": "232dbc13",
      "date": "2026-11-23T18:37:34+02:00",
      "text": "Δόσεις: υπολογισμός στο ταμείο, και όλο το site ακολουθεί το όριο των ρυθμίσεων"
-    },
-    {
-     "hash": "d2c940e8",
-     "date": "2026-11-23T17:51:57+02:00",
-     "text": "Δόσεις: μόνο άτοκες με κάρτα, ο πελάτης διαλέγει πόσες στο ταμείο"
     }
    ],
-   "updatedAt": "2026-12-02T08:25:01+02:00",
+   "updatedAt": "2026-12-04T13:00:15+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.home-d.jpg",
     "mobile": "/api/help-shot/cms.home-m.jpg"
@@ -2468,6 +2520,11 @@
    ],
    "changes": [
     {
+     "hash": "3ce00f70",
+     "date": "2026-12-04T13:00:15+02:00",
+     "text": "Καμπάνιες: οθόνη κατάστασης με hero, κυλιόμενη λωρίδα και γρήγορη επεξεργασία banners μέσα στο παράθυρο ζώνης"
+    },
+    {
      "hash": "0fb21f9e",
      "date": "2026-12-01T17:45:20+02:00",
      "text": "Hero αρχικής: τιμή και αρχική τιμή ευδιάκριτες (αίτημα Σουλιμιώτη)"
@@ -2511,14 +2568,9 @@
      "hash": "295e13b8",
      "date": "2026-11-14T05:00:11+02:00",
      "text": "Απόδοση: το site περίμενε τη βάση (16–26 ερωτήματα σε κάθε προβολή, σχεδόν όλα για τα προϊόντα των banners και του hero)"
-    },
-    {
-     "hash": "9b7c47ff",
-     "date": "2026-11-13T15:31:25+02:00",
-     "text": "Τιμές: τα δεκαδικά στο μισό μέγεθος, πάνω δεξιά από τα ευρώ"
     }
    ],
-   "updatedAt": "2026-12-01T17:45:20+02:00",
+   "updatedAt": "2026-12-04T13:00:15+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.slides-d.jpg",
     "mobile": "/api/help-shot/cms.slides-m.jpg"
@@ -3803,6 +3855,11 @@
    ],
    "changes": [
     {
+     "hash": "3ce00f70",
+     "date": "2026-12-04T13:00:15+02:00",
+     "text": "Καμπάνιες: οθόνη κατάστασης με hero, κυλιόμενη λωρίδα και γρήγορη επεξεργασία banners μέσα στο παράθυρο ζώνης"
+    },
+    {
      "hash": "a4d548ce",
      "date": "2026-11-29T12:17:31+02:00",
      "text": "Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα"
@@ -3828,7 +3885,7 @@
      "text": "Καμπάνιες (Φ1): λίστα με φίλτρα / αναζήτηση / budget, οδηγός 5 βημάτων (στόχος & ημερομηνίες, budget, περιεχόμενα, προβολή, έλεγχος & δημοσίευση), παύση / λήξη / αρχείο, καρτέλα «Καμπάνιες» στις Προσφορές"
     }
    ],
-   "updatedAt": "2026-11-29T12:17:31+02:00",
+   "updatedAt": "2026-12-04T13:00:15+02:00",
    "shots": {}
   },
   {
@@ -5530,6 +5587,19 @@
  ],
  "recent": [
   {
+   "hash": "3ce00f70",
+   "date": "2026-12-04T13:00:15+02:00",
+   "text": "Καμπάνιες: οθόνη κατάστασης με hero, κυλιόμενη λωρίδα και γρήγορη επεξεργασία banners μέσα στο παράθυρο ζώνης",
+   "routes": [
+    "/admin",
+    "/admin/cms/home",
+    "/admin/cms/slides",
+    "/admin/prosfores",
+    "/admin/prosfores/kampanies",
+    "/admin/prosfores/kampanies/[id]"
+   ]
+  },
+  {
    "hash": "a2c94739",
    "date": "2026-12-02T18:28:28+02:00",
    "text": "Checkout: αλλαγή ποσότητας και αφαίρεση προϊόντος στη σύνοψη «Η παραγγελία σου» (ίδιο Qty με το καλάθι, σε δικό του αρχείο)",
@@ -5821,12 +5891,6 @@
    "date": "2026-11-27T09:52:41+02:00",
    "text": "Ταμείο: μήνυμα όταν ο χάρτης δεν βρίσκει τον Τ.Κ. ή την οδό",
    "routes": []
-  },
-  {
-   "hash": "bb831d95",
-   "date": "2026-11-26T21:12:53+02:00",
-   "text": "Προσφορές: φίλτρο κατηγορίας με πλήθος",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -6097,6 +6161,9 @@
   ],
   "pending.filters": [
    "app/admin/(shell)/catalog/templates/nea-eidi/page.tsx"
+  ],
+  "templates.hub": [
+   "app/admin/(shell)/catalog/templates/page.tsx"
   ],
   "templates.foreign": [
    "app/admin/(shell)/catalog/templates/page.tsx"
@@ -6656,6 +6723,9 @@
   "foreign.categories-ai": [
    "components/admin/catalog/ForeignCategories.tsx"
   ],
+  "foreign.categories-cell": [
+   "components/admin/catalog/ForeignCategories.tsx"
+  ],
   "foreign.categories-rows": [
    "components/admin/catalog/ForeignCategories.tsx"
   ],
@@ -6692,13 +6762,29 @@
   "foreign.questions": [
    "components/admin/catalog/ForeignImportWizard.tsx"
   ],
+  "foreign.columns.questions": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.supplierstatus": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
   "foreign.idle": [
    "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.composite": [
+   "components/admin/catalog/ForeignImportWizard.tsx",
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
   ],
   "foreign.sheet-defaults": [
    "components/admin/catalog/ForeignImportWizard.tsx"
   ],
+  "foreign.autosure": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
   "foreign.price": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.webexcluded": [
    "components/admin/catalog/ForeignImportWizard.tsx"
   ],
   "foreign.category": [
@@ -6726,6 +6812,12 @@
    "components/admin/catalog/ForeignImportWizard.tsx"
   ],
   "foreign.missing-action": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.columns.hierarchy": [
+   "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.columns.content": [
    "components/admin/catalog/ForeignImportWizard.tsx"
   ],
   "catalog.price-change": [
@@ -6865,6 +6957,54 @@
   ],
   "specs.layers": [
    "components/admin/catalog/SpecManager.tsx"
+  ],
+  "templates.elsewhere": [
+   "components/admin/catalog/SupplierSheets.tsx"
+  ],
+  "foreign.draft": [
+   "components/admin/catalog/import-hub/DraftBar.tsx"
+  ],
+  "hub.drafts": [
+   "components/admin/catalog/import-hub/DraftList.tsx"
+  ],
+  "hub.upload": [
+   "components/admin/catalog/import-hub/ImportHub.tsx"
+  ],
+  "hub.detected": [
+   "components/admin/catalog/import-hub/ImportHub.tsx"
+  ],
+  "hub.intent": [
+   "components/admin/catalog/import-hub/ImportHub.tsx"
+  ],
+  "foreign.pathcats": [
+   "components/admin/catalog/import-hub/PathCategories.tsx"
+  ],
+  "hub.history": [
+   "components/admin/catalog/import-hub/RunHistory.tsx"
+  ],
+  "hub.undo": [
+   "components/admin/catalog/import-hub/RunHistory.tsx"
+  ],
+  "foreign.speccell": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
+  ],
+  "foreign.specs.group": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
+  ],
+  "foreign.specs.rest": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
+  ],
+  "foreign.specs.ai": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
+  ],
+  "foreign.specs.overview": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
+  ],
+  "foreign.specs.sources": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
+  ],
+  "foreign.specs.values": [
+   "components/admin/catalog/import-hub/SpecCellMapper.tsx"
   ],
   "keyvoto.setup": [
    "components/admin/catalog/keyvoto/KeyvotoExplorer.tsx"
@@ -7787,6 +7927,36 @@
   ],
   "s1log.list": [
    "components/admin/softone/S1LogView.tsx"
+  ],
+  "foreign.pathcats.coverage": [
+   "components/data-import/PathCategoryMapper.tsx"
+  ],
+  "foreign.pathcats.similar": [
+   "components/data-import/PathCategoryMapper.tsx"
+  ],
+  "hub.summary": [
+   "components/data-import/PreviewSummary.tsx"
+  ],
+  "hub.rows": [
+   "components/data-import/PreviewTable.tsx"
+  ],
+  "hub.diff": [
+   "components/data-import/RowDiffDrawer.tsx"
+  ],
+  "hub.run": [
+   "components/data-import/RunProgress.tsx"
+  ],
+  "hub.retry": [
+   "components/data-import/RunProgress.tsx"
+  ],
+  "foreign.specs.meaning": [
+   "components/data-import/TargetGroup.tsx"
+  ],
+  "foreign.specs.values.similar": [
+   "components/data-import/ValuesPanel.tsx"
+  ],
+  "hub.policy": [
+   "components/data-import/WritePolicy.tsx"
   ],
   "live-tracking": [
    "components/shipping/ShipmentTracker.tsx"
