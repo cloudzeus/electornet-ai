@@ -20,9 +20,9 @@ export const VALUE_SYNONYMS: ValueSynonym[] = [
     ["Κόκκινο", "Red"], ["Πράσινο", "Green"], ["Ροζ", "Pink"], ["Μωβ", "Purple"], ["Χρυσό", "Gold"], ["Κίτρινο", "Yellow"],
     ["Πορτοκαλί", "Orange"], ["Μπεζ", "Beige"], ["Καφέ", "Brown"], ["Inox"],
   ] as string[][]).map(([canon, ...aliases]): ValueSynonym => ({ canon, aliases, keys: COLOUR_KEY, sure: true })),
-  { canon: "Στατικός", aliases: ["Static", "Στατική", "Στατικής λειτουργίας"], keys: COOLING_KEY, sure: true },
-  { canon: "Στατικός", aliases: ["Συμβατικός", "Συμβατική"], keys: COOLING_KEY, sure: false, note: "«Συμβατικός» = στατική ψύξη χωρίς ανεμιστήρα; θέλει επιβεβαίωση" },
-  { canon: "Inox", aliases: ["Ανοξείδωτο", "Stainless steel"], keys: COLOUR_KEY, sure: false, note: "χρώμα ή υλικό;" },
+  // «Συμβατικός» = στατική ψύξη και «Ανοξείδωτο» = Inox: απόφαση χρήστη 4/12/2026
+  { canon: "Στατικός", aliases: ["Static", "Στατική", "Στατικής λειτουργίας", "Συμβατικός", "Συμβατική"], keys: COOLING_KEY, sure: true },
+  { canon: "Inox", aliases: ["Ανοξείδωτο", "Stainless steel"], keys: COLOUR_KEY, sure: true },
 ];
 
 // Μονάδες που διορθώνονται με ασφάλεια (κενό + γραφή). Όχι m/M, mb/MB: εκεί η γραφή αλλάζει νόημα (mW ≠ MW).

@@ -27,10 +27,10 @@ test("ζεύγος ίντσες / εκατοστά σε χαρακτηριστι
   assert.equal(uniformValue("Πλάτος", "55 / 139", ex(["120 cm", 30], ["90 cm", 20], ["40″", 1])).value, "55 / 139");
 });
 
-test("νέα τιμή: κανονική μορφή, σημαία «νέα», πρόταση από αβέβαιο συνώνυμο", () => {
+test("νέα τιμή: κανονική μορφή, σημαία «νέα», συνώνυμο που αποφάσισε ο χρήστης", () => {
   assert.deepEqual(uniformValue("Τεχνολογία Panel", "RGB-Mini LED", ex(["LED", 20], ["QLED", 9])), { value: "RGB-Mini LED", changed: false, isNew: true });
   assert.deepEqual(uniformValue("Ρυθμός", "50Hz", []), { value: "50 Hz", changed: true, isNew: true });
-  assert.equal(uniformValue("Τύπος Ψύξης", "Συμβατική", COOL).proposal, "Στατικός");
+  assert.equal(uniformValue("Τύπος Ψύξης", "Συμβατική", COOL).value, "Στατικός"); // απόφαση χρήστη 4/12
 });
 
 test("απόφαση του χρήστη (μνήμη ή αυτό το αρχείο) μετρά πρώτη", () => {
