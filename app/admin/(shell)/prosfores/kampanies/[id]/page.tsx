@@ -8,7 +8,7 @@ import { getCampaign } from "@/lib/promo/campaigns";
 import { loadCampaignStatus } from "@/lib/promo/campaign-status";
 import { CampaignStatus } from "@/components/admin/promos/CampaignStatus";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Palette } from "lucide-react";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { MECHANISM_LABEL, describePromo } from "@/lib/promo/catalog";
 import { ruleScopes } from "@/lib/promo/campaign-core";
@@ -44,6 +44,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         <PromoTabs active="campaigns" title={data.title} lead={`${data.code} · τι τρέχει, πού φαίνεται στο site και τι θέλει ενέργεια`}
           actions={(
             <span className="flex flex-wrap gap-2">
+              <Link data-help="campaign.look" href={`/admin/prosfores/kampanies/${data.id}/emfanisi`} className="inline-flex items-center gap-1.5 rounded-full border border-eu-line bg-white px-3.5 min-h-10 font-bold text-eu-ink-2 text-[length:var(--fs-13)] hover:border-eu-navy hover:text-eu-navy"><Palette className="size-4" aria-hidden />Εμφάνιση καμπάνιας</Link>
               {!["ended", "archived"].includes(data.status) && <BannerWizardButton target={{ kind: "campaign", id: data.id, title: data.title, code: data.code, ads: data.banners.length }} defaultOpen={sp.wizard === "1"} />}
               {hasPermission(user, "marketing.newsletter.write") && <NewsletterCreateButton data-help="campaign.newsletter" kind="campaign" sourceId={data.id} />}
             </span>

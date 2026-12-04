@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Plus, Pencil, Eye, MousePointerClick, Sparkles, Pause, Play, Trash2, Copy, ChevronUp, ChevronDown, Search, Clock3, MonitorPlay } from "lucide-react";
+import { Plus, Pencil, Eye, MousePointerClick, LayoutTemplate, Pause, Play, Trash2, Copy, ChevronUp, ChevronDown, Search, Clock3, MonitorPlay } from "lucide-react";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { duplicatePlacementAction, movePlacementPriorityAction, setPlacementStatusAction, type PlacementInput } from "@/app/admin/(shell)/prosfores/actions";
 import { sx } from "@/components/ui/sx";
+import type { BannerDesign, BannerProduct } from "@/lib/promo/banner-design";
+import type { StickerParams } from "@/lib/stickers/model";
+import { BannerThumb } from "./design/ui";
 
-type Row = PlacementInput & { id: string; impressions: number; clicks: number; promoLive: boolean | null; /** σχεδιασμένο banner: το χρώμα φόντου του για τη μικρογραφία */ designColor: string | null };
+type Row = PlacementInput & { id: string; impressions: number; clicks: number; promoLive: boolean | null; /** σχεδιασμένο banner: ό,τι χρειάζεται η πραγματική μικρογραφία του, και το κοινό σχέδιο που ακολουθεί */ thumb: { design: BannerDesign; products: BannerProduct[]; sample: boolean; sticker: StickerParams | null; designName: string | null } | null };
 const ST: Record<string, { label: string; cls: string }> = { draft: { label: "Πρόχειρο", cls: "bg-eu-surface-2 text-eu-muted" }, active: { label: "Ενεργό", cls: "bg-eu-green/10 text-eu-green" }, paused: { label: "Σε παύση", cls: "bg-eu-amber/10 text-eu-amber" }, archived: { label: "Αρχείο", cls: "bg-eu-surface-2 text-eu-muted" } };
 const SOON_MS = 3 * 24 * 3600_000;
 
@@ -71,6 +74,7 @@ export function PlacementsEditor({ rows }: { rows: Row[] }) {
         <span className="rounded-full bg-eu-amber/10 text-eu-amber font-bold px-3 py-1.5 text-[length:var(--fs-13)]">{counts.paused} σε παύση</span>
         <span className="rounded-full bg-eu-surface-2 text-eu-muted font-bold px-3 py-1.5 text-[length:var(--fs-13)]">{counts.draft} πρόχειρα</span>
         {counts.soon > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-eu-red/10 text-eu-red font-bold px-3 py-1.5 text-[length:var(--fs-13)]"><Clock3 className="size-3.5" aria-hidden />{counts.soon} λήγει σύντομα</span>}
+        <Link href="/admin/prosfores/banner-design" className="inline-flex items-center gap-1.5 rounded-full border border-eu-line px-3 min-h-10 font-bold text-[length:var(--fs-13)] hover:border-eu-navy"><LayoutTemplate className="size-4" aria-hidden />Banner Design</Link>
         <Link href="/admin/prosfores/theseis/preview" className="inline-flex items-center gap-1.5 rounded-full border border-eu-line px-3 min-h-10 font-bold text-[length:var(--fs-13)] hover:border-eu-navy"><MonitorPlay className="size-4" aria-hidden />Live προεπισκόπηση ζωνών</Link>
         <div className="ml-auto relative min-w-[14rem]">
           <Search className="size-4 text-eu-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
@@ -94,19 +98,30 @@ export function PlacementsEditor({ rows }: { rows: Row[] }) {
               {list.length > 0 && (
                 <ul className="m-0 p-0 list-none grid gap-1.5">
                   {list.map((r, i) => {
-                    const sThumb = sx(r.designColor ? { backgroundColor: r.designColor } : { backgroundImage: r.image ? `url("${r.image}")` : undefined });
+                    const sThumb = sx({ backgroundImage: r.image ? `url("${r.image}")` : undefined });
                     const rowBusy = pending && busy === r.id;
                     const matches = !q.trim() || r.title.toLowerCase().includes(q.trim().toLowerCase());
                     const soon = expiresSoon(r, now);
                     return matches && (
-                    <li key={r.id} className={`flex items-center gap-1 rounded-xl border border-eu-line p-1.5 hover:border-eu-blue ${rowBusy ? "opacity-50" : ""}`}>
+                    <li key={r.id} className={`grid gap-1.5 rounded-xl border border-eu-line p-1.5 hover:border-eu-blue ${rowBusy ? "opacity-50" : ""}`}>
+                      {r.thumb && (
+                        <div data-help="ads.thumb" className="relative grid gap-1">
+                          <Link href={`/admin/prosfores/theseis/${r.id}`} aria-label={`Άνοιγμα banner: ${r.title}`} className="absolute inset-0 z-10 rounded-xl focus-visible:outline-2 focus-visible:outline-eu-blue" />
+                          <BannerThumb d={r.thumb.design} products={r.thumb.products} sticker={r.thumb.sticker} />
+                          <span className="flex flex-wrap items-center gap-1.5 px-0.5 text-[length:var(--fs-12)]">
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${r.thumb.designName ? "bg-eu-chip text-eu-navy" : "bg-eu-amber/15 text-eu-ink"}`}><LayoutTemplate className="size-3" aria-hidden />{r.thumb.designName ? `Σχέδιο: ${r.thumb.designName}` : "Χωρίς σχέδιο"}</span>
+                            {r.thumb.sample && <span className="text-eu-muted">δείγμα προϊόντων · τα δικά του δεν φαίνονται τώρα</span>}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-1 min-w-0">
                       <div className="flex flex-col shrink-0">
                         <button type="button" disabled={rowBusy || i === 0} aria-label="Ανέβασμα προτεραιότητας" title="Ανέβασμα προτεραιότητας" onClick={() => move(r, "up")} className="grid place-items-center size-6 rounded text-eu-muted hover:bg-eu-surface disabled:opacity-30"><ChevronUp className="size-3.5" aria-hidden /></button>
                         <button type="button" disabled={rowBusy || i === list.length - 1} aria-label="Κατέβασμα προτεραιότητας" title="Κατέβασμα προτεραιότητας" onClick={() => move(r, "down")} className="grid place-items-center size-6 rounded text-eu-muted hover:bg-eu-surface disabled:opacity-30"><ChevronDown className="size-3.5" aria-hidden /></button>
                       </div>
-                      <Link href={`/admin/prosfores/theseis/${r.id}`} className="min-w-0 flex-1 grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
+                      <Link href={`/admin/prosfores/theseis/${r.id}`} className={`min-w-0 flex-1 grid items-center gap-2 ${r.thumb ? "" : "grid-cols-[4.5rem_minmax(0,1fr)]"}`}>
                         {sThumb.node}
-                        {r.designColor ? <span className={`h-10 rounded-lg border border-eu-line grid place-items-center ${sThumb.className}`} title="Σχεδιασμένο banner"><Sparkles className="size-4 text-white mix-blend-difference" aria-hidden /></span> : r.image ? <span className={`h-10 rounded-lg bg-center bg-cover border border-eu-line ${sThumb.className}`} aria-hidden /> : <span className="h-10 rounded-lg bg-eu-surface grid place-items-center text-eu-muted text-[length:var(--fs-12)]">χωρίς</span>}
+                        {r.thumb ? null : r.image ? <span className={`h-10 rounded-lg bg-center bg-cover border border-eu-line ${sThumb.className}`} aria-hidden /> : <span className="h-10 rounded-lg bg-eu-surface grid place-items-center text-eu-muted text-[length:var(--fs-12)]">χωρίς</span>}
                         <span className="min-w-0 grid">
                           <span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{r.title}</span>
                           <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums inline-flex flex-wrap items-center gap-x-2">
@@ -125,6 +140,7 @@ export function PlacementsEditor({ rows }: { rows: Row[] }) {
                         ? <button type="button" disabled={rowBusy} aria-label="Επανενεργοποίηση" title="Επανενεργοποίηση" onClick={() => setStatus(r, "active")} className="shrink-0 grid place-items-center size-9 rounded-lg text-eu-green hover:bg-eu-green/10 disabled:opacity-50"><Play className="size-4" aria-hidden /></button>
                         : <button type="button" disabled={rowBusy} aria-label="Απενεργοποίηση" title="Απενεργοποίηση" onClick={() => setStatus(r, "paused")} className="shrink-0 grid place-items-center size-9 rounded-lg text-eu-muted hover:bg-eu-surface disabled:opacity-50"><Pause className="size-4" aria-hidden /></button>}
                       <button type="button" disabled={rowBusy} aria-label="Διαγραφή" title="Διαγραφή" onClick={() => setStatus(r, "archived")} className="shrink-0 grid place-items-center size-9 rounded-lg text-eu-red hover:bg-eu-red/10 disabled:opacity-50"><Trash2 className="size-4" aria-hidden /></button>
+                      </div>
                     </li>
                   ); })}
                 </ul>

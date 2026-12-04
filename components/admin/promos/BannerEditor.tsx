@@ -17,6 +17,8 @@ import { StickerPicker } from "@/components/admin/stickers/StickerPicker";
 import type { StickerParams } from "@/lib/stickers/model";
 import { ProductBrowser, type BrowseProduct } from "./ProductBrowser";
 import { CutoutList } from "@/components/admin/cms/CutoutList";
+import { DesignLink, type LinkDesign } from "./design/DesignLink";
+import type { BannerProps } from "@/lib/promo/banner-props";
 
 type Opt = { id: string; label: string };
 type Doc = PlacementInput & { design: BannerDesign | null };
@@ -50,7 +52,7 @@ function Check2({ on, onChange, children }: { on: boolean; onChange: (v: boolean
  * «Σχεδιασμένο εδώ» = φόντο με κίνηση + σήμα καμπάνιας + κείμενα + προϊόντα του καταλόγου (τιμή και φωτογραφία τη στιγμή
  * της προβολής)· «Έτοιμη εικόνα» = όπως πριν. Η προεπισκόπηση είναι το ίδιο component που βλέπει ο πελάτης.
  */
-export function BannerEditor({ initial, stats, promos, landings, categories, sticker: sticker0 }: { /** τα στοιχεία του sticker που έχει ήδη το banner */ sticker: StickerParams | null; initial: Doc; stats: { impressions: number; clicks: number } | null; promos: Opt[]; landings: Opt[]; categories: Opt[] }) {
+export function BannerEditor({ initial, stats, promos, landings, categories, sticker: sticker0, designs = [], look = {}, campaign = null }: { /** η βιβλιοθήκη του Banner Design, η εμφάνιση της καμπάνιας του banner και το όνομά της */ designs?: LinkDesign[]; look?: BannerProps; campaign?: string | null; /** τα στοιχεία του sticker που έχει ήδη το banner */ sticker: StickerParams | null; initial: Doc; stats: { impressions: number; clicks: number } | null; promos: Opt[]; landings: Opt[]; categories: Opt[] }) {
   const router = useRouter();
   const [d, setD] = useState<Doc>(initial);
   const [saved, setSaved] = useState(JSON.stringify(initial));
@@ -213,6 +215,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
         {msg && <p role={msg.ok ? "status" : "alert"} className={`m-0 rounded-xl px-3 py-2 font-semibold text-[length:var(--fs-13)] ${msg.ok ? "bg-eu-green/10 text-eu-green" : "bg-eu-red/10 text-eu-red"}`}>{msg.t}</p>}
       </div>
 
+      {g && <DesignLink d={g} bannerId={d.id ?? null} designs={designs} look={look} campaign={campaign} onChange={(design) => set({ design })} onSticker={setSticker} />}
       <div className="grid grid-cols-1 @4xl:grid-cols-[minmax(21rem,27rem)_minmax(0,1fr)] gap-4 items-start">
         <div data-help="banner.form" className="grid gap-3 min-w-0 rounded-xl bg-white border border-eu-line p-3">
           <Choice label="Τι είναι το banner" value={g ? "design" : "image"} options={[{ key: "design", label: "Σχεδιασμένο εδώ", help: "Φόντο με κίνηση, κείμενα και προϊόντα με την τωρινή τιμή τους. Προσαρμόζεται μόνο του σε κινητό." }, { key: "image", label: "Έτοιμη εικόνα", help: "Ανεβάζεις την εικόνα του γραφίστα. Θέλει και δεύτερη εικόνα για κινητό." }]}

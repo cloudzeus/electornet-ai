@@ -21,8 +21,7 @@ export async function bannerSampleProductsAction(design: BannerDesign): Promise<
   await requirePermission("catalog.promos.write");
   const d = normalizeBannerDesign(design);
   if (!d) return [];
-  const rows = await db.productOffer.findMany({ where: { promotionId: { not: null } }, orderBy: { price: "desc" }, take: Math.max(4, Math.min(9, d.products.max)), select: { productId: true } });
-  return rows.length ? bannerProductsFresh({ ...d, products: { ...d.products, source: "manual", ids: rows.map((r) => r.productId) } }, null) : [];
+  return (await import("@/lib/promo/design-library")).sampleBannerProducts(d);
 }
 
 /**
@@ -68,7 +67,8 @@ export async function saveBannerTemplateAction(name: string, design: BannerDesig
   if (n.length < 2) return { ok: false, error: "Δώσε όνομα στο πρότυπο (τουλάχιστον 2 χαρακτήρες)." };
   if (!d) return { ok: false, error: "Το banner δεν είναι σχεδιασμένο." };
   const key = n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9α-ω]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || `t-${Date.now()}`;
-  const data = { name: n, look: lookOf(d) };
+  // και ολόκληρο το σχέδιο (με κείμενα), για το Banner Design· shortcut: δεν ενημερώνει τις ζώνες που το ακολουθούν, αυτό γίνεται μόνο από το Banner Design
+  const data = { name: n, look: lookOf(d), design: (await import("@/lib/promo/banner-props")).libraryDesign(d) as unknown as Record<string, never> };
   await db.cmsDocument.upsert({ where: { collection_key_locale: { collection: TPL, key, locale: "el" } }, update: { data, updatedBy: user.id }, create: { collection: TPL, key, locale: "el", data, updatedBy: user.id } });
   return { ok: true, template: { key, name: n, look: data.look } };
 }

@@ -93,6 +93,8 @@ export function bannerFree(v: unknown): Record<string, BannerFree> {
 }
 
 export interface BannerDesign {
+  /** το κοινό σχέδιο (Banner Design) που ακολουθεί το banner: «d:<κλειδί>» δικό μας, «t:<κλειδί>» έτοιμο· κενό = δεν ακολουθεί κανένα */
+  designKey?: string;
   /** «strip» = λωρίδα (κείμενο + προϊόντα)· «posts» = τετράγωνα post, ένα ανά προϊόν, στη μορφή των post της καμπάνιας */
   layout: "strip" | "posts";
   /** στυλ κάθε τετραγώνου: «visual» = πάνω στο εικαστικό της καμπάνιας· «podium» = φωτεινό φόντο, προϊόν σε βάθρο, στρογγυλή τιμή, χαρακτηριστικά με εικονίδιο */
@@ -150,6 +152,7 @@ export interface BannerProduct { id: string; brand: string; title: string; href:
 export const MAX_BANNER_PRODUCTS = 12;
 const HEX = /^#[0-9a-f]{6}$/i;
 const URL_OK = /^(\/(?!\/)|https:\/\/)/;
+export const DESIGN_KEY = /^[dt]:[a-z0-9α-ω-]{1,60}$/;
 
 export const BANNER_PRESETS: { key: string; label: string; apply: Pick<BannerDesign, "ink" | "accent"> & { bg: Pick<BannerDesign["bg"], "color" | "anim"> } }[] = [
   { key: "night", label: "Σκούρο με προβολέα", apply: { ink: "light", accent: "#22e06b", bg: { color: "#05060f", anim: "spotlight" } } },
@@ -177,6 +180,7 @@ export function normalizeBannerDesign(x: unknown): BannerDesign | null {
   const d = x as Partial<BannerDesign>, bg = (d.bg ?? {}) as Partial<BannerDesign["bg"]>, p = (d.products ?? {}) as Partial<BannerDesign["products"]>, D = DEFAULT_BANNER_DESIGN;
   const source = p.source === "manual" || p.source === "promotion" ? p.source : "none";
   return {
+    ...(typeof d.designKey === "string" && DESIGN_KEY.test(d.designKey) ? { designKey: d.designKey } : {}),
     layout: d.layout === "posts" ? "posts" : "strip",
     postStyle: POST_STYLES.some((x) => x.key === d.postStyle) ? d.postStyle! : "visual",
     priceShape: PRICE_SHAPES.some((x) => x.key === d.priceShape) ? d.priceShape! : "auto",

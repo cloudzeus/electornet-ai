@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FolderKanban, ListChecks, CalendarRange, TicketPercent, Tags, ShieldCheck, FlaskConical, BarChart3, LayoutTemplate, Megaphone, Users, LifeBuoy, Sparkles, Wrench, MonitorSmartphone, FileSpreadsheet, Mail, type LucideIcon } from "lucide-react";
+import { FolderKanban, ListChecks, CalendarRange, TicketPercent, Tags, ShieldCheck, FlaskConical, BarChart3, LayoutTemplate, Megaphone, Users, LifeBuoy, Sparkles, Wrench, MonitorSmartphone, FileSpreadsheet, Mail, Palette, type LucideIcon } from "lucide-react";
 import type { PAGE_HELP } from "@/lib/promo/help";
 
 type Page = { key: string; href: string; label: string; Icon: LucideIcon; hidden?: boolean };
@@ -23,6 +23,7 @@ const GROUPS: Group[] = [
     { key: "personal", href: "/admin/prosfores/prosopikes", label: "Προσωπικές προσφορές", Icon: Sparkles },
   ] },
   { key: "site", label: "Στο site", Icon: MonitorSmartphone, pages: [
+    { key: "design", href: "/admin/prosfores/banner-design", label: "Banner Design", Icon: Palette },
     { key: "ads", href: "/admin/prosfores/theseis", label: "Banners", Icon: Megaphone },
     { key: "landing", href: "/admin/prosfores/selides", label: "Landing pages", Icon: LayoutTemplate },
     { key: "tags", href: "/admin/prosfores/etiketes", label: "Ετικέτες", Icon: Tags },

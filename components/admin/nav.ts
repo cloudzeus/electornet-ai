@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  GitBranch,
+  GitBranch, Palette,
   BadgeCheck, BadgePercent, BookOpen, BarChart3, Box, Boxes, Database, DatabaseBackup, FileSpreadsheet, FolderKanban, FolderTree, Images, LayoutDashboard, LayoutTemplate, ListChecks, Mail, Megaphone, Package, Radar,
   RefreshCw, ScanText, ScrollText, Settings, ShieldCheck, ShieldHalf, ShoppingBag, Sticker, Store, Truck, Users, Wrench, Zap, CalendarCheck,
   Handshake, PackagePlus, Sparkles, Receipt, Warehouse, Map as MapIcon, Scale, Timer, Percent, Ruler, CreditCard,
@@ -82,6 +82,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     items: [
       { href: "/admin/prosfores/kampanies", label: "Καμπάνιες", icon: FolderKanban, perm: "catalog.promos.write" },
       { href: "/admin/prosfores", label: "Προσφορές & κουπόνια", icon: BadgePercent, perm: "catalog.promos.write" },
+      { href: "/admin/prosfores/banner-design", label: "Banner Design", icon: Palette, perm: "catalog.promos.write" },
       { href: "/admin/prosfores/theseis", label: "Banners", icon: Megaphone, perm: "catalog.promos.write" },
       { href: "/admin/stickers", label: "Stickers", icon: Sticker, perm: "catalog.promos.write" },
       { href: "/admin/cms/home", label: "Ζώνες αρχικής", icon: LayoutTemplate, perm: "cms.zones.read" },

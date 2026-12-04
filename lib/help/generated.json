@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-04T13:56:32.638Z",
+ "generatedAt": "2026-12-04T16:36:23.928Z",
  "routes": [
   {
    "route": "/admin",
@@ -3388,6 +3388,11 @@
    ],
    "changes": [
     {
+     "hash": "21242b1d",
+     "date": "2026-12-04T15:59:49+02:00",
+     "text": "Καμπάνια: διαγραφή banner από τον πίνακα, με προειδοποίηση όταν είναι δημοσιευμένο και «Αναίρεση»"
+    },
+    {
      "hash": "96e2bffe",
      "date": "2026-11-30T07:29:50+02:00",
      "text": "Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων"
@@ -3431,14 +3436,9 @@
      "hash": "41546861",
      "date": "2026-11-13T15:59:42+02:00",
      "text": "Banners (τετράγωνα post): έως 12 προϊόντα και 2–6 ανά σειρά"
-    },
-    {
-     "hash": "0d33c479",
-     "date": "2026-11-13T15:17:05+02:00",
-     "text": "Διαχείριση: σύνδεσμος «Banners» στο μενού (Προσφορές & υπηρεσίες)"
     }
    ],
-   "updatedAt": "2026-11-30T07:29:50+02:00",
+   "updatedAt": "2026-12-04T15:59:49+02:00",
    "shots": {
     "desktop": "/api/help-shot/prosfores-d.jpg",
     "mobile": "/api/help-shot/prosfores-m.jpg"
@@ -3559,6 +3559,53 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
+   "route": "/admin/prosfores/banner-design",
+   "slug": "prosfores.banner-design",
+   "file": "app/admin/(shell)/prosfores/banner-design/page.tsx",
+   "title": "Banner Design",
+   "doc": "",
+   "perm": "catalog.promos.write",
+   "nav": {
+    "group": "Καμπάνιες & banners",
+    "label": "Banner Design"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "bd.new",
+    "bd.how",
+    "bd.mine",
+    "bd.ready",
+    "bd.loose"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
+   "route": "/admin/prosfores/banner-design/[key]",
+   "slug": "prosfores.banner-design.key",
+   "file": "app/admin/(shell)/prosfores/banner-design/[key]/page.tsx",
+   "title": "Σχέδιο banner",
+   "doc": "Studio ενός σχεδίου: /banner-design/new (προαιρετικά ?from=<κλειδί σχεδίου> ή ?from=b:<id banner>) ή /banner-design/<κλειδί>.",
+   "perm": "catalog.promos.write",
+   "nav": null,
+   "dynamic": true,
+   "helpKeys": [
+    "bd.head",
+    "bd.save-as",
+    "bd.save",
+    "bd.props",
+    "bd.preview",
+    "bd.zones",
+    "bd.delete",
+    "bd.copy",
+    "bd.paste"
+   ],
    "changes": [],
    "updatedAt": null,
    "shots": {}
@@ -3698,6 +3745,7 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [
+    "campaign.look",
     "campaign.newsletter",
     "campaign.back"
    ],
@@ -3729,6 +3777,25 @@
     }
    ],
    "updatedAt": "2026-12-04T13:00:15+02:00",
+   "shots": {}
+  },
+  {
+   "route": "/admin/prosfores/kampanies/[id]/emfanisi",
+   "slug": "prosfores.kampanies.id.emfanisi",
+   "file": "app/admin/(shell)/prosfores/kampanies/[id]/emfanisi/page.tsx",
+   "title": "Εμφάνιση καμπάνιας",
+   "doc": "Η εμφάνιση μιας καμπάνιας: τα props που ορίζει για όλα τα banners της (φόντο, χρώματα, σήμα, sticker, υπέρτιτλος).",
+   "perm": "catalog.promos.write",
+   "nav": null,
+   "dynamic": true,
+   "helpKeys": [
+    "look.head",
+    "look.save",
+    "look.props",
+    "look.banners"
+   ],
+   "changes": [],
+   "updatedAt": null,
    "shots": {}
   },
   {
@@ -4064,11 +4131,6 @@
      "hash": "39e2740f",
      "date": "2026-11-18T15:07:41+02:00",
      "text": "Ζώνες: μία φόρμα (banner προσφοράς / εικόνα / μόνο κείμενα), λίστα προϊόντων ανά ζώνη, banner στη λωρίδα με παράθυρο"
-    },
-    {
-     "hash": "40606506",
-     "date": "2026-10-16T17:08:16+03:00",
-     "text": "Καμπάνιες (Φ1): προσφορές ↔ καμπάνια"
     }
    ],
    "updatedAt": "2026-11-24T20:25:20+02:00",
@@ -4115,7 +4177,8 @@
    "helpKeys": [
     "ads.campaigns",
     "ads.toolbar",
-    "promo.slots"
+    "promo.slots",
+    "ads.thumb"
    ],
    "changes": [
     {
@@ -4162,11 +4225,6 @@
      "hash": "97a8fe07",
      "date": "2026-10-19T19:26:53+03:00",
      "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    },
-    {
-     "hash": "40606506",
-     "date": "2026-10-16T17:08:16+03:00",
-     "text": "Καμπάνιες (Φ1): προσφορές ↔ καμπάνια"
     }
    ],
    "updatedAt": "2026-11-30T08:02:45+02:00",
@@ -5371,20 +5429,6 @@
    "shots": {}
   },
   {
-   "route": "/admin/tmp-chain",
-   "slug": "tmp-chain",
-   "file": "app/admin/(shell)/tmp-chain/page.tsx",
-   "title": "tmp-chain",
-   "doc": "",
-   "perm": "orders.read",
-   "nav": null,
-   "dynamic": false,
-   "helpKeys": [],
-   "changes": [],
-   "updatedAt": null,
-   "shots": {}
-  },
-  {
    "route": "/admin/ypiresies",
    "slug": "ypiresies",
    "file": "app/admin/(shell)/ypiresies/page.tsx",
@@ -5406,6 +5450,15 @@
   }
  ],
  "recent": [
+  {
+   "hash": "21242b1d",
+   "date": "2026-12-04T15:59:49+02:00",
+   "text": "Καμπάνια: διαγραφή banner από τον πίνακα, με προειδοποίηση όταν είναι δημοσιευμένο και «Αναίρεση»",
+   "routes": [
+    "/admin",
+    "/admin/prosfores"
+   ]
+  },
   {
    "hash": "8f6775eb",
    "date": "2026-12-04T15:33:10+02:00",
@@ -5681,12 +5734,6 @@
     "/admin/catalog/templates",
     "/admin/catalog/templates/import"
    ]
-  },
-  {
-   "hash": "958577d8",
-   "date": "2026-12-03T05:59:04+02:00",
-   "text": "Κέντρο εισαγωγής 14d (πυρήνες): τεκμήριο από τις τιμές, ενιαίες τιμές για νέες εγγραφές, προβολή ανά δικό μας χαρακτηριστικό",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -6195,8 +6242,23 @@
   "promo.report.ads": [
    "app/admin/(shell)/prosfores/anafores/page.tsx"
   ],
+  "bd.new": [
+   "app/admin/(shell)/prosfores/banner-design/page.tsx"
+  ],
+  "bd.how": [
+   "app/admin/(shell)/prosfores/banner-design/page.tsx"
+  ],
+  "bd.mine": [
+   "app/admin/(shell)/prosfores/banner-design/page.tsx"
+  ],
+  "bd.ready": [
+   "app/admin/(shell)/prosfores/banner-design/page.tsx"
+  ],
   "promo.tags.commercial": [
    "app/admin/(shell)/prosfores/etiketes/page.tsx"
+  ],
+  "campaign.look": [
+   "app/admin/(shell)/prosfores/kampanies/[id]/page.tsx"
   ],
   "campaign.newsletter": [
    "app/admin/(shell)/prosfores/kampanies/[id]/page.tsx"
@@ -7613,6 +7675,9 @@
   "promo.slots": [
    "components/admin/promos/PlacementsEditor.tsx"
   ],
+  "ads.thumb": [
+   "components/admin/promos/PlacementsEditor.tsx"
+  ],
   "promo.calendar": [
    "components/admin/promos/PromoCalendar.tsx"
   ],
@@ -7693,6 +7758,54 @@
   ],
   "zones.frame": [
    "components/admin/promos/ZonePreviewTool.tsx"
+  ],
+  "look.head": [
+   "components/admin/promos/design/CampaignLook.tsx"
+  ],
+  "look.save": [
+   "components/admin/promos/design/CampaignLook.tsx"
+  ],
+  "look.props": [
+   "components/admin/promos/design/CampaignLook.tsx"
+  ],
+  "look.banners": [
+   "components/admin/promos/design/CampaignLook.tsx"
+  ],
+  "banner.design": [
+   "components/admin/promos/design/DesignLink.tsx"
+  ],
+  "banner.props": [
+   "components/admin/promos/design/DesignLink.tsx"
+  ],
+  "bd.head": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.save-as": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.save": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.props": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.preview": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.zones": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.delete": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.copy": [
+   "components/admin/promos/design/PropsClipboard.tsx"
+  ],
+  "bd.paste": [
+   "components/admin/promos/design/PropsClipboard.tsx"
+  ],
+  "bd.loose": [
+   "components/admin/promos/design/UnlinkedBanners.tsx"
   ],
   "editor": [
    "components/admin/service-tickets/TicketEditor.tsx"

@@ -6,12 +6,12 @@ import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
 import { sx } from "@/components/ui/sx";
 
 /** URL εικόνας με επιλογή από τη βιβλιοθήκη media και μικρή προεπισκόπηση. */
-export function ImageUrlField({ label, value, onChange, help }: { label: string; value: string; onChange: (v: string) => void; help?: string }) {
+export function ImageUrlField({ label, value, onChange, help, hideLabel }: { label: string; value: string; onChange: (v: string) => void; help?: string; /** η ετικέτα φαίνεται ήδη από πάνω (μένει στο aria-label) */ hideLabel?: boolean }) {
   const [open, setOpen] = useState(false);
   const sThumb = sx({ backgroundImage: `url("${value}")` });
   return (
     <div className="grid gap-1 text-[length:var(--fs-14)] font-bold text-eu-ink-2">
-      <span>{label}</span>
+      {!hideLabel && <span>{label}</span>}
       <div className="flex flex-wrap gap-2 items-center">
         {value && /^(https?:)?\//.test(value) && <>{sThumb.node}<span className={`size-11 shrink-0 rounded-lg border border-eu-line bg-center bg-cover ${sThumb.className}`} aria-hidden /></>}
         <input aria-label={label} className="min-w-0 flex-1 basis-32 rounded-xl border-2 border-eu-line px-3 min-h-11 text-[length:var(--fs-15)] bg-white font-normal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="https://euronics.b-cdn.net/…" />
