@@ -142,7 +142,7 @@ export function syncSpecGroups(trigger: Trigger = "manual") {
 
 // ---------- Είδη ----------
 
-export const ITEM_FIELDS = ["MTRL", "CODE", "NAME", "WEBNAME", "NAME1", "CODE1", "CODE2", "ISACTIVE", "MTRMANFCTR", "MTRMARK", "MTRCATEGORY", "MTRGROUP", "VAT", "MTRUNIT1", "PRICER", "PRICEW", "CCCWEBCATEGORY1", "CCCWEBCATEGORY2", "CCCWEBGRSPECS", "CCCWREMARKS1", "CCCWREMARKS", "CCCAVAIL", "CCCWARRANTY", "GUARTIME", "MTRONORDER", "MTRRPLCODE", "CCCWEIGHT", "CCCLENGTH", "CCCWIDTH", "CCCHEIGHT", "UPDDATE"] as const;
+export const ITEM_FIELDS = ["MTRL", "CODE", "NAME", "WEBNAME", "NAME1", "CODE1", "CODE2", "ISACTIVE", "MTRMANFCTR", "MTRMARK", "MTRCATEGORY", "MTRGROUP", "VAT", "MTRUNIT1", "PRICER", "PRICEW", "CCCWEBCATEGORY1", "CCCWEBCATEGORY2", "CCCWEBGRSPECS", "CCCWREMARKS1", "CCCWREMARKS", "CCCAVAIL", "CCCWARRANTY", "GUARTIME", "MTRONORDER", "MTRRPLCODE", "CCCWEIGHT", "GWEIGHT", "CCCLENGTH", "CCCWIDTH", "CCCHEIGHT", "UPDDATE"] as const;
 /** Είδη αποθήκης που ανήκουν στο site. Το WEBVIEW είναι 0 παντού στην εγκατάσταση, οπότε δεν το χρησιμοποιούμε. */
 const WEB_FILTER = "SODTYPE=51 AND (CCCWEBGRSPECS>0 OR CCCWEBCATEGORY1>0)";
 
@@ -157,7 +157,7 @@ export function mapItem(r: string[]) {
     webCat1: posInt(f.CCCWEBCATEGORY1), webCat2: posInt(f.CCCWEBCATEGORY2), specGroupS1Id: posInt(f.CCCWEBGRSPECS),
     shortDesc: txt(f.CCCWREMARKS1), longDesc: txt(f.CCCWREMARKS), availText: txt(f.CCCAVAIL), extWarranty: yes(f.CCCWARRANTY), guaranteeMonths: posInt(f.GUARTIME),
     onOrder: yes(f.MTRONORDER), replacedByMtrl: posInt(f.MTRRPLCODE),
-    weightKg: posNum(f.CCCWEIGHT), lengthCm: posNum(f.CCCLENGTH), widthCm: posNum(f.CCCWIDTH), heightCm: posNum(f.CCCHEIGHT),
+    weightKg: posNum(f.CCCWEIGHT), grossWeightKg: posNum(f.GWEIGHT), lengthCm: posNum(f.CCCLENGTH), widthCm: posNum(f.CCCWIDTH), heightCm: posNum(f.CCCHEIGHT),
     s1UpdatedAt: date(f.UPDDATE),
   };
   // Ό,τι μπαίνει στο κείμενο αναζήτησης: όταν αλλάξει αυτό, το vector του προϊόντος θέλει ξανά υπολογισμό

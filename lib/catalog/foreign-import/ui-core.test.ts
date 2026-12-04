@@ -178,6 +178,25 @@ test("smartColumns: περιεχόμενο — ίδια με το Όνομα →
   assert.equal(r.why[1], undefined);
 });
 
+test("smartColumns: στήλη με άγνωστη επικεφαλίδα και τιμές = δικές μας μάρκες → Μάρκα (βέβαιη)", () => {
+  const head = ["Code", "Name", "fItemFamilyCode", "GroupDescription"];
+  const fam = ["TP-Link", "HUAWEI", "MARSHALL", "Huawei"];
+  const rows = Array.from({ length: 40 }, (_, i) => [`C${i}`, `Είδος ${i}`, i === 39 ? "VIVID" : fam[i % 4], ["Αξεσουάρ Κινητής", "EV Charger"][i % 2]]);
+  const sheet = inspectSheet([head, ...rows]);
+  const base = head.map((h) => (h === "Code" ? { kind: "field", key: "code" } : h === "Name" ? { kind: "field", key: "name" } : { kind: "ignore" })) as Target[];
+  const brands = ["TP-Link", "Huawei", "Marshall", "Samsung"];
+  const r = smartColumns(sheet, head, base, brands);
+  const w = r.why[2];
+  assert.deepEqual(r.targets[2], { kind: "brand" });
+  assert.ok(w?.kind === "content" && w.finding.rule === "brands" && w.finding.sure);
+  assert.equal(r.why[3], undefined); // ομάδες, όχι μάρκες
+  // υπάρχει ήδη στήλη μάρκας από την επικεφαλίδα: καμία δεύτερη
+  assert.equal(smartColumns(sheet, head, base.map((t, i) => (i === 3 ? { kind: "brand" } : t)) as Target[], brands).targets[2], undefined);
+  // χωρίς λίστα μαρκών: τίποτα
+  const none = smartColumns(sheet, head, base).targets[2];
+  assert.ok(none === undefined || (none !== "pathPart" && none.kind !== "brand"));
+});
+
 test("inspectSheet: 10.000 γραμμές × 90 στήλες (30 κειμένου, με Όνομα) τελειώνει γρήγορα — ο έλεγχος γίνεται μέσα στο ανέβασμα", () => {
   const T = 30, L = 60, txt = "Προστατεύει από πτώσεις έως δύο μέτρα με υποδοχή για κάρτες ";
   const head = ["Name", ...Array.from({ length: T - 1 }, (_, i) => `Text${i}`), ...Array.from({ length: L }, (_, i) => `Low${i}`)];

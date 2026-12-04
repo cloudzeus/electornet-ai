@@ -181,6 +181,7 @@ export function fillFrom(current: Record<string, string>, file: Record<string, s
     if (!s || s === "file") continue;
     const opts = def.options.map((o) => o.name);
     const v = write ? write(def.name, m.specs[def.name]) : opts.length ? matchValue(m.specs[def.name], opts, valueMem[def.code] ?? {}).option ?? m.specs[def.name] : m.specs[def.name];
+    if (!v) continue; // «Αγνόηση» στον πίνακα «Τιμές»
     add[def.name] = v; from[def.name] = s;
   }
   for (const c of m.conflicts) warnings.push(`«${c.spec}»: το αρχείο γράφει «${c.file}», το EPREL «${c.eprel}» — κρατήθηκε η τιμή του αρχείου, έλεγξέ τη.`);

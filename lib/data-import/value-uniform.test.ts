@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { uniformValue, valueChanges, specWrite, ENUM_MAX, isYesNoTarget } from "./value-uniform";
+import { uniformValue, valueChanges, specWrite, ENUM_MAX, isYesNoTarget, SPEC_VALUE_IGNORE } from "./value-uniform";
 import { canonValue, presenceValue } from "./value-canon";
 import { valueNorm } from "./value-match";
 
@@ -122,4 +122,15 @@ test("14f «υπάρχει τιμή → Ναι»: η τιμή ετικέτας �
   assert.equal(specWrite("WiFi", "Διπλής ζώνης (2.4 GHz / 5 GHz)", YN).value, "Ναι");
   assert.equal(specWrite("Bluetooth Music Player", "5.4", YN).value, "Ναι");
   assert.equal(specWrite("NFC", "Not supported", YN).value, "Όχι");
+});
+
+test("«Αγνόηση»: η τιμή δεν γράφεται και μένει στις νέες τιμές για να αλλάξει γνώμη ο χρήστης", () => {
+  const ex = [{ value: "Αλκαλικές", count: 20 }, { value: "Λιθίου", count: 5 }];
+  const choice = { [valueNorm("Νικελίου")]: SPEC_VALUE_IGNORE };
+  const w = specWrite("Τύπος Μπαταρίας", "Νικελίου", ex, choice);
+  assert.equal(w.value, "");
+  assert.equal(w.ignored, true);
+  const vc = valueChanges("Τύπος Μπαταρίας", ["Νικελίου", "Αλκαλικές"], ex, choice, ex.length);
+  assert.deepEqual(vc.fresh, [{ value: "Νικελίου", norm: valueNorm("Νικελίου"), ignored: true }]);
+  assert.ok(!vc.conversions.some((c) => c.to === "" || c.to === SPEC_VALUE_IGNORE));
 });

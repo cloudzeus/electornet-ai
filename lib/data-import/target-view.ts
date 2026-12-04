@@ -2,7 +2,8 @@
 // περισσεύει. Το μοντέλο δεδομένων μένει ίδιο (ετικέτα → στόχος | ignore | desc | site)· εδώ μόνο η προβολή και οι κινήσεις. Καθαρή TS.
 import type { Evidence } from "./value-evidence";
 
-export interface TVLabel { key: string; label: string; count: number; samples: string[]; suggestion?: { key: string; how: string; sure?: boolean; evidence?: Evidence } }
+/** `only`: ψευδο-ετικέτα ΕΝΟΣ στόχου (π.χ. «Λέξη του ονόματος: Χρώμα») — δεν μπαίνει στο υπόλοιπο ούτε σε άλλον στόχο· όταν φεύγει, σβήνεται. */
+export interface TVLabel { key: string; label: string; count: number; samples: string[]; suggestion?: { key: string; how: string; sure?: boolean; evidence?: Evidence }; only?: string }
 /** `auto`: τον γεμίζει το σύστημα χωρίς ετικέτα (π.χ. «από τη στήλη μάρκας») · `kind: "field"`: πεδίο του είδους, όχι χαρακτηριστικό. */
 export interface TVTarget { key: string; label: string; kind?: "spec" | "field"; auto?: string }
 export interface TVGroup { key: string; title: string; labels: TVLabel[]; targets: TVTarget[] }
@@ -24,7 +25,7 @@ const targetOf = (g: TVGroup, v: string | undefined) => (v ? g.targets.find((t) 
 const colFed = (t: TVTarget | undefined) => !!t && t.kind === "field" && !!t.auto;
 
 /** Ετικέτες που δεν γράφουν σε κανέναν στόχο της ομάδας (μόνο στο site / περιγραφή / αγνόηση / τίποτα), τα περισσότερα είδη πρώτα. */
-export const restOf = (g: TVGroup, map: GroupMap): TVLabel[] => g.labels.filter((l) => !targetOf(g, map[l.key])).sort(byCount);
+export const restOf = (g: TVGroup, map: GroupMap): TVLabel[] => g.labels.filter((l) => !l.only && !targetOf(g, map[l.key])).sort(byCount);
 /** Η μάρκα και οι «αγνόηση» της μνήμης μένουν όπως είναι — δεν τις παίρνει ο κοινός προορισμός. */
 const keepsOwn = (l: TVLabel) => l.suggestion?.key === "ignore";
 
@@ -43,7 +44,9 @@ export function setRestDest(g: TVGroup, map: GroupMap, dest: RestDest): GroupMap
 /** Μία ετικέτα ανά στόχο: η `label` γράφει στον `target` και όποια έγραφε εκεί πάει στο υπόλοιπο · `label` null = «Κανένα». */
 export function pickLabel(g: TVGroup, map: GroupMap, target: string, label: string | null): GroupMap {
   const dest = restDest(g, map), out = { ...map };
-  for (const l of g.labels) if (out[l.key] === target && l.key !== label) out[l.key] = dest;
+  for (const l of g.labels) if (out[l.key] === target && l.key !== label) { if (l.only) delete out[l.key]; else out[l.key] = dest; }
+  // «Κανένα» / «Όχι»: η ψευδο-ετικέτα του στόχου γίνεται ρητή «αγνόηση» (τη θυμάται η μνήμη ετικετών)
+  if (!label) for (const l of g.labels) if (l.only === target) out[l.key] = "ignore";
   if (label) out[label] = target;
   return out;
 }
@@ -63,10 +66,11 @@ export function prefillGroup(g: TVGroup, saved: GroupMap, touched: ReadonlySet<s
   for (const t of g.targets) {
     const on = g.labels.filter((l) => map[l.key] === t.key).sort(byCount);
     if (on.length < 2) continue;
-    for (const l of on.slice(1)) map[l.key] = "site";
-    notes.push({ target: t.key, kept: on[0].label, moved: on.slice(1).map((l) => l.label) });
+    for (const l of on.slice(1)) { if (l.only) delete map[l.key]; else map[l.key] = "site"; }
+    const moved = on.slice(1).filter((l) => !l.only).map((l) => l.label);
+    if (moved.length) notes.push({ target: t.key, kept: on[0].label, moved });
   }
-  for (const l of g.labels) if (!map[l.key]) map[l.key] = "site";
+  for (const l of g.labels) if (!map[l.key] && !l.only) map[l.key] = "site";
   return { map, notes };
 }
 
@@ -79,7 +83,7 @@ export function targetRows(g: TVGroup, map: GroupMap, dismissed: Set<string> = n
   const rows = g.targets.map((t, i): TargetRow & { i: number } => {
     const label = g.labels.filter((l) => map[l.key] === t.key).sort(byCount)[0];
     const sug = (l: TVLabel) => l.suggestion?.key === t.key;
-    const options = [...g.labels].sort((a, b) => Number(sug(b)) - Number(sug(a)) || (sug(a) && sug(b) ? Number(isSure(b)) - Number(isSure(a)) || (b.suggestion?.evidence?.score ?? 0) - (a.suggestion?.evidence?.score ?? 0) : 0) || byCount(a, b))
+    const options = g.labels.filter((l) => !l.only || l.only === t.key).sort((a, b) => Number(sug(b)) - Number(sug(a)) || (sug(a) && sug(b) ? Number(isSure(b)) - Number(isSure(a)) || (b.suggestion?.evidence?.score ?? 0) - (a.suggestion?.evidence?.score ?? 0) : 0) || byCount(a, b))
       .map((l) => { const u = targetOf(g, map[l.key]); return { key: l.key, label: l.label, count: l.count, ...(u && u.key !== t.key ? { used: u.label } : {}) }; });
     if (label) return { i, target: t, status: colFed(t) ? "auto" : "ready", label, options };
     // «Κανένα» κρύβει τις προτάσεις του αρχείου· μια ΝΕΑ πρόταση AI περνά από πάνω (δεν σβήνει το «Κανένα»)· πεδίο από στήλη: μόνο επιλογές

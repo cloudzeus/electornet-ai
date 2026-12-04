@@ -504,6 +504,7 @@ model S1Item {
   onOrder          Boolean      @default(false) // MTRONORDER
   replacedByMtrl   Int? // MTRRPLCODE
   weightKg         Float? // CCCWEIGHT
+  grossWeightKg    Float? // GWEIGHT (μικτό βάρος / βάρος συσκευασίας) — το βάρος που παίρνουν οι courier
   lengthCm         Float? // CCCLENGTH
   widthCm          Float? // CCCWIDTH
   heightCm         Float? // CCCHEIGHT
@@ -3275,6 +3276,28 @@ model ImportJob {
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// Δουλειά του οδηγού εισαγωγής σε εξέλιξη (αυτόματη αποθήκευση) — αρχείο + επιλογές (prisma/sql/2026-12-04-import-draft.sql)
+model ImportDraft {
+  id          String   @id @default(cuid())
+  fileName    String
+  fileType    String
+  fileSize    Int
+  /// sha256 του αρχείου: ίδιο αρχείο ξανά → ίδια δουλειά
+  fileHash    String
+  fileData    Bytes
+  state       Json
+  step        Int      @default(1)
+  /// σύνοψη για τη λίστα «Σε εξέλιξη»
+  progress    Json?
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([updatedAt])
+  @@index([fileHash])
 }
 
 /// Μία εγγραφή που έκανε το κέντρο εισαγωγής: για ιστορικό και αναίρεση (prisma/sql/2026-12-03-import-write.sql)

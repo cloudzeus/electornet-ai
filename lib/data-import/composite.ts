@@ -1,3 +1,4 @@
+import { fold } from "./fold";
 // Σύνθετο κελί: πολλές τιμές σε ένα κελί με σταθερό διαχωριστικό («10.6 x 9.4 x 15.8», «1200W/230V», «3.10 kg / 4 kg»).
 // Τίποτα δεν υποτίθεται σιωπηλά: η αναγνώριση μόνο προτείνει, η αποκωδικοποίηση (ποιο κομμάτι πού, σε ποια μονάδα) τη δίνει ο χρήστης. Καθαρή TS.
 import { parseMeasure, parseDims, type Axis } from "./numbers";
@@ -107,10 +108,14 @@ export function decodeComposite(cell: string, decode: CompositeDecode, targetUni
 export function suggestDecode(g: CompositeGuess, header: string, axisTargets: Partial<Record<Axis, string>>): CompositeDecode {
   const first = splitComposite(g.samples[0] ?? "", g.separator) ?? [];
   const dims = g.parts === 3 ? parseDims(g.samples[0] ?? "", header) : null;
+  // κελιά χωρίς μονάδα δίπλα σε κελιά με μονάδα («17.1 x 15 x 26» και «160 x 68 x 76.9 mm»): η μονάδα του πρώτου κελιού ΔΕΝ γίνεται
+  // μονάδα του κομματιού (θα έγραφε 1,71 εκ.)· μόνο ρητή μονάδα στην επικεφαλίδα. Κάθε κελί με μονάδα διαβάζεται ούτως ή άλλως με τη δική του.
+  const bare = g.samples.some((c) => (splitComposite(c, g.separator) ?? []).some((p) => !p.unit));
+  const headUnit = /(^|[^\p{L}])(mm|cm|εκ|m)([^\p{L}]|$)/u.test(fold(header)) ? dims?.unit : undefined;
   return {
     separator: g.separator,
     parts: Array.from({ length: g.parts }, (_, i) => {
-      const unit = first[i]?.unit ?? dims?.unit ?? undefined;
+      const unit = bare ? headUnit : first[i]?.unit ?? dims?.unit ?? undefined;
       const axis = dims?.order?.[i];
       return { target: (axis && axisTargets[axis]) || "", ...(unit ? { unit } : {}) };
     }),

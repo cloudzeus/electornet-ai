@@ -31,9 +31,9 @@ export function sameShareKeys(a: string[], b: string[]): number {
 /** Σε πόσες από τις γραμμές όπου η `a` έχει τιμή, η `b` έχει την ίδια (χωρίς πεζά/τόνους/σημεία στίξης). */
 export const sameShare = (a: string[], b: string[]): number => sameShareKeys(a.map(sameKey), a.map((_, i) => sameKey(b[i] ?? "")));
 
-export type ContentRule = "same-name" | "greek-text" | "english-copy" | "codes";
+export type ContentRule = "same-name" | "greek-text" | "english-copy" | "codes" | "brands";
 /** Εύρημα: στόχος, μία πρόταση στα ελληνικά, «μετρητής» 0–1 για τη μπάρα, βέβαιη ή πρόταση. */
-export interface ContentFinding { target: "ignore" | "field:descText"; why: string; meter: number; sure: boolean; rule: ContentRule }
+export interface ContentFinding { target: "ignore" | "field:descText" | "brand"; why: string; meter: number; sure: boolean; rule: ContentRule }
 
 const LONG = 200, TEXT_FULL = 1000, MANY = 300;
 export const isLongGreek = (p: ColProfile) => p.meanLen >= LONG && p.greek >= 0.5;

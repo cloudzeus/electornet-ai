@@ -21,7 +21,7 @@ export async function askCategories<T>(what: "paths" | "cells" | "enrich", file:
 
 /** Διαδρομή του server → γραμμή του γενικού PathCategoryMapper (τεκμήρια σε απλά ελληνικά). */
 export const toPathItem = (p: PathCategory): PathItem => ({
-  key: p.key, trail: p.path.split(/\s*(?:>|›)\s*/).filter(Boolean), rows: p.rows, names: p.names, sure: p.sure, ...(p.memory ? { memory: true } : {}),
+  key: p.key, trail: p.path.split(/\s*(?:>|›)\s*/).filter(Boolean), rows: p.rows, names: p.names, sure: p.sure, ...(p.memory ? { memory: true } : {}), ...(p.rag ? { similar: p.rag } : {}),
   candidates: p.candidates.map((c) => ({
     id: c.categoryId, label: c.label, share: c.share, evidence: c.kinds.map((k) => chipOf(k, c)), why: c.evidence,
     ...(c.coverage ? { coverage: c.coverage } : {}),
@@ -38,7 +38,8 @@ const chipOf = (k: PathCategory["candidates"][number]["kinds"][number], c: PathC
  * Euronics: κατηγορία ανά διαδρομή του προμηθευτή (βήμα 2). Φέρνει τις διαδρομές όλου του φύλλου (μόνο ανάγνωση) όταν αλλάξουν οι
  * στήλες κατηγορίας (`reloadKey`) και τις δίνει στον γονέα (`onPaths`) για να προεπιλέξει τις βέβαιες. Οι επιλογές ζουν στον γονέα.
  */
-export function PathCategories({ file, sheet, headerRow, config, reloadKey, paths, onPaths, value, onChange, options, confirmed, onAccept }: {
+export function PathCategories({ file, sheet, headerRow, config, reloadKey, paths, onPaths, value, onChange, options, confirmed, onAccept, excluded, onExclude }: {
+  /** «Εξαίρεση» διαδρομής: τα είδη της δεν εισάγονται */ excluded?: Set<string>; onExclude?: (key: string, on: boolean) => void;
   file: File | null; sheet: string; headerRow: number; config: () => unknown; reloadKey: string;
   paths: PathCategory[] | null; onPaths: (p: PathCategory[], memoryOn: boolean) => void;
   value: Record<string, string | null>; onChange: (key: string, id: string | null) => void; options: Choice[];
@@ -61,5 +62,5 @@ export function PathCategories({ file, sheet, headerRow, config, reloadKey, path
   const now = state?.key === reloadKey ? state : null; // αποτέλεσμα για τις τωρινές στήλες· αλλιώς φορτώνει
   if (now?.error) return <Notice tone="bad">{now.error}</Notice>;
   if (!paths || now?.memoryOn === undefined) return <p role="status" className="m-0 flex items-center gap-2 text-eu-ink-3 text-[length:var(--fs-14)]"><Loader2 className="size-4 animate-spin" aria-hidden />Μαζεύω τα τεκμήρια κάθε διαδρομής από όλο το αρχείο…</p>;
-  return <PathCategoryMapper help="foreign.pathcats" paths={paths.map(toPathItem)} value={value} onChange={onChange} options={options} memoryOn={now.memoryOn} confirmed={confirmed} onAccept={onAccept} />;
+  return <PathCategoryMapper help="foreign.pathcats" paths={paths.map(toPathItem)} value={value} onChange={onChange} options={options} memoryOn={now.memoryOn} confirmed={confirmed} onAccept={onAccept} excluded={excluded} onExclude={onExclude} />;
 }

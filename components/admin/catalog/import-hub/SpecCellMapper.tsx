@@ -11,10 +11,11 @@ import type { Choice, Tone } from "@/components/data-import/ChoiceSelect";
 import type { SpecCellGroup, EnrichFound } from "@/lib/catalog/foreign-import/server";
 import type { SpecAiPick } from "@/lib/catalog/import-hub/spec-ai-core";
 import type { SpecValueMap } from "@/lib/catalog/foreign-import/core";
-import { COMPOSITE_UNITS, labelExample } from "@/lib/catalog/foreign-import/core";
+import { COMPOSITE_UNITS, labelExample, nameLabelTarget } from "@/lib/catalog/foreign-import/core";
 import { labelNorm } from "@/lib/data-import/label-match";
 import { prefillGroup, targetRows, groupCounts, counted, restOf, restDest, pickLabel, setRestDest, withSources, icecatMapOf, type GroupSources, type MovedNote, type RestDest, type SourcePicks, type TargetRow } from "@/lib/data-import/target-view";
 import { specWrite, valueChanges } from "@/lib/data-import/value-uniform";
+import { valueNorm } from "@/lib/data-import/value-match";
 import { detectComposite, splitComposite, decodeComposite, suggestDecode, type CompositeDecode, type CompositeGuess } from "@/lib/data-import/composite";
 import { askCategories } from "./PathCategories";
 
@@ -53,14 +54,14 @@ export function labelsToDecode(groups: CellGroup[], map: Record<string, Record<s
 
 /** Ετικέτες του server (του κελιού ή του Icecat) → ετικέτες της προβολής, με την πρόταση και το τεκμήριο τιμών. */
 export const toCellLabels = (labels: SpecCellGroup["labels"]): CellLabel[] => labels.map((l) => ({
-  key: labelNorm(l.label), label: l.label, count: l.count, samples: l.samples,
+  key: labelNorm(l.label), label: l.label, count: l.count, samples: l.samples, ...(nameLabelTarget(l.label) ? { only: nameLabelTarget(l.label) } : {}),
   // «αγνόηση» από τη μνήμη: βέβαιη, μένει στο υπόλοιπο ως «αγνόηση»
   ...(l.how === "none" ? {} : l.key ? { suggestion: { key: l.key, how: l.how, sure: l.sure, ...(l.evidence ? { evidence: l.evidence } : {}) } } : l.how === "memory" ? { suggestion: { key: "ignore", how: "memory", sure: true } } : {}),
 }));
 /** Ομάδα του server → ομάδα της προβολής: στόχοι (χαρακτηριστικά με τις δικές μας τιμές, πεδία είδους, αυτόματα) και ετικέτες με πρόταση. */
 export const toCellGroup = (g: SpecCellGroup): CellGroup => ({
   key: String(g.groupS1Id), title: g.group, items: g.items,
-  targets: g.defs.filter((d) => d.key !== "ignore").map((d) => ({ key: d.key, label: d.name, ...(d.kind === "field" ? { kind: "field" as const } : {}), ...(d.auto ? { auto: d.auto } : {}), ...(d.existing ? { existing: d.existing, distinct: d.distinct } : {}), ...(d.options ? { options: d.options } : {}), ...(d.memory ? { memory: d.memory } : {}) })),
+  targets: g.defs.filter((d) => d.key !== "ignore").map((d) => ({ key: d.key, label: d.name, ...(d.kind === "field" ? { kind: "field" as const } : {}), ...(d.auto ? { auto: d.auto } : {}), ...(d.existing ? { existing: d.existing, distinct: d.distinct } : {}), ...(d.options ? { options: d.options } : {}), ...(d.memory ? { memory: d.memory } : {}), ...(d.hints ? { hints: d.hints } : {}) })),
   labels: toCellLabels(g.labels),
 });
 
@@ -118,6 +119,10 @@ const isDest = (v: string): v is RestDest => v === "site" || v === "desc" || v =
 /** Πρώτο δείγμα που διαβάζεται για πεδίο του είδους (ίδια μετατροπή με την εγγραφή) — αλλιώς null: δεν γράφεται τίποτα. */
 const fieldExample = (key: string, l: { label: string; samples: string[] }) => l.samples.map((v) => labelExample(key, l.label, v)).find(Boolean) ?? null;
 const unreadable = (sample: string) => `«${sample.trim()}» → ${L.group.unreadable}`;
+/** «…» → 0,67 κιλά → «0,67 κιλά»: το «τι θα γραφτεί» για τη μεγάλη γραμμή. */
+const afterArrow = (x: string | null) => (x ? x.split(" → ").pop()! : undefined);
+/** Τεκμήριο τιμών κάτω από 0,7 (π.χ. «1 από 15»): δείχνεται ουδέτερα, όχι σαν πράσινο ✓. */
+const weakOf = (e?: { score: number; reason: string }) => (e && e.score < 0.7 ? [e.reason] : []);
 
 function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>, extra: string[] = []): TargetView {
   const t = g.targets.find((x) => x.key === r.target.key)!;
@@ -133,19 +138,30 @@ function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>, extr
       key: t.key, name: t.label, kind: t.kind === "field" ? "field" : "spec", status: bad && r.status === "ready" ? "look" : r.status, source: r.source,
       ...(sl ? { label: sl.label } : {}), ...(bad ? { tag: { tone: "maybe" as const, text: L.group.unreadableTag } } : r.status === "look" && s ? { tag: { tone: "maybe" as const, text: L.group.how[s.how as keyof typeof L.group.how] ?? L.group.how.similar } } : {}),
       example: [inN, ...(fx ? [fx] : bad ? [unreadable(v!)] : v && w ? [w.changed ? `«${v}» → ${w.value}` : `π.χ. «${v}»`] : r.sourceSamples?.length ? [`π.χ. ${r.sourceSamples.join(" · ")}`] : [])].join(" · "),
+      ...(fx ? { write: afterArrow(fx) } : w && !bad ? { write: w.value } : {}),
       ...(bad ? { exampleWarn: true } : {}),
       why: [L.group.srcOnly, ...(s?.evidence && r.status === "look" ? [s.evidence.reason] : []), ...extra].filter(Boolean),
+      weakWhy: weakOf(s?.evidence),
       value: r.status === "ready" && src ? src.key : "", ...(r.status === "look" && src ? { proposalKey: src.key } : {}),
       options: [...(src ? [src] : []), ...options],
     };
   }
   const l = r.label ?? r.proposal, s = l?.suggestion?.key === t.key ? l.suggestion : undefined;
   const sample = l?.samples[0];
-  let example: string | undefined, bad = false;
-  if (l && sample) {
+  let example: string | undefined, write: string | undefined, bad = false;
+  // λέξη του ονόματος: η τιμή αλλάζει ανά είδος — δείχνει όσες βρέθηκαν, όχι μία σαν να γράφεται σε όλα
+  if (l?.only && sample) example = fmt(L.group.fromNameEx, { v: l.samples.slice(0, 4).join(" · ") });
+  else if (l && sample) {
     // πεδίο: πρώτο δείγμα που διαβάζεται· κανένα → «δεν διαβάζεται — δεν γράφεται» (όχι σαν έτοιμο)
-    if (t.kind === "field") { example = fieldExample(t.key, l) ?? unreadable(sample); bad = !fieldExample(t.key, l); }
-    else { const u = specWrite(t.key, sample, t.existing ?? [], { ...t.memory, ...choice }, t.options); example = u.changed ? `«${sample}» → ${u.value}` : `π.χ. ${l.samples.slice(0, 3).join(" · ")}`; }
+    if (t.kind === "field") { const fx = fieldExample(t.key, l); example = fx ?? unreadable(sample); bad = !fx; write = afterArrow(fx); }
+    else {
+      const u = specWrite(t.key, sample, t.existing ?? [], { ...t.memory, ...choice }, t.options), k = valueNorm(sample);
+      // υπόδειξη του ελέγχου νοήματος («Bluetooth: 5.3» → «Bluetooth»), όσο δεν υπάρχει απόφαση τιμής
+      const h = t.hints?.[k]?.why && !choice[k] && !t.memory?.[k] ? t.hints[k] : undefined;
+      write = h ? h.to : u.value;
+      // μία μόνο τιμή, ίδια με ό,τι γράφεται: το «π.χ.» θα ήταν επανάληψη
+      example = u.changed ? `«${sample}» → ${u.value}` : l.samples.length === 1 && write === sample.trim() ? undefined : `π.χ. ${l.samples.slice(0, 3).join(" · ")}`;
+    }
   }
   const tag = bad ? { tone: "maybe" as const, text: L.group.unreadableTag } : r.status === "look" && s ? { tone: "maybe" as const, text: L.group.how[s.how as keyof typeof L.group.how] ?? L.group.how.similar }
     : r.status === "ready" && s ? HOW_TAG[s.how] ?? (s.sure ? { tone: "sure" as const, text: "ίδιο νόημα και τιμές" } : undefined) : undefined;
@@ -153,7 +169,8 @@ function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>, extr
     key: t.key, name: t.label, kind: t.kind === "field" ? "field" : "spec", status: bad && r.status === "ready" ? "look" : r.status,
     source: r.status === "ready" || r.status === "look" ? "file" : r.status === "auto" ? "auto" : "empty",
     ...(l ? { label: l.label } : {}), ...(r.status === "auto" ? { autoText: t.auto } : {}), ...(tag ? { tag } : {}), ...(example ? { example } : {}), ...(bad ? { exampleWarn: true } : {}),
-    why: [...(s?.evidence ? [s.how === "ai" ? `κατά το AI: ${s.evidence.reason}` : s.evidence.reason, ...(s.evidence.transform ? [s.evidence.transform] : [])] : []), ...(r.alsoIcecat ? [fmt(L.group.alsoIcecat, { n: n(r.alsoIcecat) })] : []), ...(r.status === "auto" && r.label ? [fmt(L.group.colFirst, { l: r.label.label })] : []), ...extra].filter(Boolean),
+    why: [...(s?.evidence ? [s.how === "ai" ? `κατά το AI: ${s.evidence.reason}` : s.evidence.reason, ...(s.evidence.transform ? [s.evidence.transform] : [])] : []), ...(r.alsoIcecat ? [fmt(L.group.alsoIcecat, { n: n(r.alsoIcecat) })] : []), ...(r.status === "auto" && r.label ? [fmt(L.group.colFirst, { l: r.label.label })] : []), ...(l?.only ? [L.group.fromNameOnly] : []), ...extra].filter(Boolean),
+    ...(write && (r.status === "ready" || r.status === "look") ? { write } : {}), weakWhy: s?.how === "ai" ? [] : weakOf(s?.evidence), ...(s?.how === "meaning" ? { meaning: true } : {}), ...(l?.only ? { fromName: true } : {}),
     value: r.label?.key ?? (r.status === "auto" && r.alsoIcecatKey ? `icecat:${r.alsoIcecatKey}` : ""), ...(r.status === "look" && r.proposal ? { proposalKey: r.proposal.key } : {}),
     // «Κανένα» σε Icecat: η ετικέτα του μένει επιλογή, για να ξαναγυρίσει
     options: [...(r.sourceLabel ? [{ key: `icecat:${r.sourceLabel.key}`, label: fmt(L.group.icecatOpt, { l: r.sourceLabel.label, n: n(r.sourceLabel.count) }) }] : []), ...options],
@@ -161,6 +178,47 @@ function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>, extr
 }
 
 const AXES_F = ["field:widthCm", "field:heightCm", "field:lengthCm"];
+/** Οι τρεις συνήθεις σειρές αξόνων για «Διαστάσεις» χωρίς ένδειξη: Π×Υ×Β, Π×Β×Υ, Υ×Π×Β. */
+const ORDERS: { name: string; t: string[] }[] = [
+  { name: "Π × Υ × Β", t: [AXES.w, AXES.h, AXES.d] }, { name: "Π × Β × Υ", t: [AXES.w, AXES.d, AXES.h] }, { name: "Υ × Π × Β", t: [AXES.h, AXES.w, AXES.d] },
+];
+const AX_SHORT: Record<string, string> = { [AXES.w]: "Π", [AXES.h]: "Υ", [AXES.d]: "Β" };
+/** Πλάτος / Ύψος / Βάθος χωρίς δική τους ετικέτα: γεμίζουν από τις «Διαστάσεις» με τη σειρά που διάλεξες — όχι «κενό». */
+function axesFromDims(views: TargetView[]): TargetView[] {
+  const d = views.find((v) => v.key === "field:dims" && v.axes && v.status === "ready" && v.write);
+  if (!d) return views;
+  const part = (k: string) => d.write!.split(" · ").find((x) => x.startsWith(`${AX_SHORT[k]} `))?.slice(2).replace(" εκ.", "");
+  return views.map((v) => (AXES_F.includes(v.key) && v.status === "empty" && part(v.key) ? { ...v, status: "auto", source: "auto", autoText: fmt(L.group.axesFrom, { o: d.tag?.text ?? "" }), write: `${part(v.key)} εκ.` } : v));
+}
+/**
+ * «Διαστάσεις» του κελιού χωρίς σειρά αξόνων: στη ΓΡΑΜΜΗ μία επιλογή σειράς (και μονάδας για κελιά χωρίς μονάδα) για όλα τα είδη,
+ * που ρυθμίζει την ίδια αποκωδικοποίηση με τον αναλυτικό πίνακα πιο κάτω (specCellDecode). Χωρίς επιλογή δεν γράφεται τίποτα.
+ */
+function withAxes(v: TargetView, r: TargetRow, decode: CompositeDecode | undefined, setDecode: (d: CompositeDecode | null) => void, skip: () => void): TargetView {
+  const l = r.label;
+  if (r.target.key !== "field:dims" || r.source || !l || (r.status !== "ready" && r.status !== "look")) return v;
+  const g = detectComposite(l.samples);
+  if (!g || g.parts !== 3) return v;
+  const base = decode ?? suggestDecode(g, l.label, AXES), first = g.samples[0];
+  const make = (t: string[]): CompositeDecode => ({ ...base, parts: base.parts.map((p, i) => ({ ...p, target: t[i] })) });
+  const show = (d: CompositeDecode, cell = first) => { const x = decodeComposite(cell, d, COMPOSITE_UNITS).values; return Object.keys(x).length === 3 ? `${d.parts.map((p) => `${AX_SHORT[p.target]} ${x[p.target].replace(".", ",")}`).join(" · ")} εκ.` : null; };
+  const on = decode ? ORDERS.findIndex((o) => o.t.every((t, i) => decode.parts[i]?.target === t)) : -1;
+  const all = l.samples.filter((c) => (splitComposite(c, g.separator) ?? []).length === 3), bare = all.filter((c) => (splitComposite(c, g.separator) ?? []).some((p) => !p.unit));
+  const unitPick = (u?: string) => (decode ? setDecode({ ...decode, ...(u ? { defaultUnit: u } : { defaultUnit: undefined }) }) : undefined);
+  return {
+    ...v, status: decode && on >= 0 ? "ready" : "look", exampleWarn: !decode, example: `«${first}»`, ...(decode && on >= 0 && show(decode) ? { write: show(decode)! } : {}),
+    tag: decode && on >= 0 ? { tone: "sure", text: fmt(L.group.axesOn, { o: ORDERS[on].name }) } : { tone: "maybe", text: L.group.axesTag },
+    axes: {
+      ask: fmt(L.group.axesAsk, { n: n(l.count) }),
+      options: [...ORDERS.map((o, i) => ({ key: o.name, label: `${o.name}${show(make(o.t)) ? ` → ${show(make(o.t))}` : ""}`, on: i === on, pick: () => setDecode(make(o.t)) })),
+        { key: "none", label: L.group.axesNone, on: false, pick: skip }],
+      // κελιά χωρίς μονάδα («17.1 x 15 x 26»): δεν γράφονται, εκτός αν πεις σε τι είναι
+      ...(decode && on >= 0 && bare.length ? { unit: { ask: fmt(L.group.axesUnit, { m: n(bare.length), k: n(all.length), c: bare[0] }), options: [
+        { key: "cm", label: "εκ.", on: decode.defaultUnit === "cm", pick: () => unitPick("cm") }, { key: "mm", label: "mm", on: decode.defaultUnit === "mm", pick: () => unitPick("mm") },
+        { key: "none", label: L.group.axesUnitNone, on: !decode.defaultUnit, pick: () => unitPick() }] } } : {}),
+    },
+  };
+}
 /**
  * «Διαστάσεις» και άξονες στην οθόνη, όπως στην εγγραφή (applySpecCells / icecatFieldsInto): ο άξονας με δική του ετικέτα του αρχείου
  * μετρά πρώτος, οι «Διαστάσεις» του αρχείου γεμίζουν τους υπόλοιπους, το Icecat μόνο όπου το αρχείο δεν έχει τιμή.
@@ -351,7 +409,10 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
     const c = viewCounts(rows);
     return (
       <TargetGroup help="foreign.specs.group" restHelp="foreign.specs.rest" title={g.title} meta={fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: counted(rows).length })}
-        rows={rows.map((r) => toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}, dimsNotes(rows, r)))} counts={{ ...c, ready: c.ready + c.icecat + c.eprel }} checked={checked.has(g.key)} onAccept={accept}
+        rows={axesFromDims(rows.map((r) => withAxes(toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}, dimsNotes(rows, r)), r, r.label ? decodes[r.label.key] : undefined,
+          (d) => r.label && onDecode(r.label.key, d),
+          // «Δεν γράφεται»: όπως το «Αγνόησέ τη» του αναλυτικού πίνακα
+          () => { if (!r.label) return; onDecode(r.label.key, null); for (const x of groups) if (value[x.key]?.[r.label.key]) onChange(x.key, r.label.key, "ignore"); })))} counts={{ ...c, ready: c.ready + c.icecat + c.eprel }} checked={checked.has(g.key)} onAccept={accept}
         aiHelp="foreign.specs.ai" ai={askAi ? { asks: open4ai.length, busy: !!aiState.busy, off: aiOff ?? (open4ai.length && !free.length && !iceFree.length ? L.group.aiFree : null), note: aiState.note, onAsk: () => void askAiNow() } : undefined}
         onPick={(t, l) => {
           // πηγές: «Δέξου» / επιλογή Icecat = ρητή αποδοχή · EPREL δεν αλλάζει από εδώ · «Κανένα» σε γραμμή Icecat = καμία πηγή
@@ -387,7 +448,7 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
     const ex = t.existing ?? [], choice = valueMap[g.key]?.[t.key] ?? {}, name = `${multi ? `${t.label} (${g.title})` : t.label}${r.source === "icecat" ? " · Icecat" : ""}`;
     const vc = valueChanges(t.key, lab.samples, ex, t.memory ?? {}, t.distinct ?? ex.length, t.options);
     for (const c of vc.conversions) conversions.push({ id: `${g.key}|${t.key}|${c.to}`, target: name, from: c.from, to: c.to, ours: c.ours });
-    for (const f of vc.fresh) fresh.push({ id: `${g.key}\u0001${t.key}\u0001${f.norm}`, target: name, value: f.value, chosen: choice[f.norm] ?? "", ...(f.proposal ? { proposal: f.proposal } : {}), options: ex.map((e) => ({ key: e.value, label: `${e.value} · ${fmt(L.values.ours, { n: n(e.count) })}` })) });
+    for (const f of vc.fresh) fresh.push({ id: `${g.key}\u0001${t.key}\u0001${f.norm}`, target: name, value: f.value, chosen: choice[f.norm] ?? "", ...(f.proposal ? { proposal: f.proposal } : {}), ...(t.hints?.[f.norm] ? { similar: t.hints[f.norm] } : {}), options: ex.map((e) => ({ key: e.value, label: `${e.value} · ${fmt(L.values.ours, { n: n(e.count) })}` })) });
   }
 
   return (

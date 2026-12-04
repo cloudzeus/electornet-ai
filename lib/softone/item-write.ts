@@ -18,11 +18,11 @@ import { toCp1253, unsupportedCp1253 } from "@/lib/softone/cp1253";
  * 2. **Μόνο ό,τι άλλαξε** — κανένα άλλο πεδίο δεν στέλνεται.
  * 3. **Επαλήθευση:** νέα ανάγνωση μετά την εγγραφή. Το «success» του SoftOne δεν σημαίνει πάντα ότι η τιμή γράφτηκε.
  */
-export type ItemField = "name" | "barcode" | "factoryCode" | "active" | "shortDesc" | "longDesc" | "availText" | "extWarranty" | "guaranteeMonths" | "weightKg" | "lengthCm" | "widthCm" | "heightCm" | "webGroup" | "webCat1" | "webCat2" | "webName" | "mass" | "dim1" | "dim2" | "dim3";
+export type ItemField = "name" | "barcode" | "factoryCode" | "active" | "shortDesc" | "longDesc" | "availText" | "extWarranty" | "guaranteeMonths" | "weightKg" | "lengthCm" | "widthCm" | "heightCm" | "webGroup" | "webCat1" | "webCat2" | "webName" | "mass" | "grossWeightKg" | "dim1" | "dim2" | "dim3";
 /** Εκτός καρτέλας προϊόντος: η web ομάδα / κατηγορίες αλλάζουν μόνο από την εισαγωγή (με έγκριση στο σχέδιο). Το `webName` είναι ο τίτλος στο site και αλλάζει και από την καρτέλα. */
 export const WEB_FIELDS = ["webGroup", "webCat1", "webCat2"] as const;
 /** Τα τυπικά πεδία του είδους (MTRL) για βάρος και διαστάσεις: γεμίζουν μαζί με τα CCC από τη μαζική συμπλήρωση. */
-export const STD_DIM_FIELDS = ["mass", "dim1", "dim2", "dim3"] as const;
+export const STD_DIM_FIELDS = ["mass", "grossWeightKg", "dim1", "dim2", "dim3"] as const;
 export type EditorField = Exclude<ItemField, (typeof WEB_FIELDS)[number] | (typeof STD_DIM_FIELDS)[number]>;
 type Kind = "text" | "memo" | "bool" | "int" | "num";
 export const ITEM_FIELDS: Record<ItemField, { s1: string; label: string; kind: Kind; max?: number }> = {
@@ -47,6 +47,8 @@ export const ITEM_FIELDS: Record<ItemField, { s1: string; label: string; kind: K
   webName: { s1: "WEBNAME", label: "Περιγραφή για Web", kind: "text", max: 64 },
   // σύμβαση 17/11/2026 (ήταν 0 σε όλα τα είδη): Διάσταση 1 = μήκος/βάθος, 2 = πλάτος, 3 = ύψος, σε εκατοστά όπως τα CCC
   mass: { s1: "WEIGHT", label: "Μάζα (kg)", kind: "num" },
+  // μικτό βάρος = βάρος συσκευασίας (GWEIGHT): αυτό παίρνουν οι courier· γεμίζει μόνο όταν είναι κενό (δεν ακολουθεί τα CCC)
+  grossWeightKg: { s1: "GWEIGHT", label: "Βάρος συσκευασίας (μικτό, kg)", kind: "num" },
   dim1: { s1: "DIM1", label: "Διάσταση 1 · μήκος (εκ.)", kind: "num" },
   dim2: { s1: "DIM2", label: "Διάσταση 2 · πλάτος (εκ.)", kind: "num" },
   dim3: { s1: "DIM3", label: "Διάσταση 3 · ύψος (εκ.)", kind: "num" },

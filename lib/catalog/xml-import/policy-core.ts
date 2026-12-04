@@ -40,7 +40,7 @@ export const GROUPS: { key: FieldGroup; label: string; help: string }[] = [
 const KEYS = new Set<FieldKey>(["mtrl", "code"]);
 const GROUP_OF: Partial<Record<FieldKey, FieldGroup>> = {
   name: "content", shortDesc: "content", descText: "content", guaranteeMonths: "content",
-  barcode: "tech", factoryCode: "tech", weightKg: "tech", widthCm: "tech", heightCm: "tech", lengthCm: "tech",
+  barcode: "tech", factoryCode: "tech", weightKg: "tech", grossWeightKg: "tech", widthCm: "tech", heightCm: "tech", lengthCm: "tech",
 };
 export const groupOfField = (k: FieldKey): FieldGroup | null => GROUP_OF[k] ?? null;
 

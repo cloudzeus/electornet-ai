@@ -59,7 +59,7 @@ export function variantKey(v: string): string {
 
 const tidy = (v: string) => v.replace(/\s+/g, " ").trim();
 
-export type CanonWhy = "class-latin" | "synonym" | "unit" | "spacing" | "phrase";
+export type CanonWhy = "class-latin" | "class-note" | "synonym" | "unit" | "spacing" | "phrase";
 export interface Canon { value: string; why: CanonWhy[]; proposal?: ValueSynonym }
 
 /** Ντετερμινιστική κανονική μορφή μιας τιμής (χωρίς συχνότητες). Τα `sure: false` συνώνυμα δεν εφαρμόζονται, επιστρέφονται ως `proposal`. */
@@ -69,6 +69,9 @@ export function canonValue(key: string, value: string): Canon {
   if (v !== value) why.push("spacing");
   const fk = fold(key), cls = isClassKey(key);
   if (cls) { const l = classLatin(v); if (l !== v) { v = l; why.push("class-latin"); } }
+  // «A-10%», «A+++ (-20%)»: η κλάση της ετικέτας ΕΕ + σημείωση «τόσο % κάτω από το όριο» — μένει η κλάση, όπως στο EPREL
+  const note = cls ? v.match(/^([A-G]\+{0,3})\s*\(?\s*[-–]\s*\d{1,2}\s*%\s*\)?$/) : null;
+  if (note) { v = note[1]; why.push("class-note"); }
   const vk = variantKey(v);
   let proposal: ValueSynonym | undefined;
   for (const s of cls ? [] : VALUE_SYNONYMS) { // κλιματική κλάση «N» δεν είναι «Όχι»

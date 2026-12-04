@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-03T08:19:46.433Z",
+ "generatedAt": "2026-12-04T03:42:00.469Z",
  "routes": [
   {
    "route": "/admin",
@@ -1120,6 +1120,11 @@
    ],
    "changes": [
     {
+     "hash": "c3bfecd9",
+     "date": "2026-12-03T15:59:22+02:00",
+     "text": "Εισαγωγή: barcode σε κάθε μορφή του Excel με όλα τα ψηφία, και ανάκτηση από το Icecat για νέα είδη όταν ταιριάζει με τα ψηφία που έμειναν"
+    },
+    {
      "hash": "1cd477a7",
      "date": "2026-12-03T09:13:25+02:00",
      "text": "Επαναφορά παραγωγής στην έκδοση 80eec789 (πριν το Κέντρο εισαγωγής): ο server κόλλησε μετά το deploy"
@@ -1163,14 +1168,9 @@
      "hash": "28822b2c",
      "date": "2026-11-12T08:20:48+02:00",
      "text": "Βιβλιοθήκη πολυμέσων ως παράθυρο επιλογής: το «Επιλογή» μένει πάντα ορατό και το πλέγμα έχει κανονικές κάρτες"
-    },
-    {
-     "hash": "3e278a04",
-     "date": "2026-11-11T09:58:20+02:00",
-     "text": "Νέα είδη SoftOne: μονάδα μέτρησης, προμηθευτής, business unit, λογιστική κατηγορία και φόρος ανακύκλωσης"
     }
    ],
-   "updatedAt": "2026-12-03T09:13:25+02:00",
+   "updatedAt": "2026-12-03T15:59:22+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.completeness-d.jpg",
     "mobile": "/api/help-shot/catalog.completeness-m.jpg"
@@ -1554,6 +1554,11 @@
    ],
    "changes": [
     {
+     "hash": "c3bfecd9",
+     "date": "2026-12-03T15:59:22+02:00",
+     "text": "Εισαγωγή: barcode σε κάθε μορφή του Excel με όλα τα ψηφία, και ανάκτηση από το Icecat για νέα είδη όταν ταιριάζει με τα ψηφία που έμειναν"
+    },
+    {
      "hash": "1d1b1921",
      "date": "2026-12-03T09:51:56+02:00",
      "text": "Κέντρο εισαγωγής: φραγμένο ιστορικό, καταγραφή πίνακα χαρακτηριστικών, χωρίς «Επαναφορά» στο XML (Task 16, διορθώσεις 1)"
@@ -1597,14 +1602,9 @@
      "hash": "69a6dfce",
      "date": "2026-12-03T07:22:54+02:00",
      "text": "Κέντρο εισαγωγής 14e, διορθώσεις: Icecat/EPREL με μάρκα+μοντέλο, Ναι/Όχι από το όνομα, ενιαία ανάλυση, εγγραφή = οθόνη"
-    },
-    {
-     "hash": "68cab7bb",
-     "date": "2026-12-03T07:08:05+02:00",
-     "text": "Κέντρο εισαγωγής 14e (οθόνες): «Ψάξε τώρα» Icecat/EPREL, πηγή ανά χαρακτηριστικό, «Πρόταση AI», βοήθεια"
     }
    ],
-   "updatedAt": "2026-12-03T09:51:56+02:00",
+   "updatedAt": "2026-12-03T15:59:22+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates.import-d.jpg",
     "mobile": "/api/help-shot/catalog.templates.import-m.jpg"
@@ -2573,11 +2573,6 @@
      "hash": "8dc0c8a1",
      "date": "2026-10-16T13:29:14+03:00",
      "text": "Πελάτες (ui-ux-pro-max): ίδια γλώσσα με τις Παραγγελίες και σύνδεση πελάτη ↔ παραγγελιών"
-    },
-    {
-     "hash": "77eccbfa",
-     "date": "2026-10-13T19:24:29+03:00",
-     "text": "Διαχείριση: Πελάτες"
     }
    ],
    "updatedAt": "2026-11-23T12:22:09+02:00",
@@ -5416,6 +5411,18 @@
  ],
  "recent": [
   {
+   "hash": "c3bfecd9",
+   "date": "2026-12-03T15:59:22+02:00",
+   "text": "Εισαγωγή: barcode σε κάθε μορφή του Excel με όλα τα ψηφία, και ανάκτηση από το Icecat για νέα είδη όταν ταιριάζει με τα ψηφία που έμειναν",
+   "routes": []
+  },
+  {
+   "hash": "c87bd813",
+   "date": "2026-12-03T10:19:52+02:00",
+   "text": "Βοήθεια: screenshots των σελίδων εισαγωγής (Κέντρο εισαγωγής με ιστορικό, Εισαγωγή, XML, Απενεργοποίηση, Νέα είδη)",
+   "routes": []
+  },
+  {
    "hash": "17b20b7b",
    "date": "2026-12-03T10:09:50+02:00",
    "text": "Βοήθεια: ανανέωση λίστας πρόσφατων αλλαγών (help:gen)",
@@ -5671,23 +5678,6 @@
    "date": "2026-12-02T19:43:50+02:00",
    "text": "Κέντρο εισαγωγής, βήμα «Στήλες»: διορθώσεις ελέγχου (μονάδα ρητά, Διαστάσεις στο κελί, χαρακτηριστικά ως στόχοι, μνήμη μόνο με επιβεβαίωση)",
    "routes": []
-  },
-  {
-   "hash": "004631c1",
-   "date": "2026-12-02T19:25:32+02:00",
-   "text": "Κέντρο εισαγωγής: έξυπνο βήμα «Στήλες» (Task 14)",
-   "routes": []
-  },
-  {
-   "hash": "32023935",
-   "date": "2026-12-02T19:10:44+02:00",
-   "text": "Κέντρο εισαγωγής: πυρήνας του βήματος «Στήλες» (Task 14)",
-   "routes": [
-    "/admin",
-    "/admin/catalog",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/import"
-   ]
   }
  ],
  "helpKeys": {
@@ -6517,6 +6507,9 @@
   "foreign.categories-ai": [
    "components/admin/catalog/ForeignCategories.tsx"
   ],
+  "foreign.categories-cell": [
+   "components/admin/catalog/ForeignCategories.tsx"
+  ],
   "foreign.categories-rows": [
    "components/admin/catalog/ForeignCategories.tsx"
   ],
@@ -6751,6 +6744,12 @@
   ],
   "templates.elsewhere": [
    "components/admin/catalog/SupplierSheets.tsx"
+  ],
+  "foreign.draft": [
+   "components/admin/catalog/import-hub/DraftBar.tsx"
+  ],
+  "hub.drafts": [
+   "components/admin/catalog/import-hub/DraftList.tsx"
   ],
   "hub.upload": [
    "components/admin/catalog/import-hub/ImportHub.tsx"
@@ -7659,6 +7658,9 @@
   "foreign.pathcats.coverage": [
    "components/data-import/PathCategoryMapper.tsx"
   ],
+  "foreign.pathcats.similar": [
+   "components/data-import/PathCategoryMapper.tsx"
+  ],
   "hub.summary": [
    "components/data-import/PreviewSummary.tsx"
   ],
@@ -7673,6 +7675,12 @@
   ],
   "hub.retry": [
    "components/data-import/RunProgress.tsx"
+  ],
+  "foreign.specs.meaning": [
+   "components/data-import/TargetGroup.tsx"
+  ],
+  "foreign.specs.values.similar": [
+   "components/data-import/ValuesPanel.tsx"
   ],
   "hub.policy": [
    "components/data-import/WritePolicy.tsx"

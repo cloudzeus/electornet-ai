@@ -82,3 +82,8 @@ export function normalizeBulkyRules(raw: unknown): BulkyRules {
     lockerBox: DEFAULT_RULES.lockerBox,
   };
 }
+
+/** Βάρος για courier από το είδος του ERP: μικτό (GWEIGHT, με τη συσκευασία) → CCCWEIGHT· null όταν κανένα δεν είναι >0. */
+export function courierKg(it: { grossWeightKg?: number | null; weightKg?: number | null } | null | undefined): number | null {
+  return it?.grossWeightKg && it.grossWeightKg > 0 ? it.grossWeightKg : it?.weightKg && it.weightKg > 0 ? it.weightKg : null;
+}
