@@ -40,7 +40,7 @@ const scroll = async (page: Page, y: number) => { await page.mouse.wheel(0, y); 
 const TOURS: Tour[] = [
   { name: "banners-lista", run: async (page, say) => {
     await page.goto(`${BASE}/admin/prosfores/theseis`, { waitUntil: "networkidle" });
-    await say("Τα banners βρίσκονται στο μενού: Προσφορές & υπηρεσίες → Banners.", 3500);
+    await say("Τα banners βρίσκονται στο μενού: Καμπάνιες & banners → Banners.", 3500);
     await say("Κάθε πλαίσιο είναι μια θέση του site: αρχική, σελίδα προσφορών, λίστες κατηγοριών, σελίδα προϊόντος, καλάθι.", 4500);
     await scroll(page, 500);
     await say("Μέσα σε κάθε θέση βλέπεις τα banners της, αν είναι ενεργά, και πόσες εμφανίσεις και κλικ έχουν.", 4500);

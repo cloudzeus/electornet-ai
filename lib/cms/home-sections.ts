@@ -139,6 +139,9 @@ export function sectionActive(s: HomeSection, now: Date, viewer: "guest" | "cust
   return audienceOk(s.audience, viewer);
 }
 
+/** Αλλάζει props ΜΙΑΣ ενότητας· οι υπόλοιπες ενότητες και τα components μένουν όπως είναι. */
+export const patchSectionProps = (doc: HomeDoc, id: HomeSectionId, props: Record<string, unknown>): HomeDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? { ...s, props: { ...s.props, ...props } } : s)) });
+
 /** Μήνυμα του ticker: παλιά μορφή (κείμενο) ή { text, off } — το «off» μένει αποθηκευμένο αλλά δεν φαίνεται. */
 export type TickerItem = { text: string; off?: boolean };
 export const tickerItems = (raw: unknown): TickerItem[] => (Array.isArray(raw) ? raw : []).map((x) => (typeof x === "string" ? { text: x } : { text: String((x as TickerItem)?.text ?? ""), off: (x as TickerItem)?.off === true || undefined })).map((x) => ({ ...x, text: x.text.trim() })).filter((x) => x.text);

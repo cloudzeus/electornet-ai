@@ -10,6 +10,8 @@ import type { Block } from "./landing-blocks";
 
 const live = (p: { status: string; held: boolean; startsAt: Date | null; endsAt: Date | null } | null, now = new Date()) =>
   !!p && !p.held && ["active", "scheduled"].includes(p.status) && (!p.startsAt || p.startsAt <= now) && (!p.endsAt || p.endsAt > now);
+/** Το ίδιο κριτήριο για τη διαχείριση (οθόνη κατάστασης καμπάνιας): η προσφορά μετρά τώρα. */
+export const promotionLive = live;
 
 export async function getLanding(slug: string, opts: { preview?: boolean } = {}) {
   const page = await db.landingPage.findUnique({ where: { slug } });

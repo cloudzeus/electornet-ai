@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { hasPermission, requirePermission, requireStaff } from "@/lib/rbac/guard";
 import { audit } from "@/lib/rbac/audit";
 import { checkBlocks, type Issue } from "@/lib/cms/brand-store-check";
-import { getHomeDoc, publishHome, revertHome, saveHomeDraft } from "@/lib/cms/home-store";
-import { normalizeHomeDoc, type HomeDoc } from "@/lib/cms/home-sections";
+import { getHomeDoc, patchHomeSectionLive, publishHome, revertHome, saveHomeDraft } from "@/lib/cms/home-store";
+import { normalizeHomeDoc, tickerItems, type HomeDoc, type TickerItem } from "@/lib/cms/home-sections";
 import { homeHealth, type HomeHealth } from "@/lib/cms/home-health";
 import { updatePlans } from "@/lib/cms/home-plans";
 
@@ -26,6 +26,17 @@ export async function publishHomeAction(): Promise<{ ok: boolean; message: strin
   await audit(user.id, "cms.home.publish", "CmsDocument", "home.layout/home", doc.published, doc.draft);
   revalidatePath("/");
   return { ok: true, message: "Δημοσιεύτηκε — οι επισκέπτες βλέπουν τώρα τη νέα αρχική." };
+}
+
+/** Τα μηνύματα της κυλιόμενης λωρίδας κατευθείαν στο site (οθόνη κατάστασης καμπάνιας): αλλάζει μόνο αυτά, όχι ό,τι άλλο πρόχειρο υπάρχει. */
+export async function saveTickerLiveAction(items: TickerItem[]): Promise<{ ok: boolean; error?: string }> {
+  const user = await requirePermission("cms.zones.publish");
+  const clean = tickerItems(items).slice(0, 12).map((x) => ({ ...x, text: x.text.slice(0, 120) }));
+  if (!clean.length) return { ok: false, error: "Γράψε τουλάχιστον ένα μήνυμα." };
+  await patchHomeSectionLive("ticker", { items: clean }, user.id);
+  await audit(user.id, "cms.home.ticker", "CmsDocument", "home.layout/home", null, { items: clean });
+  revalidatePath("/");
+  return { ok: true };
 }
 
 export async function revertHomeAction() {

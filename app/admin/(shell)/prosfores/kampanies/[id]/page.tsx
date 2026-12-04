@@ -5,6 +5,10 @@ import { PromoTabs } from "@/components/admin/promos/PromoTabs";
 import { CampaignWizard, type WizardCampaign } from "@/components/admin/promos/CampaignWizard";
 import { BannerWizardButton } from "@/components/admin/promos/BannerWizard";
 import { getCampaign } from "@/lib/promo/campaigns";
+import { loadCampaignStatus } from "@/lib/promo/campaign-status";
+import { CampaignStatus } from "@/components/admin/promos/CampaignStatus";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { MECHANISM_LABEL, describePromo } from "@/lib/promo/catalog";
 import { ruleScopes } from "@/lib/promo/campaign-core";
@@ -21,13 +25,33 @@ const ymd = (d: Date | null | undefined) => (d ? d.toLocaleDateString("sv-SE", {
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 const slotLabel = (k: string) => SLOTS.find((s) => s.key === k)?.label ?? k;
 
-/** Καρτέλα καμπάνιας: ο οδηγός 5 βημάτων (και για νέα). */
+/**
+ * Καρτέλα καμπάνιας. Υπάρχουσα καμπάνια ανοίγει στην οθόνη κατάστασης (τι τρέχει, πού φαίνεται, τι θέλει ενέργεια)·
+ * με `?step=` ανοίγει ο οδηγός 5 βημάτων για αλλαγή στοιχείων και περιεχομένων. Νέα καμπάνια = πάντα ο οδηγός.
+ */
 export default async function CampaignPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string; wizard?: string }> }) {
   const user = await requirePermission("catalog.promos.write");
   const { id } = await params;
   const sp = await searchParams;
   const step = Math.max(0, Math.min(4, Number(sp.step) || 0));
   let campaign: WizardCampaign | null = null;
+  // χωρίς ?step: η οθόνη κατάστασης (δικό της, ελαφρύτερο διάβασμα — ο οδηγός φορτώνει και ό,τι μπορεί να προστεθεί)
+  if (id !== "new" && sp.step === undefined) {
+    const data = await loadCampaignStatus(id);
+    if (!data) notFound();
+    return (
+      <div className="@container grid gap-4 min-w-0">
+        <PromoTabs active="campaigns" title={data.title} lead={`${data.code} · τι τρέχει, πού φαίνεται στο site και τι θέλει ενέργεια`}
+          actions={(
+            <span className="flex flex-wrap gap-2">
+              {!["ended", "archived"].includes(data.status) && <BannerWizardButton target={{ kind: "campaign", id: data.id, title: data.title, code: data.code, ads: data.banners.length }} defaultOpen={sp.wizard === "1"} />}
+              {hasPermission(user, "marketing.newsletter.write") && <NewsletterCreateButton data-help="campaign.newsletter" kind="campaign" sourceId={data.id} />}
+            </span>
+          )} />
+        <CampaignStatus data={data} />
+      </div>
+    );
+  }
   if (id !== "new") {
     const c = await getCampaign(id);
     if (!c) notFound();
@@ -56,6 +80,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             {hasPermission(user, "marketing.newsletter.write") && <NewsletterCreateButton data-help="campaign.newsletter" kind="campaign" sourceId={campaign.id} />}
           </span>
         ) : undefined} />
+      {campaign && <Link href={`/admin/prosfores/kampanies/${campaign.id}`} data-help="campaign.back" className="justify-self-start inline-flex items-center gap-0.5 min-h-9 font-bold text-eu-blue text-[length:var(--fs-13)] hover:underline"><ChevronLeft className="size-4" aria-hidden />Κατάσταση καμπάνιας</Link>}
       <CampaignWizard campaign={campaign} initialStep={campaign ? step : 0} />
     </div>
   );

@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   GitBranch,
-  BadgeCheck, BadgePercent, BookOpen, BarChart3, Box, Boxes, Database, DatabaseBackup, FileSpreadsheet, FolderTree, Images, LayoutDashboard, LayoutTemplate, ListChecks, Mail, Megaphone, Package, Radar,
+  BadgeCheck, BadgePercent, BookOpen, BarChart3, Box, Boxes, Database, DatabaseBackup, FileSpreadsheet, FolderKanban, FolderTree, Images, LayoutDashboard, LayoutTemplate, ListChecks, Mail, Megaphone, Package, Radar,
   RefreshCw, ScanText, ScrollText, Settings, ShieldCheck, ShieldHalf, ShoppingBag, Sticker, Store, Truck, Users, Wrench, Zap, CalendarCheck,
   Handshake, PackagePlus, Sparkles, Receipt, Warehouse, Map as MapIcon, Scale, Timer, Percent, Ruler, CreditCard,
 } from "lucide-react";
@@ -77,11 +77,22 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     ],
   },
   {
-    label: "Προσφορές & υπηρεσίες",
+    // Όλη η διαδρομή μιας καμπάνιας σε ένα σημείο: φάκελος → προσφορά → banners → ζώνες όπου εμφανίζονται.
+    label: "Καμπάνιες & banners",
     items: [
+      { href: "/admin/prosfores/kampanies", label: "Καμπάνιες", icon: FolderKanban, perm: "catalog.promos.write" },
       { href: "/admin/prosfores", label: "Προσφορές & κουπόνια", icon: BadgePercent, perm: "catalog.promos.write" },
       { href: "/admin/prosfores/theseis", label: "Banners", icon: Megaphone, perm: "catalog.promos.write" },
       { href: "/admin/stickers", label: "Stickers", icon: Sticker, perm: "catalog.promos.write" },
+      { href: "/admin/cms/home", label: "Ζώνες αρχικής", icon: LayoutTemplate, perm: "cms.zones.read" },
+      { href: "/admin/cms/pages", label: "Ζώνες σελίδων", icon: LayoutTemplate, perm: "cms.pages.write" },
+      { href: "/admin/cms/slides", label: "Hero slides", icon: LayoutTemplate, perm: "cms.slides.write" },
+      { href: "/admin/cms/campaigns", label: "Καμπάνιες κατασκευαστών", icon: Megaphone, perm: "cms.zones.read" },
+    ],
+  },
+  {
+    label: "Υπηρεσίες",
+    items: [
       { href: "/admin/ypiresies", label: "Υπηρεσίες", icon: Wrench, perm: "catalog.products.read" },
       { href: "/admin/epektasi-eggyisis", label: "Επέκταση εγγύησης", icon: ShieldCheck, perm: "catalog.products.read" },
     ],
@@ -89,11 +100,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     label: "Περιεχόμενο",
     items: [
-      { href: "/admin/cms/home", label: "Ζώνες αρχικής", icon: LayoutTemplate, perm: "cms.zones.read" },
-      { href: "/admin/cms/slides", label: "Hero slides", icon: LayoutTemplate, perm: "cms.slides.write" },
-      { href: "/admin/cms/campaigns", label: "Καμπάνιες κατασκευαστών", icon: Megaphone, perm: "cms.zones.read" },
       { href: "/admin/cms/brand-stores", label: "Σελίδες μαρκών", icon: Store, perm: "cms.brandstores.write" },
-      { href: "/admin/cms/pages", label: "Ζώνες σελίδων", icon: LayoutTemplate, perm: "cms.pages.write" },
       { href: "/admin/cms/components", label: "Συλλογή components", icon: LayoutTemplate, perm: "cms.pages.write" },
       { href: "/admin/cms/copy", label: "Κείμενα UI", icon: ScrollText, perm: "cms.copy.write" },
       { href: "/admin/media", label: "Media", icon: Images, perm: "cms.media.read" },

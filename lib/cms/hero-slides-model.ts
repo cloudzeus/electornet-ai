@@ -211,6 +211,14 @@ export function validateSlide(s: HeroSlideDoc): SlideIssue[] {
   return out;
 }
 
+/** Τα κείμενα ενός slide που διορθώνονται από την οθόνη κατάστασης καμπάνιας (χωρίς εικόνα, ημερομηνίες, καμβά). */
+export type SlideText = Pick<HeroSlideDoc, "kicker" | "title" | "body" | "primary">;
+/** Αλλάζει μόνο τα κείμενα ΕΝΟΣ slide, με τα ίδια όρια του normalizeDoc· τα υπόλοιπα slides και πεδία μένουν όπως είναι. */
+export const patchSlideText = (doc: HeroDoc, id: string, t: SlideText): HeroDoc => ({
+  ...doc,
+  slides: doc.slides.map((s) => (s.id === id ? { ...s, kicker: str(t.kicker, 60), title: t.title.map((x) => str(x, 40)).filter(Boolean).slice(0, 3), body: str(t.body, 300), primary: { label: str(t.primary.label, 60), href: str(t.primary.href, 300) } } : s)),
+});
+
 /** Λάθη ανά slide — μόνο για τα ενεργά (τα ανενεργά μπορούν να μείνουν μισοτελειωμένα). */
 export function validateDoc(d: HeroDoc): Record<string, SlideIssue[]> {
   const out: Record<string, SlideIssue[]> = {};

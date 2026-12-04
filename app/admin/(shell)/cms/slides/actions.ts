@@ -5,8 +5,8 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { audit } from "@/lib/rbac/audit";
 import { db } from "@/lib/db";
 import { cutoutFor } from "@/lib/data/cutouts";
-import { normalizeDoc, validateDoc, type HeroDoc, type ProductInfo, type SlideIssue } from "@/lib/cms/hero-slides-model";
-import { invalidateHeroDeal, publishHero, revertHero, saveHeroDraft } from "@/lib/cms/hero-slides";
+import { normalizeDoc, validateDoc, type HeroDoc, type ProductInfo, type SlideIssue, type SlideText } from "@/lib/cms/hero-slides-model";
+import { invalidateHeroDeal, patchHeroSlideLive, publishHero, revertHero, saveHeroDraft } from "@/lib/cms/hero-slides";
 
 const PERM = "cms.slides.write";
 const ENTITY = "hero.slides/home";
@@ -33,6 +33,16 @@ export async function publishHeroAction(input: HeroDoc): Promise<{ ok: true; doc
   invalidateHeroDeal();
   revalidatePath("/");
   return { ok: true, doc, publishedAt: (r.publishedAt ?? new Date()).toISOString() };
+}
+
+/** Τα κείμενα ενός slide κατευθείαν στο site (οθόνη κατάστασης καμπάνιας): αλλάζει μόνο αυτό το slide. */
+export async function saveSlideTextAction(id: string, t: SlideText): Promise<{ ok: boolean; error?: string }> {
+  const u = await requirePermission(PERM);
+  const issues = await patchHeroSlideLive(id, t, u.id);
+  if (issues.length) return { ok: false, error: issues.map((i) => i.message).join(" ") };
+  await audit(u.id, "cms.hero.slide-text", "CmsDocument", ENTITY, null, { id, ...t });
+  revalidatePath("/");
+  return { ok: true };
 }
 
 export async function revertHeroAction(): Promise<{ doc: HeroDoc }> {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeCanvas } from "./hero-slides-model";
+import { DEFAULT_HERO_DOC, normalizeCanvas, patchSlideText } from "./hero-slides-model";
 
 test("καμβάς: άκυρο kind/content πετιέται, έγκυρα στοιχεία περνούν χωρίς όριο πλήθους", () => {
   const many = Array.from({ length: 40 }, (_, i) => ({ kind: "text", content: `κείμενο ${i}` }));
@@ -45,4 +45,12 @@ test("καμβάς: assetId μόνο για εικόνα, cutout μόνο boolea
   assert.equal(a.cutout, true);
   const [b] = normalizeCanvas([{ kind: "text", content: "γεια", assetId: "abc123" }]) as { assetId?: string }[];
   assert.equal(b.assetId, undefined);
+});
+
+test("κείμενα ενός slide: αλλάζουν μόνο σε αυτό, με τα όρια του εγγράφου", () => {
+  const out = patchSlideText(DEFAULT_HERO_DOC, "renew", { kicker: " Cyber Week ", title: ["Πρώτη", "", "Τρίτη", "Τέταρτη", "Πέμπτη"], body: "Κείμενο", primary: { label: "Δες εδώ", href: "/prosfores" } });
+  const s = out.slides.find((x) => x.id === "renew")!, was = DEFAULT_HERO_DOC.slides.find((x) => x.id === "renew")!;
+  assert.deepEqual([s.kicker, s.title, s.body, s.primary], ["Cyber Week", ["Πρώτη", "Τρίτη", "Τέταρτη"], "Κείμενο", { label: "Δες εδώ", href: "/prosfores" }]);
+  assert.deepEqual([s.image, s.active, s.permanent, s.bullets], [was.image, was.active, was.permanent, was.bullets]);
+  assert.deepEqual(out.slides.filter((x) => x.id !== "renew"), DEFAULT_HERO_DOC.slides.filter((x) => x.id !== "renew"));
 });

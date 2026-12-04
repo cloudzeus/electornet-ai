@@ -11,7 +11,7 @@ import type { HeroSlide, Product } from "@/lib/data/types";
 import { getServiceList } from "@/lib/services/catalog";
 import { bannerSticker } from "@/lib/promo/banner-products";
 import type { StickerParams } from "@/lib/stickers/model";
-import { DEFAULT_HERO_DOC, athensDay, dealFor, endOfAthensDay, pickSlides, toHeroSlide, type HeroDoc, type HeroSlideDoc, type ProductInfo } from "./hero-slides-model";
+import { DEFAULT_HERO_DOC, athensDay, dealFor, endOfAthensDay, patchSlideText, pickSlides, toHeroSlide, validateSlide, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideText } from "./hero-slides-model";
 
 /**
  * Hero slides στη βάση: CmsDocument «hero.slides»/«home». `data` = πρόχειρο, `published` = ό,τι βλέπει ο πελάτης.
@@ -36,6 +36,23 @@ export async function publishHero(by: string) {
   const r = await db.cmsDocument.update({ where, data: { published: d.data as Prisma.InputJsonValue, publishedAt: new Date(), updatedBy: by } });
   publishedHero.reset(); heroDealShared.invalidate(); infoCache.resetAll();
   return r;
+}
+
+/**
+ * Αλλαγή κειμένων ΕΝΟΣ slide κατευθείαν στο site: γράφεται και στο πρόχειρο και στη δημοσιευμένη έκδοση, ώστε να μη
+ * δημοσιευτούν μαζί άλλες πρόχειρες αλλαγές του επεξεργαστή. Γυρίζει τα λάθη του τίτλου / κουμπιού· κενό = αποθηκεύτηκε.
+ */
+export async function patchHeroSlideLive(id: string, t: SlideText, by: string): Promise<SlideIssue[]> {
+  const d = await getHeroAdminDoc();
+  const published = d.published && patchSlideText(d.published, id, t);
+  const slide = published?.slides.find((s) => s.id === id);
+  if (!published || !slide) return [{ field: "title", message: "Το slide δεν υπάρχει στη δημοσιευμένη αρχική. Άνοιξε τα Hero slides." }];
+  // μόνο ό,τι αλλάζει εδώ: λάθος εικόνας ή ημερομηνιών δεν πρέπει να μπλοκάρει τη διόρθωση ενός κειμένου
+  const issues = validateSlide(slide).filter((i) => i.field === "title" || i.field === "primary");
+  if (issues.length) return issues;
+  await db.cmsDocument.update({ where, data: { data: patchSlideText(d.draft, id, t) as unknown as Prisma.InputJsonValue, published: published as unknown as Prisma.InputJsonValue, publishedAt: new Date(), updatedBy: by, version: { increment: 1 } } });
+  publishedHero.reset();
+  return [];
 }
 
 /** Το πρόχειρο γυρίζει στη δημοσιευμένη έκδοση. */

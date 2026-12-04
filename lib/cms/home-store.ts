@@ -3,7 +3,7 @@ import { swr } from "@/lib/cache/swr";
 import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { defaultHomeDoc, normalizeHomeDoc, type HomeDoc } from "./home-sections";
+import { defaultHomeDoc, normalizeHomeDoc, patchSectionProps, type HomeDoc, type HomeSectionId } from "./home-sections";
 
 /**
  * Η αρχική στη διαχείριση: CmsDocument «home.layout»/«home». `data` = πρόχειρο, `published` = ό,τι βλέπει ο πελάτης.
@@ -40,6 +40,19 @@ export async function publishHome(by: string) {
   const r = await db.cmsDocument.update({ where, data: { published: d.data as Prisma.InputJsonValue, publishedAt: new Date(), updatedBy: by } });
   publishedHome.reset();
   return r;
+}
+
+/**
+ * Αλλαγή props ΜΙΑΣ ενότητας κατευθείαν στο site: γράφεται και στο πρόχειρο και στη δημοσιευμένη έκδοση, ώστε να μη
+ * δημοσιευτεί μαζί ό,τι άλλο πρόχειρο περιμένει στον επεξεργαστή της αρχικής.
+ */
+export async function patchHomeSectionLive(id: HomeSectionId, props: Record<string, unknown>, by: string) {
+  const d = await getHomeDoc();
+  const data = patchSectionProps(d.draft, id, props) as unknown as Prisma.InputJsonValue;
+  const published = patchSectionProps(d.published ?? defaultHomeDoc(), id, props) as unknown as Prisma.InputJsonValue;
+  const set = { data, published, publishedAt: new Date(), updatedBy: by };
+  await db.cmsDocument.upsert({ where, update: { ...set, version: { increment: 1 } }, create: { collection: COLLECTION, key: "home", locale: "el", ...set } });
+  publishedHome.reset();
 }
 
 export async function revertHome(by: string) {

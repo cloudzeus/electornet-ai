@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultHomeDoc, HOME_SECTIONS, homeServiceSlugs, resolveFacts, orderedVisible, normalizeHomeDoc, sectionActive, sectionWidget, hideClass } from "./home-sections";
+import { defaultHomeDoc, HOME_SECTIONS, homeServiceSlugs, resolveFacts, orderedVisible, normalizeHomeDoc, patchSectionProps, sectionActive, sectionWidget, hideClass } from "./home-sections";
 
 test("προεπιλογή = η σημερινή αρχική, με τη σειρά του σχεδίου", () => {
   const d = defaultHomeDoc();
@@ -61,4 +61,12 @@ test("διαφημιστική λωρίδα: το παλιό «Φόντο της
   assert.deepEqual(strip({ props: { bg: "#000000" } }), { id: "ad-strip", look: { bg: "#000000" } });
   assert.deepEqual(strip({ props: { bg: "#000000" }, look: { bg: "#122a58", mt: 16 } }), { id: "ad-strip", look: { bg: "#122a58", mt: 16 } });
   assert.deepEqual(strip({ look: { titleColor: "#ffffff" } }), { id: "ad-strip", look: { titleColor: "#ffffff" } });
+});
+
+test("αλλαγή props μίας ενότητας: οι άλλες ενότητες και τα υπόλοιπα props της μένουν ίδια", () => {
+  const doc = normalizeHomeDoc({ sections: [{ id: "ticker", props: { bg: "#000000", items: ["α"] } }, { id: "hero", props: { theme: "night" } }] });
+  const out = patchSectionProps(doc, "ticker", { items: [{ text: "β" }] });
+  assert.deepEqual(out.sections.find((s) => s.id === "ticker")!.props, { bg: "#000000", items: [{ text: "β" }] });
+  assert.deepEqual(out.sections.filter((s) => s.id !== "ticker"), doc.sections.filter((s) => s.id !== "ticker"));
+  assert.deepEqual(doc.sections.find((s) => s.id === "ticker")!.props, { bg: "#000000", items: ["α"] }); // το αρχικό δεν αλλάζει
 });
