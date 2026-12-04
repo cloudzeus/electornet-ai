@@ -1,4 +1,6 @@
 import "server-only";
+import { profileFilePaths, type PathAiResult } from "./path-ai";
+import { applyPathAi, type FileProfile } from "./path-ai-core";
 import { DEFAULT_POLICY, improves, policyPrice, splitByPolicy, type UpdatePolicy } from "@/lib/catalog/xml-import/policy-core";
 import { parseDescription, toPlainText } from "@/lib/softone/describe";
 import { db } from "@/lib/db";
@@ -717,7 +719,7 @@ export type PathCategory = Omit<PathScore, "candidates"> & { candidates: (PathSc
  * διαδρομής και τα τεκμήρια όλων των γραμμών αθροίζονται (μνήμη, διαδρομή, παρόμοια είδη, αποτύπωμα χαρακτηριστικών, EPREL,
  * λέξεις). Χωρίς αντιστοίχιση με το SoftOne και χωρίς Icecat εδώ (αυτά μετρούν στην προεπισκόπηση). Μόνο ανάγνωση.
  */
-export async function pathCategoryCandidates(matrix: string[][], headerRow: number, config: MappingConfig): Promise<{ paths: PathCategory[]; memoryOn: boolean }> {
+export async function pathCategoryCandidates(matrix: string[][], headerRow: number, config: MappingConfig): Promise<{ paths: PathCategory[]; memoryOn: boolean; /** τι αρχείο είναι (ανάλυση AI) — ή γιατί δεν έγινε */ profile?: FileProfile | null; profileOff?: string }> {
   // Η τωρινή αντιστοίχιση τιμών δεν μετρά: θέλουμε τεκμήρια για ΚΑΘΕ διαδρομή, και για όσες έχουν ήδη επιλογή
   const names = await brandNamesFor(config, true);
   const rows = toRows(matrix, headerRow, { ...config, categoryMap: {}, sheetCategoryId: null, rowCats: undefined, excludeCats: undefined }, names).filter((r) => r.categoryRaw);
@@ -725,7 +727,10 @@ export async function pathCategoryCandidates(matrix: string[][], headerRow: numb
   const got: { ctx?: CatContext } = {};
   const [picks, opts, memoryOn] = await Promise.all([cascadeCategories(rows, (id) => names?.(id), {}, got), categoryOptions(), categoryMemoryOn()]);
   const label = new Map(opts.map((o) => [o.id, o.path]));
-  const scored = folderFallback(scorePaths(rows.map((r) => ({ path: r.categoryRaw!, name: (r.fields.name || r.fields.code || r.fields.factoryCode || "").trim(), candidates: picks.get(r.rowNo)?.scored ?? [], labels: cellLabels(r) })), 5, got.ctx), opts);
+  let scored = folderFallback(scorePaths(rows.map((r) => ({ path: r.categoryRaw!, name: (r.fields.name || r.fields.code || r.fields.factoryCode || "").trim(), candidates: picks.get(r.rowNo)?.scored ?? [], labels: cellLabels(r) })), 5, got.ctx), opts);
+  // ανάλυση όλου του αρχείου (AI, μία κλήση): τομέας + πρόταση ανά διαδρομή — κόβει τις αδύναμες προτάσεις εκτός τομέα
+  const ai = await profileFilePaths(scored.filter((p) => !p.memory).map((p) => ({ key: p.key, path: p.path, rows: p.rows, names: p.names }))).catch((e) => { console.error("[import-file-profile]", e); return { profile: null, picks: [], off: "Η ανάλυση του αρχείου απέτυχε — οι προτάσεις είναι μόνο από τα τεκμήρια." } as PathAiResult; });
+  scored = applyPathAi(scored, ai.profile, ai.picks, (id) => label.get(id));
   // παρόμοιες προηγούμενες αποφάσεις (όλων των προμηθευτών) για ό,τι δεν ήρθε από τη μνήμη· αποτυχία AI = απλώς χωρίς προτάσεις
   const rag = await similarDecisions(scored.filter((p) => !p.memory).map((p) => ({ key: p.key, path: p.path, names: p.names }))).catch((e) => { console.error("[import-decision]", e); return new Map<string, DecisionHint>(); });
   // παράδειγμα ανά στήλη από τα είδη κάθε διαδρομής (έως 80 χαρακτήρες)
@@ -736,7 +741,7 @@ export async function pathCategoryCandidates(matrix: string[][], headerRow: numb
     exByRaw.set(r.categoryRaw!, ex);
   }
   const colExOf = (raws: string[]) => Object.assign({}, ...raws.map((x) => exByRaw.get(x) ?? {}).reverse()) as Record<number, string>;
-  return { paths: scored.map((p) => ({ ...p, candidates: p.candidates.filter((c) => label.has(c.categoryId)).map((c) => ({ ...c, label: label.get(c.categoryId)! })), ...(rag.get(p.key) ? { rag: withLabel(rag.get(p.key)!, label) } : {}), colEx: colExOf(p.raws) })), memoryOn };
+  return { paths: scored.map((p) => ({ ...p, candidates: p.candidates.filter((c) => label.has(c.categoryId)).map((c) => ({ ...c, label: label.get(c.categoryId)! })), ...(rag.get(p.key) ? { rag: withLabel(rag.get(p.key)!, label) } : {}), colEx: colExOf(p.raws) })), memoryOn, profile: ai.profile, ...(ai.off ? { profileOff: ai.off } : {}) };
 }
 /** Η κατηγορία της πρότασης με την πλήρη διαδρομή μας· κατηγορία που δεν υπάρχει πια → καμία πρόταση κατηγορίας. */
 const withLabel = (h: DecisionHint, label: Map<string, string>): DecisionHint => (h.decision === "category" ? { ...h, label: h.categoryId ? label.get(h.categoryId) ?? null : null } : h);

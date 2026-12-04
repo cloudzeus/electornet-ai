@@ -36,11 +36,14 @@ export function parseSpecCell(text: string): { pairs: SpecPair[]; skipped: numbe
     const li = line.startsWith(LI);
     line = line.replaceAll(LI, "").trim();
     if (!line) continue;
-    const m = PAIR.exec(line);
+    // «ετικέτα<TAB>τιμή»: ζεύγος από δομημένη πηγή (π.χ. κατάλογος σε μπλοκ) — η ετικέτα είναι βέβαιη, χωρίς τον κανόνα «μοιάζει με ετικέτα»
+    const tab = /^([^\t:=]+)\t(.*)$/.exec(line);
+    const m = tab ?? PAIR.exec(line);
     const label = restore(m?.[1] ?? "").replace(/\s+/g, " ").replace(/\s*:$/, "").trim();
     const value = restore(m?.[2] ?? "").replace(/\s+/g, " ").trim();
-    if (li && (!m || !label || !looksLikeSpecLabel(label, value))) { plain.push(restore(line).replace(/\s+/g, " ")); continue; }
-    if (!m || !label || EMPTY.has(value.toLowerCase()) || !looksLikeSpecLabel(label, value)) { skipped++; continue; }
+    const labelOk = !!tab || looksLikeSpecLabel(label, value);
+    if (li && (!m || !label || !labelOk)) { plain.push(restore(line).replace(/\s+/g, " ")); continue; }
+    if (!m || !label || EMPTY.has(value.toLowerCase()) || !labelOk) { skipped++; continue; }
     const k = norm(label);
     if (seen.has(k)) { skipped++; continue; } // ίδια ετικέτα ξανά: κρατά την πρώτη
     seen.add(k);

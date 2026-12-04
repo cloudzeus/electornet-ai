@@ -386,6 +386,8 @@ export function brandShare(col: ColValues | undefined, names: Set<string>): numb
   for (const { v, n = 1 } of col.values) { all += n; if (names.has(sameKey(v))) hit += n; }
   return all ? hit / all : 0;
 }
+/** Τιμές σαν όνομα είδους: μέσο μήκος 15–200 χαρακτήρες, ≥ 60% διαφορετικές (η αναλυτική περιγραφή είναι πολύ μακρύτερη). */
+const nameLike = (p: ColProfile | undefined) => !!p && p.filled > 0 && p.meanLen >= 15 && p.meanLen <= 200 && p.distinct / p.filled >= 0.6;
 export function smartColumns(sh: Pick<InspectSheet, "links" | "profiles" | "same"> & { cols?: ColValues[] }, headers: string[], base: Target[], brandNames: string[] = []): { targets: Record<number, Target | "pathPart">; pathOrder: number[]; why: Record<number, ColWhy> } {
   const targets: Record<number, Target | "pathPart"> = {}, why: Record<number, ColWhy> = {};
   const links = sh.links ?? [];
@@ -412,6 +414,15 @@ export function smartColumns(sh: Pick<InspectSheet, "links" | "profiles" | "same
     targets[i] = decodeTarget(f.target);
     why[i] = { kind: "content", finding: f };
   });
+  // 2β. Χωρίς στήλη ονόματος: «Description» με σύντομες, μίας γραμμής, διαφορετικές τιμές είναι το όνομα του είδους
+  // («CORSAIR RAM DIMM XMS4 16GB …»), όχι αναλυτική περιγραφή
+  if (nameCol < 0 && !Object.values(targets).some((t) => t !== "pathPart" && t.kind === "field" && t.key === "name")) {
+    const desc = base.findIndex((t, i) => t.kind === "field" && t.key === "descText" && !targets[i] && nameLike(prof[i]));
+    if (desc >= 0) {
+      targets[desc] = { kind: "field", key: "name" };
+      why[desc] = { kind: "content", finding: { target: "name", rule: "short-desc", sure: false, meter: 1, why: `Σύντομα κείμενα (μέσο μήκος ${Math.round(prof[desc]!.meanLen)} χαρακτήρες), διαφορετικά ανά είδος, και καμία στήλη ονόματος: μοιάζει με το όνομα του είδους` } };
+    }
+  }
   // 3. Μάρκα από τις τιμές: στήλη χωρίς ρητό στόχο που γράφει δικές μας μάρκες («fItemFamilyCode»: TP-Link · HUAWEI · MARSHALL)
   const names = new Set(brandNames.map(sameKey).filter(Boolean));
   if (names.size && !base.some((t) => t.kind === "brand")) {

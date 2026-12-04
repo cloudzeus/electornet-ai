@@ -179,7 +179,7 @@ const RULES: { target: Target; w?: string[]; s?: string[] }[] = [
   { target: { kind: "field", key: "factoryCode" }, w: ["mpn", "model", "part"], s: ["κωδικος κατασκευαστη", "κωδ κατασκευαστη", "manufacturer code", "manufacturer part", "partnumber", "mfr", "μοντελο"] },
   { target: { kind: "field", key: "barcode" }, w: ["ean", "barcode", "gtin", "upc"], s: ["μπαρκοντ"] },
   { target: { kind: "brand" }, w: ["brand", "manufacturer"], s: ["μαρκα", "κατασκευαστη", "εταιρεια", "εταιρια"] },
-  { target: { kind: "category" }, w: ["category"], s: ["κατηγορια"] },
+  { target: { kind: "category" }, w: ["category"], s: ["κατηγορια", "category"] }, // «MainCategory», «SubCategory» → επίπεδα διαδρομής
   { target: { kind: "cost" }, w: ["cost", "net", "dealer", "χονδρικη"], s: ["κοστος", "τιμη αγορας", "τιμη κτησης", "τιμη χονδρικης", "τιμη μοναδος", "unit price"] },
   { target: { kind: "rrp" }, w: ["rrp", "msrp", "pvp"], s: ["λιανικη", "τιμη πωλησης"] },
   // ΜΕΤΑ τις τιμές: «Unit price» / «Τιμή μονάδος» είναι κόστος, όχι μονάδα μέτρησης
@@ -258,6 +258,8 @@ function suggest(header: string): Target | null {
 export function guessAvail(v: string): "in-stock" | "low" | "order" | "unavailable" | null {
   const t = norm(v);
   if (!t) return null;
+  // αριθμός = απόθεμα / σημαία 1-0 («availability: 1»): 0 = χωρίς απόθεμα, θετικός = διαθέσιμο
+  if (/^\d+([.,]0+)?$/.test(t)) return Number(t.replace(",", ".")) > 0 ? "in-stock" : "unavailable";
   if (/(^| )(μη|δεν|χωρις|out)( |$)|εξαντλ|unavailable|not available|sold ?out|discontinu/.test(t)) return "unavailable";
   if (/μικρο|χαμηλ|περιορισμεν|λιγα|low|limited|few/.test(t)) return "low";
   if (/παραγγελ|αναμεν|ερχεται|order|backorder|preorder|ημερ|days|εβδομαδ/.test(t)) return "order";

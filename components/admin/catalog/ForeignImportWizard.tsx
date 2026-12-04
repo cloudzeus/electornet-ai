@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Loader2, PackagePlus, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Layers, Loader2, PackagePlus, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
 import { suggestTarget, unknownHeader, configForHeaders, toRows, composeValue, mergeMedia, COMPOSITE_UNITS, type ComposeField, type ForeignRow, type MappingConfig, type SpecCellMap, type SpecValueMap, type Target } from "@/lib/catalog/foreign-import/core";
 import { ComposeBuilder, LivePreview, destLabel, type LiveInfo } from "@/components/admin/catalog/ForeignColumns";
 import { proposeNameCompose } from "@/lib/catalog/foreign-import/compose-suggest";
@@ -23,6 +23,8 @@ import type { SourcePicks } from "@/lib/data-import/target-view";
 import type { CellGroup } from "@/components/data-import/TargetGroup";
 import type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { PriceOptions, type PriceOpts } from "@/components/admin/catalog/PriceOptions";
+import { BlockConversion } from "@/components/admin/catalog/BlockConversion";
+import { BLOCK_SHEET, type BlockSummary } from "@/lib/data-import/block-layout";
 import { lookupMapping, liveCardInfo, pagePhotosInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, saveSpecCellMap, saveSpecValueMap, rememberPathCats, rememberImportDecisions, rememberLabelChoices, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, fixJobRows, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
 import { ImportStops, RowFix } from "@/components/admin/catalog/ImportFixes";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
@@ -92,6 +94,7 @@ const TARGETS: { group: string; items: { value: string; label: string; help: str
     { value: "brand", label: "Μάρκα", help: "Κάθε τιμή της στήλης αντιστοιχίζεται σε δική μας μάρκα στο βήμα 3." },
     { value: "category", label: "Κατηγορία", help: "Κάθε τιμή αντιστοιχίζεται σε κατηγορία μας μία φορά, στην καρτέλα «Κατηγορίες και χαρακτηριστικά» — δίνει ομάδα χαρακτηριστικών στα νέα και κανόνα τιμής." },
     { value: "pathPart", label: "Μέρος διαδρομής κατηγορίας", help: "Πολλές στήλες μαζί (π.χ. Group › Category › SubCategory) γίνονται μία διαδρομή. Η σειρά τους ορίζεται πιο πάνω." },
+    { value: "availability", label: "Διαθεσιμότητα προμηθευτή", help: "«Διαθέσιμο», «Κατόπιν παραγγελίας», 1 / 0 ή ποσότητα: δίνει τη διαθεσιμότητα του είδους από τον προμηθευτή (0 = χωρίς απόθεμα)." },
     { value: "supplierStatus", label: "Κατάσταση προμηθευτή", help: "Active / Obsolete κ.λπ.: τα καταργημένα δεν δημιουργούνται, τα υπάρχοντα προτείνονται για απενεργοποίηση στο τέλος." },
   ] },
   { group: "Τιμές", items: [
@@ -149,6 +152,10 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   };
   const [sheets, setSheets] = useState<InspectSheet[] | null>(null);
   const [sheetIdx, setSheetIdx] = useState(0);
+  /** κατάλογος «σε μπλοκ» που ο server μετέτρεψε σε πίνακα (επιπλέον βήμα «Μετατροπή καταλόγου») */
+  const [blocks, setBlocks] = useState<BlockSummary | null>(null);
+  /** στο βήμα 1: true = η οθόνη «Μετατροπή» (μόνο σε κατάλογο σε μπλοκ), false = το ανέβασμα */
+  const [conv, setConv] = useState(false);
   const [headerRow, setHeaderRow] = useState(0);
   const [saved, setSaved] = useState<SavedMappingRef | null>(null);
   const [usedMapping, setUsedMapping] = useState<SavedMappingRef | null>(null);
@@ -273,7 +280,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
 
   const inspect = async (f: File, restore?: { id: string; state: DraftState; step: number }) => {
     if (restore) draft.adopt(restore.id); else void draft.checkFile(f);
-    setFile(f); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setCellDismissed({}); setAiPicks({}); setMediaFile(null); setMediaExtra(null); mediaSeq.current++; setSheets(null); setPlan(null); setErr(null); setBusy("inspect"); setStep(1); setSaveAs("");
+    setFile(f); cellTouched.current = {}; setEnrichFound(null); setSourcePicks({}); setCellDismissed({}); setAiPicks({}); setMediaFile(null); setMediaExtra(null); mediaSeq.current++; setSheets(null); setBlocks(null); setConv(false); setPlan(null); setErr(null); setBusy("inspect"); setStep(1); setSaveAs("");
     try {
       const body = new FormData(); body.set("file", f);
       const r = await fetch("/api/admin/catalog/foreign-import/inspect", { method: "POST", body });
@@ -282,7 +289,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       // δικό μας αρχείο φωτογραφιών: εδώ δεν υπάρχει τίποτα να αντιστοιχιστεί — συνεχίζει μόνο του στον οδηγό πολυμέσων, χωρίς νέο ανέβασμα
       if (j.ourTemplate) { router.push(hubTarget("template", "upsert", handOff(f), { icecat: false, eprel: false })); return; }
       const list = j.sheets as InspectSheet[];
-      setSheets(list);
+      setSheets(list); setBlocks((j.blocks as BlockSummary | undefined) ?? null);
       const first = list.reduce((best, s, i) => (s.rowCount > list[best].rowCount ? i : best), 0); // το φύλλο με τις περισσότερες γραμμές
       if (restore && list[restore.state.sheetIdx]) applyDraft(list, restore.state, restore.step);
       else choose(list[first], first, list[first].headerRow, list[first].mapping);
@@ -664,17 +671,24 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const cellUndecoded = colsOf("specCell").length ? labelsToDecode(cellGroups, specCellMap).filter((l) => !specCellDecode[l.key]).length : 0;
   const colsOk = (mapped > 0 || compose.some((f) => f.parts.length)) && !specMissing && !composeMissing && !unsure.size && !codeQ.length && !undecoded.length && !cellUndecoded;
   const can = (s: Step) => s === 1 || (s >= 4 && !!plan) || (!!sheet && (s === 2 || (colsOk && s === 3)));
-  const STEPS: [Step, string][] = [[1, "Αρχείο"], [2, "Στήλες"], [3, "Τιμή & κατηγορία"], [4, "Προεπισκόπηση"], [5, "Δημιουργία"]];
+  // Κατάλογος σε μπλοκ: η «Μετατροπή» μπαίνει ως δικό της βήμα ανάμεσα σε Αρχείο και Στήλες (μέσα στο βήμα 1, οπότε οι αριθμοί των πρόχειρων δεν αλλάζουν)
+  const isBlock = !!(sheet && blocks && sheet.name === BLOCK_SHEET);
+  const at = (n: Step, c = false) => step === n && (n !== 1 || conv === c);
+  const STEPS: { n: Step; c?: boolean; l: string }[] = [{ n: 1, l: "Αρχείο" }, ...(isBlock ? [{ n: 1 as Step, c: true, l: "Μετατροπή" }] : []), { n: 2, l: "Στήλες" }, { n: 3, l: "Τιμή & κατηγορία" }, { n: 4, l: "Προεπισκόπηση" }, { n: 5, l: "Δημιουργία" }];
+  const shown = (n: Step) => n + (isBlock && n > 1 ? 1 : 0); // ο αριθμός που βλέπει ο χρήστης
 
   return (
     <div className="grid gap-4 min-w-0">
-      <ol data-help="foreign.steps" aria-label="Βήματα" className="m-0 p-0 list-none grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-        {STEPS.map(([n, l]) => (
-          <li key={n}><button type="button" disabled={!can(n) || !!busy} onClick={() => (n === 3 ? goValues() : setStep(n))} aria-current={step === n ? "step" : undefined}
-            className={`w-full flex items-center gap-2 rounded-xl border-2 px-3 min-h-11 md:min-h-9 text-left font-bold text-[length:var(--fs-14)] disabled:opacity-50 disabled:cursor-not-allowed ${step === n ? "border-eu-navy bg-eu-navy text-white" : n < step ? "border-eu-blue/40 bg-eu-chip/40 text-eu-navy" : "border-eu-line bg-white text-eu-ink-3"}`}>
-            <span className={`grid place-items-center size-6 shrink-0 rounded-full text-[length:var(--fs-12)] ${step === n ? "bg-white text-eu-navy" : "bg-eu-surface text-eu-ink-2"}`}>{n < step ? <Check className="size-3.5" aria-hidden /> : n}</span>{l}
-          </button></li>
-        ))}
+      <ol data-help="foreign.steps" aria-label="Βήματα" className="m-0 p-0 list-none flex flex-wrap gap-2">
+        {STEPS.map(({ n, c = false, l }, i) => {
+          const cur = at(n, c), done = n < step || (n === 1 && step === 1 && !c && conv);
+          return (
+            <li key={l} className="flex-auto"><button type="button" disabled={!can(n) || !!busy} onClick={() => (n === 3 ? goValues() : (setConv(c), setStep(n)))} aria-current={cur ? "step" : undefined}
+              className={`w-full flex items-center gap-2 rounded-xl border-2 px-3 min-h-11 md:min-h-9 text-left font-bold text-[length:var(--fs-14)] whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${cur ? "border-eu-navy bg-eu-navy text-white" : done ? "border-eu-blue/40 bg-eu-chip/40 text-eu-navy" : "border-eu-line bg-white text-eu-ink-3"}`}>
+              <span className={`grid place-items-center size-6 shrink-0 rounded-full text-[length:var(--fs-12)] ${cur ? "bg-white text-eu-navy" : "bg-eu-surface text-eu-ink-2"}`}>{done ? <Check className="size-3.5" aria-hidden /> : i + 1}</span>{l}
+            </button></li>
+          );
+        })}
       </ol>
 
       {hub && <HubFileLoader token={hub.token} onFile={inspect} onError={setErr} />}
@@ -682,7 +696,11 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       {(plan ? plan.noCreate : hubOpts?.noCreate) && <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Διάλεξες «Μόνο συμπλήρωση» στο Κέντρο εισαγωγής: όσα δεν υπάρχουν στο SoftOne μένουν εκτός και δεν δημιουργούνται.</span></p>}
       {err && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{err}</span></p>}
 
-      {step === 1 && (
+      {step === 1 && conv && isBlock && blocks && (
+        <BlockConversion summary={blocks} no={2} ready={Object.values(cols).filter((t) => t !== "ignore").length} onBack={() => setConv(false)} onNext={() => setStep(2)} />
+      )}
+
+      {step === 1 && !(conv && isBlock) && (
         <>
           <section data-help="foreign.upload" className={card} aria-labelledby="f-file">
             <div>
@@ -694,11 +712,20 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
               {busy === "inspect" ? <Loader2 className="size-6 text-eu-blue shrink-0 animate-spin" aria-hidden /> : <Upload className="size-6 text-eu-blue shrink-0" aria-hidden />}
               <span className="min-w-0 flex-1 grid">
                 <span className="font-bold text-eu-ink text-[length:var(--fs-15)] break-all">{busy === "inspect" ? "Διαβάζω το αρχείο…" : file ? file.name : "Διάλεξε ή σύρε εδώ ένα .xlsx / .csv"}</span>
-                <span className="text-eu-muted text-[length:var(--fs-12)]">{file ? `${Math.round(file.size / 1024)} KB${sheets ? ` · ${sheets.length} ${sheets.length === 1 ? "φύλλο" : "φύλλα"}` : ""}` : "Τιμοκατάλογος προμηθευτή, λίστα προϊόντων κ.λπ."}</span>
+                <span className="text-eu-muted text-[length:var(--fs-12)]">{file ? `${Math.round(file.size / 1024)} KB${blocks ? ` · ${blocks.sheets.length} ${blocks.sheets.length === 1 ? "φύλλο" : "φύλλα"}` : sheets ? ` · ${sheets.length} ${sheets.length === 1 ? "φύλλο" : "φύλλα"}` : ""}` : "Τιμοκατάλογος προμηθευτή, λίστα προϊόντων κ.λπ."}</span>
               </span>
               <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" disabled={!!busy}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void inspect(f); e.target.value = ""; }} />
             </label>
+            {isBlock && blocks && (
+              <p data-help="foreign.blocks.found" className="m-0 flex gap-3 items-start rounded-xl border border-eu-blue/25 bg-eu-chip px-4 py-3 min-w-0">
+                <Layers className="size-5 text-eu-blue shrink-0 mt-0.5" aria-hidden />
+                <span className="grid min-w-0">
+                  <strong className="text-eu-navy text-[length:var(--fs-14)]">Κατάλογος σε μπλοκ: {blocks.products.toLocaleString("el-GR")} προϊόντα σε {blocks.sheets.length} {blocks.sheets.length === 1 ? "φύλλο" : "φύλλα"}</strong>
+                  <span className="text-eu-ink-3 text-[length:var(--fs-13)]">Κάθε προϊόν είναι τίτλος και από κάτω «χαρακτηριστικό | τιμή», όχι μία γραμμή. Στο επόμενο βήμα βλέπεις πώς έγινε πίνακας.</span>
+                </span>
+              </p>
+            )}
             {sheet && (
               <div data-help="foreign.media-file" className="grid gap-1.5 rounded-xl border border-eu-line p-3 min-w-0">
                 <span className="font-bold text-eu-ink text-[length:var(--fs-14)] inline-flex items-center gap-1.5"><Images className="size-4 text-eu-blue" aria-hidden /> Οι φωτογραφίες είναι σε άλλο αρχείο; <span className="font-normal text-eu-muted">(προαιρετικό)</span></span>
@@ -734,7 +761,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
             )}
           </section>
 
-          {sheet && (
+          {sheet && !isBlock && (
             <section data-help="foreign.header-row" className={card} aria-labelledby="f-head">
               <div>
                 <h3 id="f-head" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Γραμμή επικεφαλίδας</h3>
@@ -767,7 +794,9 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
             </section>
           )}
 
-          {sheet && <div className="flex flex-wrap justify-end gap-2"><button type="button" className={primary} onClick={() => setStep(2)}>Στήλες <ArrowRight className="size-4" aria-hidden /></button></div>}
+          {sheet && <div className="flex flex-wrap justify-end gap-2">{isBlock
+            ? <button type="button" className={primary} onClick={() => setConv(true)}>Μετατροπή <ArrowRight className="size-4" aria-hidden /></button>
+            : <button type="button" className={primary} onClick={() => setStep(2)}>Στήλες <ArrowRight className="size-4" aria-hidden /></button>}</div>}
 
           {recent.length > 0 && (
             <section data-help="foreign.recent" className={card} aria-labelledby="f-recent">
@@ -989,7 +1018,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
             </p>
           )}
           <div className="flex flex-wrap justify-between gap-2">
-            <button type="button" className={secondary} onClick={() => setStep(1)}><ArrowLeft className="size-4" aria-hidden /> Αρχείο</button>
+            <button type="button" className={secondary} onClick={() => { setConv(isBlock); setStep(1); }}><ArrowLeft className="size-4" aria-hidden /> {isBlock ? "Μετατροπή" : "Αρχείο"}</button>
             <span className="flex flex-wrap items-center gap-2">
               {unsure.size > 0 ? <span className="text-eu-ink text-[length:var(--fs-13)]">Απάντησε πρώτα για {unsure.size === 1 ? "τη στήλη" : `τις ${unsure.size} στήλες`} με «Τι είναι;».</span>
                 : codeQ.length > 0 ? <span className="text-eu-ink text-[length:var(--fs-13)]">Πες ποια στήλη είναι ο δικός μας κωδικός.</span>
@@ -1013,7 +1042,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
           <div className="grid gap-4 min-w-0">
           <section data-help="foreign.price" className={card} aria-labelledby="f-price">
             <div>
-              <h3 id="f-price" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">3. Τιμή πώλησης</h3>
+              <h3 id="f-price" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">{shown(3)}. Τιμή πώλησης</h3>
               {(costCol || retailCol) && <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Από ποια στήλη ξεκινά η τιμή, αν το ποσό του αρχείου έχει ΦΠΑ και αν μπαίνει markup. Η τελική τιμή είναι πάντα με ΦΠΑ.</p>}
             </div>
             {!costCol && !retailCol ? (
@@ -1089,9 +1118,9 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
         </>
       )}
 
-      {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} plan={plan} catChoices={newCatChoices} canSync={canSync} flagOn={flagOn} aiOn={aiOn} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => { draft.finish(); setStep(5); }}
+      {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} no={shown(4)} plan={plan} catChoices={newCatChoices} canSync={canSync} flagOn={flagOn} aiOn={aiOn} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => { draft.finish(); setStep(5); }}
         onReplanned={(r) => setPlan((p) => (p ? { ...p, rows: r.rows, preview: r.preview, writeOn: r.writeOn, webExcluded: r.webExcluded ?? p.webExcluded, ignored: r.ignored ?? 0 } : p))} />}
-      {step === 5 && plan && <Finish jobId={plan.jobId} brands={brandOpts} settings={settings} onBack={() => setStep(4)} />}
+      {step === 5 && plan && <Finish no={shown(5)} jobId={plan.jobId} brands={brandOpts} settings={settings} onBack={() => setStep(4)} />}
     </div>
   );
 }
@@ -1106,7 +1135,7 @@ type RowResult = RunOutcome & { note?: boolean };
 const FIX_LABELS = { ...LABELS_EL, statuses: { ...LABELS_EL.statuses, problem: { name: LABELS_EL.statuses.problem.name, say: "Δεν γράφονται ακόμη. Λύνονται εδώ, πάνω από τον πίνακα" } } };
 const FLAG_ROW: { value: WebExcludedChoice; label: string }[] = [{ value: "keep", label: "Καμία αλλαγή" }, { value: "hide", label: "Κρύψ' το" }, { value: "show", label: "Εμφάνισέ το" }];
 
-function Preview({ plan, canSync, flagOn, aiOn, settings, onBack, onNext, onReplanned, backLabel, catChoices }: { plan: Plan; canSync: boolean; flagOn: boolean; aiOn: boolean; settings: Settings; /** για την επιλογή κατηγορίας ανά είδος */ catChoices: Choice[]; onBack: () => void; onNext: () => void; /** κατηγορίες ή «Εξαίρεση Web» μπήκαν στις γραμμές — νέο σχέδιο */ onReplanned: (r: { rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; webExcluded?: WebExcludedOpts; ignored?: number }) => void; backLabel: string }) {
+function Preview({ no, plan, canSync, flagOn, aiOn, settings, onBack, onNext, onReplanned, backLabel, catChoices }: { /** ο αριθμός του βήματος που βλέπει ο χρήστης */ no: number; plan: Plan; canSync: boolean; flagOn: boolean; aiOn: boolean; settings: Settings; /** για την επιλογή κατηγορίας ανά είδος */ catChoices: Choice[]; onBack: () => void; onNext: () => void; /** κατηγορίες ή «Εξαίρεση Web» μπήκαν στις γραμμές — νέο σχέδιο */ onReplanned: (r: { rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; webExcluded?: WebExcludedOpts; ignored?: number }) => void; backLabel: string }) {
   /** νέα είδη χωρίς κατηγορία eshop: γι' αυτά προτείνει το AI, όταν το ζητήσει ο χρήστης */
   const noCategory = plan.rows.filter((r) => r.status === "new" && r.card && !r.card.category).length;
   const [ai, setAi] = useState<Exclude<JobCategoryAi, { error: string }> | null>(null);
@@ -1212,7 +1241,7 @@ function Preview({ plan, canSync, flagOn, aiOn, settings, onBack, onNext, onRepl
   return (
     <section data-help="foreign.preview" className={`${card} @container`} aria-labelledby="f-plan">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="f-plan" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)] min-w-0 [overflow-wrap:anywhere]">4. Προεπισκόπηση{plan.reopened ? ` · ${plan.reopened}` : ""}</h3>
+        <h3 id="f-plan" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)] min-w-0 [overflow-wrap:anywhere]">{no}. Προεπισκόπηση{plan.reopened ? ` · ${plan.reopened}` : ""}</h3>
         <span className="text-eu-muted text-[length:var(--fs-13)]">{plan.rows.length} γραμμές</span>
       </div>
       <p className={`m-0 flex gap-2 items-start rounded-lg px-3 py-2 text-eu-ink text-[length:var(--fs-13)] ${writeOn ? "bg-eu-chip/60" : "bg-eu-yellow/20"}`}>
@@ -1285,7 +1314,7 @@ function Preview({ plan, canSync, flagOn, aiOn, settings, onBack, onNext, onRepl
 
 // ======================= 5. Δημιουργία νέων ειδών & όσα λείπουν από το αρχείο =======================
 
-function Finish({ jobId, brands, settings, onBack }: { jobId: string; brands: PickOpt[]; settings: Settings; onBack: () => void }) {
+function Finish({ no, jobId, brands, settings, onBack }: { no: number; jobId: string; brands: PickOpt[]; settings: Settings; onBack: () => void }) {
   const [data, setData] = useState<Exclude<FinishData, { error: string }> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -1326,7 +1355,7 @@ function Finish({ jobId, brands, settings, onBack }: { jobId: string; brands: Pi
     <>
       <section data-help="foreign.create" className={card} aria-labelledby="f-create">
         <div>
-          <h3 id="f-create" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)] inline-flex items-center gap-1.5"><PackagePlus className="size-4 text-eu-blue" aria-hidden /> 5. Δημιουργία νέων ειδών</h3>
+          <h3 id="f-create" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)] inline-flex items-center gap-1.5"><PackagePlus className="size-4 text-eu-blue" aria-hidden /> {no}. Δημιουργία νέων ειδών</h3>
           <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Τα νέα είδη αυτής της εισαγωγής. Με την έγκριση δημιουργούνται στο SoftOne και στο eshop <strong>ανενεργά</strong>, παίρνουν τιμή και φωτογραφίες, και τα δημοσιεύεις όταν είναι έτοιμα. Όπου λείπει κάτι, πάτα «Επεξεργασία» και συμπλήρωσέ το.</p>
         </div>
         <div className="flex flex-wrap gap-2 text-[length:var(--fs-13)]">

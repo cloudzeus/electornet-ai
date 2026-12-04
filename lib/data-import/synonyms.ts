@@ -19,6 +19,8 @@ export const CATEGORY_SYNONYMS: string[][] = [
   ["Φορητοί υπολογιστές", "Laptops", "Laptop", "Notebooks"],
   ["Ηχεία", "Speakers", "Speaker"],
   ["Θήκες", "Cases", "Covers"],
+  ["Κάρτες Γραφικών", "VGA", "Graphics Cards", "Video Cards", "GPU"],
+  ["Οθόνες Υπολογιστών", "Monitor", "Monitors", "PC Monitors"],
 ];
 
 /** Κάθε ομάδα: ετικέτες χαρακτηριστικών που σημαίνουν το ίδιο (πέρα από το LABEL_ALIASES, που είναι βέβαιο). */

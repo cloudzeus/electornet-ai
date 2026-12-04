@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { cellText } from "@/lib/catalog/supplier-sheet";
 import { zipFits } from "@/lib/catalog/foreign-import/zip-size";
 import { foldVertical, type VerticalFold } from "@/lib/data-import/vertical";
+import { blockLayout, BLOCK_SHEET, type BlockSummary } from "@/lib/data-import/block-layout";
 import { configToSaved, headerSignature, parseCsv, numCell, UserError, type MappingConfig, type SavedConfig, type SavedPrice } from "@/lib/catalog/foreign-import/core";
 
 export { UserError };
@@ -61,19 +62,27 @@ function readCsv(buf: ArrayBuffer, fileName: string): Sheet[] {
 
 /** Διαβάζει .xlsx (όλα τα φύλλα με περιεχόμενο) ή .csv (ένα φύλλο, διαχωριστής `;` `,` ή tab). Άλλος τύπος ή υπέρβαση ορίων → Error με ελληνικό μήνυμα. */
 /** `meta`: το κρυφό φύλλο `_meta` των δικών μας templates (κείμενο JSON), όταν υπάρχει — έτσι ο οδηγός ξένου αρχείου αναγνωρίζει δικό μας αρχείο χωρίς δεύτερη ανάγνωση. */
-export async function readWorkbook(buf: ArrayBuffer, fileName: string): Promise<{ sheets: Sheet[]; meta: string | null }> {
+/** `blocks`: περίληψη της μετατροπής, όταν το αρχείο ήταν κατάλογος «σε μπλοκ». */
+export async function readWorkbook(buf: ArrayBuffer, fileName: string): Promise<{ sheets: Sheet[]; meta: string | null; blocks?: BlockSummary }> {
   const ext = /\.([^./\\]+)$/.exec(fileName)?.[1]?.toLowerCase();
   if (ext !== "xlsx" && ext !== "csv") throw new UserError(BAD_TYPE);
   if (buf.byteLength > MAX_BYTES) throw new UserError("Το αρχείο ξεπερνά τα 15 MB.");
-  const { sheets, meta } = ext === "xlsx" ? await readXlsx(buf) : { sheets: readCsv(buf, fileName), meta: null };
+  const read = ext === "xlsx" ? await readXlsx(buf) : { sheets: readCsv(buf, fileName), meta: null };
+  let sheets = read.sheets;
+  const meta = read.meta;
+  // Κατάλογος «σε μπλοκ» (τίτλος + «χαρακτηριστικό | τιμή», συχνά ένα φύλλο ανά κατηγορία) → ένας πίνακας πρώτος· τα υπόλοιπα φύλλα μένουν.
+  // Ντετερμινιστικό: κάθε επόμενη κλήση (κατηγορίες, προεπισκόπηση) ξαναδιαβάζει το αρχείο και βρίσκει το ίδιο φύλλο με το ίδιο όνομα.
+  const b = blockLayout(sheets);
+  if (b) sheets = [{ name: BLOCK_SHEET, matrix: b.matrix }, ...sheets.filter((s) => !b.converted.has(s.name))];
   checkRows(sheets);
-  // Κάθετος κατάλογος → οριζόντιος εδώ, μία φορά: όλα τα βήματα (αναγνώριση, στήλες, προεπισκόπηση, εκτέλεση) περνούν από εδώ
+  // Κάθετος κατάλογος → οριζόντιος εδώ, μία φορά: όλα τα βήματα (αναγνώριση, στήλες, προεπισκόπηση, εκτέλεση) περνούν από εδώ.
+  // Το φύλλο που έφτιαξε η μετατροπή μπλοκ είναι ήδη οριζόντιο: δεν ξαναγυρίζεται.
   const fold = (s: Sheet, known?: Set<string>) => { const f = foldVertical(s.matrix, { known }); if (f) { s.matrix = f.matrix; s.vertical = { products: f.products, labels: f.labels }; } };
-  for (const s of sheets) fold(s);
+  for (const s of sheets) if (s.name !== BLOCK_SHEET) fold(s);
   // Δεύτερο πέρασμα με τις ετικέτες όσων αναγνωρίστηκαν: πιάνει και τα φύλλα που μόνα τους δεν ξεχώριζαν (ένα προϊόν, ή ανόμοια χαρακτηριστικά)
   const known = new Set(sheets.filter((s) => s.vertical).flatMap((s) => s.matrix[0]?.slice(1) ?? []));
-  if (known.size) for (const s of sheets) if (!s.vertical) fold(s, known);
-  return { sheets, meta };
+  if (known.size) for (const s of sheets) if (!s.vertical && s.name !== BLOCK_SHEET) fold(s, known);
+  return { sheets, meta, ...(b ? { blocks: b.summary } : {}) };
 }
 
 // ---------- Αποθηκευμένες αντιστοιχίσεις ----------

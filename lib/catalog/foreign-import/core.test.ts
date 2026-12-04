@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { labelNorm } from "@/lib/data-import";
 import { parseMoney } from "@/lib/catalog/pricing/markup";
-import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf, fieldsFromLabel, moreSuggestions, columnFedFields, icecatFieldsInto, bodyQuality, wordInText, nameWordSuggestions, nameLabel, isNameLabel } from "./core";
+import { fieldLabelDefs, FIELD_LABEL_DEFS, detectHeaderRow, suggestTarget, unknownHeader, mediaRows, mergeMedia, headerSignature, normEan, gtin14, gs1Valid, eanVariants, sameEan, numCell, toRows, resolveMatches, blankOnly, newSpecs, fillBlankMemo, parseCsv, detectDelimiter, configForHeaders, configToSaved, buildMatchIndex, decodeNote, type ForeignRow, type Target, labelExample, enrichIdsOf, fieldsFromLabel, moreSuggestions, columnFedFields, icecatFieldsInto, bodyQuality, wordInText, nameWordSuggestions, nameLabel, isNameLabel, guessAvail } from "./core";
 
 test("detectHeaderRow: η επικεφαλίδα είναι η πρώτη γραμμή με ≥2 κελιά που έχει δεδομένα από κάτω", () => {
   const m = [[""], ["", ""], ["EAN", "Τιμή", "Όνομα"], ["5901234123457", "10", "Χ"]];
@@ -1025,4 +1025,16 @@ test("toRows / applyCellsLater: η λέξη του ονόματος γράφει
   // καταρράκτης: κατηγορία βρέθηκε αργότερα
   const later = applyCellsLater({ rowNo: 2, fields: { name: "Ηχείο Λευκό" }, specs: {}, categoryId: "c1" } as unknown as ForeignRow, 7, { [k]: "Χρώμα" }, undefined, { [k]: ["Μαύρο", "Λευκό"] });
   assert.equal(later.specs["Χρώμα"], "Λευκό");
+});
+
+test("guessAvail: σημαία 1/0 ή ποσότητα", () => {
+  assert.equal(guessAvail("1"), "in-stock");
+  assert.equal(guessAvail("12"), "in-stock");
+  assert.equal(guessAvail("0"), "unavailable");
+  assert.equal(guessAvail("Κατόπιν παραγγελίας"), "order");
+});
+
+test("suggestTarget: «MainCategory» / «SubCategory» → κατηγορία (επίπεδα διαδρομής)· σκέτη «timi» ρωτιέται", () => {
+  for (const h of ["MainCategory", "SubCategory", "Main Category"]) assert.deepEqual(suggestTarget(h), { kind: "category" }, h);
+  assert.equal(unknownHeader("timi"), true);
 });

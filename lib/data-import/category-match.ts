@@ -5,7 +5,7 @@ export interface CatNode { id: string; path: string[] /* ρίζα → φύλλο
 /** Είδος μας της ίδιας μάρκας· `title` = το όνομά του (για ομοιότητα ονόματος) */
 export interface Sibling { brand: string; model: string; categoryId: string; title?: string }
 /** `file` = ήδη γνωστά είδη του ίδιου αρχείου, `specs` = αποτύπωμα χαρακτηριστικών, `icecat` / `eprel` = κατηγορία της πηγής, `synonym` = όνομα διαδρομής συνώνυμο (λεξικό) */
-export type CatHow = "memory" | "path" | "sibling" | "keywords" | "file" | "specs" | "icecat" | "eprel" | "synonym" | "folder";
+export type CatHow = "memory" | "path" | "sibling" | "keywords" | "file" | "specs" | "icecat" | "eprel" | "synonym" | "folder" | "ai";
 export interface CatPick { categoryId: string; how: CatHow; sure: boolean; why: string }
 /** κλειδί (διαδρομή / κατηγορία Icecat / ομάδα EPREL) → δική μας κατηγορία → πόσα είδη μας */
 export type Votes = Record<string, Record<string, number>>;
@@ -77,9 +77,17 @@ const WORD_SYN = [
   ["οθονης", "οθονη", "screen", "display"],
   ["προστασια", "protection", "protector", "protectors"],
   ["καλωδια", "καλωδιο", "cables", "cable"],
+  ["καμερα", "καμερες", "καμερων", "camera", "cameras"],
+  ["laptop", "laptops", "notebook", "notebooks"],
 ].map((g) => g.map(labelNorm));
+/** Γενικές λέξεις φύλλου που δεν λένε τι είναι το είδος («NAS systems» = «NAS»). */
+const GENERIC_LEAF = new Set(["systems", "system", "devices", "products", "συστηματα", "συσκευες", "προιοντα"].map(labelNorm));
+/** Ίδια λέξη ή πληθυντικός της («switches» = «switch»), όχι κοινή αρχή («microsd» ≠ «micro»). */
+const pluralEq = (a: string, b: string) => { const [s, l] = a.length <= b.length ? [a, b] : [b, a]; return s === l || l === `${s}s` || l === `${s}es`; };
+/** Τα μέρη ενός ονόματος κατηγορίας μας: «Προστασία ρεύματος – UPS» → [Προστασία ρεύματος, UPS] · «File Servers-NAS» → [File Servers, NAS]. */
+const partsOf = (name: string) => name.split(/\s[-–]\s|,|&|(?<=\p{L})-(?=\p{L}{2})/u).map((x) => x.trim()).filter(Boolean);
 const synWordEq = (a: string, b: string) => wordEq(a, b) || WORD_SYN.some((g) => g.includes(a) && g.includes(b));
-const words = (s: string) => labelNorm(s.replace(/(\p{Ll}{2})(\p{Lu})/gu, "$1 $2")).replace(/smarthome/g, "smart home").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !LINK_WORDS.has(w));
+const words = (s: string) => labelNorm(s.replace(/(\p{Ll}{2})(\p{Lu})/gu, "$1 $2")).replace(/smarthome/g, "smart home").replace(/\bmac book\b/g, "macbook").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !LINK_WORDS.has(w));
 /** Όλες οι λέξεις του ονόματος της κατηγορίας υπάρχουν στο φύλλο του αρχείου (κολλητές λέξεις «AccesWearables» χωρίζονται). */
 const wordsIn = (name: string, leaf: string) => { const n = words(name), l = words(leaf); return n.length > 0 && n.every((w) => l.some((x) => synWordEq(w, x))); };
 /**
@@ -113,8 +121,20 @@ const W = { file: 4, eprel: 3.5, path: 3, pathWeak: 2, synonym: 2, model: 3, mod
 const settled = (n: number, total: number) => total >= 3 && n / total >= 0.8;
 
 const fromPath = (value: string, nodes: CatNode[]): Ev[] => {
-  const segs = splitCategoryPath(value);
-  const leaf = wordsOf(segs[segs.length - 1] ?? ""), bare = leaf.filter((w) => !LINK_WORDS.has(w));
+  // «PC > Desktop/Tower»: το «/» μέσα στο τελευταίο κομμάτι είναι εναλλακτικά ονόματα, όχι νέος φάκελος — δοκιμάζεται όλο, μετά κάθε μέρος
+  const hard = value.split(/[>›»|\\]/).map((x) => x.trim()).filter(Boolean);
+  if (hard.length > 1 && hard[hard.length - 1].includes("/")) {
+    const head = hard.slice(0, -1).join(" > ");
+    for (const alt of [hard[hard.length - 1].replace(/\//g, " "), ...hard[hard.length - 1].split("/")]) {
+      const got = fromPathSegs([...splitCategoryPath(head), alt.trim()].filter(Boolean), nodes);
+      if (got.length) return got;
+    }
+    return [];
+  }
+  return fromPathSegs(splitCategoryPath(value), nodes);
+};
+const fromPathSegs = (segs: string[], nodes: CatNode[]): Ev[] => {
+  const leaf = wordsOf(segs[segs.length - 1] ?? ""), bare = leaf.filter((w) => !LINK_WORDS.has(w)), core = bare.filter((w) => !GENERIC_LEAF.has(w));
   if (!leaf.length) return [];
   // ίδιο όνομα πρώτα, μετά κλίση, μετά πρόθεμα κομμένης λέξης («CPU» δεν πάει στο «CPUs»), τελευταίο το λεξικό συνωνύμων.
   // Βέβαιο ΜΟΝΟ το ίδιο όνομα σε μία κατηγορία· κλίση / κομμένο / συνώνυμο = πρόταση.
@@ -128,6 +148,8 @@ const fromPath = (value: string, nodes: CatNode[]): Ev[] => {
     [nodes.filter((n) => n.group && labelNorm(n.group) !== labelNorm(leafOf(n)) && sameWords(wordsOf(n.group), leaf)), "near"],
     // ένα από τα μέρη του ονόματός μας, με ≥ 2 λέξεις: «Καθαριστές Αέρα» → «Ιονιστές - Υγραντήρες - Καθαριστές Αέρα» (όχι «microSD» → «Mini - Micro»)
     [nodes.filter((n) => leafOf(n).split(/\s[-–]\s|,/).length > 1 && leafOf(n).split(/\s[-–]\s|,/).some((part) => wordsOf(part).length > 1 && sameWords(wordsOf(part), leaf))), "near"],
+    // μία σύντομη λέξη (χωρίς τις γενικές) = ένα ολόκληρο μέρος του ονόματός μας: «UPS» → «Προστασία ρεύματος – UPS», «NAS systems» → «File Servers-NAS»
+    ...(core.length === 1 ? [[nodes.filter((n) => partsOf(leafOf(n)).length > 1 && partsOf(leafOf(n)).some((part) => { const w = wordsOf(part); return w.length === 1 && pluralEq(w[0], core[0]); })), "near"] as [CatNode[], "near"]] : []),
     [nodes.filter((n) => categorySynonym(leafOf(n), segs[segs.length - 1])), "synonym"],
     // χωρίς τις μικρές λέξεις σύνδεσης: «Θήκες για Tablet» ≈ «Θήκες Tablets» (πρόταση, όχι βέβαιο)
     ...(bare.length && bare.length < leaf.length ? [[nodes.filter((n) => sameWords(wordsOf(leafOf(n)).filter((w) => !LINK_WORDS.has(w)), bare)), "near"] as [CatNode[], "near"]] : []),

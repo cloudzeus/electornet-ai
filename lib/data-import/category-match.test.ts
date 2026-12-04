@@ -525,3 +525,30 @@ test("γονική κατηγορία χωρίς ομάδα χαρακτηρισ
   // γονική χωρίς υποκατηγορίες με ομάδα: όπως πριν
   assert.equal(scoreCategories({ value: "Διάφορα", name: "κάτι" }, c).pick?.categoryId, "misc");
 });
+
+test("πληροφορική: «/» μέσα στο φύλλο, σύντομη λέξη = μέρος ονόματος, συνώνυμα λέξεων και φράσεων (Braintrust 4/12)", () => {
+  const it: CatNode[] = [
+    { id: "desk", path: ["Computing", "Desktop Computers"], groupS1Id: 1 },
+    { id: "deskup", path: ["Computing", "Desktop Computers - Αναβάθμιση"], groupS1Id: null },
+    { id: "vga", path: ["Computing", "Desktop Computers - Αναβάθμιση", "Κάρτες Γραφικών"], groupS1Id: 2 },
+    { id: "ups", path: ["Computing", "Περιφερειακά PC", "Προστασία ρεύματος – UPS"], groupS1Id: 3 },
+    { id: "nas", path: ["Computing", "Storage-HDD-Sticks", "File Servers-NAS"], groupS1Id: 4 },
+    { id: "mac", path: ["Computing", "Laptops-Tablets- iPad", "Laptop – MacBook"], groupS1Id: 5 },
+    { id: "lacc", path: ["Computing", "Laptops-Tablets- iPad", "Αξεσουάρ Laptop"], groupS1Id: 6 },
+    { id: "lbag", path: ["Computing", "Laptops-Tablets- iPad", "Τσάντες Laptop"], groupS1Id: 7 },
+    { id: "ipcam", path: ["Computing", "Smart Home", "IP Κάμερα"], groupS1Id: 8 },
+    { id: "sw", path: ["Computing", "Networking", "Switch, Access Points"], groupS1Id: 9 },
+    { id: "mini", path: ["Εικόνα", "Ήχος", "Mini - Micro"], groupS1Id: 10 },
+  ];
+  const ctx: CatContext = { nodes: it, memory: {}, siblings: [] };
+  const pick = (value: string) => matchCategory({ value, name: "" }, ctx)?.categoryId ?? null;
+  assert.equal(pick("PC > Desktop/Tower"), "desk");
+  assert.equal(pick("Peripherals > UPS"), "ups");
+  assert.equal(pick("Network Access Storage > NAS systems"), "nas");
+  assert.equal(pick("Computer Systems > Notebook"), "mac");
+  assert.equal(pick("Networking > IP Cameras"), "ipcam");
+  assert.equal(pick("Networking > Switches"), "sw");
+  assert.equal(pick("Components > VGA"), "vga");
+  assert.equal(pick("Κάρτες > microSD"), null, "κοινή αρχή δεν είναι ίδια λέξη");
+  assert.equal(categoryMemoryKey("PC > Desktop/Tower"), "pc > desktop > tower", "το κλειδί μνήμης δεν αλλάζει");
+});

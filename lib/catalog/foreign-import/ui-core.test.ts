@@ -226,3 +226,16 @@ test("parseConfig: icecatMap (ομάδα → ετικέτα Icecat → χαρα�
   assert.equal(parseConfig({ columns: {} }).icecatMap, undefined);
   assert.throws(() => parseConfig({ columns: {}, icecatMap: { abc: {} } }), UserError);
 });
+test("smartColumns: χωρίς στήλη ονόματος, «Description» με σύντομα διαφορετικά κείμενα → Όνομα (πρόταση)· μακρύ κείμενο όχι", () => {
+  const names = Array.from({ length: 40 }, (_, i) => `CORSAIR RAM DIMM XMS4 ${8 + i}GB DDR4 2133MHz`);
+  const head = ["code", "Description", "Notes"];
+  const sheet = inspectSheet([head, ...names.map((n, i) => [`C${i}`, n, LONG_EL])]);
+  const base = [{ kind: "field", key: "code" }, { kind: "field", key: "descText" }, { kind: "field", key: "descText" }] as Target[];
+  const r = smartColumns(sheet, head, base);
+  assert.deepEqual(r.targets[1], { kind: "field", key: "name" });
+  assert.ok(r.why[1]?.kind === "content" && r.why[1].finding.rule === "short-desc" && !r.why[1].finding.sure);
+  assert.notDeepEqual(r.targets[2], { kind: "field", key: "name" }, "η μακριά περιγραφή δεν γίνεται όνομα");
+  // με στήλη ονόματος δεν αλλάζει τίποτα
+  const withName = smartColumns(sheet, head, [{ kind: "field", key: "name" }, base[1], base[2]] as Target[]);
+  assert.notDeepEqual(withName.targets[1], { kind: "field", key: "name" });
+});

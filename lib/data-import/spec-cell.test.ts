@@ -71,3 +71,9 @@ test("<LI> χωρίς STRONG → text (και χωρίς </LI>)", () => {
   assert.equal(r.skipped, 0);
 });
 test("<LI> με κενή τιμή μένει skipped, όχι text", () => assert.deepEqual(parseSpecCell("<li>Χρώμα: N/A</li>"), { pairs: [], skipped: 1, text: [] }));
+
+test("«ετικέτα<TAB>τιμή» (δομημένη πηγή): μεγάλη ετικέτα δεν απορρίπτεται", () => {
+  const r = parseSpecCell("Διαστάσεις Εσωτερικής Μονάδας (Π x Β x Υ) mm\t1055×231×330\nΚαθαρές Διαστάσεις Εσωτ. Μ\t10x20\nΧρώμα: Λευκό");
+  assert.deepEqual(r.pairs.map((p) => p.label), ["Διαστάσεις Εσωτερικής Μονάδας (Π x Β x Υ) mm", "Καθαρές Διαστάσεις Εσωτ. Μ", "Χρώμα"]);
+  assert.equal(r.pairs[0].value, "1055×231×330");
+});

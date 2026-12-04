@@ -16,7 +16,7 @@ export const maxDuration = 120;
  * Εισαγωγή από ξένο Excel — βήμα 1 (multipart: `file`, .xlsx/.csv έως 15 MB). Route Handler και όχι Server Action: το
  * όριο σώματος των actions (~1 MB) δεν χωράει τιμοκαταλόγους. Επιστρέφει ανά φύλλο: πλήθος γραμμών, προτεινόμενη
  * επικεφαλίδα, τις πρώτες 40 γραμμές, τις τιμές ανά στήλη (για μάρκα/κατηγορία) και την αποθηκευμένη αντιστοίχιση των
- * επικεφαλίδων, αν υπάρχει. Καμία εγγραφή.
+ * επικεφαλίδων, αν υπάρχει. Κατάλογος «σε μπλοκ» → `blocks` (περίληψη της μετατροπής σε πίνακα). Καμία εγγραφή.
  */
 export async function POST(req: Request) {
   const session = await auth();
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   if (!(file instanceof File)) return NextResponse.json({ error: "Δεν ήρθε αρχείο." }, { status: 400 });
   if (file.size > MAX_FILE) return NextResponse.json({ error: TOO_BIG }, { status: 413 });
   try {
-    const { sheets, meta } = await readWorkbook(await file.arrayBuffer(), file.name);
+    const { sheets, meta, blocks } = await readWorkbook(await file.arrayBuffer(), file.name);
     if (!sheets.length) return NextResponse.json({ error: "Το αρχείο δεν έχει κανένα φύλλο με δεδομένα." }, { status: 422 });
     // Δικό μας αρχείο φωτογραφιών / banners / βίντεο: δεν έχει στοιχεία ειδών για αντιστοίχιση — το UI το στέλνει στον οδηγό πολυμέσων με το ίδιο αρχείο.
     const ours = meta ? detectKind({ sheetNames: sheets.map((x) => x.name), meta, firstSheet: [] }) : null;
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
       const m = await findMapping(info.preview[info.headerRow] ?? []);
       out.push({ name: s.name, ...info, mapping: m ? { id: m.id, name: m.name, config: m.config as SavedConfig } : null, ...(s.vertical ? { vertical: s.vertical } : {}) });
     }
-    return NextResponse.json({ fileName: file.name, sheets: out });
+    return NextResponse.json({ fileName: file.name, sheets: out, ...(blocks ? { blocks } : {}) });
   } catch (e) {
     // Μόνο τα δικά μας ελληνικά μηνύματα φτάνουν στον χρήστη· τα υπόλοιπα (βάση, βιβλιοθήκες) μένουν στο log
     if (e instanceof UserError) return NextResponse.json({ error: e.message }, { status: 422 });
