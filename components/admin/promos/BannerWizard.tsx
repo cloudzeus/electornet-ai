@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight,
 import { sx } from "@/components/ui/sx";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { MAX_BANNER_PRODUCTS, PER_ROW, type BannerDesign, type BannerProduct } from "@/lib/promo/banner-design";
-import { BANNER_TEXTS, SCOPE_LABEL, VISUAL_LABEL, bannerTodo, countTexts, matchPages, replaceTexts, type LinkPage, sharedVisuals, staleYears, swapList, swapVisuals, visualOf, type VisualSwap, type WizardBanner, type WizardData, type WizardScope, type WizardSource } from "@/lib/promo/banner-wizard-core";
+import { BANNER_TEXTS, SCOPE_LABEL, VISUAL_LABEL, bannerTodo, countTexts, replaceTexts, sharedVisuals, staleYears, swapList, swapVisuals, visualOf, type VisualSwap, type WizardBanner, type WizardData, type WizardScope, type WizardSource } from "@/lib/promo/banner-wizard-core";
 import { fitWidth } from "@/lib/stickers/art";
 import type { StickerParams } from "@/lib/stickers/model";
 import { StickerSvg } from "@/components/stickers/StickerSvg";
@@ -16,10 +16,11 @@ import { ProductCutoutDialog } from "@/components/admin/cms/ProductCutout";
 import { DesignedBanner } from "@/components/promo/DesignedBanner";
 import { promoCodesAction, savePlacementAction, searchTargetsAction, type CodeMatch } from "@/app/admin/(shell)/prosfores/actions";
 import { bannerCutoutsNowAction, bannerPreviewProductsAction, bannerSampleProductsAction } from "@/app/admin/(shell)/prosfores/theseis/actions";
-import { applyVisualsAction, copyBannersAction, copyCampaignAction, linkPagesAction, wizardDataAction, wizardPromosAction, wizardSourcesAction } from "@/app/admin/(shell)/prosfores/kampanies/wizard-actions";
+import { applyVisualsAction, copyBannersAction, copyCampaignAction, wizardDataAction, wizardPromosAction, wizardSourcesAction } from "@/app/admin/(shell)/prosfores/kampanies/wizard-actions";
 import { Choice, Color, F } from "./BannerEditor";
 import { ImageUrlField } from "./ImageUrlField";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
 import { ProductBrowser, type BrowseProduct } from "./ProductBrowser";
 
 export type WizardTarget = WizardScope & { title: string; code: string; /** πόσα banners έχει ήδη */ ads: number };
@@ -592,7 +593,7 @@ function BannerStep({ b, n, of, all, onJump, year, data, sticker, onSticker, onC
   const link = (
     <>
       <F l="Πού πηγαίνει: landing page" help={data.landings.length ? undefined : "Δεν υπάρχει ακόμη landing page."}><select className={input} value={b.landingId ?? ""} onChange={(e) => set({ landingId: e.target.value || null })}><option value="">— χωρίς —</option>{data.landings.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></F>
-      <LinkInput value={b.href ?? ""} onChange={(v) => set({ href: v || null })} />
+      <div data-help="wizard.link"><SiteLinkInput label="ή σύνδεσμος" inputClass={input} value={b.href ?? ""} onChange={(v) => set({ href: v || null })} /></div>
       <F l="Περιγραφή για αναγνώστες οθόνης" help="Τι δείχνει το banner, σε μία φράση."><input className={input} value={b.alt ?? ""} onChange={(e) => set({ alt: e.target.value || null })} /></F>
       <F l="Όνομα (εσωτερικό)" help="Για να το βρίσκεις στη λίστα· ο πελάτης δεν το βλέπει."><input className={input} maxLength={120} value={b.title} onChange={(e) => set({ title: e.target.value })} /></F>
     </>
@@ -731,46 +732,6 @@ function BannerStep({ b, n, of, all, onJump, year, data, sticker, onSticker, onC
           </Sec>
         </div>
       </div>
-    </div>
-  );
-}
-
-let sitePages: Promise<LinkPage[]> | null = null;
-const loadPages = () => (sitePages ??= linkPagesAction().catch(() => { sitePages = null; return []; }));
-const okHref = (h: string) => !h || /^\/(?!\/)\S*$/.test(h) || /^https:\/\/\S+$/.test(h);
-
-/**
- * Ο σύνδεσμος του banner: όσο γράφεις (όνομα σελίδας ή διεύθυνση) βγαίνουν οι σελίδες πρώτου επιπέδου του site, οι κύριες
- * κατηγορίες και οι landing pages· πατάς μία και μπαίνει η διεύθυνσή της. Δέχεται και δική σου διεύθυνση (/… ή https://…).
- */
-function LinkInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [pages, setPages] = useState<LinkPage[]>([]);
-  const [open, setOpen] = useState(false);
-  useEffect(() => { let on = true; void loadPages().then((p) => { if (on) setPages(p); }); return () => { on = false; }; }, []);
-  const now = pages.find((p) => p.href === value);
-  // η διεύθυνση που ήδη διάλεξες δεν φιλτράρει τη λίστα: ξαναβλέπεις όλες τις σελίδες για να αλλάξεις
-  const hits = matchPages(pages, now ? "" : value).slice(0, 8);
-  return (
-    <div data-help="wizard.link" className="grid gap-1 min-w-0">
-      <label className="grid gap-1 font-bold text-eu-ink-2 text-[length:var(--fs-14)]">ή σύνδεσμος
-        <input className={input} value={value} role="combobox" aria-expanded={open && hits.length > 0} aria-controls="bw-links" aria-autocomplete="list" autoComplete="off" spellCheck={false}
-          onChange={(e) => { onChange(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); } }} placeholder="Γράψε σελίδα (π.χ. προσφορές) ή /k/… ή https://…" />
-      </label>
-      {now ? <span className="inline-flex items-center gap-1.5 text-eu-green font-bold text-[length:var(--fs-13)]"><Check className="size-4" aria-hidden />{now.kind}: {now.label}</span>
-        : !okHref(value) && !(open && hits.length > 0) ? <span role="alert" className="text-eu-red font-bold text-[length:var(--fs-13)]">Ο σύνδεσμος ξεκινά με / (σελίδα του site) ή https://. Διάλεξε μια σελίδα από τη λίστα.</span>
-        : <span className="font-normal text-eu-muted text-[length:var(--fs-13)]">{open && hits.length > 0 && value ? "Διάλεξε μια σελίδα από τη λίστα." : "Γράψε το όνομα μιας σελίδας και διάλεξέ τη, ή βάλε δική σου διεύθυνση."}</span>}
-      {open && hits.length > 0 && (
-        <ul id="bw-links" role="listbox" aria-label="Σελίδες του site" className="m-0 p-1 list-none grid gap-0.5 rounded-xl border border-eu-line bg-white">
-          {hits.map((p) => (
-            // onMouseDown: η επιλογή γίνεται πριν φύγει η εστίαση από το πεδίο (αλλιώς η λίστα κλείνει πριν το κλικ)
-            <li key={p.href} role="option" aria-selected={p.href === value}><button type="button" tabIndex={-1} onMouseDown={(e) => { e.preventDefault(); onChange(p.href); setOpen(false); }} className={`w-full flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg px-2.5 py-1.5 min-h-11 text-left cursor-pointer hover:bg-eu-chip ${p.href === value ? "bg-eu-chip" : ""}`}>
-              <span className="font-bold text-eu-ink text-[length:var(--fs-13)]">{p.label}</span>
-              <span className="font-mono text-eu-ink-3 text-[length:var(--fs-12)] break-all">{p.href}</span>
-              <span className="ml-auto text-eu-muted text-[length:var(--fs-12)]">{p.kind}</span>
-            </button></li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

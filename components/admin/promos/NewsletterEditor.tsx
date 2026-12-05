@@ -4,11 +4,13 @@ import { useCallback, useEffect, useId, useRef, useState, useTransition } from "
 import { stylesToClasses } from "@/lib/ui/inline-styles";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowDown, ArrowUp, CalendarClock, Check, CircleAlert, Copy, Eye, FlaskConical, Loader2, Mail, Monitor, MoreHorizontal, Pause, Pencil, Play, Plus, Save, Search, Send, Smartphone, Sparkles, Square, X } from "lucide-react";
-import { ImageUrlField } from "./ImageUrlField";
+import { AlertTriangle, ArrowDown, ArrowUp, CalendarClock, Check, CircleAlert, Copy, Eye, FlaskConical, Loader2, Mail, Monitor, MoreHorizontal, Pause, Play, Plus, Save, Search, Send, Smartphone, Sparkles, Square, X } from "lucide-react";
 import { NewsletterEmailList } from "./NewsletterEmailList";
 import { sx } from "@/components/ui/sx";
-import { HARD, LIMITS, MAX_PRODUCTS, NEWSLETTER_STATUS, athensLocal, type CopyField, type NewsletterForm } from "@/lib/newsletter/edit";
+import { HARD, LIMITS, MAX_PRODUCTS, NEWSLETTER_STATUS, athensLocal, productIdsOf, type CopyField, type NewsletterForm } from "@/lib/newsletter/edit";
+import type { EmailCtx } from "@/lib/email/layout-core";
+import type { NewsletterProduct } from "@/lib/newsletter/render";
+import { NewsletterDesigner } from "./NewsletterDesigner";
 import { cancel, createFromCampaign, createFromPromotion, duplicate, estimateRecipients, previewHtml, resume, rewriteWithAi, saveNewsletter, schedule, searchProducts, stop, testSend } from "@/app/admin/(shell)/prosfores/newsletter/actions";
 
 export type ProductInfo = { title: string; brand: string; price: number | null; image: string | null; listed: boolean };
@@ -32,6 +34,12 @@ export type EditorData = {
   html: string;
   /** nonce του CSP της σελίδας, για την προεπισκόπηση */
   nonce?: string;
+  /** στοιχεία του επίσημου πλαισίου (λογότυπο, εταιρεία) για τον καμβά */
+  ctx: EmailCtx;
+  /** κάρτες προϊόντων όπως θα μπουν στο email */
+  cards: Record<string, NewsletterProduct>;
+  /** δικαίωμα ανεβάσματος στη βιβλιοθήκη (cms.media.write) */
+  canUpload: boolean;
 };
 
 const field = "w-full min-w-0 rounded-lg border border-eu-line bg-white px-3 min-h-11 md:min-h-10 text-[length:var(--fs-14)] outline-none focus:border-eu-blue";
@@ -39,7 +47,7 @@ const btn = "inline-flex items-center justify-center gap-1.5 rounded-full font-b
 const ghost = `${btn} border border-eu-line bg-white text-eu-ink-2 hover:border-eu-navy`;
 const primary = `${btn} bg-eu-navy text-white hover:bg-eu-blue`;
 const iconBtn = "inline-flex items-center justify-center rounded-full size-11 md:size-8 text-eu-ink-3 hover:text-eu-navy hover:bg-eu-surface disabled:opacity-30 disabled:cursor-not-allowed";
-const card = "grid gap-3 rounded-2xl bg-white border border-eu-line p-3 @md:p-4 min-w-0";
+const mini = "grid place-items-center size-7 rounded-md text-eu-ink-3 hover:text-eu-navy hover:bg-eu-surface disabled:opacity-30 disabled:cursor-not-allowed";
 const h3 = "m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]";
 const helpTxt = "m-0 font-normal text-eu-ink-3 text-[length:var(--fs-12)] leading-snug";
 const eur = (n: number) => n.toLocaleString("el-GR", { style: "currency", currency: "EUR" });
@@ -156,7 +164,7 @@ export function NewsletterEditor({ d }: { d: EditorData }) {
   const [products, setProducts] = useState<Record<string, ProductInfo>>(d.products);
   const [html, setHtml] = useState(d.html);
   const [previewBusy, setPreviewBusy] = useState(false);
-  const [tab, setTab] = useState<"edit" | "preview">("edit");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [aiBusy, setAiBusy] = useState<CopyField | null>(null);
@@ -181,7 +189,9 @@ export function NewsletterEditor({ d }: { d: EditorData }) {
   const seq = useRef(0);
   const first = useRef(true);
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
+    if (!previewOpen) return;
+    if (first.current && !dirty) { first.current = false; return; }
+    first.current = false;
     const my = ++seq.current;
     const t = setTimeout(async () => {
       setPreviewBusy(true);
@@ -189,9 +199,17 @@ export function NewsletterEditor({ d }: { d: EditorData }) {
       if (my !== seq.current) return;
       setPreviewBusy(false);
       if (r?.ok) setHtml(r.html);
-    }, 700);
+    }, 500);
     return () => clearTimeout(t);
-  }, [form, d.id]);
+  }, [form, d.id, previewOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Esc κλείνει την ακριβή προεπισκόπηση
+  useEffect(() => {
+    if (!previewOpen) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setPreviewOpen(false); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [previewOpen]);
 
   const save = useCallback(() => startSave(async () => {
     const r = await saveNewsletter(d.id, form);
@@ -212,13 +230,11 @@ export function NewsletterEditor({ d }: { d: EditorData }) {
 
   const ai = (f: CopyField) => {
     setAiBusy(f);
-    rewriteWithAi(d.id, f, form.productIds).then((r) => {
+    rewriteWithAi(d.id, f, productIdsOf(form.blocks)).then((r) => {
       setAiBusy(null);
       if (!r.ok) { setMsg({ tone: "bad", text: r.error }); return; }
       if (f === "subject") set({ subject: r.text });
       else if (f === "preheader") set({ preheader: r.text });
-      else if (f === "intro") set({ intro: r.text });
-      else if (form.cta) set({ cta: { ...form.cta, label: r.text } });
     }, () => setAiBusy(null));
   };
 
@@ -246,78 +262,37 @@ export function NewsletterEditor({ d }: { d: EditorData }) {
 
   return (
     <div className="grid gap-3 min-w-0">
-      {/* καρτέλες σε στενή οθόνη */}
-      <div role="tablist" aria-label="Προβολή" className="@5xl:hidden grid grid-cols-2 rounded-full border border-eu-line bg-white p-0.5">
-        {([["edit", "Επεξεργασία", Pencil], ["preview", "Προεπισκόπηση", Eye]] as const).map(([k, l, I]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`inline-flex items-center justify-center gap-1.5 rounded-full min-h-11 font-bold text-[length:var(--fs-13)] ${tab === k ? "bg-eu-navy text-white" : "text-eu-ink-3"}`}><I className="size-4" aria-hidden /> {l}</button>
-        ))}
-      </div>
+      {errors.length > 0 && (
+        <div role="alert" className="rounded-xl border border-eu-red/40 bg-eu-red/5 p-3 grid gap-1">
+          <p className="m-0 inline-flex items-center gap-1.5 font-bold text-eu-red text-[length:var(--fs-13)]"><CircleAlert className="size-4" aria-hidden /> Δεν αποθηκεύτηκε</p>
+          <ul className="m-0 pl-5 text-eu-ink-2 text-[length:var(--fs-13)]">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 items-start min-w-0">
-        <div className={`${tab === "preview" ? "hidden @5xl:grid" : "grid"} gap-4 min-w-0`}>
-          {errors.length > 0 && (
-            <div role="alert" className="rounded-xl border border-eu-red/40 bg-eu-red/5 p-3 grid gap-1">
-              <p className="m-0 inline-flex items-center gap-1.5 font-bold text-eu-red text-[length:var(--fs-13)]"><CircleAlert className="size-4" aria-hidden /> Δεν αποθηκεύτηκε</p>
-              <ul className="m-0 pl-5 text-eu-ink-2 text-[length:var(--fs-13)]">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
-            </div>
-          )}
-
-          <section className={card} aria-labelledby="nb-h">
-            <h3 id="nb-h" className={h3}>Θέμα & εισαγωγή</h3>
-            <TextField data-help="newsletter.title" label="Εσωτερικός τίτλος" required value={form.title} onChange={(v) => set({ title: v })} hard={HARD.title} help="Τον βλέπουν μόνο οι συνάδελφοι στη λίστα· δεν φαίνεται στο email." />
-            <TextField data-help="newsletter.subject" label="Θέμα" required value={form.subject} onChange={(v) => set({ subject: v })} limit={LIMITS.subject} hard={HARD.subject} ai={() => ai("subject")} aiBusy={aiBusy === "subject"} help="Η πρώτη γραμμή στα εισερχόμενα. Έως 60 χαρακτήρες για να μην κόβεται στο κινητό· ό,τι αριθμό γράφει (%, €, ημερομηνία) πρέπει να ισχύει." />
-            <TextField data-help="newsletter.preheader" label="Preheader" value={form.preheader} onChange={(v) => set({ preheader: v })} limit={LIMITS.preheader} hard={HARD.preheader} ai={() => ai("preheader")} aiBusy={aiBusy === "preheader"} help="Το γκρι κείμενο δίπλα ή κάτω από το θέμα στα εισερχόμενα — συμπληρώνει το θέμα, δεν το επαναλαμβάνει." />
-            <TextField data-help="newsletter.intro" label="Εισαγωγή" multiline value={form.intro} onChange={(v) => set({ intro: v })} limit={LIMITS.intro} hard={HARD.intro} ai={() => ai("intro")} aiBusy={aiBusy === "intro"} help="2–3 προτάσεις κάτω από την κεφαλίδα. Κενή γραμμή = νέα παράγραφος. Κενό πεδίο = χωρίς εισαγωγή." />
-          </section>
-
-          <section data-help="newsletter.hero" className={card} aria-labelledby="nh-h">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 id="nh-h" className={h3}>Κεφαλίδα</h3>
-              <label className="inline-flex items-center gap-2 min-h-11 md:min-h-8 font-bold text-eu-ink-2 text-[length:var(--fs-13)] cursor-pointer">
-                <input type="checkbox" checked={!!form.hero} onChange={(e) => set({ hero: e.target.checked ? { image: "", alt: "", href: form.cta?.href ?? "/prosfores", headline: form.title.replace(/^Newsletter · /, ""), sub: "" } : null })} className="accent-eu-navy size-4" /> Με κεφαλίδα
-              </label>
-            </div>
-            {form.hero ? (
-              <div className="grid gap-3">
-                <ImageUrlField label="Εικόνα (προαιρετική)" value={form.hero.image} onChange={(v) => set({ hero: { ...form.hero!, image: v } })} help="Από τη βιβλιοθήκη ή διεύθυνση https://… · πλάτος 1200px ή περισσότερο. Χωρίς εικόνα: μπλε κεφαλίδα με τον τίτλο." />
-                {form.hero.image && <TextField label="Περιγραφή εικόνας (alt)" value={form.hero.alt} onChange={(v) => set({ hero: { ...form.hero!, alt: v } })} hard={HARD.alt} help="Φαίνεται όταν το πρόγραμμα email δεν δείχνει εικόνες (συχνά στο Outlook)." />}
-                <TextField label="Τίτλος" required value={form.hero.headline} onChange={(v) => set({ hero: { ...form.hero!, headline: v } })} hard={HARD.headline} help="Μεγάλα γράμματα κάτω από την εικόνα (ή μέσα στη μπλε κεφαλίδα)." />
-                <TextField label="Υπότιτλος" value={form.hero.sub} onChange={(v) => set({ hero: { ...form.hero!, sub: v } })} hard={HARD.sub} help="Π.χ. ο μηχανισμός και η λήξη: «Έως −20 % · Ισχύει έως 31/10»." />
-                <TextField label="Σύνδεσμος" required value={form.hero.href} onChange={(v) => set({ hero: { ...form.hero!, href: v } })} hard={HARD.href} help="Πού πάει το πάτημα στην κεφαλίδα: σελίδα του site (/prosfores/…) ή https://…. Μπαίνουν αυτόματα τα UTM." />
-              </div>
-            ) : <p className={helpTxt}>Χωρίς κεφαλίδα το email ξεκινά από την εισαγωγή.</p>}
-          </section>
-
-          <Products data-help="newsletter.products" ids={form.productIds} products={products} onChange={(ids) => set({ productIds: ids })} onFound={(p) => setProducts((x) => ({ ...x, ...p }))} />
-
-          <section data-help="newsletter.cta" className={card} aria-labelledby="nk-h">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 id="nk-h" className={h3}>Κουμπί</h3>
-              <label className="inline-flex items-center gap-2 min-h-11 md:min-h-8 font-bold text-eu-ink-2 text-[length:var(--fs-13)] cursor-pointer">
-                <input type="checkbox" checked={!!form.cta} onChange={(e) => set({ cta: e.target.checked ? { label: "Δείτε την προσφορά", href: form.hero?.href ?? "/prosfores" } : null })} className="accent-eu-navy size-4" /> Με κουμπί
-              </label>
-            </div>
-            {form.cta ? (
-              <div className="grid gap-3">
-                <TextField label="Κείμενο κουμπιού" required value={form.cta.label} onChange={(v) => set({ cta: { ...form.cta!, label: v } })} limit={LIMITS.cta} hard={HARD.cta} ai={() => ai("cta")} aiBusy={aiBusy === "cta"} help="Ρήμα + τι θα βρει: «Δείτε την προσφορά», «Όλα τα κλιματιστικά». Έως 24 χαρακτήρες." />
-                <TextField label="Σύνδεσμος" required value={form.cta.href} onChange={(v) => set({ cta: { ...form.cta!, href: v } })} hard={HARD.href} help="Συνήθως η landing page της προσφοράς (/prosfores/…). Επιτρέπονται σελίδες του site, https://… και mailto:." />
-              </div>
-            ) : <p className={helpTxt}>Χωρίς κουμπί στο τέλος.</p>}
-          </section>
-
-          <section data-help="newsletter.audience" className={card} aria-labelledby="na-h">
-            <h3 id="na-h" className={h3}>Κοινό</h3>
-            <fieldset className="m-0 p-0 border-0 grid gap-2">
+      <NewsletterDesigner
+        blocks={form.blocks} onChange={(blocks) => set({ blocks })}
+        ctx={d.ctx} nonce={d.nonce} canUpload={d.canUpload}
+        subject={form.subject} preheader={form.preheader}
+        products={products} cards={d.cards}
+        onPreview={() => setPreviewOpen(true)}
+        renderProducts={(ids, onChange) => <Products data-help="newsletter.products" ids={ids} products={products} onChange={onChange} onFound={(p) => setProducts((x) => ({ ...x, ...p }))} />}
+        settings={<>
+          <TextField data-help="newsletter.title" label="Εσωτερικός τίτλος" required value={form.title} onChange={(v) => set({ title: v })} hard={HARD.title} help="Τον βλέπουν μόνο οι συνάδελφοι στη λίστα· δεν φαίνεται στο email." />
+          <TextField data-help="newsletter.subject" label="Θέμα" required value={form.subject} onChange={(v) => set({ subject: v })} limit={LIMITS.subject} hard={HARD.subject} ai={() => ai("subject")} aiBusy={aiBusy === "subject"} help="Η πρώτη γραμμή στα εισερχόμενα. Έως 60 χαρακτήρες· ό,τι αριθμό γράφει (%, €, ημερομηνία) πρέπει να ισχύει." />
+          <TextField data-help="newsletter.preheader" label="Preheader" multiline rows={2} value={form.preheader} onChange={(v) => set({ preheader: v })} limit={LIMITS.preheader} hard={HARD.preheader} ai={() => ai("preheader")} aiBusy={aiBusy === "preheader"} help="Το γκρι κείμενο δίπλα στο θέμα — συμπληρώνει το θέμα, δεν το επαναλαμβάνει." />
+          <section data-help="newsletter.audience" className="grid gap-2" aria-labelledby="na-h">
+            <h3 id="na-h" className="m-0 font-bold text-eu-ink text-[length:var(--fs-13)]">Κοινό</h3>
+            <fieldset className="m-0 p-0 border-0 grid gap-1.5">
               <legend className="sr-only">Σε ποιους στέλνεται</legend>
-              <label className="flex items-start gap-2 rounded-lg border border-eu-line px-3 py-2 cursor-pointer min-h-11 has-[:checked]:border-eu-navy has-[:checked]:bg-eu-chip/50">
+              <label className="flex items-start gap-2 rounded-lg border border-eu-line px-2.5 py-2 cursor-pointer has-[:checked]:border-eu-navy has-[:checked]:bg-eu-chip/50">
                 <input type="radio" name="aud" checked={!form.segmentId} onChange={() => set({ segmentId: null })} className="mt-1 accent-eu-navy size-4 shrink-0" />
-                <span className="grid"><span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Όλοι με συναίνεση</span><span className={helpTxt}>Επιβεβαιωμένοι συνδρομητές newsletter και πελάτες που δέχονται προσφορές — ένα email ανά διεύθυνση, χωρίς όσους διαγράφηκαν.</span></span>
+                <span className="grid"><span className="font-bold text-eu-ink text-[length:var(--fs-13)]">Όλοι με συναίνεση</span><span className={helpTxt}>Συνδρομητές newsletter και πελάτες που δέχονται προσφορές, ένα email ανά διεύθυνση.</span></span>
               </label>
-              <label className="flex items-start gap-2 rounded-lg border border-eu-line px-3 py-2 cursor-pointer min-h-11 has-[:checked]:border-eu-navy has-[:checked]:bg-eu-chip/50">
+              <label className="flex items-start gap-2 rounded-lg border border-eu-line px-2.5 py-2 cursor-pointer has-[:checked]:border-eu-navy has-[:checked]:bg-eu-chip/50">
                 <input type="radio" name="aud" checked={!!form.segmentId} disabled={!d.segments.length} onChange={() => set({ segmentId: d.segments[0]?.id ?? null })} className="mt-1 accent-eu-navy size-4 shrink-0" />
                 <span className="grid gap-1.5 min-w-0 flex-1">
-                  <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Κοινό πελατών</span>
-                  <span className={helpTxt}>Μόνο πελάτες του κοινού που έχουν συναίνεση· οι συνδρομητές χωρίς λογαριασμό μένουν εκτός. {d.segments.length ? "" : "Δεν υπάρχει ακόμη κοινό — φτιάξτε στη Στόχευση → Κοινά πελατών."}</span>
+                  <span className="font-bold text-eu-ink text-[length:var(--fs-13)]">Κοινό πελατών</span>
+                  <span className={helpTxt}>Μόνο πελάτες του κοινού με συναίνεση. {d.segments.length ? "" : "Δεν υπάρχει ακόμη κοινό — φτιάξτε στη Στόχευση → Κοινά πελατών."}</span>
                   {form.segmentId && (
                     <select aria-label="Κοινό πελατών" value={form.segmentId} onChange={(e) => set({ segmentId: e.target.value })} className={field}>
                       {d.segments.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -327,14 +302,18 @@ export function NewsletterEditor({ d }: { d: EditorData }) {
               </label>
             </fieldset>
             <NewsletterEmailList id={d.id} count={d.restricted} />
-            <p className={helpTxt}>Το ακριβές πλήθος φαίνεται στην επιβεβαίωση πριν από την αποστολή· οι παραλήπτες «παγώνουν» τη στιγμή που ξεκινά.</p>
           </section>
-        </div>
+        </>}
+      />
 
-        <div className={`${tab === "edit" ? "hidden @5xl:block" : "block"} @5xl:sticky @5xl:top-4 min-w-0`}>
-          <NewsletterPreview data-help="newsletter.preview" html={html} busy={previewBusy} nonce={d.nonce} />
+      {previewOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setPreviewOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Ακριβής προεπισκόπηση" className="w-full max-w-3xl bg-white rounded-2xl p-4 grid gap-2 shadow-xl">
+            <div className="flex justify-end"><button type="button" onClick={() => setPreviewOpen(false)} aria-label="Κλείσιμο" className={iconBtn}><X className="size-4" aria-hidden /></button></div>
+            <NewsletterPreview html={html} busy={previewBusy} nonce={d.nonce} />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* μπάρα ενεργειών */}
       <div data-help="newsletter.actions" className="hidden md:grid sticky bottom-0 z-20 rounded-t-2xl border border-eu-line bg-white/95 backdrop-blur px-3 py-2.5 gap-2 shadow-[0_-6px_18px_rgba(0,0,0,0.06)]">
@@ -454,62 +433,68 @@ function Products({ ids, products, onChange, onFound, "data-help": dataHelp }: {
     setNote(`Προστέθηκε: ${p.title}.`);
   };
   const shown = q.trim().length >= 2 ? found : [];
+  const full = ids.length >= MAX_PRODUCTS;
+  const thumb = (img: string | null) => {
+    const k = sx({ backgroundImage: img ? `url("${img}")` : undefined });
+    return <>{k.node}<span className={`size-10 shrink-0 rounded-md border border-eu-line bg-white bg-center bg-contain bg-no-repeat ${img ? k.className : "bg-eu-surface"}`} aria-hidden /></>;
+  };
   return (
-    <section data-help={dataHelp} className={card} aria-labelledby="np-h">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="np-h" className={h3}>Προϊόντα</h3>
-        <span className={`tabular-nums text-[length:var(--fs-12)] ${ids.length >= MAX_PRODUCTS ? "text-eu-amber font-bold" : "text-eu-muted"}`}>{ids.length}/{MAX_PRODUCTS}</span>
+    <div data-help={dataHelp} className="grid gap-2 min-w-0" role="group" aria-labelledby="np-h">
+      <div className="flex items-baseline justify-between gap-2">
+        <span id="np-h" className="font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Προϊόντα</span>
+        <span className={`tabular-nums text-[length:var(--fs-12)] ${full ? "text-eu-amber font-bold" : "text-eu-muted"}`}>{ids.length} από {MAX_PRODUCTS}</span>
       </div>
-      <p className={helpTxt}>Κάρτες με φωτογραφία και τιμή, 2 ανά σειρά (1 στο κινητό). Προτείνονται 4–6. Στην αποστολή οι τιμές ξαναδιαβάζονται.</p>
-      {ids.length === 0 ? <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Χωρίς προϊόντα — το email δείχνει μόνο κεφαλίδα, κείμενο και κουμπί.</p> : (
-        <ol className="m-0 p-0 list-none divide-y divide-eu-line rounded-lg border border-eu-line">
-          {ids.map((id, i) => {
-            const p = products[id];
-            const sThumb = sx({ backgroundImage: p?.image ? `url("${p.image}")` : undefined });
-            return (
-              <li key={id} className="flex items-center gap-2 px-2 py-1.5 min-w-0">
-                {sThumb.node}
-                <span className="w-5 shrink-0 text-center tabular-nums text-eu-muted text-[length:var(--fs-12)]">{i + 1}</span>
-                {p?.image ? <span className={`size-10 shrink-0 rounded-md border border-eu-line bg-white bg-center bg-contain bg-no-repeat ${sThumb.className}`} aria-hidden /> : <span className="size-10 shrink-0 rounded-md bg-eu-surface" aria-hidden />}
-                <span className="grid min-w-0 flex-1 text-[length:var(--fs-13)]">
-                  <span className="font-bold text-eu-ink break-words">{p ? p.title : "Άγνωστο προϊόν"}</span>
-                  <span className="text-eu-muted text-[length:var(--fs-12)]">{p ? `${p.brand}${p.price ? ` · ${eur(p.price)}` : ""}` : id}</span>
-                  {p && !p.listed && <span className="inline-flex items-center gap-1 text-eu-amber font-bold text-[length:var(--fs-12)]"><AlertTriangle className="size-3.5" aria-hidden /> Δεν φαίνεται πια στο site — θα παραλειφθεί</span>}
-                </span>
-                <span className="flex shrink-0">
-                  <button id={`np-${id}-up`} type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Πάνω: ${p?.title ?? id}`} className={iconBtn}><ArrowUp className="size-4" aria-hidden /></button>
-                  <button id={`np-${id}-down`} type="button" onClick={() => move(i, 1)} disabled={i === ids.length - 1} aria-label={`Κάτω: ${p?.title ?? id}`} className={iconBtn}><ArrowDown className="size-4" aria-hidden /></button>
-                  <button id={`np-${id}-rm`} type="button" onClick={() => remove(i)} aria-label={`Αφαίρεση: ${p?.title ?? id}`} className={`${iconBtn} hover:!text-eu-red`}><X className="size-4" aria-hidden /></button>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+
       <div className="grid gap-1.5">
         <label className="relative">
           <span className="sr-only">Αναζήτηση προϊόντος για προσθήκη</span>
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-eu-muted" aria-hidden />
-          <input id="np-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} disabled={ids.length >= MAX_PRODUCTS} placeholder={ids.length >= MAX_PRODUCTS ? `Έως ${MAX_PRODUCTS} προϊόντα` : "Προσθήκη: τίτλος, κωδικός ή EAN"} className={`${field} pl-8`} />
+          <input id="np-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} disabled={full} placeholder={full ? `Έως ${MAX_PRODUCTS} προϊόντα` : "Πρόσθεσε: όνομα, κωδικός, EAN"} className={`${field} pl-8`} />
           {searching && q.trim().length >= 2 && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 size-4 animate-spin text-eu-muted" aria-hidden />}
         </label>
-        {q.trim().length >= 2 && !searching && shown.length === 0 && <p className="m-0 text-eu-muted text-[length:var(--fs-12)]">Κανένα προϊόν που φαίνεται στο site με αυτή την αναζήτηση.</p>}
+        {q.trim().length >= 2 && !searching && shown.length === 0 && <p className="m-0 text-eu-muted text-[length:var(--fs-12)]">Κανένα προϊόν του site με αυτή την αναζήτηση.</p>}
         {shown.length > 0 && (
-          <ul className="m-0 p-0 list-none grid gap-1 max-h-72 overflow-y-auto rounded-lg border border-eu-line bg-eu-surface/60 p-1.5">
+          <ul className="m-0 p-1 list-none grid gap-0.5 max-h-72 overflow-y-auto rounded-lg border border-eu-line bg-white shadow-sm" aria-label="Αποτελέσματα">
             {shown.map((p) => {
               const has = ids.includes(p.id);
               return (
-                <li key={p.id} className="flex items-center gap-2 rounded-md bg-white border border-eu-line px-2 py-1 min-w-0">
-                  <span className="grid min-w-0 flex-1 text-[length:var(--fs-13)]"><span className="font-bold text-eu-ink break-words">{p.title}</span><span className="text-eu-muted text-[length:var(--fs-12)]">{p.brand} · {eur(p.price)}{p.listPrice ? ` (αντί ${eur(p.listPrice)})` : ""}</span></span>
-                  <button type="button" onClick={() => add(p)} disabled={has || ids.length >= MAX_PRODUCTS} className={`${btn} border border-eu-line bg-white hover:border-eu-navy shrink-0`}>{has ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />} {has ? "Υπάρχει" : "Προσθήκη"}</button>
+                <li key={p.id}>
+                  <button type="button" onClick={() => add(p)} disabled={has || full} className="w-full grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-eu-chip/50 disabled:cursor-default disabled:hover:bg-transparent">
+                    {thumb(p.image)}
+                    <span className="grid min-w-0 text-[length:var(--fs-12)]"><span className="font-bold text-eu-ink line-clamp-2">{p.title}</span><span className="text-eu-muted tabular-nums">{eur(p.price)}{p.listPrice ? <s className="ml-1">{eur(p.listPrice)}</s> : null}</span></span>
+                    {has ? <Check className="size-4 text-eu-green" aria-label="Υπάρχει ήδη" /> : <Plus className="size-4 text-eu-blue" aria-label="Προσθήκη" />}
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+
+      {ids.length === 0 ? <p className="m-0 rounded-lg border border-dashed border-eu-line px-3 py-3 text-center text-eu-muted text-[length:var(--fs-12)]">Ψάξε και πρόσθεσε 4–6 προϊόντα. Οι τιμές ξαναδιαβάζονται τη στιγμή της αποστολής.</p> : (
+        <ol className="m-0 p-0 list-none grid gap-1">
+          {ids.map((id, i) => {
+            const p = products[id];
+            return (
+              <li key={id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-eu-line bg-white pl-1.5 pr-0.5 py-1 min-w-0">
+                {thumb(p?.image ?? null)}
+                <span className="grid min-w-0 text-[length:var(--fs-12)]">
+                  <span className="font-bold text-eu-ink line-clamp-2" title={p?.title}>{p ? p.title : "Άγνωστο προϊόν"}</span>
+                  <span className="text-eu-muted truncate tabular-nums">{p ? `${p.brand}${p.price ? ` · ${eur(p.price)}` : ""}` : id}</span>
+                  {p && !p.listed && <span className="inline-flex items-center gap-1 text-eu-amber font-bold"><AlertTriangle className="size-3.5 shrink-0" aria-hidden /> Δεν φαίνεται στο site, θα παραλειφθεί</span>}
+                </span>
+                <span className="grid grid-cols-2 grid-rows-2">
+                  <button id={`np-${id}-up`} type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Πάνω: ${p?.title ?? id}`} className={mini}><ArrowUp className="size-3.5" aria-hidden /></button>
+                  <button id={`np-${id}-rm`} type="button" onClick={() => remove(i)} aria-label={`Αφαίρεση: ${p?.title ?? id}`} className={`${mini} row-span-2 h-full hover:!text-eu-red`}><X className="size-4" aria-hidden /></button>
+                  <button id={`np-${id}-down`} type="button" onClick={() => move(i, 1)} disabled={i === ids.length - 1} aria-label={`Κάτω: ${p?.title ?? id}`} className={mini}><ArrowDown className="size-3.5" aria-hidden /></button>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <p className="sr-only" aria-live="polite">{note}</p>
-    </section>
+    </div>
   );
 }
 

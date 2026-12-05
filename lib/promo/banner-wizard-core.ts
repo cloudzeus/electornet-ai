@@ -89,14 +89,16 @@ export function bannerCopy(src: CopySource, promotionId: string | null) {
 export type WizardScope = { kind: "campaign" | "promotion"; id: string };
 export const SCOPE_LABEL = { campaign: "Καμπάνια", promotion: "Προσφορά" } as const;
 /** Μια σελίδα του site που μπορεί να είναι προορισμός ενός banner. */
-export interface LinkPage { href: string; label: string; kind: "Σελίδα" | "Κατηγορία" | "Landing page" }
+export interface LinkPage { href: string; label: string; kind: "Σελίδα" | "Κατηγορία" | "Landing page" | "Μάρκα" | "Κατάστημα" | "Υπηρεσία" | "Οδηγός" | "Νέο" | "Προϊόν" }
 /** Οι βασικές σελίδες του καταστήματος (πρώτο επίπεδο)· οι κατηγορίες και οι landing pages διαβάζονται από τη βάση. */
-export const SITE_PAGES: LinkPage[] = ([["/", "Αρχική"], ["/prosfores", "Προσφορές"], ["/proionta", "Όλα τα προϊόντα"], ["/brands", "Μάρκες"], ["/katastimata", "Καταστήματα"], ["/ypiresies", "Υπηρεσίες"], ["/odigoi", "Οδηγοί αγοράς & blog"], ["/odigos-agoras", "Έξυπνος οδηγός αγοράς"], ["/nea", "Νέα & ανακοινώσεις"], ["/kartes-dorou", "Κάρτες δώρου"], ["/newsletter", "Newsletter"], ["/syxnes-erotiseis", "Συχνές ερωτήσεις"], ["/epikoinonia", "Επικοινωνία"]] as const).map(([href, label]) => ({ href, label, kind: "Σελίδα" }));
+export const SITE_PAGES: LinkPage[] = ([["/", "Αρχική"], ["/prosfores", "Προσφορές"], ["/proionta", "Όλα τα προϊόντα"], ["/brands", "Μάρκες"], ["/katastimata", "Καταστήματα"], ["/ypiresies", "Υπηρεσίες"], ["/odigoi", "Οδηγοί αγοράς & blog"], ["/odigos-agoras", "Έξυπνος οδηγός αγοράς"], ["/nea", "Νέα & ανακοινώσεις"], ["/kartes-dorou", "Κάρτες δώρου"], ["/newsletter", "Newsletter"], ["/syxnes-erotiseis", "Συχνές ερωτήσεις"], ["/epikoinonia", "Επικοινωνία"], ["/renew", "Renew · ανακατασκευασμένα"], ["/etaireia", "Η εταιρεία"], ["/tropoi-pliromis", "Τρόποι πληρωμής"], ["/tropoi-apostolis", "Τρόποι αποστολής"], ["/epistrofes", "Επιστροφές"], ["/oroi-chrisis", "Όροι χρήσης"], ["/aporrito", "Πολιτική απορρήτου"], ["/cookies", "Cookies"], ["/prosvasimotita", "Προσβασιμότητα"], ["/oikonomika-stoixeia", "Οικονομικά στοιχεία"]] as const).map(([href, label]) => ({ href, label, kind: "Σελίδα" }));
 const bare = (t: string) => t.toLocaleLowerCase("el-GR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-/** Οι σελίδες που ταιριάζουν με ό,τι γράφει ο χρήστης (όνομα ή διεύθυνση, χωρίς τόνους)· κενό = όλες. */
+/** Οι σελίδες που ταιριάζουν με ό,τι γράφει ο χρήστης (όνομα ή διεύθυνση, χωρίς τόνους)· κενό ή σκέτο «/» = όλες. */
 export function matchPages(pages: LinkPage[], q: string): LinkPage[] {
-  const s = bare(q.trim());
-  return s ? pages.filter((p) => bare(p.label).includes(s) || p.href.toLowerCase().includes(s)) : pages;
+  const s = bare(q.trim() === "/" ? "" : q.trim());
+  // «/κλιμ» ψάχνει και στο όνομα (χωρίς την κάθετο), όχι μόνο στη διεύθυνση
+  const name = s.replace(/^\//, "");
+  return s ? pages.filter((p) => bare(p.label).includes(name) || p.href.toLowerCase().includes(s)) : pages;
 }
 
 export interface WizardSource { kind: WizardScope["kind"]; id: string; code: string; title: string; startsAt: string | null; endsAt: string | null; ads: { id: string; slot: string; title: string; /** χρώμα και εικόνα για τη μικρογραφία */ color: string | null; image: string | null; designed: boolean; sticker: boolean; products: number }[] }

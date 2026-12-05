@@ -1,8 +1,9 @@
-import type { Block } from "./core";
+import type { Block, BlockType, ImageMeta } from "./core";
+import { cleanStyle } from "./style";
 
 /**
  * Επεξεργασία newsletter στη διαχείριση — καθαρή λογική, χωρίς βάση ή node-only imports (τη χρησιμοποιεί και ο client):
- * φόρμα ↔ blocks, έλεγχος συνδέσμων και ορίων, ώρα Ελλάδας, καταστάσεις σε λέξεις.
+ * φόρμα ↔ blocks, έλεγχος συνδέσμων, εικόνων και ορίων, ώρα Ελλάδας, καταστάσεις σε λέξεις.
  */
 
 export type CopyField = "subject" | "preheader" | "intro" | "cta";
@@ -34,53 +35,72 @@ export function safeHref(raw: string | null | undefined): string | null {
 }
 /** Εικόνα: μόνο http(s) ή σχετική του site. */
 const safeImage = (raw: string) => { const h = safeHref(raw); return h && !/^mailto:/i.test(h) ? h : null; };
+/** Η εικόνα είναι ήδη JPG / PNG / GIF (ή έτοιμο αντίγραφο email). Τα άλλα (WebP, AVIF, SVG, HEIC) θέλουν μετατροπή. */
+export const emailReady = (u: string) => /\.(jpe?g|png|gif)(\?|#|$)/i.test(u) || u.includes("/api/img/email?");
 
-/** Η φόρμα του editor: σταθερή σειρά hero → εισαγωγή → προϊόντα → κουμπί. Κενό μέρος = παραλείπεται. */
+export const MAX_BLOCKS = 40;
+/** Τα blocks με τη σειρά της παλέτας του designer, με το όνομα που βλέπει ο χρήστης. */
+export const BLOCK_LABEL: Record<BlockType, string> = {
+  heading: "Τίτλος", text: "Κείμενο", cta: "Κουμπί", hero: "Κεφαλίδα προσφοράς", products: "Προϊόντα", coupon: "Κουπόνι",
+  image: "Εικόνα", split: "Εικόνα + κείμενο", divider: "Διαχωριστικό", spacer: "Κενό", ermis: "Ο Ερμής προτείνει",
+};
+
+/** Η φόρμα του editor: ελεύθερη λίστα ζωνών (blocks) μέσα στο επίσημο πλαίσιο του email. */
 export type NewsletterForm = {
   title: string;
   subject: string;
   preheader: string;
-  hero: { image: string; alt: string; href: string; headline: string; sub: string } | null;
-  intro: string;
-  productIds: string[];
-  cta: { label: string; href: string } | null;
+  blocks: Block[];
   segmentId: string | null;
 };
 
-/** blocks της βάσης → φόρμα (πρώτο block κάθε τύπου· τα κείμενα ενώνονται). */
+const TYPES = new Set<string>(Object.keys(BLOCK_LABEL));
+/** blocks της βάσης → φόρμα (άγνωστοι τύποι αγνοούνται). */
 export function toForm(n: { title: string; subject: string; preheader: string; blocks: unknown; audience: unknown }): NewsletterForm {
-  const blocks = (Array.isArray(n.blocks) ? n.blocks : []) as Block[];
-  const hero = blocks.find((b) => b.type === "hero") as Extract<Block, { type: "hero" }> | undefined;
-  const cta = blocks.find((b) => b.type === "cta") as Extract<Block, { type: "cta" }> | undefined;
+  const blocks = (Array.isArray(n.blocks) ? n.blocks : []).filter((b): b is Block => !!b && typeof b === "object" && TYPES.has((b as { type?: string }).type ?? ""));
   const a = (n.audience && typeof n.audience === "object" ? n.audience : {}) as { segmentId?: unknown };
-  return {
-    title: n.title,
-    subject: n.subject,
-    preheader: n.preheader,
-    hero: hero ? { image: hero.image ?? "", alt: hero.alt ?? "", href: hero.href ?? "", headline: hero.headline ?? "", sub: hero.sub ?? "" } : null,
-    intro: blocks.filter((b) => b.type === "text").map((b) => (b as { body: string }).body).join("\n\n"),
-    productIds: blocks.flatMap((b) => (b.type === "products" ? b.ids : [])),
-    cta: cta ? { label: cta.label ?? "", href: cta.href ?? "" } : null,
-    segmentId: typeof a.segmentId === "string" && a.segmentId ? a.segmentId : null,
-  };
+  return { title: n.title, subject: n.subject, preheader: n.preheader, blocks, segmentId: typeof a.segmentId === "string" && a.segmentId ? a.segmentId : null };
 }
 
 /** Φόρμα → blocks + κοινό (χωρίς έλεγχο — για την προεπισκόπηση· η αποθήκευση περνά από `sanitizeNewsletter`). */
 export function fromForm(f: NewsletterForm): { blocks: Block[]; audience: { segmentId?: string } } {
-  const blocks: Block[] = [];
-  if (f.hero) blocks.push({ type: "hero", image: f.hero.image.trim() || null, alt: f.hero.alt.trim(), href: f.hero.href.trim(), headline: f.hero.headline.trim(), sub: f.hero.sub.trim() });
-  if (f.intro.trim()) blocks.push({ type: "text", body: f.intro.trim() });
-  const ids = [...new Set(f.productIds.filter((x) => typeof x === "string" && x))];
-  if (ids.length) blocks.push({ type: "products", ids });
-  if (f.cta) blocks.push({ type: "cta", label: f.cta.label.trim(), href: f.cta.href.trim() });
-  return { blocks, audience: f.segmentId ? { segmentId: f.segmentId } : {} };
+  return { blocks: f.blocks, audience: f.segmentId ? { segmentId: f.segmentId } : {} };
+}
+
+/** Τα προϊόντα όλων των ζωνών «Προϊόντα», χωρίς διπλά. */
+export const productIdsOf = (blocks: Block[]) => [...new Set(blocks.flatMap((b) => (b.type === "products" ? b.ids : [])))];
+
+/**
+ * Για την προεπισκόπηση πριν από την αποθήκευση: ό,τι δεν περνά τον έλεγχο δεν σταματά την απόδοση — λάθος σύνδεσμος → «#»,
+ * λάθος εικόνα → καμία, άγνωστα κλειδιά εμφάνισης πετιούνται, έως 12 προϊόντα ανά ζώνη και 40 ζώνες.
+ */
+export function previewBlocks(blocks: Block[]): Block[] {
+  const img = (v: unknown) => { const h = typeof v === "string" ? safeImage(v) : null; return h ?? ""; };
+  return (Array.isArray(blocks) ? blocks : []).slice(0, MAX_BLOCKS).filter((b) => b && TYPES.has(b.type)).map((b0) => {
+    const b = { ...b0 } as Record<string, unknown>;
+    if ("href" in b && (b.href || b.type !== "image")) b.href = safeHref(String(b.href ?? "")) ?? "#";
+    if ("image" in b) b.image = img(b.image) || (b.type === "hero" ? null : "");
+    if ("src" in b) b.src = img(b.src);
+    if (Array.isArray(b.ids)) b.ids = (b.ids as unknown[]).filter((x) => typeof x === "string").slice(0, MAX_PRODUCTS);
+    const style = cleanStyle(b.style);
+    if (style?.bgImage && !safeImage(style.bgImage)) delete style.bgImage;
+    if (style) b.style = style; else delete b.style;
+    return b as unknown as Block;
+  });
 }
 
 export type CleanNewsletter = { title: string; subject: string; preheader: string; blocks: Block[]; audience: { segmentId?: string } };
 
+const meta = (m: unknown): ImageMeta | undefined => {
+  if (!m || typeof m !== "object") return undefined;
+  const o = m as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0);
+  return typeof o.from === "string" && typeof o.to === "string" ? { from: o.from.slice(0, 10), to: o.to.slice(0, 10), w: n(o.w), h: n(o.h), kb: n(o.kb) } : undefined;
+};
+
 /**
- * Έλεγχος πριν από την αποθήκευση: υποχρεωτικά πεδία, σκληρά όρια, σύνδεσμοι (μόνο http(s), «/…», mailto:), έως 12 προϊόντα.
- * Τα προτεινόμενα όρια (60 / 110 / 400 / 24) δεν μπλοκάρουν.
+ * Έλεγχος πριν από την αποθήκευση: υποχρεωτικά πεδία, σκληρά όρια, σύνδεσμοι (μόνο http(s), «/…», mailto:), εικόνες,
+ * χρώματα (μόνο hex), έως 12 προϊόντα και 40 ζώνες. Τα προτεινόμενα όρια (60 / 110 / 400 / 24) δεν μπλοκάρουν.
  */
 export function sanitizeNewsletter(f: NewsletterForm): { ok: true; value: CleanNewsletter } | { ok: false; errors: string[] } {
   const errors: string[] = [];
@@ -88,35 +108,71 @@ export function sanitizeNewsletter(f: NewsletterForm): { ok: true; value: CleanN
   const one = (v: unknown) => str(v).replace(/\s+/g, " ").trim();
   const over = (v: string, max: number, name: string) => { if (v.length > max) errors.push(`${name}: έως ${max} χαρακτήρες (τώρα ${v.length}).`); };
 
-  const title = one(f.title), subject = one(f.subject), preheader = one(f.preheader), intro = str(f.intro).trim();
+  const title = one(f.title), subject = one(f.subject), preheader = one(f.preheader);
   if (!title) errors.push("Δώστε εσωτερικό τίτλο.");
   if (!subject) errors.push("Δώστε θέμα.");
-  over(title, HARD.title, "Τίτλος"); over(subject, HARD.subject, "Θέμα"); over(preheader, HARD.preheader, "Preheader"); over(intro, HARD.intro, "Εισαγωγή");
+  over(title, HARD.title, "Τίτλος"); over(subject, HARD.subject, "Θέμα"); over(preheader, HARD.preheader, "Preheader");
 
-  let hero: NewsletterForm["hero"] = null;
-  if (f.hero) {
-    const image = one(f.hero.image), href = safeHref(f.hero.href);
-    hero = { image: "", alt: one(f.hero.alt), href: href ?? "", headline: one(f.hero.headline), sub: one(f.hero.sub) };
-    if (image) { const ok = safeImage(image); if (!ok) errors.push("Εικόνα κεφαλίδας: μόνο διεύθυνση https://… ή από τη βιβλιοθήκη."); else hero.image = ok; }
-    if (!href) errors.push("Κεφαλίδα: ο σύνδεσμος πρέπει να είναι https://…, σελίδα του site (/…) ή mailto:.");
-    if (!hero.headline) errors.push("Κεφαλίδα: δώστε τίτλο.");
-    over(hero.headline, HARD.headline, "Τίτλος κεφαλίδας"); over(hero.sub, HARD.sub, "Υπότιτλος κεφαλίδας"); over(hero.alt, HARD.alt, "Περιγραφή εικόνας");
-  }
-  let cta: NewsletterForm["cta"] = null;
-  if (f.cta) {
-    const href = safeHref(f.cta.href);
-    cta = { label: one(f.cta.label), href: href ?? "" };
-    if (!cta.label) errors.push("Κουμπί: δώστε κείμενο (ή αφαιρέστε το κουμπί).");
-    if (!href) errors.push("Κουμπί: ο σύνδεσμος πρέπει να είναι https://…, σελίδα του site (/…) ή mailto:.");
-    over(cta.label, HARD.cta, "Κείμενο κουμπιού");
-  }
-  const ids = [...new Set((Array.isArray(f.productIds) ? f.productIds : []).filter((x): x is string => typeof x === "string" && !!x))];
-  if (ids.length > MAX_PRODUCTS) errors.push(`Έως ${MAX_PRODUCTS} προϊόντα.`);
+  const raw = Array.isArray(f.blocks) ? f.blocks : [];
+  if (raw.length > MAX_BLOCKS) errors.push(`Έως ${MAX_BLOCKS} ζώνες.`);
+  const blocks: Block[] = [];
+  raw.slice(0, MAX_BLOCKS).forEach((b0, i) => {
+    const b = (b0 && typeof b0 === "object" ? b0 : {}) as Record<string, unknown>;
+    const type = String(b.type ?? "") as BlockType;
+    if (!TYPES.has(type)) return;
+    const name = `${BLOCK_LABEL[type]} (ζώνη ${i + 1})`;
+    const link = (v: unknown, need: boolean) => {
+      const s = one(v);
+      if (!s && !need) return "";
+      const h = safeHref(s);
+      if (!h) errors.push(`${name}: ο σύνδεσμος πρέπει να είναι σελίδα του site (/…), https://… ή mailto:.`);
+      return h ?? "";
+    };
+    const image = (v: unknown, need: boolean, what = "εικόνα") => {
+      const s = one(v);
+      if (!s) { if (need) errors.push(`${name}: διαλέξτε ${what}.`); return ""; }
+      const h = safeImage(s);
+      if (!h) errors.push(`${name}: η ${what} πρέπει να είναι από τη βιβλιοθήκη ή https://….`);
+      return h ?? "";
+    };
+    const txt = (v: unknown, max: number, label: string, need = false) => { const s = one(v); over(s, max, `${name} · ${label}`); if (need && !s) errors.push(`${name}: συμπληρώστε ${label.toLowerCase()}.`); return s; };
+    const style = cleanStyle(b.style);
+    if (style?.bgImage) { const h = safeImage(style.bgImage); if (!h) { errors.push(`${name}: η εικόνα φόντου πρέπει να είναι από τη βιβλιοθήκη ή https://….`); delete style.bgImage; } else style.bgImage = h; }
+    const st = style ? { style } : {};
+    switch (type) {
+      case "hero": {
+        const img = image(b.image, false);
+        blocks.push({ type, image: img || null, alt: txt(b.alt, HARD.alt, "Περιγραφή εικόνας"), href: link(b.href, true), headline: txt(b.headline, HARD.headline, "Τίτλο", true), sub: txt(b.sub, HARD.sub, "Υπότιτλος"), ...(img && meta(b.meta) ? { meta: meta(b.meta) } : {}), ...st });
+        break;
+      }
+      case "heading": blocks.push({ type, text: txt(b.text, HARD.headline, "Κείμενο", true), ...st }); break;
+      case "text": { const body = str(b.body).trim(); over(body, HARD.intro, `${name} · Κείμενο`); if (!body) errors.push(`${name}: γράψτε κείμενο ή αφαιρέστε τη ζώνη.`); blocks.push({ type, body, ...st }); break; }
+      case "cta": blocks.push({ type, label: txt(b.label, HARD.cta, "Κείμενο κουμπιού", true), href: link(b.href, true), ...st }); break;
+      case "products": {
+        const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).filter((x): x is string => typeof x === "string" && !!x))];
+        const cols = b.cols === 1 || b.cols === 3 ? b.cols : undefined;
+        const cta = txt(b.cta, 30, "Κουμπί κάρτας");
+        blocks.push({ type, ids, ...(cols ? { cols } : {}), ...(cta ? { cta } : {}), ...st });
+        break;
+      }
+      case "image": { const href = link(b.href, false); const src = image(b.src, true); blocks.push({ type, src, alt: txt(b.alt, HARD.alt, "Περιγραφή εικόνας"), ...(href ? { href } : {}), ...(meta(b.meta) ? { meta: meta(b.meta) } : {}), ...st }); break; }
+      case "split": {
+        const label = txt(b.label, HARD.cta, "Κείμενο κουμπιού");
+        blocks.push({ type, image: image(b.image, true), alt: txt(b.alt, HARD.alt, "Περιγραφή εικόνας"), title: txt(b.title, HARD.headline, "Τίτλο", true), body: (() => { const s = str(b.body).trim(); over(s, HARD.sub * 2, `${name} · Κείμενο`); return s; })(), label, href: link(b.href, true), side: b.side === "right" ? "right" : "left", ...(meta(b.meta) ? { meta: meta(b.meta) } : {}), ...st });
+        break;
+      }
+      case "coupon": blocks.push({ type, code: txt(b.code, 40, "Κωδικό", true), text: txt(b.text, HARD.sub, "Κείμενο"), until: txt(b.until, 40, "Ισχύει έως"), ...st }); break;
+      case "divider": blocks.push({ type, ...st }); break;
+      case "spacer": { const h = typeof b.h === "number" && Number.isFinite(b.h) ? Math.max(8, Math.min(120, Math.round(b.h / 4) * 4)) : 24; blocks.push({ type, h, ...st }); break; }
+      case "ermis": blocks.push({ type, quote: txt(b.quote, 400, "Τι λέει ο Ερμής", true), ...st }); break;
+    }
+  });
+  if (productIdsOf(blocks).length > MAX_PRODUCTS) errors.push(`Έως ${MAX_PRODUCTS} προϊόντα σε όλο το newsletter.`);
+  if (!blocks.length) errors.push("Προσθέστε τουλάχιστον μία ζώνη.");
   const segmentId = typeof f.segmentId === "string" && f.segmentId.trim() ? f.segmentId.trim() : null;
 
-  if (errors.length) return { ok: false, errors };
-  const { blocks, audience } = fromForm({ title, subject, preheader, hero, intro, productIds: ids, cta, segmentId });
-  return { ok: true, value: { title, subject, preheader, blocks, audience } };
+  if (errors.length) return { ok: false, errors: [...new Set(errors)] };
+  return { ok: true, value: { title, subject, preheader, blocks, audience: segmentId ? { segmentId } : {} } };
 }
 
 // ---- ώρα Ελλάδας ----

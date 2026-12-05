@@ -54,6 +54,8 @@ test("σελίδες για τον σύνδεσμο: ταίριασμα με ό�
   assert.deepEqual(matchPages(pages, "προσφορες").map((p) => p.href), ["/prosfores"]);
   assert.deepEqual(matchPages(pages, "ΛΕΥΚΈΣ").map((p) => p.href), ["/k/leykes-syskeyes"]);
   assert.deepEqual(matchPages(pages, "/k/").map((p) => p.href), ["/k/leykes-syskeyes"]);
+  assert.deepEqual(matchPages(pages, "/λευκ").map((p) => p.href), ["/k/leykes-syskeyes"]);
+  assert.equal(matchPages(pages, "/").length, pages.length);
   assert.equal(matchPages(pages, "  ").length, pages.length);
   assert.equal(matchPages(pages, "https://example.com").length, 0);
   assert.ok(SITE_PAGES.every((p) => /^\/[a-z-]*$/.test(p.href)));

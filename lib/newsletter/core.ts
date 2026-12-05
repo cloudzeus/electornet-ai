@@ -1,12 +1,30 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
+import type { BlockStyle } from "./style";
+
 /** Καθαρή λογική του newsletter προσφοράς — χωρίς βάση, ρυθμίσεις ή server-only. */
 
-export type Block =
-  | { type: "hero"; image?: string | null; alt: string; href: string; headline: string; sub: string }
+/** Στοιχεία εικόνας που ετοίμασε το `prepareEmailImage` (για τον έλεγχο στον designer). */
+export type ImageMeta = { from: string; to: string; w: number; h: number; kb: number };
+
+/**
+ * Ζώνες (blocks) του newsletter, με ελεύθερη σειρά. `style` = εμφάνιση της ζώνης (lib/newsletter/style).
+ * Το «cta» είναι το κουμπί (κρατά το παλιό όνομα για τα αποθηκευμένα newsletter).
+ */
+export type Block = (
+  | { type: "hero"; image?: string | null; alt: string; href: string; headline: string; sub: string; meta?: ImageMeta }
+  | { type: "heading"; text: string }
   | { type: "text"; body: string }
-  | { type: "products"; ids: string[] }
-  | { type: "cta"; label: string; href: string };
+  | { type: "products"; ids: string[]; cols?: 1 | 2 | 3; cta?: string }
+  | { type: "cta"; label: string; href: string }
+  | { type: "image"; src: string; alt: string; href?: string; meta?: ImageMeta }
+  | { type: "split"; image: string; alt: string; title: string; body: string; label: string; href: string; side: "left" | "right"; meta?: ImageMeta }
+  | { type: "coupon"; code: string; text: string; until: string }
+  | { type: "divider" }
+  | { type: "spacer"; h: number }
+  | { type: "ermis"; quote: string }
+) & { style?: BlockStyle };
+export type BlockType = Block["type"];
 
 /** JSON με ταξινομημένα κλειδιά, ώστε η ίδια είσοδος να δίνει πάντα το ίδιο κείμενο. */
 function stable(v: unknown): string {

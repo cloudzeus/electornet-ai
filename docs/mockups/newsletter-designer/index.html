@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · Σχεδιαστής newsletter</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f5f7; --surface:#fff; --raised:#fafbfc; --line:rgba(16,24,40,.09); --line2:rgba(16,24,40,.16);
+  --t1:#141a24; --t2:#4a5363; --t3:#6b7383;
+  --acc:#122A58; --acc-soft:#e9edf5; --acc-ring:rgba(18,42,88,.35);
+  --ok:#1E7B3C; --ok-soft:#e8f3ec; --warn:#8a6100; --warn-soft:#fdf6d8; --bad:#b42318; --bad-soft:#fbe9e9;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --fs-12:.75rem; --fs-13:.8125rem; --fs-14:.875rem; --fs-15:.9375rem; --fs-16:1rem; --fs-18:1.125rem;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:Manrope,system-ui,sans-serif;font-size:var(--fs-14);color:var(--t1);background:var(--bg);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-rows:56px 1fr;height:100vh}
+.top{display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.back{display:flex;align-items:center;gap:6px;color:var(--t2);text-decoration:none;font-weight:500;padding:8px;border-radius:8px}
+.back:hover{background:var(--bg)}
+.crumb-sep{width:1px;height:24px;background:var(--line)}
+.title-in{border:1px solid transparent;border-radius:8px;padding:6px 8px;font-weight:600;font-size:var(--fs-15);width:360px;background:transparent}
+.title-in:hover{border-color:var(--line)} .title-in:focus{border-color:var(--acc);outline:none;background:#fff}
+.status{display:flex;align-items:center;gap:6px;color:var(--t3);font-size:var(--fs-13)}
+.status .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.spacer{flex:1}
+.seg{display:flex;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.seg button{display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:6px 12px;border-radius:8px;color:var(--t2);font-weight:500;height:32px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--t1);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.iconbtn{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--t2)}
+.iconbtn:hover:not(:disabled){background:var(--bg);color:var(--t1)} .iconbtn:disabled{opacity:.4;cursor:default}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:#fff;font-weight:600;color:var(--t1);transition:background-color .15s var(--ease)}
+.btn:hover{background:var(--bg)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.primary:hover{background:#0d2148}
+.kbd{display:inline-block;min-width:20px;padding:1px 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font-size:11px;color:var(--t3);background:#fff;text-align:center;font-family:ui-monospace,Menlo,monospace}
+
+.main{display:grid;grid-template-columns:288px 1fr 336px;min-height:0}
+.panel{background:var(--surface);min-height:0;display:flex;flex-direction:column}
+.left{border-right:1px solid var(--line)} .right{border-left:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:12px 12px 0;border-bottom:1px solid var(--line)}
+.tab{border:0;background:transparent;padding:8px 10px 10px;font-weight:600;color:var(--t3);border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;align-items:center;gap:6px}
+.tab[aria-selected=true]{color:var(--t1);border-color:var(--acc)}
+.tab .count{font-size:11px;font-weight:600;padding:0 6px;border-radius:999px;background:var(--warn-soft);color:var(--warn)}
+.scroll{overflow:auto;flex:1;min-height:0}
+.pad{padding:16px}
+.hint{color:var(--t3);font-size:var(--fs-13);line-height:1.5;margin:0 0 16px}
+.group-label{font-size:var(--fs-13);font-weight:600;color:var(--t2);margin:16px 0 8px}
+.group-label:first-child{margin-top:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{position:relative;display:flex;align-items:center;gap:8px;padding:6px 8px;min-height:44px;border:1px solid var(--line)!important;border:1px solid transparent;border-radius:10px;background:transparent;text-align:left;cursor:grab;user-select:none;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.tile:hover{background:var(--raised);border-color:var(--line)}
+.tile:active{cursor:grabbing}
+.tile .ico{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--bg);color:var(--t2);flex:none}
+.tile b{display:block;font-weight:600;font-size:var(--fs-13);line-height:1.3}
+.tile .plus{display:none;color:var(--t3);opacity:0;transition:opacity .15s} .tile:hover .plus{opacity:1}
+
+/* ---------- canvas ---------- */
+.canvas{overflow:auto;min-height:0;padding:24px 32px 64px}
+.inbox{max-width:600px;margin:0 auto 16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;transition:max-width .25s var(--ease)}
+.inbox .av{width:40px;height:40px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:#F1C400;font-weight:800;font-size:16px}
+.inbox .from{font-weight:600} .inbox .when{color:var(--t3);font-size:var(--fs-12)}
+.inbox .line{color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inbox .line b{color:var(--t1);font-weight:600}
+.inbox-label{max-width:600px;margin:0 auto 8px;color:var(--t3);font-size:var(--fs-12);display:flex;justify-content:space-between;transition:max-width .25s var(--ease)}
+
+.email{width:600px;margin:0 auto;transition:width .25s var(--ease);font-family:Manrope,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+.email.mobile{width:375px}
+.frame{position:relative}
+.frame .lockbar{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.12);color:#c9d4ee;font-size:12px;font-weight:600;opacity:0;transition:opacity .15s;pointer-events:none}
+.frame:hover .lockbar,.frame.sel .lockbar{opacity:1}
+.frame.foot .lockbar{background:var(--bg);color:var(--t3)}
+.frame.sel{outline:2px dashed var(--acc-ring);outline-offset:-2px}
+.e-head{background:#122A58;border-radius:20px 20px 0 0;padding:20px 28px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.e-head img{width:140px;display:block}
+.e-head .tag{font-size:14px;color:#9fb0d3}
+.mobile .e-head{padding:18px 18px}.mobile .e-head .tag{display:none}
+.e-body{background:#fff;padding:24px 36px;border-left:1px solid #e6e8ee;border-right:1px solid #e6e8ee;position:relative;min-height:120px}
+.mobile .e-body{padding:18px 18px}
+.e-foot{background:#fff;border-radius:0 0 20px 20px;border:1px solid #e6e8ee;border-top:0;padding:18px 36px 24px;font-size:14px;line-height:1.55;color:#7a7a7a;cursor:pointer}
+.mobile .e-foot{padding:18px}
+.e-foot b{color:#4d4d4d} .e-foot a{color:#1D428A;text-decoration:none} .e-foot .legal a{color:#7a7a7a;text-decoration:underline}
+.e-copy{text-align:center;font-size:14px;color:#7a7a7a;padding:14px 0 0}
+
+.blk{user-select:none;position:relative;border-radius:6px;cursor:pointer;margin:0 -12px;padding-left:12px;padding-right:12px}
+.blk::after{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 1px transparent;pointer-events:none;transition:box-shadow .12s}
+.blk:hover::after{box-shadow:inset 0 0 0 1px var(--acc-ring)}
+.blk.sel::after{box-shadow:inset 0 0 0 2px var(--acc)}
+.blk.dragging{opacity:.35}
+.blk .bar{position:absolute;top:-34px;left:0;display:none;align-items:center;gap:2px;background:var(--acc);color:#fff;border-radius:8px;padding:2px;z-index:5;font-family:Manrope,sans-serif}
+.blk.sel .bar{display:flex}
+.blk .bar .name{font-size:12px;font-weight:600;padding:0 8px 0 4px}
+.blk .bar button{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#fff}
+.blk .bar button:hover{background:rgba(255,255,255,.14)}
+.blk .bar .grip{cursor:grab}
+.blk .bar svg.i{width:16px;height:16px}
+.blk .vis{position:absolute;top:6px;right:6px;font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--acc-soft);color:var(--acc);font-family:Manrope,sans-serif}
+.hidden-here{opacity:.35}
+[contenteditable]{user-select:text}
+[contenteditable]:focus{outline:none;background:rgba(241,196,0,.12);border-radius:4px}
+.drop-line{position:absolute;left:24px;right:24px;height:3px;border-radius:3px;background:var(--acc);display:none;z-index:6;pointer-events:none}
+.drop-line span{position:absolute;left:50%;top:-11px;transform:translateX(-50%);background:var(--acc);color:#fff;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.empty{border:2px dashed var(--line2);border-radius:14px;padding:40px 16px;text-align:center;color:var(--t3)}
+
+/* email content pieces (same values as lib/email/layout-core) */
+.m-cols{display:flex;gap:16px}
+.mobile .m-cols{flex-direction:column}
+.m-prod{flex:1;min-width:0}
+.m-prod .ph{background:#f5f6f9;border-radius:12px;padding:10px;text-align:center}
+.m-prod img{width:100%;max-width:160px;height:160px;object-fit:contain;display:block;margin:0 auto}
+.m-btn{display:inline-block;border-radius:999px;font-weight:800;text-decoration:none}
+.m-split{display:flex;gap:20px;align-items:center}
+.m-split.rev{flex-direction:row-reverse}
+.mobile .m-split{flex-direction:column;align-items:stretch}
+.m-split .img{flex:0 0 44%;background:#f5f6f9;border-radius:12px;padding:10px}
+.m-split img{width:100%;height:180px;object-fit:contain;display:block}
+
+/* ---------- properties ---------- */
+.p-head{display:flex;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--line)}
+.p-head .ico{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:var(--acc-soft);color:var(--acc)}
+.p-head b{display:block;font-size:var(--fs-15);font-weight:600}
+.p-head span{color:var(--t3);font-size:var(--fs-12)}
+.sec{padding:16px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 12px;font-size:var(--fs-13);font-weight:600;color:var(--t2)}
+.f{margin-bottom:14px}
+.f:last-child{margin-bottom:0}
+.f label{display:flex;justify-content:space-between;font-weight:500;margin-bottom:6px;font-size:var(--fs-13)}
+.f label .n{color:var(--t3);font-variant-numeric:tabular-nums;font-weight:400}
+.f label .n.over{color:var(--bad)}
+.f input[type=text],.f input[type=url],.f textarea,.f select{width:100%;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;background:#fff;font-size:var(--fs-14);height:38px}
+.f textarea{height:auto;min-height:96px;resize:vertical;line-height:1.5}
+.f input:focus,.f textarea:focus,.f select:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px var(--acc-soft)}
+.f .help{color:var(--t3);font-size:var(--fs-12);margin-top:6px;line-height:1.45}
+.f .err{color:var(--bad);font-size:var(--fs-12);margin-top:6px;display:flex;gap:6px;align-items:center}
+.f .err svg.i{width:14px;height:14px}
+.f.invalid input{border-color:var(--bad)}
+.f .seg{width:100%} .f .seg button{flex:1;justify-content:center;height:30px;padding:0 6px;font-size:var(--fs-13)}
+.f input[type=range]{width:100%;accent-color:var(--acc)}
+.swatches{display:flex;gap:8px}
+.sw{width:32px;height:32px;border-radius:8px;border:1px solid var(--line2);position:relative}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc)}
+.imgpick{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center}
+.imgpick .th{width:64px;height:64px;border-radius:8px;background:var(--bg) center/contain no-repeat;border:1px solid var(--line)}
+.imgpick .acts{display:flex;flex-direction:column;gap:6px}
+.btn.sm{height:30px;padding:0 10px;font-size:var(--fs-13);font-weight:600}
+.plist{display:grid;gap:6px}
+.pitem{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.pitem img{width:40px;height:40px;object-fit:contain;border-radius:6px;background:var(--bg)}
+.pitem b{display:block;font-size:var(--fs-13);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pitem span{font-size:var(--fs-12);color:var(--t3);font-variant-numeric:tabular-nums}
+.pitem button{border:0;background:transparent;color:var(--t3);width:28px;height:28px;border-radius:6px;display:grid;place-items:center}
+.pitem button:hover{background:var(--bad-soft);color:var(--bad)}
+.locked{margin:16px;padding:14px;border-radius:12px;background:var(--acc-soft);color:var(--acc);line-height:1.5;font-size:var(--fs-13)}
+.locked b{display:flex;gap:8px;align-items:center;font-size:var(--fs-14);margin-bottom:6px}
+.locked a{color:var(--acc);font-weight:600}
+.shortcuts{display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:var(--fs-13);color:var(--t2)}
+
+/* ---------- checks ---------- */
+.check{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;padding:10px;border-radius:10px;border:1px solid var(--line);margin-bottom:6px;background:#fff;text-align:left;width:100%}
+.check .st{width:24px;height:24px;border-radius:50%;display:grid;place-items:center}
+.check .st svg.i{width:14px;height:14px;stroke-width:2}
+.check.ok .st{background:var(--ok-soft);color:var(--ok)}
+.check.warn .st{background:var(--warn-soft);color:var(--warn)}
+.check.bad .st{background:var(--bad-soft);color:var(--bad)}
+.check b{display:block;font-weight:600;font-size:var(--fs-14);line-height:24px}
+.check.ok span:not(.st){display:none}
+.check.ok{border-color:transparent;background:var(--raised)}
+.check span{display:block;color:var(--t3);font-size:var(--fs-13);line-height:1.45;margin-top:2px}
+.check .fix{color:var(--acc);font-weight:600;font-size:var(--fs-13);margin-top:6px;display:block}
+button.check:hover{border-color:var(--line2)}
+.meter{margin-top:8px;height:8px;border-radius:999px;background:var(--bg);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:999px;background:var(--ok)}
+.meter-legend{display:flex;justify-content:space-between;font-size:var(--fs-12);color:var(--t3);margin-top:4px;font-variant-numeric:tabular-nums}
+.summary{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--raised);border:1px solid var(--line);margin-bottom:16px}
+.summary .big{font-size:var(--fs-16);font-weight:600}
+.summary span{color:var(--t3);font-size:var(--fs-13)}
+
+.tpl{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0;overflow:hidden;margin-bottom:10px}
+.tpl:hover{border-color:var(--line2)}
+.tpl .pv{height:60px;overflow:hidden;background:var(--bg);display:grid;gap:4px;padding:10px 40px;align-content:start}
+.tpl .pv i{display:block;border-radius:3px;background:#d9dde5}
+.tpl .meta{padding:8px 12px}
+.tpl b{display:block;font-weight:600}
+.tpl span{color:var(--t3);font-size:var(--fs-13)}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);opacity:0;background:var(--t1);color:#fff;padding:10px 12px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;z-index:50}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:8px;padding:6px 10px;font-weight:600}
+.mock-note{max-width:600px;margin:0 auto 16px;padding:8px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:var(--fs-13)}
+/* ---------- πολυμέσα ---------- */
+.scrim{position:fixed;inset:0;background:rgba(16,24,40,.48);display:none;place-items:center;z-index:60}
+.scrim.on{display:grid}
+.modal{width:min(1120px,calc(100vw - 64px));height:min(760px,calc(100vh - 64px));background:#fff;border-radius:16px;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;box-shadow:0 24px 48px rgba(16,24,40,.18)}
+.m-top{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.m-top h2{margin:0;font-size:var(--fs-16);font-weight:600}
+.m-search{position:relative;margin-left:auto;width:280px}
+.m-search input{width:100%;height:36px;border:1px solid var(--line2);border-radius:8px;padding:0 10px 0 34px}
+.m-search span{position:absolute;left:10px;top:9px;color:var(--t3)}
+.m-mid{display:grid;grid-template-columns:1fr 320px;min-height:0}
+.m-lib{display:flex;flex-direction:column;min-height:0;padding:16px 20px;gap:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:30px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:#fff;font-weight:500;font-size:var(--fs-13);color:var(--t2)}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.dz{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px dashed var(--line2);border-radius:12px;background:var(--raised);color:var(--t2);transition:background-color .15s,border-color .15s}
+.dz.over{border-color:var(--acc);background:var(--acc-soft)}
+.dz b{color:var(--t1);font-weight:600}
+.dz .sub{font-size:var(--fs-12);color:var(--t3)}
+.dz .btn{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;overflow:auto;min-height:0;align-content:start;padding:2px}
+.asset{border:1px solid var(--line);border-radius:12px;background:#fff;padding:0;text-align:left;overflow:hidden;position:relative}
+.asset:hover{border-color:var(--line2)}
+.asset[aria-pressed=true]{box-shadow:0 0 0 2px var(--acc);border-color:var(--acc)}
+.asset .th{height:112px;background:var(--bg) center/contain no-repeat;border-bottom:1px solid var(--line)}
+.asset .nm{padding:8px 10px 0;font-size:var(--fs-12);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asset .dm{padding:2px 10px 10px;font-size:var(--fs-12);color:var(--t3);font-variant-numeric:tabular-nums}
+.fmt{position:absolute;top:8px;left:8px;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.02em}
+.fmt.ok{background:var(--ok-soft);color:var(--ok)}
+.fmt.conv{background:var(--warn-soft);color:var(--warn)}
+.fmt svg.i{width:12px;height:12px;stroke-width:2}
+.asset .prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc-soft)}
+.asset .prog i{display:block;height:100%;background:var(--acc);transition:width .3s var(--ease)}
+.m-side{border-left:1px solid var(--line);padding:16px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:14px}
+.m-side .big{height:180px;border-radius:12px;background:var(--bg) center/contain no-repeat;border:1px solid var(--line)}
+.flow{display:grid;grid-template-columns:1fr 24px 1fr;align-items:center;gap:6px}
+.flow .box{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:var(--fs-12);color:var(--t3);font-variant-numeric:tabular-nums;line-height:1.5}
+.flow .box b{display:block;color:var(--t1);font-size:var(--fs-14);font-weight:600}
+.flow .box.after{border-color:rgba(30,123,60,.35);background:var(--ok-soft)}
+.flow .arr{color:var(--t3);display:grid;place-items:center}
+.verdict{display:flex;gap:10px;padding:10px 12px;border-radius:10px;font-size:var(--fs-13);line-height:1.5}
+.verdict svg.i{width:16px;height:16px;margin-top:2px}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.conv{background:var(--warn-soft);color:var(--warn)}
+.verdict b{display:block;font-weight:600}
+.verdict span{color:var(--t2)}
+.m-bot{display:flex;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--line);background:var(--raised)}
+.m-bot .note{color:var(--t3);font-size:var(--fs-13)}
+.m-bot .btn.primary:disabled{opacity:.45;cursor:default}
+.emailfmt{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--fs-12);color:var(--ok);font-weight:600}
+.emailfmt.conv{color:var(--warn)}
+.emailfmt svg.i{width:14px;height:14px;stroke-width:2}
+.canvas.files-over .e-body{outline:2px dashed var(--acc);outline-offset:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="back" href="#" aria-label="Πίσω στα newsletter"><svg class="i" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Newsletter</a>
+    <div class="crumb-sep"></div>
+    <input class="title-in" value="Cyber Week · κλιματιστικά και κουζίνα" aria-label="Όνομα newsletter (εσωτερικό)">
+    <div class="status" id="saveStatus"><span class="dot"></span>Αποθηκεύτηκε αυτόματα</div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="undo" title="Αναίρεση (⌘Z)" aria-label="Αναίρεση"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button class="iconbtn" id="redo" title="Επανάληψη (⇧⌘Z)" aria-label="Επανάληψη"><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    <div class="seg" role="group" aria-label="Προβολή">
+      <button id="vDesk" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>Υπολογιστής</button>
+      <button id="vMob" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>Κινητό</button>
+    </div>
+    <button class="btn"><svg class="i" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>Δοκιμή σε εμένα</button>
+    <button class="btn primary"><svg class="i" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>Προγραμματισμός</button>
+  </header>
+
+  <div class="main">
+    <aside class="panel left">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" data-tab="add">Στοιχεία</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="tpl">Πρότυπα</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="chk">Έλεγχος <span class="count" id="chkCount" hidden></span></button>
+      </div>
+      <div class="scroll pad" id="leftBody"></div>
+    </aside>
+
+    <section class="canvas" id="canvas" aria-label="Email">
+      <p class="mock-note">Mockup για έγκριση: σύρε στοιχεία, άλλαξε ιδιότητες, δοκίμασε «Κινητό». Τίποτα δεν αποθηκεύεται.</p>
+      <div class="inbox-label" id="inboxLabel"><span>Έτσι φαίνεται στα εισερχόμενα</span><span>Gmail</span></div>
+      <div class="inbox" id="inbox"></div>
+      <div class="email" id="email">
+        <div class="frame head" data-frame="head">
+          <div class="e-head"><img src="https://euronics.b-cdn.net/brand/euronics-logo-white.png" alt="Euronics"><span class="tag">Καταστήματα σε όλη την Ελλάδα</span></div>
+          <span class="lockbar"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Επίσημο πλαίσιο</span>
+        </div>
+        <div class="e-body" id="body"><div class="drop-line" id="dropLine"><span>Άφησε εδώ</span></div></div>
+        <div class="frame foot" data-frame="foot">
+          <div class="e-foot">
+            <p style="margin:0 0 10px">Το λαμβάνετε γιατί έχετε εγγραφεί στο newsletter ή δώσει συναίνεση για προσφορές του euronics.gr. <a href="#">Προβολή στον browser</a></p>
+            <p style="margin:0 0 6px"><b>MEGA ELECTRICS Α.Ε.</b> · ΑΦΜ 094xxxxxx · ΔΟΥ ΦΑΕ Αθηνών<br>Λεωφ. Αθηνών 0, Αχαρνές<br>Τηλ. <a href="#">210 483 5143</a> · <a href="#">info@euronics.gr</a></p>
+            <p class="legal" style="margin:0"><a href="#">Πολιτική Απορρήτου</a> · <a href="#">Όροι χρήσης</a> · <a href="#">Διαγραφή από το newsletter</a></p>
+          </div>
+          <span class="lockbar"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Επίσημο πλαίσιο</span>
+        </div>
+        <div class="e-copy">© 2026 Euronics · euronics.gr</div>
+      </div>
+    </section>
+
+    <aside class="panel right"><div class="scroll" id="props"></div></aside>
+  </div>
+</div>
+<div class="scrim" id="mediaScrim">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="m-top">
+      <h2 id="mTitle">Πολυμέσα</h2>
+      <div class="m-search"><span><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input id="mSearch" type="text" placeholder="Αναζήτηση αρχείου" aria-label="Αναζήτηση αρχείου"></div>
+      <button class="iconbtn" id="mClose" aria-label="Κλείσιμο"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="m-mid">
+      <div class="m-lib">
+        <div class="dz" id="mDrop">
+          <span class="ico" style="display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#fff;border:1px solid var(--line)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></span>
+          <div><b>Σύρε εικόνες εδώ για ανέβασμα</b><div class="sub">JPG, PNG, GIF, WebP, AVIF, SVG · έως 20 MB · μπαίνουν στον φάκελο «Newsletter»</div></div>
+          <button class="btn sm" id="mPick" type="button">Επιλογή από τον υπολογιστή</button>
+          <input type="file" id="mFile" accept="image/*,.heic" multiple hidden>
+        </div>
+        <div class="chips" id="mChips"></div>
+        <div class="grid" id="mGrid"></div>
+      </div>
+      <aside class="m-side" id="mSide"></aside>
+    </div>
+    <div class="m-bot">
+      <span class="note">Διπλό κλικ σε εικόνα = χρήση αμέσως</span>
+      <span class="spacer"></span>
+      <button class="btn" id="mCancel">Ακύρωση</button>
+      <button class="btn primary" id="mUse" disabled>Χρήση στο email</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastUndo">Αναίρεση</button></div>
+
+<script>
+const I = {
+  heading:'<path d="M6 12h12"/><path d="M6 20V4"/><path d="M18 20V4"/>',
+  text:'<path d="M15 12H3"/><path d="M17 18H3"/><path d="M21 6H3"/>',
+  image:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  button:'<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M9 12h6"/>',
+  hero:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 11h18"/><path d="M7 15h6"/>',
+  products:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  coupon:'<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+  split:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
+  divider:'<path d="M5 12h14"/>',
+  spacer:'<path d="M12 4v16"/><path d="m8 16 4 4 4-4"/><path d="m8 8 4-4 4 4"/>',
+  ermis:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  grip:'<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/>',
+  up:'<path d="m18 15-6-6-6 6"/>', down:'<path d="m6 9 6 6 6-6"/>',
+  copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  trash:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>', x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>', alert:'<path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="10"/>',
+  lock:'<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  mail:'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+};
+const ic = (k, s) => `<svg class="i" viewBox="0 0 24 24"${s ? ` style="width:${s}px;height:${s}px"` : ''}>${I[k]}</svg>`;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const money = (n) => n.toLocaleString('el-GR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+
+/* Αληθινά προϊόντα από τον κατάλογο (μικρογραφίες email) */
+const CATALOG = [
+  { id: 'p1', brand: 'WINSTAR', title: 'Κλιματιστικό WNS-2422SL Inverter', price: 899, img: 'https://euronics.b-cdn.net/products/694853704408/wns-2422sl-01.email.jpg' },
+  { id: 'p2', brand: 'WINSTAR', title: 'Κλιματιστικό WNX-2423ASW Inverter', price: 749, img: 'https://euronics.b-cdn.net/products/0694853754823/wnx-2423asw-01.email.jpg' },
+  { id: 'p3', brand: 'WINSTAR', title: 'Σετ φούρνος και εστία WSTBIO DTIX + WSTBIH TIX', price: 399, img: 'https://euronics.b-cdn.net/2026/11/33b72f502a004208-wstbio-dtix-wstbih-tix-new-01-kathari.email.jpg' },
+];
+const prod = (id) => CATALOG.find((p) => p.id === id);
+
+/* ---------- τύποι στοιχείων ---------- */
+const TYPES = {
+  heading: { name: 'Τίτλος', desc: 'Μεγάλη γραμμή που διαβάζεται πρώτη', group: 'Κείμενο', def: { text: 'Νέος τίτλος', size: 'L', align: 'left' } },
+  text: { name: 'Κείμενο', desc: 'Παράγραφοι, με έντονα και συνδέσμους', group: 'Κείμενο', def: { text: 'Γράψε εδώ το κείμενό σου.', align: 'left' } },
+  button: { name: 'Κουμπί', desc: 'Μία κίνηση: «Δες τις προσφορές»', group: 'Κείμενο', def: { label: 'Δες τις προσφορές', href: '/prosfores', style: 'primary', align: 'left' } },
+  hero: { name: 'Κεφαλίδα προσφοράς', desc: 'Τίτλος σε μπλε φόντο ή με εικόνα', group: 'Προσφορές', def: { headline: 'Τίτλος προσφοράς', sub: 'Μία γραμμή που λέει τι κερδίζει ο πελάτης', image: '', alt: '', href: '/prosfores' } },
+  products: { name: 'Προϊόντα', desc: 'Κάρτες με φωτογραφία, τιμή και κουμπί', group: 'Προσφορές', def: { ids: ['p1', 'p2'], cols: 2, cta: 'Δες το' } },
+  coupon: { name: 'Κουπόνι', desc: 'Κωδικός που αντιγράφεται εύκολα', group: 'Προσφορές', def: { code: 'EURO20', text: '−20 € σε αγορές άνω των 300 €', until: 'Ισχύει έως 7/12' } },
+  image: { name: 'Εικόνα', desc: 'Banner ή φωτογραφία με σύνδεσμο', group: 'Εικόνα & διάταξη', def: { src: '', alt: '', href: '', width: 'full' } },
+  split: { name: 'Εικόνα + κείμενο', desc: 'Δύο στήλες· στο κινητό η μία κάτω από την άλλη', group: 'Εικόνα & διάταξη', def: { pid: 'p3', title: 'Τίτλος', text: 'Περιγραφή', label: 'Δες το', href: '', side: 'left' } },
+  divider: { name: 'Διαχωριστικό', desc: 'Λεπτή γραμμή ανάμεσα σε ενότητες', group: 'Εικόνα & διάταξη', def: {} },
+  spacer: { name: 'Κενό', desc: 'Ανάσα ανάμεσα σε στοιχεία', group: 'Εικόνα & διάταξη', def: { h: 24 } },
+  ermis: { name: 'Ο Ερμής λέει', desc: 'Συμβουλή από τον ψηφιακό πωλητή', group: 'Euronics', def: { quote: 'Μια συμβουλή για την επιλογή σου.' } },
+};
+const COMMON = { padTop: 0, padBottom: 16, bg: 'white', show: 'all' };
+
+let uid = 1;
+const mk = (type, p = {}) => ({ id: 'b' + uid++, type, p: { ...COMMON, ...structuredClone(TYPES[type].def), ...p } });
+
+const state = {
+  subject: 'Cyber Week: κλιματιστικά inverter και σετ κουζίνας',
+  preheader: 'Τιμές εβδομάδας μέχρι Δευτέρα 7/12, με παράδοση και τοποθέτηση',
+  view: 'desk',
+  sel: null,
+  blocks: [
+    mk('hero', { headline: 'Cyber Week στο euronics.gr', sub: 'Κλιματιστικά inverter και σετ κουζίνας σε τιμές εβδομάδας, μέχρι Δευτέρα 7/12.', href: '/kampanies/cyber-week' }),
+    mk('text', { text: 'Ετοιμάσαμε τις πιο ζητημένες συσκευές της εβδομάδας. Η τοποθέτηση των κλιματιστικών γίνεται από συνεργάτες μας στην περιοχή σας.' }),
+    mk('products', { ids: ['p1', 'p2'] }),
+    mk('split', { pid: 'p3', title: 'Σετ φούρνος και εστία', text: 'Εντοιχιζόμενος φούρνος με κεραμική εστία, σε ενιαία τιμή για όλο το σετ.', label: 'Δες το σετ', href: '/proion/winstar-wstbio-dtix-wstbih-tix-set-foyrnos-estia-set' }),
+    mk('coupon', { padTop: 8 }),
+    mk('button', { label: 'Όλες οι προσφορές Cyber Week', href: '/kampanies/cyber-week', align: 'center' }),
+    mk('ermis', { quote: 'Για χώρο έως 25 τ.μ. φτάνει ένα 12.000 BTU. Πες μου τα τετραγωνικά σου και σου λέω ποιο σου ταιριάζει.' }),
+  ],
+};
+state.sel = state.blocks[2].id;
+
+/* ---------- ιστορικό ---------- */
+const past = [], future = [];
+const snap = () => JSON.stringify({ subject: state.subject, preheader: state.preheader, blocks: state.blocks });
+function commit() { past.push(snap()); if (past.length > 100) past.shift(); future.length = 0; saved(); syncHist(); }
+function restore(s) { const o = JSON.parse(s); Object.assign(state, o); if (!state.blocks.some((b) => b.id === state.sel)) state.sel = null; renderAll(); }
+function undo() { if (!past.length) return; future.push(snap()); restore(past.pop()); syncHist(); }
+function redo() { if (!future.length) return; past.push(snap()); restore(future.pop()); syncHist(); }
+function syncHist() { $('#undo').disabled = !past.length; $('#redo').disabled = !future.length; }
+let saveT;
+function saved() { const s = $('#saveStatus'); s.innerHTML = '<span class="dot" style="background:#b0b7c3"></span>Αποθήκευση…'; clearTimeout(saveT); saveT = setTimeout(() => { s.innerHTML = '<span class="dot"></span>Αποθηκεύτηκε αυτόματα'; }, 700); }
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const find = (id) => state.blocks.find((b) => b.id === id);
+
+/* ---------- απόδοση στοιχείων (ίδιες τιμές με lib/email/layout-core) ---------- */
+const BG = { white: '#ffffff', surface: '#f5f6f9', navy: '#122A58' };
+function inner(b) {
+  const p = b.p, F = "font-family:Manrope,'Segoe UI',Roboto,Arial,sans-serif";
+  const dark = p.bg === 'navy';
+  const ink = dark ? '#ffffff' : '#1a1a1a', ink2 = dark ? '#c9d4ee' : '#4d4d4d';
+  switch (b.type) {
+    case 'heading': return `<div data-edit="text" style="${F};font-size:${p.size === 'L' ? 26 : 19}px;line-height:1.2;font-weight:800;color:${ink};text-align:${p.align}">${esc(p.text)}</div>`;
+    case 'text': return `<div data-edit="text" style="${F};font-size:16px;line-height:1.55;color:${ink2};text-align:${p.align};white-space:pre-wrap">${esc(p.text)}</div>`;
+    case 'button': { const pr = p.style === 'primary'; return `<div style="text-align:${p.align}"><span class="m-btn" style="${F};padding:14px 26px;font-size:16px;background:${pr ? '#F1C400' : '#122A58'};color:${pr ? '#122A58' : '#fff'}">${esc(p.label)}</span></div>`; }
+    case 'hero': return p.image
+      ? `<img src="${esc(p.image)}" alt="${esc(p.alt)}" style="display:block;width:100%;border-radius:14px;margin:0 0 16px"><div data-edit="headline" style="${F};font-size:26px;line-height:1.2;font-weight:800;color:#1a1a1a;margin-bottom:8px">${esc(p.headline)}</div><div data-edit="sub" style="${F};font-size:16px;line-height:1.55;color:#4d4d4d">${esc(p.sub)}</div>`
+      : `<div style="background:#122A58;border-radius:14px;padding:30px 26px;${F}"><div data-edit="headline" style="font-size:26px;line-height:1.2;font-weight:800;color:#fff">${esc(p.headline)}</div><div data-edit="sub" style="margin-top:8px;font-size:16px;line-height:1.55;color:#c9d4ee">${esc(p.sub)}</div></div>`;
+    case 'products': {
+      const items = p.ids.map(prod).filter(Boolean);
+      if (!items.length) return `<div class="empty">Πρόσθεσε προϊόντα από τις ιδιότητες δεξιά</div>`;
+      const rows = []; for (let i = 0; i < items.length; i += p.cols) rows.push(items.slice(i, i + p.cols));
+      return rows.map((r) => `<div class="m-cols" style="margin-bottom:16px">${r.map((it) => `<div class="m-prod" style="${F}"><div class="ph"><img src="${it.img}" alt="${esc(it.title)}"></div><div style="font-size:14px;font-weight:700;color:#7a7a7a;margin-top:8px">${esc(it.brand)}</div><div style="font-size:15px;font-weight:700;line-height:1.3;color:#1a1a1a">${esc(it.title)}</div><div style="font-size:17px;font-weight:800;color:#122A58;margin-top:4px">${money(it.price)}</div><span class="m-btn" style="margin-top:8px;padding:10px 20px;font-size:14px;background:#F1C400;color:#122A58">${esc(p.cta)}</span></div>`).join('')}${r.length < p.cols ? '<div class="m-prod"></div>'.repeat(p.cols - r.length) : ''}</div>`).join('');
+    }
+    case 'coupon': return `<div style="border:2px dashed #122A58;border-radius:14px;padding:18px 20px;${F};display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><div data-edit="text" style="font-size:16px;font-weight:800;color:#1a1a1a">${esc(p.text)}</div><div style="font-size:14px;color:#7a7a7a;margin-top:2px">${esc(p.until)}</div></div><div style="background:#f5f6f9;border-radius:10px;padding:10px 16px;font-family:Menlo,Consolas,monospace;font-size:20px;font-weight:700;letter-spacing:2px;color:#122A58">${esc(p.code)}</div></div>`;
+    case 'image': return p.src
+      ? `<img src="${esc(p.src)}" alt="${esc(p.alt)}" style="display:block;${p.width === 'full' ? 'width:100%' : 'width:60%;margin:0 auto'};border-radius:14px">`
+      : `<div class="empty">${ic('image')}<div style="margin-top:8px">Επίλεξε εικόνα από τη βιβλιοθήκη ή σύρε αρχείο εδώ</div></div>`;
+    case 'split': { const it = prod(p.pid); return `<div class="m-split ${p.side === 'right' ? 'rev' : ''}" style="${F}"><div class="img">${it ? `<img src="${it.img}" alt="${esc(it.title)}">` : ''}</div><div><div data-edit="title" style="font-size:19px;font-weight:800;line-height:1.25;color:${ink}">${esc(p.title)}</div><div data-edit="text" style="font-size:15px;line-height:1.55;color:${ink2};margin:6px 0 10px">${esc(p.text)}</div>${it ? `<div style="font-size:17px;font-weight:800;color:${dark ? '#F1C400' : '#122A58'};margin-bottom:10px">${money(it.price)}</div>` : ''}<span class="m-btn" style="padding:10px 20px;font-size:14px;background:#F1C400;color:#122A58">${esc(p.label)}</span></div></div>`; }
+    case 'divider': return `<hr style="border:0;border-top:1px solid #e6e8ee;margin:0">`;
+    case 'spacer': return `<div style="height:${p.h}px"></div>`;
+    case 'ermis': return `<div style="display:flex;gap:10px;${F}"><img src="https://euronics.b-cdn.net/brand/ermis-head.email.jpg" alt="Ερμής" style="width:48px;height:48px;border-radius:50%;border:3px solid #F1C400;flex:none"><div style="font-size:14px;line-height:1.5;color:${ink2}"><div style="font-size:14px;font-weight:800;color:${dark ? '#F1C400' : '#1D428A'}">Ο Ερμής λέει</div><div data-edit="quote">${esc(p.quote)}</div></div></div>`;
+  }
+}
+function blockHTML(b) {
+  const p = b.p, hiddenHere = (p.show === 'desk' && state.view === 'mob') || (p.show === 'mob' && state.view === 'desk');
+  const bgPad = p.bg !== 'white' ? `background:${BG[p.bg]};border-radius:14px;padding-top:${p.padTop + 16}px;padding-bottom:${p.padBottom + 16}px;` : `padding-top:${p.padTop}px;padding-bottom:${p.padBottom}px;`;
+  return `<div class="blk ${b.id === state.sel ? 'sel' : ''} ${hiddenHere ? 'hidden-here' : ''}" data-id="${b.id}" tabindex="0" aria-label="${TYPES[b.type].name}">
+    <div class="bar" role="toolbar" aria-label="Ενέργειες στοιχείου">
+      <button class="grip" draggable="true" data-act="grip" title="Σύρε για μετακίνηση" aria-label="Μετακίνηση">${ic('grip')}</button>
+      <span class="name">${TYPES[b.type].name}</span>
+      <button data-act="up" title="Πάνω (⌥↑)" aria-label="Πάνω">${ic('up')}</button>
+      <button data-act="down" title="Κάτω (⌥↓)" aria-label="Κάτω">${ic('down')}</button>
+      <button data-act="dup" title="Αντίγραφο (⌘D)" aria-label="Αντίγραφο">${ic('copy')}</button>
+      <button data-act="del" title="Διαγραφή (Del)" aria-label="Διαγραφή">${ic('trash')}</button>
+    </div>
+    ${p.show !== 'all' ? `<span class="vis">${p.show === 'mob' ? 'Μόνο κινητό' : 'Μόνο υπολογιστής'}</span>` : ''}
+    <div style="${bgPad}${p.bg !== 'white' ? 'padding-left:16px;padding-right:16px;' : ''}">${inner(b)}</div>
+  </div>`;
+}
+function renderBody() {
+  const body = $('#body'), line = $('#dropLine');
+  body.innerHTML = '';
+  body.appendChild(line);
+  if (!state.blocks.length) { body.insertAdjacentHTML('beforeend', `<div class="empty">Σύρε εδώ ένα στοιχείο από αριστερά<br><span style="font-size:13px">ή ξεκίνα από ένα πρότυπο</span></div>`); return; }
+  body.insertAdjacentHTML('beforeend', state.blocks.map(blockHTML).join(''));
+  $$('[data-edit]', body).forEach((el) => { el.contentEditable = 'true'; el.spellcheck = true; });
+}
+function renderInbox() {
+  $('#inbox').innerHTML = `<div class="av">E</div><div style="min-width:0"><div class="from">Euronics</div><div class="line"><b>${esc(state.subject) || '<span style="color:#b42318">Χωρίς θέμα</span>'}</b> — ${esc(state.preheader)}</div></div><div class="when">14:32</div>`;
+}
+function renderAll() {
+  $('#email').classList.toggle('mobile', state.view === 'mob');
+  const w = state.view === 'mob' ? '375px' : '600px';
+  $('#inbox').style.maxWidth = w; $('#inboxLabel').style.maxWidth = w;
+  renderBody(); renderInbox(); renderProps(); renderLeft();
+}
+
+/* ---------- ιδιότητες ---------- */
+const field = {
+  text: (k, label, v, o = {}) => `<div class="f ${o.err ? 'invalid' : ''}"><label for="f-${k}">${label}${o.max ? `<span class="n ${v.length > o.max ? 'over' : ''}">${v.length}/${o.max}</span>` : ''}</label><input type="text" id="f-${k}" data-k="${k}" value="${esc(v)}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}>${o.err ? `<div class="err">${ic('alert')}${o.err}</div>` : o.help ? `<div class="help">${o.help}</div>` : ''}</div>`,
+  area: (k, label, v, o = {}) => `<div class="f"><label for="f-${k}">${label}</label><textarea id="f-${k}" data-k="${k}" rows="4">${esc(v)}</textarea>${o.help ? `<div class="help">${o.help}</div>` : ''}</div>`,
+  seg: (k, label, v, opts) => `<div class="f"><label>${label}</label><div class="seg" role="group">${opts.map(([val, t]) => `<button type="button" data-k="${k}" data-v="${val}" aria-pressed="${String(v) === String(val)}">${t}</button>`).join('')}</div></div>`,
+  range: (k, label, v, min, max, step = 4) => `<div class="f"><label for="f-${k}">${label}<span class="n">${v} px</span></label><input type="range" id="f-${k}" data-k="${k}" data-num min="${min}" max="${max}" step="${step}" value="${v}"></div>`,
+  link: (k, v) => field.text(k, 'Σύνδεσμος', v, { ph: '/prosfores ή https://…', help: 'Οι σύνδεσμοι του euronics.gr παίρνουν αυτόματα UTM για τα στατιστικά.' }),
+  img: (k, label, v, alt, needAlt = true, m = null) => `<div class="f"><label>${label}</label><div class="imgpick"><div class="th" style="background-image:url('${esc(v)}')"></div><div class="acts"><button class="btn sm" type="button" data-media="${k}">${ic('image', 16)}Βιβλιοθήκη πολυμέσων</button><button class="btn sm" type="button" data-upload="${k}">Ανέβασμα αρχείου</button></div></div>${m ? `<div class="emailfmt">${ic('check')}${m.converted ? `Μετατράπηκε από ${m.from} σε ${m.to}` : `${m.to}, έτοιμη για email`} · ${m.w}×${m.h} · ${m.kb} KB</div>` : `<div class="help">Σύρε και αρχείο κατευθείαν πάνω στο email. Ό,τι δεν είναι JPG/PNG μετατρέπεται αυτόματα.</div>`}</div>${needAlt ? field.text('alt', 'Περιγραφή εικόνας', alt, { err: v && !alt ? 'Χωρίς περιγραφή η εικόνα δεν «διαβάζεται» όταν οι εικόνες είναι κλειστές' : '', help: 'Φαίνεται όταν ο πελάτης έχει κλειστές τις εικόνες.' }) : ''}`,
+};
+const ALIGN = [['left', 'Αριστερά'], ['center', 'Κέντρο'], ['right', 'Δεξιά']];
+function contentFields(b) {
+  const p = b.p;
+  switch (b.type) {
+    case 'heading': return field.area('text', 'Κείμενο', p.text) + field.seg('size', 'Μέγεθος', p.size, [['L', 'Μεγάλο'], ['M', 'Μεσαίο']]) + field.seg('align', 'Στοίχιση', p.align, ALIGN);
+    case 'text': return field.area('text', 'Κείμενο', p.text, { help: 'Κενή γραμμή = νέα παράγραφος. Γράφεις και πάνω στο email.' }) + field.seg('align', 'Στοίχιση', p.align, ALIGN);
+    case 'button': return field.text('label', 'Κείμενο κουμπιού', p.label, { max: 30 }) + field.link('href', p.href) + field.seg('style', 'Χρώμα', p.style, [['primary', 'Κίτρινο'], ['secondary', 'Μπλε']]) + field.seg('align', 'Στοίχιση', p.align, ALIGN);
+    case 'hero': return field.text('headline', 'Τίτλος', p.headline, { max: 50 }) + field.area('sub', 'Υπότιτλος', p.sub) + field.img('image', 'Εικόνα (προαιρετική)', p.image, p.alt, true, p.media) + `<div class="help" style="margin:-6px 0 14px">Χωρίς εικόνα ο τίτλος μπαίνει σε μπλε φόντο.</div>` + field.link('href', p.href);
+    case 'products': return `<div class="f"><label>Προϊόντα <span class="n">${p.ids.length}</span></label><div class="plist">${p.ids.map(prod).filter(Boolean).map((it) => `<div class="pitem"><img src="${it.img}" alt=""><div style="min-width:0"><b>${esc(it.title)}</b><span>${money(it.price)} · σε απόθεμα</span></div><button type="button" data-rm="${it.id}" aria-label="Αφαίρεση ${esc(it.title)}">${ic('x', 16)}</button></div>`).join('')}</div>
+      <div style="position:relative;margin-top:8px"><span style="position:absolute;left:10px;top:10px;color:var(--t3)">${ic('search', 16)}</span><input type="text" placeholder="Αναζήτηση με όνομα ή κωδικό" style="padding-left:34px;width:100%;height:38px;border:1px solid var(--line2);border-radius:8px" data-psearch></div><div class="help">Τιμή και απόθεμα ξαναδιαβάζονται τη στιγμή της αποστολής· ό,τι εξαντλήθηκε παραλείπεται.</div></div>`
+      + field.seg('cols', 'Στήλες', p.cols, [[2, 'Δύο'], [3, 'Τρεις']]) + field.text('cta', 'Κείμενο κουμπιού', p.cta, { max: 16 });
+    case 'coupon': return field.text('code', 'Κωδικός κουπονιού', p.code, { help: 'Από τα <a href="#" style="color:var(--acc)">Κουπόνια</a>. Ελέγχεται ότι ισχύει πριν την αποστολή.' }) + field.text('text', 'Τι κερδίζει', p.text) + field.text('until', 'Διάρκεια', p.until);
+    case 'image': return field.img('src', 'Εικόνα', p.src, p.alt, true, p.media) + field.link('href', p.href) + field.seg('width', 'Πλάτος', p.width, [['full', 'Όλο το πλάτος'], ['mid', 'Στο κέντρο']]);
+    case 'split': return `<div class="f"><label>Προϊόν</label><div class="plist">${(() => { const it = prod(p.pid); return it ? `<div class="pitem"><img src="${it.img}" alt=""><div style="min-width:0"><b>${esc(it.title)}</b><span>${money(it.price)}</span></div><button type="button" aria-label="Αλλαγή">${ic('search', 16)}</button></div>` : ''; })()}</div><div class="help">Ή βάλε δική σου εικόνα αντί για προϊόν.</div></div>` + field.text('title', 'Τίτλος', p.title) + field.area('text', 'Κείμενο', p.text) + field.text('label', 'Κουμπί', p.label, { max: 16 }) + field.seg('side', 'Εικόνα', p.side, [['left', 'Αριστερά'], ['right', 'Δεξιά']]);
+    case 'divider': return `<p class="hint" style="margin:0">Γραμμή στο πλάτος του email. Ρυθμίζεις μόνο τα κενά γύρω της.</p>`;
+    case 'spacer': return field.range('h', 'Ύψος', p.h, 8, 64);
+    case 'ermis': return field.area('quote', 'Τι λέει', p.quote, { help: 'Μία πρακτική συμβουλή, σε πρώτο πρόσωπο, έως 2 προτάσεις.' });
+  }
+}
+function renderProps() {
+  const el = $('#props');
+  if (state.sel === 'head' || state.sel === 'foot') {
+    el.innerHTML = `<div class="p-head"><span class="ico">${ic('lock')}</span><div><b>${state.sel === 'head' ? 'Κεφαλίδα' : 'Υποσέλιδο'}</b><span>Επίσημο πλαίσιο Euronics</span></div></div>
+      <div class="locked"><b>${ic('lock', 16)}Κοινό με όλα τα emails</b>Το ίδιο πλαίσιο έχουν οι επιβεβαιώσεις παραγγελίας, οι αποστολές και οι κωδικοί. Δεν αλλάζει από εδώ, ώστε κάθε email να μοιάζει ίδιο και να περιέχει πάντα τα στοιχεία της εταιρείας και τη διαγραφή.<br><br><a href="#">Ρυθμίσεις → Email</a> (λογότυπο, στοιχεία, τηλέφωνο)</div>
+      <div class="sec"><h3>Τι περιέχει αυτόματα</h3><div class="shortcuts">${state.sel === 'head' ? '<span>Λογότυπο με σύνδεσμο στο site</span><span>✓</span><span>Μπλε φόντο Euronics</span><span>✓</span>' : '<span>Επωνυμία, ΑΦΜ, ΔΟΥ</span><span>✓</span><span>Διεύθυνση και τηλέφωνο</span><span>✓</span><span>Διαγραφή από το newsletter</span><span>✓</span><span>Προβολή στον browser</span><span>✓</span>'}</div></div>`;
+    return;
+  }
+  const b = find(state.sel);
+  if (!b) {
+    el.innerHTML = `<div class="p-head"><span class="ico">${ic('mail')}</span><div><b>Ρυθμίσεις email</b><span>Επίλεξε ένα στοιχείο για να το αλλάξεις</span></div></div>
+      <div class="sec"><h3>Εισερχόμενα</h3>${field.text('subject', 'Θέμα', state.subject, { max: 60, help: 'Έως 60 χαρακτήρες για να μη κοπεί στο κινητό.' })}${field.text('preheader', 'Προεπισκόπηση', state.preheader, { max: 90, help: 'Η γκρι γραμμή δίπλα στο θέμα.' })}</div>
+      <div class="sec"><h3>Συντομεύσεις</h3><div class="shortcuts"><span>Μετακίνηση πάνω / κάτω</span><span><span class="kbd">⌥</span> <span class="kbd">↑</span> <span class="kbd">↓</span></span><span>Αντίγραφο</span><span><span class="kbd">⌘</span> <span class="kbd">D</span></span><span>Διαγραφή</span><span><span class="kbd">Del</span></span><span>Αναίρεση</span><span><span class="kbd">⌘</span> <span class="kbd">Z</span></span></div></div>`;
+    return;
+  }
+  const p = b.p;
+  el.innerHTML = `<div class="p-head"><span class="ico">${ic(b.type)}</span><div><b>${TYPES[b.type].name}</b><span>${TYPES[b.type].desc}</span></div></div>
+    <div class="sec"><h3>Περιεχόμενο</h3>${contentFields(b)}</div>
+    <div class="sec"><h3>Εμφάνιση</h3>
+      <div class="f"><label>Φόντο</label><div class="swatches">${Object.entries(BG).map(([k, c]) => `<button type="button" class="sw" style="background:${c}" data-k="bg" data-v="${k}" aria-pressed="${p.bg === k}" aria-label="${{ white: 'Λευκό', surface: 'Ανοιχτό γκρι', navy: 'Μπλε Euronics' }[k]}" title="${{ white: 'Λευκό', surface: 'Ανοιχτό γκρι', navy: 'Μπλε Euronics' }[k]}"></button>`).join('')}</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${field.range('padTop', 'Κενό πάνω', p.padTop, 0, 48)}${field.range('padBottom', 'Κενό κάτω', p.padBottom, 0, 48)}</div>
+      ${field.seg('show', 'Εμφανίζεται σε', p.show, [['all', 'Παντού'], ['desk', 'Υπολογιστή'], ['mob', 'Κινητό']])}
+    </div>`;
+}
+
+/* ---------- αριστερό πάνελ ---------- */
+let leftTab = 'add';
+function checks() {
+  const out = [];
+  const s = state.subject.trim();
+  out.push(!s ? { st: 'bad', t: 'Λείπει το θέμα', d: 'Χωρίς θέμα το email δεν στέλνεται.', fix: 'Γράψε θέμα', go: null } : s.length > 60 ? { st: 'warn', t: `Θέμα ${s.length} χαρακτήρες`, d: 'Στο κινητό κόβεται μετά τους 60.', fix: 'Συντόμευσέ το', go: null } : { st: 'ok', t: `Θέμα ${s.length}/60 χαρακτήρες`, d: 'Χωράει ολόκληρο και στο κινητό.' });
+  out.push(state.preheader.trim() ? { st: 'ok', t: 'Υπάρχει προεπισκόπηση', d: 'Συμπληρώνει το θέμα στα εισερχόμενα.' } : { st: 'warn', t: 'Χωρίς προεπισκόπηση', d: 'Το Gmail θα δείξει την πρώτη γραμμή του email.', fix: 'Συμπλήρωσέ τη', go: null });
+  const noAlt = state.blocks.filter((b) => (b.type === 'image' && b.p.src && !b.p.alt) || (b.type === 'hero' && b.p.image && !b.p.alt));
+  const emptyImg = state.blocks.filter((b) => b.type === 'image' && !b.p.src);
+  out.push(noAlt.length ? { st: 'warn', t: `${noAlt.length} εικόνα χωρίς περιγραφή`, d: 'Με κλειστές εικόνες ο πελάτης δεν βλέπει τίποτα εκεί.', fix: 'Πήγαινε στην εικόνα', go: noAlt[0].id } : { st: 'ok', t: 'Όλες οι εικόνες έχουν περιγραφή', d: 'Διαβάζονται και με κλειστές εικόνες.' });
+  const imgs = state.blocks.filter((b) => (b.type === 'image' && b.p.src) || (b.type === 'hero' && b.p.image));
+  const badFmt = imgs.filter((b) => /\.(webp|avif|svg|heic)(\?|$)/i.test(b.p.src || b.p.image || ''));
+  if (imgs.length) out.push(badFmt.length ? { st: 'bad', t: `${badFmt.length} εικόνα σε μορφή που δεν φαίνεται`, d: 'Gmail και Outlook δεν δείχνουν WebP/AVIF/SVG.', fix: 'Πήγαινε στην εικόνα', go: badFmt[0].id } : { st: 'ok', t: 'Εικόνες σε JPG/PNG', d: 'Φαίνονται σε όλους τους email clients.' });
+  if (emptyImg.length) out.push({ st: 'bad', t: 'Κενό στοιχείο εικόνας', d: 'Επίλεξε εικόνα ή αφαίρεσε το στοιχείο.', fix: 'Πήγαινε στο στοιχείο', go: emptyImg[0].id });
+  const kb = Math.round(($('#email').innerHTML.length + 9000) / 1024);
+  out.push({ st: kb > 90 ? 'warn' : 'ok', t: `Μέγεθος ${kb} KB από 102 KB`, d: kb > 90 ? 'Κοντά στο όριο: το Gmail κόβει τα μεγαλύτερα μηνύματα.' : 'Το Gmail δεν θα το κόψει («clipped»).', meter: kb });
+  out.push(state.blocks.some((b) => b.type === 'button' || b.type === 'products' || b.type === 'hero') ? { st: 'ok', t: 'Υπάρχει κουμπί ή σύνδεσμος', d: 'Ο πελάτης έχει πού να πατήσει.' } : { st: 'warn', t: 'Δεν υπάρχει κουμπί', d: 'Πρόσθεσε τουλάχιστον ένα για να μετρηθούν κλικ.', fix: 'Πρόσθεσε κουμπί', add: 'button' });
+  out.push({ st: 'ok', t: 'Διαγραφή και στοιχεία εταιρείας', d: 'Μπαίνουν αυτόματα από το επίσημο πλαίσιο.' });
+  out.push({ st: 'bad', t: 'Δεν έχει γίνει δοκιμή', d: 'Ο προγραμματισμός ανοίγει μετά από δοκιμή στο δικό σου email, χωρίς αλλαγές μετά.', fix: 'Δοκιμή σε εμένα' });
+  return out;
+}
+function renderLeft() {
+  $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === leftTab)));
+  const cs = checks(), open = cs.filter((c) => c.st !== 'ok').length;
+  const cc = $('#chkCount'); cc.hidden = !open; cc.textContent = open;
+  const el = $('#leftBody');
+  if (leftTab === 'add') {
+    const groups = {};
+    for (const [k, t] of Object.entries(TYPES)) (groups[t.group] ??= []).push([k, t]);
+    el.innerHTML = `<p class="hint">Σύρε ένα στοιχείο στο email, ή πάτησέ το για να μπει κάτω από το επιλεγμένο.</p>` + Object.entries(groups).map(([g, list]) => `<div class="group-label">${g}</div><div class="tiles">${list.map(([k, t]) => `<div class="tile" draggable="true" data-new="${k}" role="button" tabindex="0" aria-label="Πρόσθεσε ${t.name}" title="${t.desc}"><span class="ico">${ic(k)}</span><b>${t.name}</b><span class="plus">${ic('plus', 16)}</span></div>`).join('')}</div>`).join('');
+  } else if (leftTab === 'tpl') {
+    const pv = (rows) => `<div class="pv">${rows.map(([w, h, c]) => `<i style="width:${w}%;height:${h}px;${c ? `background:${c}` : ''}"></i>`).join('')}</div>`;
+    el.innerHTML = `<p class="hint">Ξεκίνα από έτοιμη διάταξη. Το τωρινό περιεχόμενο αντικαθίσταται, με αναίρεση.</p>
+      <button class="tpl" data-tpl="offer">${pv([[100, 34, '#122A58'], [100, 6], [80, 6], [48, 22], [48, 22]])}<div class="meta"><b>Προσφορά εβδομάδας</b><span>Κεφαλίδα, κείμενο, 4 προϊόντα, κουμπί</span></div></button>
+      <button class="tpl" data-tpl="new">${pv([[100, 40], [70, 8, '#9aa3b2'], [100, 6], [30, 10, '#F1C400']])}<div class="meta"><b>Νέα άφιξη</b><span>Μεγάλη εικόνα, περιγραφή, ένα κουμπί</span></div></button>
+      <button class="tpl" data-tpl="tips">${pv([[60, 8, '#9aa3b2'], [100, 6], [100, 30], [100, 14]])}<div class="meta"><b>Οδηγός αγοράς</b><span>Συμβουλές του Ερμή και προτεινόμενα</span></div></button>
+      <button class="tpl" data-tpl="blank">${pv([])}<div class="meta"><b>Κενό</b><span>Μόνο το επίσημο πλαίσιο</span></div></button>`;
+  } else {
+    el.innerHTML = `<div class="summary"><div class="big">${open ? `${open} ${open === 1 ? 'θέμα' : 'θέματα'} πριν την αποστολή` : 'Έτοιμο για αποστολή'}</div></div>` + cs.map((c) => {
+      const tag = c.go || c.add ? 'button' : 'div';
+      return `<${tag} class="check ${c.st}" ${c.go ? `data-go="${c.go}"` : ''} ${c.add ? `data-addfix="${c.add}"` : ''}><span class="st">${ic(c.st === 'ok' ? 'check' : c.st === 'bad' ? 'x' : 'alert')}</span><div><b>${c.t}</b><span>${c.d}</span>${c.meter ? `<div class="meter" style="display:block"><i style="width:${Math.min(100, (c.meter / 102) * 100)}%;${c.meter > 90 ? 'background:var(--warn)' : ''}"></i></div><div class="meter-legend"><span>0</span><span>όριο Gmail 102 KB</span></div>` : ''}${c.fix ? `<span class="fix">${c.fix} →</span>` : ''}</div></${tag}>`;
+    }).join('');
+  }
+}
+
+/* ---------- ενέργειες ---------- */
+function select(id) { state.sel = id; $$('.blk').forEach((x) => x.classList.toggle('sel', x.dataset.id === id)); $$('.frame').forEach((f) => f.classList.toggle('sel', f.dataset.frame === id)); renderProps(); }
+function insert(type, index) { commit(); const b = mk(type); state.blocks.splice(index, 0, b); state.sel = b.id; renderAll(); $(`.blk[data-id="${b.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+function move(id, to) { const i = state.blocks.findIndex((b) => b.id === id); if (i < 0) return; commit(); const [b] = state.blocks.splice(i, 1); state.blocks.splice(to > i ? to - 1 : to, 0, b); renderAll(); }
+function act(id, a) {
+  const i = state.blocks.findIndex((b) => b.id === id);
+  if (a === 'up' && i > 0) move(id, i - 1);
+  if (a === 'down' && i < state.blocks.length - 1) move(id, i + 2);
+  if (a === 'dup') { commit(); const c = { ...structuredClone(state.blocks[i]), id: 'b' + uid++ }; state.blocks.splice(i + 1, 0, c); state.sel = c.id; renderAll(); }
+  if (a === 'del') { commit(); const name = TYPES[state.blocks[i].type].name; state.blocks.splice(i, 1); state.sel = state.blocks[Math.min(i, state.blocks.length - 1)]?.id ?? null; renderAll(); toast(`Διαγράφηκε: ${name}`); }
+}
+let toastT;
+function toast(t) { $('#toastText').textContent = t; $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), 5000); }
+$('#toastUndo').onclick = () => { undo(); $('#toast').classList.remove('on'); };
+
+function setProp(k, v) {
+  if (k === 'subject' || k === 'preheader') { state[k] = v; renderInbox(); renderLeft(); return; }
+  const b = find(state.sel); if (!b) return;
+  b.p[k] = v;
+  const el = $(`.blk[data-id="${b.id}"]`);
+  if (el) { el.outerHTML = blockHTML(b); $$(`.blk[data-id="${b.id}"] [data-edit]`).forEach((x) => { x.contentEditable = 'true'; }); }
+  renderLeft();
+}
+
+/* ---------- συμβάντα ---------- */
+const body = $('#body');
+body.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-act]'); const blk = e.target.closest('.blk');
+  if (a && blk && a.dataset.act !== 'grip') { act(blk.dataset.id, a.dataset.act); return; }
+  if (blk && blk.dataset.id !== state.sel) select(blk.dataset.id);
+});
+$$('.frame').forEach((f) => f.addEventListener('click', () => select(f.dataset.frame)));
+body.addEventListener('focusin', (e) => { if (e.target.matches('[data-edit]')) commit(); });
+body.addEventListener('input', (e) => {
+  const ed = e.target.closest('[data-edit]'); if (!ed) return;
+  const b = find(ed.closest('.blk').dataset.id); b.p[ed.dataset.edit] = ed.innerText; saved();
+  const f = $(`#props [data-k="${ed.dataset.edit}"]`); if (f) f.value = ed.innerText;
+});
+$('#props').addEventListener('focusin', (e) => { if (e.target.matches('input[type=text],textarea')) commit(); });
+$('#props').addEventListener('input', (e) => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (e.target.type === 'range') { commit(); const lab = e.target.previousElementSibling.querySelector('.n'); if (lab) lab.textContent = e.target.value + ' px'; setProp(k, Number(e.target.value)); return; }
+  setProp(k, e.target.value); saved();
+  const n = e.target.previousElementSibling?.querySelector('.n'); const max = n?.textContent.split('/')[1];
+  if (n && max) { n.textContent = `${e.target.value.length}/${max}`; n.classList.toggle('over', e.target.value.length > Number(max)); }
+});
+$('#props').addEventListener('change', (e) => { if (e.target.dataset.k === 'alt') renderProps(); });
+$('#props').addEventListener('click', (e) => {
+  const s = e.target.closest('[data-v]');
+  if (s) { commit(); const v = s.dataset.v; setProp(s.dataset.k, /^\d+$/.test(v) ? Number(v) : v); renderProps(); return; }
+  const rm = e.target.closest('[data-rm]');
+  if (rm) { commit(); const b = find(state.sel); b.p.ids = b.p.ids.filter((x) => x !== rm.dataset.rm); setProp('ids', b.p.ids); renderProps(); }
+});
+$('#leftBody').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-new]'); if (t) { const i = state.blocks.findIndex((b) => b.id === state.sel); insert(t.dataset.new, i < 0 ? state.blocks.length : i + 1); return; }
+  const go = e.target.closest('[data-go]'); if (go) { select(go.dataset.go); $(`.blk[data-id="${go.dataset.go}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  const af = e.target.closest('[data-addfix]'); if (af) { insert(af.dataset.addfix, state.blocks.length); return; }
+  const tp = e.target.closest('[data-tpl]'); if (tp) {
+    commit();
+    const T = {
+      offer: [mk('hero'), mk('text', { text: 'Λίγα λόγια για την προσφορά.' }), mk('products', { ids: ['p1', 'p2', 'p3'], cols: 2 }), mk('button', { align: 'center' })],
+      new: [mk('image'), mk('heading', { text: 'Ήρθε στα καταστήματα' }), mk('text'), mk('button')],
+      tips: [mk('heading', { text: 'Πώς διαλέγω κλιματιστικό' }), mk('ermis'), mk('text'), mk('products', { ids: ['p1', 'p2'] })],
+      blank: [],
+    }[tp.dataset.tpl];
+    state.blocks = T; state.sel = T[0]?.id ?? null; renderAll(); toast('Εφαρμόστηκε πρότυπο');
+  }
+});
+$('#leftBody').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-new]')) { e.preventDefault(); e.target.click(); } });
+$$('.tab').forEach((t) => t.onclick = () => { leftTab = t.dataset.tab; renderLeft(); });
+$('#vDesk').onclick = () => { state.view = 'desk'; $('#vDesk').setAttribute('aria-pressed', 'true'); $('#vMob').setAttribute('aria-pressed', 'false'); renderAll(); };
+$('#vMob').onclick = () => { state.view = 'mob'; $('#vMob').setAttribute('aria-pressed', 'true'); $('#vDesk').setAttribute('aria-pressed', 'false'); renderAll(); };
+$('#undo').onclick = undo; $('#redo').onclick = redo;
+
+/* drag & drop: νέο στοιχείο από αριστερά ή μετακίνηση με τη λαβή */
+let dragKind = null, dragId = null, dropAt = -1;
+document.addEventListener('dragstart', (e) => {
+  getSelection()?.removeAllRanges();
+  const t = e.target.closest?.('[data-new]'); const g = e.target.closest?.('[data-act=grip]');
+  if (t) { dragKind = t.dataset.new; e.dataTransfer.setData('text/plain', 'new'); e.dataTransfer.effectAllowed = 'copy'; }
+  else if (g) { const blk = g.closest('.blk'); dragId = blk.dataset.id; e.dataTransfer.setData('text/plain', 'move'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setDragImage(blk, 20, 20); setTimeout(() => blk.classList.add('dragging'), 0); }
+});
+function indexAt(y) {
+  const els = $$('.blk', body);
+  for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (y < r.top + r.height / 2) return i; }
+  return els.length;
+}
+body.addEventListener('dragover', (e) => {
+  if (!dragKind && !dragId) return;
+  e.preventDefault();
+  dropAt = indexAt(e.clientY);
+  const els = $$('.blk', body), line = $('#dropLine'), br = body.getBoundingClientRect();
+  let y;
+  if (!els.length) y = 24; else if (dropAt < els.length) y = els[dropAt].getBoundingClientRect().top - br.top - 4; else { const r = els[els.length - 1].getBoundingClientRect(); y = r.bottom - br.top + 2; }
+  line.style.top = y + 'px'; line.style.display = 'block';
+  line.querySelector('span').textContent = dragKind ? `Άφησε εδώ: ${TYPES[dragKind].name}` : 'Μετακίνηση εδώ';
+});
+body.addEventListener('dragleave', (e) => { if (!body.contains(e.relatedTarget)) $('#dropLine').style.display = 'none'; });
+body.addEventListener('drop', (e) => {
+  e.preventDefault(); $('#dropLine').style.display = 'none';
+  if (dragKind) insert(dragKind, dropAt); else if (dragId) move(dragId, dropAt);
+  dragKind = dragId = null;
+});
+document.addEventListener('dragend', () => { dragKind = dragId = null; $('#dropLine').style.display = 'none'; $$('.dragging').forEach((x) => x.classList.remove('dragging')); });
+
+document.addEventListener('keydown', (e) => {
+  const typing = e.target.matches('input,textarea,[contenteditable=true]');
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (typing || !find(state.sel)) return;
+  const i = state.blocks.findIndex((b) => b.id === state.sel);
+  if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); act(state.sel, 'up'); }
+  else if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); act(state.sel, 'down'); }
+  else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); act(state.sel, 'dup'); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); act(state.sel, 'del'); }
+  else if (e.key === 'Escape') select(null);
+  else if (e.key === 'ArrowDown' && i < state.blocks.length - 1) select(state.blocks[i + 1].id);
+  else if (e.key === 'ArrowUp' && i > 0) select(state.blocks[i - 1].id);
+});
+$('#canvas').addEventListener('click', (e) => { if (e.target.id === 'canvas') select(null); });
+
+/* ---------- πολυμέσα: βιβλιοθήκη + ανέβασμα + έλεγχος μορφής για email ---------- */
+const MAXW = 1200; // 2× το πλάτος του email (600), για καθαρή εικόνα σε οθόνες retina
+const FMT = { jpg: 'JPG', png: 'PNG', gif: 'GIF', webp: 'WebP', avif: 'AVIF', svg: 'SVG', heic: 'HEIC' };
+const LIB = [
+  { id: 'm1', name: 'cyber-week-hero.webp', folder: 'Newsletter', fmt: 'webp', w: 2400, h: 1000, kb: 312, src: CATALOG[2].img, alt: 'Cyber Week στο euronics.gr' },
+  { id: 'm6', name: 'set-fournos-estia.jpg', folder: 'Newsletter', fmt: 'jpg', w: 1200, h: 800, kb: 180, src: CATALOG[2].img, alt: 'Σετ φούρνος και εστία WINSTAR' },
+  { id: 'm2', name: 'wns-2422sl-01.jpg', folder: 'Προϊόντα', fmt: 'jpg', w: 1920, h: 1920, kb: 410, src: CATALOG[0].img, alt: 'Κλιματιστικό WINSTAR WNS-2422SL' },
+  { id: 'm3', name: 'wnx-2423asw-01.png', folder: 'Προϊόντα', fmt: 'png', alpha: true, w: 1600, h: 1600, kb: 880, src: CATALOG[1].img, alt: '' },
+  { id: 'm4', name: 'ermis-head.avif', folder: 'Brand', fmt: 'avif', w: 512, h: 512, kb: 38, src: 'https://euronics.b-cdn.net/brand/ermis-head.email.jpg', alt: 'Ο Ερμής' },
+  { id: 'm5', name: 'euronics-logo-white.svg', folder: 'Brand', fmt: 'svg', alpha: true, w: 560, h: 120, kb: 6, src: 'https://euronics.b-cdn.net/brand/euronics-logo-white.png', alt: 'Euronics' },
+];
+const fmtOf = (file) => { const e = (file.name.split('.').pop() || '').toLowerCase(); const t = file.type.split('/')[1] || ''; const x = { jpeg: 'jpg', 'svg+xml': 'svg', heif: 'heic' }[t] || t || e; return { jpeg: 'jpg' }[x] || x; };
+function plan(a) {
+  const w = Math.min(a.w || MAXW, MAXW), h = a.w ? Math.round(a.h * w / a.w) : 0;
+  const shrink = a.w > MAXW ? ` Μικραίνει στα ${MAXW}px πλάτος για γρήγορο άνοιγμα.` : '';
+  if (a.fmt === 'jpg') return { ok: true, to: 'JPG', w, h, why: 'Έτοιμο για email.' + shrink };
+  if (a.fmt === 'png') return { ok: true, to: 'PNG', w, h, why: (a.alpha ? 'Έτοιμο για email· κρατά τη διαφάνεια.' : 'Έτοιμο για email.') + shrink };
+  if (a.fmt === 'gif') return { ok: true, to: 'GIF', w, h, why: 'Έτοιμο. Η κίνηση παίζει σε Gmail και Apple Mail· το Outlook δείχνει μόνο το πρώτο καρέ.' };
+  const to = a.alpha || a.fmt === 'svg' ? 'PNG' : 'JPG';
+  return { ok: false, to, w, h, why: `Το ${FMT[a.fmt] || a.fmt.toUpperCase()} δεν φαίνεται σε Gmail και Outlook. Φτιάχνεται αντίγραφο ${to}${to === 'PNG' ? ' με διαφάνεια' : ' σε λευκό φόντο'}${shrink ? `, ${MAXW}px πλάτος` : ''}· το αρχικό στη βιβλιοθήκη δεν αλλάζει.` };
+}
+const outKb = (a, pl) => a.outKb ?? Math.max(4, Math.round(a.kb * ((pl.w * pl.h) / ((a.w || 1) * (a.h || 1))) * (pl.to === 'JPG' && a.fmt !== 'jpg' ? 0.8 : 1)));
+
+const media = { key: null, sel: null, folder: 'Όλα', q: '' };
+function openMedia(key, files) {
+  media.key = key; media.sel = null; $('#mediaScrim').classList.add('on'); renderMedia();
+  if (files?.length) handleFiles(files); else setTimeout(() => $('#mSearch').focus(), 0);
+}
+function closeMedia() { $('#mediaScrim').classList.remove('on'); }
+function renderMedia() {
+  const folders = ['Όλα', ...new Set(LIB.map((a) => a.folder))];
+  $('#mChips').innerHTML = folders.map((f) => `<button class="chip" data-folder="${f}" aria-pressed="${media.folder === f}">${f}</button>`).join('');
+  const list = LIB.filter((a) => (media.folder === 'Όλα' || a.folder === media.folder) && a.name.toLowerCase().includes(media.q.toLowerCase()));
+  $('#mGrid').innerHTML = list.length ? list.map((a) => {
+    const pl = plan(a);
+    const badge = a.error ? `<span class="fmt conv">${ic('alert')}Σφάλμα</span>` : pl.ok ? `<span class="fmt ok">${ic('check')}${FMT[a.fmt]}</span>` : `<span class="fmt conv">${FMT[a.fmt] || a.fmt.toUpperCase()} → ${pl.to}</span>`;
+    return `<button class="asset" data-asset="${a.id}" aria-pressed="${media.sel === a.id}" aria-label="${esc(a.name)}"><div class="th" style="background-image:url('${esc(a.src)}')"></div>${badge}<div class="nm">${esc(a.name)}</div><div class="dm">${a.busy ? esc(a.busy) : a.error ? esc(a.error) : `${a.w}×${a.h} · ${a.kb} KB`}</div>${a.busy ? `<div class="prog"><i style="width:${a.pct || 10}%"></i></div>` : ''}</button>`;
+  }).join('') : `<div class="empty" style="grid-column:1/-1">Δεν βρέθηκε αρχείο με «${esc(media.q)}»</div>`;
+  renderMediaSide();
+}
+function renderMediaSide() {
+  const a = LIB.find((x) => x.id === media.sel), side = $('#mSide'), use = $('#mUse');
+  use.disabled = !a || !!a.busy || !!a.error;
+  if (!a) { side.innerHTML = `<p class="hint" style="margin:0">Διάλεξε μια εικόνα για να δεις αν είναι έτοιμη για email.</p><div class="verdict ok">${ic('check')}<div><b>Τι δέχεται το email</b><span>JPG και PNG παντού, GIF για κίνηση. WebP, AVIF, SVG και HEIC μετατρέπονται αυτόματα, για να μη φαίνεται σπασμένη εικόνα στο Gmail ή στο Outlook.</span></div></div>`; return; }
+  if (a.error) { side.innerHTML = `<div class="big" style="background-image:none"></div><div class="verdict conv">${ic('alert')}<div><b>${esc(a.name)}</b><span>${esc(a.error)}</span></div></div>`; return; }
+  const pl = plan(a), kb = outKb(a, pl);
+  side.innerHTML = `<div class="big" style="background-image:url('${esc(a.outSrc || a.src)}')"></div>
+    <div><div style="font-weight:600;word-break:break-all">${esc(a.name)}</div><div style="color:var(--t3);font-size:var(--fs-12)">${esc(a.folder)}</div></div>
+    <div class="flow"><div class="box"><b>${FMT[a.fmt] || a.fmt.toUpperCase()}</b>${a.w}×${a.h}<br>${a.kb} KB</div><div class="arr">${ic('down').replace('m6 9 6 6 6-6', 'm9 18 6-6-6-6')}</div><div class="box after"><b>${pl.to} για email</b>${pl.w}×${pl.h}<br>${a.busy ? '…' : `${kb} KB`}</div></div>
+    <div class="verdict ${pl.ok ? 'ok' : 'conv'}">${ic(pl.ok ? 'check' : 'alert')}<div><b>${pl.ok ? 'Έτοιμη για email' : `Θα γίνει ${pl.to}`}</b><span>${pl.why}</span></div></div>
+    ${kb > 400 ? `<div class="verdict conv">${ic('alert')}<div><b>Βαριά εικόνα (${kb} KB)</b><span>Αργεί να ανοίξει στο κινητό. Καλύτερα κάτω από 300 KB.</span></div></div>` : ''}
+    <div class="f"><label for="mAlt">Περιγραφή εικόνας</label><input type="text" id="mAlt" value="${esc(a.alt || '')}" placeholder="Τι δείχνει η εικόνα"><div class="help">Φαίνεται όταν ο πελάτης έχει κλειστές τις εικόνες. Αποθηκεύεται και στη βιβλιοθήκη.</div></div>`;
+}
+async function handleFiles(files) {
+  for (const file of files) {
+    const a = { id: 'u' + uid++, name: file.name, folder: 'Newsletter', fmt: fmtOf(file), kb: Math.round(file.size / 1024), w: 0, h: 0, src: URL.createObjectURL(file), alt: '', busy: 'Ανέβασμα…', pct: 20 };
+    LIB.unshift(a); media.folder = 'Όλα'; media.sel = a.id; renderMedia();
+    if (file.size > 20 * 1024 * 1024) { Object.assign(a, { busy: null, error: 'Πάνω από 20 MB. Μίκρυνέ την πριν το ανέβασμα.' }); renderMedia(); continue; }
+    if (!file.type.startsWith('image/') && a.fmt !== 'heic') { Object.assign(a, { busy: null, error: 'Δεν είναι εικόνα. Δεκτά: JPG, PNG, GIF, WebP, AVIF, SVG.' }); renderMedia(); continue; }
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = a.src; });
+      a.w = img.naturalWidth || 1200; a.h = img.naturalHeight || 600;
+      // διαφάνεια: δείγμα 64px του καναλιού alpha
+      const c0 = document.createElement('canvas'); c0.width = c0.height = 64; const x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0, 64, 64);
+      a.alpha = ['png', 'webp', 'avif', 'svg', 'gif'].includes(a.fmt) && x0.getImageData(0, 0, 64, 64).data.some((v, i) => i % 4 === 3 && v < 250);
+      a.pct = 60; const pl = plan(a);
+      if (!pl.ok || a.w > MAXW) {
+        a.busy = pl.ok ? `Σμίκρυνση στα ${MAXW}px…` : `Μετατροπή σε ${pl.to}…`; renderMedia();
+        await new Promise((r) => setTimeout(r, 450));
+        const c = document.createElement('canvas'); c.width = pl.w; c.height = pl.h; const x = c.getContext('2d');
+        if (pl.to === 'JPG') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+        x.drawImage(img, 0, 0, c.width, c.height);
+        const blob = await new Promise((r) => c.toBlob(r, pl.to === 'JPG' ? 'image/jpeg' : 'image/png', 0.85));
+        a.outSrc = URL.createObjectURL(blob); a.outKb = Math.round(blob.size / 1024);
+      }
+      Object.assign(a, { busy: null, pct: 100 });
+    } catch { Object.assign(a, { busy: null, error: a.fmt === 'heic' ? 'Το HEIC (iPhone) δεν διαβάζεται εδώ. Στην εφαρμογή μετατρέπεται στον server.' : 'Το αρχείο δεν διαβάζεται ως εικόνα.' }); }
+    renderMedia();
+  }
+}
+function useAsset() {
+  const a = LIB.find((x) => x.id === media.sel), b = find(state.sel); if (!a || !b || a.busy || a.error) return;
+  commit(); const pl = plan(a);
+  a.alt = $('#mAlt')?.value ?? a.alt;
+  b.p[media.key] = a.outSrc || a.src; b.p.alt = a.alt;
+  b.p.media = { name: a.name, from: FMT[a.fmt] || a.fmt.toUpperCase(), to: pl.to, w: pl.w, h: pl.h, kb: outKb(a, pl), converted: !pl.ok };
+  closeMedia(); renderAll(); toast(pl.ok ? 'Η εικόνα μπήκε στο email' : `Η εικόνα μετατράπηκε σε ${pl.to} και μπήκε στο email`);
+}
+$('#mClose').onclick = closeMedia; $('#mCancel').onclick = closeMedia; $('#mUse').onclick = useAsset;
+$('#mediaScrim').addEventListener('click', (e) => {
+  if (e.target.id === 'mediaScrim') return closeMedia();
+  const f = e.target.closest('[data-folder]'); if (f) { media.folder = f.dataset.folder; renderMedia(); return; }
+  const as = e.target.closest('[data-asset]'); if (as) { media.sel = as.dataset.asset; renderMedia(); }
+});
+$('#mGrid').addEventListener('dblclick', (e) => { if (e.target.closest('[data-asset]')) useAsset(); });
+$('#mSearch').addEventListener('input', (e) => { media.q = e.target.value; renderMedia(); });
+$('#mPick').onclick = () => $('#mFile').click();
+$('#mFile').onchange = (e) => { handleFiles([...e.target.files]); e.target.value = ''; };
+const dz = $('#mDrop');
+dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); handleFiles([...e.dataTransfer.files]); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#mediaScrim').classList.contains('on')) { e.stopImmediatePropagation(); closeMedia(); } }, true);
+$('#props').addEventListener('click', (e) => {
+  const m = e.target.closest('[data-media]'); if (m) openMedia(m.dataset.media);
+  const u = e.target.closest('[data-upload]'); if (u) { openMedia(u.dataset.upload); $('#mFile').click(); }
+});
+// αρχείο από τον υπολογιστή κατευθείαν πάνω στο email → νέο στοιχείο εικόνας εκεί που αφέθηκε
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+$('#canvas').addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); $('#canvas').classList.add('files-over'); });
+$('#canvas').addEventListener('dragleave', (e) => { if (!$('#canvas').contains(e.relatedTarget)) $('#canvas').classList.remove('files-over'); });
+$('#canvas').addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return; e.preventDefault(); e.stopPropagation(); $('#canvas').classList.remove('files-over'); $('#dropLine').style.display = 'none';
+  const tgt = e.target.closest('.blk'), tb = tgt && find(tgt.dataset.id);
+  if (tb && (tb.type === 'image' || tb.type === 'hero')) { select(tb.id); openMedia(tb.type === 'image' ? 'src' : 'image', [...e.dataTransfer.files]); return; }
+  insert('image', indexAt(e.clientY)); openMedia('src', [...e.dataTransfer.files]);
+}, true);
+
+renderAll(); syncHist();
+</script>
+</body>
+</html>

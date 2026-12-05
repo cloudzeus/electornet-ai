@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requirePermission, hasPermission } from "@/lib/rbac/guard";
 import { audit } from "@/lib/rbac/audit";
 import { duplicatePromotion } from "@/lib/promo/admin";
-import { applyVisuals, copyBanners, copyCampaign, linkPages, wizardData, wizardPromos, wizardSources } from "@/lib/promo/banner-wizard";
+import { applyVisuals, copyBanners, copyCampaign, wizardData, wizardPromos, wizardSources } from "@/lib/promo/banner-wizard";
 import type { VisualSwap, WizardScope } from "@/lib/promo/banner-wizard-core";
 
 const PERM = "catalog.promos.write";
@@ -18,11 +18,6 @@ export async function wizardSourcesAction(exclude: WizardScope | null) {
 export async function wizardDataAction(target: WizardScope) {
   await requirePermission(PERM);
   return wizardData(scope(target));
-}
-
-export async function linkPagesAction() {
-  await requirePermission(PERM);
-  return linkPages();
 }
 
 export async function wizardPromosAction() {

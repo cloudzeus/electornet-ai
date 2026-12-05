@@ -809,7 +809,8 @@ button.rounded-full:active, a.rounded-full:active {
   --fs-14: clamp(0.8125rem, 0.7411rem + 0.1116vw, 0.875rem);
   --fs-15: clamp(0.875rem, 0.8036rem + 0.1116vw, 0.9375rem);
 }
-.eu-admin[data-density="compact"] table :is(th, td) {
+/* όχι μέσα σε email που αποδίδεται στη σελίδα (σχεδιαστής newsletter): εκεί τα κενά τα ορίζει το email */
+.eu-admin[data-density="compact"] table :is(th, td):not([data-email] *) {
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
 }

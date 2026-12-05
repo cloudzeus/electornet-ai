@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/rbac/audit";
 import type { StickerParams } from "@/lib/stickers/model";
 import { normalizeBannerDesign } from "./banner-design";
-import { SITE_PAGES, VISUAL_KINDS, bannerCopy, swapVisuals, type LinkPage, type VisualSwap, type WizardData, type WizardScope, type WizardSource } from "./banner-wizard-core";
+import { VISUAL_KINDS, bannerCopy, swapVisuals, type LinkPage, type VisualSwap, type WizardData, type WizardScope, type WizardSource } from "./banner-wizard-core";
 import { saveCampaign, setMembership } from "./campaigns";
 
 const LIVE_AD = { status: { not: "archived" } } as const;
@@ -37,15 +37,6 @@ export async function wizardSources(exclude: WizardScope | null): Promise<Wizard
     ...campaigns.map((c) => ({ kind: "campaign" as const, id: c.id, code: c.code!, title: c.title, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(), ads: ads.filter((a) => a.campaignId === c.id).map(thumb) })),
     ...promos.map((p) => ({ kind: "promotion" as const, id: p.id, code: p.code, title: p.name, startsAt: p.startsAt?.toISOString() ?? null, endsAt: p.endsAt?.toISOString() ?? null, ads: ads.filter((a) => a.promotionId === p.id).map(thumb) })),
   ];
-}
-
-/** Προτάσεις για τον σύνδεσμο ενός banner: οι βασικές σελίδες, οι κύριες κατηγορίες (/k/…) και οι δημοσιευμένες landing pages. */
-export async function linkPages(): Promise<LinkPage[]> {
-  const [cats, lands] = await Promise.all([
-    db.category.findMany({ where: { depth: 0, active: true }, orderBy: { sortNo: "asc" }, select: { slug: true, name: true } }),
-    db.landingPage.findMany({ where: { status: "published" }, orderBy: { updatedAt: "desc" }, take: 30, select: { slug: true, title: true } }),
-  ]);
-  return [...SITE_PAGES, ...cats.map((c) => ({ href: `/k/${c.slug}`, label: c.name, kind: "Κατηγορία" as const })), ...lands.map((l) => ({ href: `/prosfores/${l.slug}`, label: l.title, kind: "Landing page" as const }))];
 }
 
 /**

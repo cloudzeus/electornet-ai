@@ -123,3 +123,82 @@ test("text: χωρίς HTML tags, με συνδέσμους", () => {
   assert.ok(text.includes("https://www.euronics.gr/p/tv-55?utm_source=newsletter"));
   assert.ok(text.includes("Κείμενο"));
 });
+
+test("ζώνη με φόντο και εικόνα φόντου: bgcolor + background + CSS ανά τρόπο", () => {
+  const { html } = base([{ type: "heading", text: "Α", style: { bg: "#122A58", bgImage: "/u/bg.email.jpg", bgMode: "repeat", bgPos: "top" } }]);
+  assert.match(html, /bgcolor="#122A58"/);
+  assert.match(html, /background="https:\/\/app\.euronics\.gr\/u\/bg\.email\.jpg"/);
+  assert.match(html, /background-repeat:repeat;background-position:center top/);
+  assert.match(html, /color:#FFFFFF/); // λευκό κείμενο σε σκούρο φόντο
+});
+
+test("γραμματοσειρά: Google font στο <head> και στη ζώνη", () => {
+  const { html } = base([{ type: "text", body: "x", style: { font: "noto-serif" } }]);
+  assert.ok(html.includes("family=Manrope") && html.includes("family=Noto+Serif"));
+  assert.ok(html.includes("'Noto Serif', Georgia"));
+});
+
+test("ορατότητα: μόνο υπολογιστής / μόνο κινητό", () => {
+  const { html } = base([{ type: "text", body: "α", style: { show: "desktop" } }, { type: "text", body: "β", style: { show: "mobile" } }]);
+  assert.ok(html.includes('class="nl-desk"'));
+  assert.match(html, /class="nl-mob" style="display:none/);
+});
+
+test("νέες ζώνες: τίτλος, εικόνα, εικόνα+κείμενο, κουπόνι, Ερμής· **έντονα** στο κείμενο", () => {
+  const r = base([
+    { type: "heading", text: "Επικεφαλίδα" },
+    { type: "image", src: "/u/a.email.png", alt: "Εικ", href: "/k/tv" },
+    { type: "split", image: "/u/b.email.jpg", alt: "Β", title: "Τίτλος Β", body: "**Μόνο** σήμερα", label: "Δες", href: "/b", side: "right" },
+    { type: "coupon", code: "BF26", text: "Έκπτωση", until: "30/11" },
+    { type: "ermis", quote: "Πάρε OLED" },
+    { type: "divider" },
+    { type: "spacer", h: 24 },
+  ]);
+  for (const s of ["Επικεφαλίδα", "a.email.png", "dir=\"rtl\"", "<b>Μόνο</b>", "BF26", "Ισχύει έως 30/11", "Πάρε OLED"]) assert.ok(r.html.includes(s), s);
+  assert.ok(r.text.includes("Μόνο σήμερα") && r.text.includes("ΚΩΔΙΚΟΣ: BF26"));
+  assert.ok(!r.html.includes("/api/img/email?src=%2Fu%2Fa.email.png")); // έτοιμο αντίγραφο email: χωρίς μετατροπή 360px
+});
+
+test("μέγεθος και πάχος ανά κομμάτι κειμένου· χωρίς τιμή η παλιά εμφάνιση", () => {
+  const p = new Map([["1", prod()]]);
+  const def = base([{ type: "products", ids: ["1"] }], p).html;
+  assert.ok(def.includes("font-size:15px;font-weight:700;line-height:1.3") && def.includes("font-size:17px;font-weight:800"));
+  const { html } = base([{ type: "products", ids: ["1"], style: { titleSize: 18, titleWeight: 400, priceSize: 24, btnWeight: 600, textSize: 12 } }], p);
+  assert.ok(html.includes("font-size:18px;font-weight:400;line-height:1.3"));
+  assert.ok(html.includes("font-size:24px;font-weight:800"));
+  assert.ok(html.includes("font-size:16px;font-weight:600"));
+  assert.ok(html.includes("font-size:12px;font-weight:700"));
+  assert.ok(base([{ type: "heading", text: "Α", style: { size: "M" } }]).html.includes("font-size:20px;font-weight:800"));
+});
+
+test("περιθώρια ζώνης: πλάγια μέσα στο φόντο, εξωτερικά σε άλλο χρώμα = κάρτα με γωνίες", () => {
+  const { html } = base([{ type: "heading", text: "Α", style: { bg: "#F5F6F9", padX: 0, mTop: 16, mBottom: 8, mX: 24, mBg: "#FFFFFF" } }]);
+  assert.ok(html.includes("padding:16px 24px 8px;background-color:#FFFFFF"));
+  assert.match(html, /padding:28px 0px 28px;border-radius:14px/);
+  assert.ok(html.includes('class="nl-mx"'));
+  assert.ok(!/class="nl-pad"[^>]*#F5F6F9/.test(html)); // 0 πλάγια = ως τις άκρες και στο κινητό
+});
+
+test("κουμπί: γωνίες από τον χρήστη (χωρίς τιμή χάπι), κενό ανάλογο με τα γράμματα", () => {
+  const def = base([{ type: "cta", label: "Δες", href: "/x" }]).html;
+  assert.ok(def.includes("padding:14px 26px") && def.includes("border-radius:999px"));
+  const { html } = base([{ type: "cta", label: "Δες", href: "/x", style: { btnRadius: 4, btnSize: 12 } }]);
+  assert.ok(html.includes("padding:11px 19px") && html.includes("border-radius:4px") && !html.includes("border-radius:999px"));
+});
+
+test("εξωτερικό περιθώριο χωρίς δικό του χρώμα: κρατά το φόντο της ζώνης, χωρίς γωνίες", () => {
+  const { html } = base([{ type: "text", body: "α", style: { bg: "#1D428A", mTop: 4, mBottom: 4, mX: 24 } }]);
+  assert.ok(html.includes('bgcolor="#1D428A" style="padding:4px 24px 4px;background-color:#1D428A"'));
+  assert.ok(!html.includes("border-radius:14px"));
+});
+
+test("απόσταση γραμμάτων: μόνο όταν οριστεί· ο κωδικός κουπονιού έχει 4px από πριν", () => {
+  assert.ok(!base([{ type: "text", body: "α" }]).html.includes("letter-spacing"));
+  assert.ok(base([{ type: "text", body: "α", style: { textSpacing: 1.5 } }]).html.includes("font-size:16px;font-weight:400;line-height:1.55;letter-spacing:1.5px"));
+  assert.ok(base([{ type: "coupon", code: "BF26", text: "", until: "" }]).html.includes("font-weight:800;line-height:1.35;letter-spacing:4px"));
+});
+
+test("διάστιχο ανά κομμάτι: προεπιλογή ζώνης ή τιμή χρήστη", () => {
+  assert.ok(base([{ type: "text", body: "α" }]).html.includes("font-size:16px;font-weight:400;line-height:1.55"));
+  assert.ok(base([{ type: "text", body: "α", style: { textLine: 2 } }]).html.includes("font-size:16px;font-weight:400;line-height:2"));
+});

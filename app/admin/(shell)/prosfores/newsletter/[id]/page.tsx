@@ -2,14 +2,15 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FolderKanban, ListChecks } from "lucide-react";
-import { requirePermission } from "@/lib/rbac/guard";
+import { hasPermission, requirePermission } from "@/lib/rbac/guard";
+import { emailCtx } from "@/lib/email/layout";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings/store";
 import { transportReady } from "@/lib/email/send";
 import { audienceSpec, contentHash, startCheck, type Block } from "@/lib/newsletter/core";
 import { productCards } from "@/lib/newsletter/draft";
 import { renderForWeb } from "@/lib/newsletter/dispatch";
-import { maskEmails, NEWSLETTER_STATUS, resumeBlock, toForm } from "@/lib/newsletter/edit";
+import { maskEmails, NEWSLETTER_STATUS, productIdsOf, resumeBlock, toForm } from "@/lib/newsletter/edit";
 import { PromoTabs } from "@/components/admin/promos/PromoTabs";
 import { Badge } from "@/components/admin/orders/ui";
 import { NewsletterControls, NewsletterEditor, NewsletterPreview, type ProductInfo } from "@/components/admin/promos/NewsletterEditor";
@@ -106,14 +107,15 @@ export default async function NewsletterPage({ params }: { params: Promise<{ id:
   if (n.status === "draft") {
     const blocks = (Array.isArray(n.blocks) ? n.blocks : []) as unknown as Block[];
     const form = toForm(n);
-    const ids = form.productIds;
-    const [{ data, secrets }, segments, me, staff, rows, cards] = await Promise.all([
+    const ids = productIdsOf(form.blocks);
+    const [{ data, secrets }, segments, me, staff, rows, cards, ctx] = await Promise.all([
       getSetting("email"),
       db.segment.findMany({ where: { archived: false }, orderBy: { name: "asc" }, select: { id: true, name: true, members: true } }),
       db.staff.findUnique({ where: { id: user.id }, select: { email: true } }),
       db.staff.findMany({ where: { active: true }, orderBy: { name: "asc" }, take: 300, select: { email: true, name: true } }),
       ids.length ? db.product.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, brand: { select: { name: true } } } }) : [],
       productCards(ids),
+      emailCtx(),
     ]);
     const products: Record<string, ProductInfo> = {};
     for (const r of rows) {
@@ -133,6 +135,7 @@ export default async function NewsletterPage({ params }: { params: Promise<{ id:
           restricted: audienceSpec(n.audience).emails?.length ?? null,
           products, segments: segments.map((s) => ({ id: s.id, label: `${s.name} (${s.members.toLocaleString("el-GR")} μέλη)` })),
           me: me?.email ?? "", staff, html,
+          ctx, cards: Object.fromEntries(cards), canUpload: hasPermission(user, "cms.media.write"),
         }} />
       </div>
     );

@@ -12,58 +12,64 @@ test("href: javascript:, data:, //άλλο-site, σχετικό χωρίς / κ�
   for (const h of ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x", "//evil.com/x", "prosfores", "", "  ", "vbscript:x", "https://", "/\\evil.com"]) assert.equal(safeHref(h), null, h);
 });
 
-const base: NewsletterForm = {
-  title: "Newsletter · ΔΟΚΙΜΗ 2030",
-  subject: "Θέμα",
-  preheader: "Preheader",
-  hero: { image: "", alt: "Εικόνα", href: "/prosfores/x", headline: "Τίτλος", sub: "Υπότιτλος" },
-  intro: "Κείμενο",
-  productIds: ["p1", "p2"],
-  cta: { label: "Δείτε", href: "/prosfores/x" },
-  segmentId: null,
-};
-
-test("φόρμα → blocks με σταθερή σειρά· κενά μέρη παραλείπονται", () => {
-  assert.deepEqual(fromForm(base).blocks.map((b) => b.type), ["hero", "text", "products", "cta"]);
-  const b = fromForm({ ...base, hero: null, intro: "  ", productIds: [], cta: null }).blocks;
-  assert.deepEqual(b, []);
-});
+const blocks0: Block[] = [
+  { type: "hero", image: null, alt: "Εικόνα", href: "/prosfores/x", headline: "Τίτλος", sub: "Υπότιτλος" },
+  { type: "text", body: "Κείμενο" },
+  { type: "products", ids: ["p1", "p2"] },
+  { type: "cta", label: "Δείτε", href: "/prosfores/x" },
+];
+const base: NewsletterForm = { title: "Newsletter · ΔΟΚΙΜΗ 2030", subject: "Θέμα", preheader: "Preheader", blocks: blocks0, segmentId: null };
+const withBlock = (b: Record<string, unknown>) => ({ ...base, blocks: [...blocks0, b as unknown as Block] });
 
 test("blocks του αυτόματου προχείρου → φόρμα → ίδια blocks (το αποτύπωμα δεν αλλάζει)", () => {
-  const blocks: Block[] = [
-    { type: "hero", image: null, alt: "Α", href: "/prosfores/a", headline: "Α", sub: "Ισχύει έως 31/10/2030" },
-    { type: "text", body: "Εισαγωγή" },
-    { type: "products", ids: ["x", "y"] },
-    { type: "cta", label: "Δείτε την προσφορά", href: "/prosfores/a" },
-  ];
-  const form = toForm({ title: "t", subject: "s", preheader: "p", blocks, audience: {} });
-  assert.deepEqual(fromForm(form).blocks, blocks);
+  const form = toForm({ title: "t", subject: "s", preheader: "p", blocks: blocks0, audience: {} });
+  assert.deepEqual(fromForm(form).blocks, blocks0);
+  const r = sanitizeNewsletter({ ...form, title: "t" });
+  assert.ok(r.ok);
+  if (r.ok) assert.deepEqual(r.value.blocks, blocks0);
+});
+
+test("toForm: άγνωστοι τύποι αγνοούνται", () => {
+  assert.equal(toForm({ title: "t", subject: "s", preheader: "p", blocks: [{ type: "x" }, null, ...blocks0], audience: {} }).blocks.length, 4);
 });
 
 test("sanitize: λάθος σύνδεσμος → ελληνικό σφάλμα, χωρίς αποθήκευση", () => {
-  const r = sanitizeNewsletter({ ...base, cta: { label: "Δείτε", href: "javascript:alert(1)" } });
+  const r = sanitizeNewsletter(withBlock({ type: "cta", label: "Δείτε", href: "javascript:alert(1)" }));
   assert.equal(r.ok, false);
   if (!r.ok) assert.match(r.errors.join(" "), /σύνδεσμος/i);
 });
 
-test("sanitize: εικόνα hero μόνο http(s) ή σχετική", () => {
-  assert.equal(sanitizeNewsletter({ ...base, hero: { ...base.hero!, image: "javascript:x" } }).ok, false);
-  const ok = sanitizeNewsletter({ ...base, hero: { ...base.hero!, image: "https://cdn.x/a.jpg" } });
-  assert.ok(ok.ok);
+test("sanitize: εικόνα μόνο http(s) ή σχετική· ζώνη «Εικόνα» χωρίς εικόνα απορρίπτεται", () => {
+  assert.equal(sanitizeNewsletter(withBlock({ type: "image", src: "javascript:x", alt: "" })).ok, false);
+  assert.equal(sanitizeNewsletter(withBlock({ type: "image", src: "", alt: "" })).ok, false);
+  assert.ok(sanitizeNewsletter(withBlock({ type: "image", src: "https://cdn.x/a.email.jpg", alt: "α" })).ok);
 });
 
-test("sanitize: σκληρά όρια (θέμα 150, preheader 200, εισαγωγή 2000) — τα προτεινόμενα δεν μπλοκάρουν", () => {
-  assert.ok(sanitizeNewsletter({ ...base, subject: "α".repeat(100), preheader: "β".repeat(150), intro: "γ".repeat(900) }).ok);
+test("sanitize: σκληρά όρια (θέμα 150, preheader 200, κείμενο 2000) — τα προτεινόμενα δεν μπλοκάρουν", () => {
+  assert.ok(sanitizeNewsletter({ ...base, subject: "α".repeat(100), preheader: "β".repeat(150) }).ok);
   assert.equal(sanitizeNewsletter({ ...base, subject: "α".repeat(151) }).ok, false);
   assert.equal(sanitizeNewsletter({ ...base, preheader: "β".repeat(201) }).ok, false);
-  assert.equal(sanitizeNewsletter({ ...base, intro: "γ".repeat(2001) }).ok, false);
+  assert.equal(sanitizeNewsletter(withBlock({ type: "text", body: "γ".repeat(2001) })).ok, false);
   assert.equal(sanitizeNewsletter({ ...base, subject: "  " }).ok, false);
 });
 
-test("sanitize: έως 12 προϊόντα, χωρίς διπλά", () => {
-  const r = sanitizeNewsletter({ ...base, productIds: ["a", "a", "b"] });
+test("sanitize: έως 12 προϊόντα σε όλο το newsletter, χωρίς διπλά", () => {
+  const r = sanitizeNewsletter({ ...base, blocks: [{ type: "products", ids: ["a", "a", "b"] }] });
   assert.ok(r.ok && r.value.blocks.some((b) => b.type === "products" && b.ids.join() === "a,b"));
-  assert.equal(sanitizeNewsletter({ ...base, productIds: Array.from({ length: 13 }, (_, i) => `p${i}`) }).ok, false);
+  const many = (n: number, k: string) => ({ type: "products", ids: Array.from({ length: n }, (_, i) => `${k}${i}`) });
+  assert.equal(sanitizeNewsletter({ ...base, blocks: [many(7, "x"), many(6, "y")] as Block[] }).ok, false);
+});
+
+test("sanitize: εμφάνιση — μόνο γνωστά κλειδιά, hex χρώματα, εικόνα φόντου με έλεγχο", () => {
+  const r = sanitizeNewsletter({ ...base, blocks: [{ type: "heading", text: "Α", style: { bg: "#122a58", color: "red", font: "comic", padTop: 13, evil: 1, bgImage: "/u/bg.email.jpg", bgMode: "repeat" } } as unknown as Block] });
+  assert.ok(r.ok);
+  if (r.ok) assert.deepEqual(r.value.blocks[0].style, { bg: "#122A58", padTop: 12, bgImage: "/u/bg.email.jpg", bgMode: "repeat" });
+  assert.equal(sanitizeNewsletter({ ...base, blocks: [{ type: "heading", text: "Α", style: { bgImage: "javascript:x" } } as unknown as Block] }).ok, false);
+});
+
+test("sanitize: κενό newsletter και πάνω από 40 ζώνες απορρίπτονται", () => {
+  assert.equal(sanitizeNewsletter({ ...base, blocks: [] }).ok, false);
+  assert.equal(sanitizeNewsletter({ ...base, blocks: Array.from({ length: 41 }, () => ({ type: "divider" }) as Block) }).ok, false);
 });
 
 test("sanitize: κοινό = {} ή { segmentId }", () => {

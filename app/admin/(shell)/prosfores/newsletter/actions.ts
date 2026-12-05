@@ -8,7 +8,8 @@ import { LISTED } from "@/lib/data/db-catalog";
 import { audienceSpec, contentHash, emailsFromTable, isTestMode, validateSchedule } from "@/lib/newsletter/core";
 import { aiCopy, draftFromCampaign, draftFromPromotion, newsletterFacts, productCards } from "@/lib/newsletter/draft";
 import { cancelNewsletter, estimateAudience, renderForWeb, resumeNewsletter, scheduleNewsletter, sendTest, stopNewsletter } from "@/lib/newsletter/dispatch";
-import { athensLocal, fromForm, isNight, safeHref, sanitizeNewsletter, type CopyField, type NewsletterForm } from "@/lib/newsletter/edit";
+import { athensLocal, isNight, previewBlocks, sanitizeNewsletter, type CopyField, type NewsletterForm } from "@/lib/newsletter/edit";
+import { prepareEmailImage } from "@/lib/media/email-image";
 
 /**
  * Ενέργειες της σελίδας «Newsletter» των προσφορών. Όλες με δικαίωμα `marketing.newsletter.write`.
@@ -144,7 +145,7 @@ export async function previewHtml(id: string, form?: NewsletterForm): Promise<{ 
   try {
     let src = n;
     if (form) {
-      const blocks = fromForm(form).blocks.map((b) => (b.type === "hero" ? { ...b, href: safeHref(b.href) ?? "#", image: b.image && safeHref(b.image) && !/^mailto:/i.test(b.image) ? b.image : null } : b.type === "cta" ? { ...b, href: safeHref(b.href) ?? "#" } : b.type === "products" ? { ...b, ids: b.ids.slice(0, 12) } : b));
+      const blocks = previewBlocks(form.blocks);
       src = { ...n, subject: String(form.subject ?? ""), preheader: String(form.preheader ?? ""), blocks: blocks as unknown as Prisma.JsonValue };
     }
     const html = await renderForWeb(src);
@@ -174,6 +175,17 @@ export async function searchProducts(q: string): Promise<{ id: string; title: st
   const rows = await db.product.findMany({ where: { AND: [LISTED, { OR: [{ title: { contains: s, mode: "insensitive" } }, { sku: { contains: s, mode: "insensitive" } }, { ean: s }, { erpCode: s }] }] }, take: 20, orderBy: { title: "asc" }, select: { id: true } });
   const cards = await productCards(rows.map((r) => r.id));
   return [...cards.entries()].map(([id, c]) => ({ id, title: c.title, brand: c.brand, price: c.price, listPrice: c.listPrice, image: c.image }));
+}
+
+/**
+ * Εικόνα για το newsletter: αν δεν είναι JPG/PNG/GIF ή είναι πάνω από 1200px, γράφεται αντίγραφο email (JPG σε λευκό ή PNG με
+ * διαφάνεια, έως 1200px)· αλλιώς μένει ως έχει. Επιστρέφει τη διεύθυνση και τι έγινε, για να το δει ο χρήστης.
+ */
+export async function prepareImage(src: string) {
+  await requirePermission(PERM);
+  const s = String(src ?? "").trim();
+  if (!s || s.length > 2000) return { ok: false as const, error: "Δεν δόθηκε εικόνα." };
+  try { return await prepareEmailImage(s); } catch (e) { return fail(e); }
 }
 
 // ---- δοκιμή / αποστολή ----
