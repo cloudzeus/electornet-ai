@@ -5187,6 +5187,31 @@
    }
   },
   {
+   "route": "/admin/softone/timologiakes",
+   "slug": "softone.timologiakes",
+   "file": "app/admin/(shell)/softone/timologiakes/page.tsx",
+   "title": "Τιμολογιακές πολιτικές SoftOne",
+   "doc": "Τιμολογιακές πολιτικές (Συμφωνίες) του SoftOne, μόνο Super Admin· όλο το περιεχόμενο στο PricingPoliciesView.",
+   "perm": "super-admin",
+   "nav": {
+    "group": "SoftOne ERP",
+    "label": "Τιμολογιακές πολιτικές"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "pricing.cascade",
+    "pricing.ring",
+    "pricing.guide",
+    "pricing.explorer",
+    "pricing.flow",
+    "pricing.rule",
+    "pricing.map3d"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
    "route": "/admin/staff",
    "slug": "staff",
    "file": "app/admin/(shell)/staff/page.tsx",
@@ -8056,6 +8081,39 @@
   ],
   "s1log.list": [
    "components/admin/softone/S1LogView.tsx"
+  ],
+  "pricing.cascade": [
+   "components/admin/softone/pricing/Cascade3D.tsx"
+  ],
+  "pricing.ring": [
+   "components/admin/softone/pricing/DiscountRing.tsx"
+  ],
+  "pricing.guide": [
+   "components/admin/softone/pricing/FlowGuide.tsx"
+  ],
+  "pricing.explorer": [
+   "components/admin/softone/pricing/PolicyExplorer.tsx"
+  ],
+  "pricing.flow": [
+   "components/admin/softone/pricing/PolicyExplorer.tsx"
+  ],
+  "pricing.rule": [
+   "components/admin/softone/pricing/PolicyExplorer.tsx"
+  ],
+  "pricing.map3d": [
+   "components/admin/softone/pricing/PolicyExplorer.tsx"
+  ],
+  "pricing.how": [
+   "components/admin/softone/pricing/PricingPoliciesView.tsx"
+  ],
+  "pricing.usage": [
+   "components/admin/softone/pricing/PricingPoliciesView.tsx"
+  ],
+  "pricing.simulate": [
+   "components/admin/softone/pricing/PricingPoliciesView.tsx"
+  ],
+  "pricing.refresh": [
+   "components/admin/softone/pricing/PricingPoliciesView.tsx"
   ],
   "foreign.pathcats.coverage": [
    "components/data-import/PathCategoryMapper.tsx"
