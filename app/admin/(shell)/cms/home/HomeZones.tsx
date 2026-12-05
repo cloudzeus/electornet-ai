@@ -7,9 +7,9 @@ import { catalogTree, type CatNode } from "@/lib/data/db-catalog";
 import { getLiveHeroSlides, heroDealInfo } from "@/lib/cms/hero-slides";
 import { homeDeals } from "@/lib/cms/home-deals";
 import { getServiceList } from "@/lib/services/catalog";
-import { getGuidesFull } from "@/lib/data/repo";
+import { blogGuides } from "@/lib/blog/store";
 import { GUIDES } from "@/lib/guides/smart";
-import { DEFAULT_GUIDE_ARTICLES } from "@/lib/cms/home-sections";
+import { guideDefaults } from "@/lib/cms/home-sections";
 import { homeHealth } from "@/lib/cms/home-health";
 import { getPlans } from "@/lib/cms/home-plans";
 
@@ -19,11 +19,11 @@ export async function HomeZones({ focus }: { focus?: string }) {
   const [doc, tree, heroDeal, slides, auto, serviceList] = await Promise.all([
     getHomeDoc(), catalogTree(), heroDealInfo().catch(() => null), getLiveHeroSlides().catch(() => []), homeDeals({ source: "auto", limit: 12 }).catch(() => null), getServiceList(),
   ]);
-  const [articles, health, plans] = await Promise.all([getGuidesFull(), homeHealth(doc.draft).catch(() => ({ empty: {}, issues: [] })), getPlans().catch(() => ({ scenarios: [], review: null }))]);
+  const [articles, health, plans] = await Promise.all([blogGuides(), homeHealth(doc.draft).catch(() => ({ empty: {}, issues: [] })), getPlans().catch(() => ({ scenarios: [], review: null }))]);
   const scheduled = plans.scenarios.filter((x) => x.status === "scheduled" && x.publishAt).map((x) => ({ name: x.name, publishAt: x.publishAt! })).sort((a, b) => Date.parse(a.publishAt) - Date.parse(b.publishAt));
   const lists = {
     "smart-guides": { options: Object.values(GUIDES).map((g) => ({ key: g.kind, title: g.title, image: g.image })), defaults: Object.keys(GUIDES) },
-    guides: { options: articles.map((g) => ({ key: g.slug, title: g.title, subtitle: g.excerpt, image: g.image ?? null })), defaults: DEFAULT_GUIDE_ARTICLES },
+    guides: { options: articles.map((g) => ({ key: g.slug, title: g.title, subtitle: g.excerpt, image: g.image ?? null })), defaults: guideDefaults(articles.map((g) => g.slug)) },
   };
   const services = serviceList.map((s) => ({ slug: s.slug, title: s.title, blurb: s.blurb, priceFrom: s.priceFrom ?? null }));
   const live = { heroDeal, slides: slides.length, autoDeals: auto?.source === "auto" ? auto.products.length : 0 };

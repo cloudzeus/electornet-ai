@@ -182,6 +182,8 @@ export interface Store {
 
 export interface Guide {
   slug: string;
+  /** η σελίδα του οδηγού (άρθρο του Blog)· χωρίς αυτήν: /blog/<slug> */
+  href?: string;
   kicker: string;
   minutes: number;
   title: string;
@@ -289,24 +291,6 @@ export interface Policy {
   updated?: string;
   /** Text copied verbatim from the live euronics.gr page (not condensed). */
   verbatim?: boolean;
-}
-
-/* ---------------- Dynamic content (CMS) ---------------- */
-
-/** @dynamic Νέα & ανακοινώσεις — source: CMS (headless, π.χ. Strapi/Payload) ή SoftOne «Ανακοινώσεις». One record per item. */
-export interface NewsItem {
-  slug: string;
-  title: string;
-  excerpt: string;
-  /** ISO date */
-  date: string;
-  category: "prosfores" | "katastimata" | "etaireia" | "proionta" | "ekdiloseis";
-  image?: string;
-  body?: string[];
-  cta?: { label: string; href: string };
-  /** Where the record comes from — drives the byline and the cache TTL. */
-  source?: "cms" | "erp" | "social";
-  featured?: boolean;
 }
 
 /* ---------------- Account (ERP-bound) ---------------- */

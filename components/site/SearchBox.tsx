@@ -145,7 +145,7 @@ export function SearchBox({ compact = false, categories: navCategories = demoCat
     ? (ans?.products ?? []).map((p) => ({ href: `/proion/${p.slug}`, term: q }))
     : res
     ? q
-      ? [...res.products.map((p) => ({ href: `/proion/${p.slug}`, term: q })), ...res.categories.map((c) => ({ href: c.href, term: q })), ...res.guides.map((g) => ({ href: `/odigoi/${g.slug}`, term: q }))]
+      ? [...res.products.map((p) => ({ href: `/proion/${p.slug}`, term: q })), ...res.categories.map((c) => ({ href: c.href, term: q })), ...res.guides.map((g) => ({ href: `/blog/${g.slug}`, term: q }))]
       : [...recent.map((r) => ({ href: `/anazitisi?q=${encodeURIComponent(r)}`, term: r })), ...res.popular.map((r) => ({ href: `/anazitisi?q=${encodeURIComponent(r)}`, term: r }))]
     : [];
 
@@ -418,7 +418,7 @@ export function SearchBox({ compact = false, categories: navCategories = demoCat
                       {res.guides.map((g) => (
                         <li key={g.slug}>
                           {row(
-                            `/odigoi/${g.slug}`,
+                            `/blog/${g.slug}`,
                             q,
                             <div className="flex items-center gap-2 px-2 py-2">
                               <BookOpen className="size-4 text-eu-blue shrink-0" aria-hidden />

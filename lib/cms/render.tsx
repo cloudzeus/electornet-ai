@@ -14,7 +14,8 @@ import { GuidesBand } from "@/components/widgets/GuidesBand";
 import { SmartGuidesBand } from "@/components/widgets/SmartGuidesBand";
 import { NewsBand } from "@/components/widgets/NewsBand";
 import { CampaignSpotlight, type VendorCampaign } from "@/components/widgets/CampaignSpotlight";
-import { getNews } from "@/lib/data/repo";
+import { asGuide, categoryPosts } from "@/lib/blog/store";
+import { HOME_CATS } from "@/lib/blog/model";
 import { NewsletterBand } from "@/components/widgets/NewsletterBand";
 import { Reveal } from "@/components/motion/Reveal";
 import { getHeroDeal, getHeroServices, getLiveHeroSlides } from "@/lib/cms/hero-slides";
@@ -26,9 +27,8 @@ import { bannerProducts, bannerSticker } from "@/lib/promo/banner-products";
 import { DesignedBanner } from "@/components/promo/DesignedBanner";
 import { BlockHead, BrandFrame } from "@/components/brand/BrandFrame";
 import { EURONICS_THEME } from "./info-pages";
-import { DEFAULT_GUIDE_ARTICLES, homeServiceSlugs, orderedVisible, resolveFacts } from "./home-sections";
+import { guideDefaults, homeServiceSlugs, orderedVisible, resolveFacts } from "./home-sections";
 import { GUIDES, type GuideKind } from "@/lib/guides/smart";
-import { getGuidesFull } from "@/lib/data/repo";
 import type { Category } from "@/lib/data/types";
 import { getCategories, getNearestStoreWithGeo, getProduct, getServices } from "@/lib/data/catalog";
 
@@ -113,17 +113,22 @@ const registry: Record<string, Renderer> = {
     if (!p.campaigns?.length) return null;
     return <CampaignSpotlight key={w.id} campaigns={p.campaigns} title={p.title} kicker={p.kicker} link={p.link} zoneNo={w.zoneNo} />;
   },
-  "news-band": async (w) => { const items = await getNews({ limit: (w.props as { limit?: number }).limit ?? 3 }); return items.length ? <NewsBand key={w.id} items={items} zoneNo={w.zoneNo} /> : null; },
+  // «Νέα» και «Οδηγοί αγοράς» = άρθρα του Blog (κατηγορίες HOME_CATS). Αν το Blog δεν απαντήσει, η ζώνη απλώς δεν φαίνεται.
+  "news-band": async (w) => {
+    const { slug, posts } = await categoryPosts(HOME_CATS.news, (w.props as { limit?: number }).limit ?? 3).catch(() => ({ slug: HOME_CATS.news, posts: [] }));
+    return posts.length ? <NewsBand key={w.id} items={posts} allHref={`/blog/k/${slug}`} zoneNo={w.zoneNo} /> : null;
+  },
   "smart-guides": async (w) => {
     const keys = Object.keys(GUIDES);
     const kinds = orderedVisible((w.props as Record<string, unknown>).smart, keys, keys) as GuideKind[];
     return kinds.length ? <SmartGuidesBand key={w.id} kinds={kinds} zoneNo={w.zoneNo} /> : null;
   },
   guides: async (w) => {
-    const all = await getGuidesFull();
-    const by = new Map(all.map((g) => [g.slug, g]));
-    const list = orderedVisible((w.props as Record<string, unknown>).articles, all.map((g) => g.slug), DEFAULT_GUIDE_ARTICLES).map((s) => by.get(s)!).filter(Boolean);
-    return list.length ? <GuidesBand key={w.id} guides={list} zoneNo={w.zoneNo} /> : null;
+    const { slug, posts } = await categoryPosts(HOME_CATS.guides).catch(() => ({ slug: HOME_CATS.guides, posts: [] }));
+    const by = new Map(posts.map((p) => [p.slug, asGuide(p)]));
+    const known = posts.map((p) => p.slug);
+    const list = orderedVisible((w.props as Record<string, unknown>).articles, known, guideDefaults(known)).map((s) => by.get(s)!).filter(Boolean);
+    return list.length ? <GuidesBand key={w.id} guides={list} allHref={`/blog/k/${slug}`} zoneNo={w.zoneNo} /> : null;
   },
   newsletter: async (w) => <NewsletterBand key={w.id} zoneNo={w.zoneNo} />,
 };

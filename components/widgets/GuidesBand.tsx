@@ -14,15 +14,15 @@ const TONE = { blue: "text-eu-blue", red: "text-eu-red", green: "text-eu-green" 
  * full-bleed, two secondary. Each ends in a shopping path, because this
  * is the channel for early-intent queries where marketplaces don't rank.
  */
-export function GuidesBand({ guides, zoneNo }: { guides: Guide[]; zoneNo?: number }) {
+export function GuidesBand({ guides, zoneNo, allHref = "/blog" }: { guides: Guide[]; zoneNo?: number; allHref?: string }) {
   const [lead, ...rest] = guides;
   return (
     <section className="relative bg-white eu-container" aria-labelledby="guides-title">
       <ZoneBadge no={zoneNo} />
       <div className="eu-canvas eu-gutter pt-8 @lg:pt-[38px] pb-8">
-        <SectionHead id="guides-title" kicker="Οδηγοί αγοράς" title={c.prota_katalavaineis_meta_agorazeis} link={{ label: "Όλοι οι οδηγοί →", href: "/odigoi" }} />
+        <SectionHead id="guides-title" kicker="Οδηγοί αγοράς" title={c.prota_katalavaineis_meta_agorazeis} link={{ label: "Όλοι οι οδηγοί →", href: allHref }} />
         <div className="grid grid-cols-1 @md:grid-cols-2 @lg:grid-cols-[1.4fr_1fr_1fr] gap-4">
-          <Link href={`/odigoi/${lead.slug}`} className="relative overflow-hidden rounded-lg min-h-[260px] @lg:min-h-[340px] @md:col-span-2 @lg:col-span-1 group">
+          <Link href={lead.href ?? `/blog/${lead.slug}`} className="relative overflow-hidden rounded-lg min-h-[260px] @lg:min-h-[340px] @md:col-span-2 @lg:col-span-1 group">
             {lead.image && <Image src={lead.image} alt="" fill sizes="(max-width: 1024px) 100vw, 560px" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" unoptimized={lead.image.startsWith("http")} />}
             <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(18,42,88,.94)_8%,rgba(18,42,88,.15)_78%)]" />
             <div className="relative flex flex-col justify-end p-5 text-white h-full min-h-[260px] @lg:min-h-[340px]">
@@ -35,7 +35,7 @@ export function GuidesBand({ guides, zoneNo }: { guides: Guide[]; zoneNo?: numbe
             </div>
           </Link>
           {rest.map((g) => (
-            <Link key={g.slug} href={`/odigoi/${g.slug}`} className="border border-eu-line rounded-lg overflow-hidden flex flex-col group hover:border-eu-blue">
+            <Link key={g.slug} href={g.href ?? `/blog/${g.slug}`} className="border border-eu-line rounded-lg overflow-hidden flex flex-col group hover:border-eu-blue">
               <div className="relative h-[112px] @lg:h-[140px] bg-eu-placeholder">
                 {g.image ? (
                   <Image src={g.image} alt="" fill sizes="(max-width: 768px) 100vw, 320px" className="object-cover" />

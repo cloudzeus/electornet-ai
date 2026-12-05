@@ -9,6 +9,7 @@ import { DealOfDayTile } from "@/components/widgets/DealOfDayTile";
 import { NewsletterForm } from "@/components/widgets/NewsletterForm";
 import { zonePreviewActive } from "@/lib/promo/zone-preview";
 import { BlockHead } from "./BrandFrame";
+import { HOME_CATS } from "@/lib/blog/model";
 
 /**
  * Νέα components για προσφορές και πληροφοριακές σελίδες, στο ίδιο ύφος με τη βιτρίνα (κάρτες, countdown, φόρμα
@@ -134,17 +135,17 @@ export function NewsletterBlock({ b, consent }: { b: B<"newsletter">; consent: s
   );
 }
 
-/** Οδηγοί αγοράς (από τους Οδηγούς): κάρτες με εικόνα, χρόνο ανάγνωσης και σύνδεσμο. */
+/** Οδηγοί αγοράς (άρθρα της κατηγορίας οδηγών του Blog): κάρτες με εικόνα, χρόνο ανάγνωσης και σύνδεσμο. */
 export function GuidesBlock({ b, guides }: { b: B<"guides">; guides: Guide[] }) {
   const list = (b.mode === "manual" && b.slugs?.length ? b.slugs.map((s) => guides.find((g) => g.slug === s)).filter((g): g is Guide => !!g) : guides).slice(0, Math.max(1, Math.min(8, b.limit ?? 3)));
   if (!list.length) return null;
   return (
     <section className={shell} aria-label={b.title || "Οδηγοί αγοράς"}>
-      <BlockHead kicker={b.kicker} title={b.title} right={<Link href="/odigoi" className="hidden @md:inline-flex items-center gap-1.5 font-bold text-[var(--bs-link,var(--bs-accent))] text-[length:var(--fs-15)] hover:underline shrink-0">Όλοι οι οδηγοί <ArrowRight className="size-4" aria-hidden /></Link>} />
+      <BlockHead kicker={b.kicker} title={b.title} right={<Link href={`/blog/k/${HOME_CATS.guides}`} className="hidden @md:inline-flex items-center gap-1.5 font-bold text-[var(--bs-link,var(--bs-accent))] text-[length:var(--fs-15)] hover:underline shrink-0">Όλοι οι οδηγοί <ArrowRight className="size-4" aria-hidden /></Link>} />
       <ul className="m-0 p-0 list-none grid grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 gap-3">
         {list.map((g) => (
           <li key={g.slug} className="min-w-0">
-            <Link href={g.ctaHref ?? `/odigoi/${g.slug}`} className="group h-full grid grid-rows-[auto_minmax(0,1fr)] rounded-2xl overflow-hidden bg-[var(--bs-bg2)] hover:shadow-[var(--shadow-raised)] transition-shadow">
+            <Link href={g.href ?? g.ctaHref ?? `/blog/${g.slug}`} className="group h-full grid grid-rows-[auto_minmax(0,1fr)] rounded-2xl overflow-hidden bg-[var(--bs-bg2)] hover:shadow-[var(--shadow-raised)] transition-shadow">
               <span className="relative block aspect-[16/9] bg-[var(--bs-bg)]">{g.image && <Image src={g.image} alt="" fill sizes="(max-width: 768px) 100vw, 420px" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" />}</span>
               <span className="p-4 grid gap-1.5 content-start">
                 <span className="text-[var(--bs-kicker,var(--bs-accent))] font-extrabold text-[length:var(--fs-13)] uppercase tracking-wide">{g.kicker} · {g.minutes}′</span>

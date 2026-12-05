@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-04T17:31:05.775Z",
+ "generatedAt": "2026-12-05T08:32:02.512Z",
  "routes": [
   {
    "route": "/admin",
@@ -25,6 +25,11 @@
     "dash.trend"
    ],
    "changes": [
+    {
+     "hash": "85d20b67",
+     "date": "2026-12-05T08:23:20+02:00",
+     "text": "Newsletter designer: ζώνες με drag & drop, ιδιότητες, πρότυπα και επίσημο πλαίσιο"
+    },
     {
      "hash": "274cc2a7",
      "date": "2026-12-02T14:49:46+02:00",
@@ -56,7 +61,7 @@
      "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
-   "updatedAt": "2026-12-02T14:49:46+02:00",
+   "updatedAt": "2026-12-05T08:23:20+02:00",
    "shots": {
     "desktop": "/api/help-shot/dashboard-d.jpg",
     "mobile": "/api/help-shot/dashboard-m.jpg"
@@ -631,6 +636,88 @@
     "desktop": "/api/help-shot/backups-d.jpg",
     "mobile": "/api/help-shot/backups-m.jpg"
    }
+  },
+  {
+   "route": "/admin/blog",
+   "slug": "blog",
+   "file": "app/admin/(shell)/blog/page.tsx",
+   "title": "Blog · Άρθρα",
+   "doc": "",
+   "perm": "cms.news.write",
+   "nav": {
+    "group": "Blog",
+    "label": "Άρθρα"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "blog.posts.stats",
+    "blog.posts.order",
+    "blog.posts.list"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
+   "route": "/admin/blog/[id]",
+   "slug": "blog.id",
+   "file": "app/admin/(shell)/blog/[id]/page.tsx",
+   "title": "[id]",
+   "doc": "",
+   "perm": "cms.news.write",
+   "nav": null,
+   "dynamic": true,
+   "helpKeys": [
+    "blog.post.sections",
+    "blog.post.check",
+    "blog.post.title",
+    "blog.post.template",
+    "blog.post.publish",
+    "blog.post.header",
+    "blog.post.seo"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
+   "route": "/admin/blog/katigories",
+   "slug": "blog.katigories",
+   "file": "app/admin/(shell)/blog/katigories/page.tsx",
+   "title": "Blog · Κατηγορίες",
+   "doc": "",
+   "perm": "cms.news.write",
+   "nav": {
+    "group": "Blog",
+    "label": "Κατηγορίες"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "blog.cats.tree",
+    "blog.cats.form"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
+   "route": "/admin/blog/syggrafeis",
+   "slug": "blog.syggrafeis",
+   "file": "app/admin/(shell)/blog/syggrafeis/page.tsx",
+   "title": "Blog · Συγγραφείς",
+   "doc": "",
+   "perm": "cms.news.write",
+   "nav": {
+    "group": "Blog",
+    "label": "Συγγραφείς"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "blog.authors.list"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
   },
   {
    "route": "/admin/catalog",
@@ -3724,6 +3811,11 @@
    ],
    "changes": [
     {
+     "hash": "85d20b67",
+     "date": "2026-12-05T08:23:20+02:00",
+     "text": "Newsletter designer: ζώνες με drag & drop, ιδιότητες, πρότυπα και επίσημο πλαίσιο"
+    },
+    {
      "hash": "a4d548ce",
      "date": "2026-11-29T12:17:31+02:00",
      "text": "Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα"
@@ -3737,14 +3829,9 @@
      "hash": "97a8fe07",
      "date": "2026-10-19T19:26:53+03:00",
      "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    },
-    {
-     "hash": "373b7aca",
-     "date": "2026-10-16T17:25:30+03:00",
-     "text": "Καμπάνιες (Φ1): διορθώσεις τελικού ελέγχου"
     }
    ],
-   "updatedAt": "2026-11-29T12:17:31+02:00",
+   "updatedAt": "2026-12-05T08:23:20+02:00",
    "shots": {}
   },
   {
@@ -3977,6 +4064,11 @@
    ],
    "changes": [
     {
+     "hash": "85d20b67",
+     "date": "2026-12-05T08:23:20+02:00",
+     "text": "Newsletter designer: ζώνες με drag & drop, ιδιότητες, πρότυπα και επίσημο πλαίσιο"
+    },
+    {
      "hash": "34bfc787",
      "date": "2026-11-13T15:24:24+02:00",
      "text": "Newsletter: λίστα email από Excel / CSV / επικόλληση (έως 10.000) στο «Κοινό»"
@@ -3992,7 +4084,7 @@
      "text": "Newsletter προσφοράς (7/7): διαχείριση και βοήθεια"
     }
    ],
-   "updatedAt": "2026-11-13T15:24:24+02:00",
+   "updatedAt": "2026-12-05T08:23:20+02:00",
    "shots": {
     "desktop": "/api/help-shot/prosfores.newsletter-d.jpg",
     "mobile": "/api/help-shot/prosfores.newsletter-m.jpg"
@@ -4034,6 +4126,11 @@
     "newsletter.log"
    ],
    "changes": [
+    {
+     "hash": "85d20b67",
+     "date": "2026-12-05T08:23:20+02:00",
+     "text": "Newsletter designer: ζώνες με drag & drop, ιδιότητες, πρότυπα και επίσημο πλαίσιο"
+    },
     {
      "hash": "34bfc787",
      "date": "2026-11-13T15:24:24+02:00",
@@ -4078,14 +4175,9 @@
      "hash": "cd299dc5",
      "date": "2026-10-17T05:12:10+03:00",
      "text": "Newsletter προσφοράς (5/7): αποστολή"
-    },
-    {
-     "hash": "6b564a78",
-     "date": "2026-10-17T04:55:33+03:00",
-     "text": "Newsletter προσφοράς (3/7): απόδοση email"
     }
    ],
-   "updatedAt": "2026-11-13T15:24:24+02:00",
+   "updatedAt": "2026-12-05T08:23:20+02:00",
    "shots": {}
   },
   {
@@ -5468,6 +5560,20 @@
    "shots": {}
   },
   {
+   "route": "/admin/tmp-chain",
+   "slug": "tmp-chain",
+   "file": "app/admin/(shell)/tmp-chain/page.tsx",
+   "title": "tmp-chain",
+   "doc": "",
+   "perm": "orders.read",
+   "nav": null,
+   "dynamic": false,
+   "helpKeys": [],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
    "route": "/admin/ypiresies",
    "slug": "ypiresies",
    "file": "app/admin/(shell)/ypiresies/page.tsx",
@@ -5489,6 +5595,18 @@
   }
  ],
  "recent": [
+  {
+   "hash": "85d20b67",
+   "date": "2026-12-05T08:23:20+02:00",
+   "text": "Newsletter designer: ζώνες με drag & drop, ιδιότητες, πρότυπα και επίσημο πλαίσιο",
+   "routes": [
+    "/admin",
+    "/admin/prosfores",
+    "/admin/prosfores/kampanies",
+    "/admin/prosfores/newsletter",
+    "/admin/prosfores/newsletter/[id]"
+   ]
+  },
   {
    "hash": "4663f009",
    "date": "2026-12-04T18:43:47+02:00",
@@ -5772,12 +5890,6 @@
    "date": "2026-12-03T06:19:00+02:00",
    "text": "Κέντρο εισαγωγής 14d διορθώσεις: ζεύγος ιντσών μόνο με λόγο 2,54, βάρος ποτέ σε ίντσες, Ναι/Όχι χωρίς «παρόμοιο» από άσχετες τιμές",
    "routes": []
-  },
-  {
-   "hash": "1dca92b3",
-   "date": "2026-12-03T06:12:22+02:00",
-   "text": "Κέντρο εισαγωγής 14d: σύντομη επιλογή «Αυτόματα» στη λίστα ετικετών (δεν κόβεται στο κινητό)",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -5967,6 +6079,9 @@
   ],
   "security.summary-unsent": [
    "app/admin/(shell)/asfaleia/page.tsx"
+  ],
+  "blog.posts.stats": [
+   "app/admin/(shell)/blog/page.tsx"
   ],
   "product.publish": [
    "app/admin/(shell)/catalog/[id]/page.tsx"
@@ -6510,6 +6625,42 @@
   ],
   "settings.test": [
    "components/admin/SettingsForm.tsx"
+  ],
+  "blog.authors.list": [
+   "components/admin/blog/AuthorBoard.tsx"
+  ],
+  "blog.cats.tree": [
+   "components/admin/blog/CategoryBoard.tsx"
+  ],
+  "blog.cats.form": [
+   "components/admin/blog/CategoryBoard.tsx"
+  ],
+  "blog.post.sections": [
+   "components/admin/blog/PostEditor.tsx"
+  ],
+  "blog.post.check": [
+   "components/admin/blog/PostEditor.tsx"
+  ],
+  "blog.post.title": [
+   "components/admin/blog/PostEditor.tsx"
+  ],
+  "blog.post.template": [
+   "components/admin/blog/PostEditor.tsx"
+  ],
+  "blog.post.publish": [
+   "components/admin/blog/PostEditor.tsx"
+  ],
+  "blog.post.header": [
+   "components/admin/blog/PostEditor.tsx"
+  ],
+  "blog.post.seo": [
+   "components/admin/blog/PostEditor.tsx"
+  ],
+  "blog.posts.order": [
+   "components/admin/blog/PostList.tsx"
+  ],
+  "blog.posts.list": [
+   "components/admin/blog/PostList.tsx"
   ],
   "card.peek": [
    "components/admin/catalog/CardPeek.tsx"

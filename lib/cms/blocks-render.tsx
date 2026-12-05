@@ -4,7 +4,8 @@ import type { BrandBlock } from "./brand-store";
 import { lookClass } from "@/components/site/LookStyle";
 import { autoProductIds, categoryTiles, couponBlockData, landingBlockData, liveLandings, promoBlockData, type CategoryTile, type CouponData, type LandingData, type PromoData } from "./brand-auto";
 import type { Guide, Service } from "@/lib/data/types";
-import { getGuidesFull, getProductsByIds, getServicesFull, getStores } from "@/lib/data/repo";
+import { getProductsByIds, getServicesFull, getStores } from "@/lib/data/repo";
+import { blogGuides } from "@/lib/blog/store";
 import type { Product, Store } from "@/lib/data/types";
 import { NewArrivals, Series, Offers, Story, Tech, Support, VideoBlock } from "@/components/brand/BrandBlocks";
 import { Announcement, Usp, Banner, ProductsAuto, Categories, Faq, TextBlock, Gallery, CtaBand } from "@/components/brand/BrandBlocksMore";
@@ -37,7 +38,7 @@ export async function resolveBlocks(blocks: BrandBlock[], ctx: { brandSlug?: str
   const types = new Set(blocks.map((b) => b.type));
   if (types.has("contact")) { const { getPublicSettings } = await import("@/lib/settings/store"); const g = (await getPublicSettings().catch(() => ({} as Record<string, Record<string, unknown>>))).general ?? {}; d.contact = { phone: g.phone ? String(g.phone) : null, email: g.email ? String(g.email) : null }; }
   if (types.has("newsletter")) { const { activeConsentText } = await import("@/lib/gdpr/consent"); d.consent = (await activeConsentText("newsletter").catch(() => null))?.text ?? null; }
-  if (types.has("guides")) d.guides = await getGuidesFull();
+  if (types.has("guides")) d.guides = await blogGuides();
   if (types.has("services")) d.services = await getServicesFull();
   await Promise.all(blocks.map(async (b) => {
     switch (b.type) {

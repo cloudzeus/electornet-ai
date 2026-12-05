@@ -1,11 +1,12 @@
 import { db } from "@/lib/db";
 import { LISTED } from "@/lib/data/db-catalog";
-import { getGuidesFull, getNews, getServicesFull, getStores } from "@/lib/data/repo";
+import { getServicesFull, getStores } from "@/lib/data/repo";
+import { sitemapEntries } from "@/lib/blog/store";
 import { SITE_PAGES, type LinkPage } from "@/lib/promo/banner-wizard-core";
 
 /**
  * Όλες οι εσωτερικές σελίδες του site για τους επιλογείς συνδέσμων της διαχείρισης (banners, newsletter): ίδιες πηγές με το
- * sitemap — βασικές σελίδες, κατηγορίες με προϊόντα (με όλη τη διαδρομή), μάρκες, καταστήματα, υπηρεσίες, οδηγοί, νέα και
+ * sitemap — βασικές σελίδες, κατηγορίες με προϊόντα (με όλη τη διαδρομή), μάρκες, καταστήματα, υπηρεσίες, κατηγορίες και άρθρα του blog και
  * δημοσιευμένες landing pages. Τα προϊόντα είναι χιλιάδες: βρίσκονται με αναζήτηση (`productPages`).
  */
 let cache: { at: number; pages: Promise<LinkPage[]> } | null = null;
@@ -24,7 +25,7 @@ async function load(): Promise<LinkPage[]> {
     db.landingPage.findMany({ where: { status: "published", OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, orderBy: { updatedAt: "desc" }, select: { slug: true, title: true } }),
   ]);
   // περιεχόμενο εκτός καταλόγου: αν λείψει ένα, οι υπόλοιπες σελίδες φαίνονται κανονικά
-  const [stores, services, guides, news] = await Promise.all([getStores().catch(() => []), getServicesFull().catch(() => []), getGuidesFull().catch(() => []), getNews().catch(() => [])]);
+  const [stores, services, blog] = await Promise.all([getStores().catch(() => []), getServicesFull().catch(() => []), sitemapEntries().catch(() => ({ posts: [], cats: [] }))]);
   return [
     ...SITE_PAGES,
     ...landings.map((l) => ({ href: `/prosfores/${l.slug}`, label: l.title, kind: "Landing page" as const })),
@@ -32,8 +33,8 @@ async function load(): Promise<LinkPage[]> {
     ...brands.map((b) => ({ href: `/brands/${b.slug}`, label: b.name, kind: "Μάρκα" as const })),
     ...stores.map((x) => ({ href: `/katastimata/${x.slug}`, label: x.name, kind: "Κατάστημα" as const })),
     ...services.map((x) => ({ href: `/ypiresies/${x.slug}`, label: x.title, kind: "Υπηρεσία" as const })),
-    ...guides.map((x) => ({ href: `/odigoi/${x.slug}`, label: x.title, kind: "Οδηγός" as const })),
-    ...news.map((x) => ({ href: `/nea/${x.slug}`, label: x.title, kind: "Νέο" as const })),
+    ...blog.cats.map((x) => ({ href: `/blog/k/${x.slug}`, label: `Blog › ${x.name}`, kind: "Blog" as const })),
+    ...blog.posts.map((x) => ({ href: `/blog/${x.slug}`, label: x.title, kind: "Blog" as const })),
   ];
 }
 

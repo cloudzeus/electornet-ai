@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, CalendarClock, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, ExternalLink, Eye, EyeOff, GripVertical, Loader2, Lock, Package, Plus, Rocket, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import type { BrandBlock } from "@/lib/cms/brand-store";
 import { checkBlocks, type Issue } from "@/lib/cms/brand-store-check";
-import { INFO_ZONES, type InfoPage, type InfoZone } from "@/lib/cms/info-pages";
+import { zoneInfo, type InfoPage, type InfoZone } from "@/lib/cms/info-pages";
 import { publishZonesAction, revertZonesAction, saveZonesAction } from "@/app/admin/(shell)/cms/pages/actions";
 import type { PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import { StatusPill, ResultBanner } from "@/components/admin/settings/ui";
@@ -142,13 +142,13 @@ export function ZonePageEditor({ page, initial, published: pub, savedAt: initSav
     const here = inZone(z);
     const lit = (hover ?? pinned) === z || (drag?.zone === z);
     return (
-      <section key={z} id={`zone-${z}`} aria-label={`Ζώνη «${INFO_ZONES[z].label}»`} onMouseEnter={() => setHover(z)} onMouseLeave={() => setHover(null)}
+      <section key={z} id={`zone-${z}`} aria-label={`Ζώνη «${zoneInfo(page, z).label}»`} onMouseEnter={() => setHover(z)} onMouseLeave={() => setHover(null)}
         onDragOver={(e) => { if (!drag) return; e.preventDefault(); if (drag.zone !== z) setDrag({ ...drag, zone: z, over: here.length }); }}
         onDrop={(e) => { e.preventDefault(); if (drag) moveTo(drag.id, drag.zone, drag.over); setDrag(null); }}
         className={`grid gap-1.5 content-start rounded-xl border p-2 min-w-0 transition-colors ${lit ? "border-eu-yellow bg-eu-yellow/10" : "border-eu-line bg-white"}`}>
-        <button type="button" onClick={() => pin(z)} onFocus={() => setHover(z)} onBlur={() => setHover(null)} aria-pressed={pinned === z} title={`${INFO_ZONES[z].help} Πάτα για να μείνει τονισμένη στην προεπισκόπηση.`}
+        <button type="button" onClick={() => pin(z)} onFocus={() => setHover(z)} onBlur={() => setHover(null)} aria-pressed={pinned === z} title={`${zoneInfo(page, z).help} Πάτα για να μείνει τονισμένη στην προεπισκόπηση.`}
           className="flex items-baseline justify-between gap-2 text-left min-h-11 md:min-h-7 px-1 rounded-lg hover:text-eu-blue">
-          <span className="font-heading font-bold text-eu-ink text-[length:var(--fs-14)] leading-tight">{INFO_ZONES[z].label}</span>
+          <span className="font-heading font-bold text-eu-ink text-[length:var(--fs-14)] leading-tight">{zoneInfo(page, z).label}</span>
           <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums shrink-0">{here.length || "κενή"}</span>
         </button>
         {here.length > 0 && (
@@ -183,7 +183,7 @@ export function ZonePageEditor({ page, initial, published: pub, savedAt: initSav
             })}
           </ol>
         )}
-        <button type="button" onClick={() => setAdding(z)} aria-label={`Προσθήκη στη ζώνη «${INFO_ZONES[z].label}»`} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-eu-ink-3/50 text-eu-ink-2 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-13)] hover:border-eu-navy hover:text-eu-navy hover:bg-eu-chip/50"><Plus className="size-4" aria-hidden />{compact ? "Προσθήκη" : "Προσθήκη εδώ"}</button>
+        <button type="button" onClick={() => setAdding(z)} aria-label={`Προσθήκη στη ζώνη «${zoneInfo(page, z).label}»`} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-eu-ink-3/50 text-eu-ink-2 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-13)] hover:border-eu-navy hover:text-eu-navy hover:bg-eu-chip/50"><Plus className="size-4" aria-hidden />{compact ? "Προσθήκη" : "Προσθήκη εδώ"}</button>
       </section>
     );
   };
@@ -225,8 +225,8 @@ export function ZonePageEditor({ page, initial, published: pub, savedAt: initSav
           <BlockFields b={selB} set={setBlock} ctx={{ brandId: null, brandName: "Euronics", info, onInfo }} />
           <label className="grid gap-1 min-w-0">
             <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Ζώνη</span>
-            <select value={z} onChange={(e) => setBlock({ ...selB, zone: e.target.value })} className="w-full rounded-xl border-2 border-eu-line px-3 min-h-12 text-[length:var(--fs-16)] bg-white">{page.zones.map((zz) => <option key={zz} value={zz}>{INFO_ZONES[zz].label}</option>)}</select>
-            <span className="text-eu-muted text-[length:var(--fs-13)]">{INFO_ZONES[z].help}</span>
+            <select value={z} onChange={(e) => setBlock({ ...selB, zone: e.target.value })} className="w-full rounded-xl border-2 border-eu-line px-3 min-h-12 text-[length:var(--fs-16)] bg-white">{page.zones.map((zz) => <option key={zz} value={zz}>{zoneInfo(page, zz).label}</option>)}</select>
+            <span className="text-eu-muted text-[length:var(--fs-13)]">{zoneInfo(page, z).help}</span>
           </label>
           <details className="rounded-xl border border-eu-line" open={!v.plain}>
             <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2 px-3 min-h-11 font-bold text-eu-ink-2 text-[length:var(--fs-14)]"><CalendarClock className="size-4 shrink-0" aria-hidden /><span>Πότε και σε ποιες συσκευές</span><span className="ml-auto font-normal text-eu-muted text-[length:var(--fs-13)] truncate">{v.plain ? "πάντα, παντού" : v.text}</span></summary>
@@ -275,7 +275,7 @@ export function ZonePageEditor({ page, initial, published: pub, savedAt: initSav
             <LivePreview src={`${page.path}?preview=1`} attr="data-zone" v={pv} device={device} setDevice={setDevice} saving={save !== "idle"} focus={selB ? zoneOf(selB) : null} notice={notice} onPick={onPick} peek={selB ? null : hover ?? pinned} />
           </div>
         </div>
-        {adding && <AddDialog after={adding} top={null} positions={page.zones.map((z) => ({ key: z, label: `Ζώνη: ${INFO_ZONES[z].label}` }))} onAdd={addBlock} onClose={() => setAdding(null)} />}
+        {adding && <AddDialog after={adding} top={null} positions={page.zones.map((z) => ({ key: z, label: `Ζώνη: ${zoneInfo(page, z).label}` }))} onAdd={addBlock} onClose={() => setAdding(null)} />}
       </div>
     </PickerBrand.Provider></LookDeviceContext>
   );

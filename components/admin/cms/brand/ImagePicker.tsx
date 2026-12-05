@@ -68,7 +68,7 @@ export function ImagePickerDialog({ kind = "image", current, onPick, onClose }: 
   const openProduct = (p: PickProduct) => { setProduct(p); setImages([]); start(async () => setImages(await productImagesAction(p.id, kind))); };
   const openTag = (t: { source: "media" | "product"; id: string; name: string }) => { setTag(t); setImages([]); start(async () => setImages(await imagesByTagAction({ source: t.source, tag: t.id, kind }))); };
 
-  if (tab === "library") return <MediaPickerDialog accept={[kind]} canWrite={false} onClose={() => (brand ? setTab("product") : onClose())} onSelect={(a) => { if (a[0]) pick(a[0].url); }} />;
+  if (tab === "library") return <MediaPickerDialog accept={[kind]} multiple={false} canWrite={false} onClose={() => (brand ? setTab("product") : onClose())} onSelect={(a) => { if (a[0]) pick(a[0].url); }} />;
 
   const shownProducts = q ? products.filter((p) => norm(`${p.title} ${p.sku}`).includes(norm(q))) : products;
   // portal στο body: αλλιώς ένας sticky πρόγονος (π.χ. στήλη ρυθμίσεων) το κλείνει κάτω από άλλες στήλες

@@ -3302,18 +3302,18 @@ model ImportDraft {
 
 /// Μία εγγραφή που έκανε το κέντρο εισαγωγής: για ιστορικό και αναίρεση (prisma/sql/2026-12-03-import-write.sql)
 model ImportWrite {
-  id        String    @id @default(cuid())
+  id          String    @id @default(cuid())
   /// ImportJob.id (ξένο Excel / XML / έγκριση νέων) ή «tpl-…» / «deact-…» (template / απενεργοποίηση: ίδιο αρχείο, άτομο, μέρα)
-  jobId     String
-  mtrl      Int
-  field     String // ItemField ή "webPrice" / "webExcluded" / "created" / ό,τι δεν αναιρείται ("media", "siteSpecs", "specTable")
-  before    String?
-  after     String?
-  undoneAt  DateTime?
-  createdAt DateTime  @default(now())
+  jobId       String
+  mtrl        Int
+  field       String // ItemField ή "webPrice" / "webExcluded" / "created" / ό,τι δεν αναιρείται ("media", "siteSpecs", "specTable")
+  before      String?
+  after       String?
+  undoneAt    DateTime?
+  createdAt   DateTime  @default(now())
   /// ποιος έτρεξε την εισαγωγή (κενό = αυτόματη) και το αρχείο: για εκτελέσεις χωρίς ImportJob
-  staffId   String?
-  fileName  String?
+  staffId     String?
+  fileName    String?
   /// περιγραφή (longDesc): πλήθος χαρακτηριστικών πριν/μετά, μετρημένο στην εγγραφή — το ιστορικό δεν ξαναδιαβάζει περιγραφές
   specsBefore Int?
   specsAfter  Int?
@@ -3778,4 +3778,79 @@ model SpecValueAlias {
   updatedAt DateTime @updatedAt
 
   @@unique([groupS1Id, specCode, value])
+}
+
+// ---------- Blog ----------
+// Κατηγορίες σε δέντρο (έως 3 επίπεδα), συγγραφείς και άρθρα με ενότητες. Λογική στο lib/blog.
+
+model BlogCategory {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  /// παλιές διευθύνσεις: οδηγούν μόνιμα στη νέα
+  oldSlugs    String[]       @default([])
+  name        String
+  description String?        @db.Text
+  parentId    String?
+  parent      BlogCategory?  @relation("BlogCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    BlogCategory[] @relation("BlogCategoryTree")
+  sortNo      Int            @default(0)
+  visible     Boolean        @default(true)
+  posts       BlogPost[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([parentId, sortNo])
+}
+
+model BlogAuthor {
+  id        String     @id @default(cuid())
+  slug      String     @unique
+  name      String
+  /// ιδιότητα, π.χ. «Σύμβουλος κλιματισμού»
+  role      String?
+  bio       String?    @db.Text
+  photo     String?
+  /// ανενεργός: τα άρθρα του μένουν, δεν εμφανίζεται στις νέες επιλογές
+  active    Boolean    @default(true)
+  posts     BlogPost[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model BlogPost {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  oldSlugs       String[]      @default([])
+  title          String
+  excerpt        String        @default("") @db.Text
+  /// "magazine" | "sidebar" (lib/blog/model.ts TEMPLATES)
+  template       String        @default("magazine")
+  /// BlogHeader: { kind: photo|gallery|video, images[], video? }
+  header         Json
+  /// BlogBlock[]: κείμενο, φωτογραφίες, video, προϊόντα, παράθεμα
+  body           Json
+  /// η πρώτη φωτογραφία της κεφαλίδας (ή το poster του video): κάρτες λίστας και κοινοποίηση
+  cover          String?
+  categoryId     String?
+  category       BlogCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  authorId       String?
+  author         BlogAuthor?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// "draft" | "published"
+  status         String        @default("draft")
+  /// ημερομηνία προβολής: πριν από αυτή το άρθρο δεν φαίνεται, ακόμη κι αν είναι δημοσιευμένο
+  publishAt      DateTime?
+  /// σειρά εμφάνισης (μικρότερο = πρώτο)
+  sortNo         Int           @default(0)
+  minutes        Int           @default(1)
+  seoTitle       String?
+  seoDescription String?       @db.Text
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status, publishAt])
+  @@index([sortNo])
+  @@index([categoryId])
+  @@index([authorId])
 }

@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
   typedRoutes: false,
   /** χωρίς «x-powered-by: Next.js» (δεν χρειάζεται να δηλώνουμε τεχνολογία) */
   poweredByHeader: false,
+  /** οι παλιές σελίδες οδηγών και νέων έγιναν άρθρα του Blog (ίδια slugs): μόνιμη ανακατεύθυνση, για συνδέσμους και Google */
+  async redirects() {
+    return [
+      { source: "/odigoi", destination: "/blog/k/odigoi-agoras", permanent: true },
+      { source: "/nea", destination: "/blog/k/nea", permanent: true },
+      { source: "/:old(odigoi|nea)/:slug", destination: "/blog/:slug", permanent: true },
+    ];
+  },
   /** κεφαλίδες ασφαλείας σε κάθε απάντηση */
   async headers() {
     return [{

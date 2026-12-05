@@ -3,7 +3,7 @@ import {
   GitBranch, Palette,
   BadgeCheck, BadgePercent, BookOpen, BarChart3, Box, Boxes, Database, DatabaseBackup, FileSpreadsheet, FolderKanban, FolderTree, Images, LayoutDashboard, LayoutTemplate, ListChecks, Mail, Megaphone, Package, Radar,
   RefreshCw, ScanText, ScrollText, Settings, ShieldCheck, ShieldHalf, ShoppingBag, Sticker, Store, Truck, Users, Wrench, Zap, CalendarCheck,
-  Handshake, PackagePlus, Sparkles, Receipt, Warehouse, Map as MapIcon, Scale, Timer, Percent, Ruler, CreditCard,
+  Handshake, PackagePlus, Sparkles, Receipt, Newspaper, UserRound, Warehouse, Map as MapIcon, Scale, Timer, Percent, Ruler, CreditCard,
 } from "lucide-react";
 import type { Feature } from "@/lib/admin/features";
 
@@ -105,6 +105,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { href: "/admin/cms/components", label: "Συλλογή components", icon: LayoutTemplate, perm: "cms.pages.write" },
       { href: "/admin/cms/copy", label: "Κείμενα UI", icon: ScrollText, perm: "cms.copy.write" },
       { href: "/admin/media", label: "Media", icon: Images, perm: "cms.media.read" },
+    ],
+  },
+  {
+    label: "Blog",
+    items: [
+      { href: "/admin/blog", label: "Άρθρα", icon: Newspaper, perm: "cms.news.write" },
+      { href: "/admin/blog/katigories", label: "Κατηγορίες", icon: FolderTree, perm: "cms.news.write" },
+      { href: "/admin/blog/syggrafeis", label: "Συγγραφείς", icon: UserRound, perm: "cms.news.write" },
     ],
   },
   {

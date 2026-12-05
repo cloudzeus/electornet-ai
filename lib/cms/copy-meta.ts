@@ -70,7 +70,6 @@ export const COPY_META: Record<string, CopyMeta> = {
   guidesBand: { label: "Οδηγοί (ζώνη)", area: A.home, where: "Ζώνη οδηγών", href: "/" },
   smartGuidesBand: { label: "Έξυπνοι οδηγοί (ζώνη)", area: A.home, where: "Ζώνη έξυπνων οδηγών", href: "/" },
   newsBand: { label: "Νέα (ζώνη)", area: A.home, where: "Ζώνη νέων", href: "/" },
-  newsCard: { label: "Κάρτα νέου", area: A.home, where: "Κάρτες νέων", href: "/nea" },
   carousel: { label: "Carousel", area: A.home, where: "Κουμπιά κύλισης σε λωρίδες" },
   brandHero: { label: "Σελίδα μάρκας · hero", area: A.home, where: "Κορυφή σελίδας μάρκας", href: "/brands/lg" },
   brandBlocks: { label: "Σελίδα μάρκας · ενότητες", area: A.home, where: "Ενότητες σελίδας μάρκας", href: "/brands/lg" },

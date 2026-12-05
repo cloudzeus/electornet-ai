@@ -623,9 +623,6 @@ export const generatedCopy = {
   "ticker": {
     "emporika_minymata": "Εμπορικά μηνύματα"
   },
-  "newsCard": {
-    "diavase": "Διάβασε"
-  },
   "greeting": {
     "kleisimo": "Κλείσιμο"
   },

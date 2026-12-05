@@ -19,7 +19,7 @@ export default async function RenewPage() {
           <div className="font-extrabold text-eu-yellow text-[length:var(--fs-13)] tracking-wide mb-2">Euronics Renew</div>
           <h1 className="m-0 font-heading font-bold text-[length:var(--fs-38)] leading-[1.05] tracking-[-0.02em] mb-3">Refurbished με 2 χρόνια εγγύηση</h1>
           <p className="m-0 text-eu-on-dark text-[length:var(--fs-16)] leading-relaxed">Έλεγχος 60 σημείων, μπαταρία τουλάχιστον 85%, σαφής βαθμολόγηση Grade A/B και δικαίωμα υπαναχώρησης 14 ημερών — όπως στο καινούργιο.</p>
-          <Link href="/odigoi/ti-einai-to-renew" className="inline-flex mt-4 rounded-full bg-eu-yellow text-eu-navy font-extrabold text-[length:var(--fs-15)] px-5 py-3 min-h-11 items-center hover:bg-eu-yellow-dark">
+          <Link href="/blog/ti-einai-to-renew" className="inline-flex mt-4 rounded-full bg-eu-yellow text-eu-navy font-extrabold text-[length:var(--fs-15)] px-5 py-3 min-h-11 items-center hover:bg-eu-yellow-dark">
             Τι σημαίνει Grade A και B
           </Link>
         </div>

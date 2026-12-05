@@ -369,7 +369,7 @@ function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange
             <summary className="cursor-pointer list-none px-2.5 min-h-11 md:min-h-9 flex items-center gap-1.5 font-bold text-eu-ink-2 text-[length:var(--fs-13)]"><Plus className="size-3.5 group-open:rotate-45 transition-transform" aria-hidden /> Δεύτερο κουμπί, σημεία</summary>
             <div className="grid gap-2.5 px-2.5 pb-2.5">
               <Field label="Δεύτερο κουμπί" help="Κενό = χωρίς δεύτερο κουμπί." error={err("secondary")}>
-                <div className="grid gap-1"><Counted aria-label="Κείμενο δεύτερου κουμπιού" placeholder="Οδηγός επιλογής" max={60} value={s.secondary?.label ?? ""} onChange={(v) => setSecondary({ label: v })} /><input aria-label="Σύνδεσμος δεύτερου κουμπιού" placeholder="/odigoi/…" className={`${input} font-mono`} value={s.secondary?.href ?? ""} onChange={(e) => setSecondary({ href: e.target.value })} /></div>
+                <div className="grid gap-1"><Counted aria-label="Κείμενο δεύτερου κουμπιού" placeholder="Οδηγός επιλογής" max={60} value={s.secondary?.label ?? ""} onChange={(v) => setSecondary({ label: v })} /><input aria-label="Σύνδεσμος δεύτερου κουμπιού" placeholder="/blog/…" className={`${input} font-mono`} value={s.secondary?.href ?? ""} onChange={(e) => setSecondary({ href: e.target.value })} /></div>
               </Field>
               <Field label="Σημεία κάτω από τα κουμπιά" help="Έως 3, π.χ. «Παραλαβή σε 2 ώρες».">
                 <div className="grid gap-1">{bullets.map((v, j) => <Counted key={j} aria-label={`Σημείο ${j + 1}`} placeholder={`Σημείο ${j + 1}`} max={40} value={v} onChange={(x) => setBullet(j, x)} />)}</div>

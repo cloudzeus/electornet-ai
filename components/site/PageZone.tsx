@@ -4,7 +4,7 @@ import { can } from "@/lib/rbac/permissions";
 import { blockActive } from "@/lib/cms/brand-store";
 import { getPublishedZones, getZonesDoc } from "@/lib/cms/page-zones";
 import { renderBlock, resolveBlocks } from "@/lib/cms/blocks-render";
-import { EURONICS_THEME, INFO_ZONES, type InfoZone } from "@/lib/cms/info-pages";
+import { EURONICS_THEME, infoPage, zoneInfo, type InfoZone } from "@/lib/cms/info-pages";
 import { BrandFrame } from "@/components/brand/BrandFrame";
 
 /** Μία ανάγνωση ανά αίτημα για κάθε (σελίδα, ζώνη) — ακόμη κι αν η ζώνη αποδίδεται δύο φορές (κινητό/υπολογιστής). */
@@ -30,7 +30,7 @@ export async function PageZone({ page, zone, preview = false, copy = false, clas
   const z = await loadZone(page, zone, preview);
   // στην προεπισκόπηση του editor η κενή ζώνη φαίνεται ως πλαίσιο, για να τη δείχνει το «μάτι» — ποτέ στους επισκέπτες
   if (!z) return preview && (await canEditZones()) ? (
-    <div data-zone={zone} data-zone-empty="" className={`my-3 grid place-items-center rounded-xl border-2 border-dashed border-eu-line px-3 py-4 text-center text-eu-muted text-[length:var(--fs-13)] ${className}`}>Ζώνη «{INFO_ZONES[zone].label}» · κενή</div>
+    <div data-zone={zone} data-zone-empty="" className={`my-3 grid place-items-center rounded-xl border-2 border-dashed border-eu-line px-3 py-4 text-center text-eu-muted text-[length:var(--fs-13)] ${className}`}>Ζώνη «{zoneInfo(infoPage(page), zone).label}» · κενή</div>
   ) : null;
   const tight = zone === "after" || zone === "aside";
   return (

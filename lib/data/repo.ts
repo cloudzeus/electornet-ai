@@ -4,7 +4,7 @@ import { swr } from "@/lib/cache/swr";
 import { dbEnabled, dbNavTree, dbListProducts, dbProductBySlug, dbProductsByIds, dbRelated, dbBrands, dbSuggest, findCategoryPath, catalogTree, onCatalogReset } from "./db-catalog";
 import { cardProduct } from "./card-product";
 import "server-only";
-import type { Appointment, Brand, ConsentPref, Customer, Faq, Guide, InstalmentPlan, NewsItem, Order, PaymentMethod, Policy, Product, Service, Store } from "./types";
+import type { Appointment, Brand, ConsentPref, Customer, Faq, InstalmentPlan, Order, PaymentMethod, Policy, Product, Service, Store } from "./types";
 import { navCategories, type NavCategory } from "./nav";
 import { products } from "./fixtures/products";
 import { findStores, findStoreBySlug, storeRegions } from "@/lib/stores/repo";
@@ -16,7 +16,7 @@ import { devices, type DeviceInfo } from "./fixtures/devices";
 import { brandStores } from "./fixtures/brandStores";
 import type { BrandStore } from "@/lib/cms/brand-store";
 import { orders } from "./fixtures/orders";
-import { news, NEWS_CATEGORIES } from "./fixtures/news";
+import { blogGuides } from "@/lib/blog/store";
 import { appointments, consents, customer, instalmentPlans, paymentMethods } from "./fixtures/account";
 
 /**
@@ -252,6 +252,9 @@ export interface SuggestResult {
 }
 export const POPULAR_SEARCHES = ["κλιματιστικό 12000 btu", "πλυντήριο 9kg", "iPhone 17", "OLED 55", "airfryer", "espresso", "laptop φοιτητή", "ψυγείο no frost"];
 
+/** Οδηγοί αγοράς του Blog για τις προτάσεις αναζήτησης: 5′ στη μνήμη, όχι ερώτημα στη βάση σε κάθε πλήκτρο. */
+const searchGuides = swr(blogGuides, 5 * 60_000);
+
 export async function searchSuggest(q: string, cat?: string): Promise<SuggestResult> {
   const t = tokens(q);
   // δυναμική εισαγωγή: το hero-slides εισάγει αυτό το αρχείο (κύκλος)
@@ -260,7 +263,7 @@ export async function searchSuggest(q: string, cat?: string): Promise<SuggestRes
   if (t.length === 0 || t.join("").length < 2) return { q, total: 0, products: [], categories: [], brands: [], guides: [], popular: POPULAR_SEARCHES, promo };
   if (await dbEnabled()) {
     const m = (text: string) => t.every((x) => text.includes(x));
-    return dbSuggest(q, cat, { popular: POPULAR_SEARCHES, promo, guides: guides.filter((g) => m(norm(`${g.title} ${g.excerpt} ${g.kicker}`))).slice(0, 3).map((g) => ({ slug: g.slug, title: g.title, image: g.image, kicker: g.kicker })) });
+    return dbSuggest(q, cat, { popular: POPULAR_SEARCHES, promo, guides: (await searchGuides()).filter((g) => m(norm(`${g.title} ${g.excerpt} ${g.kicker}`))).slice(0, 3).map((g) => ({ slug: g.slug, title: g.title, image: g.image, kicker: g.kicker })) });
   }
   const match = (text: string) => t.every((x) => text.includes(x));
   const scope = cat && cat !== "all" ? products.filter((p) => p.category === cat) : products;
@@ -325,12 +328,6 @@ export async function getServicesFull(): Promise<Service[]> {
 export async function getService(slug: string) {
   return getServiceBySlug(slug);
 }
-export async function getGuidesFull(): Promise<Guide[]> {
-  return guides;
-}
-export async function getGuide(slug: string) {
-  return guides.find((g) => g.slug === slug) ?? null;
-}
 export async function getFaqs(): Promise<Faq[]> {
   return faqs;
 }
@@ -343,20 +340,6 @@ export async function getOrders(): Promise<Order[]> {
 }
 export async function getOrder(no: string): Promise<Order | null> {
   return orders.find((o) => o.number.toLowerCase() === no.trim().toLowerCase()) ?? null;
-}
-
-/* ---------------- Dynamic content: news ---------------- */
-/** @dynamic CMS → `GET /news?sort=-date&category=…` with ISR (revalidate 300s). Same signature, same page. */
-export async function getNews(opts: { category?: NewsItem["category"]; limit?: number } = {}): Promise<NewsItem[]> {
-  let list = [...news].sort((a, b) => b.date.localeCompare(a.date));
-  if (opts.category) list = list.filter((n) => n.category === opts.category);
-  return opts.limit ? list.slice(0, opts.limit) : list;
-}
-export async function getNewsItem(slug: string): Promise<NewsItem | null> {
-  return news.find((n) => n.slug === slug) ?? null;
-}
-export function getNewsCategories() {
-  return NEWS_CATEGORIES;
 }
 
 /* ---------------- Account (session-scoped, ERP-bound) ---------------- */
@@ -417,7 +400,7 @@ async function buildMegaMenuData(): Promise<MegaMenuEntry[]> {
       const promoP = [...r.items].sort((a, b) => ((b.wasPrice ?? b.price) - b.price) / (b.wasPrice ?? b.price) - ((a.wasPrice ?? a.price) - a.price) / (a.wasPrice ?? a.price) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0))[0];
       const facet = r.attributes.find((a) => !["Ενεργειακή κλάση", "Χρώμα"].includes(a.key));
       const quick = facet ? { key: facet.key, items: facet.values.slice(0, 5).map((v) => ({ label: v.value, href: `/proionta?k=${c.slug}&${encodeURIComponent(`f_${facet.key}`)}=${encodeURIComponent(v.value)}` })) } : null;
-      const g = smart[c.slug] ?? (guides.find((x) => x.ctaHref?.includes(`/k/${c.slug}`)) ? { title: guides.find((x) => x.ctaHref?.includes(`/k/${c.slug}`))!.title, href: `/odigoi/${guides.find((x) => x.ctaHref?.includes(`/k/${c.slug}`))!.slug}`, image: guides.find((x) => x.ctaHref?.includes(`/k/${c.slug}`))!.image } : null);
+      const g = smart[c.slug] ?? (guides.find((x) => x.ctaHref?.includes(`/k/${c.slug}`)) ? { title: guides.find((x) => x.ctaHref?.includes(`/k/${c.slug}`))!.title, href: `/blog/${guides.find((x) => x.ctaHref?.includes(`/k/${c.slug}`))!.slug}`, image: guides.find((x) => x.ctaHref?.includes(`/k/${c.slug}`))!.image } : null);
       return {
         slug: c.slug,
         subCounts,
