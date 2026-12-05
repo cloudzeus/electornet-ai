@@ -9,7 +9,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Locator, type Page } from "playwright-core";
 
 const BASE = process.env.HELP_BASE ?? "http://localhost:3111";
 const PROFILE = join(process.cwd(), ".help-profile");
@@ -23,12 +23,12 @@ type Say = (text: string, ms?: number) => Promise<void>;
 type Tour = { name: string; run: (page: Page, say: Say) => Promise<void> };
 
 /** Κλικ σε κουμπί/σύνδεσμο με αυτό το κείμενο, με ορατό «δαχτυλίδι» πριν το κλικ· αν δεν βρεθεί, η ξενάγηση συνεχίζει. */
-async function tap(page: Page, text: string | RegExp, opts: { role?: "button" | "link" | "tab"; exact?: boolean; nth?: number } = {}) {
-  const loc = (opts.role ? page.getByRole(opts.role, { name: text, exact: opts.exact }) : page.getByText(text, { exact: opts.exact })).nth(opts.nth ?? 0);
+async function tap(page: Page, text: string | RegExp | Locator, opts: { role?: "button" | "link" | "tab"; exact?: boolean; nth?: number } = {}) {
+  const loc = typeof text === "object" && "click" in text ? text.first() : (opts.role ? page.getByRole(opts.role, { name: text, exact: opts.exact }) : page.getByText(text, { exact: opts.exact })).nth(opts.nth ?? 0);
   try {
     await loc.evaluate((el) => el.scrollIntoView({ block: "center" }), undefined, { timeout: 4000 });
     const box = await loc.boundingBox();
-    if (box) await page.evaluate(([x, y]) => { const r = document.createElement("div"); r.style.cssText = `position:fixed;left:${x - 22}px;top:${y - 22}px;width:44px;height:44px;border-radius:50%;border:4px solid #f1c400;box-shadow:0 0 0 6px rgba(241,196,0,.3);z-index:2147483646;pointer-events:none`; document.body.appendChild(r); setTimeout(() => r.remove(), 900); }, [box.x + box.width / 2, box.y + box.height / 2]);
+    if (box) await page.evaluate(([x, y]) => { const r = document.createElement("div"); r.style.cssText = `position:fixed;left:${x - 22}px;top:${y - 22}px;width:44px;height:44px;border-radius:50%;border:4px solid #f1c400;box-shadow:0 0 0 6px rgba(241,196,0,.3);z-index:2147483646;pointer-events:none`; ([...document.querySelectorAll("dialog[open]")].pop() ?? document.body).appendChild(r); setTimeout(() => r.remove(), 900); }, [box.x + box.width / 2, box.y + box.height / 2]);
     await page.waitForTimeout(650);
     await loc.click({ timeout: 4000 });
     await page.waitForTimeout(900);
@@ -101,14 +101,38 @@ const TOURS: Tour[] = [
     await page.waitForTimeout(700);
     await say("Πατώντας ένα component ανοίγουν οι ρυθμίσεις του: φόντο, χρώμα γραμμάτων, χρώματα ανά στοιχείο.", 4500);
   } },
+  // Μόνο ανοίγματα (ζώνη, προεπισκόπηση, προσθήκη): τίποτα από αυτά δεν γράφει στο πρόχειρο. Ποτέ μάτι, AI, «Δημοσίευση».
   { name: "zones-arxiki", run: async (page, say) => {
     await page.goto(`${BASE}/admin/cms/home`, { waitUntil: "networkidle" });
-    await say("Ζώνες αρχικής: οι ενότητες της αρχικής σελίδας, με τη σειρά που εμφανίζονται.", 4000);
-    await say("Κάθε ενότητα κρύβεται, μετακινείται ή παίρνει ημερομηνίες. Ανάμεσά τους μπαίνουν components.", 4500);
-    await page.locator('button[aria-label*="Άνοιγμα ρυθμίσεων"]').first().click({ timeout: 4000 }).catch(() => {});
-    await page.waitForTimeout(1200);
-    await say("Στα «Κεντρικά slides» ορίζεις χρώμα φόντου, έμφασης, τίτλου και κειμένου, και το σήμα της καμπάνιας.", 5000);
-    await scroll(page, 400);
+    const row = (name: string) => page.locator(`button[aria-label^="${name}"][aria-label*="Άνοιγμα ρυθμίσεων"]`);
+    const device = (name: string) => page.locator('dialog[open] [role="radio"]', { hasText: name });
+    const closePreview = () => tap(page, page.locator('dialog[open] button[title="Κλείσιμο (Esc)"]'));
+    await say("Ζώνες αρχικής: η λίστα αριστερά είναι η αρχική σελίδα, από πάνω προς τα κάτω.", 4500);
+    await say("Σε κάθε γραμμή: σύρε για τη σειρά, ο στόχος τη δείχνει στη σελίδα, το μάτι την κρύβει, το + προσθέτει από κάτω.", 5500);
+    await tap(page, row("Κεντρικά slides"));
+    await say("Πάτα μια ζώνη: οι ρυθμίσεις της ανοίγουν δίπλα και η λίστα μένει μπροστά σου.", 4500);
+    await tap(page, page.locator('[data-help="editor.preview"]'));
+    await page.waitForTimeout(2500);
+    await say("«Προεπισκόπηση»: το πρόχειρο σε όλη την οθόνη, όπως θα το δει ο πελάτης.", 4500);
+    await tap(page, device("Κινητό"));
+    await say("Δες το σε υπολογιστή, tablet και κινητό. Πατώντας εδώ μια ζώνη, ανοίγουν οι ρυθμίσεις της.", 5000);
+    await tap(page, device("Υπολογιστής"));
+    await closePreview();
+    await tap(page, page.locator('button[aria-label="Δες στην προεπισκόπηση: Ανακοίνωση"]'));
+    await page.waitForTimeout(2500);
+    await say("Ο στόχος δείχνει και μια κρυφή ζώνη. Τη βλέπεις μόνο εσύ· οι επισκέπτες όχι, μέχρι να την εμφανίσεις.", 5500);
+    await closePreview();
+    await tap(page, page.locator('[data-help="editor.add"]'));
+    await page.locator('dialog[open] input[placeholder^="Αναζήτηση"]').click({ timeout: 4000 }).catch(() => {});
+    await page.keyboard.type("blog", { delay: 140 });
+    await say("«Προσθήκη στην αρχική»: banner, προϊόντα, κουπόνι, και «Άρθρα Blog» από την κατηγορία που διαλέγεις.", 5500);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
+    await tap(page, row("Καμπάνιες κατασκευαστών"));
+    await tap(page, page.locator('[data-help="editor.inspector"] button[aria-expanded="false"]'));
+    await page.locator('[data-help="home.alt-ai"]').last().evaluate((el) => el.scrollIntoView({ block: "center" }), undefined, { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(900);
+    await say("Όπου λείπει περιγραφή εικόνας, το «Γράψ’ την με AI» τη γράφει για εσένα. Τη διαβάζεις και τη διορθώνεις.", 5500);
     await say("Όλα μένουν πρόχειρα. Στο site περνούν μόνο όταν πατήσεις «Δημοσίευση».", 4500);
   } },
   { name: "kampanies", run: async (page, say) => {
@@ -152,7 +176,7 @@ async function main() {
       });
     });
     const say: Say = async (text, ms = 3500) => {
-      await page.evaluate((x) => { let c = document.getElementById("help-cap"); if (!c) { c = document.createElement("div"); c.id = "help-cap"; document.body.appendChild(c); } c.textContent = x; }, text);
+      await page.evaluate((x) => { let c = document.getElementById("help-cap"); if (!c) { c = document.createElement("div"); c.id = "help-cap"; } const host = [...document.querySelectorAll("dialog[open]")].pop() ?? document.body; if (c.parentElement !== host) host.appendChild(c); c.textContent = x; }, text);
       await page.waitForTimeout(ms);
     };
     try {
