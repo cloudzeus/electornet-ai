@@ -3,7 +3,7 @@ import { List } from "lucide-react";
 import { headings, pathOf } from "@/lib/blog/model";
 import type { BlogCard, BlogCat, BlogPostFull } from "@/lib/blog/store";
 import type { Product } from "@/lib/data/types";
-import { PageZone } from "@/components/site/PageZone";
+import { PageZone, zoneShows } from "@/components/site/PageZone";
 import { StickySidebar } from "@/components/fluid/StickySidebar";
 import { BlogBody, HeaderMedia } from "./BlogBody";
 import { PostCard } from "./PostCard";
@@ -97,8 +97,12 @@ export function ArticleMagazine({ post, cats, products, related, preview }: Prop
 }
 
 /** Πρότυπο «Με στήλη»: τίτλος αριστερά, κείμενο και δίπλα στήλη με περιεχόμενα, συγγραφέα και ζώνη banner που μένει στην οθόνη. */
-export function ArticleSidebar({ post, cats, products, related, preview }: Props) {
+export async function ArticleSidebar({ post, cats, products, related, preview }: Props) {
   const toc = headings(post.body);
+  // Χωρίς «Περιεχόμενα» και χωρίς banner, η στήλη θα είχε μόνο το όνομα του συγγραφέα (υπάρχει και κάτω από το κείμενο):
+  // τότε δεν μπαίνει καθόλου και φωτογραφίες, video και προϊόντα παίρνουν όλο το πλάτος· το κείμενο μένει σε μήκος γραμμής που διαβάζεται.
+  const side = toc.length > 1 || (await zoneShows(ZONES, "aside", preview));
+  const measure = side ? "" : "max-w-[900px]";
   const contents = (id: string) => toc.length > 1 && (
     <nav aria-labelledby={id}>
       <ol className="m-0 p-0 list-none grid border-l-2 border-eu-line">
@@ -119,20 +123,20 @@ export function ArticleSidebar({ post, cats, products, related, preview }: Props
           <HeaderMedia header={post.header} title={post.title} tall="aspect-[16/10] @3xl:aspect-[5/2]" />
         </div>
         <PageZone page={ZONES} zone="top" preview={preview} />
-        <div className="eu-canvas eu-gutter grid grid-cols-1 @5xl:grid-cols-[minmax(0,1fr)_320px] gap-x-12 gap-y-8 items-stretch">
-          <div className="@container min-w-0 max-w-[780px] grid grid-cols-1 gap-7 content-start">
+        <div className={`eu-canvas eu-gutter ${side ? "grid grid-cols-1 @5xl:grid-cols-[minmax(0,1fr)_320px] gap-x-12 gap-y-8 items-stretch" : ""}`}>
+          <div className={`@container min-w-0 grid grid-cols-1 gap-7 content-start ${side ? "max-w-[780px]" : ""}`}>
             {toc.length > 1 && (
               <details className="@5xl/art:hidden rounded-2xl bg-eu-surface px-4 group">
                 <summary id="toc-m" className="flex items-center gap-2 min-h-12 cursor-pointer font-bold text-eu-ink text-[length:var(--fs-16)] list-none [&::-webkit-details-marker]:hidden"><List className="size-5 text-eu-blue" aria-hidden />Σε αυτό το άρθρο<span className="ml-auto text-eu-muted text-[length:var(--fs-14)] font-normal">{toc.length} ενότητες</span></summary>
                 <div className="pb-4">{contents("toc-m")}</div>
               </details>
             )}
-            <BlogBody body={post.body} products={products} title={post.title} />
+            <BlogBody body={post.body} products={products} title={post.title} measure={measure} />
             <PageZone page={ZONES} zone="after" preview={preview} />
             <PageZone page={ZONES} zone="aside" preview={preview} copy className="@5xl/art:hidden" />
-            <AuthorBox post={post} />
+            <div className={measure}><AuthorBox post={post} /></div>
           </div>
-          <StickySidebar className="hidden @5xl:block min-w-0">
+          {side && <StickySidebar className="hidden @5xl:block min-w-0">
             <div className="grid gap-6">
               {toc.length > 1 && <div className="grid gap-3"><h2 id="toc-d" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Σε αυτό το άρθρο</h2>{contents("toc-d")}</div>}
               {post.author && (
@@ -143,7 +147,7 @@ export function ArticleSidebar({ post, cats, products, related, preview }: Props
               )}
               <PageZone page={ZONES} zone="aside" preview={preview} />
             </div>
-          </StickySidebar>
+          </StickySidebar>}
         </div>
       </article>
       <Related related={related} />

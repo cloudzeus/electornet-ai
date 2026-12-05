@@ -26,6 +26,11 @@ const loadZone = cache(async (page: string, zone: InfoZone, preview: boolean) =>
 /** Προσωπικό με δικαίωμα που βλέπει την προεπισκόπηση πρόχειρου (μία φορά ανά αίτημα). */
 const canEditZones = cache(async () => { const user = (await auth())?.user; return !!user && can(user.permissions, "cms.pages.write"); });
 
+/** Θα δείξει κάτι η ζώνη; (περιεχόμενο, ή το πλαίσιο της κενής ζώνης στην προεπισκόπηση του προσωπικού) — για διατάξεις που αλλάζουν όταν η ζώνη λείπει. */
+export async function zoneShows(page: string, zone: InfoZone, preview = false) {
+  return !!(await loadZone(page, zone, preview)) || (preview && (await canEditZones()));
+}
+
 export async function PageZone({ page, zone, preview = false, copy = false, className = "" }: { page: string; zone: InfoZone; preview?: boolean; copy?: boolean; className?: string }) {
   const z = await loadZone(page, zone, preview);
   // στην προεπισκόπηση του editor η κενή ζώνη φαίνεται ως πλαίσιο, για να τη δείχνει το «μάτι» — ποτέ στους επισκέπτες

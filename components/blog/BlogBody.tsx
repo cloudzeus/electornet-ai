@@ -77,15 +77,16 @@ function Photos({ b }: { b: Extract<BlogBlock, { type: "photos" }> }) {
 
 /**
  * Οι ενότητες του άρθρου με τη σειρά τους. `wide`: κλάση για ό,τι «βγαίνει» από τη στήλη του κειμένου (φωτογραφίες, video,
- * προϊόντα) στο πρότυπο «Περιοδικό»· στο «Με στήλη» μένουν όλα στο πλάτος της στήλης.
+ * προϊόντα) στο πρότυπο «Περιοδικό»· στο «Με στήλη» μένουν όλα στο πλάτος της στήλης. `measure`: όριο πλάτους για κείμενο και
+ * παράθεμα, όταν η στήλη είναι πιο φαρδιά από όσο διαβάζεται άνετα μια γραμμή.
  */
-export function BlogBody({ body, products, title, wide = "" }: { body: BlogBlock[]; products: Map<string, Product>; title: string; wide?: string }) {
+export function BlogBody({ body, products, title, wide = "", measure = "" }: { body: BlogBlock[]; products: Map<string, Product>; title: string; wide?: string; measure?: string }) {
   const ctx = { h: 0 };
   const text = (b: Extract<BlogBlock, { type: "text" }>) => <div className="grid gap-4 min-w-0 content-start">{(b.doc.content ?? []).map((n, i) => rich(n, i, ctx))}</div>;
   const out: ReactNode[] = [];
   for (let i = 0; i < body.length; i++) {
     const b = body[i], next = body[i + 1];
-    if (b.type === "text") out.push(<div key={b.id}>{text(b)}</div>);
+    if (b.type === "text") out.push(<div key={b.id} className={measure}>{text(b)}</div>);
     else if (b.type === "photos" && b.images.length) {
       // «Δίπλα στο κείμενο»: η πρώτη φωτογραφία δεξιά από την ενότητα κειμένου που ακολουθεί (σε κινητό από πάνω της)
       if (b.layout === "aside" && next?.type === "text") {
@@ -94,7 +95,7 @@ export function BlogBody({ body, products, title, wide = "" }: { body: BlogBlock
       } else out.push(<div key={b.id} className={`@container ${wide}`}><Photos b={b} /></div>);
     } else if (b.type === "video" && b.src) out.push(<div key={b.id} className={`@container ${wide}`}><VideoFigure v={b} title={title} /></div>);
     else if (b.type === "quote" && b.text.trim()) out.push(
-      <figure key={b.id} className="m-0 my-2 border-l-4 border-eu-blue pl-5 grid gap-2">
+      <figure key={b.id} className={`m-0 my-2 border-l-4 border-eu-blue pl-5 grid gap-2 ${measure}`}>
         <blockquote className="m-0 font-heading font-bold text-eu-navy text-[length:var(--fs-24)] leading-snug">{b.text}</blockquote>
         {b.by && <figcaption className="text-eu-muted text-[length:var(--fs-15)]">{b.by}</figcaption>}
       </figure>);
