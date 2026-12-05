@@ -45,7 +45,7 @@ export const BLOCK_LABEL: Record<BrandBlock["type"], string> = {
   steps: "Βήματα",
   contact: "Επικοινωνία",
   newsletter: "Newsletter",
-  guides: "Οδηγοί αγοράς",
+  guides: "Άρθρα Blog",
   services: "Υπηρεσίες",
   callout: "Σημαντική σημείωση",
 };

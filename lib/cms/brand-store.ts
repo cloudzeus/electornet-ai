@@ -107,7 +107,7 @@ export type BrandBlock =
   | (BlockBase & { type: "steps"; items: { title: string; text: string }[] })
   | (BlockBase & { type: "contact"; phone?: boolean; email?: boolean; stores?: boolean; hours?: string })
   | (BlockBase & { type: "newsletter"; body?: string })
-  | (BlockBase & { type: "guides"; mode: "auto" | "manual"; slugs?: string[]; limit?: number })
+  | (BlockBase & { type: "guides"; mode: "auto" | "manual"; slugs?: string[]; limit?: number; /** κατηγορία του Blog (slug) ή "*" = όλο το Blog· χωρίς: οδηγοί αγοράς */ category?: string })
   | (BlockBase & { type: "services"; mode: "auto" | "manual"; slugs?: string[]; limit?: number })
   | (BlockBase & { type: "callout"; tone: "info" | "warning" | "success"; body: string; cta?: Cta });
 

@@ -270,8 +270,10 @@ export async function blockOptionsAction() {
     db.brand.findMany({ where: { active: true, products: { some: { active: true } } }, orderBy: { name: "asc" }, select: { id: true, slug: true, name: true } }),
   ]);
   const { getRegions, getServicesFull } = await import("@/lib/data/repo");
-  const { blogGuides } = await import("@/lib/blog/store");
-  const [regions, guides, services]: [string[], { slug: string; title: string }[], { slug: string; title: string }[]] = await Promise.all([getRegions().catch(() => []), blogGuides().then((g) => g.map((x) => ({ slug: x.slug, title: x.title }))), getServicesFull().then((g) => g.map((x) => ({ slug: x.slug, title: x.title })))]);
+  const { blogBlockPosts, getCategories } = await import("@/lib/blog/store");
+  const { BLOG_ALL } = await import("@/lib/blog/model");
+  // guides = όλα τα ορατά άρθρα του Blog (για το «Επιλογή» του component «Άρθρα Blog»), με την κατηγορία τους δίπλα
+  const [regions, guides, services, cats]: [string[], { slug: string; title: string; cat?: string }[], { slug: string; title: string }[], Awaited<ReturnType<typeof getCategories>>] = await Promise.all([getRegions().catch(() => []), blogBlockPosts(BLOG_ALL).then((r) => r.posts.map((x) => ({ slug: x.slug, title: x.title, cat: x.kicker }))).catch(() => []), getServicesFull().then((g) => g.map((x) => ({ slug: x.slug, title: x.title }))), getCategories().catch(() => [])]);
   const iso = (d: Date | null) => d?.toISOString() ?? null;
   return {
     slots: SLOTS,
@@ -282,6 +284,7 @@ export async function blockOptionsAction() {
     brands,
     regions,
     guides,
+    blogCats: cats.filter((c) => c.visible).map((c) => { const up = cats.find((x) => x.id === c.parentId); return { slug: c.slug, name: up ? `${up.name} › ${c.name}` : c.name }; }),
     services,
   };
 }

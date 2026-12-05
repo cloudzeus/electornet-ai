@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { Guide } from "@/lib/data/types";
-import { HOME_CATS, cleanBody, cleanHeader, subtreeIds, type BlogTemplate } from "./model";
+import { BLOG_ALL, HOME_CATS, cleanBody, cleanHeader, subtreeIds, type BlogTemplate } from "./model";
 
 /** Blog: αναγνώσεις από τη βάση. Ό,τι βλέπει ο επισκέπτης περνά από το `live()`: δημοσιευμένο ΚΑΙ με ημερομηνία προβολής που έφτασε. */
 const live = (now = new Date()): Prisma.BlogPostWhereInput => ({ status: "published", OR: [{ publishAt: null }, { publishAt: { lte: now } }] });
@@ -87,6 +87,14 @@ export async function categoryPosts(catSlug: string, take = 24): Promise<{ slug:
 export const asGuide = (p: BlogCard): Guide => ({ slug: p.slug, href: `/blog/${p.slug}`, kicker: p.category?.name ?? "Οδηγός", minutes: p.minutes, title: p.title, excerpt: p.excerpt, cta: "Διάβασε τον οδηγό →", image: p.cover ?? undefined, tone: "blue" });
 /** Οι «οδηγοί αγοράς» = τα ορατά άρθρα της κατηγορίας οδηγών του Blog, με τη σειρά της λίστας άρθρων. Χωρίς Blog: κανένας. */
 export const blogGuides = async (): Promise<Guide[]> => (await categoryPosts(HOME_CATS.guides).catch(() => ({ posts: [] as BlogCard[] }))).posts.map(asGuide);
+
+/** Άρθρα για το component «Άρθρα Blog»: μιας κατηγορίας (με τις υποκατηγορίες της) ή όλου του Blog, και πού οδηγεί το «όλα». */
+export async function blogBlockPosts(key: string): Promise<{ href: string; posts: Guide[] }> {
+  // shortcut: όλο το Blog = τα 100 πρώτα της σειράς· άρθρο διαλεγμένο με το χέρι πέρα από αυτά δεν βγαίνει — τότε φόρτωσε με slug
+  if (key === BLOG_ALL) return { href: "/blog", posts: (await db.blogPost.findMany({ where: live(), select: CARD, orderBy: ORDER, take: 100 })).map(asGuide) };
+  const r = await categoryPosts(key);
+  return { href: `/blog/k/${r.slug}`, posts: r.posts.map(asGuide) };
+}
 
 export const getAuthorBySlug = cache(async (slug: string) => db.blogAuthor.findUnique({ where: { slug } }));
 

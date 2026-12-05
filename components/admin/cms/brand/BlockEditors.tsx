@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Camera, Cpu, Eye, Leaf, Plus, Shield, Sparkles, Wif
 import type { BrandBlock, Cta } from "@/lib/cms/brand-store";
 import { blockOptionsAction, promoProductsAction, type BlockOptions, type PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import { AUTO_SOURCES, BLOCK_GROUPS, BLOCK_INFO, newBlock } from "@/lib/cms/blocks-catalog";
+import { BLOG_ALL, HOME_CATS } from "@/lib/blog/model";
 export { BLOCK_GROUPS, BLOCK_INFO, newBlock };
 import { ProductList } from "./ProductPicker";
 import { Area, DateTime, LinkField, MediaUrl, StringList, Txt } from "./fields";
@@ -631,18 +632,20 @@ function CountdownFields({ b, set, head }: { b: B<"countdown">; set: (b: BrandBl
 
 function ListFields({ kind, b, set, head }: { kind: "guides" | "services"; b: B<"guides"> | B<"services">; set: (b: BrandBlock) => void; head: ReactNode }) {
   const o = useOptions();
-  const all = o ? o[kind] : null;
+  const all: { slug: string; title: string; cat?: string }[] | null = o ? o[kind] : null;
+  const g = kind === "guides" ? (b as B<"guides">) : null;
   const picked = b.slugs ?? [];
   return (
     <div className="grid gap-4">
       {head}
-      <Choice label={kind === "guides" ? "Ποιοι οδηγοί" : "Ποιες υπηρεσίες"} value={b.mode} onChange={(v) => set({ ...b, mode: v })} options={[{ value: "auto", label: "Αυτόματα", help: kind === "guides" ? "Οι πιο πρόσφατοι οδηγοί." : "Οι βασικές υπηρεσίες, με τη σειρά τους." }, { value: "manual", label: "Επιλογή", help: "Μόνο όσα διαλέξεις, με αυτή τη σειρά." }]} />
+      <Choice label={kind === "guides" ? "Ποια άρθρα" : "Ποιες υπηρεσίες"} value={b.mode} onChange={(v) => set({ ...b, mode: v })} options={[{ value: "auto", label: "Αυτόματα", help: kind === "guides" ? "Τα πρώτα άρθρα της κατηγορίας που διαλέγεις πιο κάτω." : "Οι βασικές υπηρεσίες, με τη σειρά τους." }, { value: "manual", label: "Επιλογή", help: "Μόνο όσα διαλέξεις, με αυτή τη σειρά." }]} />
+      {g && b.mode === "auto" && <Pick label="Από ποια κατηγορία του Blog" help="Μαζί με τις υποκατηγορίες της. Το «Όλα →» του component οδηγεί στη σελίδα της." value={g.category || HOME_CATS.guides} onChange={(v) => set({ ...g, category: v || undefined })} options={o ? [{ value: BLOG_ALL, label: "Όλο το Blog" }, ...o.blogCats.map((c) => ({ value: c.slug, label: c.name }))] : null} empty="Δεν υπάρχει ορατή κατηγορία στο Blog." />}
       {b.mode === "auto" ? (
         <Choice label="Πόσα" value={String(b.limit ?? (kind === "guides" ? 3 : 4)) as "2" | "3" | "4" | "6"} onChange={(v) => set({ ...b, limit: Number(v) })} options={[{ value: "2", label: "2" }, { value: "3", label: "3" }, { value: "4", label: "4" }, { value: "6", label: "6" }]} />
       ) : all === null ? <span className="text-eu-muted">Φόρτωση…</span> : (
         <fieldset className="m-0 p-0 border-0 grid gap-1.5">
-          <legend className="font-bold text-eu-ink text-[length:var(--fs-14)] mb-1">{kind === "guides" ? "Οδηγοί" : "Υπηρεσίες"}</legend>
-          {all.map((x) => { const on = picked.includes(x.slug); return <button key={x.slug} type="button" aria-pressed={on} onClick={() => set({ ...b, slugs: on ? picked.filter((s) => s !== x.slug) : [...picked, x.slug], limit: Math.max(picked.length + (on ? -1 : 1), 1) })} className={`text-left rounded-xl border-2 px-3 min-h-11 font-semibold text-[length:var(--fs-14)] ${on ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line"}`}>{on ? `${picked.indexOf(x.slug) + 1}. ` : ""}{x.title}</button>; })}
+          <legend className="font-bold text-eu-ink text-[length:var(--fs-14)] mb-1">{kind === "guides" ? "Άρθρα του Blog (όλες οι κατηγορίες)" : "Υπηρεσίες"}</legend>
+          {all.map((x) => { const on = picked.includes(x.slug); return <button key={x.slug} type="button" aria-pressed={on} onClick={() => set({ ...b, slugs: on ? picked.filter((s) => s !== x.slug) : [...picked, x.slug], limit: Math.max(picked.length + (on ? -1 : 1), 1) })} className={`text-left rounded-xl border-2 px-3 min-h-11 font-semibold text-[length:var(--fs-14)] ${on ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line"}`}>{on ? `${picked.indexOf(x.slug) + 1}. ` : ""}{x.title}{x.cat && <span className="font-normal text-eu-muted"> · {x.cat}</span>}</button>; })}
         </fieldset>
       )}
     </div>

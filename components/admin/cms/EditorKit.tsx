@@ -1,10 +1,10 @@
 "use client";
 
 import type { LookDevice } from "@/lib/cms/look";
-import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Bell, BookOpen, Check, FileText, GalleryHorizontal, HelpCircle, Image as ImageIcon, Laptop, ListOrdered, Loader2, Mail, Megaphone, MessageSquare, Monitor, Package, Percent,
-  CalendarClock, EyeOff, LayoutGrid, Rocket, Search, ShoppingBag, Smartphone, Sparkles, Store, Tablet, Tag, Ticket, Timer, Truck, Video, Wrench, X, Zap, type LucideIcon,
+  CalendarClock, ExternalLink, EyeOff, LayoutGrid, Rocket, Search, ShoppingBag, Smartphone, Sparkles, Store, Tablet, Tag, Ticket, Timer, Truck, Video, Wrench, X, Zap, type LucideIcon,
 } from "lucide-react";
 import type { BrandBlock, Device } from "@/lib/cms/brand-store";
 import { DEVICES } from "@/lib/cms/brand-store";
@@ -218,7 +218,7 @@ const nonceOf = (d: Document) => d.querySelector<HTMLElement>("script[nonce], st
  * Το πρόχειρο σε iframe (ίδιο origin): κυλά και τονίζει το επιλεγμένο στοιχείο· κλικ μέσα στην προεπισκόπηση επιλέγει
  * το στοιχείο αντί να ανοίγει συνδέσμους. Ανανεώνεται μετά από κάθε αποθήκευση.
  */
-export function LivePreview({ src, attr = "data-home-item", v, device, setDevice, saving, focus, notice, onPick, peek = null }: { src: string; attr?: string; v: number; device: LookDevice; setDevice: (d: LookDevice) => void; saving: boolean; focus: string | null; notice: string | null; onPick: (key: string, text: string | null) => void; /** προσωρινός κίτρινος τονισμός (hover στη λίστα) */ peek?: string | null }) {
+export function LivePreview({ src, attr = "data-home-item", v, device, setDevice, saving, focus, notice, onPick, peek = null, fill = false, actions, emptyNote }: { src: string; attr?: string; v: number; device: LookDevice; setDevice: (d: LookDevice) => void; saving: boolean; focus: string | null; notice: string | null; /** τι γράφει όταν το επιλεγμένο δεν βγάζει τίποτα στη σελίδα, αντί για το notice */ emptyNote?: string; /** γεμίζει το ύψος του γονέα (παράθυρο προεπισκόπησης) αντί για το ύψος της οθόνης */ fill?: boolean; /** κουμπιά στο τέλος της γραμμής εργαλείων (π.χ. κλείσιμο) */ actions?: ReactNode; onPick: (key: string, text: string | null) => void; /** προσωρινός κίτρινος τονισμός (hover στη λίστα) */ peek?: string | null }) {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   // Η προεπισκόπηση δεν «χορεύει» όσο δουλεύεις μια ζώνη: θυμόμαστε πού ήταν η κύλισή της και ποια ζώνη ήταν επιλεγμένη.
@@ -269,7 +269,7 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
     st.textContent = `${sel}{outline:8px solid #f5b400!important;outline-offset:-4px;box-shadow:0 0 0 9999px rgba(11,31,77,.18)!important;position:relative;z-index:1}`;
     const el = [...d.querySelectorAll<HTMLElement>(sel)].find((n) => n.offsetParent !== null && n.getBoundingClientRect().height > 2);
     if (el) scrollIn(el, true);
-  }, [peek, attr, ready]);
+  }, [peek, attr, ready, loaded]);
   const onLoad = () => {
     const d = frame.current?.contentDocument;
     if (d) {
@@ -290,7 +290,8 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
     }
     setLoaded((n) => n + 1); setLoadedV(v);
   };
-  const target = device === "desktop" ? 1280 : device === "tablet" ? 820 : 390;
+  // υπολογιστής: τουλάχιστον 1280· σε φαρδύτερο πλαίσιο (παράθυρο όλης της οθόνης) η σελίδα φαίνεται σε πραγματικό μέγεθος
+  const target = device === "desktop" ? Math.max(1280, Math.round(w)) : device === "tablet" ? 820 : 390;
   const scale = w ? Math.min(1, w / target) : 1;
   const inner = (bh || 760) / scale;
   // το πλάτος (από τη συσκευή) μπαίνει με κλάση· ύψος / κλίμακα / κεντράρισμα αλλάζουν με το μέγεθος του πλαισίου και
@@ -304,22 +305,45 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
     el.style.transform = `scale(${scale})`;
     el.style.margin = device !== "desktop" && w > target ? "0 auto" : "";
   }, [inner, scale, device, w, target]);
-  const msg = focus && (notice || missing) ? notice ?? "Το επιλεγμένο δεν φαίνεται σε αυτή την προβολή — π.χ. είναι κρυφό σε αυτή τη συσκευή ή δεν έχει περιεχόμενο τώρα." : null;
+  const msg = focus && (notice || missing) ? (missing && emptyNote) || notice || "Το επιλεγμένο δεν φαίνεται σε αυτή την προβολή — π.χ. είναι κρυφό σε αυτή τη συσκευή ή δεν έχει περιεχόμενο τώρα." : null;
+  // σε παράθυρο όλης της οθόνης το μήνυμα μπαίνει πάνω από το πλαίσιο, όχι πάνω στη σελίδα (θα έκρυβε την πρώτη ζώνη)
+  const note = msg && <p role="status" className={`m-0 flex items-start gap-2 rounded-xl text-white px-3 py-2.5 text-[length:var(--fs-14)] ${fill ? "bg-eu-navy" : "absolute z-10 left-3 right-3 top-3 bg-eu-navy/95 shadow-lg"}`}><EyeOff className="size-4 mt-0.5 shrink-0" aria-hidden /><span>{msg}</span></p>;
   return (
-    <div className="grid gap-2 min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-bold text-eu-ink-2 text-[length:var(--fs-14)] inline-flex items-center gap-2">Προεπισκόπηση{saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}<span className="font-normal text-eu-muted">· πάτα ένα κείμενο για να το αλλάξεις</span></span>
+    <div className={fill ? "h-full min-w-0 flex flex-col gap-2" : "grid gap-2 min-w-0"}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-auto font-bold text-eu-ink-2 text-[length:var(--fs-14)] inline-flex items-center gap-2">Προεπισκόπηση{saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}<span className="font-normal text-eu-muted">· πάτα ένα κείμενο για να το αλλάξεις</span></span>
         <div className="flex gap-1 rounded-full bg-white border border-eu-line p-1" role="radiogroup" aria-label="Συσκευή προεπισκόπησης">
           {(["desktop", "tablet", "mobile"] as const).map((d) => <button key={d} type="button" role="radio" aria-checked={device === d} onClick={() => setDevice(d)} className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-10 font-bold text-[length:var(--fs-13)] ${device === d ? "bg-eu-navy text-white" : "text-eu-ink-2"}`}>{d === "desktop" ? <Monitor className="size-4" aria-hidden /> : d === "tablet" ? <Tablet className="size-4" aria-hidden /> : <Smartphone className="size-4" aria-hidden />}<span className={d === device ? "" : "max-[420px]:sr-only"}>{d === "desktop" ? "Υπολογιστής" : d === "tablet" ? "Tablet" : "Κινητό"}</span></button>)}
         </div>
+        {actions}
       </div>
-      <div ref={box} className="relative rounded-2xl border border-eu-line bg-eu-line-2 overflow-hidden h-[calc(100dvh-10.5rem)] min-h-[26rem]">
-        {msg && <p role="status" className="absolute z-10 left-3 right-3 top-3 m-0 flex items-start gap-2 rounded-xl bg-eu-navy/95 text-white px-3 py-2.5 text-[length:var(--fs-14)] shadow-lg"><EyeOff className="size-4 mt-0.5 shrink-0" aria-hidden /><span>{msg}</span></p>}
+      {fill && note}
+      <div ref={box} className={`relative rounded-2xl border border-eu-line bg-eu-line-2 overflow-hidden ${fill ? "flex-1 min-h-0" : "h-[calc(100dvh-10.5rem)] min-h-[26rem]"}`}>
+        {!fill && note}
         {wide.node}
         <div ref={innerEl} className={`origin-top-left h-[760px] ${wide.className}`}>
           <iframe ref={frame} key={v} onLoad={onLoad} title="Προεπισκόπηση" src={`${src}${src.includes("?") ? "&" : "?"}v=${v}`} className="block bg-white w-full h-full border-0" />
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Η προεπισκόπηση σε παράθυρο όλης της οθόνης: η σελίδα σε πραγματικό μέγεθος (υπολογιστής / tablet / κινητό). Κλικ σε
+ * στοιχείο = κλείνει και ανοίγουν οι ρυθμίσεις του (το αναλαμβάνει το `onPick` της σελίδας). Κυλά μόνο η σελίδα μέσα στο πλαίσιο.
+ */
+export function PreviewDialog({ title, onClose, ...preview }: Omit<Parameters<typeof LivePreview>[0], "fill" | "actions"> & { title: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  // χωρίς close() στο cleanup: στο StrictMode θα έκλεινε αμέσως (το event close → onClose)· στο unmount φεύγει μόνο του
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const tool = "inline-flex items-center gap-1.5 rounded-full px-3 min-h-10 font-bold text-[length:var(--fs-13)]";
+  return (
+    <dialog ref={ref} onClose={onClose} onCancel={onClose} aria-label={title} className="m-0 w-screen h-dvh max-w-none max-h-none p-3 bg-eu-surface backdrop:bg-black/50 overflow-hidden">
+      <LivePreview {...preview} fill actions={<>
+        <a href={preview.src} target="_blank" rel="noopener" className={`${tool} border border-eu-line bg-white text-eu-ink-2 hover:border-eu-navy`}><ExternalLink className="size-4" aria-hidden />Σε νέα καρτέλα</a>
+        <button type="button" onClick={onClose} title="Κλείσιμο (Esc)" className={`${tool} bg-eu-navy text-white hover:bg-eu-blue`}><X className="size-4" aria-hidden />Κλείσιμο</button>
+      </>} />
+    </dialog>
   );
 }

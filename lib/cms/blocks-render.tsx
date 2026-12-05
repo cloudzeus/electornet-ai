@@ -5,7 +5,8 @@ import { lookClass } from "@/components/site/LookStyle";
 import { autoProductIds, categoryTiles, couponBlockData, landingBlockData, liveLandings, promoBlockData, type CategoryTile, type CouponData, type LandingData, type PromoData } from "./brand-auto";
 import type { Guide, Service } from "@/lib/data/types";
 import { getProductsByIds, getServicesFull, getStores } from "@/lib/data/repo";
-import { blogGuides } from "@/lib/blog/store";
+import { blogBlockPosts } from "@/lib/blog/store";
+import { blogBlockKey } from "@/lib/blog/model";
 import type { Product, Store } from "@/lib/data/types";
 import { NewArrivals, Series, Offers, Story, Tech, Support, VideoBlock } from "@/components/brand/BrandBlocks";
 import { Announcement, Usp, Banner, ProductsAuto, Categories, Faq, TextBlock, Gallery, CtaBand } from "@/components/brand/BrandBlocksMore";
@@ -29,16 +30,17 @@ export type BlockData = {
   landings: Record<string, LandingData[]>;
   contact: { phone: string | null; email: string | null } | null;
   consent: string | null;
-  guides: Guide[];
+  /** άρθρα του Blog ανά πηγή (blogBlockKey): κατηγορία ή "*" */
+  blog: Record<string, { href: string; posts: Guide[] }>;
   services: Service[];
 };
 
 export async function resolveBlocks(blocks: BrandBlock[], ctx: { brandSlug?: string | null; extraProductIds?: string[]; sample?: boolean } = {}): Promise<BlockData> {
-  const d: BlockData = { products: {}, auto: {}, tiles: {}, promo: {}, landing: {}, coupon: {}, stores: {}, deal: {}, landings: {}, contact: null, consent: null, guides: [], services: [] };
+  const d: BlockData = { products: {}, auto: {}, tiles: {}, promo: {}, landing: {}, coupon: {}, stores: {}, deal: {}, landings: {}, contact: null, consent: null, blog: {}, services: [] };
   const types = new Set(blocks.map((b) => b.type));
   if (types.has("contact")) { const { getPublicSettings } = await import("@/lib/settings/store"); const g = (await getPublicSettings().catch(() => ({} as Record<string, Record<string, unknown>>))).general ?? {}; d.contact = { phone: g.phone ? String(g.phone) : null, email: g.email ? String(g.email) : null }; }
   if (types.has("newsletter")) { const { activeConsentText } = await import("@/lib/gdpr/consent"); d.consent = (await activeConsentText("newsletter").catch(() => null))?.text ?? null; }
-  if (types.has("guides")) d.guides = await blogGuides();
+  await Promise.all([...new Set(blocks.flatMap((b) => (b.type === "guides" ? [blogBlockKey(b)] : [])))].map(async (k) => { d.blog[k] = await blogBlockPosts(k).catch(() => ({ href: "/blog", posts: [] })); }));
   if (types.has("services")) d.services = await getServicesFull();
   await Promise.all(blocks.map(async (b) => {
     switch (b.type) {
@@ -124,7 +126,7 @@ function renderInner(b: BrandBlock, d: BlockData, ctx: { brandName: string; coun
     case "steps": return <Steps key={b.id} b={b} />;
     case "contact": return <ContactCards key={b.id} b={b} contact={d.contact} />;
     case "newsletter": return <NewsletterBlock key={b.id} b={b} consent={d.consent} />;
-    case "guides": return <GuidesBlock key={b.id} b={b} guides={d.guides} />;
+    case "guides": return <GuidesBlock key={b.id} b={b} src={d.blog[blogBlockKey(b)]} />;
     case "services": return <ServicesBlock key={b.id} b={b} services={d.services} />;
     case "callout": return <Callout key={b.id} b={b} />;
     case "promo-products": return <PromoProducts key={b.id} b={b} data={d.promo[b.id] ?? null} products={pick(d.promo[b.id]?.productIds, d.products)} />;

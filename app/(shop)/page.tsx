@@ -35,20 +35,25 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   await runDueScenarios().catch(() => false);
   let doc = await getPublishedHome();
   let preview = false;
+  let show: string | null = null;
   if (previewTokenOk(sp.pt)) { doc = (await getHomeDoc()).draft; preview = true; }
   else if (sp.preview === "1") {
     const user = (await auth())?.user;
-    if (user && can(user.permissions, "cms.zones.read")) { doc = (await getHomeDoc()).draft; preview = true; }
+    if (user && can(user.permissions, "cms.zones.read")) {
+      doc = (await getHomeDoc()).draft; preview = true;
+      // ?show=sec:<id> | blk:<id>: η ζώνη που ελέγχει το προσωπικό φαίνεται εδώ ακόμη κι αν είναι κρυφή, εκτός ημερομηνιών ή για άλλο κοινό
+      if (typeof sp.show === "string") show = sp.show;
+    }
   }
   const viewer = me ? "customer" : "guest";
   const now = new Date();
   const ctx: RenderContext = { now, device, audience: viewer, saveData, bucket: 0 };
 
-  const blocks = doc.blocks.filter((b) => blockActive(b, now) && audienceOk(b.audience, viewer));
+  const blocks = doc.blocks.filter((b) => show === `blk:${b.id}` || (blockActive(b, now) && audienceOk(b.audience, viewer)));
   const [data, sections] = await Promise.all([
     blocks.length ? resolveBlocks(blocks) : Promise.resolve(null),
     Promise.all(doc.sections.map(async (s) => {
-      if (!sectionActive(s, now, viewer)) return { s, el: null };
+      if (show !== `sec:${s.id}` && !sectionActive(s, now, viewer)) return { s, el: null };
       if (s.id === "ad-strip") {
         // η «Εμφάνιση» μπαίνει πάνω στο ίδιο το banner, όχι στο περιτύλιγμα της ενότητας: χωρίς ενεργό banner δεν μένει άδεια χρωματιστή λωρίδα
         const look = s.look ? lookClass(s.look) : null;

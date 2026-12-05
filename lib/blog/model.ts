@@ -35,6 +35,9 @@ export const MAX_DEPTH = 3;
 export const RESERVED_SLUGS = ["k", "syggrafeas"];
 /** Οι κατηγορίες που τροφοδοτούν τις ζώνες της αρχικής («Οδηγοί αγοράς», «Νέα & ανακοινώσεις») και το component «Οδηγοί αγοράς». */
 export const HOME_CATS = { guides: "odigoi-agoras", news: "nea" } as const;
+/** Component «Άρθρα Blog»: από πού παίρνει άρθρα — "*" = όλο το Blog (και για τα διαλεγμένα με το χέρι), αλλιώς η κατηγορία (χωρίς επιλογή: οι οδηγοί αγοράς). */
+export const BLOG_ALL = "*";
+export const blogBlockKey = (b: { mode: "auto" | "manual"; slugs?: string[]; category?: string }) => (b.mode === "manual" && b.slugs?.length ? BLOG_ALL : b.category || HOME_CATS.guides);
 
 const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);

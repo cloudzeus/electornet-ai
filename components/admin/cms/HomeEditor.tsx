@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, BookOpen, ChevronUp, CalendarClock, Check, ChevronDown, CircleAlert, Copy, ExternalLink, Eye, EyeOff, GalleryHorizontal,
+  ArrowDown, ArrowUp, BookOpen, ChevronUp, CalendarClock, Check, ChevronDown, CircleAlert, Copy, ExternalLink, Eye, EyeOff, GalleryHorizontal,
   GripVertical, History, Image as ImageIcon, Keyboard, LayoutGrid, Loader2, Mail, Megaphone, MoreHorizontal, Newspaper,
-  LocateFixed, Package, Percent, Plus, QrCode, Redo2, Rocket, Send, Sparkles, Store, Trash2, Undo2, Wrench, X, type LucideIcon,
+  LocateFixed, Package, Pencil, Percent, Plus, QrCode, Redo2, Rocket, Send, Sparkles, Store, Trash2, Undo2, Wrench, X, type LucideIcon,
 } from "lucide-react";
 import type { BrandBlock } from "@/lib/cms/brand-store";
 import { checkBlocks, type Issue } from "@/lib/cms/brand-store-check";
@@ -17,7 +17,7 @@ import { homeHealthAction, publishHomeAction, revertHomeAction, saveHomeAction }
 import { HistoryDialog, KeysDialog, PlansDialog, PublishDialog, ShareDialog, type Noun } from "./EditorDialogs";
 import { LookDeviceContext, LookPanel } from "./LookPanel";
 import type { LookDevice } from "@/lib/cms/look";
-import { AddDialog, BLOCK_ICON, ico, LivePreview, useEditorMode, useFocusText, visSummary, VisibilityForm, type Vis } from "./EditorKit";
+import { AddDialog, BLOCK_ICON, ico, PreviewDialog, useEditorMode, useFocusText, visSummary, VisibilityForm, type Vis } from "./EditorKit";
 import { clearReviewAction, plansAction, saveScenarioAction, submitReviewAction, type PlanRef } from "@/app/admin/(shell)/cms/plans-actions";
 import type { PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import { ResultBanner } from "@/components/admin/settings/ui";
@@ -56,14 +56,15 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
   const [savedAt, setSavedAt] = useState(initSavedAt);
   const [published, setPublished] = useState<HomeDoc | null>(pub);
   const [selected, setSelected] = useState<string | null>(focus ?? null);
-  // «δείξε μου»: hover/εστίαση σε γραμμή = προσωρινός κίτρινος τονισμός στην προεπισκόπηση, ◎ = μένει
-  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  // ◎ σε γραμμή: ανοίγει η προεπισκόπηση με τη ζώνη τονισμένη κίτρινη
   const [pinKey, setPinKey] = useState<string | null>(null);
-    // s: κινητό/tablet (ρυθμίσεις μέσα στη λίστα) · m: αριστερά χάρτης ή ρυθμίσεις, δεξιά ΠΑΝΤΑ η προεπισκόπηση ·
-    // l (πολύ φαρδιά): χάρτης + ρυθμίσεις + προεπισκόπηση. Η προεπισκόπηση δεν κρύβεται ποτέ όσο ρυθμίζεις (ui-ux-pro-max).
+  const [preview, setPreview] = useState(false);
+    // s: στενή οθόνη (ρυθμίσεις μέσα στη λίστα, κάτω από τη γραμμή) · m / l: η λίστα μένει ΠΑΝΤΑ αριστερά και οι ρυθμίσεις δίπλα της.
+    // Η προεπισκόπηση δεν ζει στη σελίδα: ανοίγει σε παράθυρο όλης της οθόνης («Προεπισκόπηση»), σε πραγματικό μέγεθος.
   const { mode, setRoot } = useEditorMode();
+  // οι ρυθμίσεις κυλούν με τη σελίδα (μία μπάρα κύλισης): νέα ζώνη = ξανά από την αρχή τους
+  useEffect(() => { if (mode !== "s") window.scrollTo({ top: 0 }); }, [selected, mode]);
   const [adding, setAdding] = useState<{ after: string | null } | null>(null);
-  const [view, setView] = useState<"page" | "preview">("page");
   const [device, setDevice] = useState<LookDevice>("desktop");
   const [pv, setPv] = useState(0);
   const [result, setResult] = useState<{ ok: boolean; message: string; errors?: Issue[] } | null>(null);
@@ -139,7 +140,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
     setAdding(null); setSelected(blkKey(b.id));
   };
   const open = (key: string) => { setSelected((cur) => (cur === key && mode === "s" ? null : key)); };
-  const goKey = (key: string) => { if (!items.some((x) => x.key === key)) return; setDialog(null); setSelected(key); setView("page"); };
+  const goKey = (key: string) => { if (!items.some((x) => x.key === key)) return; setDialog(null); setSelected(key); };
   const loadDoc = (d: HomeDoc, label: string) => { update(() => normalizeHomeDoc(structuredClone(d))); setDialog(null); setSelected(null); setResult({ ok: true, message: `Φορτώθηκε στο πρόχειρο: ${label}. Δες την προεπισκόπηση και πάτα «Δημοσίευση» για να ανέβει (ή Αναίρεση για να γυρίσεις).` }); };
   const refreshPlans = () => { void plansAction(PLAN).then((p) => { setReview(p.review); setScheduled(p.scenarios.filter((x) => x.status === "scheduled" && x.publishAt).map((x) => ({ name: x.name, publishAt: x.publishAt! })).sort((a, b) => Date.parse(a.publishAt) - Date.parse(b.publishAt))); }); };
   const refreshServer = useCallback(() => { router.refresh(); setPv((v) => v + 1); void homeHealthAction(latest.current).then(setHealth).catch(() => null); }, [router]);
@@ -176,7 +177,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
       if (mod && e.code === "KeyZ") { if (typing(e.target)) return; e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && e.code === "KeyS") { e.preventDefault(); if (canWrite && save !== "idle") void flush(); return; }
       if (mod && e.key === "Enter") { e.preventDefault(); if (canPublishNow) publish(); return; }
-      if (dialog || adding || more || mod || e.altKey || typing(e.target)) return;
+      if (dialog || adding || more || preview || mod || e.altKey || typing(e.target)) return;
       if (e.key === "Escape" && selected) { setSelected(null); return; }
       if (e.key === "?" || (e.code === "Slash" && e.shiftKey)) { e.preventDefault(); setDialog("keys"); return; }
       if (e.code === "KeyJ" || e.code === "KeyK") {
@@ -198,15 +199,22 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
       errors={errors.filter((e) => x.kind === "block" && e.anchor === `blk-${x.b.id}`)}
       empty={health.empty[x.key] ?? null} issues={issuesOf(x.key)} focusText={focusText}
       onClose={() => setSelected(null)} onChange={(y, tag) => setItem(y, tag)} onToggle={() => toggle(x)}
-      onStep={(d) => { const n = idx(x.key) + d; if (items[n]) setSelected(items[n].key); }} drill={mode === "m"}
+      onStep={(d) => { const n = idx(x.key) + d; if (items[n]) setSelected(items[n].key); }}
       onMove={(d) => move(x.key, d < 0 ? idx(x.key) - 1 : idx(x.key) + 2)} onDuplicate={() => duplicate(x)} onRemove={() => { if (window.confirm(`Διαγραφή του «${itemName(x)}»; (Για να μη φαίνεται χωρίς να χαθεί, πάτα το μάτι.)`)) remove(x); }}
       blockCtx={{ brandId: null, brandName: "Euronics", info, onInfo }}
     />
   );
   const saveText = save === "saving" ? "Αποθήκευση…" : save === "pending" ? "Αλλαγές…" : save === "error" ? "Η αποθήκευση απέτυχε" : savedAt ? `Αποθηκεύτηκε ${new Date(savedAt).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}` : "Χωρίς αλλαγές";
   const iconBtn = "size-11 shrink-0 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30 disabled:hover:bg-transparent";
-  // τι λέει η προεπισκόπηση όταν το επιλεγμένο δεν φαίνεται
-  const notice = sel ? (() => { const v = visSummary(visOf(sel)); if (!v.live) return `«${itemName(sel)}» δεν φαίνεται τώρα: ${v.text}.`; const why = health.empty[sel.key]; return why ? `«${itemName(sel)}» δεν φαίνεται τώρα: ${why}` : null; })() : null;
+  // παράθυρο προεπισκόπησης: η ζώνη που κοιτάς (◎ ή η ανοιχτή) φαίνεται εκεί ακόμη κι αν είναι κρυφή για τους επισκέπτες
+  const pvItem = items.find((x) => x.key === (pinKey ?? selected));
+  const pvNotice = pvItem ? (() => {
+    const v = visSummary(visOf(pvItem));
+    const why = health.empty[pvItem.key];
+    if (why) return `«${itemName(pvItem)}» δεν έχει τι να δείξει τώρα: ${why}`;
+    const later = v.text.startsWith("Από "); // ξεκινά αργότερα (η φράση του visSummary)
+    return !v.live || later ? `«${itemName(pvItem)}» δεν φαίνεται στους επισκέπτες (${v.text}). Τη βλέπεις μόνο εδώ, για να την ελέγξεις πριν την ανοίξεις.` : null;
+  })() : null;
   const emptyCount = items.filter((it) => health.empty[it.key] && visSummary(visOf(it)).live).length;
   const MENU: { t: string; I: typeof History; on: () => void; d?: string }[] = [
     { t: "Σενάρια & προγραμματισμός", I: CalendarClock, on: () => setDialog("plans"), d: "Έτοιμες αρχικές για καμπάνιες, με ώρα δημοσίευσης" },
@@ -254,6 +262,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
                 </>
               )}
             </div>
+            <button data-help="editor.preview" type="button" onClick={() => { setPinKey(null); setPreview(true); }} title="Το πρόχειρο σε όλη την οθόνη: υπολογιστής, tablet, κινητό" className="ml-1 inline-flex items-center justify-center gap-2 rounded-full border-2 border-eu-navy text-eu-navy font-extrabold text-[length:var(--fs-15)] px-4 min-h-11 hover:bg-eu-chip"><Eye className="size-4" aria-hidden />Προεπισκόπηση</button>
             {canPublish ? (
               <button data-help="editor.publish" type="button" onClick={publish} disabled={busy || !canPublishNow} title="Έλεγχος & δημοσίευση (Ctrl/⌘ Enter)" className="ml-1 inline-flex items-center justify-center gap-2 rounded-full bg-eu-navy text-white font-extrabold text-[length:var(--fs-15)] px-5 min-h-11 hover:bg-eu-blue disabled:opacity-50">
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Rocket className="size-4" aria-hidden />}Δημοσίευση{changes > 0 && <span className="rounded-full bg-white/20 px-1.5 text-[length:var(--fs-13)] tabular-nums">{changes}</span>}
@@ -280,17 +289,11 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
             </div>
           )}
           {isPublished && changes > 0 && canWrite && <button type="button" onClick={revert} disabled={busy} className="basis-full @md:basis-auto text-left text-eu-ink-3 font-bold text-[length:var(--fs-13)] underline min-h-11">Ακύρωση αλλαγών (επιστροφή στη δημοσιευμένη)</button>}
-          <div className={`${mode === "s" ? "" : "hidden"} basis-full grid grid-cols-2 gap-1 rounded-full bg-eu-surface p-1`} role="tablist" aria-label="Προβολή">
-            {(["page", "preview"] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`rounded-full min-h-11 font-bold text-[length:var(--fs-14)] ${view === v ? "bg-eu-navy text-white" : "text-eu-ink-2"}`}>{v === "page" ? "Σελίδα" : "Προεπισκόπηση"}</button>)}
-          </div>
         </div>
 
-        <div className={`grid gap-4 items-start ${mode === "s" ? "grid-cols-[minmax(0,1fr)]" : mode === "m" ? "grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)]" : sel ? "grid-cols-[minmax(18rem,22rem)_minmax(24rem,28rem)_minmax(0,1fr)]" : "grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]"}`}>
+        <div className={`grid gap-4 items-start ${mode === "s" ? "grid-cols-[minmax(0,1fr)]" : "grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]"}`}>
           {/* ---- ο χάρτης της σελίδας: πάντα ορατός ---- */}
-          {mode === "m" && sel && (
-            <div data-help="editor.inspector" className="min-w-0 sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto pr-1">{inspector(sel)}</div>
-          )}
-          <div className={`${(mode === "s" && view !== "page") || (mode === "m" && sel) ? "hidden" : ""} min-w-0 ${mode === "s" ? "" : "sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto pr-1"}`}>
+          <div className={`min-w-0 ${mode === "s" ? "" : "sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto [scrollbar-width:none]"}`}>
               <section data-help="editor.map" aria-label="Η αρχική από πάνω προς τα κάτω" className="grid gap-3">
                 {warnings.length > 0 || errors.length > 0 ? (
                   <p className={`m-0 inline-flex items-start gap-2 rounded-xl px-3 py-2 text-[length:var(--fs-14)] font-bold ${errors.length ? "bg-eu-red/10 text-eu-red" : "bg-eu-amber/15 text-eu-ink-2"}`}><CircleAlert className="size-4 mt-0.5 shrink-0" aria-hidden />{errors.length ? `${errors.length} components θέλουν διόρθωση πριν τη δημοσίευση — άνοιξε όσα έχουν κόκκινη ένδειξη.` : `${warnings.length} συστάσεις — άνοιξε όσα έχουν πορτοκαλί ένδειξη.`}</p>
@@ -311,8 +314,6 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
                     const meta = [bad ? "Θέλει διόρθωση" : warn ? "Θέλει έλεγχο" : "", empty ? "Κενή — δεν φαίνεται" : "", it.kind === "block" ? "Component" : "", v.plain ? "" : v.text].filter(Boolean).join(" · ");
                     return (
                       <li key={it.key} id={`map-${it.key}`} className="relative"
-                        onMouseEnter={() => setHoverKey(it.key)} onMouseLeave={() => setHoverKey((k) => (k === it.key ? null : k))}
-                        onFocus={() => setHoverKey(it.key)} onBlur={() => setHoverKey((k) => (k === it.key ? null : k))}
                         onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); const over = e.clientY < r.top + r.height / 2 ? i : i + 1; if (over !== drag.over) setDrag({ ...drag, over }); }}
                         onDrop={(e) => { e.preventDefault(); if (drag?.over != null) move(drag.from, drag.over); setDrag(null); }}>
                         {drag?.over === i && <span aria-hidden className="absolute -top-0.5 inset-x-0 h-1 rounded-full bg-eu-blue" />}
@@ -333,7 +334,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
                               {meta && <span className={`text-[length:var(--fs-13)] leading-snug ${bad ? "text-eu-red font-bold" : warn || empty || v.soon ? "text-eu-ink-2 font-bold" : "text-eu-muted"}`}>{meta}</span>}
                             </span>
                           </button>
-                          <button type="button" onClick={() => { const on = pinKey !== it.key; setPinKey(on ? it.key : null); if (on && mode === "s") setView("preview"); }} aria-pressed={pinKey === it.key} aria-label={`Δείξε στην προεπισκόπηση: ${itemName(it)}`} title="Δείξε στην προεπισκόπηση (κίτρινο)" className={`${iconBtn} ${pinKey === it.key ? "bg-eu-yellow text-eu-navy hover:bg-eu-yellow" : "text-eu-ink-3"}`}><LocateFixed className="size-4" aria-hidden /></button>
+                          <button type="button" onClick={() => { setPinKey(it.key); setPreview(true); }} aria-label={`Δες στην προεπισκόπηση: ${itemName(it)}`} title="Δες πού είναι στη σελίδα (ανοίγει η προεπισκόπηση)" className={`${iconBtn} text-eu-ink-3`}><LocateFixed className="size-4" aria-hidden /></button>
                           {canWrite && <button type="button" onClick={() => toggle(it)} aria-label={visOf(it).enabled === false ? `Εμφάνιση: ${itemName(it)}` : `Απόκρυψη: ${itemName(it)}`} title={visOf(it).enabled === false ? "Εμφάνιση (H)" : "Απόκρυψη (H)"} className={iconBtn}>{visOf(it).enabled === false ? <EyeOff className="size-4 text-eu-muted" aria-hidden /> : <Eye className="size-4" aria-hidden />}</button>}
                           {canWrite && <button type="button" onClick={() => setAdding({ after: it.key })} aria-label={`Προσθήκη κάτω από: ${itemName(it)}`} title="Προσθήκη από κάτω" className={iconBtn}><Plus className="size-4" aria-hidden /></button>}
                         </div>
@@ -343,23 +344,47 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
                     );
                   })}
                 </ol>
-                <p className="m-0 text-eu-muted text-[length:var(--fs-12)] leading-relaxed">Πάτα μια ενότητα (ή πάνω στην προεπισκόπηση) για ρυθμίσεις. Σειρά: σύρε τη λαβή ή Alt + βέλη. Αποθηκεύεται μόνο του· οι επισκέπτες το βλέπουν μετά τη «Δημοσίευση». <kbd className="rounded border border-eu-line px-1 font-mono">?</kbd> πλήκτρα.</p>
+                {mode === "s" && <p className="m-0 text-eu-muted text-[length:var(--fs-12)] leading-relaxed">Πάτα μια ζώνη για ρυθμίσεις. Σειρά: σύρε τη λαβή ή Alt + βέλη. Αποθηκεύεται μόνο του· οι επισκέπτες το βλέπουν μετά τη «Δημοσίευση».</p>}
               </section>
           </div>
 
-          {/* ---- ρυθμίσεις (στήλη δίπλα στον χάρτη) ---- */}
-          {mode === "l" && sel && (
-            <div data-help="editor.inspector" className="min-w-0 sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto pr-1">{inspector(sel)}</div>
-          )}
-
-          {/* ---- ζωντανή προεπισκόπηση ---- */}
-          {(mode === "s" ? view === "preview" : true) && (
-            <div data-help="editor.preview" className="min-w-0 sticky top-24">
-              <LivePreview src="/?preview=1" v={pv} device={device} setDevice={setDevice} saving={save !== "idle"} focus={selected} notice={notice} peek={hoverKey ?? pinKey} onPick={(key, text) => { if (items.some((x) => x.key === key)) { setSelected(key); setView("page"); if (text) setFocusText((f) => ({ text, n: (f?.n ?? 0) + 1 })); } }} />
+          {/* ---- ρυθμίσεις της επιλεγμένης ζώνης, δίπλα στη λίστα ---- */}
+          {mode !== "s" && (
+            <div data-help="editor.inspector" className="min-w-0 max-w-[52rem]">
+              {sel ? inspector(sel) : (
+                <section aria-label="Πώς δουλεύει" className="rounded-2xl border border-eu-line bg-white p-6 grid gap-5">
+                  <div className="grid gap-1">
+                    <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-20)] leading-tight">Διάλεξε μια ζώνη από τη λίστα</h2>
+                    <p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)] leading-relaxed">Η λίστα αριστερά είναι η αρχική από πάνω προς τα κάτω. Οι ρυθμίσεις της ζώνης που πατάς ανοίγουν εδώ.</p>
+                  </div>
+                  <ol className="m-0 p-0 list-none grid gap-3">
+                    {([
+                      [Pencil, "Άλλαξε", "Κάθε αλλαγή αποθηκεύεται μόνη της ως πρόχειρο. Οι επισκέπτες δεν βλέπουν τίποτα ακόμη."],
+                      [Eye, "Δες το", "«Προεπισκόπηση» πάνω δεξιά: το πρόχειρο σε όλη την οθόνη, σε υπολογιστή, tablet και κινητό. Πάτα εκεί μια ζώνη και ανοίγουν οι ρυθμίσεις της."],
+                      [Rocket, "Δημοσίευσε", "«Δημοσίευση»: βλέπεις τι αλλάζει και το ανεβάζεις στο site, τώρα ή σε ώρα που ορίζεις."],
+                    ] as const).map(([I, t, d], k) => (
+                      <li key={t} className="flex items-start gap-3">
+                        <span className="size-10 shrink-0 grid place-items-center rounded-lg bg-eu-chip text-eu-blue">{ico(I, "size-5")}</span>
+                        <span className="grid gap-0.5"><b className="text-eu-ink text-[length:var(--fs-15)]">{k + 1}. {t}</b><span className="text-eu-ink-2 text-[length:var(--fs-14)] leading-relaxed">{d}</span></span>
+                      </li>
+                    ))}
+                  </ol>
+                  <dl className="m-0 pt-4 border-t border-eu-line grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 items-center text-[length:var(--fs-14)] text-eu-ink-2">
+                    <dt className="font-bold text-eu-ink col-span-2">Τα κουμπιά κάθε γραμμής</dt>
+                    {([
+                      [GripVertical, "Σύρε για να αλλάξεις τη σειρά (ή Alt + βέλη)."],
+                      [LocateFixed, "Δες πού είναι η ζώνη στη σελίδα."],
+                      [Eye, "Κρύψε ή δείξε τη ζώνη, χωρίς να τη σβήσεις."],
+                      [Plus, "Πρόσθεσε νέο περιεχόμενο κάτω από αυτή τη ζώνη."],
+                    ] as const).map(([I, d]) => <div key={d} className="contents"><dt className="size-9 grid place-items-center rounded-full bg-eu-surface text-eu-ink-3">{ico(I, "size-4")}</dt><dd className="m-0">{d}</dd></div>)}
+                  </dl>
+                </section>
+              )}
             </div>
           )}
         </div>
       </div>
+      {preview && <PreviewDialog title="Προεπισκόπηση πρόχειρου" src={pvItem ? `/?preview=1&show=${encodeURIComponent(pvItem.key)}` : "/?preview=1"} v={pv} device={device} setDevice={setDevice} saving={save !== "idle"} focus={pvItem?.key ?? null} notice={pvNotice} emptyNote={pvItem ? `«${itemName(pvItem)}» δεν έχει τι να δείξει τώρα — π.χ. έληξε αυτό που προβάλλει, δεν έχει περιεχόμενο ή είναι κρυφή σε αυτή τη συσκευή. Κλείσε και δες τις ρυθμίσεις της.` : undefined} peek={pinKey} onClose={() => { setPreview(false); setPinKey(null); }} onPick={(key, text) => { if (!items.some((x) => x.key === key)) return; setPreview(false); setPinKey(null); setSelected(key); if (text) setFocusText((f) => ({ text, n: (f?.n ?? 0) + 1 })); }} />}
       {adding && <AddDialog label="Προσθήκη στην αρχική" after={adding.after} positions={items.map((it) => ({ key: it.key, label: `Θέση: κάτω από «${itemName(it)}»` }))} onAdd={add} onClose={() => setAdding(null)} />}
       {dialog === "publish" && (
         <PublishDialog noun={NOUN} firstTime={!isPublished} changes={diff} nameOf={itemName} nameOfKey={nameOfKey} onRevert={(c: HomeChange) => published && update((d) => revertChange(d, published, c))}
@@ -381,11 +406,10 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
 }
 
 /* ---------------- επιθεωρητής ---------------- */
-function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, focusText, onClose, onChange, onToggle, onMove, onDuplicate, onRemove, onStep, drill, blockCtx }: {
+function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, focusText, onClose, onChange, onToggle, onMove, onDuplicate, onRemove, onStep, blockCtx }: {
   it: Item; index: number; count: number; prev: string | null; canWrite: boolean; errors: Issue[]; empty: string | null; issues: { msg: string }[]; focusText: { text: string; n: number } | null;
   onClose: () => void; onChange: (it: Item, tag?: string) => void; onToggle: () => void; onMove: (d: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void;
   /** προηγούμενη / επόμενη ενότητα χωρίς επιστροφή στη λίστα */ onStep: (d: -1 | 1) => void;
-  /** η αριστερή στήλη δείχνει τις ρυθμίσεις αντί για τη λίστα: «← Όλες οι ενότητες» */ drill?: boolean;
   blockCtx: { brandId: string | null; brandName: string; info: Record<string, PickProduct>; onInfo: (p: PickProduct[]) => void };
 }) {
   const v = visOf(it);
@@ -400,14 +424,11 @@ function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, fo
       {/* σταθερή κεφαλίδα: πού είσαι, τι είναι, οι ενέργειες */}
       <div className="sticky top-0 z-10 -mx-1 px-1 pb-1 bg-eu-surface grid gap-2">
         <div className="flex items-center gap-1">
-          {drill
-            ? <button type="button" onClick={onClose} title="Πίσω στη λίστα (Esc)" className="inline-flex items-center gap-1 rounded-full px-2 min-h-11 font-bold text-eu-blue text-[length:var(--fs-13)] hover:bg-white"><ArrowLeft className="size-4" aria-hidden /> Όλες οι ενότητες</button>
-            : <span className="min-w-0 text-eu-ink-3 text-[length:var(--fs-13)] leading-snug"><b className="text-eu-ink tabular-nums">Θέση {index + 1} από {count}</b>{prev ? <> · μετά από «{prev}»</> : " · στην κορυφή"}</span>}
+          <span className="min-w-0 text-eu-ink-3 text-[length:var(--fs-13)] leading-snug"><b className="text-eu-ink tabular-nums">Θέση {index + 1} από {count}</b>{prev ? <> · μετά από «{prev}»</> : " · στην κορυφή"}</span>
           <span className="ml-auto inline-flex items-center">
-            {drill && <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums mr-1">{index + 1}/{count}</span>}
             <button type="button" onClick={() => onStep(-1)} disabled={index === 0} aria-label="Προηγούμενη ενότητα (K)" title="Προηγούμενη (K)" className="size-11 md:size-9 grid place-items-center rounded-full hover:bg-white disabled:opacity-30"><ChevronUp className="size-4" aria-hidden /></button>
             <button type="button" onClick={() => onStep(1)} disabled={index === count - 1} aria-label="Επόμενη ενότητα (J)" title="Επόμενη (J)" className="size-11 md:size-9 grid place-items-center rounded-full hover:bg-white disabled:opacity-30"><ChevronDown className="size-4" aria-hidden /></button>
-            {!drill && <button type="button" onClick={onClose} aria-label="Κλείσιμο ρυθμίσεων (Esc)" title="Κλείσιμο (Esc)" className="size-11 shrink-0 grid place-items-center rounded-full hover:bg-white"><X className="size-5" aria-hidden /></button>}
+            <button type="button" onClick={onClose} aria-label="Κλείσιμο ρυθμίσεων (Esc)" title="Κλείσιμο (Esc)" className="size-11 shrink-0 grid place-items-center rounded-full hover:bg-white"><X className="size-5" aria-hidden /></button>
           </span>
         </div>
         <div className="rounded-2xl border border-eu-line bg-white grid">

@@ -135,13 +135,15 @@ export function NewsletterBlock({ b, consent }: { b: B<"newsletter">; consent: s
   );
 }
 
-/** Οδηγοί αγοράς (άρθρα της κατηγορίας οδηγών του Blog): κάρτες με εικόνα, χρόνο ανάγνωσης και σύνδεσμο. */
-export function GuidesBlock({ b, guides }: { b: B<"guides">; guides: Guide[] }) {
+/** Άρθρα Blog (μιας κατηγορίας, όλου του Blog ή διαλεγμένα): κάρτες με εικόνα, χρόνο ανάγνωσης και σύνδεσμο. */
+export function GuidesBlock({ b, src }: { b: B<"guides">; src?: { href: string; posts: Guide[] } }) {
+  const guides = src?.posts ?? [];
+  const isGuides = (b.category || HOME_CATS.guides) === HOME_CATS.guides && !(b.mode === "manual" && b.slugs?.length);
   const list = (b.mode === "manual" && b.slugs?.length ? b.slugs.map((s) => guides.find((g) => g.slug === s)).filter((g): g is Guide => !!g) : guides).slice(0, Math.max(1, Math.min(8, b.limit ?? 3)));
   if (!list.length) return null;
   return (
-    <section className={shell} aria-label={b.title || "Οδηγοί αγοράς"}>
-      <BlockHead kicker={b.kicker} title={b.title} right={<Link href={`/blog/k/${HOME_CATS.guides}`} className="hidden @md:inline-flex items-center gap-1.5 font-bold text-[var(--bs-link,var(--bs-accent))] text-[length:var(--fs-15)] hover:underline shrink-0">Όλοι οι οδηγοί <ArrowRight className="size-4" aria-hidden /></Link>} />
+    <section className={shell} aria-label={b.title || (isGuides ? "Οδηγοί αγοράς" : "Άρθρα Blog")}>
+      <BlockHead kicker={b.kicker} title={b.title} right={<Link href={src?.href ?? "/blog"} className="hidden @md:inline-flex items-center gap-1.5 font-bold text-[var(--bs-link,var(--bs-accent))] text-[length:var(--fs-15)] hover:underline shrink-0">{isGuides ? "Όλοι οι οδηγοί" : "Όλα τα άρθρα"} <ArrowRight className="size-4" aria-hidden /></Link>} />
       <ul className="m-0 p-0 list-none grid grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 gap-3">
         {list.map((g) => (
           <li key={g.slug} className="min-w-0">
