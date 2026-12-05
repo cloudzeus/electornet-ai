@@ -54,6 +54,24 @@ export async function homeHealthAction(doc: HomeDoc): Promise<HomeHealth> {
   return homeHealth(normalizeHomeDoc(doc));
 }
 
+/**
+ * Περιγραφή εικόνας (alt) με AI για μια καμπάνια κατασκευαστή. Δεν αποθηκεύει: ο editor τη βάζει στο πρόχειρο (αναιρείται με Ctrl/⌘ Z).
+ * Η εικόνα διαβάζεται από το AI με τη δημόσια διεύθυνσή της· αρχείο του site (/img/…) πρέπει να υπάρχει ήδη στο live.
+ */
+export async function campaignAltAction(c: { image: string; brand?: string; title?: string }): Promise<{ ok: true; alt: string } | { ok: false; error: string }> {
+  await requirePermission("cms.zones.write");
+  const image = String(c.image ?? "");
+  if (!/^(\/[^/]|https:\/\/)/.test(image)) return { ok: false, error: "Η καμπάνια δεν έχει εικόνα." };
+  const { describeImage } = await import("@/lib/ai/tasks");
+  const { SITE } = await import("@/lib/seo/product");
+  const hint = [c.brand, c.title].map((x) => String(x ?? "").trim()).filter(Boolean).join(" · ").slice(0, 120);
+  const d = await describeImage(image.startsWith("/") ? `${SITE}${image}` : image, `Εικόνα καμπάνιας κατασκευαστή${hint ? `: ${hint}` : ""}. Το alt να είναι ΜΙΑ σύντομη πρόταση, το πολύ 100 χαρακτήρες.`);
+  if (!d) return { ok: false, error: "Το AI δεν απάντησε (κλειδί OpenRouter ή όριο κόστους). Γράψε την περιγραφή με το χέρι, μέσα στην καμπάνια." };
+  // το πεδίο χωρά 120 χαρακτήρες· πιο μακριά απάντηση κόβεται σε ολόκληρη λέξη
+  const alt = d.alt.length <= 120 ? d.alt : d.alt.slice(0, 120).replace(/\s+\S*$/, "").replace(/[\s,·:;–—-]+$/, "");
+  return { ok: true, alt };
+}
+
 /* ---------------- φωτογραφίες προϊόντων χωρίς φόντο («Προσφορές της εβδομάδας» με σχέδιο banner) ---------------- */
 
 /** Το παράθυρο «Αφαίρεση φόντου» ανοίγει από τις Ζώνες αρχικής, τον editor banner των Προσφορών και τα slides του hero: αρκεί ένα από τα τρία δικαιώματα. */

@@ -11,9 +11,10 @@ import type { BrandBlock } from "@/lib/cms/brand-store";
 import { checkBlocks, type Issue } from "@/lib/cms/brand-store-check";
 import { normalizeHomeDoc, sectionDef, sectionLookGroups, type HomeDoc, type HomeSectionId } from "@/lib/cms/home-sections";
 import { blkKey, diffHome, flatten, rebuild, revertChange, stable, type HomeChange, type HomeItem } from "@/lib/cms/home-diff";
-import type { HomeHealth } from "@/lib/cms/home-health";
+import type { HealthIssue, HomeHealth } from "@/lib/cms/home-health";
+import type { Campaign } from "./CampaignsField";
 import type { HomeReview } from "@/lib/cms/home-plans";
-import { homeHealthAction, publishHomeAction, revertHomeAction, saveHomeAction } from "@/app/admin/(shell)/cms/home/actions";
+import { campaignAltAction, homeHealthAction, publishHomeAction, revertHomeAction, saveHomeAction } from "@/app/admin/(shell)/cms/home/actions";
 import { HistoryDialog, KeysDialog, PlansDialog, PublishDialog, ShareDialog, type Noun } from "./EditorDialogs";
 import { LookDeviceContext, LookPanel } from "./LookPanel";
 import type { LookDevice } from "@/lib/cms/look";
@@ -407,7 +408,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
 
 /* ---------------- επιθεωρητής ---------------- */
 function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, focusText, onClose, onChange, onToggle, onMove, onDuplicate, onRemove, onStep, blockCtx }: {
-  it: Item; index: number; count: number; prev: string | null; canWrite: boolean; errors: Issue[]; empty: string | null; issues: { msg: string }[]; focusText: { text: string; n: number } | null;
+  it: Item; index: number; count: number; prev: string | null; canWrite: boolean; errors: Issue[]; empty: string | null; issues: Pick<HealthIssue, "msg" | "fix">[]; focusText: { text: string; n: number } | null;
   onClose: () => void; onChange: (it: Item, tag?: string) => void; onToggle: () => void; onMove: (d: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void;
   /** προηγούμενη / επόμενη ενότητα χωρίς επιστροφή στη λίστα */ onStep: (d: -1 | 1) => void;
   blockCtx: { brandId: string | null; brandName: string; info: Record<string, PickProduct>; onInfo: (p: PickProduct[]) => void };
@@ -419,6 +420,25 @@ function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, fo
   const iconBtn = "size-11 shrink-0 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30";
   const box = useRef<HTMLElement>(null);
   useFocusText(box, focusText, it.key);
+  // «Γράψ' την με AI»: η περιγραφή της εικόνας μιας καμπάνιας μπαίνει στο πρόχειρο· το AI αργεί λίγα δευτερόλεπτα,
+  // γι' αυτό γράφουμε πάνω στην ΤΩΡΙΝΗ ζώνη (ref), όχι σε αυτή που υπήρχε όταν πατήθηκε το κουμπί
+  const now = useRef(it);
+  useEffect(() => { now.current = it; }, [it]);
+  const [aiAll, setAiAll] = useState<{ zone?: string; busy?: string; ok?: string; error?: string }>({});
+  const ai = aiAll.zone === it.key ? aiAll : {}; // τα μηνύματα μένουν στη ζώνη τους
+  const setAi = (x: { busy?: string; ok?: string; error?: string }) => setAiAll({ ...x, zone: it.key });
+  const campaignsOf = (x: Item) => (x.kind === "section" && Array.isArray(x.s.props?.campaigns) ? (x.s.props.campaigns as Campaign[]) : []);
+  const writeAlt = async (id: string) => {
+    const c = campaignsOf(it).find((x) => x.id === id);
+    if (!c) return;
+    setAi({ busy: id });
+    const r = await campaignAltAction({ image: c.image, brand: c.brand, title: c.title }).catch(() => ({ ok: false as const, error: "Κάτι πήγε στραβά — δοκίμασε ξανά." }));
+    if (!r.ok) return setAi({ error: r.error });
+    const cur = now.current;
+    if (cur.kind !== "section" || cur.key !== it.key) return setAi({});
+    onChange({ ...cur, s: { ...cur.s, props: { ...cur.s.props, campaigns: campaignsOf(cur).map((x) => (x.id === id ? { ...x, alt: r.alt } : x)) } } }, `p:${cur.key}`);
+    setAi({ ok: `Γράφτηκε στην καμπάνια «${c.title || c.brand}»: «${r.alt}». Αν δεν σου αρέσει, άλλαξέ τη μέσα στην καμπάνια ή πάτα Αναίρεση.` });
+  };
   return (
     <section ref={box} aria-label={`Ρυθμίσεις: ${itemName(it)}`} className="grid gap-3">
       {/* σταθερή κεφαλίδα: πού είσαι, τι είναι, οι ενέργειες */}
@@ -452,7 +472,14 @@ function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, fo
       <p className="m-0 -mt-1 text-eu-ink-3 text-[length:var(--fs-13)] leading-snug">{help}</p>
       {empty && sum.live && <p role="status" className="m-0 flex items-start gap-2 rounded-xl bg-eu-amber/15 px-3 py-2 text-eu-ink-2 text-[length:var(--fs-14)]"><EyeOff className="size-4 mt-0.5 shrink-0" aria-hidden /><span><b>Δεν φαίνεται στο site τώρα.</b> {empty}</span></p>}
       {errors.length > 0 && <ul className="m-0 p-0 list-none grid gap-1 rounded-xl bg-eu-red/10 px-3 py-2">{errors.map((e, k) => <li key={k} className="text-eu-red font-bold text-[length:var(--fs-14)]">{e.msg}</li>)}</ul>}
-      {issues.length > 0 && <ul className="m-0 p-0 list-none grid gap-1 rounded-xl bg-eu-amber/15 px-3 py-2">{issues.map((e, k) => <li key={k} className="flex items-start gap-2 text-eu-ink-2 text-[length:var(--fs-14)]"><CircleAlert className="size-4 mt-0.5 shrink-0" aria-hidden />{e.msg}</li>)}</ul>}
+      {issues.length > 0 && <ul className="m-0 p-0 list-none grid gap-1 rounded-xl bg-eu-amber/15 px-3 py-2">{issues.map((e, k) => (
+        <li key={k} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-eu-ink-2 text-[length:var(--fs-14)]">
+          <span className="flex items-start gap-2 min-w-0 flex-1 basis-64"><CircleAlert className="size-4 mt-0.5 shrink-0" aria-hidden />{e.msg}</span>
+          {e.fix && canWrite && <button type="button" data-help="home.alt-ai" disabled={!!ai.busy} onClick={() => writeAlt(e.fix!.id)} title="Το AI κοιτά την εικόνα και γράφει την περιγραφή της. Μπαίνει στο πρόχειρο, όχι στο site." className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white px-3 min-h-10 font-bold text-[length:var(--fs-13)] hover:bg-eu-blue disabled:opacity-60">{ai.busy === e.fix.id ? <><Loader2 className="size-4 animate-spin" aria-hidden />Το γράφει…</> : <><Sparkles className="size-4" aria-hidden />Γράψ’ την με AI</>}</button>}
+        </li>
+      ))}</ul>}
+      {ai.ok && <p role="status" className="m-0 flex items-start gap-2 rounded-xl bg-eu-green/10 px-3 py-2 text-eu-ink-2 text-[length:var(--fs-14)]"><Check className="size-4 mt-0.5 shrink-0 text-eu-green" aria-hidden />{ai.ok}</p>}
+      {ai.error && <p role="alert" className="m-0 rounded-xl bg-eu-red/10 px-3 py-2 text-eu-red font-bold text-[length:var(--fs-14)]">{ai.error}</p>}
       <details className={`group rounded-2xl border border-eu-line bg-white ${canWrite ? "" : "pointer-events-none opacity-80"}`}>
         <summary className="list-none cursor-pointer flex items-center gap-2 px-3 @md:px-4 min-h-12">
           <CalendarClock className="size-5 shrink-0 text-eu-blue" aria-hidden />

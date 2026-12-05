@@ -10,7 +10,8 @@ import { blkKey, secKey } from "./home-diff";
  * «Υγεία» της αρχικής για τον editor: ποιες ενότητες βγαίνουν κενές αυτή τη στιγμή (άρα δεν φαίνονται, αν και
  * είναι ενεργές) και τι πρέπει να ελεγχθεί πριν τη δημοσίευση. Αποδίδει με τον ίδιο μηχανισμό που αποδίδει το site.
  */
-export type HealthIssue = { key: string; msg: string };
+/** fix: ό,τι διορθώνεται με ένα κουμπί από τον editor (π.χ. περιγραφή εικόνας καμπάνιας με AI) */
+export type HealthIssue = { key: string; msg: string; fix?: { kind: "campaign-alt"; id: string } };
 export type HomeHealth = { empty: Record<string, string>; issues: HealthIssue[] };
 
 const WHY: Record<string, string> = {
@@ -62,10 +63,10 @@ export async function homeHealth(doc: HomeDoc): Promise<HomeHealth> {
       }
     }
     if (s.id === "campaigns" && Array.isArray(p.campaigns)) {
-      for (const c of p.campaigns as { title?: string; image?: string; alt?: string; href?: string; hidden?: boolean }[]) {
+      for (const c of p.campaigns as { id?: string; title?: string; image?: string; alt?: string; href?: string; hidden?: boolean }[]) {
         if (c.hidden) continue;
         if (!c.image) issues.push({ key: secKey(s.id), msg: `Καμπάνια «${c.title || "χωρίς τίτλο"}»: δεν έχει εικόνα.` });
-        else if (!c.alt?.trim()) issues.push({ key: secKey(s.id), msg: `Καμπάνια «${c.title || "χωρίς τίτλο"}»: λείπει η περιγραφή της εικόνας (για τυφλούς και Google).` });
+        else if (!c.alt?.trim()) issues.push({ key: secKey(s.id), msg: `Καμπάνια «${c.title || "χωρίς τίτλο"}»: λείπει η περιγραφή της εικόνας (για τυφλούς και Google).`, fix: c.id ? { kind: "campaign-alt", id: c.id } : undefined });
         if (!c.href) issues.push({ key: secKey(s.id), msg: `Καμπάνια «${c.title || "χωρίς τίτλο"}»: δεν έχει σύνδεσμο.` });
       }
     }
