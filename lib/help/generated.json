@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-05T11:19:02.003Z",
+ "generatedAt": "2026-12-05T11:39:44.861Z",
  "routes": [
   {
    "route": "/admin",
@@ -1414,14 +1414,8 @@
    "nav": null,
    "dynamic": false,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "629a3f93",
-     "date": "2026-10-16T17:51:00+03:00",
-     "text": "Σετ (Φ1): διαχείριση"
-    }
-   ],
-   "updatedAt": "2026-10-16T17:51:00+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {
     "desktop": "/api/help-shot/catalog.sets-d.jpg",
     "mobile": "/api/help-shot/catalog.sets-m.jpg"
@@ -3149,6 +3143,55 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
+   "route": "/admin/katalogoi",
+   "slug": "katalogoi",
+   "file": "app/admin/(shell)/katalogoi/page.tsx",
+   "title": "Ψηφιακοί κατάλογοι",
+   "doc": "",
+   "perm": "cms.pages.write",
+   "nav": {
+    "group": "Περιεχόμενο",
+    "label": "Ψηφιακοί κατάλογοι"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "katalogoi-intro",
+    "katalogoi-neo",
+    "katalogoi-lista",
+    "katalogoi-dimosieysi"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {
+    "desktop": "/api/help-shot/katalogoi-d.jpg",
+    "mobile": "/api/help-shot/katalogoi-m.jpg"
+   }
+  },
+  {
+   "route": "/admin/katalogoi/[key]",
+   "slug": "katalogoi.key",
+   "file": "app/admin/(shell)/katalogoi/[key]/page.tsx",
+   "title": "Επεξεργασία καταλόγου",
+   "doc": "",
+   "perm": "cms.pages.write",
+   "nav": null,
+   "dynamic": true,
+   "helpKeys": [
+    "katalogos-ergaleia",
+    "katalogos-proepiskopisi",
+    "katalogos-dimosieysi",
+    "katalogos-prosthiki",
+    "katalogos-kamvas",
+    "katalogos-ruthmiseis",
+    "katalogos-selides",
+    "katalogos-fonto",
+    "katalogos-zoni-periexomeno"
+   ],
    "changes": [],
    "updatedAt": null,
    "shots": {}
@@ -5699,6 +5742,12 @@
  ],
  "recent": [
   {
+   "hash": "4ca8d603",
+   "date": "2026-12-05T13:23:13+02:00",
+   "text": "Βοήθεια: νέα screenshots και νέο video για τις Ζώνες αρχικής (λίστα, ρυθμίσεις δίπλα, προεπισκόπηση σε όλη την οθόνη, Άρθρα Blog, AI περιγραφή)",
+   "routes": []
+  },
+  {
    "hash": "302cb158",
    "date": "2026-12-05T13:03:58+02:00",
    "text": "Καμπάνιες κατασκευαστών: κουμπί «Γράψ’ την με AI» και μέσα σε κάθε καμπάνια, κάτω από την περιγραφή εικόνας",
@@ -6007,12 +6056,6 @@
    "hash": "69a6dfce",
    "date": "2026-12-03T07:22:54+02:00",
    "text": "Κέντρο εισαγωγής 14e, διορθώσεις: Icecat/EPREL με μάρκα+μοντέλο, Ναι/Όχι από το όνομα, ενιαία ανάλυση, εγγραφή = οθόνη",
-   "routes": []
-  },
-  {
-   "hash": "68cab7bb",
-   "date": "2026-12-03T07:08:05+02:00",
-   "text": "Κέντρο εισαγωγής 14e (οθόνες): «Ψάξε τώρα» Icecat/EPREL, πηγή ανά χαρακτηριστικό, «Πρόταση AI», βοήθεια",
    "routes": []
   }
  ],
@@ -7592,6 +7635,45 @@
   ],
   "extra.fields": [
    "components/admin/extra/ExtraFields.tsx"
+  ],
+  "katalogos-ergaleia": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-proepiskopisi": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-dimosieysi": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-prosthiki": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-kamvas": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-ruthmiseis": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-selides": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-fonto": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-zoni-periexomeno": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogoi-intro": [
+   "components/admin/katalogoi/IssueList.tsx"
+  ],
+  "katalogoi-neo": [
+   "components/admin/katalogoi/IssueList.tsx"
+  ],
+  "katalogoi-lista": [
+   "components/admin/katalogoi/IssueList.tsx"
+  ],
+  "katalogoi-dimosieysi": [
+   "components/admin/katalogoi/IssueList.tsx"
   ],
   "order.erp.docno": [
    "components/admin/orders/ErpDoc.tsx"
