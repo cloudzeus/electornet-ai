@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, GripVertical, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, GripVertical, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { campaignAltAction } from "@/app/admin/(shell)/cms/home/actions";
 import { Area, LinkField, MediaUrl, Txt } from "./brand/fields";
 import { sx } from "@/components/ui/sx";
 
@@ -22,6 +23,18 @@ export function CampaignsField({ value, onChange, label, help }: { value: unknow
   const [open, setOpen] = useState<string | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const upd = (i: number, p: Partial<Campaign>) => onChange(list.map((c, k) => (k === i ? { ...c, ...p } : c)));
+  // «Γράψ' την με AI»: το AI αργεί λίγα δευτερόλεπτα — η περιγραφή μπαίνει στην ΤΩΡΙΝΗ λίστα (ref), με βάση το id της καμπάνιας
+  const now = useRef(list);
+  useEffect(() => { now.current = list; });
+  const [ai, setAi] = useState<{ id?: string; busy?: boolean; error?: string }>({});
+  const writeAlt = async (c: Campaign) => {
+    setAi({ id: c.id, busy: true });
+    const r = await campaignAltAction({ image: c.image, brand: c.brand, title: c.title }).catch(() => ({ ok: false as const, error: "Κάτι πήγε στραβά — δοκίμασε ξανά." }));
+    if (!r.ok) return setAi({ id: c.id, error: r.error });
+    // παλιές καμπάνιες χωρίς id: ταίριασμα με εικόνα + τίτλο
+    onChange(now.current.map((x) => ((c.id ? x.id === c.id : x.image === c.image && x.title === c.title) ? { ...x, alt: r.alt } : x)));
+    setAi({});
+  };
   const move = (from: number, to: number) => { const l = [...list]; const [x] = l.splice(from, 1); l.splice(to, 0, x); onChange(l); };
   const shown = list.filter((c) => !c.hidden).length;
   return (
@@ -56,7 +69,13 @@ export function CampaignsField({ value, onChange, label, help }: { value: unknow
                   <Area label="Κείμενο" value={c.text} onChange={(v) => upd(i, { text: v })} max={160} rows={2} />
                   <Txt label="Κουμπί" value={c.cta} onChange={(v) => upd(i, { cta: v })} max={40} />
                   <LinkField label="Σύνδεσμος" value={c.href} onChange={(v) => upd(i, { href: v })} />
-                  <Txt label="Περιγραφή εικόνας (alt)" value={c.alt} onChange={(v) => upd(i, { alt: v })} max={120} help="Για προσβασιμότητα και Google." />
+                  <div className="grid gap-1.5">
+                    <Txt label="Περιγραφή εικόνας (alt)" value={c.alt} onChange={(v) => upd(i, { alt: v })} max={120} help="Τι δείχνει η εικόνα, σε μία πρόταση. Τη διαβάζουν όσοι δεν βλέπουν και το Google." />
+                    <button type="button" data-help="home.alt-ai" disabled={!c.image || ai.busy} onClick={() => writeAlt(c)} title={c.image ? "Το AI κοιτά την εικόνα και γράφει την περιγραφή της. Μπαίνει στο πρόχειρο, όχι στο site." : "Βάλε πρώτα εικόνα"} className="justify-self-start inline-flex items-center gap-1.5 rounded-full border-2 border-eu-navy text-eu-navy px-3 min-h-10 font-bold text-[length:var(--fs-13)] hover:bg-eu-chip disabled:opacity-50">
+                      {ai.busy && ai.id === c.id ? <><Loader2 className="size-4 animate-spin" aria-hidden />Το γράφει…</> : <><Sparkles className="size-4" aria-hidden />{c.alt?.trim() ? "Γράψ’ την ξανά με AI" : "Γράψ’ την με AI"}</>}
+                    </button>
+                    {ai.error && ai.id === c.id && <p role="alert" className="m-0 text-eu-red font-bold text-[length:var(--fs-13)]">{ai.error}</p>}
+                  </div>
                   <button type="button" onClick={() => { if (window.confirm("Οριστική διαγραφή του key visual; (Για να μη φαίνεται χωρίς να χαθεί, πάτα το μάτι.)")) { onChange(list.filter((_, k) => k !== i)); setOpen(null); } }} className="justify-self-end inline-flex items-center gap-1.5 rounded-full px-3 min-h-11 text-eu-red font-bold text-[length:var(--fs-14)] hover:bg-eu-red/10"><Trash2 className="size-4" aria-hidden /> Διαγραφή</button>
                 </div>
               )}
