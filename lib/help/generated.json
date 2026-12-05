@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-05T11:39:44.861Z",
+ "generatedAt": "2026-12-05T12:36:10.270Z",
  "routes": [
   {
    "route": "/admin",
@@ -3165,8 +3165,14 @@
     "katalogoi-lista",
     "katalogoi-dimosieysi"
    ],
-   "changes": [],
-   "updatedAt": null,
+   "changes": [
+    {
+     "hash": "abb4e027",
+     "date": "2026-12-05T13:49:49+02:00",
+     "text": "Ψηφιακοί κατάλογοι (flipbook): διαχείριση τευχών με οπτικό editor, δημόσιο /katalogos και PDF στη δημοσίευση"
+    }
+   ],
+   "updatedAt": "2026-12-05T13:49:49+02:00",
    "shots": {
     "desktop": "/api/help-shot/katalogoi-d.jpg",
     "mobile": "/api/help-shot/katalogoi-m.jpg"
@@ -3190,10 +3196,17 @@
     "katalogos-ruthmiseis",
     "katalogos-selides",
     "katalogos-fonto",
-    "katalogos-zoni-periexomeno"
+    "katalogos-zoni-periexomeno",
+    "katalogos-proionta-arxeio"
    ],
-   "changes": [],
-   "updatedAt": null,
+   "changes": [
+    {
+     "hash": "abb4e027",
+     "date": "2026-12-05T13:49:49+02:00",
+     "text": "Ψηφιακοί κατάλογοι (flipbook): διαχείριση τευχών με οπτικό editor, δημόσιο /katalogos και PDF στη δημοσίευση"
+    }
+   ],
+   "updatedAt": "2026-12-05T13:49:49+02:00",
    "shots": {}
   },
   {
@@ -5742,6 +5755,16 @@
  ],
  "recent": [
   {
+   "hash": "abb4e027",
+   "date": "2026-12-05T13:49:49+02:00",
+   "text": "Ψηφιακοί κατάλογοι (flipbook): διαχείριση τευχών με οπτικό editor, δημόσιο /katalogos και PDF στη δημοσίευση",
+   "routes": [
+    "/admin",
+    "/admin/katalogoi",
+    "/admin/katalogoi/[key]"
+   ]
+  },
+  {
    "hash": "4ca8d603",
    "date": "2026-12-05T13:23:13+02:00",
    "text": "Βοήθεια: νέα screenshots και νέο video για τις Ζώνες αρχικής (λίστα, ρυθμίσεις δίπλα, προεπισκόπηση σε όλη την οθόνη, Άρθρα Blog, AI περιγραφή)",
@@ -6050,12 +6073,6 @@
    "hash": "036aca0a",
    "date": "2026-12-03T07:29:27+02:00",
    "text": "Κέντρο εισαγωγής 14e, διορθώσεις 2: Icecat στα είδη χωρίς τιμή αρχείου, προτάσεις AI ίδιες σε οθόνη και εγγραφή",
-   "routes": []
-  },
-  {
-   "hash": "69a6dfce",
-   "date": "2026-12-03T07:22:54+02:00",
-   "text": "Κέντρο εισαγωγής 14e, διορθώσεις: Icecat/EPREL με μάρκα+μοντέλο, Ναι/Όχι από το όνομα, ενιαία ανάλυση, εγγραφή = οθόνη",
    "routes": []
   }
  ],
@@ -7661,6 +7678,9 @@
    "components/admin/katalogoi/CatalogEditor.tsx"
   ],
   "katalogos-zoni-periexomeno": [
+   "components/admin/katalogoi/CatalogEditor.tsx"
+  ],
+  "katalogos-proionta-arxeio": [
    "components/admin/katalogoi/CatalogEditor.tsx"
   ],
   "katalogoi-intro": [

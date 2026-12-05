@@ -70,6 +70,44 @@ export async function issueProductsAction(ids: string[]): Promise<Record<string,
   return catProducts(ids.slice(0, 400));
 }
 
+/**
+ * Μαζική προσθήκη προϊόντων σε ζώνη από αρχείο ή επικόλληση — όπως οι ειδικές τιμές των προσφορών:
+ * .xlsx/.csv ή κείμενο με έναν κωδικό ανά γραμμή (SKU, EAN ή κωδικός SoftOne) στην πρώτη στήλη.
+ */
+export async function issueProductsFromFileAction(form: FormData): Promise<{ ok: false; error: string } | { ok: true; ids: string[]; missing: string[] }> {
+  await requirePermission(PERM);
+  const { readXlsx, readDelimited } = await import("@/lib/xlsx-lite");
+  const { db } = await import("@/lib/db");
+  const file = form.get("file");
+  const paste = String(form.get("paste") ?? "");
+  let table: string[][] = [];
+  try {
+    if (file instanceof File && file.size) {
+      if (file.size > 8 * 1024 * 1024) return { ok: false, error: "Το αρχείο ξεπερνά τα 8 MB." };
+      const buf = Buffer.from(await file.arrayBuffer());
+      table = /\.xlsx$/i.test(file.name) ? readXlsx(buf) : readDelimited(buf.toString("utf8"));
+    } else if (paste.trim()) table = readDelimited(paste);
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Δεν διαβάστηκε το αρχείο." }; }
+  // πρώτη στήλη = κωδικός· γραμμή-κεφαλίδα («κωδικός», «SKU»…) αγνοείται
+  const codes = [...new Set(table.map((r) => (r[0] ?? "").trim()).filter((c) => c && !/κωδικ|sku|ean|code|είδος/i.test(c)))].slice(0, 400);
+  if (!codes.length) return { ok: false, error: "Δεν βρέθηκαν κωδικοί στην πρώτη στήλη (SKU, EAN ή κωδικός SoftOne)." };
+  const prods = await db.product.findMany({
+    where: { OR: [{ sku: { in: codes } }, { ean: { in: codes } }, { erpCode: { in: codes } }] },
+    select: { id: true, sku: true, ean: true, erpCode: true },
+  });
+  const ids: string[] = [];
+  const missing: string[] = [];
+  for (const c of codes) {
+    const p = prods.find((x) => x.sku === c || x.ean === c || x.erpCode === c);
+    if (!p) missing.push(c);
+    else if (!ids.includes(p.id)) ids.push(p.id);
+  }
+  const found = await catProducts(ids); // κόβει όσα δεν έχουν τιμή eshop
+  const okIds = ids.filter((i) => found[i]);
+  if (ids.length > okIds.length) missing.push(`${ids.length - okIds.length} προϊόντα χωρίς τιμή eshop`);
+  return { ok: true, ids: okIds, missing };
+}
+
 export async function publishIssueAction(key: string): Promise<{ ok: boolean; message: string }> {
   const user = await requirePermission(PERM);
   if (!can(user.permissions, PUBLISH)) redirect(`/admin/forbidden?need=${PUBLISH}`);

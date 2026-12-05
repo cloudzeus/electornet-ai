@@ -111,15 +111,22 @@ function ZoneItemView({ it, products }: { it: ZoneItem; products: Record<string,
   }
 }
 
+/** Κοινές σκιές στοιχείων: 0=καμία, 1=απαλή, 2=μέτρια, 3=έντονη. */
+const EL_SHADOWS = ["none", "0 2px 10px rgba(13,24,48,.16)", "0 8px 24px rgba(13,24,48,.22)", "0 16px 44px rgba(13,24,48,.32)"] as const;
+
 function ElView({ el, products, edit }: { el: CatEl; products: Record<string, CatProduct>; edit: boolean }) {
+  const radius = "radius" in el && el.radius ? (el.type === "shape" && el.shape === "circle" ? "50%" : el.radius) : undefined;
   const wrap = sx({
     position: "absolute", left: el.x, top: el.y, width: el.w, height: el.h,
     transform: el.rot ? `rotate(${el.rot}deg)` : undefined, opacity: el.opacity,
+    boxShadow: el.shadow ? EL_SHADOWS[el.shadow] : undefined,
+    border: el.borderColor ? `${el.borderW ?? 2}px solid ${el.borderColor}` : undefined,
+    borderRadius: el.shadow || el.borderColor ? radius : undefined,
   });
   const attrs = edit ? { "data-cat-el": el.id } : {};
   let body: ReactNode = null;
   if (el.type === "image") {
-    const s = sx({ width: "100%", height: "100%", objectFit: el.fit ?? "contain", borderRadius: el.radius ?? 0, display: "block" });
+    const s = sx({ width: "100%", height: "100%", objectFit: el.fit ?? "contain", borderRadius: el.radius ?? 0, display: "block", transform: el.flip ? "scaleX(-1)" : undefined });
     // eslint-disable-next-line @next/next/no-img-element -- renderer σελίδας καταλόγου (και PDF)
     const img = <img src={el.url} alt={el.alt ?? ""} loading="lazy" className={s.className} />;
     body = <>{s.node}{el.href && !edit ? <a href={el.href}>{img}</a> : img}</>;
@@ -127,7 +134,7 @@ function ElView({ el, products, edit }: { el: CatEl; products: Record<string, Ca
     const s = sx({ width: "100%", height: "100%", background: el.fill, borderRadius: el.shape === "circle" ? "50%" : el.radius ?? 0 });
     body = <div className={s.className}>{s.node}</div>;
   } else if (el.type === "text") {
-    const s = sx({ fontSize: el.size, fontWeight: el.weight ?? 700, color: el.color ?? "#122a58", textAlign: el.align, lineHeight: el.lh ?? 1.15, letterSpacing: el.ls ? `${el.ls / 100}em` : undefined });
+    const s = sx({ fontSize: el.size, fontWeight: el.weight ?? 700, color: el.color ?? "#122a58", textAlign: el.align, lineHeight: el.lh ?? 1.15, letterSpacing: el.ls ? `${el.ls / 100}em` : undefined, background: el.bg, padding: el.pad || undefined, borderRadius: el.radius || undefined, ...(el.bg ? { minHeight: "100%" } : {}) });
     body = <Txt node="div" text={el.text} s={s} />;
   } else if (el.type === "zone") {
     const z = sx({

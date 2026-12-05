@@ -8,7 +8,8 @@ import {
 } from "lucide-react";
 import { CATALOG_SIZES, PRODUCT_BITS, PRODUCT_BITS_DEFAULT, pageLabel, newPage, uid, type CatEl, type CatPage, type CatZone, type CatalogDoc, type ZoneItem } from "@/lib/katalogos/model";
 import { CatalogPageView, type CatProduct } from "@/lib/katalogos/render";
-import { issueProductsAction, publishIssueAction, saveIssueAction, unpublishIssueAction } from "@/app/admin/(shell)/katalogoi/actions";
+import { Flipbook } from "@/components/katalogos/Flipbook";
+import { issueProductsAction, issueProductsFromFileAction, publishIssueAction, saveIssueAction, unpublishIssueAction } from "@/app/admin/(shell)/katalogoi/actions";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
 import { ProductPickerDialog } from "@/components/admin/cms/brand/ProductPicker";
 import { DateTime } from "@/components/admin/cms/brand/fields";
@@ -38,13 +39,24 @@ function Num({ label, value, onChange, min = -9999, max = 9999, step = 1 }: { la
     </Row>
   );
 }
-function Color({ label, value, onChange, allowNone, fallback = "#ffffff" }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void; allowNone?: boolean; fallback?: string }) {
+function Color({ label, value, onChange, allowNone, fallback = "#ffffff", alpha }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void; allowNone?: boolean; fallback?: string; /** φόντο: δείξε και ρύθμιση διαφάνειας (alpha στο hex, #rrggbbaa) */ alpha?: boolean }) {
+  const base = (value ?? fallback).slice(0, 7); // το <input type="color"> δέχεται μόνο 6ψήφιο hex
+  const pct = value && value.length === 9 ? Math.round((parseInt(value.slice(7, 9), 16) / 255) * 100) : 100;
+  const withAlpha = (hex6: string, p: number) => (p >= 100 ? hex6 : `${hex6}${Math.round((p / 100) * 255).toString(16).padStart(2, "0")}`);
   return (
     <Row label={label}>
-      <span className="flex items-center gap-2">
-        <input type="color" value={value ?? fallback} onChange={(e) => onChange(e.target.value)} aria-label={label} className="size-10 rounded-lg border-2 border-eu-line bg-white p-0.5" />
-        <input value={value ?? ""} placeholder={allowNone ? "διαφανές" : fallback} onChange={(e) => { const v = e.target.value.trim(); onChange(/^#[0-9a-fA-F]{3,8}$/.test(v) ? v : v === "" ? undefined : value); }} className="w-24 rounded-lg border-2 border-eu-line px-2 min-h-10 text-[length:var(--fs-13)] font-mono bg-white" />
-        {allowNone && value && <button type="button" onClick={() => onChange(undefined)} aria-label="Χωρίς χρώμα" className="size-9 grid place-items-center rounded-full hover:bg-eu-surface"><X className="size-4" aria-hidden /></button>}
+      <span className="grid gap-1.5">
+        <span className="flex items-center gap-2">
+          <input type="color" value={base} onChange={(e) => onChange(withAlpha(e.target.value, pct))} aria-label={label} className="size-10 rounded-lg border-2 border-eu-line bg-white p-0.5" />
+          <input value={value ?? ""} placeholder={allowNone ? "διαφανές" : fallback} onChange={(e) => { const v = e.target.value.trim(); onChange(/^#[0-9a-fA-F]{3,8}$/.test(v) ? v : v === "" ? undefined : value); }} className="w-24 rounded-lg border-2 border-eu-line px-2 min-h-10 text-[length:var(--fs-13)] font-mono bg-white" />
+          {allowNone && value && <button type="button" onClick={() => onChange(undefined)} aria-label="Χωρίς χρώμα" className="size-9 grid place-items-center rounded-full hover:bg-eu-surface"><X className="size-4" aria-hidden /></button>}
+        </span>
+        {alpha && (value || !allowNone) && (
+          <span className="flex items-center gap-2">
+            <input type="range" min={0} max={100} step={5} value={pct} onChange={(e) => onChange(withAlpha(base, Number(e.target.value)))} aria-label={`${label}: διαφάνεια`} className="flex-1 accent-eu-navy" />
+            <span className="w-10 text-right text-[length:var(--fs-12)] font-bold text-eu-muted tabular-nums">{pct}%</span>
+          </span>
+        )}
       </span>
     </Row>
   );
@@ -221,9 +233,20 @@ export function CatalogEditor({ initial, products, isPublished, publishedAt, can
   };
 
   const onCanvasPointerDown = (e: React.PointerEvent) => {
-    const hit = (e.target as HTMLElement).closest("[data-cat-el]");
-    if (!hit) { setSel(null); return; }
-    const id = hit.getAttribute("data-cat-el")!;
+    // Όλα τα στοιχεία κάτω από τον δείκτη (από πάνω προς τα κάτω) — ένα μεγάλο ή
+    // κλειδωμένο στοιχείο (π.χ. φωτογραφία φόντου) δεν «κλέβει» τα κλικ από τα από κάτω.
+    const stack: string[] = [];
+    for (const n of document.elementsFromPoint(e.clientX, e.clientY)) {
+      const id = (n as HTMLElement).closest?.("[data-cat-el]")?.getAttribute("data-cat-el");
+      if (id && !stack.includes(id)) stack.push(id);
+    }
+    if (!stack.length) { setSel(null); return; }
+    const pos = sel ? stack.indexOf(sel) : -1;
+    const id = e.altKey && pos >= 0
+      ? stack[(pos + 1) % stack.length] // Alt+κλικ: κύκλος στα στοιχεία που είναι από κάτω
+      : pos >= 0
+        ? sel! // κλικ πάνω στο ήδη επιλεγμένο: μένει επιλεγμένο για σύρσιμο, κι ας το σκεπάζει άλλο
+        : stack.find((x) => !page.els.find((p) => p.id === x)?.locked) ?? stack[0];
     setSel(id);
     const el = page.els.find((x) => x.id === id);
     if (!el || el.locked) return;
@@ -348,12 +371,14 @@ export function CatalogEditor({ initial, products, isPublished, publishedAt, can
       <div className="grid grid-cols-[13.5rem_minmax(0,1fr)_19.5rem] min-h-0">
         <aside className="bg-white border-r border-eu-line overflow-y-auto p-3 grid gap-4 content-start" data-help="katalogos-prosthiki">
           <AddPanel S={S} addEl={addEl} canUpload={canUpload} />
-          <p className="m-0 text-eu-muted text-[length:var(--fs-13)] border-t border-eu-line-2 pt-3">Σύρε τα στοιχεία πάνω στη σελίδα για να τα τοποθετήσεις· με τα βέλη του πληκτρολογίου μετακινείς με ακρίβεια. Τα προϊόντα μπαίνουν μέσα σε ζώνη, από τις ρυθμίσεις της δεξιά.</p>
+          <p className="m-0 text-eu-muted text-[length:var(--fs-13)] border-t border-eu-line-2 pt-3">Σύρε τα στοιχεία πάνω στη σελίδα για να τα τοποθετήσεις· με τα βέλη του πληκτρολογίου μετακινείς με ακρίβεια. Alt+κλικ επιλέγει ό,τι βρίσκεται από κάτω, διπλό κλικ σε κείμενο σε πάει στη διόρθωσή του. Μια φωτογραφία που πιάνει όλη τη σελίδα καλύτερα να την κλειδώνεις (🔒) για να μην πιάνει τα κλικ. Τα προϊόντα μπαίνουν μέσα σε ζώνη, από τις ρυθμίσεις της δεξιά.</p>
         </aside>
 
         <div ref={deskRef} className="relative overflow-auto grid place-items-center p-7 bg-eu-desk" data-help="katalogos-kamvas">
           <div ref={stageRef} className="relative shadow-[0_28px_60px_-28px_rgba(18,42,88,.5)]">
-            <div ref={innerRef} className="origin-top-left" onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onClickCapture={(e) => { const a = (e.target as HTMLElement).closest("a"); if (a) e.preventDefault(); }}>
+            <div ref={innerRef} className="origin-top-left" onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+              onDoubleClick={() => { if (selEl?.type === "text") { const ta = document.querySelector<HTMLTextAreaElement>("[data-cat-text-input]"); ta?.focus(); ta?.select(); } }}
+              onClickCapture={(e) => { const a = (e.target as HTMLElement).closest("a"); if (a) e.preventDefault(); }}>
               <CatalogPageView page={page} size={doc.size} products={info} edit />
             </div>
             {/* οδηγοί στοίχισης στο κέντρο */}
@@ -493,10 +518,9 @@ function DocInspector({ doc, page, isPublished, publishedAt, canPublish, canUplo
             {Object.entries(CATALOG_SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </Row>
-        <div className="grid grid-cols-2 gap-2">
-          <DateTime label="Ισχύει από" value={doc.validFrom ?? undefined} onChange={(v) => set({ validFrom: v ?? null })} />
-          <DateTime label="Έως" value={doc.validTo ?? undefined} onChange={(v) => set({ validTo: v ?? null })} help="Μετά τη λήξη κατεβαίνει μόνος του." />
-        </div>
+        {/* στοιβαγμένα: στο στενό πλαϊνό τα datetime κόβονταν όταν ήταν δύο σε μία γραμμή */}
+        <DateTime label="Ισχύει από" value={doc.validFrom ?? undefined} onChange={(v) => set({ validFrom: v ?? null })} />
+        <DateTime label="Ισχύει έως" value={doc.validTo ?? undefined} onChange={(v) => set({ validTo: v ?? null })} help="Μετά τη λήξη κατεβαίνει από το site μόνος του." />
         {isPublished && canPublish && <button type="button" onClick={() => { if (confirm("Να αποσυρθεί από το site; Το πρόχειρο μένει.")) onUnpublish(); }} className="justify-self-start rounded-full border-2 border-eu-line px-3 min-h-10 font-bold text-[length:var(--fs-13)] text-eu-ink-2 hover:border-eu-red hover:text-eu-red">Απόσυρση από το site</button>}
       </section>
       <section className="grid gap-3 p-3.5" data-help="katalogos-fonto">
@@ -555,11 +579,16 @@ function ElInspector({ el, info, canUpload, updateEl, removeEl, duplicateEl, mov
             <Layers className="size-4 text-eu-muted self-center ml-1" aria-hidden />
           </span>
         </Row>
+        <Seg label="Σκιά" value={String(el.shadow ?? 0)} options={[{ v: "0", t: "Όχι" }, { v: "1", t: "Απαλή" }, { v: "2", t: "Μέτρια" }, { v: "3", t: "Έντονη" }]} onChange={(v) => set({ shadow: Number(v) || undefined })} />
+        <div className="grid grid-cols-2 gap-2">
+          <Color label="Περίγραμμα" value={el.borderColor ?? undefined} allowNone fallback="#122a58" onChange={(v) => set({ borderColor: v ?? undefined, borderW: v ? el.borderW ?? 2 : undefined })} />
+          {el.borderColor ? <Num label="Πάχος" value={el.borderW ?? 2} min={1} max={20} onChange={(v) => set({ borderW: v })} /> : <span />}
+        </div>
       </section>
 
       {el.type === "text" && (
         <section className="grid gap-2.5 p-3.5">
-          <Row label="Κείμενο"><textarea value={el.text} rows={3} onChange={(e) => set({ text: e.target.value })} className="w-full rounded-lg border-2 border-eu-line px-2 py-1.5 text-[length:var(--fs-14)] bg-white" /></Row>
+          <Row label="Κείμενο"><textarea data-cat-text-input value={el.text} rows={3} onChange={(e) => set({ text: e.target.value })} className="w-full rounded-lg border-2 border-eu-line px-2 py-1.5 text-[length:var(--fs-14)] bg-white" /></Row>
           <div className="grid grid-cols-2 gap-2">
             <Num label="Μέγεθος" value={el.size} min={8} max={200} onChange={(v) => set({ size: v })} />
             <Num label="Πάχος" value={el.weight ?? 700} min={300} max={900} step={100} onChange={(v) => set({ weight: v })} />
@@ -569,6 +598,14 @@ function ElInspector({ el, info, canUpload, updateEl, removeEl, duplicateEl, mov
             <Num label="Διάστιχο" value={el.lh ?? 1.15} min={0.8} max={3} step={0.05} onChange={(v) => set({ lh: v })} />
           </div>
           <Seg label="Στοίχιση" value={el.align ?? "left"} options={[{ v: "left", t: "Αριστερά" }, { v: "center", t: "Κέντρο" }, { v: "right", t: "Δεξιά" }]} onChange={(v) => set({ align: v === "left" ? undefined : v })} />
+          <div className="grid grid-cols-2 gap-2">
+            <Color label="Φόντο κειμένου" value={el.bg} allowNone alpha fallback="#f1c400" onChange={(v) => set({ bg: v ?? undefined })} />
+            <Num label="Γέμισμα" value={el.pad ?? 0} min={0} max={120} onChange={(v) => set({ pad: v || undefined })} />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Num label="Γωνίες" value={el.radius ?? 0} min={0} max={120} onChange={(v) => set({ radius: v || undefined })} />
+            <Num label="Αραίωση" value={el.ls ?? 0} min={-5} max={20} step={0.5} onChange={(v) => set({ ls: v || undefined })} />
+          </div>
         </section>
       )}
 
@@ -590,6 +627,7 @@ function ElInspector({ el, info, canUpload, updateEl, removeEl, duplicateEl, mov
             <Seg label="Γέμισμα" value={el.fit ?? "contain"} options={[{ v: "contain", t: "Χωράει" }, { v: "cover", t: "Κόβεται" }]} onChange={(v) => set({ fit: v })} />
             <Num label="Γωνίες" value={el.radius ?? 0} min={0} max={300} onChange={(v) => set({ radius: v })} />
           </div>
+          <Seg label="Καθρέφτισμα" value={el.flip ? "1" : "0"} options={[{ v: "0", t: "Κανονικά" }, { v: "1", t: "Ανάποδα (↔)" }]} onChange={(v) => set({ flip: v === "1" ? true : undefined })} />
           <Row label="Σύνδεσμος στο πάτημα (προαιρετικός)"><input value={el.href ?? ""} placeholder="/proion/… ή https://…" onChange={(e) => set({ href: e.target.value || undefined })} className="w-full rounded-lg border-2 border-eu-line px-2 min-h-10 text-[length:var(--fs-14)] bg-white" /></Row>
         </section>
       )}
@@ -602,6 +640,7 @@ function ElInspector({ el, info, canUpload, updateEl, removeEl, duplicateEl, mov
 /* ---------- ζώνη: διάταξη + περιεχόμενο ---------- */
 function ZoneInspector({ zone, info, canUpload, set, loadProducts }: { zone: CatZone; info: Record<string, CatProduct>; canUpload: boolean; set: (patch: Record<string, unknown>) => void; loadProducts: (ids: string[]) => void }) {
   const [picking, setPicking] = useState<string | null>(null); // item id που διαλέγει προϊόν
+  const [importing, setImporting] = useState(false); // μαζική προσθήκη από αρχείο/επικόλληση
   const items = zone.items;
   const setItems = (next: ZoneItem[]) => set({ items: next });
   const updateItem = (id: string, patch: Record<string, unknown>) => setItems(items.map((it) => (it.id === id ? ({ ...it, ...patch } as ZoneItem) : it)));
@@ -632,7 +671,7 @@ function ZoneInspector({ zone, info, canUpload, set, loadProducts }: { zone: Cat
           <Num label="Απόσταση" value={zone.gap ?? 12} min={0} max={80} onChange={(v) => set({ gap: v })} />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Color label="Φόντο" value={zone.bg} allowNone onChange={(v) => set({ bg: v })} />
+          <Color label="Φόντο" value={zone.bg} allowNone alpha onChange={(v) => set({ bg: v })} />
           <Color label="Περίγραμμα" value={zone.border ?? undefined} allowNone onChange={(v) => set({ border: v ?? null })} />
         </div>
         <Num label="Γωνίες" value={zone.radius ?? 12} min={0} max={120} onChange={(v) => set({ radius: v })} />
@@ -643,6 +682,7 @@ function ZoneInspector({ zone, info, canUpload, set, loadProducts }: { zone: Cat
           {(Object.keys(ITEM_LABEL) as ZoneItem["type"][]).map((t) => (
             <button key={t} type="button" onClick={() => add(t)} className="inline-flex items-center gap-1 rounded-full border border-eu-line px-2.5 min-h-9 font-bold text-[length:var(--fs-13)] text-eu-ink-2 hover:border-eu-navy"><Plus className="size-3.5" aria-hidden />{ITEM_LABEL[t]}</button>
           ))}
+          <button type="button" onClick={() => setImporting(true)} data-help="katalogos-proionta-arxeio" className="inline-flex items-center gap-1 rounded-full border border-eu-navy text-eu-navy px-2.5 min-h-9 font-bold text-[length:var(--fs-13)] hover:bg-eu-navy hover:text-white"><Upload className="size-3.5" aria-hidden /> Προϊόντα από Excel</button>
         </div>
         {items.length === 0 && <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Κενή ζώνη — πρόσθεσε επικεφαλίδα, κείμενο ή προϊόντα.</p>}
         <ul className="m-0 p-0 list-none grid gap-1.5">
@@ -691,7 +731,7 @@ function ZoneInspector({ zone, info, canUpload, set, loadProducts }: { zone: Cat
                       <div className="grid grid-cols-3 gap-1.5">
                         <Seg label="Μορφή" value={it.kind ?? "button"} options={[{ v: "button", t: "Κουμπί" }, { v: "link", t: "Σύνδεσμος" }]} onChange={(v) => updateItem(it.id, { kind: v })} />
                         <Color label="Χρώμα" value={it.color} fallback="#122a58" onChange={(v) => updateItem(it.id, { color: v })} />
-                        <Color label="Φόντο" value={it.bg} fallback="#f1c400" onChange={(v) => updateItem(it.id, { bg: v })} />
+                        <Color label="Φόντο" value={it.bg} fallback="#f1c400" alpha onChange={(v) => updateItem(it.id, { bg: v })} />
                       </div>
                       <label className="inline-flex items-center gap-2 font-semibold text-[length:var(--fs-13)] text-eu-ink-2"><input type="checkbox" checked={!!it.newTab} onChange={(e) => updateItem(it.id, { newTab: e.target.checked || undefined })} className="size-4 accent-eu-navy" /> Άνοιγμα σε νέα καρτέλα</label>
                     </>
@@ -717,7 +757,7 @@ function ZoneInspector({ zone, info, canUpload, set, loadProducts }: { zone: Cat
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
                         <Color label="Χρώμα τιμής" value={it.priceColor} fallback="#122a58" onChange={(v) => updateItem(it.id, { priceColor: v })} />
-                        <Color label="Φόντο κάρτας" value={it.bg} fallback="#ffffff" onChange={(v) => updateItem(it.id, { bg: v })} />
+                        <Color label="Φόντο κάρτας" value={it.bg} fallback="#ffffff" alpha onChange={(v) => updateItem(it.id, { bg: v })} />
                       </div>
                     </>
                   )}
@@ -741,7 +781,65 @@ function ZoneInspector({ zone, info, canUpload, set, loadProducts }: { zone: Cat
           onDone={(ids) => { if (ids[0]) { updateItem(picking, { productId: ids[0] }); loadProducts([ids[0]]); } setPicking(null); }}
         />
       )}
+      {importing && (
+        <ProductsFileDialog
+          onClose={() => setImporting(false)}
+          onAdd={(ids) => {
+            const room = Math.max(0, 60 - items.length); // όριο στοιχείων ζώνης
+            const take = ids.slice(0, room);
+            setItems([...items, ...take.map((productId): ZoneItem => ({ id: uid(), type: "product", productId, show: { ...PRODUCT_BITS_DEFAULT } }))]);
+            loadProducts(take);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/** Μαζική προσθήκη προϊόντων σε ζώνη — .xlsx/.csv ή επικόλληση κωδικών, όπως στις ειδικές τιμές των προσφορών. */
+function ProductsFileDialog({ onAdd, onClose }: { onAdd: (ids: string[]) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const [busy, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<{ added: number; missing: string[] } | null>(null);
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    start(async () => {
+      const r = await issueProductsFromFileAction(fd).catch(() => ({ ok: false as const, error: "Σφάλμα δικτύου — ξαναδοκίμασε." }));
+      if (!r.ok) { setErr(r.error); return; }
+      setErr(null);
+      if (r.ids.length) onAdd(r.ids);
+      if (r.missing.length) setDone({ added: r.ids.length, missing: r.missing });
+      else onClose();
+    });
+  };
+  return (
+    <dialog ref={ref} onClose={onClose} onCancel={onClose} aria-label="Προϊόντα από αρχείο" className="m-auto w-[min(34rem,92vw)] rounded-2xl border border-eu-line p-0 backdrop:bg-black/50">
+      {done ? (
+        <div className="grid gap-3 p-5">
+          <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)]">Προστέθηκαν {done.added} προϊόντα</h3>
+          <p className="m-0 text-eu-ink-2 text-[length:var(--fs-14)]">Δεν βρέθηκαν ή δεν μπήκαν:</p>
+          <ul className="m-0 max-h-48 overflow-y-auto rounded-xl bg-eu-surface p-3 pl-7 text-[length:var(--fs-13)] text-eu-ink-3">
+            {done.missing.map((m) => <li key={m}>{m}</li>)}
+          </ul>
+          <button type="button" onClick={onClose} className="justify-self-end rounded-full bg-eu-navy text-white px-5 min-h-11 font-bold text-[length:var(--fs-14)]">Εντάξει</button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="grid gap-3 p-5">
+          <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)]">Προϊόντα από Excel ή επικόλληση</h3>
+          <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">Όπως στις ειδικές τιμές: .xlsx ή .csv με τους κωδικούς στην πρώτη στήλη (SKU, EAN ή κωδικός SoftOne) — ή επικόλλησε τους κωδικούς, έναν ανά γραμμή. Κάθε κωδικός γίνεται κάρτα προϊόντος στη ζώνη.</p>
+          <Row label="Αρχείο .xlsx / .csv"><input type="file" name="file" accept=".xlsx,.csv,.txt" className="w-full rounded-lg border-2 border-eu-line px-2 py-2 text-[length:var(--fs-14)] bg-white file:mr-3 file:rounded-full file:border-0 file:bg-eu-chip file:px-3 file:py-1.5 file:font-bold file:text-eu-blue" /></Row>
+          <Row label="ή επικόλληση κωδικών"><textarea name="paste" rows={4} placeholder={"π.χ.\n143679\n5025232915798"} className="w-full rounded-lg border-2 border-eu-line px-2 py-1.5 text-[length:var(--fs-14)] font-mono bg-white" /></Row>
+          {err && <p role="alert" className="m-0 rounded-xl bg-eu-red/10 text-eu-red font-bold px-3 py-2 text-[length:var(--fs-14)]">{err}</p>}
+          <span className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="rounded-full border-2 border-eu-line px-4 min-h-11 font-bold text-[length:var(--fs-14)] text-eu-ink-2 hover:border-eu-navy">Άκυρο</button>
+            <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-full bg-eu-navy text-white px-5 min-h-11 font-bold text-[length:var(--fs-14)] hover:bg-eu-blue disabled:opacity-60">{busy && <Loader2 className="size-4 animate-spin" aria-hidden />} Προσθήκη στη ζώνη</button>
+          </span>
+        </form>
+      )}
+    </dialog>
   );
 }
 
@@ -749,6 +847,7 @@ function ZoneInspector({ zone, info, canUpload, set, loadProducts }: { zone: Cat
 function PreviewModal({ doc, info, onClose }: { doc: CatalogDoc; info: Record<string, CatProduct>; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const [mode, setMode] = useState<"flip" | "pages">("flip");
   const S = CATALOG_SIZES[doc.size];
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(900);
@@ -758,20 +857,32 @@ function PreviewModal({ doc, info, onClose }: { doc: CatalogDoc; info: Record<st
     const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [mode]);
   const scale = Math.min(1, (Math.min(w, 980) - 24) / S.w);
   const pages = useMemo(() => doc.pages, [doc.pages]);
+  const seg = (on: boolean) => `px-3.5 min-h-9 font-bold text-[length:var(--fs-13)] rounded-full ${on ? "bg-eu-yellow text-eu-navy" : "text-white/80 hover:text-white"}`;
   return (
     <dialog ref={ref} onClose={onClose} onCancel={onClose} aria-label="Προεπισκόπηση καταλόγου" className="m-0 w-screen h-dvh max-w-none max-h-none p-0 bg-eu-navy/95 backdrop:bg-black/60">
       <div className="h-full grid grid-rows-[auto_minmax(0,1fr)]">
-        <div className="flex items-center gap-3 px-4 py-3 text-white">
+        <div className="flex items-center gap-3 px-4 py-3 text-white flex-wrap">
           <b className="font-heading text-[length:var(--fs-16)]">{doc.title}</b>
-          <span className="text-white/70 text-[length:var(--fs-13)]">Προεπισκόπηση προχείρου — έτσι θα φαίνεται στο flipbook και στο PDF</span>
+          <span className="flex rounded-full bg-white/10 p-1" role="tablist" aria-label="Μορφή προεπισκόπησης">
+            <button type="button" role="tab" aria-selected={mode === "flip"} onClick={() => setMode("flip")} className={seg(mode === "flip")}>Flipbook</button>
+            <button type="button" role="tab" aria-selected={mode === "pages"} onClick={() => setMode("pages")} className={seg(mode === "pages")}>Όλες οι σελίδες</button>
+          </span>
+          <span className="text-white/70 text-[length:var(--fs-13)]">Προεπισκόπηση προχείρου — έτσι θα φαίνεται στο site και στο PDF</span>
           <button type="button" onClick={onClose} className="ml-auto inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 px-4 min-h-10 font-bold text-[length:var(--fs-14)]"><X className="size-4" aria-hidden /> Κλείσιμο (Esc)</button>
         </div>
-        <div ref={box} className="overflow-y-auto grid gap-6 justify-items-center py-4 px-3">
-          {pages.map((p, i) => <ScaledPage key={p.id} page={p} size={doc.size} info={info} scale={scale} label={pageLabel(i, pages.length)} />)}
-        </div>
+        {mode === "flip" ? (
+          // το αληθινό flipbook του site, με το πρόχειρο· οι σύνδεσμοι των προϊόντων κόβονται για να μη φύγεις από τον editor
+          <div className="overflow-y-auto px-4 pb-4" onClickCapture={(e) => { const a = (e.target as HTMLElement).closest("a"); if (a) e.preventDefault(); }}>
+            <div className="rounded-2xl bg-white p-4"><Flipbook doc={doc} products={info} others={[]} /></div>
+          </div>
+        ) : (
+          <div ref={box} className="overflow-y-auto grid gap-6 justify-items-center py-4 px-3">
+            {pages.map((p, i) => <ScaledPage key={p.id} page={p} size={doc.size} info={info} scale={scale} label={pageLabel(i, pages.length)} />)}
+          </div>
+        )}
       </div>
     </dialog>
   );

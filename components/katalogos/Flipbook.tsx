@@ -7,26 +7,32 @@ import { CATALOG_SIZES, pageLabel, type CatPage, type CatalogDoc } from "@/lib/k
 import { CatalogPageView, type CatProduct } from "@/lib/katalogos/render";
 
 /*
- * Το δημόσιο flipbook: ο ίδιος renderer σελίδας με τον editor και το PDF. Στον υπολογιστή δείχνει
- * σαλόνι (δύο σελίδες), στο κινητό μία. Βέλη, πληκτρολόγιο, σύρσιμο δαχτύλου, μικρογραφίες, πλήρης οθόνη.
- * Η κλιμάκωση γίνεται με refs στο DOM (CSSOM) — το CSP δεν επιτρέπει style attributes.
+ * Το δημόσιο flipbook: ο ίδιος renderer σελίδας με τον editor και το PDF. Στον υπολογιστή δείχνει σαλόνι
+ * δύο σελίδων σαν βιβλίο (εξώφυλλο δεξιά, οπισθόφυλλο αριστερά) με πραγματικό 3D γύρισμα φύλλου —
+ * το φύλλο που γυρνά έχει μπροστά την τρέχουσα σελίδα και πίσω την επόμενη, όπως ένα αληθινό έντυπο.
+ * Στο κινητό μία σελίδα τη φορά. Βέλη, πληκτρολόγιο, σύρσιμο δαχτύλου, μικρογραφίες, πλήρης οθόνη.
+ * Η κλιμάκωση και η περιστροφή γίνονται με refs στο DOM (CSSOM) — το CSP δεν επιτρέπει style attributes.
  */
 
 type Props = { doc: CatalogDoc; products: Record<string, CatProduct>; others: { key: string; title: string }[] };
+type Spread = (number | null)[]; // [αριστερή, δεξιά] σελίδα του σαλονιού· null = κενή πλευρά (κλειστό βιβλίο)
+
+const TURN_MS = 650;
 
 export function Flipbook({ doc, products, others }: Props) {
   const S = CATALOG_SIZES[doc.size];
   const pages = doc.pages;
   const [single, setSingle] = useState(false);
   const [idxRaw, setIdx] = useState(0); // δείκτης σαλονιού
+  const [turn, setTurn] = useState<null | { dir: 1 | -1; from: number; to: number }>(null);
   const [full, setFull] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Σαλόνια σαν έντυπο: εξώφυλλο μόνο του, μετά ζευγάρια, το οπισθόφυλλο μόνο του αν περισσεύει.
-  const spreads = useMemo(() => {
+  // Σαλόνια σαν βιβλίο: εξώφυλλο μόνο του δεξιά, ζευγάρια, τελευταία σελίδα μόνη της αριστερά.
+  const spreads = useMemo<Spread[]>(() => {
     if (single) return pages.map((_, i) => [i]);
-    const out: number[][] = [[0]];
-    for (let i = 1; i < pages.length; i += 2) out.push(i + 1 < pages.length ? [i, i + 1] : [i]);
+    const out: Spread[] = [[null, 0]];
+    for (let i = 1; i < pages.length; i += 2) out.push(i + 1 < pages.length ? [i, i + 1] : [i, null]);
     return out;
   }, [pages, single]);
   const idx = Math.min(idxRaw, spreads.length - 1); // σε αλλαγή μονής/διπλής προβολής ο δείκτης μένει εντός ορίων
@@ -34,6 +40,7 @@ export function Flipbook({ doc, products, others }: Props) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const deskRef = useRef<HTMLDivElement>(null);
+  const leafRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.4);
   useEffect(() => {
     const el = deskRef.current;
@@ -47,7 +54,29 @@ export function Flipbook({ doc, products, others }: Props) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [S.w, S.h]);
-  const go = useCallback((d: number) => setIdx((i) => Math.max(0, Math.min(spreads.length - 1, Math.min(i, spreads.length - 1) + d))), [spreads.length]);
+
+  const go = useCallback((d: number) => {
+    if (turn) return; // το φύλλο γυρνά ήδη
+    const to = Math.max(0, Math.min(spreads.length - 1, idx + d));
+    if (to === idx) return;
+    const animate = !single && Math.abs(to - idx) === 1 && !(typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (animate) setTurn({ dir: d > 0 ? 1 : -1, from: idx, to });
+    else setIdx(to);
+  }, [turn, spreads.length, idx, single]);
+
+  // Το γύρισμα: το φύλλο ξεκινά επίπεδο (0°) και στρίβει γύρω από τη ράχη έως τις ±180°.
+  useEffect(() => {
+    const leaf = leafRef.current;
+    if (!turn || !leaf) return;
+    leaf.style.transition = "none";
+    leaf.style.transform = "rotateY(0deg)";
+    void leaf.offsetWidth; // reflow — να πιάσει η αρχική θέση πριν την κίνηση
+    leaf.style.transition = `transform ${TURN_MS}ms cubic-bezier(0.45, 0.05, 0.2, 1)`;
+    leaf.style.transform = `rotateY(${turn.dir > 0 ? -180 : 180}deg)`;
+    const t = setTimeout(() => { setIdx(turn.to); setTurn(null); }, TURN_MS + 60); // δίχτυ αν χαθεί το transitionend
+    return () => clearTimeout(t);
+  }, [turn]);
+  const onLeafEnd = () => { if (turn) { setIdx(turn.to); setTurn(null); } };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -88,7 +117,15 @@ export function Flipbook({ doc, products, others }: Props) {
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* χωρίς πρόσβαση */ }
   };
 
-  const label = spread.map((i) => pageLabel(i, pages.length)).map((l) => (l === "Οπισθόφ." ? "Οπισθόφυλλο" : l)).join(" – ");
+  // Τι δείχνει κάθε πλευρά όσο γυρνά το φύλλο: μπροστά η σελίδα που φεύγει, πίσω αυτή που έρχεται.
+  const from = turn ? spreads[turn.from] : spread, to = turn ? spreads[turn.to] : spread;
+  const baseL = turn ? (turn.dir > 0 ? from[0] : to[0]) : spread[0];
+  const baseR = single ? undefined : turn ? (turn.dir > 0 ? to[1] : from[1]) : spread[1];
+  const leafFront = turn ? (turn.dir > 0 ? from[1] : from[0]) : null;
+  const leafBack = turn ? (turn.dir > 0 ? to[0] : to[1]) : null;
+
+  const pg = (i: number | null | undefined) => (i === null || i === undefined ? null : pages[i] ?? null);
+  const label = spread.filter((i): i is number => i !== null).map((i) => pageLabel(i, pages.length)).map((l) => (l === "Οπισθόφ." ? "Οπισθόφυλλο" : l)).join(" – ");
   const btn = "inline-flex items-center gap-1.5 rounded-full border-2 border-eu-line bg-white px-3.5 min-h-11 font-bold text-[length:var(--fs-14)] text-eu-ink hover:border-eu-navy no-underline";
 
   return (
@@ -106,13 +143,27 @@ export function Flipbook({ doc, products, others }: Props) {
 
       {/* το ανοιχτό τεύχος */}
       <div ref={deskRef} className={`relative grid place-items-center rounded-2xl ${full ? "min-h-0" : "bg-eu-surface border border-eu-line h-[min(74vh,56rem)] min-h-[26rem]"}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
-        <div className="flex shadow-[0_30px_70px_-30px_rgba(18,42,88,.55)]">
-          {spread.map((pi) => <ScaledPage key={pages[pi].id} page={pages[pi]} size={doc.size} products={products} scale={scale} />)}
+        <div className="relative flex [perspective:2800px] drop-shadow-[0_30px_45px_rgba(18,42,88,.4)]">
+          <Sheet page={pg(baseL)} size={doc.size} products={products} scale={scale} />
+          {!single && <Sheet page={pg(baseR)} size={doc.size} products={products} scale={scale} />}
+          {turn && (
+            <div
+              ref={leafRef} onTransitionEnd={onLeafEnd}
+              className={`absolute inset-y-0 w-1/2 z-10 [transform-style:preserve-3d] ${turn.dir > 0 ? "right-0 origin-left" : "left-0 origin-right"}`}
+            >
+              <div className="absolute inset-0 [backface-visibility:hidden] shadow-[0_0_28px_rgba(18,42,88,.35)]">
+                <Sheet page={pg(leafFront)} size={doc.size} products={products} scale={scale} />
+              </div>
+              <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] shadow-[0_0_28px_rgba(18,42,88,.35)]">
+                <Sheet page={pg(leafBack)} size={doc.size} products={products} scale={scale} />
+              </div>
+            </div>
+          )}
         </div>
-        <button type="button" onClick={() => go(-1)} disabled={idx === 0} aria-label="Προηγούμενη σελίδα" className="absolute left-2 top-1/2 -translate-y-1/2 size-12 grid place-items-center rounded-full bg-white/95 border border-eu-line shadow-md text-eu-navy hover:bg-eu-yellow disabled:opacity-0">
+        <button type="button" onClick={() => go(-1)} disabled={idx === 0 && !turn} aria-label="Προηγούμενη σελίδα" className="absolute left-2 top-1/2 -translate-y-1/2 size-12 grid place-items-center rounded-full bg-white/95 border border-eu-line shadow-md text-eu-navy hover:bg-eu-yellow disabled:opacity-0">
           <ChevronLeft className="size-6" aria-hidden />
         </button>
-        <button type="button" onClick={() => go(1)} disabled={idx >= spreads.length - 1} aria-label="Επόμενη σελίδα" className="absolute right-2 top-1/2 -translate-y-1/2 size-12 grid place-items-center rounded-full bg-white/95 border border-eu-line shadow-md text-eu-navy hover:bg-eu-yellow disabled:opacity-0">
+        <button type="button" onClick={() => go(1)} disabled={idx >= spreads.length - 1 && !turn} aria-label="Επόμενη σελίδα" className="absolute right-2 top-1/2 -translate-y-1/2 size-12 grid place-items-center rounded-full bg-white/95 border border-eu-line shadow-md text-eu-navy hover:bg-eu-yellow disabled:opacity-0">
           <ChevronRight className="size-6" aria-hidden />
         </button>
         <p className={`m-0 absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 font-bold text-[length:var(--fs-13)] ${full ? "bg-white/15 text-white" : "bg-white/90 border border-eu-line text-eu-ink-2"}`} aria-live="polite">{label}</p>
@@ -121,9 +172,9 @@ export function Flipbook({ doc, products, others }: Props) {
       {/* μικρογραφίες */}
       <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Σελίδες καταλόγου">
         {spreads.map((sp, i) => (
-          <button key={sp[0]} type="button" role="tab" aria-selected={i === idx} onClick={() => setIdx(i)} aria-label={`Μετάβαση: ${sp.map((p) => pageLabel(p, pages.length)).join("–")}`}
+          <button key={sp.find((x) => x !== null) ?? i} type="button" role="tab" aria-selected={i === idx} onClick={() => { if (!turn) setIdx(i); }} aria-label={`Μετάβαση: ${sp.filter((x): x is number => x !== null).map((p) => pageLabel(p, pages.length)).join("–")}`}
             className={`shrink-0 flex rounded-lg overflow-hidden border-2 ${i === idx ? "border-eu-yellow" : full ? "border-white/20" : "border-eu-line hover:border-eu-blue-light"}`}>
-            {sp.map((pi) => <Thumb key={pages[pi].id} page={pages[pi]} size={doc.size} products={products} />)}
+            {sp.filter((x): x is number => x !== null).map((pi) => <Thumb key={pages[pi].id} page={pages[pi]} size={doc.size} products={products} />)}
           </button>
         ))}
       </div>
@@ -140,8 +191,8 @@ export function Flipbook({ doc, products, others }: Props) {
   );
 }
 
-/** Σελίδα σε κλίμακα: ο wrapper παίρνει τις τελικές διαστάσεις, το περιεχόμενο γίνεται transform scale (CSSOM). */
-function ScaledPage({ page, size, products, scale }: { page: CatPage; size: CatalogDoc["size"]; products: Record<string, CatProduct>; scale: number }) {
+/** Μια πλευρά του βιβλίου σε κλίμακα: wrapper με τις τελικές διαστάσεις, περιεχόμενο σε transform scale (CSSOM). null = κενή πλευρά. */
+function Sheet({ page, size, products, scale }: { page: CatPage | null; size: CatalogDoc["size"]; products: Record<string, CatProduct>; scale: number }) {
   const S = CATALOG_SIZES[size];
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
@@ -150,8 +201,8 @@ function ScaledPage({ page, size, products, scale }: { page: CatPage; size: Cata
     if (inner.current) inner.current.style.transform = `scale(${scale})`;
   }, [S.w, S.h, scale]);
   return (
-    <div ref={outer} className="relative overflow-hidden bg-white">
-      <div ref={inner} className="origin-top-left"><CatalogPageView page={page} size={size} products={products} /></div>
+    <div ref={outer} className={`relative overflow-hidden ${page ? "bg-white" : ""}`}>
+      {page && <div ref={inner} className="origin-top-left"><CatalogPageView page={page} size={size} products={products} /></div>}
     </div>
   );
 }
@@ -160,7 +211,7 @@ function Thumb({ page, size, products }: { page: CatPage; size: CatalogDoc["size
   const S = CATALOG_SIZES[size];
   return (
     <span className="block pointer-events-none" aria-hidden>
-      <ScaledPage page={page} size={size} products={products} scale={56 / S.w} />
+      <Sheet page={page} size={size} products={products} scale={56 / S.w} />
     </span>
   );
 }

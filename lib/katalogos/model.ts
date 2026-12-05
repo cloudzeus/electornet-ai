@@ -35,11 +35,15 @@ export type ZoneItem =
   | { id: string; type: "spacer"; size?: number };
 
 /** Ελεύθερο στοιχείο πάνω στη σελίδα. Η σειρά στον πίνακα els = σειρά επιπέδων (τελευταίο = πιο μπροστά). */
-export type CatElBase = { id: string; x: number; y: number; w: number; h: number; rot?: number; opacity?: number; locked?: boolean };
+export type CatElBase = {
+  id: string; x: number; y: number; w: number; h: number; rot?: number; opacity?: number; locked?: boolean;
+  /** κοινά εφέ εμφάνισης: 0=καμία σκιά, 1=απαλή, 2=μέτρια, 3=έντονη */
+  shadow?: 0 | 1 | 2 | 3; borderColor?: string | null; borderW?: number;
+};
 export type CatEl = CatElBase & (
-  | { type: "image"; url: string; alt?: string; fit?: "cover" | "contain"; radius?: number; href?: string }
+  | { type: "image"; url: string; alt?: string; fit?: "cover" | "contain"; radius?: number; href?: string; flip?: boolean }
   | { type: "shape"; shape: "rect" | "circle" | "line"; fill: string; radius?: number }
-  | { type: "text"; text: string; size: number; weight?: number; color?: string; align?: Align; lh?: number; ls?: number }
+  | { type: "text"; text: string; size: number; weight?: number; color?: string; align?: Align; lh?: number; ls?: number; bg?: string; pad?: number; radius?: number }
   | { type: "zone"; bg?: string; image?: string | null; radius?: number; border?: string | null; pad?: number; gap?: number; layout?: "v" | "h" | "grid"; cols?: number; items: ZoneItem[] }
 );
 export type CatZone = Extract<CatEl, { type: "zone" }>;
@@ -151,12 +155,14 @@ export function normalizeDoc(x: unknown): CatalogDoc | null {
       ...(num(o.rot, -180, 180, 0) ? { rot: num(o.rot, -180, 180, 0) } : {}),
       ...(num(o.opacity, 0.05, 1, 1) !== 1 ? { opacity: num(o.opacity, 0.05, 1, 1) } : {}),
       ...(o.locked ? { locked: true } : {}),
+      ...(num(o.shadow, 0, 3, 0) ? { shadow: num(o.shadow, 0, 3, 0) as 1 } : {}),
+      ...(color(o.borderColor) ? { borderColor: color(o.borderColor), borderW: num(o.borderW, 1, 20, 2) } : {}),
     };
     const align = o.align === "center" || o.align === "right" ? o.align : undefined;
     switch (o.type) {
-      case "image": return typeof o.url === "string" && o.url ? { ...base, type: "image", url: str(o.url, 600), alt: str(o.alt, 300), fit: o.fit === "cover" ? "cover" : "contain", radius: num(o.radius, 0, 300, 0), ...(safeHref(o.href) ? { href: safeHref(o.href) } : {}) } : null;
+      case "image": return typeof o.url === "string" && o.url ? { ...base, type: "image", url: str(o.url, 600), alt: str(o.alt, 300), fit: o.fit === "cover" ? "cover" : "contain", radius: num(o.radius, 0, 300, 0), ...(safeHref(o.href) ? { href: safeHref(o.href) } : {}), ...(o.flip ? { flip: true } : {}) } : null;
       case "shape": return { ...base, type: "shape", shape: o.shape === "circle" ? "circle" : o.shape === "line" ? "line" : "rect", fill: color(o.fill, "#1d428a")!, radius: num(o.radius, 0, 300, 0) };
-      case "text": return { ...base, type: "text", text: str(o.text, 2000), size: num(o.size, 8, 200, 24), weight: num(o.weight, 300, 900, 700), ...(color(o.color) ? { color: color(o.color) } : {}), ...(align ? { align } : {}), lh: num(o.lh, 0.8, 3, 1.15), ls: num(o.ls, -5, 20, 0) };
+      case "text": return { ...base, type: "text", text: str(o.text, 2000), size: num(o.size, 8, 200, 24), weight: num(o.weight, 300, 900, 700), ...(color(o.color) ? { color: color(o.color) } : {}), ...(align ? { align } : {}), lh: num(o.lh, 0.8, 3, 1.15), ls: num(o.ls, -5, 20, 0), ...(color(o.bg) ? { bg: color(o.bg) } : {}), pad: num(o.pad, 0, 120, 0), radius: num(o.radius, 0, 120, 0) };
       case "zone": return {
         ...base, type: "zone",
         ...(color(o.bg) ? { bg: color(o.bg) } : {}),
