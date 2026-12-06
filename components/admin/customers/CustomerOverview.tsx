@@ -6,7 +6,7 @@ import { ActivityTab, Overview, Requests, loadPeek, type TabKey } from "./Custom
 import type { Peek } from "@/lib/customers/peek";
 
 /** Οι ενότητες της γρήγορης εικόνας → οι καρτέλες της πλήρους καρτέλας πελάτη. */
-const TO_WORKSPACE: Record<TabKey, string> = { overview: "overview", buys: "orders", requests: "service", warranty: "devices", loyalty: "loyalty", erp: "erp", activity: "overview" };
+const TO_WORKSPACE: Record<TabKey, string> = { overview: "overview", buys: "orders", requests: "service", warranty: "devices", loyalty: "loyalty", b2b: "overview", erp: "erp", activity: "overview" };
 
 /**
  * Η πρώτη σελίδα της καρτέλας πελάτη: στοιχεία, αξία πελάτη, αγορές ανά έτος, σημειώσεις, αιτήματα (service, επιστροφές,

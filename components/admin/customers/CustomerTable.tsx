@@ -172,7 +172,7 @@ export function CustomerTable({ rows, sort, dir, query, perPage, total, from, ca
                     {shown.map((c) => <td key={c.id} title={c.title?.(r)} className={`px-2 py-1.5 whitespace-nowrap overflow-hidden text-ellipsis max-w-0 ${c.right ? "text-right" : ""}`}><span className={`flex min-w-0 ${c.right ? "justify-end" : ""}`}>{c.cell(r)}</span></td>)}
                     <td className={`sticky right-0 px-1 py-0.5 ${isOpen ? "bg-eu-chip" : "bg-white"}`}><CustomerActions c={{ id: r.id, name: r.name, email: r.email, phone: r.phone, vat: r.vat, erpLinked: r.erp.linked, canWrite, erpOn }} onToast={setToast} onChanged={() => setRev((m) => ({ ...m, [r.id]: (m[r.id] ?? 0) + 1 }))} /></td>
                   </tr>
-                  {isOpen && <tr><td colSpan={shown.length + 2} className="p-0 bg-eu-surface/40"><div className="sticky left-0 pt-1.5 min-w-0" style={{ width: viewW ?? "100%" }}><CustomerPeek key={rev[r.id] ?? 0} id={r.id} /></div></td></tr>}
+                  {isOpen && <tr><td colSpan={shown.length + 2} className="p-0 bg-eu-surface/40"><div className="sticky left-0 pt-1.5 min-w-0" style={{ width: viewW ?? "100%" }}><CustomerPeek key={rev[r.id] ?? 0} id={r.id} canWrite={canWrite} /></div></td></tr>}
                 </Fragment>
               );
             })}

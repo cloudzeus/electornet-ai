@@ -15,9 +15,10 @@ const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 export async function customerPeek(id: string) {
   // όλα τα ερωτήματα παράλληλα (η βάση είναι απομακρυσμένη: ένα include με πολλές σχέσεις = πολλά διαδοχικά round trips)
   const where = { customerId: id };
-  const [base, addresses, orders, purchases, devices, warrantyExtensions, tickets, gdprRequests, loyalty, consents, events, customerNotes, wish, counts, allDocs, allOrders, reviews] = await Promise.all([
+  const [base, addresses, contacts, orders, purchases, devices, warrantyExtensions, tickets, gdprRequests, loyalty, consents, events, customerNotes, wish, counts, allDocs, allOrders, reviews] = await Promise.all([
     db.customer.findUnique({ where: { id }, include: { preferredStore: { select: { name: true, city: true } } } }),
-    db.address.findMany({ where, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], take: 3, select: { id: true, label: true, street: true, number: true, city: true, zip: true, region: true, isDefault: true, nearestKm: true } }),
+    db.address.findMany({ where, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], take: 20, select: { id: true, label: true, street: true, number: true, city: true, zip: true, region: true, isDefault: true, nearestKm: true, phone: true, lat: true, lng: true, geoSource: true, erpBranch: true } }),
+    db.customerContact.findMany({ where, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, firstName: true, lastName: true, role: true, email: true, phone: true, mobile: true, isPrimary: true, s1Prsn: true, s1Error: true } }),
     db.order.findMany({ where, orderBy: { createdAt: "desc" }, take: 25, select: { id: true, number: true, status: true, total: true, createdAt: true, fulfilment: true, paymentMethod: true, couponCode: true, _count: { select: { lines: true } }, returns: { select: { id: true, status: true, reason: true, createdAt: true } } } }),
     db.purchase.findMany({ where: { ...where, parentId: null }, orderBy: { date: "desc" }, take: 40, select: { id: true, source: true, kind: true, status: true, seriesName: true, docNo: true, date: true, total: true, orderId: true, _count: { select: { lines: true } }, lines: { take: 3, orderBy: { lineNo: "asc" }, select: { title: true, qty: true } } } }),
     db.customerDevice.findMany({ where, orderBy: { purchasedAt: "desc" }, take: 30, select: { id: true, brand: true, title: true, model: true, serial: true, purchasedAt: true, warrantyUntil: true, extendedUntil: true, extendedPlan: true, registeredBy: true } }),
@@ -68,6 +69,9 @@ export async function customerPeek(id: string) {
     erp: { trdr: c.erpTrdr, code: c.erpCode, status: c.erpSyncStatus, syncedAt: iso(c.erpSyncedAt), error: c.erpLastError, docs: c.purchases.filter((p) => p.source === "softone").length, docsTotal: c._count.purchases },
     kpi: { lifetime, count, avg: count ? lifetime / count : 0, first: iso(all[0]?.d) ?? iso(c.firstPurchaseAt), last: iso(all.at(-1)?.d) ?? iso(c.lastPurchaseAt), shown: Math.min(30, buys.length), eshopOrders: c._count.orders, devices: c._count.devices, openTickets: c.tickets.filter((t) => !["done", "cancelled"].includes(t.status)).length, wishlist: wish },
     byYear, buys: buys.slice(0, 30),
+    // Επαγγελματίας: έδρα (η κύρια διεύθυνση, αυτή που πάει στην καρτέλα SoftOne), υποκαταστήματα
+    // (οι υπόλοιπες → CUSBRANCH) και επαφές (PRSNOUT). `null` για πελάτη λιανικής.
+    b2b: c.b2bStatus ? { status: c.b2bStatus, seat: c.addresses[0] ?? null, branches: c.addresses.slice(1), contacts } : null,
     requests: {
       tickets: c.tickets.map((t) => ({ ...t, scheduledAt: iso(t.scheduledAt), createdAt: iso(t.createdAt)!, device: t.device?.title ?? null })),
       returns: c.orders.flatMap((o) => o.returns.map((r) => ({ ...r, createdAt: iso(r.createdAt)!, order: o.number }))),

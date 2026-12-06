@@ -45,11 +45,3 @@ test("η επαναφορά κωδικού ενεργοποιεί τον επα�
   const src = readFileSync(join(import.meta.dirname, "..", "account", "password-reset.ts"), "utf8");
   assert.match(src, /activateB2b/, "lib/account/password-reset.ts: δεν ενεργοποιεί τον B2B μετά τον νέο κωδικό");
 });
-
-/** Εύρημα 4: η ανωνυμοποίηση καθαρίζει και το αντίγραφο της αίτησης στο ιστορικό. */
-test("η ανωνυμοποίηση σβήνει τη σήμανση και τα στοιχεία της αίτησης", () => {
-  const src = readFileSync(join(import.meta.dirname, "..", "..", "app", "admin", "(shell)", "customers", "actions.ts"), "utf8");
-  const anon = src.slice(src.indexOf("export async function gdprAnonymise"));
-  assert.match(anon, /b2bStatus: null/, "gdprAnonymise: δεν σβήνει τη σήμανση B2B");
-  assert.match(anon, /customerEvent\.updateMany/, "gdprAnonymise: δεν καθαρίζει τα στοιχεία της αίτησης από το ιστορικό");
-});

@@ -1281,6 +1281,7 @@ model Customer {
   notes              String?                @db.Text // internal
   anonymisedAt       DateTime?
   addresses          Address[]
+  contacts           CustomerContact[]
   cards              SavedCard[]
   consents           Consent[]
   wishlists          WishlistList[]
@@ -1358,6 +1359,31 @@ model Address {
   @@index([customerId])
   @@index([region])
   @@index([nearestStoreId])
+}
+
+/// Επαφή επαγγελματία πελάτη (τη γράφει το προσωπικό). Στο SoftOne: «Επαφή» PRSNOUT,
+/// συνδεδεμένη με τον συναλλασσόμενο μέσω TRDPRSNOUT. Δεν είναι λογαριασμός εισόδου.
+model CustomerContact {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  firstName  String
+  lastName   String
+  /// ιδιότητα: προμήθειες, λογιστήριο, τεχνικός, διεύθυνση, άλλο
+  role       String?
+  email      String?
+  phone      String?
+  mobile     String?
+  notes      String?
+  isPrimary  Boolean   @default(false)
+  /// PRSNOUT.PRSN όταν έχει σταλεί στο SoftOne
+  s1Prsn     Int?
+  s1SyncedAt DateTime?
+  s1Error    String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([customerId])
 }
 
 model SavedCard {

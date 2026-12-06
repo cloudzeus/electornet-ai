@@ -9,6 +9,7 @@ import { pushCustomerToErp, pullCustomerFromErp, searchErpCustomers, linkCustome
 import { requestPasswordReset } from "@/lib/account/password-reset";
 import { approveB2b, rejectB2b, resendB2bInvite } from "@/lib/epaggelmaties/decide";
 import { geocodeCustomerAddress } from "@/lib/customers/geocode-address";
+import type { ContactInput } from "@/lib/epaggelmaties/contacts-core";
 import { createServiceTicket, updateServiceTicket } from "@/lib/service/tickets";
 
 export interface CustomerInput {
@@ -144,6 +145,80 @@ export async function b2bResend(customerId: string) {
   return r;
 }
 
+/* ---------- Επαγγελματίες: επαφές και υποκαταστήματα ---------- */
+
+/** Γράφουμε στο SoftOne μόνο με τη ρύθμιση «Αποστολή επαγγελματιών στο SoftOne» ανοιχτή. */
+async function b2bCanWrite() {
+  const { getSetting } = await import("@/lib/settings/store");
+  return (await getSetting("softone")).data.b2bErpWrite === true;
+}
+
+/**
+ * Νέα επαφή επαγγελματία. Μένει πάντα στη βάση μας· φεύγει στο SoftOne (PRSNOUT) μόνο όταν
+ * ο διακόπτης είναι ανοιχτός και ο πελάτης έχει καρτέλα — αλλιώς περιμένει σε ουρά.
+ */
+export async function b2bAddContact(customerId: string, input: ContactInput) {
+  const user = await requirePermission("customers.write");
+  const { contactError, contactFields } = await import("@/lib/epaggelmaties/contacts-core");
+  const bad = contactError(input);
+  if (bad) return { ok: false as const, error: bad };
+  const f = contactFields(input);
+  if (f.isPrimary) await db.customerContact.updateMany({ where: { customerId, isPrimary: true }, data: { isPrimary: false } });
+  const c = await db.customerContact.create({ data: { ...f, customerId } });
+  await ev(customerId, "b2b-contact", { by: user.name, name: `${f.firstName} ${f.lastName}`, role: f.role }, user.id);
+  let erp: { ok: boolean; error?: string } | null = null;
+  if (await b2bCanWrite()) {
+    const { pushContactToErp } = await import("@/lib/softone/contacts");
+    const r = await pushContactToErp(c.id, user.id);
+    erp = r.ok ? { ok: true } : { ok: false, error: r.error };
+  }
+  await audit(user.id, "customer.b2b.contact", "Customer", customerId, null, { contactId: c.id, erp });
+  paths(customerId);
+  return { ok: true as const, erp };
+}
+
+/** Διαγραφή επαφής από το e-shop. Στο SoftOne δεν σβήνουμε τίποτα — το κάνει άνθρωπος εκεί. */
+export async function b2bRemoveContact(customerId: string, contactId: string) {
+  const user = await requirePermission("customers.write");
+  const c = await db.customerContact.findUnique({ where: { id: contactId }, select: { customerId: true, firstName: true, lastName: true, s1Prsn: true } });
+  if (!c || c.customerId !== customerId) return { ok: false as const, error: "Η επαφή δεν βρέθηκε." };
+  await db.customerContact.delete({ where: { id: contactId } });
+  await ev(customerId, "b2b-contact", { by: user.name, removed: `${c.firstName} ${c.lastName}`, prsn: c.s1Prsn }, user.id);
+  await audit(user.id, "customer.b2b.contact.remove", "Customer", customerId, { contactId, prsn: c.s1Prsn }, null);
+  paths(customerId);
+  return { ok: true as const, inErp: !!c.s1Prsn };
+}
+
+/**
+ * Νέο υποκατάστημα: διεύθυνση του πελάτη (όχι τιμολόγησης) + σημείο στον χάρτη από τη διεύθυνση.
+ * Στο SoftOne γίνεται γραμμή CUSBRANCH με τις συντεταγμένες, μέσω της κανονικής αποστολής πελάτη.
+ */
+export async function b2bAddBranch(customerId: string, input: { label: string; street: string; number: string; zip: string; city: string; phone: string; notes: string }) {
+  const user = await requirePermission("customers.write");
+  if (!input.label.trim()) return { ok: false as const, error: "Δώσε μια περιγραφή (π.χ. «Ξενοδοχείο Μύκονος»)." };
+  if (!input.street.trim() || !input.city.trim()) return { ok: false as const, error: "Συμπλήρωσε διεύθυνση και πόλη." };
+  if (input.zip.replace(/\D/g, "").length !== 5) return { ok: false as const, error: "Ο ταχυδρομικός κώδικας θέλει 5 ψηφία." };
+  const { regionFromZip } = await import("@/lib/stores/import");
+  const zip = input.zip.replace(/\D/g, "");
+  const a = await db.address.create({
+    data: {
+      customerId, label: input.label.trim().slice(0, 25), kind: "branch", recipient: input.label.trim().slice(0, 64),
+      street: input.street.trim(), number: input.number.trim() || null, zip, city: input.city.trim(),
+      region: regionFromZip(zip) ?? "", phone: input.phone.replace(/[^\d+ ]/g, "").trim() || null, notes: input.notes.trim() || null,
+    },
+  });
+  const geo = await geocodeCustomerAddress(a.id, { force: true }).catch(() => ({ ok: false as const, error: "Ο χάρτης δεν απάντησε." }));
+  await ev(customerId, "b2b-branch", { by: user.name, label: a.label, city: a.city, geo: geo.ok }, user.id);
+  let erp: { ok: boolean; error?: string } | null = null;
+  if (await b2bCanWrite()) {
+    const r = await pushCustomerToErp(customerId, user.id);
+    erp = r.ok ? { ok: true } : { ok: false, error: "error" in r ? String(r.error) : "αποτυχία" };
+  }
+  await audit(user.id, "customer.b2b.branch", "Customer", customerId, null, { addressId: a.id, erp });
+  paths(customerId);
+  return { ok: true as const, geo: geo.ok, erp };
+}
+
 export async function erpPush(customerId: string) {
   const user = await requirePermission("customers.write");
   const r = await pushCustomerToErp(customerId, user.id);
@@ -183,9 +258,7 @@ export async function gdprAnonymise(customerId: string) {
   const c = await db.customer.findUniqueOrThrow({ where: { id: customerId } });
   const stub = `anon-${c.id.slice(-8)}`;
   await db.$transaction([
-    db.customer.update({ where: { id: customerId }, data: { email: `${stub}@anonymised.invalid`, firstName: "Ανώνυμος", lastName: "Πελάτης", company: null, vatNumber: null, doy: null, phone: null, mobile: null, birthday: null, gender: null, profession: null, passwordHash: null, loyaltyCard: null, notes: null, tags: [...c.tags.filter((t) => t !== "demo"), "anonymised"], status: "anonymised", newsletter: false, anonymisedAt: new Date(), b2bStatus: null, b2bAppliedAt: null } }),
-    // το αντίγραφο της αίτησης B2B κρατά επωνυμία, ΑΦΜ, Δ.Ο.Υ. και έδρα: καθαρίζει μαζί με την καρτέλα
-    db.customerEvent.updateMany({ where: { customerId, kind: { in: ["b2b-applied", "b2b-approved"] } }, data: { meta: { anonymised: true } } }),
+    db.customer.update({ where: { id: customerId }, data: { email: `${stub}@anonymised.invalid`, firstName: "Ανώνυμος", lastName: "Πελάτης", company: null, vatNumber: null, doy: null, phone: null, mobile: null, birthday: null, gender: null, profession: null, passwordHash: null, loyaltyCard: null, notes: null, tags: [...c.tags.filter((t) => t !== "demo"), "anonymised"], status: "anonymised", newsletter: false, anonymisedAt: new Date() } }),
     db.address.deleteMany({ where: { customerId } }),
     db.socialAccount.deleteMany({ where: { customerId } }),
     db.savedCard.deleteMany({ where: { customerId } }),

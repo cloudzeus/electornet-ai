@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CustomerActions, ToastBar, type Toast } from "./CustomerActions";
-import { ChevronDown, ArrowUp, ArrowDown, ArrowUpDown, ExternalLink, Mail, Phone, MapPin, Building2, Store, Loader2, ShoppingBag, Wrench, ShieldCheck, Star, Link2, Activity, LayoutGrid, CircleAlert, Check, X, Undo2, FileText, StickyNote } from "lucide-react";
+import { ChevronDown, ArrowUp, ArrowDown, ArrowUpDown, ExternalLink, Mail, Phone, MapPin, Building2, Store, Loader2, ShoppingBag, Wrench, ShieldCheck, Star, Link2, Activity, LayoutGrid, Briefcase, CircleAlert, Check, X, Undo2, FileText, StickyNote } from "lucide-react";
 import { customerPeekAction, erpPreflightAction } from "@/app/admin/(shell)/customers/actions";
 import type { Peek } from "@/lib/customers/peek";
 import { sx } from "@/components/ui/sx";
 import { b2bBadge } from "@/lib/epaggelmaties/status-core";
+import { B2bPeekTab } from "./B2bPeekTab";
 
 export type CustomerRow = {
   id: string; number: number; name: string; sub: string; business: boolean; email: string | null; phone: string | null; vat: string | null;
@@ -88,7 +89,7 @@ export function CustomerList({ rows, heads, canWrite = false, erpOn = false }: {
                   <span className="hidden @5xl:flex flex-wrap items-center gap-1 text-[length:var(--fs-12)]"><span className={`rounded-full px-2 py-0.5 font-bold ${stCls}`}>{st}</span>{c.newsletter && <span className="text-eu-muted">newsletter</span>}{c.km != null && <span className="text-eu-muted">{c.km.toFixed(1)} km</span>}</span>
                 </div>
               </div>
-              {isOpen && <CustomerPeek key={rev[c.id] ?? 0} id={c.id} />}
+              {isOpen && <CustomerPeek key={rev[c.id] ?? 0} id={c.id} canWrite={canWrite} />}
             </li>
           );
         })}
@@ -109,17 +110,20 @@ const TABS = [
   { k: "requests", t: "Αιτήματα", s: "Αιτήματα", I: Wrench },
   { k: "warranty", t: "Εγγυήσεις", s: "Εγγυήσεις", I: ShieldCheck },
   { k: "loyalty", t: "Πόντοι & συναινέσεις", s: "Πόντοι", I: Star },
+  { k: "b2b", t: "Επαγγελματικά", s: "B2B", I: Briefcase },
   { k: "erp", t: "SoftOne", s: "SoftOne", I: Link2 },
   { k: "activity", t: "Δραστηριότητα", s: "Ιστορικό", I: Activity },
 ] as const;
 export type TabKey = (typeof TABS)[number]["k"];
-const WORKSPACE_TAB: Record<TabKey, string> = { overview: "profile", buys: "orders", requests: "service", warranty: "devices", loyalty: "loyalty", erp: "erp", activity: "profile" };
+const WORKSPACE_TAB: Record<TabKey, string> = { overview: "profile", buys: "orders", requests: "service", warranty: "devices", loyalty: "loyalty", b2b: "profile", erp: "erp", activity: "profile" };
 
 /** Η πλήρης εικόνα ενός πελάτη μέσα στη λίστα, σε καρτέλες. Φορτώνεται όταν ανοίξει η γραμμή. */
-export function CustomerPeek({ id }: { id: string }) {
+export function CustomerPeek({ id, canWrite = false }: { id: string; canWrite?: boolean }) {
   const [data, setData] = useState<Peek | null | undefined>(undefined);
   const [tab, setTab] = useState<TabKey>("overview");
-  useEffect(() => { let live = true; void loadPeek(id).then((d) => { if (live) setData(d); }); return () => { live = false; }; }, [id]);
+  const [nonce, setNonce] = useState(0);
+  const refresh = () => { invalidatePeek(id); setNonce((n) => n + 1); };
+  useEffect(() => { let live = true; void loadPeek(id).then((d) => { if (live) setData(d); }); return () => { live = false; }; }, [id, nonce]);
   const p = data;
   const count: Partial<Record<TabKey, number>> = p ? { buys: p.kpi.count, requests: p.requests.tickets.length + p.requests.returns.length + p.requests.gdpr.length + p.requests.reviews.length, warranty: p.devices.length } : {};
   const alert: Partial<Record<TabKey, boolean>> = p ? { requests: p.kpi.openTickets > 0 || p.requests.gdpr.some((g) => g.overdue), erp: p.erp.status === "failed" } : {};
@@ -127,7 +131,7 @@ export function CustomerPeek({ id }: { id: string }) {
     <section id={`peek-${id}`} data-help="customers.peek" aria-label="Εικόνα πελάτη" className="mx-1.5 mb-1.5 rounded-xl bg-white border border-eu-line shadow-sm overflow-hidden">
       <div className="grid @2xl:flex @2xl:items-center gap-1 border-b border-eu-line px-2 pt-1.5">
         <div role="tablist" aria-label="Ενότητες πελάτη" className="grid grid-cols-4 @2xl:flex @2xl:flex-wrap gap-0.5 flex-1 min-w-0">
-          {TABS.map((t) => (
+          {TABS.filter((t) => t.k !== "b2b" || p?.b2b).map((t) => (
             <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`relative inline-flex flex-col @2xl:flex-row items-center justify-center gap-0.5 @2xl:gap-1.5 px-1 @2xl:px-2.5 min-h-11 @2xl:min-h-9 border-b-2 -mb-px font-bold text-[length:var(--fs-12)] @2xl:text-[length:var(--fs-13)] ${tab === t.k ? "border-eu-navy text-eu-navy" : "border-transparent text-eu-ink-3 hover:text-eu-blue"}`}>
               <t.I className="size-4" aria-hidden /><span className="@2xl:hidden">{t.s}</span><span className="hidden @2xl:inline">{t.t}</span>
               {count[t.k] ? <span className="hidden @2xl:inline rounded-full bg-eu-surface px-1.5 text-eu-ink-3 text-[length:var(--fs-12)] tabular-nums">{count[t.k]}</span> : null}
@@ -146,6 +150,7 @@ export function CustomerPeek({ id }: { id: string }) {
           : tab === "requests" ? <Requests p={p} />
           : tab === "warranty" ? <Warranty p={p} />
           : tab === "loyalty" ? <Loyalty p={p} />
+          : tab === "b2b" ? (p.b2b ? <B2bPeekTab customerId={id} b2b={p.b2b} canWrite={canWrite} onChange={refresh} /> : <p className="m-0 text-eu-muted">Δεν είναι επαγγελματίας.</p>)
           : tab === "erp" ? <Erp p={p} />
           : <ActivityTab p={p} />}
       </div>

@@ -5,6 +5,7 @@ import { s1, getS1Config } from "@/lib/softone";
 import { getSetting } from "@/lib/settings/store";
 import { erpCodes, mapCustomer, resolveDoy } from "./customer-map";
 import type { NewErpCustomer } from "./order-doc-core";
+import { toErpCoords } from "@/lib/epaggelmaties/contacts-core";
 
 /**
  * SoftOne CUSTOMER (table TRDR) ⇄ shop Customer.
@@ -55,6 +56,7 @@ export function toErpCustomer(c: Customer, addr: Address | null, d: Awaited<Retu
     if (addr.street.trim()) row.ADDRESS = `${addr.street}${addr.number ? ` ${addr.number}` : ""}`.slice(0, 100);
     if (addr.zip.replace(/\D/g, "")) row.ZIP = addr.zip.replace(/\D/g, "");
     if (addr.city.trim()) row.CITY = addr.city.slice(0, 30);
+    Object.assign(row, toErpCoords(addr.lat, addr.lng)); // σημείο στον χάρτη, ίδιο με το e-shop
   }
   row.REMARKS = `e-shop πελάτης #${c.number}${c.type === "business" ? " (εταιρεία)" : ""}`;
   return row;
@@ -73,6 +75,7 @@ export function toErpBranches(addrs: Address[], districtOf: (a: Address) => stri
     ZIP: a.zip,
     CITY: a.city.slice(0, 30),
     ...(districtOf(a) ? { DISTRICT: districtOf(a)! } : {}),
+    ...toErpCoords(a.lat, a.lng),
     ...(a.phone ? { PHONE01: a.phone.slice(0, 20) } : {}),
     ...(a.notes ? { REMARKS: a.notes.slice(0, 2000) } : {}),
   }));
