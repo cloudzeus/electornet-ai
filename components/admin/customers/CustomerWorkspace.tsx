@@ -10,6 +10,7 @@ import { OrderStatusBadge } from "@/components/admin/orders/ui";
 import { FULFILMENT, type Fulfilment } from "@/lib/orders/model";
 import { SoftonePanel } from "@/components/admin/orders/chain/OrderTabs";
 import { regeocodeAddress, sendPasswordReset, saveCustomer, saveAddress, deleteAddress, setConsent, addNote, addLoyalty, saveDevice, updateTicket, createTicket, erpPush, erpPull, erpSearch, erpLink, gdprExport, gdprAnonymise, purchaseChainAction, type CustomerInput, type AddressInput } from "@/app/admin/(shell)/customers/actions";
+import { B2bPanel, type B2bInfo } from "./B2bPanel";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -103,6 +104,16 @@ export function CustomerWorkspace({ customer, stores, perms, erpConfigured, init
         );
       })()}
 
+      {c?.b2bStatus && (
+        <B2bPanel
+          customerId={c.id}
+          canWrite={perms.write}
+          info={{
+            status: c.b2bStatus, appliedAt: c.b2bAppliedAt ?? null, erpTrdr: c.erpTrdr ?? null, erpSyncStatus: c.erpSyncStatus ?? null,
+            application: (c.events as { kind: string; meta: B2bInfo["application"] }[] | undefined)?.find((e) => e.kind === "b2b-applied")?.meta ?? null,
+          }}
+        />
+      )}
       {c && tab === "overview" && <CustomerOverviewTab id={c.id} go={setTab} />}
       {(tab === "profile" || !c) && <ProfileTab c={c} stores={stores} canWrite={perms.write} run={run} pending={pending} />}
       {c && tab === "addresses" && <AddressesTab c={c} canWrite={perms.write} run={run} pending={pending} />}

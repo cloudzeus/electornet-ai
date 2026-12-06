@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T07:45:21.108Z",
+ "generatedAt": "2026-12-06T08:53:38.933Z",
  "routes": [
   {
    "route": "/admin",
@@ -2704,6 +2704,9 @@
     "customers.header",
     "customers.kpis",
     "customers.filters",
+    "b2b-filters",
+    "b2b-panel",
+    "b2b-badge",
     "customers.list",
     "customers.peek",
     "customers.preflight",
@@ -2712,6 +2715,11 @@
     "customers.location"
    ],
    "changes": [
+    {
+     "hash": "d939b6d8",
+     "date": "2026-12-06T10:38:08+02:00",
+     "text": "B2B: έγκριση και απόρριψη με σύνδεσμο κωδικού 7 ημερών"
+    },
     {
      "hash": "4758a9f2",
      "date": "2026-11-23T12:22:09+02:00",
@@ -2738,7 +2746,7 @@
      "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
-   "updatedAt": "2026-11-23T12:22:09+02:00",
+   "updatedAt": "2026-12-06T10:38:08+02:00",
    "shots": {}
   },
   {
@@ -3285,14 +3293,8 @@
    "helpKeys": [
     "subscribers.campaigns"
    ],
-   "changes": [
-    {
-     "hash": "7d938f8f",
-     "date": "2026-10-17T05:48:25+03:00",
-     "text": "Newsletter προσφοράς (7/7): διαχείριση και βοήθεια"
-    }
-   ],
-   "updatedAt": "2026-10-17T05:48:25+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {}
   },
   {
@@ -4036,11 +4038,6 @@
      "hash": "1bd6f643",
      "date": "2026-11-13T19:56:29+02:00",
      "text": "Καμπάνιες: «έναρξη αγορών»"
-    },
-    {
-     "hash": "7d938f8f",
-     "date": "2026-10-17T05:48:25+03:00",
-     "text": "Newsletter προσφοράς (7/7): διαχείριση και βοήθεια"
     }
    ],
    "updatedAt": "2026-12-04T18:36:43+02:00",
@@ -4240,11 +4237,6 @@
      "hash": "39425fef",
      "date": "2026-10-17T06:18:14+03:00",
      "text": "Newsletter προσφοράς: διορθώσεις τελικής αναθεώρησης"
-    },
-    {
-     "hash": "7d938f8f",
-     "date": "2026-10-17T05:48:25+03:00",
-     "text": "Newsletter προσφοράς (7/7): διαχείριση και βοήθεια"
     }
    ],
    "updatedAt": "2026-12-05T08:23:20+02:00",
@@ -4318,26 +4310,6 @@
      "hash": "39425fef",
      "date": "2026-10-17T06:18:14+03:00",
      "text": "Newsletter προσφοράς: διορθώσεις τελικής αναθεώρησης"
-    },
-    {
-     "hash": "92481397",
-     "date": "2026-10-17T05:55:12+03:00",
-     "text": "Newsletter προσφοράς (7/7) διόρθωση: στο κινητό η μπάρα ενεργειών του editor γίνεται μία γραμμή (κατάσταση + η επόμενη ενέργεια + «Περισσότερα» σε bottom sheet με όλες τις ενέργειες και τον λόγο κλειδώματος)"
-    },
-    {
-     "hash": "7d938f8f",
-     "date": "2026-10-17T05:48:25+03:00",
-     "text": "Newsletter προσφοράς (7/7): διαχείριση και βοήθεια"
-    },
-    {
-     "hash": "98b6a947",
-     "date": "2026-10-17T05:29:43+03:00",
-     "text": "Newsletter προσφοράς (6/7): διαγραφή, webhooks Mailgun, προβολή στον browser"
-    },
-    {
-     "hash": "bb580f84",
-     "date": "2026-10-17T05:21:20+03:00",
-     "text": "Newsletter προσφοράς (5/7) διόρθωση: at-most-once ανά πακέτο (διεκδίκηση γραμμών σε «sending» πριν από την κλήση, χωρίς αυτόματη επανάληψη αβέβαιων), timeout 60″ στο Mailgun, μίσθωση με κάτοχο, λίστα emails αποθηκευμέ…"
     }
    ],
    "updatedAt": "2026-12-05T11:09:46+02:00",
@@ -4895,6 +4867,11 @@
    ],
    "changes": [
     {
+     "hash": "685a4d86",
+     "date": "2026-12-06T10:42:06+02:00",
+     "text": "B2B: ενεργοποίηση λογαριασμού και σύνδεση με SoftOne πίσω από διακόπτη"
+    },
+    {
      "hash": "d4cfcbdc",
      "date": "2026-12-02T14:41:49+02:00",
      "text": "Διαχείριση: Dashboard και Wiki στο μενού όλων, Ρυθμίσεις για Admin (AI markup μόνο Super Admin), όλο το κόστος AI ανά υπηρεσία για Admin"
@@ -4938,14 +4915,9 @@
      "hash": "d2c940e8",
      "date": "2026-11-23T17:51:57+02:00",
      "text": "Δόσεις: μόνο άτοκες με κάρτα, ο πελάτης διαλέγει πόσες στο ταμείο"
-    },
-    {
-     "hash": "266cd8a3",
-     "date": "2026-11-23T16:11:47+02:00",
-     "text": "Παραγγελία στο SoftOne όπως το παλιό site, και email με όλη την παραγγελία στο προσωπικό"
     }
    ],
-   "updatedAt": "2026-12-02T14:41:49+02:00",
+   "updatedAt": "2026-12-06T10:42:06+02:00",
    "shots": {
     "desktop": "/api/help-shot/settings-d.jpg",
     "mobile": "/api/help-shot/settings-m.jpg"
@@ -4968,6 +4940,11 @@
     "settings.rail"
    ],
    "changes": [
+    {
+     "hash": "685a4d86",
+     "date": "2026-12-06T10:42:06+02:00",
+     "text": "B2B: ενεργοποίηση λογαριασμού και σύνδεση με SoftOne πίσω από διακόπτη"
+    },
     {
      "hash": "d4cfcbdc",
      "date": "2026-12-02T14:41:49+02:00",
@@ -5012,14 +4989,9 @@
      "hash": "660a512a",
      "date": "2026-11-23T18:31:20+02:00",
      "text": "Παραγγελία στο SoftOne: κωδικοί πληρωμής και μεταφορέα της Euronics, χωρίς Klarna"
-    },
-    {
-     "hash": "d2c940e8",
-     "date": "2026-11-23T17:51:57+02:00",
-     "text": "Δόσεις: μόνο άτοκες με κάρτα, ο πελάτης διαλέγει πόσες στο ταμείο"
     }
    ],
-   "updatedAt": "2026-12-02T14:41:49+02:00",
+   "updatedAt": "2026-12-06T10:42:06+02:00",
    "shots": {}
   },
   {
@@ -5845,6 +5817,51 @@
  ],
  "recent": [
   {
+   "hash": "d4036a99",
+   "date": "2026-12-06T10:49:02+02:00",
+   "text": "B2B: υποδοχή, αίτηση εγγραφής και ορισμός κωδικού στο site",
+   "routes": []
+  },
+  {
+   "hash": "685a4d86",
+   "date": "2026-12-06T10:42:06+02:00",
+   "text": "B2B: ενεργοποίηση λογαριασμού και σύνδεση με SoftOne πίσω από διακόπτη",
+   "routes": []
+  },
+  {
+   "hash": "d939b6d8",
+   "date": "2026-12-06T10:38:08+02:00",
+   "text": "B2B: έγκριση και απόρριψη με σύνδεσμο κωδικού 7 ημερών",
+   "routes": [
+    "/admin",
+    "/admin/customers"
+   ]
+  },
+  {
+   "hash": "a582b645",
+   "date": "2026-12-06T10:35:11+02:00",
+   "text": "B2B: καμία είσοδος πριν την έγκριση",
+   "routes": []
+  },
+  {
+   "hash": "daabc626",
+   "date": "2026-12-06T10:32:48+02:00",
+   "text": "B2B: αίτηση με επιβεβαίωση email, χωρίς εγγραφή πριν το κλικ",
+   "routes": []
+  },
+  {
+   "hash": "aff0d6a4",
+   "date": "2026-12-06T10:26:44+02:00",
+   "text": "B2B: πεδία κατάστασης στον πελάτη και καθαρή λογική",
+   "routes": []
+  },
+  {
+   "hash": "763c3182",
+   "date": "2026-12-06T09:45:41+02:00",
+   "text": "Βοήθεια: 8 αναλυτικά video χρήσης για Wellness, καταλόγους, Blog και Newsletter",
+   "routes": []
+  },
+  {
    "hash": "3bc64879",
    "date": "2026-12-06T08:20:32+02:00",
    "text": "Wellness: τίτλος & περιγραφή για τη Google από τη διαχείριση",
@@ -6110,60 +6127,6 @@
    "date": "2026-12-03T10:21:10+02:00",
    "text": "Βοήθεια: screenshots των σελίδων εισαγωγής και ανανέωση πρόσφατων αλλαγών",
    "routes": []
-  },
-  {
-   "hash": "c87bd813",
-   "date": "2026-12-03T10:19:52+02:00",
-   "text": "Βοήθεια: screenshots των σελίδων εισαγωγής (Κέντρο εισαγωγής με ιστορικό, Εισαγωγή, XML, Απενεργοποίηση, Νέα είδη)",
-   "routes": []
-  },
-  {
-   "hash": "17b20b7b",
-   "date": "2026-12-03T10:09:50+02:00",
-   "text": "Βοήθεια: ανανέωση λίστας πρόσφατων αλλαγών (help:gen)",
-   "routes": []
-  },
-  {
-   "hash": "82ba98cf",
-   "date": "2026-12-03T09:59:40+02:00",
-   "text": "Κέντρο εισαγωγής ξανά στην παραγωγή, με αναίρεση εκτέλεσης και καταγραφή υγείας του server",
-   "routes": []
-  },
-  {
-   "hash": "f7489199",
-   "date": "2026-12-03T09:55:40+02:00",
-   "text": "Κέντρο εισαγωγής: η άρνηση «Επαναφοράς» στο XML κρίνεται από την εκτέλεση (Task 16, διορθώσεις 2)",
-   "routes": []
-  },
-  {
-   "hash": "1d1b1921",
-   "date": "2026-12-03T09:51:56+02:00",
-   "text": "Κέντρο εισαγωγής: φραγμένο ιστορικό, καταγραφή πίνακα χαρακτηριστικών, χωρίς «Επαναφορά» στο XML (Task 16, διορθώσεις 1)",
-   "routes": [
-    "/admin",
-    "/admin/catalog",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/kentro"
-   ]
-  },
-  {
-   "hash": "df39c752",
-   "date": "2026-12-03T09:36:58+02:00",
-   "text": "Καταγραφή υγείας του server στα logs: μνήμη, καθυστέρηση και εργασίες scheduler κάθε λεπτό, και άμεση γραμμή όταν ο server παγώσει > 2″",
-   "routes": []
-  },
-  {
-   "hash": "cc3a831b",
-   "date": "2026-12-03T09:21:23+02:00",
-   "text": "Κέντρο εισαγωγής: ιστορικό εκτελέσεων και «Επαναφορά» (Task 16)",
-   "routes": [
-    "/admin",
-    "/admin/catalog",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/apenergopoiisi",
-    "/admin/catalog/templates/import",
-    "/admin/catalog/templates/kentro"
-   ]
   }
  ],
  "helpKeys": {
@@ -6487,6 +6450,9 @@
    "app/admin/(shell)/customers/page.tsx"
   ],
   "customers.filters": [
+   "app/admin/(shell)/customers/page.tsx"
+  ],
+  "b2b-filters": [
    "app/admin/(shell)/customers/page.tsx"
   ],
   "eggyiseis.dialog": [
@@ -7650,6 +7616,9 @@
   "competitors-suggestions-bulk": [
    "components/admin/competitors/SuggestionsReview.tsx"
   ],
+  "b2b-panel": [
+   "components/admin/customers/B2bPanel.tsx"
+  ],
   "gdpr.export": [
    "components/admin/customers/ConsentLedger.tsx"
   ],
@@ -7664,6 +7633,9 @@
   ],
   "gdpr.text-new": [
    "components/admin/customers/ConsentTexts.tsx"
+  ],
+  "b2b-badge": [
+   "components/admin/customers/CustomerList.tsx"
   ],
   "customers.list": [
    "components/admin/customers/CustomerList.tsx"

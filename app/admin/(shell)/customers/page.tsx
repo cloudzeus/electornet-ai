@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { swr } from "@/lib/cache/swr";
-import { Plus, Mail, Building2, Link2, AlertTriangle, Search, ShoppingBag, History, Ban, UserX, CircleAlert, Upload, Users } from "lucide-react";
+import { Plus, Mail, Building2, Briefcase, Link2, AlertTriangle, Search, ShoppingBag, History, Ban, UserX, CircleAlert, Upload, Users } from "lucide-react";
 import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { db } from "@/lib/db";
@@ -40,12 +40,12 @@ const since30 = () => new Date(Date.now() - 30 * 86400_000);
  * την εικόνα του πελάτη (στοιχεία, αγορές e-shop & SoftOne, αιτήματα, εγγυήσεις, πόντοι & συναινέσεις, SoftOne).
  */
 /**
- * Γενικά στατιστικά πελατών (11 μετρήσεις) και ομαδοποιήσεις διευθύνσεων — ίδια για όλους, 1′ στη μνήμη (έως 5′ με
+ * Γενικά στατιστικά πελατών (13 μετρήσεις) και ομαδοποιήσεις διευθύνσεων — ίδια για όλους, 1′ στη μνήμη (έως 5′ με
  * ανανέωση στο παρασκήνιο). Πριν: σε κάθε φόρτωση της λίστας, σε τρεις διαδοχικούς γύρους.
  */
 const overviewCache = swr(async () => {
   const [stats, regions, storesWithCustomers] = await Promise.all([
-    Promise.all([db.customer.count(), db.customer.count({ where: { type: "business" } }), db.customer.count({ where: { newsletter: true } }), db.customer.count({ where: { erpTrdr: null, status: "active" } }), db.customer.count({ where: { erpSyncStatus: "failed" } }), db.gdprRequest.count({ where: { status: { in: ["open", "verifying", "in-progress"] } } }), db.customer.count({ where: { purchaseCount: { gt: 0 } } }), db.customer.count({ where: { createdAt: { gte: since30() }, source: { in: ["web", "store"] } } }), db.customer.count({ where: { source: "softone-history" } }), db.customer.count({ where: { status: "blocked" } }), db.customer.count({ where: { status: "anonymised" } })]),
+    Promise.all([db.customer.count(), db.customer.count({ where: { type: "business" } }), db.customer.count({ where: { newsletter: true } }), db.customer.count({ where: { erpTrdr: null, status: "active" } }), db.customer.count({ where: { erpSyncStatus: "failed" } }), db.gdprRequest.count({ where: { status: { in: ["open", "verifying", "in-progress"] } } }), db.customer.count({ where: { purchaseCount: { gt: 0 } } }), db.customer.count({ where: { createdAt: { gte: since30() }, source: { in: ["web", "store"] } } }), db.customer.count({ where: { source: "softone-history" } }), db.customer.count({ where: { status: "blocked" } }), db.customer.count({ where: { status: "anonymised" } }), db.customer.count({ where: { b2bStatus: "approved" } }), db.customer.count({ where: { b2bStatus: "pending" } })]),
     db.address.groupBy({ by: ["region"], _count: { _all: true }, orderBy: { region: "asc" }, where: { region: { not: "" } } }),
     db.address.groupBy({ by: ["nearestStoreId"], _count: { _all: true }, where: { nearestStoreId: { not: null } } }),
   ]);
@@ -78,6 +78,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   if (f === "failed") where.erpSyncStatus = "failed";
   if (f === "blocked") where.status = "blocked";
   if (f === "anonymised") where.status = "anonymised";
+  if (f === "b2b") where.b2bStatus = "approved";
+  if (f === "b2b-pending") where.b2bStatus = "pending";
   if (region) where.addresses = { some: { region } };
   if (store) where.addresses = { some: { ...(region ? { region } : {}), nearestStoreId: store } };
   if (center) {
@@ -90,7 +92,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     customerOverview(),
     getS1Config(),
   ]);
-  const [all, business, newsletter, unlinked, failed, gdprOpen, buyers, new30, history, blocked, anonymised] = stats;
+  const [all, business, newsletter, unlinked, failed, gdprOpen, buyers, new30, history, blocked, anonymised, b2b, b2bPending] = stats;
   const exact = center ? rows.filter((c) => c.addresses.some((a) => a.lat != null && distanceKm(center!, { lat: a.lat, lng: a.lng! }) <= radiusKm)) : rows;
   const n = take === 50 ? "" : String(take);
   const keep = (o: Record<string, string>) => { const u = new URLSearchParams({ q, f, region, store, near, km, view, s, d, n, ...o }); [...u.keys()].forEach((k) => !u.get(k) && u.delete(k)); return `?${u}`; };
@@ -101,6 +103,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     { k: "", t: "Όλοι", n: all, I: null },
     { k: "buyers", t: "Με αγορές", n: buyers, I: ShoppingBag },
     { k: "business", t: "Εταιρείες", n: business, I: Building2 },
+    { k: "b2b", t: "B2B", n: b2b, I: Briefcase },
+    { k: "b2b-pending", t: "Αιτήματα B2B", n: b2bPending, I: CircleAlert },
     { k: "newsletter", t: "Newsletter", n: newsletter, I: Mail },
     { k: "unlinked", t: "Χωρίς SoftOne", n: unlinked, I: Link2 },
     { k: "failed", t: "Αποτυχία sync", n: failed, I: CircleAlert },
@@ -120,6 +124,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       points: c.loyaltyPoints, tier: c.loyaltyTier, store: c.preferredStore?.city ?? null, region: def?.region ?? null,
       km: center && c.addresses.some((a) => a.lat != null) ? Math.min(...c.addresses.filter((a) => a.lat != null).map((a) => distanceKm(center!, { lat: a.lat!, lng: a.lng! }))) : null,
       status: c.status, newsletter: c.newsletter, tags: c.tags, source: c.source, created: c.createdAt.toISOString(), city: def?.city ?? null,
+      b2b: c.b2bStatus,
     };
   });
   return (
@@ -151,7 +156,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <label className="relative flex-1 min-w-0"><span className="sr-only">Αναζήτηση πελάτη</span><Search className="size-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-eu-muted pointer-events-none" aria-hidden /><input name="q" defaultValue={q} enterKeyHint="search" placeholder="Όνομα, email, κινητό, ΑΦΜ, κωδικός SoftOne…" aria-label="Αναζήτηση πελάτη" type="search" className="w-full rounded-lg border border-eu-line bg-white pl-8 pr-3 min-h-11 md:min-h-9 text-[length:var(--fs-14)] outline-none focus:border-eu-blue" /></label>
           <button type="submit" className="rounded-full bg-eu-navy text-white font-bold px-3.5 min-h-11 md:min-h-9 text-[length:var(--fs-13)] hover:bg-eu-blue">Αναζήτηση</button>
         </form>
-        <nav aria-label="Φίλτρα πελατών" className="flex flex-wrap gap-1">
+        <nav data-help="b2b-filters" aria-label="Φίλτρα πελατών" className="flex flex-wrap gap-1">
           {FILTERS.filter((x) => x.n > 0 || x.k === "" || x.k === f).map((x) => { const on = f === x.k; return (
             <Link key={x.k} href={keep({ f: x.k, p: "" })} aria-current={on ? "page" : undefined} className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-11 md:min-h-8 font-bold text-[length:var(--fs-13)] border ${on ? "bg-eu-navy text-white border-eu-navy" : "bg-white text-eu-ink-2 border-eu-line hover:border-eu-blue"}`}>
               {x.I && <x.I className="size-3.5" aria-hidden />}{x.t}<span className={`tabular-nums text-[length:var(--fs-12)] rounded-full px-1.5 ${on ? "bg-white/20" : x.k === "failed" ? "bg-eu-red/10 text-eu-red" : "bg-eu-surface text-eu-muted"}`}>{x.n.toLocaleString("el-GR")}</span>

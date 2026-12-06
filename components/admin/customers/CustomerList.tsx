@@ -7,13 +7,21 @@ import { ChevronDown, ArrowUp, ArrowDown, ArrowUpDown, ExternalLink, Mail, Phone
 import { customerPeekAction, erpPreflightAction } from "@/app/admin/(shell)/customers/actions";
 import type { Peek } from "@/lib/customers/peek";
 import { sx } from "@/components/ui/sx";
+import { b2bBadge } from "@/lib/epaggelmaties/status-core";
 
 export type CustomerRow = {
   id: string; number: number; name: string; sub: string; business: boolean; email: string | null; phone: string | null; vat: string | null;
   erp: { linked: boolean; label: string; failed: boolean }; orders: number; total: number; last: string | null; devices: number; tickets: number;
   points: number; tier: string | null; store: string | null; region: string | null; km: number | null; status: string; newsletter: boolean; tags: string[];
-  source: string; created: string; city: string | null;
+  source: string; created: string; city: string | null; b2b: string | null;
 };
+/** Ένδειξη επαγγελματικού λογαριασμού: γεμάτο μπλε = εγκεκριμένος, κίτρινο = εκκρεμεί, ουδέτερο = απορρίφθηκε. */
+const B2B_TONE = { b2b: "bg-eu-blue text-white", pending: "bg-eu-yellow/25 text-eu-yellow-ink", rejected: "bg-eu-chip text-eu-ink-3" } as const;
+function B2bBadge({ status }: { status: string | null }) {
+  const b = b2bBadge(status);
+  return b ? <span data-help="b2b-badge" className={`shrink-0 rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-11)] ${B2B_TONE[b.tone]}`}>{b.label}</span> : null;
+}
+
 export type SortHead = { key: string; label: string; href: string; on: boolean; dir: "asc" | "desc" | null };
 
 const eur = (v: number) => `${v.toLocaleString("el-GR", { maximumFractionDigits: 0 })} €`;
@@ -55,7 +63,10 @@ export function CustomerList({ rows, heads, canWrite = false, erpOn = false }: {
                 <div className="min-w-0 flex items-center gap-2.5">
                   <span className={`hidden @md:grid size-9 shrink-0 place-items-center rounded-full font-extrabold text-[length:var(--fs-13)] ${c.business ? "bg-eu-blue/10 text-eu-blue" : "bg-eu-chip text-eu-navy"}`} aria-hidden>{c.business ? <Building2 className="size-4" /> : initials(c.name)}</span>
                   <span className="grid min-w-0">
-                    <Link href={`/admin/customers/${c.id}`} className="font-bold text-eu-ink text-[length:var(--fs-15)] leading-snug truncate hover:text-eu-blue hover:underline">{c.name}</Link>
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <Link href={`/admin/customers/${c.id}`} className="font-bold text-eu-ink text-[length:var(--fs-15)] leading-snug truncate hover:text-eu-blue hover:underline">{c.name}</Link>
+                      <B2bBadge status={c.b2b} />
+                    </span>
                     <span className="text-eu-muted text-[length:var(--fs-12)] truncate">#{c.number} · {c.sub}{c.tags.length ? ` · ${c.tags.join(", ")}` : ""}</span>
                   </span>
                 </div>

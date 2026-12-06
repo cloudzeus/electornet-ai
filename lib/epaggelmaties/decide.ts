@@ -77,3 +77,19 @@ export async function rejectB2b(customerId: string, staffId: string, reason?: st
   }
   return { ok: true };
 }
+
+/** Νέος σύνδεσμος κωδικού σε ήδη εγκεκριμένο επαγγελματία (ο προηγούμενος έληξε ή χάθηκε). */
+export async function resendB2bInvite(customerId: string, staffId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const c = await db.customer.findUnique({ where: { id: customerId }, select: { email: true, firstName: true, company: true, b2bStatus: true, passwordHash: true } });
+  if (!c) return { ok: false, error: "Ο πελάτης δεν βρέθηκε." };
+  if (c.b2bStatus !== "approved") return { ok: false, error: "Ο λογαριασμός δεν είναι εγκεκριμένος." };
+  if (!needsInvite(c)) return { ok: false, error: "Ο πελάτης έχει ήδη κωδικό — ας χρησιμοποιήσει το «Ξέχασα τον κωδικό»." };
+  if (!c.email) return { ok: false, error: "Ο πελάτης δεν έχει email." };
+  const invite = await issueB2bInvite(customerId);
+  const { sendMail } = await import("@/lib/email/send");
+  const { renderTemplate } = await import("@/lib/email/templates");
+  const m = await renderTemplate("b2b-approved", { firstName: c.firstName, company: c.company ?? "", url: invite.url, days: invite.days });
+  await sendMail({ to: c.email, template: "b2b-approved", meta: { customerId }, ...m });
+  await db.customerEvent.create({ data: { customerId, kind: "b2b-invite", staffId, meta: { days: invite.days } } }).catch(() => null);
+  return { ok: true };
+}

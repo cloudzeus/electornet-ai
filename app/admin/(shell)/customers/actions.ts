@@ -7,7 +7,7 @@ import { audit } from "@/lib/rbac/audit";
 import { recordConsent } from "@/lib/gdpr/consent";
 import { pushCustomerToErp, pullCustomerFromErp, searchErpCustomers, linkCustomerToErp } from "@/lib/softone/customers";
 import { requestPasswordReset } from "@/lib/account/password-reset";
-import { approveB2b, rejectB2b } from "@/lib/epaggelmaties/decide";
+import { approveB2b, rejectB2b, resendB2bInvite } from "@/lib/epaggelmaties/decide";
 import { geocodeCustomerAddress } from "@/lib/customers/geocode-address";
 import { createServiceTicket, updateServiceTicket } from "@/lib/service/tickets";
 
@@ -132,6 +132,14 @@ export async function b2bReject(customerId: string, reason?: string) {
   const user = await requirePermission("customers.write");
   const r = await rejectB2b(customerId, user.id, reason);
   await audit(user.id, "customer.b2b.reject", "Customer", customerId, null, r);
+  paths(customerId);
+  return r;
+}
+
+export async function b2bResend(customerId: string) {
+  const user = await requirePermission("customers.write");
+  const r = await resendB2bInvite(customerId, user.id);
+  await audit(user.id, "customer.b2b.invite", "Customer", customerId, null, r);
   paths(customerId);
   return r;
 }
