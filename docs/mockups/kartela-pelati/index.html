@@ -1,0 +1,250 @@
+<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Καρτέλα πελάτη — μάζεμα</title>
+<style>
+:root{--navy:#122a58;--blue:#1d428a;--yellow:#f1c400;--red:#de3220;--green:#1e7b3c;--ink:#1a1a1a;--ink3:#4d4d4d;--muted:#6d6d6d;--surf:#f7f7f7;--chip:#eef2f9;--line:#e2e2e2;--line2:#ebebeb}
+*{box-sizing:border-box}
+body{margin:0;background:#e6e8ee;color:var(--ink);font:14px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+h1{font-size:21px;margin:0 0 4px}
+.lead{margin:0 0 16px;color:var(--ink3)}
+.note{background:#fff;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:10px;padding:10px 12px;margin:0 0 20px;color:var(--ink3)}
+.note b{color:var(--ink)}
+.hdr{display:flex;align-items:baseline;gap:10px;margin:26px 0 8px}
+.hdr h2{font-size:16px;margin:0}
+.tagbad{border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
+.t-old{background:#fff;border:1px solid var(--line);color:var(--muted)}
+.t-new{background:rgba(30,123,60,.12);color:var(--green)}
+.screen{background:var(--surf);border:1px solid #d6d9df;border-radius:12px;padding:14px;overflow:hidden}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px}
+.muted{color:var(--muted)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* ---------- κοινά μικρο-στοιχεία ---------- */
+.back{color:var(--blue);font-weight:700;font-size:13px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--chip);color:var(--blue);display:grid;place-items:center;font-weight:800;font-size:14px;flex:0 0 auto}
+.av.sm{width:28px;height:28px;font-size:12px}
+.nm{font-weight:700;font-size:20px;line-height:1.15;margin:0}
+.nm.sm{font-size:17px}
+.meta{color:var(--ink3);font-size:13px}
+.chip{border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.c-on{background:rgba(30,123,60,.1);color:var(--green)}
+.c-erp{background:var(--surf);color:var(--muted)}
+.c-pts{background:rgba(241,196,0,.4);color:var(--navy)}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:var(--navy);color:#fff;font-weight:800;font-size:13px;padding:0 14px;height:36px;border:0}
+.btn2{display:inline-flex;align-items:center;gap:6px;border-radius:999px;border:2px solid var(--line);color:var(--ink);font-weight:700;font-size:13px;padding:0 12px;height:32px;background:#fff}
+.tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tab{padding:0 12px;height:40px;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:var(--ink3);border-bottom:3px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--navy);border-bottom-color:var(--navy)}
+.tab .n{background:var(--surf);border-radius:999px;padding:0 6px;font-size:11px;color:var(--muted)}
+.pill{border-radius:999px;padding:0 12px;height:30px;display:inline-flex;align-items:center;font-weight:700;font-size:13px;background:#fff;border:1px solid var(--line);color:var(--ink3)}
+.pill.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* ---------- ΠΡΙΝ ---------- */
+.old .band{background:#fff;border-bottom:1px solid var(--line);padding:8px 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.old .sect{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px;position:relative}
+.old .leg{position:absolute;top:-9px;left:10px;background:#fff;padding:0 4px;font-weight:800;font-size:13px;color:var(--navy)}
+.old .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
+.old .f{display:grid;gap:4px}
+.old .f>span{font-weight:700;font-size:14px}
+.old .in{height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 12px;color:var(--ink3);font-size:14px}
+
+/* ---------- ΜΕΤΑ ---------- */
+.new .band{background:#fff;border-bottom:1px solid var(--line);padding:7px 14px}
+.new .idrow{display:flex;align-items:center;gap:10px}
+.new .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 14px}
+.new .f{display:grid;gap:2px;min-width:0}
+.new .f>span{font-weight:600;font-size:13px;color:var(--ink3)}
+.new .in{height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 10px;color:var(--ink);font-size:14px}
+.new .in.ta{height:56px;align-items:flex-start;padding-top:7px}
+.new .grp{display:grid;gap:6px}
+.new .grplab{display:flex;align-items:center;gap:10px;font-weight:800;font-size:13px;color:var(--navy)}
+.new .grplab::after{content:"";flex:1;height:1px;background:var(--line2)}
+.cardhd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line2)}
+.cardhd h3{margin:0;font-size:16px;font-weight:700}
+.cardbody{padding:12px 14px;display:grid;gap:14px}
+
+/* πίνακας συσκευών */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:700;padding:0 10px 6px;border-bottom:1px solid var(--line)}
+td{padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.ok{color:var(--green);font-weight:700}
+.warn{color:#b5761a;font-weight:700}
+.devcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ul.chk{margin:8px 0 0;padding-left:18px;color:var(--ink3)}
+ul.chk li{margin:3px 0}
+</style></head><body><div class="wrap">
+
+<h1>Καρτέλα πελάτη — μάζεμα</h1>
+<p class="lead">Ίδιο περιεχόμενο, ίδια σειρά, ίδιες λειτουργίες. Αλλάζει μόνο η πυκνότητα: λιγότερες μπάντες στην κορυφή, χωρίς κουτί-μέσα-σε-κουτί στις φόρμες, πίνακας αντί για κάρτες στις συσκευές.</p>
+<div class="note"><b>Τι κερδίζουμε (μετρημένο σε οθόνη 1440):</b> η κάρτα «Στοιχεία» από ~1.040 px σε ~780 px και η κορυφή από ~175 px (3 μπάντες) σε ~110 px (2). Σύνολο ~320 px λιγότερο κύλισμα — τα «Στοιχεία» χωρούν σχεδόν ολόκληρα σε μία οθόνη.</div>
+
+<!-- ======================= ΤΩΡΑ ======================= -->
+<div class="hdr"><h2>Τώρα</h2><span class="tagbad t-old">3 μπάντες · κάρτα ~1.040 px</span></div>
+<div class="screen old">
+  <div class="card" style="margin-bottom:12px">
+    <div class="band">
+      <div style="display:flex;gap:12px;min-width:0">
+        <span class="back">← Πελάτες</span>
+        <div class="av">AD</div>
+        <div>
+          <p class="nm">AA DEVELOPMENT AA DEVELOPMENT</p>
+          <div class="meta">#7210 · ιδιώτης · procurement@prokat.gr · 6944741111 · μέλος από 6/12/2026</div>
+          <div style="display:flex;gap:6px;margin-top:5px">
+            <span class="chip c-on">Ενεργός</span><span class="chip c-erp">Χωρίς SoftOne</span><span class="chip c-pts">0 πόντοι</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="meta" style="font-weight:700">Ενέργειες</span><span class="btn2">⋮</span></div>
+    </div>
+    <div style="padding:0 14px"><div class="tabs">
+      <span class="tab">Επισκόπηση</span><span class="tab on">Στοιχεία <i class="n">3</i></span><span class="tab">Αγορές <i class="n">1</i></span><span class="tab">Συσκευές &amp; εγγυήσεις <i class="n">10</i></span><span class="tab">Service</span><span class="tab">Επικοινωνία</span><span class="tab">Πόντοι &amp; αγαπημένα</span><span class="tab">SoftOne</span><span class="tab">GDPR</span>
+    </div></div>
+    <div style="padding:10px 14px;display:flex;gap:6px"><span class="pill on">Προφίλ</span><span class="pill">Διευθύνσεις</span></div>
+  </div>
+
+  <div class="card" style="padding:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><h3 style="margin:0;font-size:16px">Στοιχεία</h3><span class="btn">✓ Αποθήκευση</span></div>
+
+    <div class="sect"><span class="leg">Ταυτότητα</span><div class="grid3">
+      <label class="f"><span>Τύπος</span><div class="in">Ιδιώτης</div></label>
+      <label class="f"><span>Όνομα *</span><div class="in">AA DEVELOPMENT</div></label>
+      <label class="f"><span>Επώνυμο *</span><div class="in">AA DEVELOPMENT</div></label>
+      <label class="f"><span>Κατάσταση</span><div class="in">Ενεργός</div></label>
+      <label class="f"><span>Γενέθλια</span><div class="in muted">ηη/μμ/εεεε</div></label>
+      <label class="f"><span>Φύλο</span><div class="in muted">—</div></label>
+    </div></div>
+
+    <div class="sect"><span class="leg">Επικοινωνία</span><div class="grid3">
+      <label class="f"><span>Email *</span><div class="in">procurement@prokat.gr</div></label>
+      <label class="f"><span>Κινητό</span><div class="in">6944741111</div></label>
+      <label class="f"><span>Σταθερό</span><div class="in muted"></div></label>
+    </div>
+    <div style="height:44px;display:flex;align-items:center;gap:8px;margin-top:12px"><span style="width:20px;height:20px;border:1px solid var(--line);border-radius:4px"></span><b style="font-size:14px">Newsletter</b> <span class="muted" style="font-size:13px">(η αλλαγή καταγράφεται ως συναίνεση από τη διαχείριση)</span></div>
+    </div>
+
+    <div class="sect"><span class="leg">Φορολογικά <span class="muted" style="font-weight:400">— «Ενέργειες → Επικαιροποίηση από ΑΑΔΕ»</span></span><div class="grid3">
+      <label class="f"><span>ΑΦΜ</span><div class="in muted"></div></label>
+      <label class="f"><span>Δ.Ο.Υ.</span><div class="in muted"></div></label>
+      <label class="f"><span>Επάγγελμα / ΚΑΔ</span><div class="in muted"></div></label>
+    </div></div>
+
+    <div class="sect"><span class="leg">Λιανική &amp; πιστότητα</span><div class="grid3">
+      <label class="f"><span>Κατάστημα προτίμησης</span><div class="in muted">—</div></label>
+      <label class="f"><span>Επίπεδο loyalty</span><div class="in muted">—</div></label>
+      <label class="f"><span>Κάρτα loyalty</span><div class="in muted"></div></label>
+      <label class="f" style="grid-column:1/-1"><span>Ετικέτες <span class="muted" style="font-weight:400">(με κόμμα, π.χ. vip, b2b)</span></span><div class="in">αγορά-επισκέπτη</div></label>
+    </div></div>
+
+    <label class="f" style="display:grid;gap:4px"><span style="font-weight:700;font-size:14px">Εσωτερικές σημειώσεις προφίλ</span><div class="in" style="height:58px"></div></label>
+    <div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--line2);margin-top:14px;padding-top:14px"><span class="btn2" style="height:40px">Αποστολή κωδικού επαναφοράς (OTP)</span><span class="muted" style="font-size:13px">Ο πελάτης λαμβάνει 6ψήφιο κωδικό στο email του· τα προσωπικά δεν βλέπει, ποτέ κωδικούς.</span></div>
+  </div>
+</div>
+
+<!-- ======================= ΠΡΟΤΑΣΗ ======================= -->
+<div class="hdr"><h2>Πρόταση</h2><span class="tagbad t-new">2 μπάντες · κάρτα ~780 px</span></div>
+<div class="screen new">
+  <div class="card" style="margin-bottom:12px">
+    <div class="band">
+      <div class="idrow">
+        <span class="back">←</span>
+        <div class="av sm">AD</div>
+        <p class="nm sm" style="margin:0">AA DEVELOPMENT AA DEVELOPMENT</p>
+        <span class="chip c-on">Ενεργός</span><span class="chip c-erp">Χωρίς SoftOne</span><span class="chip c-pts">0 πόντοι</span>
+        <span style="flex:1"></span>
+        <span class="btn2">Ενέργειες ▾</span>
+      </div>
+      <div class="meta" style="margin:2px 0 0 76px">#7210 · ιδιώτης · procurement@prokat.gr · 6944741111 · μέλος από 6/12/2026</div>
+    </div>
+    <div style="padding:0 14px"><div class="tabs" style="border-bottom:0">
+      <span class="tab">Επισκόπηση</span><span class="tab on">Στοιχεία <i class="n">3</i></span><span class="tab">Αγορές <i class="n">1</i></span><span class="tab">Συσκευές &amp; εγγυήσεις <i class="n">10</i></span><span class="tab">Service</span><span class="tab">Επικοινωνία</span><span class="tab">Πόντοι &amp; αγαπημένα</span><span class="tab">SoftOne</span><span class="tab">GDPR</span>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="cardhd">
+      <div style="display:flex;align-items:center;gap:10px"><h3>Στοιχεία</h3><span class="pill on" style="height:26px">Προφίλ</span><span class="pill" style="height:26px">Διευθύνσεις <b class="muted" style="margin-left:4px">3</b></span></div>
+      <span class="btn">✓ Αποθήκευση</span>
+    </div>
+    <div class="cardbody">
+
+      <div class="grp"><div class="grplab">Ταυτότητα</div><div class="grid3">
+        <label class="f"><span>Τύπος</span><div class="in">Ιδιώτης</div></label>
+        <label class="f"><span>Όνομα *</span><div class="in">AA DEVELOPMENT</div></label>
+        <label class="f"><span>Επώνυμο *</span><div class="in">AA DEVELOPMENT</div></label>
+        <label class="f"><span>Κατάσταση</span><div class="in">Ενεργός</div></label>
+        <label class="f"><span>Γενέθλια</span><div class="in muted">ηη/μμ/εεεε</div></label>
+        <label class="f"><span>Φύλο</span><div class="in muted">—</div></label>
+      </div></div>
+
+      <div class="grp"><div class="grplab">Επικοινωνία</div><div class="grid3">
+        <label class="f"><span>Email *</span><div class="in">procurement@prokat.gr</div></label>
+        <label class="f"><span>Κινητό</span><div class="in">6944741111</div></label>
+        <label class="f"><span>Σταθερό</span><div class="in muted"></div></label>
+        <label class="f" style="grid-column:1/-1;grid-auto-flow:column;justify-content:start;align-items:center;gap:8px"><span style="width:18px;height:18px;border:1px solid var(--line);border-radius:4px"></span><span style="font-weight:700;color:var(--ink)">Newsletter</span><span class="muted" style="font-size:12.5px">— η αλλαγή καταγράφεται ως συναίνεση από τη διαχείριση</span></label>
+      </div></div>
+
+      <div class="grp"><div class="grplab">Φορολογικά <span class="muted" style="font-weight:400">— «Ενέργειες → Επικαιροποίηση από ΑΑΔΕ» τα συμπληρώνει</span></div><div class="grid3">
+        <label class="f"><span>ΑΦΜ</span><div class="in muted"></div></label>
+        <label class="f"><span>Δ.Ο.Υ.</span><div class="in muted"></div></label>
+        <label class="f"><span>Επάγγελμα / ΚΑΔ</span><div class="in muted"></div></label>
+      </div></div>
+
+      <div class="grp"><div class="grplab">Λιανική &amp; πιστότητα</div><div class="grid3">
+        <label class="f"><span>Κατάστημα προτίμησης</span><div class="in muted">—</div></label>
+        <label class="f"><span>Επίπεδο loyalty</span><div class="in muted">—</div></label>
+        <label class="f"><span>Κάρτα loyalty</span><div class="in muted"></div></label>
+        <label class="f"><span>Ετικέτες <span class="muted" style="font-weight:400">(με κόμμα)</span></span><div class="in">αγορά-επισκέπτη</div></label>
+        <label class="f" style="grid-column:2/-1"><span>Εσωτερικές σημειώσεις προφίλ</span><div class="in ta"></div></label>
+      </div></div>
+
+      <div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--line2);padding-top:10px"><span class="btn2">Αποστολή κωδικού επαναφοράς (OTP)</span><span class="muted" style="font-size:12.5px">6ψήφιος κωδικός στο email του πελάτη· κωδικούς δεν βλέπει κανείς.</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= ΣΥΣΚΕΥΕΣ ======================= -->
+<div class="hdr"><h2>Συσκευές &amp; εγγυήσεις</h2><span class="tagbad t-old">τώρα: κάρτες 2 στη σειρά</span><span class="tagbad t-new">πρόταση: πίνακας</span></div>
+<div class="screen">
+  <div class="grid2" style="margin-bottom:14px">
+    <div class="devcard">
+      <b style="font-size:13px">MIDEA MF200W90WB/W-GR Πλυντήριο Ρούχων Super Season</b>
+      <div class="muted mono" style="font-size:12px">MF200W90WB/W-GR</div>
+      <div class="muted" style="font-size:12px">Αγορά 4/12/2026 · εγγύηση 36 μήνες · EUR-20261204-0004 · παραγγελία e-shop</div>
+      <div class="ok" style="font-size:12.5px">Σε εγγύηση έως 4/12/2029</div>
+      <div style="border:1px solid var(--line);border-radius:8px;height:30px;margin-top:8px;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--ink3)">Επεξεργασία</div>
+    </div>
+    <div class="devcard">
+      <b style="font-size:13px">BEKO RCSA330K40SN Ψυγειοκαταψύκτης - Spring</b>
+      <div class="muted mono" style="font-size:12px">RCSA330K40SN</div>
+      <div class="muted" style="font-size:12px">Αγορά 4/12/2026 · εγγύηση 24 μήνες · EUR-20261204-0004 · παραγγελία e-shop</div>
+      <div class="ok" style="font-size:12.5px">Σε εγγύηση έως 4/12/2028</div>
+      <div style="border:1px solid var(--line);border-radius:8px;height:30px;margin-top:8px;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--ink3)">Επεξεργασία</div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:12px 4px 4px">
+    <table>
+      <thead><tr><th style="width:42%">Συσκευή</th><th>Σειριακός</th><th>Αγορά</th><th>Εγγύηση έως</th><th>Προέλευση</th><th style="width:40px"></th></tr></thead>
+      <tbody>
+        <tr><td><b>MIDEA MF200W90WB/W-GR</b><div class="muted">Πλυντήριο Ρούχων Super Season</div></td><td class="mono muted">—</td><td>4/12/2026</td><td class="ok">4/12/2029 <span class="muted" style="font-weight:400">· 36 μ.</span></td><td class="muted">e-shop · EUR-20261204-0004</td><td style="text-align:right">✎</td></tr>
+        <tr><td><b>BEKO RCSA330K40SN</b><div class="muted">Ψυγειοκαταψύκτης - Spring</div></td><td class="mono muted">—</td><td>4/12/2026</td><td class="ok">4/12/2028 <span class="muted" style="font-weight:400">· 24 μ.</span></td><td class="muted">e-shop · EUR-20261204-0004</td><td style="text-align:right">✎</td></tr>
+        <tr><td><b>LG 32LR60006LA</b><div class="muted">32" Τηλεόραση</div></td><td class="mono muted">—</td><td>4/12/2026</td><td class="ok">4/12/2028 <span class="muted" style="font-weight:400">· 24 μ.</span></td><td class="muted">e-shop · EUR-20261204-0004</td><td style="text-align:right">✎</td></tr>
+        <tr><td><b>PHILIPS HD9270/90</b><div class="muted">Φριτέζα αέρος</div></td><td class="mono">AB1192<span class="muted">…</span></td><td>12/3/2025</td><td class="warn">12/3/2027 <span class="muted" style="font-weight:400">· λήγει σε 96 ημ.</span></td><td class="muted">κατάστημα Αχαρνών</td><td style="text-align:right">✎</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="note" style="margin-top:26px"><b>Τι αλλάζει συγκεκριμένα</b>
+<ul class="chk">
+  <li><b>Κορυφή:</b> όνομα, σήματα και «Ενέργειες» σε μία γραμμή· οι υπο-καρτέλες (Προφίλ / Διευθύνσεις) φεύγουν από δική τους μπάντα και μπαίνουν δίπλα στον τίτλο της κάρτας.</li>
+  <li><b>Φόρμες:</b> τα πλαίσια «Ταυτότητα / Επικοινωνία / Φορολογικά / Λιανική» γίνονται επικεφαλίδες με λεπτή γραμμή — όχι κουτί μέσα σε κουτί.</li>
+  <li><b>Πεδία:</b> ύψος 34 px αντί 44 και ετικέτα 13 px (μόνο στη διαχείριση, που είναι desktop· στο κατάστημα μένουν 44 px για το δάχτυλο).</li>
+  <li><b>Σημειώσεις:</b> δίπλα στα πεδία, όχι σε δική τους γραμμή πλάτους οθόνης.</li>
+  <li><b>Συσκευές:</b> πίνακας σαν τις Αγορές, με το ✎ στο τέλος της γραμμής. Δεν κερδίζει ύψος, κερδίζει διάβασμα: οι ημερομηνίες και οι εγγυήσεις μπαίνουν σε στήλες.</li>
+  <li>Δεν αφαιρείται κανένα πεδίο, κανένα κουμπί και καμία ενότητα.</li>
+</ul></div>
+
+</div></body></html>

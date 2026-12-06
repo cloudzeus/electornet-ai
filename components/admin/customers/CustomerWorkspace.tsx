@@ -3,7 +3,7 @@
 import { useCallback, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Plus, Trash2, Download, ShieldAlert, RefreshCw, Link2, Search, Printer, Pin, Building2, GitBranch } from "lucide-react";
+import { ArrowLeft, Check, Plus, Trash2, Download, ShieldAlert, RefreshCw, Link2, Search, Printer, Pin, Pencil, Building2, GitBranch } from "lucide-react";
 import { CustomerActions, ToastBar, type Toast } from "./CustomerActions";
 import { CustomerOverviewTab } from "./CustomerOverview";
 import { OrderStatusBadge } from "@/components/admin/orders/ui";
@@ -35,15 +35,16 @@ const CONSENT_TOPICS: { topic: string; label: string; channels: string[] }[] = [
   { topic: "service", label: "Service & εγγυήσεις", channels: ["email", "sms"] },
   { topic: "profiling", label: "Προσωποποίηση (profiling)", channels: ["web"] },
 ];
-const field = "rounded-lg border border-eu-line px-3 min-h-11 md:min-h-10 text-[length:var(--fs-14)] font-normal outline-none focus:border-eu-blue bg-white w-full disabled:bg-eu-surface";
-const label = "grid gap-1 font-bold text-eu-ink text-[length:var(--fs-14)]";
+// Η διαχείριση είναι μόνο desktop: τα πεδία πέφτουν στα 36px από τα 44 του καταστήματος (ποντίκι, όχι δάχτυλο).
+const field = "rounded-lg border border-eu-line px-3 min-h-11 md:min-h-9 text-[length:var(--fs-14)] font-normal outline-none focus:border-eu-blue bg-white w-full disabled:bg-eu-surface";
+const label = "grid gap-0.5 font-bold text-eu-ink-2 text-[length:var(--fs-13)]";
 const btn = "inline-flex items-center gap-2 rounded-full bg-eu-navy text-white font-extrabold text-[length:var(--fs-14)] px-4 min-h-11 hover:bg-eu-blue disabled:opacity-50";
 const btn2 = "inline-flex items-center gap-1.5 rounded-full border-2 border-eu-line px-3 min-h-10 font-bold text-eu-ink text-[length:var(--fs-14)] hover:border-eu-navy disabled:opacity-50";
 const dt = (s?: string | null) => (s ? new Date(s).toLocaleString("el-GR") : "—");
 const d = (s?: string | null) => (s ? new Date(s).toLocaleDateString("el-GR") : "—");
 const warrantyStatus = (dev: Any) => { const until = dev.extendedUntil ?? dev.warrantyUntil; if (!until) return { t: "—", cls: "text-eu-muted" }; const days = Math.ceil((new Date(until).getTime() - Date.now()) / 86400000); return days < 0 ? { t: `Έληξε ${d(until)}`, cls: "text-eu-red" } : days < 90 ? { t: `Λήγει σε ${days} ημ.`, cls: "text-eu-amber" } : { t: `Σε εγγύηση έως ${d(until)}`, cls: "text-eu-green" }; };
-const Card = ({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) => (
-  <section className="rounded-xl bg-white border border-eu-line p-4 grid gap-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">{title}</h3>{right}</div>{children}</section>
+const Card = ({ title, children, right, sub }: { title: string; children: React.ReactNode; right?: React.ReactNode; sub?: React.ReactNode }) => (
+  <section className="rounded-xl bg-white border border-eu-line p-4 grid gap-3"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2"><h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">{title}</h3>{sub}</div>{right}</div>{children}</section>
 );
 
 export function CustomerWorkspace({ customer, stores, perms, erpConfigured, initialTab }: { customer: Any | null; stores: { id: string; name: string; city: string }[]; perms: { write: boolean; export: boolean; service: boolean }; erpConfigured: boolean; initialTab?: string }) {
@@ -57,15 +58,32 @@ export function CustomerWorkspace({ customer, stores, perms, erpConfigured, init
   const c = customer;
   const run = (fn: () => Promise<{ ok: boolean; error?: string } & Record<string, unknown>>, okMsg = "Αποθηκεύτηκε.") => start(async () => { const r = await fn(); setMsg(r.ok ? okMsg : (r.error as string) ?? "Σφάλμα"); if (r.ok) router.refresh(); });
   const name = c ? (c.type === "business" && c.company ? c.company : `${c.lastName} ${c.firstName}`) : "Νέος πελάτης";
+  const count = (k: string) => (!c ? 0 : k === "addresses" ? c.addresses.length : k === "orders" ? c.orders.length + (c.purchases?.length ?? 0) : k === "devices" ? c.devices.length : k === "service" ? c.tickets.length : k === "consents" ? c.consents.length : k === "logins" ? c.logins.length : k === "loyalty" ? c.loyalty.length : k === "wishlist" ? c.wishlists.reduce((a: number, l: Any) => a + l.items.length, 0) : k === "notes" ? c.customerNotes.length : k === "gdpr" ? c.gdprRequests.length : 0);
+  const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? GROUPS[0];
+  // Οι υπο-καρτέλες ταξιδεύουν ως `sub` στην κεφαλίδα της κάρτας — καμία τρίτη μπάντα πάνω από το περιεχόμενο.
+  const subTabs = c && group.tabs.length > 1 ? (
+    <div className="flex flex-wrap gap-1">{group.tabs.map((k) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-7 font-bold text-[length:var(--fs-13)] ${tab === k ? "bg-eu-navy text-white" : "bg-eu-surface text-eu-ink-2 hover:bg-eu-chip"}`}>{TABS.find(([x]) => x === k)?.[1] ?? k}{count(k) > 0 && <span className={`tabular-nums text-[length:var(--fs-12)] ${tab === k ? "text-white/80" : "text-eu-muted"}`}>{count(k)}</span>}</button>)}</div>
+  ) : null;
 
   return (
     <div className="eu-container grid gap-4">
       <header data-help="customer.header" className="@md:sticky top-0 z-30 -mx-4 @md:-mx-6 -mt-4 @md:-mt-6 px-4 @md:px-6 py-2 bg-eu-surface/95 backdrop-blur border-b border-eu-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
           <Link href="/admin/customers" className="basis-full @md:basis-auto inline-flex items-center gap-1 text-eu-blue font-bold text-[length:var(--fs-13)] min-h-11 md:min-h-8 hover:underline shrink-0"><ArrowLeft className="size-4" aria-hidden /> Πελάτες</Link>
-          {c && <span className={`hidden @md:grid size-10 shrink-0 place-items-center rounded-full font-extrabold text-[length:var(--fs-14)] ${c.type === "business" ? "bg-eu-blue/10 text-eu-blue" : "bg-eu-chip text-eu-navy"}`} aria-hidden>{c.type === "business" ? <Building2 className="size-5" /> : name.split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("")}</span>}
+          {c && <span className={`hidden @md:grid size-8 shrink-0 place-items-center rounded-full font-extrabold text-[length:var(--fs-13)] ${c.type === "business" ? "bg-eu-blue/10 text-eu-blue" : "bg-eu-chip text-eu-navy"}`} aria-hidden>{c.type === "business" ? <Building2 className="size-4" /> : name.split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("")}</span>}
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-20)] leading-tight">{name}</h2>
+            {/* όνομα και σήματα στην ίδια γραμμή: η κορυφή της καρτέλας μένει δύο μπάντες, όχι τρεις */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)] leading-tight">{name}</h2>
+              {c && (
+                <div className="flex flex-wrap gap-1 text-[length:var(--fs-12)] font-bold">
+                  <span className={`rounded-full px-2.5 py-0.5 ${c.status === "active" ? "bg-eu-green/10 text-eu-green" : c.status === "blocked" ? "bg-eu-red/10 text-eu-red" : "bg-eu-surface text-eu-muted"}`}>{c.status === "active" ? "Ενεργός" : c.status === "blocked" ? "Μπλοκαρισμένος" : "Ανωνυμοποιημένος"}</span>
+                  <span className={`rounded-full px-2.5 py-0.5 ${c.erpSyncStatus === "failed" ? "bg-eu-red/10 text-eu-red" : c.erpTrdr ? "bg-eu-navy/10 text-eu-navy" : "bg-eu-surface text-eu-muted"}`}>{c.erpTrdr ? `SoftOne ${c.erpCode ?? c.erpTrdr}${c.erpSyncStatus === "failed" ? " · αποτυχία sync" : ""}` : "Χωρίς SoftOne"}</span>
+                  <span className="rounded-full px-2.5 py-0.5 bg-eu-yellow/40 text-eu-navy">{c.loyaltyPoints.toLocaleString("el-GR")} πόντοι{c.loyaltyTier ? ` · ${c.loyaltyTier}` : ""}</span>
+                  {c.newsletter && <span className="rounded-full px-2.5 py-0.5 bg-eu-chip text-eu-blue">newsletter</span>}
+                </div>
+              )}
+            </div>
             {c ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-eu-ink-3 text-[length:var(--fs-13)]">
                 <span>#{c.number} · {c.type === "business" ? `εταιρεία${c.vatNumber ? ` · ΑΦΜ ${c.vatNumber}` : ""}` : "ιδιώτης"}</span>
@@ -73,36 +91,20 @@ export function CustomerWorkspace({ customer, stores, perms, erpConfigured, init
                 <span>· {c.source === "softone-history" ? `από το ιστορικό SoftOne${c.firstPurchaseAt ? ` · πρώτη αγορά ${d(c.firstPurchaseAt)}` : ""}` : `μέλος από ${d(c.createdAt)}`}{c.lastLoginAt ? ` · τελευταία σύνδεση ${dt(c.lastLoginAt)}` : ""}</span>
               </div>
             ) : <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">Συμπλήρωσε τα στοιχεία και αποθήκευσε.</p>}
-            {c && (
-              <div className="mt-1 flex flex-wrap gap-1 text-[length:var(--fs-12)] font-bold">
-                <span className={`rounded-full px-2.5 py-0.5 ${c.status === "active" ? "bg-eu-green/10 text-eu-green" : c.status === "blocked" ? "bg-eu-red/10 text-eu-red" : "bg-eu-surface text-eu-muted"}`}>{c.status === "active" ? "Ενεργός" : c.status === "blocked" ? "Μπλοκαρισμένος" : "Ανωνυμοποιημένος"}</span>
-                <span className={`rounded-full px-2.5 py-0.5 ${c.erpSyncStatus === "failed" ? "bg-eu-red/10 text-eu-red" : c.erpTrdr ? "bg-eu-navy/10 text-eu-navy" : "bg-eu-surface text-eu-muted"}`}>{c.erpTrdr ? `SoftOne ${c.erpCode ?? c.erpTrdr}${c.erpSyncStatus === "failed" ? " · αποτυχία sync" : ""}` : "Χωρίς SoftOne"}</span>
-                <span className="rounded-full px-2.5 py-0.5 bg-eu-yellow/40 text-eu-navy">{c.loyaltyPoints.toLocaleString("el-GR")} πόντοι{c.loyaltyTier ? ` · ${c.loyaltyTier}` : ""}</span>
-                {c.newsletter && <span className="rounded-full px-2.5 py-0.5 bg-eu-chip text-eu-blue">newsletter</span>}
-              </div>
-            )}
           </div>
         </div>
         {c && <div data-help="customer.actions" className="flex items-center gap-2"><span className="text-eu-ink-3 font-bold text-[length:var(--fs-13)]">Ενέργειες</span><CustomerActions c={{ id: c.id, name, email: c.email, phone: c.mobile ?? c.phone ?? null, vat: c.vatNumber, erpLinked: !!c.erpTrdr, canWrite: perms.write, erpOn: erpConfigured }} onToast={setToast} onChanged={() => router.refresh()} /></div>}
       </header>
       {msg && <p role="status" className="m-0 rounded-xl bg-eu-yellow/30 text-eu-navy font-bold text-[length:var(--fs-14)] px-3 py-2">{msg}</p>}
-      {c && (() => {
-        const count = (k: string) => (k === "addresses" ? c.addresses.length : k === "orders" ? c.orders.length + (c.purchases?.length ?? 0) : k === "devices" ? c.devices.length : k === "service" ? c.tickets.length : k === "consents" ? c.consents.length : k === "logins" ? c.logins.length : k === "loyalty" ? c.loyalty.length : k === "wishlist" ? c.wishlists.reduce((a: number, l: Any) => a + l.items.length, 0) : k === "notes" ? c.customerNotes.length : k === "gdpr" ? c.gdprRequests.length : 0);
-        const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? GROUPS[0];
-        const label = (k: string) => TABS.find(([x]) => x === k)?.[1] ?? k;
-        return (
-          <nav data-help="customer.tabs" aria-label="Ενότητες πελάτη" className="grid gap-2">
-            <ul className="m-0 p-0 list-none flex flex-wrap gap-x-1 border-b border-eu-line">
-              {GROUPS.map((g) => { const on = g.k === group.k; const n = g.tabs.reduce((a, k) => a + count(k), 0); const alert = (g.k === "erp" && c.erpSyncStatus === "failed") || (g.k === "service" && c.tickets.some((t: Any) => !["done", "cancelled"].includes(t.status))) || (g.k === "gdpr" && c.gdprRequests.some((r: Any) => !["done", "rejected"].includes(r.status))); return (
-                <li key={g.k}><button type="button" aria-current={on ? "page" : undefined} onClick={() => setTab(g.tabs[0])} className={`relative inline-flex items-center gap-1.5 px-3 min-h-11 -mb-px border-b-[3px] font-bold text-[length:var(--fs-14)] ${on ? "border-eu-navy text-eu-navy" : "border-transparent text-eu-ink-3 hover:text-eu-blue"}`}>{g.t}{n > 0 && g.k !== "overview" && <span className="rounded-full bg-eu-surface px-1.5 text-eu-ink-3 text-[length:var(--fs-12)] tabular-nums">{n}</span>}{alert && <span className="size-2 rounded-full bg-eu-red" aria-label="θέλει προσοχή" />}</button></li>
-              ); })}
-            </ul>
-            {group.tabs.length > 1 && (
-              <div className="flex flex-wrap gap-1.5">{group.tabs.map((k) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-9 font-bold text-[length:var(--fs-13)] ${tab === k ? "bg-eu-navy text-white" : "bg-eu-surface text-eu-ink-2 hover:bg-eu-chip"}`}>{label(k)}{count(k) > 0 && <span className={`tabular-nums text-[length:var(--fs-12)] ${tab === k ? "text-white/80" : "text-eu-muted"}`}>{count(k)}</span>}</button>)}</div>
-            )}
-          </nav>
-        );
-      })()}
+      {c && (
+        <nav data-help="customer.tabs" aria-label="Ενότητες πελάτη">
+          <ul className="m-0 p-0 list-none flex flex-wrap gap-x-1 border-b border-eu-line">
+            {GROUPS.map((g) => { const on = g.k === group.k; const n = g.tabs.reduce((a, k) => a + count(k), 0); const alert = (g.k === "erp" && c.erpSyncStatus === "failed") || (g.k === "service" && c.tickets.some((t: Any) => !["done", "cancelled"].includes(t.status))) || (g.k === "gdpr" && c.gdprRequests.some((r: Any) => !["done", "rejected"].includes(r.status))); return (
+              <li key={g.k}><button type="button" aria-current={on ? "page" : undefined} onClick={() => setTab(g.tabs[0])} className={`relative inline-flex items-center gap-1.5 px-3 min-h-10 -mb-px border-b-[3px] font-bold text-[length:var(--fs-14)] ${on ? "border-eu-navy text-eu-navy" : "border-transparent text-eu-ink-3 hover:text-eu-blue"}`}>{g.t}{n > 0 && g.k !== "overview" && <span className="rounded-full bg-eu-surface px-1.5 text-eu-ink-3 text-[length:var(--fs-12)] tabular-nums">{n}</span>}{alert && <span className="size-2 rounded-full bg-eu-red" aria-label="θέλει προσοχή" />}</button></li>
+            ); })}
+          </ul>
+        </nav>
+      )}
 
       {c?.b2bStatus && (
         <B2bPanel
@@ -115,16 +117,16 @@ export function CustomerWorkspace({ customer, stores, perms, erpConfigured, init
         />
       )}
       {c && tab === "overview" && <CustomerOverviewTab id={c.id} go={setTab} />}
-      {(tab === "profile" || !c) && <ProfileTab c={c} stores={stores} canWrite={perms.write} run={run} pending={pending} />}
-      {c && tab === "addresses" && <AddressesTab c={c} canWrite={perms.write} run={run} pending={pending} />}
+      {(tab === "profile" || !c) && <ProfileTab c={c} stores={stores} canWrite={perms.write} run={run} pending={pending} sub={subTabs} />}
+      {c && tab === "addresses" && <AddressesTab c={c} canWrite={perms.write} run={run} pending={pending} sub={subTabs} />}
       {c && tab === "orders" && <OrdersTab c={c} />}
       {c && tab === "devices" && <DevicesTab c={c} canWrite={perms.write} run={run} pending={pending} />}
       {c && tab === "service" && <ServiceTab c={c} stores={stores} canWrite={perms.service} run={run} pending={pending} />}
-      {c && tab === "consents" && <ConsentsTab c={c} canWrite={perms.write} run={run} pending={pending} />}
-      {c && tab === "logins" && <Card title="Ιστορικό συνδέσεων" right={<span className="text-eu-muted text-[length:var(--fs-13)]">Πραγματική IP, λειτουργικό, browser, συσκευή — ανά προσπάθεια</span>}>{c.logins.length ? <div className="overflow-x-auto"><table className="w-full text-[length:var(--fs-14)]"><thead><tr className="text-left text-eu-muted"><th className="py-1">Πότε</th><th>Αποτέλεσμα</th><th>Μέθοδος</th><th>IP</th><th>Συσκευή</th><th>User agent</th></tr></thead><tbody>{c.logins.map((l: Any) => <tr key={l.id} className="border-t border-eu-line-2 align-top"><td className="py-2 tabular-nums whitespace-nowrap">{dt(l.at)}</td><td className={l.success ? "text-eu-green font-bold" : "text-eu-red font-bold"}>{l.success ? "Επιτυχία" : `Αποτυχία (${l.reason ?? "—"})`}</td><td>{l.method}</td><td className="font-mono text-[length:var(--fs-13)]">{l.ip ?? "—"}</td><td>{[l.os, l.browser, l.device].filter(Boolean).join(" · ") || "—"}</td><td className="text-eu-muted text-[length:var(--fs-13)] max-w-[280px] truncate" title={l.userAgent ?? ""}>{l.userAgent ?? "—"}</td></tr>)}</tbody></table></div> : <p className="m-0 text-eu-muted">Καμία σύνδεση ακόμη — καταγράφονται αυτόματα με τη σύνδεση πελατών στο site (και οι αποτυχημένες).</p>}</Card>}
-      {c && tab === "loyalty" && <LoyaltyTab c={c} canWrite={perms.write} run={run} pending={pending} />}
-      {c && tab === "wishlist" && <Card title="Αγαπημένα (λίστες)">{c.wishlists.length ? c.wishlists.map((l: Any) => <div key={l.id} className="grid gap-1 text-[length:var(--fs-14)]"><div className="font-bold text-eu-ink">{l.name} <span className="text-eu-muted font-normal">· {l.items.length} προϊόντα · {l.visibility === "link" ? "κοινόχρηστη" : "ιδιωτική"}</span></div><ul className="m-0 p-0 list-none grid gap-0.5">{l.items.map((i: Any) => <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_110px_120px] gap-2 border-t border-eu-line-2 py-1"><span className="font-mono truncate">{i.productId}{i.note ? <span className="text-eu-muted font-sans"> — {i.note}</span> : null}</span><span className="tabular-nums text-eu-ink-2">{i.priceAtAdd ? `${Number(i.priceAtAdd).toLocaleString("el-GR")} €` : "—"}</span><span className="text-eu-muted">{dt(i.addedAt)}</span></li>)}</ul></div>) : <p className="m-0 text-eu-muted">Καμία λίστα.</p>}</Card>}
-      {c && tab === "notes" && <NotesTab c={c} canWrite={perms.write} run={run} pending={pending} />}
+      {c && tab === "consents" && <ConsentsTab c={c} canWrite={perms.write} run={run} pending={pending} sub={subTabs} />}
+      {c && tab === "logins" && <Card title="Ιστορικό συνδέσεων" sub={subTabs} right={<span className="text-eu-muted text-[length:var(--fs-13)]">Πραγματική IP, λειτουργικό, browser, συσκευή — ανά προσπάθεια</span>}>{c.logins.length ? <div className="overflow-x-auto"><table className="w-full text-[length:var(--fs-14)]"><thead><tr className="text-left text-eu-muted"><th className="py-1">Πότε</th><th>Αποτέλεσμα</th><th>Μέθοδος</th><th>IP</th><th>Συσκευή</th><th>User agent</th></tr></thead><tbody>{c.logins.map((l: Any) => <tr key={l.id} className="border-t border-eu-line-2 align-top"><td className="py-2 tabular-nums whitespace-nowrap">{dt(l.at)}</td><td className={l.success ? "text-eu-green font-bold" : "text-eu-red font-bold"}>{l.success ? "Επιτυχία" : `Αποτυχία (${l.reason ?? "—"})`}</td><td>{l.method}</td><td className="font-mono text-[length:var(--fs-13)]">{l.ip ?? "—"}</td><td>{[l.os, l.browser, l.device].filter(Boolean).join(" · ") || "—"}</td><td className="text-eu-muted text-[length:var(--fs-13)] max-w-[280px] truncate" title={l.userAgent ?? ""}>{l.userAgent ?? "—"}</td></tr>)}</tbody></table></div> : <p className="m-0 text-eu-muted">Καμία σύνδεση ακόμη — καταγράφονται αυτόματα με τη σύνδεση πελατών στο site (και οι αποτυχημένες).</p>}</Card>}
+      {c && tab === "loyalty" && <LoyaltyTab c={c} canWrite={perms.write} run={run} pending={pending} sub={subTabs} />}
+      {c && tab === "wishlist" && <Card title="Αγαπημένα (λίστες)" sub={subTabs}>{c.wishlists.length ? c.wishlists.map((l: Any) => <div key={l.id} className="grid gap-1 text-[length:var(--fs-14)]"><div className="font-bold text-eu-ink">{l.name} <span className="text-eu-muted font-normal">· {l.items.length} προϊόντα · {l.visibility === "link" ? "κοινόχρηστη" : "ιδιωτική"}</span></div><ul className="m-0 p-0 list-none grid gap-0.5">{l.items.map((i: Any) => <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_110px_120px] gap-2 border-t border-eu-line-2 py-1"><span className="font-mono truncate">{i.productId}{i.note ? <span className="text-eu-muted font-sans"> — {i.note}</span> : null}</span><span className="tabular-nums text-eu-ink-2">{i.priceAtAdd ? `${Number(i.priceAtAdd).toLocaleString("el-GR")} €` : "—"}</span><span className="text-eu-muted">{dt(i.addedAt)}</span></li>)}</ul></div>) : <p className="m-0 text-eu-muted">Καμία λίστα.</p>}</Card>}
+      {c && tab === "notes" && <NotesTab c={c} canWrite={perms.write} run={run} pending={pending} sub={subTabs} />}
       {c && tab === "erp" && <ErpTab c={c} canWrite={perms.write} erpConfigured={erpConfigured} run={run} pending={pending} />}
       {c && tab === "gdpr" && <GdprTab c={c} perms={perms} run={run} pending={pending} />}
       <ToastBar t={toast} onClose={closeToast} />
@@ -174,7 +176,7 @@ function PurchaseChain({ id, number }: { id: string; number: string }) {
   );
 }
 
-function ProfileTab({ c, stores, canWrite, run, pending }: { c: Any; stores: { id: string; name: string; city: string }[]; canWrite: boolean; run: Any; pending: boolean }) {
+function ProfileTab({ c, stores, canWrite, run, pending, sub }: { c: Any; stores: { id: string; name: string; city: string }[]; canWrite: boolean; run: Any; pending: boolean; sub?: React.ReactNode }) {
   const router = useRouter();
   const [f, setF] = useState<CustomerInput>({ type: c?.type ?? "individual", email: c?.email ?? "", firstName: c?.firstName ?? "", lastName: c?.lastName ?? "", company: c?.company ?? "", vatNumber: c?.vatNumber ?? "", doy: c?.doy ?? "", profession: c?.profession ?? "", phone: c?.phone ?? "", mobile: c?.mobile ?? "", birthday: c?.birthday ? c.birthday.slice(0, 10) : "", gender: c?.gender ?? "", status: c?.status === "blocked" ? "blocked" : "active", newsletter: c?.newsletter ?? false, tags: c?.tags ?? [], preferredStoreId: c?.preferredStoreId ?? "", loyaltyTier: c?.loyaltyTier ?? "", loyaltyCard: c?.loyaltyCard ?? "", notes: c?.notes ?? "" });
   const set = <K extends keyof CustomerInput>(k: K, v: CustomerInput[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -182,10 +184,11 @@ function ProfileTab({ c, stores, canWrite, run, pending }: { c: Any; stores: { i
   const [initial, setInitial] = useState(() => JSON.stringify(f));
   const dirty = JSON.stringify(f) !== initial;
   const save = () => run(async () => { const r = await saveCustomer(c?.id ?? null, f); if (r.ok) setInitial(JSON.stringify(f)); if (r.ok && !c) router.replace(`/admin/customers/${r.id}`); return r; });
-  const sec = "m-0 rounded-xl border border-eu-line p-3 grid gap-3 grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 min-w-0";
-  const leg = "px-1 font-extrabold text-eu-navy text-[length:var(--fs-13)]";
+  // χωρίς κουτί μέσα σε κουτί: μόνο η λεπτή γραμμή του fieldset με τον τίτλο πάνω της
+  const sec = "m-0 p-0 pt-2 border-0 border-t border-eu-line-2 grid gap-x-3 gap-y-2 grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 min-w-0";
+  const leg = "px-1.5 ml-1 font-extrabold text-eu-navy text-[length:var(--fs-13)]";
   return (
-    <Card title="Στοιχεία" right={canWrite && <button type="button" disabled={pending || dis || (!!c && !dirty)} onClick={save} className={btn}><Check className="size-4" aria-hidden /> {c ? "Αποθήκευση" : "Δημιουργία πελάτη"}</button>}>
+    <Card title="Στοιχεία" sub={sub} right={canWrite && <button type="button" disabled={pending || dis || (!!c && !dirty)} onClick={save} className={btn}><Check className="size-4" aria-hidden /> {c ? "Αποθήκευση" : "Δημιουργία πελάτη"}</button>}>
       <fieldset className={sec}><legend className={leg}>Ταυτότητα</legend>
         <label className={label}>Τύπος<select value={f.type} onChange={(e) => set("type", e.target.value as CustomerInput["type"])} disabled={dis} className={field}><option value="individual">Ιδιώτης</option><option value="business">Εταιρεία / επαγγελματίας</option></select></label>
         {f.type === "business" && <label className={`${label} @5xl:col-span-2`}>Επωνυμία εταιρείας *<input value={f.company} onChange={(e) => set("company", e.target.value)} disabled={dis} className={field} /></label>}
@@ -210,9 +213,9 @@ function ProfileTab({ c, stores, canWrite, run, pending }: { c: Any; stores: { i
         <label className={label}>Κατάστημα προτίμησης<select value={f.preferredStoreId} onChange={(e) => set("preferredStoreId", e.target.value)} disabled={dis} className={field}><option value="">—</option>{stores.map((s) => <option key={s.id} value={s.id}>{s.city} — {s.name}</option>)}</select></label>
         <label className={label}>Επίπεδο loyalty<select value={f.loyaltyTier} onChange={(e) => set("loyaltyTier", e.target.value)} disabled={dis} className={field}><option value="">—</option><option value="bronze">Bronze</option><option value="silver">Silver</option><option value="gold">Gold</option></select></label>
         <label className={label}>Κάρτα loyalty<input value={f.loyaltyCard} onChange={(e) => set("loyaltyCard", e.target.value)} disabled={dis} className={`${field} font-mono`} /></label>
-        <label className={`${label} @2xl:col-span-2 @5xl:col-span-3`}>Ετικέτες <span className="font-normal text-eu-muted">(με κόμμα, π.χ. vip, b2b)</span><input value={f.tags.join(", ")} onChange={(e) => set("tags", e.target.value.split(",").map((t) => t.trim()).filter(Boolean))} disabled={dis} className={field} /></label>
+        <label className={label}>Ετικέτες<input placeholder="με κόμμα, π.χ. vip, b2b" value={f.tags.join(", ")} onChange={(e) => set("tags", e.target.value.split(",").map((t) => t.trim()).filter(Boolean))} disabled={dis} className={field} /></label>
+        <label className={`${label} @2xl:col-span-2`}>Εσωτερικές σημειώσεις προφίλ<textarea rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} disabled={dis} className={`${field} py-2`} /></label>
       </fieldset>
-      <label className={label}>Εσωτερικές σημειώσεις προφίλ<textarea rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} disabled={dis} className={`${field} py-2`} /></label>
       {c?.social?.length > 0 && <p className="m-0 text-eu-muted text-[length:var(--fs-14)]">Social login: {c.social.map((s: Any) => s.provider).join(", ")}</p>}
       {c && canWrite && c.status === "active" && <div className="flex flex-wrap items-center gap-2 border-t border-eu-line-2 pt-3"><button type="button" disabled={pending} onClick={() => run(() => sendPasswordReset(c.id), "Στάλθηκε email με κωδικό OTP επαναφοράς στον πελάτη.")} className={btn2}>Αποστολή κωδικού επαναφοράς (OTP)</button><span className="text-eu-muted text-[length:var(--fs-13)]">Ο πελάτης λαμβάνει 6ψήφιο κωδικό στο email του· το προσωπικό δεν βλέπει ποτέ κωδικούς.</span></div>}
       {canWrite && c && dirty && (
@@ -225,12 +228,12 @@ function ProfileTab({ c, stores, canWrite, run, pending }: { c: Any; stores: { i
   );
 }
 
-function AddressesTab({ c, canWrite, run, pending }: { c: Any; canWrite: boolean; run: Any; pending: boolean }) {
+function AddressesTab({ c, canWrite, run, pending, sub }: { c: Any; canWrite: boolean; run: Any; pending: boolean; sub?: React.ReactNode }) {
   const empty: AddressInput = { label: "", kind: "shipping", recipient: "", street: "", number: "", floor: "", doorbell: "", city: "", zip: "", region: "", phone: "", notes: "", isDefault: c.addresses.length === 0, isBilling: false };
   const [edit, setEdit] = useState<{ id: string | null; a: AddressInput } | null>(null);
   const set = <K extends keyof AddressInput>(k: K, v: AddressInput[K]) => setEdit((e) => (e ? { ...e, a: { ...e.a, [k]: v } } : e));
   return (
-    <Card title="Διευθύνσεις" right={canWrite && <button type="button" onClick={() => setEdit({ id: null, a: empty })} className={btn}><Plus className="size-4" aria-hidden /> Νέα διεύθυνση</button>}>
+    <Card title="Διευθύνσεις" sub={sub} right={canWrite && <button type="button" onClick={() => setEdit({ id: null, a: empty })} className={btn}><Plus className="size-4" aria-hidden /> Νέα διεύθυνση</button>}>
       <ul className="m-0 p-0 list-none grid grid-cols-1 @2xl:grid-cols-2 gap-3">
         {c.addresses.map((a: Any) => (
           <li key={a.id} className="rounded-xl border border-eu-line p-3 text-[length:var(--fs-14)]">
@@ -288,18 +291,26 @@ function DevicesTab({ c, canWrite, run, pending }: { c: Any; canWrite: boolean; 
           </div>
         );
       })()}
-      <ul className="m-0 p-0 list-none grid grid-cols-1 @2xl:grid-cols-2 @6xl:grid-cols-3 gap-2">
-        {c.devices.map((dev: Any) => { const s = warrantyStatus(dev); return (
-          <li key={dev.id} className="rounded-xl border border-eu-line px-3 py-2 text-[length:var(--fs-14)] grid gap-0.5 content-start">
-            <div className="font-bold text-eu-ink">{dev.brand} {dev.title}</div>
-            <div className="text-eu-ink-2">{dev.model ?? ""}{dev.serial ? ` · S/N ${dev.serial}` : ""}</div>
-            <div className="text-eu-muted text-[length:var(--fs-13)]">Αγορά {d(dev.purchasedAt)} · εγγύηση {dev.warrantyMonths} μήνες{dev.extendedUntil ? ` + επέκταση έως ${d(dev.extendedUntil)}` : ""}{dev.invoiceNo ? ` · ${dev.invoiceNo}` : ""} · {({ order: "παραγγελία e-shop", erp: "SoftOne", manual: "χειροκίνητα", staff: "προσωπικό" } as Record<string, string>)[dev.registeredBy] ?? dev.registeredBy}</div>
-            <div className={`font-bold ${s.cls}`}>{s.t}</div>
-            {canWrite && <button type="button" onClick={() => setEdit({ id: dev.id, d: { brand: dev.brand, title: dev.title, model: dev.model ?? "", serial: dev.serial ?? "", purchasedAt: dev.purchasedAt?.slice(0, 10) ?? "", warrantyMonths: dev.warrantyMonths, extendedUntil: dev.extendedUntil?.slice(0, 10) ?? "", extendedPlan: dev.extendedPlan ?? "", invoiceNo: dev.invoiceNo ?? "", notes: dev.notes ?? "" } })} className={`${btn2} mt-2`}>Επεξεργασία</button>}
-          </li>
-        ); })}
-        {!c.devices.length && <li className="text-eu-muted">Καμία συσκευή. Συμπληρώνονται από παραγγελίες, από αγορές καταστήματος (SoftOne) ή χειροκίνητα.</li>}
-      </ul>
+      {/* πίνακας σαν τις Αγορές: ημερομηνίες και εγγυήσεις σε στήλες, μία γραμμή ανά συσκευή */}
+      {c.devices.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-[length:var(--fs-14)]">
+            <thead><tr className="text-left text-eu-muted text-[length:var(--fs-13)]"><th className="font-bold py-1">Συσκευή</th><th className="font-bold">Σειριακός</th><th className="font-bold">Αγορά</th><th className="font-bold">Εγγύηση</th><th className="font-bold">Προέλευση</th><th className="w-10"><span className="sr-only">Ενέργειες</span></th></tr></thead>
+            <tbody>
+              {c.devices.map((dev: Any) => { const s = warrantyStatus(dev); const rest = String(dev.title ?? "").replace(dev.brand ?? "", "").replace(dev.model ?? "", "").trim(); return (
+                <tr key={dev.id} className="border-t border-eu-line-2 align-top">
+                  <td className="py-1.5 pr-2"><span className="font-bold text-eu-ink">{dev.brand} {dev.model || dev.title}</span>{rest ? <span className="block text-eu-muted text-[length:var(--fs-13)]">{rest}</span> : null}</td>
+                  <td className="pr-2 font-mono text-[length:var(--fs-13)]">{dev.serial || "—"}</td>
+                  <td className="pr-2 tabular-nums whitespace-nowrap">{d(dev.purchasedAt)}</td>
+                  <td className="pr-2 whitespace-nowrap"><span className={`font-bold ${s.cls}`}>{s.t}</span><span className="block text-eu-muted text-[length:var(--fs-13)]">{dev.warrantyMonths} μήνες{dev.extendedUntil ? ` + επέκταση έως ${d(dev.extendedUntil)}` : ""}</span></td>
+                  <td className="pr-2 text-eu-muted text-[length:var(--fs-13)]">{({ order: "παραγγελία e-shop", erp: "SoftOne", manual: "χειροκίνητα", staff: "προσωπικό" } as Record<string, string>)[dev.registeredBy] ?? dev.registeredBy}{dev.invoiceNo ? ` · ${dev.invoiceNo}` : ""}</td>
+                  <td className="text-right">{canWrite && <button type="button" title="Επεξεργασία" aria-label={`Επεξεργασία: ${dev.brand} ${dev.model || dev.title}`} onClick={() => setEdit({ id: dev.id, d: { brand: dev.brand, title: dev.title, model: dev.model ?? "", serial: dev.serial ?? "", purchasedAt: dev.purchasedAt?.slice(0, 10) ?? "", warrantyMonths: dev.warrantyMonths, extendedUntil: dev.extendedUntil?.slice(0, 10) ?? "", extendedPlan: dev.extendedPlan ?? "", invoiceNo: dev.invoiceNo ?? "", notes: dev.notes ?? "" } })} className="grid size-8 place-items-center rounded-lg text-eu-ink-3 hover:bg-eu-surface hover:text-eu-navy"><Pencil className="size-4" aria-hidden /></button>}</td>
+                </tr>
+              ); })}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="m-0 text-eu-muted">Καμία συσκευή. Συμπληρώνονται από παραγγελίες, από αγορές καταστήματος (SoftOne) ή χειροκίνητα.</p>}
       {edit && (
         <div className="rounded-xl bg-eu-surface/60 border border-eu-line p-4 grid gap-3">
           <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-3">
@@ -370,11 +381,11 @@ function ServiceTab({ c, stores, canWrite, run, pending }: { c: Any; stores: { i
   );
 }
 
-function ConsentsTab({ c, canWrite, run, pending }: { c: Any; canWrite: boolean; run: Any; pending: boolean }) {
+function ConsentsTab({ c, canWrite, run, pending, sub }: { c: Any; canWrite: boolean; run: Any; pending: boolean; sub?: React.ReactNode }) {
   const latest = (topic: string, channel: string) => c.consents.find((x: Any) => x.topic === topic && x.channel === channel);
   return (
     <>
-      <Card title="Τρέχουσες συγκαταθέσεις" right={<Link href={`/admin/customers/${c.id}/consent-proof`} target="_blank" className={btn2}><Printer className="size-4" aria-hidden /> Απόδειξη συναίνεσης (εκτύπωση)</Link>}>
+      <Card title="Τρέχουσες συγκαταθέσεις" sub={sub} right={<Link href={`/admin/customers/${c.id}/consent-proof`} target="_blank" className={btn2}><Printer className="size-4" aria-hidden /> Απόδειξη συναίνεσης (εκτύπωση)</Link>}>
         <div className="overflow-x-auto"><table className="w-full text-[length:var(--fs-14)]"><thead><tr className="text-left text-eu-muted"><th className="py-1">Θέμα</th><th>Κανάλι</th><th>Κατάσταση</th><th>Από</th><th>Αποδεικτικά</th>{canWrite && <th />}</tr></thead><tbody>
           {CONSENT_TOPICS.flatMap((t) => t.channels.map((ch) => { const l = latest(t.topic, ch); return (
             <tr key={`${t.topic}-${ch}`} className="border-t border-eu-line-2">
@@ -397,20 +408,20 @@ function ConsentsTab({ c, canWrite, run, pending }: { c: Any; canWrite: boolean;
   );
 }
 
-function LoyaltyTab({ c, canWrite, run, pending }: { c: Any; canWrite: boolean; run: Any; pending: boolean }) {
+function LoyaltyTab({ c, canWrite, run, pending, sub }: { c: Any; canWrite: boolean; run: Any; pending: boolean; sub?: React.ReactNode }) {
   const [f, setF] = useState({ points: 0, reason: "manual", note: "" });
   return (
-    <Card title={`Πόντοι · υπόλοιπο ${c.loyaltyPoints.toLocaleString("el-GR")}`}>
+    <Card sub={sub} title={`Πόντοι · υπόλοιπο ${c.loyaltyPoints.toLocaleString("el-GR")}`}>
       {canWrite && <div className="grid grid-cols-1 @2xl:grid-cols-[140px_180px_minmax(0,1fr)_auto] gap-2 items-end"><label className={label}>Πόντοι (+/−)<input type="number" value={f.points} onChange={(e) => setF({ ...f, points: Number(e.target.value) })} className={field} /></label><label className={label}>Λόγος<select value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={field}><option value="manual">Χειροκίνητα</option><option value="order">Παραγγελία</option><option value="review">Αξιολόγηση</option><option value="referral">Σύσταση</option><option value="birthday">Γενέθλια</option><option value="redeem">Εξαργύρωση</option><option value="expire">Λήξη</option><option value="erp">SoftOne</option></select></label><label className={label}>Σημείωση<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} className={field} /></label><button type="button" disabled={pending} onClick={() => run(() => addLoyalty(c.id, f.points, f.reason, f.note), "Καταχωρήθηκε.")} className={btn}><Plus className="size-4" aria-hidden /> Καταχώρηση</button></div>}
       <table className="w-full text-[length:var(--fs-14)]"><thead><tr className="text-left text-eu-muted"><th className="py-1">Πότε</th><th>Λόγος</th><th>Σημείωση</th><th className="text-right">Πόντοι</th></tr></thead><tbody>{c.loyalty.map((l: Any) => <tr key={l.id} className="border-t border-eu-line-2"><td className="py-1.5 tabular-nums">{dt(l.at)}</td><td>{l.reason}</td><td className="text-eu-ink-2">{l.note ?? ""}</td><td className={`text-right tabular-nums font-bold ${l.points < 0 ? "text-eu-red" : "text-eu-green"}`}>{l.points > 0 ? "+" : ""}{l.points}</td></tr>)}</tbody></table>
     </Card>
   );
 }
 
-function NotesTab({ c, canWrite, run, pending }: { c: Any; canWrite: boolean; run: Any; pending: boolean }) {
+function NotesTab({ c, canWrite, run, pending, sub }: { c: Any; canWrite: boolean; run: Any; pending: boolean; sub?: React.ReactNode }) {
   const [text, setText] = useState(""); const [pinned, setPinned] = useState(false);
   return (
-    <Card title="Εσωτερικές σημειώσεις">
+    <Card title="Εσωτερικές σημειώσεις" sub={sub}>
       {canWrite && <div className="grid gap-2"><textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Σημείωση για την ομάδα (δεν τη βλέπει ο πελάτης)" className={`${field} py-2`} /><div className="flex items-center gap-3"><label className="inline-flex items-center gap-2 font-bold text-[length:var(--fs-14)]"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="size-4 accent-eu-navy" /> Καρφίτσωμα</label><button type="button" disabled={pending || !text.trim()} onClick={() => run(async () => { const r = await addNote(c.id, text, pinned); if (r.ok) { setText(""); setPinned(false); } return r; }, "Προστέθηκε.")} className={btn}><Plus className="size-4" aria-hidden /> Προσθήκη</button></div></div>}
       <ul className="m-0 p-0 list-none grid gap-2">{c.customerNotes.map((n: Any) => <li key={n.id} className={`rounded-xl border p-3 text-[length:var(--fs-14)] ${n.pinned ? "border-eu-yellow bg-eu-yellow/10" : "border-eu-line"}`}><div className="flex items-center gap-2 text-eu-muted text-[length:var(--fs-13)]">{n.pinned && <Pin className="size-3.5 text-eu-navy" aria-hidden />}{n.staffName ?? "staff"} · {dt(n.createdAt)}</div><div className="text-eu-ink whitespace-pre-wrap">{n.text}</div></li>)}{!c.customerNotes.length && <li className="text-eu-muted">Καμία σημείωση.</li>}</ul>
     </Card>
