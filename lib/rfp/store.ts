@@ -8,7 +8,7 @@ import { renderTemplate } from "@/lib/email/templates";
 import { getCustomerSession } from "@/lib/account/session";
 import { canMoveRfp, guardSubmit, isStale, nextRfpNumber } from "./core";
 import { nextQuestion, progress, SPACE_TEMPLATES, spaceFromTemplate } from "./questions";
-import { parseLines, quoteTotals } from "./quote";
+import { parseLines, quoteTotals, VAT_PERCENT, type QuoteOption } from "./quote";
 import { parseSpaces, rid, totalUnits, type RfpSpaceDoc } from "./types";
 
 /**
@@ -239,3 +239,148 @@ async function tellStaff(id: string, what: string, detail: string) {
 }
 
 export { canMoveRfp };
+
+
+/* ───────────────────────── Διαχείριση ───────────────────────── */
+
+/** Ό,τι χρειάζεται η καρτέλα: το αίτημα, οι γραμμές, τα αιτήματα σε προμηθευτές και οι προμηθευτές για επιλογή. */
+export async function loadRfpCard(id: string) {
+  const r = await db.rfp.findUnique({
+    where: { id },
+    include: {
+      customer: { select: { id: true, number: true, firstName: true, lastName: true, email: true, phone: true, mobile: true, company: true, vatNumber: true, doy: true } },
+      lines: { orderBy: { sort: "asc" } },
+      asks: { orderBy: { sentAt: "desc" }, include: { supplier: { select: { id: true, name: true, email: true } } } },
+    },
+  });
+  if (!r) return null;
+  const lines = r.lines.map((l) => ({ ...parseLines([{ id: l.id, label: l.label, qty: l.qty, chosen: l.chosen, options: l.options }])[0], dbId: l.id, pickedAt: l.pickedAt }));
+  // πρώτοι όσοι ρωτιούνται συχνότερα για έργα — δεν υπάρχει σύνδεση μάρκας↔προμηθευτή στη βάση
+  const suppliers = await db.supplier.findMany({ orderBy: [{ rfpRequests: { _count: "desc" } }, { name: "asc" }], select: { id: true, name: true, email: true, contactName: true }, take: 500 });
+  return { rfp: r, spaces: parseSpaces(r.spaces), lines, totals: quoteTotals(lines), suppliers, owner: r.ownerId ? await db.staff.findUnique({ where: { id: r.ownerId }, select: { name: true } }) : null };
+}
+
+/** Το αίτημα «διαβάστηκε» από τη διαχείριση — η ουρά παύει να το δείχνει αδιάβαστο. */
+export const markSeen = (id: string) => db.rfp.update({ where: { id }, data: { seenAt: new Date() } }).catch(() => null);
+
+/** Υποψήφια προϊόντα μιας κατηγορίας: φθηνό, μεσαίο, ακριβό. Τιμές ΧΩΡΙΣ ΦΠΑ (η λιανική τις έχει μέσα). */
+async function candidates(categoryId: string | null): Promise<QuoteOption[]> {
+  if (!categoryId) return [];
+  const rows = await db.product.findMany({
+    where: { categoryId, active: true, price: { gt: 0 } }, orderBy: { price: "asc" }, take: 120,
+    select: { id: true, title: true, price: true, brand: { select: { name: true } } },
+  }).catch(() => []);
+  if (!rows.length) return [];
+  const pick = [rows[0], rows[Math.floor(rows.length / 2)], rows[rows.length - 1]].filter((p, i, a) => p && a.findIndex((x) => x?.id === p.id) === i);
+  const tiers = ["value", "best", "premium"];
+  return pick.map((p, i) => {
+    const net = Math.round(((p!.price ?? 0) / (1 + VAT_PERCENT / 100)) * 100) / 100;
+    return { tier: tiers[i] ?? "best", variantId: p!.id, title: `${p!.brand?.name ? `${p!.brand.name} ` : ""}${p!.title}`.trim(), listPrice: net, offerPrice: net, note: null };
+  });
+}
+
+/**
+ * «Σύνταξη προσφοράς»: μία γραμμή ανά είδος (ίδιος τίτλος + ίδιο μέγεθος ενώνονται, ποσότητες αθροίζονται) με
+ * υποψήφιες επιλογές από την κατηγορία του είδους. Ο χειριστής τα αλλάζει όλα — είναι αφετηρία, όχι απόφαση.
+ */
+export async function draftQuoteLines(id: string) {
+  const r = await db.rfp.findUnique({ where: { id }, include: { lines: { select: { id: true } } } });
+  if (!r) return { ok: false as const, error: "Το αίτημα δεν βρέθηκε." };
+  if (r.lines.length) return { ok: false as const, error: "Υπάρχουν ήδη γραμμές — σβήστε τες πρώτα αν θέλετε να ξαναρχίσετε." };
+  const bucket = new Map<string, { label: string; qty: number; categoryId: string | null }>();
+  for (const s of parseSpaces(r.spaces)) {
+    for (const it of s.items) {
+      const label = `${it.title}${it.derived ? ` ${it.derived}` : ""}`;
+      const b = bucket.get(label) ?? { label, qty: 0, categoryId: it.categoryId };
+      b.qty += it.qty * s.qty;
+      bucket.set(label, b);
+    }
+  }
+  const rows = [...bucket.values()];
+  for (const [i, b] of rows.entries()) {
+    await db.rfpQuoteLine.create({ data: { rfpId: id, label: b.label, qty: Math.max(1, b.qty), options: json(await candidates(b.categoryId)), chosen: null, sort: i } });
+  }
+  await db.rfp.update({ where: { id }, data: { status: r.status === "submitted" || r.status === "needs-info" ? "pricing" : r.status, timeline: push(r.timeline, { status: "pricing", note: `Σύνταξη προσφοράς: ${rows.length} γραμμές` }) } });
+  return { ok: true as const, lines: rows.length };
+}
+
+export interface LinePatch { label?: string; qty?: number; options?: unknown; chosen?: number | null }
+
+/** Μία γραμμή: δημιουργία (χωρίς lineId), ενημέρωση ή διαγραφή. */
+export async function saveQuoteLine(rfpId: string, lineId: string | null, patch: LinePatch | null) {
+  if (lineId && !patch) { await db.rfpQuoteLine.delete({ where: { id: lineId } }).catch(() => null); return { ok: true as const }; }
+  const [clean] = parseLines([{ id: lineId ?? "", label: patch?.label, qty: patch?.qty, options: patch?.options, chosen: patch?.chosen }]);
+  const data = { label: clean.label, qty: clean.qty, options: json(clean.options), chosen: clean.chosen };
+  if (lineId) await db.rfpQuoteLine.update({ where: { id: lineId }, data });
+  else { const n = await db.rfpQuoteLine.count({ where: { rfpId } }); await db.rfpQuoteLine.create({ data: { ...data, rfpId, sort: n } }); }
+  return { ok: true as const };
+}
+
+/** Ανάληψη / αλλαγή κατάστασης από τον χειριστή. */
+export async function setRfpOwner(id: string, ownerId: string | null, by: string) {
+  const r = await db.rfp.findUnique({ where: { id }, select: { timeline: true, status: true } });
+  if (!r) return { ok: false as const, error: "Το αίτημα δεν βρέθηκε." };
+  await db.rfp.update({ where: { id }, data: { ownerId, timeline: push(r.timeline, { status: r.status, note: ownerId ? "Ανάληψη" : "Αφαίρεση χειριστή", by }) } });
+  return { ok: true as const };
+}
+
+export async function setRfpStatus(id: string, status: string, by: string, note?: string) {
+  const r = await db.rfp.findUnique({ where: { id }, select: { status: true, timeline: true } });
+  if (!r) return { ok: false as const, error: "Το αίτημα δεν βρέθηκε." };
+  if (!canMoveRfp(r.status, status)) return { ok: false as const, error: `Από «${r.status}» δεν πάει σε «${status}».` };
+  await db.rfp.update({ where: { id }, data: { status, timeline: push(r.timeline, { status, note, by }) } });
+  return { ok: true as const };
+}
+
+export interface AskInput { supplierId: string; email?: string; contactName?: string; lineIds: string[]; note?: string; deadline?: string }
+
+/** Αίτημα ειδικής τιμής σε προμηθευτή. Χωρίς email δεν στέλνει τίποτα — το ζητά από τον χειριστή. */
+export async function askSupplier(rfpId: string, input: AskInput, by: string) {
+  const r = await db.rfp.findUnique({ where: { id: rfpId }, include: { lines: true } });
+  if (!r) return { ok: false as const, error: "Το αίτημα δεν βρέθηκε." };
+  const sup = await db.supplier.findUnique({ where: { id: input.supplierId } });
+  if (!sup) return { ok: false as const, error: "Ο προμηθευτής δεν βρέθηκε." };
+  const email = (input.email ?? sup.email ?? "").trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false as const, error: "Λείπει το email επικοινωνίας του προμηθευτή." };
+  if (email !== sup.email || (input.contactName && input.contactName !== sup.contactName)) {
+    await db.supplier.update({ where: { id: sup.id }, data: { email, contactName: input.contactName?.trim() || sup.contactName } });
+  }
+  const chosen = r.lines.filter((l) => input.lineIds.includes(l.id));
+  if (!chosen.length) return { ok: false as const, error: "Διαλέξτε τουλάχιστον μία γραμμή." };
+  const items = chosen.map((l) => ({ label: l.label, qty: l.qty, brand: null as string | null }));
+  const deadline = input.deadline?.trim() || "σε 3 εργάσιμες";
+  const m = await renderTemplate("rfp-supplier-ask", { supplier: sup.name, contact: input.contactName?.trim() || sup.contactName, number: r.number, deadline, items, note: input.note?.trim() || null });
+  const sent = await sendMail({ to: email, template: "rfp-supplier-ask", ...m }).then(() => true).catch(() => false);
+  if (!sent) return { ok: false as const, error: "Το email δεν στάλθηκε — δοκιμάστε ξανά." };
+  await db.rfpSupplierRequest.create({ data: { rfpId, supplierId: sup.id, toName: sup.name, toEmail: email, lines: json(items), status: "sent" } });
+  await db.rfp.update({ where: { id: rfpId }, data: { status: "waiting-suppliers", timeline: push(r.timeline, { status: "waiting-suppliers", note: `Ζητήθηκε τιμή από ${sup.name}`, by }) } });
+  return { ok: true as const };
+}
+
+/** Η απάντηση του προμηθευτή, όπως την αντιγράφει ο χειριστής. */
+export async function recordSupplierReply(askId: string, reply: string, status: "replied" | "declined" | "expired") {
+  await db.rfpSupplierRequest.update({ where: { id: askId }, data: { reply: reply.trim().slice(0, 4000) || null, status, repliedAt: new Date() } });
+  return { ok: true as const };
+}
+
+/** Αποστολή της προσφοράς στον πελάτη. */
+export async function sendQuote(rfpId: string, opts: { validDays?: number; terms?: string }, by: string) {
+  const r = await db.rfp.findUnique({ where: { id: rfpId }, include: { lines: true, customer: { select: { email: true, firstName: true, lastName: true } } } });
+  if (!r) return { ok: false as const, error: "Το αίτημα δεν βρέθηκε." };
+  const lines = parseLines(r.lines.map((l) => ({ id: l.id, label: l.label, qty: l.qty, chosen: l.chosen, options: l.options })));
+  if (!lines.length || lines.some((l) => !l.options.length)) return { ok: false as const, error: "Κάθε γραμμή χρειάζεται τουλάχιστον μία επιλογή με τιμή." };
+  const days = Math.min(365, Math.max(1, Math.round(opts.validDays ?? 30)));
+  const validUntil = new Date(Date.now() + days * 86400000);
+  const totals = quoteTotals(lines);
+  await db.rfp.update({ where: { id: rfpId }, data: { status: "quoted", quotedAt: new Date(), validUntil, terms: opts.terms?.trim() || null, seenAt: null, timeline: push(r.timeline, { status: "quoted", note: `Στάλθηκε προσφορά ${totals.net.toFixed(2)} € χωρίς ΦΠΑ`, by }) } });
+  if (r.customer.email) {
+    const m = await renderTemplate("rfp-quote-ready", {
+      firstName: r.customer.firstName, number: r.number, lines: lines.length,
+      total: `${totals.net.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+      validUntil: validUntil.toLocaleDateString("el-GR", { day: "numeric", month: "long", year: "numeric" }),
+      url: `/epaggelmaties/prosfores/${encodeURIComponent(r.number)}`,
+    });
+    await sendMail({ to: r.customer.email, template: "rfp-quote-ready", ...m }).catch(() => null);
+  }
+  return { ok: true as const };
+}

@@ -3942,7 +3942,7 @@ model RfpQuoteLine {
   rfp     Rfp    @relation(fields: [rfpId], references: [id], onDelete: Cascade)
   label   String
   qty     Int    @default(1)
-  /// [{ tier: "value"|"balanced"|"top", variantId, title, listPrice, offerPrice, note }] — έως 3
+  /// [{ tier: "value"|"best"|"premium", variantId, title, listPrice, offerPrice, note }] — έως 3, τιμές ΧΩΡΙΣ ΦΠΑ
   options Json
   /// ποια επιλογή προτείνουμε / διάλεξε ο πελάτης (δείκτης στο options)
   chosen  Int?
