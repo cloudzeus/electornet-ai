@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-05T12:36:10.270Z",
+ "generatedAt": "2026-12-05T13:04:14.135Z",
  "routes": [
   {
    "route": "/admin",
@@ -3167,12 +3167,17 @@
    ],
    "changes": [
     {
+     "hash": "f4a5e0b2",
+     "date": "2026-12-05T14:39:47+02:00",
+     "text": "Κατάλογοι: περισσότερος έλεγχος στα στοιχεία και ευκολότερη επιλογή στον editor"
+    },
+    {
      "hash": "abb4e027",
      "date": "2026-12-05T13:49:49+02:00",
      "text": "Ψηφιακοί κατάλογοι (flipbook): διαχείριση τευχών με οπτικό editor, δημόσιο /katalogos και PDF στη δημοσίευση"
     }
    ],
-   "updatedAt": "2026-12-05T13:49:49+02:00",
+   "updatedAt": "2026-12-05T14:39:47+02:00",
    "shots": {
     "desktop": "/api/help-shot/katalogoi-d.jpg",
     "mobile": "/api/help-shot/katalogoi-m.jpg"
@@ -3201,12 +3206,17 @@
    ],
    "changes": [
     {
+     "hash": "f4a5e0b2",
+     "date": "2026-12-05T14:39:47+02:00",
+     "text": "Κατάλογοι: περισσότερος έλεγχος στα στοιχεία και ευκολότερη επιλογή στον editor"
+    },
+    {
      "hash": "abb4e027",
      "date": "2026-12-05T13:49:49+02:00",
      "text": "Ψηφιακοί κατάλογοι (flipbook): διαχείριση τευχών με οπτικό editor, δημόσιο /katalogos και PDF στη δημοσίευση"
     }
    ],
-   "updatedAt": "2026-12-05T13:49:49+02:00",
+   "updatedAt": "2026-12-05T14:39:47+02:00",
    "shots": {}
   },
   {
@@ -5733,6 +5743,33 @@
    "shots": {}
   },
   {
+   "route": "/admin/wellness",
+   "slug": "wellness",
+   "file": "app/admin/(shell)/wellness/page.tsx",
+   "title": "Euronics Wellness",
+   "doc": "",
+   "perm": "cms.pages.write",
+   "nav": {
+    "group": "Περιεχόμενο",
+    "label": "Euronics Wellness"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "katastasi",
+    "hero",
+    "periodiko",
+    "thematikes",
+    "vitrina",
+    "ypologistes"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {
+    "desktop": "/api/help-shot/wellness-d.jpg",
+    "mobile": "/api/help-shot/wellness-m.jpg"
+   }
+  },
+  {
    "route": "/admin/ypiresies",
    "slug": "ypiresies",
    "file": "app/admin/(shell)/ypiresies/page.tsx",
@@ -5754,6 +5791,15 @@
   }
  ],
  "recent": [
+  {
+   "hash": "f4a5e0b2",
+   "date": "2026-12-05T14:39:47+02:00",
+   "text": "Κατάλογοι: περισσότερος έλεγχος στα στοιχεία και ευκολότερη επιλογή στον editor",
+   "routes": [
+    "/admin",
+    "/admin/katalogoi"
+   ]
+  },
   {
    "hash": "abb4e027",
    "date": "2026-12-05T13:49:49+02:00",
@@ -6067,12 +6113,6 @@
    "hash": "26130195",
    "date": "2026-12-03T07:49:21+02:00",
    "text": "Κέντρο εισαγωγής 14f: πεδία από στήλη, προτάσεις βάρους/εγγύησης/διαστάσεων, χωρίς ψεύτικα τεκμήρια τιμών, «υπάρχει» από όνομα, AI με ετικέτες Icecat",
-   "routes": []
-  },
-  {
-   "hash": "036aca0a",
-   "date": "2026-12-03T07:29:27+02:00",
-   "text": "Κέντρο εισαγωγής 14e, διορθώσεις 2: Icecat στα είδη χωρίς τιμή αρχείου, προτάσεις AI ίδιες σε οθόνη και εγγραφή",
    "routes": []
   }
  ],
@@ -8319,6 +8359,24 @@
   ],
   "pricing.refresh": [
    "components/admin/softone/pricing/PricingPoliciesView.tsx"
+  ],
+  "katastasi": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "hero": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "periodiko": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "thematikes": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "vitrina": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "ypologistes": [
+   "components/admin/wellness/WellnessEditor.tsx"
   ],
   "foreign.pathcats.coverage": [
    "components/data-import/PathCategoryMapper.tsx"

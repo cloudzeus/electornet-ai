@@ -910,3 +910,15 @@ img[data-nimg="fill"] { position: absolute; inset: 0; width: 100%; height: 100%;
 .blog-rte .ProseMirror > p:first-child:last-child:has(> br:only-child)::before { content: "Γράψε εδώ το κείμενο της ενότητας…"; color: var(--color-eu-muted); float: left; height: 0; pointer-events: none; }
 /* Συλλογή φωτογραφιών άρθρου: όσο είναι ανοιχτή κυλά μόνο το παράθυρο, ποτέ και η σελίδα από πίσω (όχι δύο κάθετες μπάρες). */
 html:has(dialog.blog-gallery[open]) { overflow: hidden; }
+
+/* Euronics Wellness: η πετρόλ ταυτότητα της ενότητας (/wellness, My Wellness) — εγκεκριμένο mockup 5/12/26.
+   Μόνο CSS variables (το CSP δεν δέχεται inline styles)· τα components τις χρησιμοποιούν ως arbitrary values. */
+.eu-wellness {
+  --wl-bg: #edf4f3; --wl-sand: #dfecea; --wl-sand-2: #c8dcd8;
+  --wl-ink: #0f1f1d; --wl-ink-2: #203734; --wl-mut: #4d6a67;
+  --wl-green: #087567; --wl-deep: #064e49; --wl-soft: #cfe7e2; --wl-accent: #0a7e73;
+  --wl-ok: #0a8a66; --wl-warn: #c9881c; --wl-bad: #d64b39;
+}
+/* Διαβαθμίσεις της ενότητας Wellness (δεν γράφονται ως inline style λόγω CSP). */
+.wl-hero-overlay { background: linear-gradient(100deg, rgba(4, 38, 35, 0.93) 0%, rgba(4, 38, 35, 0.6) 48%, rgba(4, 38, 35, 0.08) 80%); }
+.wl-card-overlay { background: linear-gradient(180deg, rgba(4, 38, 35, 0.1) 0%, rgba(4, 38, 35, 0.55) 55%, rgba(4, 38, 35, 0.88) 100%); }

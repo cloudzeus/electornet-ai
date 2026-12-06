@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Package, MapPin, RotateCcw, ShieldCheck, Heart, User, LogOut, LayoutDashboard, CreditCard, CalendarClock, Bell, Sparkles } from "lucide-react";
+import { Package, MapPin, RotateCcw, ShieldCheck, Heart, HeartPulse, User, LogOut, LayoutDashboard, CreditCard, CalendarClock, Bell, Sparkles } from "lucide-react";
 import { copyOf } from "@/lib/cms/copy";
 
 const c = copyOf("accountNav");
@@ -18,6 +18,7 @@ const items = [
   { href: "/logariasmos/epistrofes", label: "Επιστροφές", icon: RotateCcw },
   { href: "/logariasmos/eggyiseis", label: "Εγγυήσεις", icon: ShieldCheck },
   { href: "/logariasmos/eidopoiiseis", label: "Ειδοποιήσεις", icon: Bell },
+  { href: "/logariasmos/my-wellness", label: "My Wellness", icon: HeartPulse },
   { href: "/lista", label: "Η λίστα μου", icon: Heart },
 ];
 
