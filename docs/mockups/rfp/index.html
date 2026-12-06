@@ -1,0 +1,239 @@
+<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Αίτημα προσφοράς — επαγγελματίες</title>
+<style>
+:root{--navy:#122a58;--blue:#1d428a;--yellow:#f1c400;--green:#1e7b3c;--amber:#8a6a00;--ink:#1a1a1a;--ink3:#4d4d4d;--muted:#6d6d6d;--surf:#f7f7f7;--chip:#eef2f9;--line:#e2e2e2;--line2:#ebebeb}
+*{box-sizing:border-box}
+body{margin:0;background:#e6e8ee;color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:22px;margin:0 0 4px}
+.lead{margin:0 0 16px;color:var(--ink3)}
+.note{background:#fff;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:10px;padding:12px 14px;margin:0 0 20px;color:var(--ink3)}
+.note b{color:var(--ink)}
+.hdr{margin:36px 0 10px}
+.hdr h2{font-size:17px;margin:0}
+.hdr p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.screen{background:var(--surf);border:1px solid #d6d9df;border-radius:14px;padding:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px}
+.muted{color:var(--muted)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--navy);color:#fff;font-weight:700;font-size:16px;padding:0 22px;height:48px;border:0}
+.btn.sm{height:38px;font-size:14px;padding:0 16px;border-radius:9px}
+.lnk{color:var(--blue);font-weight:600;font-size:14px}
+.in{height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;align-items:center;padding:0 14px;color:var(--ink);font-size:16px}
+.in.ph{color:var(--muted)}
+.in.sm{height:40px;font-size:15px}
+.in.big{height:56px;font-size:17px}
+label.f{display:grid;gap:5px;min-width:0}
+label.f>span{font-size:14px;color:var(--ink3)}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.opts b{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:600;color:var(--ink)}
+.opts b.on{border-color:var(--navy);background:var(--navy);color:#fff}
+
+/* η λίστα */
+.list{display:grid;gap:1px;background:var(--line2);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{background:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row .t{font-size:16px;font-weight:600}
+.row .s{color:var(--muted);font-size:14px}
+.row .r{margin-left:auto;display:flex;align-items:center;gap:14px}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;height:36px;font-weight:700;overflow:hidden}
+.qty i{width:34px;display:grid;place-items:center;font-style:normal;color:var(--ink3)}
+.qty em{font-style:normal;min-width:40px;text-align:center;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:34px}
+.sub{background:#fff;padding:0 16px 14px 44px;display:grid;gap:8px}
+.kid{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink3)}
+.kid .d{width:5px;height:5px;border-radius:50%;background:var(--line);flex:0 0 auto}
+.add{background:#fff;padding:13px 16px;color:var(--blue);font-weight:600;font-size:15px}
+.need{color:var(--amber);font-size:14px;font-weight:600}
+.ok{color:var(--green);font-size:14px;font-weight:600}
+
+/* η επόμενη ερώτηση */
+.ask{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px;position:sticky;top:16px}
+.ask .who{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--muted)}
+.ask .who i{width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px}
+.ask .q{font-size:17px;font-weight:600;line-height:1.35}
+.ask .why{font-size:14px;color:var(--muted)}
+.bar{height:6px;border-radius:999px;background:var(--line2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green)}
+
+.foot{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.phone{width:390px;background:#fff;border:1px solid #d6d9df;border-radius:20px;padding:14px;display:grid;gap:12px}
+.two{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+table{width:100%;border-collapse:collapse;font-size:15px;background:#fff}
+th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:0 12px 8px}
+td{padding:12px;border-top:1px solid var(--line2);vertical-align:top}
+.adm{display:grid;grid-template-columns:200px 1fr;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.adm nav{background:var(--navy);padding:14px 0}
+.adm nav a{display:block;padding:9px 16px;font-size:14px;color:rgba(255,255,255,.72);font-weight:600}
+.adm nav a.on{background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 3px 0 0 var(--yellow)}
+.adm main{padding:18px}
+.opt3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.opt3 div{border:1px solid var(--line);border-radius:12px;padding:12px}
+.opt3 div.on{border-color:var(--navy);border-width:2px;padding:11px}
+.opt3 s{display:block;text-decoration:none;font-size:13px;color:var(--muted)}
+.opt3 b{display:block;font-size:15px;margin:3px 0 1px}
+.opt3 u{display:block;text-decoration:none;font-size:15px;font-weight:700}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+</style></head><body><div class="wrap">
+
+<h1>Αίτημα προσφοράς για επαγγελματίες</h1>
+<p class="lead">Ξαναφτιαγμένο: καμία επιλογή δρόμου στην αρχή, κανένα βήμα, μία λίστα που μεγαλώνει.</p>
+<p class="note"><b>Τι άλλαξε:</b> ο Ερμής δεν είναι πια ξεχωριστή πόρτα — στέκεται δίπλα και ρωτά <b>μία ερώτηση τη φορά</b>. Όποιος δεν τον θέλει, απλώς χτίζει τη λίστα και τον αγνοεί. Τα τέσσερα βήματα έγιναν ένα σκρολ· η επεξεργασία γίνεται πάνω στη γραμμή.</p>
+
+<div class="hdr"><h2>1. Η αρχή — μία ερώτηση, τίποτα άλλο</h2>
+<p>Καμία φόρμα έργου, κανένας προϋπολογισμός. Όλα αυτά τα ρωτάει ο Ερμής αργότερα, μόνο αν χρειαστούν.</p></div>
+<div class="screen"><div style="max-width:620px;margin:10px auto 20px">
+  <div style="font-size:26px;font-weight:700;line-height:1.25;margin-bottom:6px">Τι θέλετε να εξοπλίσετε;</div>
+  <p class="muted" style="margin:0 0 16px">Γράψτε το με δικά σας λόγια ή διαλέξτε. Θα σας στείλουμε προσφορά με επιλογές σε 1–2 εργάσιμες.</p>
+  <div class="in big ph">π.χ. ξενοδοχείο 30 δωματίων στο Λουτράκι</div>
+  <div class="opts"><b>Ξενοδοχείο</b><b>Εστιατόριο / καφέ</b><b>Γραφεία</b><b>Κατάστημα</b><b>Κάτι άλλο</b></div>
+  <div style="margin-top:20px"><span class="btn">Ξεκινήστε</span></div>
+  <p class="muted" style="font-size:14px;margin-top:14px">Αποθηκεύεται αυτόματα. Μπορείτε να φύγετε και να γυρίσετε.</p>
+</div></div>
+
+<div class="hdr"><h2>2. Η λίστα — όλο το αίτημα σε ένα σκρολ</h2>
+<p>Αριστερά τι ζητάω, δεξιά η επόμενη ερώτηση. Τίποτα δεν είναι κρυμμένο πίσω από βήμα.</p></div>
+<div class="screen"><div class="two">
+  <div>
+    <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px">
+      <div style="font-size:20px;font-weight:700">Ξενοδοχείο στο Λουτράκι</div>
+      <span class="lnk">Αλλαγή</span>
+    </div>
+    <div class="list">
+      <div class="row"><div><div class="t">Δωμάτιο standard</div><div class="s">18 τ.μ. · 2 άτομα</div></div>
+        <div class="r"><span class="qty"><i>−</i><em>25</em><i>+</i></span><span class="ok">έτοιμο</span></div></div>
+      <div class="sub">
+        <div class="kid"><span class="d"></span>Κλιματιστικό<span class="muted"> — 9.000 BTU, ψύξη και θέρμανση</span></div>
+        <div class="kid"><span class="d"></span>Ψυγείο minibar<span class="muted"> — έως 85 εκ.</span></div>
+        <div class="kid"><span class="d"></span>Τηλεόραση<span class="muted"> — 43 ίντσες</span></div>
+        <div class="kid"><span class="lnk">+ Προσθήκη είδους στον χώρο</span></div>
+      </div>
+      <div class="row"><div><div class="t">Σουίτα</div><div class="s">35 τ.μ.</div></div>
+        <div class="r"><span class="qty"><i>−</i><em>5</em><i>+</i></span><span class="ok">έτοιμο</span></div></div>
+      <div class="row"><div><div class="t">Κουζίνα</div><div class="s">επαγγελματική χρήση</div></div>
+        <div class="r"><span class="qty"><i>−</i><em>1</em><i>+</i></span><span class="need">θέλει 2 απαντήσεις</span></div></div>
+      <div class="add">+ Προσθήκη χώρου <span class="muted" style="font-weight:400">ή είδους χωρίς χώρο</span></div>
+    </div>
+    <div class="foot">
+      <div><div style="font-size:24px;font-weight:700" class="mono">90 τεμάχια</div><div class="muted" style="font-size:14px">σε 3 χώρους</div></div>
+      <span class="btn" style="margin-left:auto">Στείλτε το αίτημα</span>
+    </div>
+  </div>
+  <div class="ask">
+    <div class="who"><i>Ε</i>Ο Ερμής ρωτά</div>
+    <div class="q">Η κουζίνα είναι για πόσα καλύμματα την ημέρα;</div>
+    <div class="why">Από αυτό εξαρτάται αν προτείνουμε οικιακό ή επαγγελματικό πλυντήριο πιάτων.</div>
+    <div class="in sm ph">π.χ. 80</div>
+    <div class="opts" style="margin:0"><b>Έως 50</b><b>50–150</b><b>Δεν ξέρω</b></div>
+    <hr style="margin:4px 0">
+    <div class="bar"><i style="width:78%"></i></div>
+    <div class="muted" style="font-size:14px">Μένουν 2 ερωτήσεις. Μπορείτε να στείλετε και τώρα — θα πάρετε εύρος τιμής αντί για τελική.</div>
+  </div>
+</div></div>
+
+<div class="hdr"><h2>3. Στο κινητό — η ίδια λίστα, η ερώτηση από κάτω</h2>
+<p>Η στήλη του Ερμή γίνεται μπάρα στο κάτω μέρος. Ένα πράγμα τη φορά.</p></div>
+<div class="screen" style="display:flex;gap:20px;flex-wrap:wrap">
+  <div class="phone">
+    <div style="font-size:18px;font-weight:700">Ξενοδοχείο στο Λουτράκι</div>
+    <div class="list">
+      <div class="row" style="padding:12px 14px"><div><div class="t" style="font-size:15px">Δωμάτιο standard</div><div class="s">18 τ.μ. · 3 είδη</div></div><div class="r"><span class="qty" style="height:32px"><i>−</i><em>25</em><i>+</i></span></div></div>
+      <div class="row" style="padding:12px 14px"><div><div class="t" style="font-size:15px">Σουίτα</div><div class="s">35 τ.μ. · 3 είδη</div></div><div class="r"><span class="qty" style="height:32px"><i>−</i><em>5</em><i>+</i></span></div></div>
+      <div class="row" style="padding:12px 14px"><div><div class="t" style="font-size:15px">Κουζίνα</div><div class="s need">θέλει 2 απαντήσεις</div></div><div class="r"><span class="qty" style="height:32px"><i>−</i><em>1</em><i>+</i></span></div></div>
+      <div class="add" style="padding:12px 14px">+ Προσθήκη χώρου</div>
+    </div>
+    <div class="ask" style="position:static;padding:14px;border-color:var(--navy)">
+      <div class="who"><i>Ε</i>Ο Ερμής ρωτά</div>
+      <div class="q" style="font-size:16px">Η κουζίνα είναι για πόσα καλύμματα την ημέρα;</div>
+      <div class="in sm ph">π.χ. 80</div>
+      <div class="opts" style="margin:0"><b>Έως 50</b><b>50–150</b><b>Δεν ξέρω</b></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px"><div class="mono" style="font-weight:700">90 τεμ.</div><span class="btn" style="flex:1">Στείλτε το αίτημα</span></div>
+  </div>
+  <div style="flex:1;min-width:300px;max-width:430px">
+    <p style="margin-top:0"><b>Γιατί δουλεύει:</b></p>
+    <p class="muted" style="font-size:14px">Μία κύρια ενέργεια σε κάθε οθόνη («Στείλτε το αίτημα»), μία ερώτηση τη φορά, και κάθε ερώτηση λέει <i>γιατί</i> ρωτιέται. Το «Δεν ξέρω» είναι πάντα δεκτή απάντηση, άρα κανείς δεν κολλάει.</p>
+    <p class="muted" style="font-size:14px">Η λίστα είναι το μοναδικό αντικείμενο που μαθαίνει ο πελάτης. Χώρος μέσα, είδη μέσα του — τίποτε άλλο. Όποιος δεν έχει χώρους προσθέτει σκέτα είδη από την ίδια γραμμή.</p>
+  </div>
+</div>
+
+<div class="hdr"><h2>4. Διαχείριση — η ουρά</h2>
+<p>Ένας πίνακας, καμία πλακέτα μετρητών. Η σειρά είναι η προτεραιότητα.</p></div>
+<div class="screen"><div class="adm">
+  <nav><a>Αρχική</a><a>Παραγγελίες</a><a>Πελάτες</a><a class="on">Αιτήματα προσφοράς</a><a>Service</a></nav>
+  <main>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><b style="font-size:18px">Αιτήματα προσφοράς</b>
+      <span class="muted">4 νέα · 5 σε εξέλιξη</span><span class="lnk" style="margin-left:auto">Όλα τα κλειστά</span></div>
+    <table><thead><tr><th>Πελάτης / έργο</th><th>Τι ζητά</th><th>Εκτίμηση</th><th>Κατάσταση</th><th>Χειριστής</th></tr></thead><tbody>
+      <tr><td><b>Hotel Thalassa</b><div class="muted" style="font-size:14px">ΠΡ-2026-014 · πριν 2 ώρες</div></td>
+        <td>90 τεμάχια σε 3 χώρους<div class="need">λείπουν 2 απαντήσεις</div></td><td class="mono">38.000 €</td>
+        <td><b>Νέο</b></td><td><span class="lnk">Ανάληψη</span></td></tr>
+      <tr><td><b>Καφέ Νότος</b><div class="muted" style="font-size:14px">ΠΡ-2026-013 · χθες</div></td>
+        <td>12 τεμάχια σε 4 κατηγορίες</td><td class="mono">9.400 €</td>
+        <td>Σε τιμολόγηση</td><td>Μ. Παπά</td></tr>
+      <tr><td><b>Σχολείο Αίας</b><div class="muted" style="font-size:14px">ΠΡ-2026-011 · πριν 3 ημέρες</div></td>
+        <td>46 τεμάχια σε 2 κατηγορίες</td><td class="mono">27.000 €</td>
+        <td>Περιμένει 2 προμηθευτές</td><td>Γ. Κοζύρης</td></tr>
+      <tr><td><b>Hotel Thalassa</b><div class="muted" style="font-size:14px">ΠΡ-2026-009 · πριν 6 ημέρες</div></td>
+        <td>6 πλυντήρια</td><td class="mono">11.200 €</td>
+        <td class="ok">Προσφορά στάλθηκε</td><td>Μ. Παπά</td></tr>
+    </tbody></table>
+  </main>
+</div></div>
+
+<div class="hdr"><h2>5. Διαχείριση — η καρτέλα</h2>
+<p>Αριστερά η ανάγκη όπως τη δήλωσε ο πελάτης. Δεξιά η προσφορά. Μία στήλη δουλειάς.</p></div>
+<div class="screen"><div class="adm">
+  <nav><a>Αρχική</a><a>Παραγγελίες</a><a>Πελάτες</a><a class="on">Αιτήματα προσφοράς</a><a>Service</a></nav>
+  <main>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <div><b style="font-size:19px">Hotel Thalassa</b><div class="muted" style="font-size:14px">ΠΡ-2026-014 · ΑΦΜ 998877665 · 90 τεμάχια</div></div>
+      <span class="lnk" style="margin-left:auto">Μήνυμα στον πελάτη</span><span class="btn sm">Σύνταξη προσφοράς</span></div>
+    <hr>
+    <div style="display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start">
+      <div>
+        <div style="font-weight:700;margin-bottom:8px">Η ανάγκη</div>
+        <div class="list">
+          <div class="row" style="padding:12px 14px"><div><div class="t" style="font-size:15px">Δωμάτιο standard ×25</div><div class="s">18 τ.μ. · 2 άτομα · νότιος</div></div></div>
+          <div class="sub" style="padding-left:30px">
+            <div class="kid">Κλιματιστικό <span class="muted">9.000 BTU</span></div>
+            <div class="kid">Ψυγείο minibar <span class="muted">≤85 εκ.</span></div>
+            <div class="kid">Τηλεόραση <span class="muted">43″</span></div>
+          </div>
+          <div class="row" style="padding:12px 14px"><div><div class="t" style="font-size:15px">Σουίτα ×5</div><div class="s">35 τ.μ.</div></div></div>
+          <div class="row" style="padding:12px 14px"><div><div class="t" style="font-size:15px">Κουζίνα ×1</div><div class="s need">2 απαντήσεις λείπουν</div></div></div>
+        </div>
+        <p class="muted" style="font-size:14px">2 αρχεία από τον πελάτη · σημείωση: «ανελκυστήρας μέχρι τον 2ο όροφο»</p>
+        <span class="lnk">Ρωτήστε τον πελάτη τα 2 που λείπουν</span>
+      </div>
+      <div style="display:grid;gap:18px">
+        <div>
+          <div style="display:flex;align-items:baseline;gap:10px"><b>Κλιματιστικά</b><span class="muted">25 τεμάχια × 9.000 BTU</span><span class="lnk" style="margin-left:auto">Αλλαγή επιλογών</span></div>
+          <div class="opt3">
+            <div><s>Οικονομική</s><b>Inventor Nemesis 9k</b><u class="mono">391 €</u><div class="muted" style="font-size:13px">A++ · 20 dB · απόθεμα 40</div></div>
+            <div class="on"><s>Προτεινόμενη</s><b>Midea Xtreme 9k</b><u class="mono">455 €</u><div class="muted" style="font-size:13px">A+++ · 19 dB · <span class="need">απόθεμα 12</span></div></div>
+            <div><s>Κορυφαία</s><b>Daikin Sensira 9k</b><u class="mono">612 €</u><div class="muted" style="font-size:13px">A+++ · 19 dB · απόθεμα 8</div></div>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;align-items:baseline;gap:10px"><b>Ψυγεία minibar</b><span class="muted">30 τεμάχια</span><span class="lnk" style="margin-left:auto">+ Προσθήκη επιλογής</span></div>
+          <div class="opt3"><div class="on"><s>Μόνη επιλογή</s><b>Hisense RR60</b><u class="mono">179 €</u><div class="muted" style="font-size:13px">λιανική 199 € — έκπτωση 10%</div></div></div>
+        </div>
+        <div>
+          <div style="display:flex;align-items:baseline;gap:10px"><b>Ειδικές τιμές από προμηθευτές</b><span class="lnk" style="margin-left:auto">+ Ζητήστε τιμή</span></div>
+          <table style="margin-top:6px"><tbody>
+            <tr><td><b>Midea Hellas</b><div class="muted" style="font-size:14px">info@midea.gr</div></td><td>30 κλιματιστικά</td><td class="muted">στάλθηκε 10:14</td></tr>
+            <tr><td><b>Hisense GR</b><div class="muted" style="font-size:14px">b2b@hisense.gr</div></td><td>30 minibar</td><td class="ok">−9% μέχρι 31/12</td></tr>
+            <tr><td><b>Daikin Hellas</b><div class="need" style="font-size:14px">λείπει το email επικοινωνίας</div></td><td>—</td><td><span class="lnk">Συμπλήρωση</span></td></tr>
+          </tbody></table>
+        </div>
+        <div class="foot" style="margin:0">
+          <div><div class="mono" style="font-size:22px;font-weight:700">34.180 €</div><div class="muted" style="font-size:14px">χωρίς ΦΠΑ · έκπτωση 11% από τη λιανική</div></div>
+          <span class="btn" style="margin-left:auto">Σύνταξη προσφοράς</span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div></div>
+
+<p class="note" style="margin-top:28px"><b>Μετρημένο:</b> από 2 πόρτες → 0, από 4 βήματα → 0, από 8 οθόνες → 5, και τα χρωματιστά σήματα από 6 είδη → 2 (κεχριμπαρένιο «λείπει», πράσινο «έτοιμο»). Το μόνο που πρέπει να καταλάβει ο πελάτης είναι «χώρος με είδη μέσα».</p>
+
+</div></body></html>
