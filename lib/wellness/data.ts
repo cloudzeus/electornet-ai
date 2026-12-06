@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { getProductsByIds } from "@/lib/data/repo";
 import type { Product } from "@/lib/data/types";
-import { categoryPosts, type BlogCard } from "@/lib/blog/store";
+import { categoryPosts, postsBySlugs, type BlogCard } from "@/lib/blog/store";
 import { getPublishedIssues } from "@/lib/katalogos/store";
 import { getPublishedWellness } from "./store";
 import type { WellnessDoc } from "./model";
@@ -29,6 +29,17 @@ async function contentCards(slugs: string[], take: number): Promise<WlContentCar
   const seen = new Set<string>();
   const posts = lists.flatMap((l) => l.posts).filter((p) => !seen.has(p.id) && seen.add(p.id))
     .sort((a, b) => +(b.publishAt ?? b.createdAt) - +(a.publishAt ?? a.createdAt)).slice(0, take);
+  return withChips(posts);
+}
+
+/** Χειροκίνητα επιλεγμένα άρθρα, με τη σειρά της διαχείρισης. */
+async function pickedCards(slugs: string[]): Promise<WlContentCard[]> {
+  const posts = await postsBySlugs(slugs);
+  const by = new Map(posts.map((p) => [p.slug, p]));
+  return withChips(slugs.flatMap((s) => { const p = by.get(s); return p ? [p] : []; }));
+}
+
+async function withChips(posts: BlogCard[]): Promise<WlContentCard[]> {
   if (!posts.length) return [];
   const bodies = await db.blogPost.findMany({ where: { id: { in: posts.map((p) => p.id) } }, select: { id: true, body: true } });
   const chipIds = new Map(bodies.map((b) => [b.id, bodyProductIds(b.body).slice(0, 2)]));
@@ -56,7 +67,7 @@ export async function wellnessLanding(): Promise<WellnessLanding | null> {
   if (!doc) return null;
   const [products, cards, issues] = await Promise.all([
     getProductsByIds(doc.showcaseIds),
-    contentCards(doc.blogCategories, 5),
+    doc.articles.length ? pickedCards(doc.articles) : contentCards(doc.blogCategories, 5),
     doc.magazineKey ? getPublishedIssues() : Promise.resolve([]),
   ]);
   const issue = issues.find((i) => i.key === doc.magazineKey) ?? null;

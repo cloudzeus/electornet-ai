@@ -25,6 +25,8 @@ export type WellnessDoc = {
   showcaseIds: string[];
   /** Slugs κατηγοριών Blog — τα άρθρα τους γίνονται κάρτες περιεχομένου ανάμεσα στα προϊόντα. */
   blogCategories: string[];
+  /** Χειροκίνητα επιλεγμένα άρθρα βιτρίνας (slugs, με τη σειρά τους)· κενό = αυτόματα τα νεότερα των κατηγοριών. */
+  articles: string[];
   calc: { title: string; text: string; recos: { bmi: string[]; tdee: string[]; whtr: string[] } };
   /** Τεύχος των Ψηφιακών καταλόγων που προβάλλεται ως «Περιοδικό Wellness». */
   magazineKey: string | null;
@@ -50,6 +52,7 @@ export function normalizeWellness(raw: unknown): WellnessDoc {
     themes: themes.length ? themes : DEFAULT_WELLNESS.themes,
     showcaseIds: idList(r.showcaseIds),
     blogCategories: idList(r.blogCategories, 6),
+    articles: idList(r.articles, 6),
     calc: {
       title: str(calc.title, 90) || DEFAULT_WELLNESS.calc.title,
       text: str(calc.text, 240) || DEFAULT_WELLNESS.calc.text,
@@ -82,6 +85,7 @@ export const DEFAULT_WELLNESS: WellnessDoc = {
   ],
   showcaseIds: [],
   blogCategories: [],
+  articles: [],
   calc: {
     title: "Πόσες θερμίδες χρειάζεσαι στα αλήθεια;",
     text: "Εργαλεία για BMI, μεταβολισμό, ημερήσιες θερμίδες και αναλογία μέσης — χωρίς εγγραφή, χωρίς να αποθηκεύεται τίποτα.",

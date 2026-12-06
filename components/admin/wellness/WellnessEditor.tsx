@@ -93,7 +93,7 @@ export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, a
         <div data-help="diataxi" className="grid gap-2">
           <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Η σελίδα όπως θα τη δει ο πελάτης. Οι διακεκομμένες λωρίδες είναι οι ζώνες banners, εκεί που μπαίνουν στ&apos; αλήθεια.</p>
           <Miniature doc={doc} info={info} arts={arts} magazine={issue ? { title: issue.title, live: issue.live } : null}
-            sel={sel} onSel={setSel} onSections={(sections) => up({ sections })} />
+            sel={sel} onSel={setSel} onSections={(sections) => up({ sections })} onArticles={(articles) => up({ articles })} />
         </div>
 
         <div className="grid gap-4 @5xl:sticky @5xl:top-4">
@@ -139,6 +139,14 @@ export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, a
                     </label>
                   ))}
                 </div>
+                <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">
+                  {doc.articles.length ? (
+                    <>Κάρτες άρθρων: τις έχεις διαλέξει εσύ ({doc.articles.length}) — πάτα μια κάρτα «Άρθρο» στη μικρογραφία για να την αλλάξεις, ή{" "}
+                      <button type="button" onClick={() => up({ articles: [] })} className="font-bold text-eu-blue hover:underline">γύρνα στα αυτόματα</button>.</>
+                  ) : (
+                    "Κάρτες άρθρων: μπαίνουν αυτόματα τα νεότερα των κατηγοριών. Θες συγκεκριμένο άρθρο; Πάτα μια κάρτα «Άρθρο» στη μικρογραφία."
+                  )}
+                </p>
               </div>
             </Section>
           )}

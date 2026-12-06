@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T05:52:27.277Z",
+ "generatedAt": "2026-12-06T06:01:48.075Z",
  "routes": [
   {
    "route": "/admin",
@@ -5785,6 +5785,11 @@
    ],
    "changes": [
     {
+     "hash": "1c38357e",
+     "date": "2026-12-06T07:53:53+02:00",
+     "text": "Διαχείριση Wellness: η σελίδα σε μικρογραφία"
+    },
+    {
      "hash": "e0acb592",
      "date": "2026-12-06T07:40:57+02:00",
      "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα"
@@ -5795,7 +5800,7 @@
      "text": "Euronics Wellness: δημόσια ενότητα /wellness, My Wellness στον λογαριασμό και διαχείριση"
     }
    ],
-   "updatedAt": "2026-12-06T07:40:57+02:00",
+   "updatedAt": "2026-12-06T07:53:53+02:00",
    "shots": {
     "desktop": "/api/help-shot/wellness-d.jpg",
     "mobile": "/api/help-shot/wellness-m.jpg"
@@ -5823,6 +5828,15 @@
   }
  ],
  "recent": [
+  {
+   "hash": "1c38357e",
+   "date": "2026-12-06T07:53:53+02:00",
+   "text": "Διαχείριση Wellness: η σελίδα σε μικρογραφία",
+   "routes": [
+    "/admin",
+    "/admin/wellness"
+   ]
+  },
   {
    "hash": "e0acb592",
    "date": "2026-12-06T07:40:57+02:00",
@@ -6138,17 +6152,6 @@
    "date": "2026-12-03T08:38:49+02:00",
    "text": "Συγχώνευση master στο kentro-eisagogis (βοήθεια ξαναγεννήθηκε με help:gen)",
    "routes": []
-  },
-  {
-   "hash": "9a534b02",
-   "date": "2026-12-03T08:31:58+02:00",
-   "text": "Κέντρο εισαγωγής: το XML του scheduler χωρίς τα βαριά βήματα της οθόνης, όρια σώματος σε inspect/spec-ai, seen στην αντικατάσταση φωτογραφιών",
-   "routes": [
-    "/admin",
-    "/admin/catalog",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/import"
-   ]
   }
  ],
  "helpKeys": {

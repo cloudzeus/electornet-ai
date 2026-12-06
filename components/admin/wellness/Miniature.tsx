@@ -1,21 +1,21 @@
 "use client";
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { DndContext, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
-import { ArrowDown, ArrowUp, EyeOff, GripVertical, Lock, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp, EyeOff, GripVertical, Lock, Pencil, Undo2, X } from "lucide-react";
 import { underPointer } from "@/components/admin/blog/dnd";
 import type { PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import { WL_SECTION_LABEL, type WellnessDoc, type WlSection } from "@/lib/wellness/model";
 
-/** Άρθρο για τις κάρτες της βιτρίνας στη μικρογραφία. */
-export type WlArt = { cat: string; slug: string; title: string; cover: string | null; at: number };
+/** Άρθρο για τις κάρτες της βιτρίνας στη μικρογραφία και τον επιλογέα. */
+export type WlArt = { cat: string; catName: string; slug: string; title: string; cover: string | null; at: number };
 export type SelKey = "hero" | WlSection;
 
 const price = (n: number | null) => (n == null ? "" : n.toLocaleString("el-GR", { minimumFractionDigits: n % 1 ? 2 : 0 }) + " €");
 
 /** Η σελίδα /wellness σε μικρογραφία: πατάς ένα κομμάτι και το ρυθμίζεις δίπλα· σέρνεις την ετικέτα του για να αλλάξεις τη σειρά. */
-export function Miniature({ doc, info, arts, magazine, sel, onSel, onSections }: {
+export function Miniature({ doc, info, arts, magazine, sel, onSel, onSections, onArticles }: {
   doc: WellnessDoc;
   info: Record<string, PickProduct>;
   arts: WlArt[];
@@ -23,9 +23,11 @@ export function Miniature({ doc, info, arts, magazine, sel, onSel, onSections }:
   sel: SelKey;
   onSel: (k: SelKey) => void;
   onSections: (s: WlSection[]) => void;
+  onArticles: (slugs: string[]) => void;
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
   const [active, setActive] = useState<WlSection | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
   const move = (from: number, to: number) => {
     if (from < 0 || to < 0 || to >= doc.sections.length || from === to) return;
     const next = [...doc.sections];
@@ -34,10 +36,22 @@ export function Miniature({ doc, info, arts, magazine, sel, onSel, onSections }:
   };
 
   const prods = doc.showcaseIds.flatMap((id) => (info[id] ? [info[id]] : []));
+  const bySlug = useMemo(() => {
+    const m = new Map<string, WlArt>();
+    for (const a of arts) if (!m.has(a.slug)) m.set(a.slug, a);
+    return m;
+  }, [arts]);
   const cards = useMemo(() => {
+    if (doc.articles.length) return doc.articles.flatMap((s) => { const a = bySlug.get(s); return a ? [a] : []; });
     const seen = new Set<string>();
     return arts.filter((a) => doc.blogCategories.includes(a.cat) && !seen.has(a.slug) && !!seen.add(a.slug)).sort((a, b) => b.at - a.at).slice(0, 5);
-  }, [arts, doc.blogCategories]);
+  }, [arts, bySlug, doc.articles, doc.blogCategories]);
+  const pickArticle = (slug: string) => {
+    const base = cards.map((c) => c.slug);
+    if (pick != null) { if (pick >= base.length) base.push(slug); else base[pick] = slug; }
+    onArticles([...new Set(base)].slice(0, 6));
+    setPick(null);
+  };
 
   const missingHref = doc.themes.filter((t) => !t.href).length;
   const bodies: Record<WlSection, { node: ReactNode; status: string; warn?: boolean }> = {
@@ -56,8 +70,8 @@ export function Miniature({ doc, info, arts, magazine, sel, onSel, onSections }:
       warn: missingHref > 0,
     },
     showcase: {
-      node: <VitrinaBody prods={prods} cards={cards} />,
-      status: `${prods.length} προϊόντα + ${cards.length} άρθρα (αυτόματα από το Blog)`,
+      node: <VitrinaBody prods={prods} cards={cards} onPickCard={(i) => { onSel("showcase"); setPick(i); }} />,
+      status: `${prods.length} προϊόντα + ${cards.length} άρθρα ${doc.articles.length ? "(τα διάλεξες εσύ)" : "(αυτόματα από το Blog)"}`,
       warn: prods.length === 0,
     },
     calc: {
@@ -115,11 +129,62 @@ export function Miniature({ doc, info, arts, magazine, sel, onSel, onSections }:
 
         <Zone label="Τέλος σελίδας" />
       </div>
+      {pick != null && (
+        <ArticlePicker arts={[...bySlug.values()].sort((a, b) => b.at - a.at)} current={cards[pick]?.slug}
+          onPick={pickArticle} onClose={() => setPick(null)}
+          onAuto={doc.articles.length ? () => { onArticles([]); setPick(null); } : undefined} />
+      )}
     </DndContext>
   );
 }
 
-function VitrinaBody({ prods, cards }: { prods: PickProduct[]; cards: WlArt[] }) {
+/** Παράθυρο «Ποιο άρθρο να μπει εδώ;» — λίστα όλων των ζωντανών άρθρων του Blog. */
+function ArticlePicker({ arts, current, onPick, onClose, onAuto }: { arts: WlArt[]; current?: string; onPick: (slug: string) => void; onClose: () => void; onAuto?: () => void }) {
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
+  const hits = arts.filter((a) => a.title.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Επιλογή άρθρου" className="fixed inset-0 z-50 grid place-items-center bg-eu-navy/45 p-4" onClick={onClose}>
+      <div className="grid w-full max-w-lg content-start gap-3 rounded-2xl bg-white p-4 max-h-[82vh]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-2">
+          <div>
+            <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-17)]">Ποιο άρθρο να μπει σε αυτή τη θέση;</h3>
+            <p className="m-0 mt-0.5 text-eu-muted text-[length:var(--fs-13)]">Διαλέγοντας, οι κάρτες σταματούν να αλλάζουν μόνες τους — τις ορίζεις εσύ.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Κλείσιμο" className="ml-auto grid size-10 shrink-0 place-items-center rounded-full hover:bg-eu-surface"><X className="size-5" aria-hidden /></button>
+        </div>
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ψάξε άρθρο…" aria-label="Αναζήτηση άρθρου"
+          className="w-full rounded-xl border-2 border-eu-line px-3 min-h-11 text-[length:var(--fs-15)] outline-none focus:border-eu-blue" />
+        {onAuto && (
+          <button type="button" onClick={onAuto} className="inline-flex items-center gap-2 justify-self-start rounded-full border-2 border-eu-line px-3.5 min-h-10 font-bold text-eu-ink-2 text-[length:var(--fs-13)] hover:border-eu-navy">
+            <Undo2 className="size-4" aria-hidden /> Αυτόματα ξανά (τα νεότερα των κατηγοριών)
+          </button>
+        )}
+        <ul className="m-0 p-0 list-none grid gap-1 overflow-auto overscroll-contain">
+          {hits.map((a) => (
+            <li key={a.slug}>
+              <button type="button" onClick={() => onPick(a.slug)} aria-pressed={a.slug === current}
+                className={`grid w-full grid-cols-[48px_1fr] items-center gap-2.5 rounded-xl border-2 p-1.5 text-left ${a.slug === current ? "border-eu-blue bg-eu-chip" : "border-transparent hover:border-eu-line"}`}>
+                <span className="relative h-9 overflow-hidden rounded-lg bg-eu-surface">{a.cover && <img src={a.cover} alt="" className="absolute inset-0 size-full object-cover" />}</span>
+                <span className="min-w-0">
+                  <span className="block truncate font-bold text-eu-ink text-[length:var(--fs-14)]">{a.title}</span>
+                  <span className="block text-eu-muted text-[length:var(--fs-12)]">{a.catName}{a.slug === current ? " · είναι ήδη εδώ" : ""}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+          {hits.length === 0 && <li className="px-2 py-3 text-eu-muted text-[length:var(--fs-13)]">Κανένα άρθρο δεν ταιριάζει.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function VitrinaBody({ prods, cards, onPickCard }: { prods: PickProduct[]; cards: WlArt[]; onPickCard: (i: number) => void }) {
   if (!prods.length && !cards.length) return <p className="m-0 rounded-xl bg-eu-surface p-4 text-eu-muted text-[length:var(--fs-13)]">Άδεια βιτρίνα — πρόσθεσε προϊόντα και τσέκαρε κατηγορίες Blog στις ρυθμίσεις δίπλα.</p>;
   const cells: ReactNode[] = [];
   let c = 0;
@@ -132,13 +197,16 @@ function VitrinaBody({ prods, cards }: { prods: PickProduct[]; cards: WlArt[] })
       </div>,
     );
     if (i % 2 === 1 && c < cards.length) {
+      const idx = c;
       const a = cards[c++];
       cells.push(
-        <div key={a.slug} className="relative grid min-h-24 content-end overflow-hidden rounded-lg bg-eu-navy">
+        <button type="button" key={a.slug} onClick={(e) => { e.stopPropagation(); onPickCard(idx); }} title="Διάλεξε ποιο άρθρο θα μπει εδώ"
+          className="group relative grid min-h-24 content-end overflow-hidden rounded-lg border-0 bg-eu-navy p-0 text-left cursor-pointer outline-offset-2">
           {a.cover && <img src={a.cover} alt="" className="absolute inset-0 size-full object-cover" />}
           <span className="absolute top-1.5 left-1.5 rounded-full bg-eu-yellow px-2 py-0.5 font-bold text-eu-navy text-[length:var(--fs-12)]">Άρθρο</span>
+          <span className="absolute top-1.5 right-1.5 hidden rounded-full bg-white/95 px-2 py-0.5 font-bold text-eu-navy text-[length:var(--fs-12)] group-hover:inline group-focus-visible:inline">✎ άλλαξέ το</span>
           <p className="relative m-0 bg-gradient-to-t from-[rgb(13_23_48/0.9)] to-transparent p-2 pt-5 font-bold text-white text-[length:var(--fs-12)] leading-tight line-clamp-2">{a.title}</p>
-        </div>,
+        </button>,
       );
     }
   });

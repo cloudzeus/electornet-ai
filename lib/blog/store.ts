@@ -83,6 +83,11 @@ export async function categoryPosts(catSlug: string, take = 24): Promise<{ slug:
   if (!cat) return { slug: catSlug, posts: [] };
   return { slug: cat.slug, posts: await db.blogPost.findMany({ where: { ...live(), categoryId: { in: subtreeIds(cats, cat.id) } }, select: CARD, orderBy: ORDER, take }) };
 }
+/** Άρθρα με συγκεκριμένα slugs (μόνο ζωντανά) — π.χ. οι επιλεγμένες κάρτες της βιτρίνας Wellness. */
+export const postsBySlugs = (slugs: string[]): Promise<BlogCard[]> =>
+  slugs.length ? db.blogPost.findMany({ where: { ...live(), slug: { in: slugs } }, select: CARD }) : Promise.resolve([]);
+/** Τα νεότερα ζωντανά άρθρα όλου του Blog — π.χ. για επιλογείς άρθρων στη διαχείριση. */
+export const recentPosts = (take = 40): Promise<BlogCard[]> => db.blogPost.findMany({ where: live(), select: CARD, orderBy: ORDER, take });
 /** Άρθρο blog στο σχήμα «οδηγού αγοράς» που περιμένουν η ζώνη της αρχικής και το component «Οδηγοί αγοράς». */
 export const asGuide = (p: BlogCard): Guide => ({ slug: p.slug, href: `/blog/${p.slug}`, kicker: p.category?.name ?? "Οδηγός", minutes: p.minutes, title: p.title, excerpt: p.excerpt, cta: "Διάβασε τον οδηγό →", image: p.cover ?? undefined, tone: "blue" });
 /** Οι «οδηγοί αγοράς» = τα ορατά άρθρα της κατηγορίας οδηγών του Blog, με τη σειρά της λίστας άρθρων. Χωρίς Blog: κανένας. */

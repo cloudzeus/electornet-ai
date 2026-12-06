@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { getProductsByIds } from "@/lib/data/repo";
-import { categoryPosts, getCategories } from "@/lib/blog/store";
+import { categoryPosts, getCategories, postsBySlugs, recentPosts } from "@/lib/blog/store";
 import { listIssueDocs } from "@/lib/katalogos/store";
 import { DEFAULT_WELLNESS } from "@/lib/wellness/model";
 import { getWellnessDoc } from "@/lib/wellness/store";
@@ -22,14 +22,26 @@ export default async function WellnessAdminPage() {
   ]);
   const info: Record<string, PickProduct> = Object.fromEntries(products.map((p) => [p.id, { id: p.id, title: p.title, sku: p.sku, price: p.noPrice ? null : p.price, image: p.image }]));
   const visCats = blogCats.filter((c) => c.visible);
-  const artLists = await Promise.all(visCats.map((c) => categoryPosts(c.slug, 4).catch(() => ({ slug: c.slug, posts: [] }))));
+  const [artLists, recent, chosen] = await Promise.all([
+    Promise.all(visCats.map((c) => categoryPosts(c.slug, 4).catch(() => ({ slug: c.slug, posts: [] })))),
+    recentPosts(40),
+    postsBySlugs(doc.articles),
+  ]);
+  // Πρώτα τα άρθρα ανά τσεκαρισμένη κατηγορία (για την αυτόματη προεπισκόπηση), μετά τα υπόλοιπα για τον επιλογέα.
+  const arts = visCats.flatMap((c, i) => artLists[i].posts.map((p) => ({ cat: c.slug, catName: c.name, slug: p.slug, title: p.title, cover: p.cover, at: +(p.publishAt ?? p.createdAt) })));
+  const seen = new Set(arts.map((a) => a.slug));
+  for (const p of [...chosen, ...recent]) {
+    if (seen.has(p.slug)) continue;
+    seen.add(p.slug);
+    arts.push({ cat: p.category?.slug ?? "", catName: p.category?.name ?? "Blog", slug: p.slug, title: p.title, cover: p.cover, at: +(p.publishAt ?? p.createdAt) });
+  }
   return (
     <WellnessEditor
       initial={doc}
       info={info}
       issues={issues.flatMap((i) => (i.draft ? [{ key: i.key, title: i.draft.title, live: !!i.published }] : []))}
       blogCats={visCats.map((c, i) => ({ slug: c.slug, name: c.name, count: artLists[i].posts.length }))}
-      arts={visCats.flatMap((c, i) => artLists[i].posts.map((p) => ({ cat: c.slug, slug: p.slug, title: p.title, cover: p.cover, at: +(p.publishAt ?? p.createdAt) })))}
+      arts={arts}
       status={{ published: !!published, publishedAt: publishedAt?.toISOString() ?? null, changed: !!published && JSON.stringify(published) !== JSON.stringify(doc) }}
       canPublish={can(user.permissions, "cms.publish")}
     />
