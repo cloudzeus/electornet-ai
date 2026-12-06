@@ -1291,6 +1291,7 @@ model Customer {
   devices            CustomerDevice[]
   warrantyExtensions WarrantyExtension[]
   tickets            ServiceTicket[]
+  rfps               Rfp[]
   loyalty            LoyaltyTransaction[]
   customerNotes      CustomerNote[]
   events             CustomerEvent[]
@@ -3428,11 +3429,15 @@ model Supplier {
   code         String
   name         String
   afm          String?
+  /// Επαφή για αιτήματα ειδικής τιμής — το SoftOne δεν τη δίνει, τη συμπληρώνει ο χειριστής την πρώτη φορά
+  email        String?
+  contactName  String?
   lastSyncedAt DateTime?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   feeds        SupplierFeed[]
   drafts       FeedDraft[]
+  rfpRequests  RfpSupplierRequest[]
 
   @@index([name])
 }
@@ -3883,4 +3888,92 @@ model BlogPost {
   @@index([sortNo])
   @@index([categoryId])
   @@index([authorId])
+}
+
+/// Αίτημα προσφοράς επαγγελματία (RFP). Η ανάγκη είναι ΕΓΓΡΑΦΟ: το `spaces` γράφεται και διαβάζεται ολόκληρο
+/// (χώροι με είδη μέσα — lib/rfp/types.ts). Πίνακες γίνονται μόνο όσα έχουν δική τους ζωή: οι γραμμές της
+/// προσφοράς και τα αιτήματα τιμής στους προμηθευτές. Τίποτα δεν πηγαίνει στο SoftOne.
+model Rfp {
+  id           String               @id @default(cuid())
+  /// ΠΡ-YYYY-NNN
+  number       String               @unique
+  customerId   String
+  customer     Customer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// hotel | food | office | retail | other
+  projectKind  String               @default("other")
+  title        String?
+  place        String?
+  wantedBy     DateTime?
+  budget       Decimal?             @db.Decimal(12, 2)
+  /// τοποθέτηση: yes-with-removal | yes | no | unknown
+  installation String?
+  note         String?              @db.Text
+  /// [{ id, name, qty, facts, items:[{ id, categoryId, title, qty, answers, derived }] }]
+  spaces       Json
+  /// draft | submitted | needs-info | pricing | waiting-suppliers | quoted | won | lost | cancelled
+  status       String               @default("draft")
+  /// αρχεία του πελάτη (σχέδια, λίστες) — ίδια μορφή με τα συνημμένα των αιτημάτων service
+  files        Json?
+  /// ο χειριστής που το ανέλαβε (StaffUser.id)
+  ownerId      String?
+  /// όροι και ισχύς της προσφοράς τη στιγμή που στάλθηκε
+  validUntil   DateTime?
+  terms        String?              @db.Text
+  submittedAt  DateTime?
+  quotedAt     DateTime?
+  /// ο πελάτης είδε την προσφορά
+  seenAt       DateTime?
+  /// [{ at, status, note, by }]
+  timeline     Json?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  lines        RfpQuoteLine[]
+  asks         RfpSupplierRequest[]
+
+  @@index([customerId, createdAt])
+  @@index([status])
+}
+
+/// Μία γραμμή της προσφοράς: τι ζητήθηκε και έως τρεις επιλογές για τον πελάτη. Δεν κρατάμε κόστος — ο
+/// κατάλογος δεν το έχει· η σύγκριση γίνεται με τη λιανική (listPrice) και την τιμή προσφοράς (offerPrice).
+model RfpQuoteLine {
+  id      String @id @default(cuid())
+  rfpId   String
+  rfp     Rfp    @relation(fields: [rfpId], references: [id], onDelete: Cascade)
+  label   String
+  qty     Int    @default(1)
+  /// [{ tier: "value"|"balanced"|"top", variantId, title, listPrice, offerPrice, note }] — έως 3
+  options Json
+  /// ποια επιλογή προτείνουμε / διάλεξε ο πελάτης (δείκτης στο options)
+  chosen  Int?
+  /// ο πελάτης πάτησε «Διαλέγω αυτή»
+  pickedAt DateTime?
+  sort    Int    @default(0)
+
+  @@index([rfpId])
+}
+
+/// Αίτημα ειδικής τιμής σε προμηθευτή. Φεύγει με email και η απάντηση καταχωρείται με το χέρι — καμία
+/// αυτόματη ανάγνωση. Ο προμηθευτής διαλέγεται από τον χειριστή (δεν υπάρχει σύνδεση μάρκας με προμηθευτή).
+model RfpSupplierRequest {
+  id         String    @id @default(cuid())
+  rfpId      String
+  rfp        Rfp       @relation(fields: [rfpId], references: [id], onDelete: Cascade)
+  supplierId String?
+  supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  /// αντίγραφο ονόματος και email τη στιγμή της αποστολής
+  toName     String
+  toEmail    String
+  /// [{ label, qty, brand }]
+  lines      Json
+  /// sent | replied | declined | expired
+  status     String    @default("sent")
+  sentAt     DateTime  @default(now())
+  repliedAt  DateTime?
+  reply      String?   @db.Text
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([rfpId])
+  @@index([supplierId, sentAt])
 }

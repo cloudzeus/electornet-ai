@@ -58,6 +58,8 @@ export const PERMISSIONS: { key: string; group: PermissionGroup; description: st
   { key: "service.tickets.read", group: "service", description: "Αιτήματα service / βλάβες" },
   { key: "service.tickets.write", group: "service", description: "Ανάθεση, ραντεβού, κλείσιμο αιτημάτων" },
   { key: "service.warranties.write", group: "service", description: "Εγγυήσεις & επεκτάσεις" },
+  { key: "rfp.read", group: "service", description: "Αιτήματα προσφοράς επαγγελματιών" },
+  { key: "rfp.write", group: "service", description: "Προσφορές: επιλογές, τιμές προμηθευτών, αποστολή" },
   { key: "settings.read", group: "settings", description: "Προβολή ρυθμίσεων" },
   { key: "settings.write", group: "settings", description: "Ρυθμίσεις site, motion, stickers" },
   { key: "settings.integrations.write", group: "settings", description: "ERP, PSP, courier, email integrations" },
