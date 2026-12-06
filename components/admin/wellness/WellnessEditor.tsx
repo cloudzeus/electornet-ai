@@ -106,6 +106,18 @@ export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, a
               <ImageUrlField label="Εικόνα hero" value={doc.hero.image} onChange={(v) => up({ hero: { ...doc.hero, image: v } })} help="Οριζόντια φωτογραφία· σκουραίνει αυτόματα αριστερά για να διαβάζεται ο τίτλος." />
               <label className={lbl}>Τίτλος<input className={input} value={doc.hero.title} onChange={(e) => up({ hero: { ...doc.hero, title: e.target.value } })} /></label>
               <label className={lbl}>Υπότιτλος<textarea rows={2} className={`${input} py-2`} value={doc.hero.sub} onChange={(e) => up({ hero: { ...doc.hero, sub: e.target.value } })} /></label>
+              <div data-help="seo" className="grid gap-2 rounded-xl bg-eu-surface p-3">
+                <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Πώς φαίνεται στη Google</span>
+                <label className={lbl}>Τίτλος στη Google <span className="font-normal text-eu-muted">({doc.seo.title.length}/70)</span>
+                  <input className={input} maxLength={70} value={doc.seo.title} placeholder={`Euronics Wellness — ${doc.hero.title.replace(/\.$/, "")}`}
+                    onChange={(e) => up({ seo: { ...doc.seo, title: e.target.value } })} />
+                </label>
+                <label className={lbl}>Περιγραφή στη Google <span className="font-normal text-eu-muted">({doc.seo.description.length}/170)</span>
+                  <textarea rows={3} className={`${input} py-2`} maxLength={170} value={doc.seo.description} placeholder={doc.hero.sub}
+                    onChange={(e) => up({ seo: { ...doc.seo, description: e.target.value } })} />
+                </label>
+                <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Αν τα αφήσεις κενά, θα φανούν ο τίτλος και ο υπότιτλος του hero (ό,τι δείχνουν τα πλαίσια).</p>
+              </div>
             </Section>
           )}
 

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T06:01:48.075Z",
+ "generatedAt": "2026-12-06T06:20:03.026Z",
  "routes": [
   {
    "route": "/admin",
@@ -656,6 +656,11 @@
    ],
    "changes": [
     {
+     "hash": "24154dd2",
+     "date": "2026-12-06T08:03:25+02:00",
+     "text": "Wellness: διαλέγεις άρθρο πάνω στη μικρογραφία της βιτρίνας"
+    },
+    {
      "hash": "13b13c77",
      "date": "2026-12-05T12:45:46+02:00",
      "text": "Ζώνες αρχικής: λίστα πάντα ορατή με τις ρυθμίσεις δίπλα, προεπισκόπηση σε παράθυρο όλης της οθόνης που δείχνει και κρυφή ζώνη"
@@ -666,7 +671,7 @@
      "text": "Blog: κατηγορίες, συγγραφείς, άρθρα με δύο πρότυπα και ζώνες"
     }
    ],
-   "updatedAt": "2026-12-05T12:45:46+02:00",
+   "updatedAt": "2026-12-06T08:03:25+02:00",
    "shots": {}
   },
   {
@@ -5778,12 +5783,18 @@
     "katastasi",
     "diataxi",
     "hero",
+    "seo",
     "thematikes",
     "vitrina",
     "ypologistes",
     "periodiko"
    ],
    "changes": [
+    {
+     "hash": "24154dd2",
+     "date": "2026-12-06T08:03:25+02:00",
+     "text": "Wellness: διαλέγεις άρθρο πάνω στη μικρογραφία της βιτρίνας"
+    },
     {
      "hash": "1c38357e",
      "date": "2026-12-06T07:53:53+02:00",
@@ -5800,7 +5811,7 @@
      "text": "Euronics Wellness: δημόσια ενότητα /wellness, My Wellness στον λογαριασμό και διαχείριση"
     }
    ],
-   "updatedAt": "2026-12-06T07:53:53+02:00",
+   "updatedAt": "2026-12-06T08:03:25+02:00",
    "shots": {
     "desktop": "/api/help-shot/wellness-d.jpg",
     "mobile": "/api/help-shot/wellness-m.jpg"
@@ -5828,6 +5839,15 @@
   }
  ],
  "recent": [
+  {
+   "hash": "24154dd2",
+   "date": "2026-12-06T08:03:25+02:00",
+   "text": "Wellness: διαλέγεις άρθρο πάνω στη μικρογραφία της βιτρίνας",
+   "routes": [
+    "/admin",
+    "/admin/wellness"
+   ]
+  },
   {
    "hash": "1c38357e",
    "date": "2026-12-06T07:53:53+02:00",
@@ -6146,12 +6166,6 @@
     "/admin/catalog/templates/import",
     "/admin/catalog/templates/kentro"
    ]
-  },
-  {
-   "hash": "f19ad73b",
-   "date": "2026-12-03T08:38:49+02:00",
-   "text": "Συγχώνευση master στο kentro-eisagogis (βοήθεια ξαναγεννήθηκε με help:gen)",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -8405,6 +8419,9 @@
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "hero": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "seo": [
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "thematikes": [

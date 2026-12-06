@@ -8,12 +8,19 @@ import { ProductCard } from "@/components/commerce/ProductCard";
 import { PageZone, ZonesPreviewBar } from "@/components/site/PageZone";
 import { WellnessNav } from "@/components/wellness/WellnessNav";
 import { wellnessLanding, type WlContentCard } from "@/lib/wellness/data";
+import { getPublishedWellness } from "@/lib/wellness/store";
 import type { WlSection } from "@/lib/wellness/model";
 
-export const metadata: Metadata = {
-  title: "Euronics Wellness — ζήσε καλύτερα, κάθε μέρα",
-  description: "Συσκευές, εργαλεία και ιδέες για πιο υγιεινή διατροφή, κίνηση και ξεκούραση. Υπολογιστές BMI και θερμίδων χωρίς εγγραφή — τίποτα δεν αποθηκεύεται.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const doc = await getPublishedWellness();
+  if (!doc) return {};
+  const title = doc.seo.title || `Euronics Wellness — ${doc.hero.title.replace(/\.$/, "")}`;
+  const description = doc.seo.description || doc.hero.sub;
+  return {
+    title, description, alternates: { canonical: "/wellness" },
+    openGraph: { type: "website", siteName: "Euronics", locale: "el_GR", url: "/wellness", title, description },
+  };
+}
 
 /** Κάρτα περιεχομένου της βιτρίνας: φωτογραφία, είδος, τίτλος και chips προϊόντων του άρθρου. */
 function ContentCard({ c, feat = false }: { c: WlContentCard; feat?: boolean }) {

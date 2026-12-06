@@ -32,6 +32,8 @@ export type WellnessDoc = {
   magazineKey: string | null;
   /** Σειρά των ενοτήτων της σελίδας (drag & drop στη διαχείριση). */
   sections: WlSection[];
+  /** Τίτλος & περιγραφή για τη Google· κενά = ο τίτλος/υπότιτλος του hero. */
+  seo: { title: string; description: string };
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -60,6 +62,7 @@ export function normalizeWellness(raw: unknown): WellnessDoc {
     },
     magazineKey: typeof r.magazineKey === "string" && r.magazineKey ? r.magazineKey.slice(0, 80) : null,
     sections: normalizeSections(r.sections),
+    seo: (() => { const s = (r.seo ?? {}) as Record<string, unknown>; return { title: str(s.title, 70), description: str(s.description, 170) }; })(),
   };
 }
 
@@ -93,4 +96,5 @@ export const DEFAULT_WELLNESS: WellnessDoc = {
   },
   magazineKey: null,
   sections: [...WL_SECTIONS],
+  seo: { title: "", description: "" },
 };
