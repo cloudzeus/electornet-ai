@@ -42,6 +42,8 @@ const btn = "inline-flex items-center gap-2 rounded-full bg-eu-navy text-white f
 const btn2 = "inline-flex items-center gap-1.5 rounded-full border-2 border-eu-line px-3 min-h-10 font-bold text-eu-ink text-[length:var(--fs-14)] hover:border-eu-navy disabled:opacity-50";
 const dt = (s?: string | null) => (s ? new Date(s).toLocaleString("el-GR") : "—");
 const d = (s?: string | null) => (s ? new Date(s).toLocaleDateString("el-GR") : "—");
+/** Η περιγραφή χωρίς τη μάρκα και το μοντέλο — τα δεδομένα τα επαναλαμβάνουν («MIDEA MIDEA MF200… Πλυντήριο»). */
+const deviceRest = (dev: Any) => [dev.brand, dev.model].filter(Boolean).reduce((s: string, p: string) => s.split(p).join(" "), String(dev.title ?? "")).replace(/\s+/g, " ").trim();
 const warrantyStatus = (dev: Any) => { const until = dev.extendedUntil ?? dev.warrantyUntil; if (!until) return { t: "—", cls: "text-eu-muted" }; const days = Math.ceil((new Date(until).getTime() - Date.now()) / 86400000); return days < 0 ? { t: `Έληξε ${d(until)}`, cls: "text-eu-red" } : days < 90 ? { t: `Λήγει σε ${days} ημ.`, cls: "text-eu-amber" } : { t: `Σε εγγύηση έως ${d(until)}`, cls: "text-eu-green" }; };
 const Card = ({ title, children, right, sub }: { title: string; children: React.ReactNode; right?: React.ReactNode; sub?: React.ReactNode }) => (
   <section className="rounded-xl bg-white border border-eu-line p-4 grid gap-3"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2"><h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">{title}</h3>{sub}</div>{right}</div>{children}</section>
@@ -297,7 +299,7 @@ function DevicesTab({ c, canWrite, run, pending }: { c: Any; canWrite: boolean; 
           <table className="w-full text-[length:var(--fs-14)]">
             <thead><tr className="text-left text-eu-muted text-[length:var(--fs-13)]"><th className="font-bold py-1">Συσκευή</th><th className="font-bold">Σειριακός</th><th className="font-bold">Αγορά</th><th className="font-bold">Εγγύηση</th><th className="font-bold">Προέλευση</th><th className="w-10"><span className="sr-only">Ενέργειες</span></th></tr></thead>
             <tbody>
-              {c.devices.map((dev: Any) => { const s = warrantyStatus(dev); const rest = String(dev.title ?? "").replace(dev.brand ?? "", "").replace(dev.model ?? "", "").trim(); return (
+              {c.devices.map((dev: Any) => { const s = warrantyStatus(dev); const rest = deviceRest(dev); return (
                 <tr key={dev.id} className="border-t border-eu-line-2 align-top">
                   <td className="py-1.5 pr-2"><span className="font-bold text-eu-ink">{dev.brand} {dev.model || dev.title}</span>{rest ? <span className="block text-eu-muted text-[length:var(--fs-13)]">{rest}</span> : null}</td>
                   <td className="pr-2 font-mono text-[length:var(--fs-13)]">{dev.serial || "—"}</td>
