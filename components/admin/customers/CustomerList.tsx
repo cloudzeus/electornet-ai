@@ -18,7 +18,7 @@ export type CustomerRow = {
 };
 /** Ένδειξη επαγγελματικού λογαριασμού: γεμάτο μπλε = εγκεκριμένος, κίτρινο = εκκρεμεί, ουδέτερο = απορρίφθηκε. */
 const B2B_TONE = { b2b: "bg-eu-blue text-white", pending: "bg-eu-yellow/25 text-eu-yellow-ink", rejected: "bg-eu-chip text-eu-ink-3" } as const;
-function B2bBadge({ status }: { status: string | null }) {
+export function B2bBadge({ status }: { status: string | null }) {
   const b = b2bBadge(status);
   return b ? <span data-help="b2b-badge" className={`shrink-0 rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-11)] ${B2B_TONE[b.tone]}`}>{b.label}</span> : null;
 }

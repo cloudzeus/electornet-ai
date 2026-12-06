@@ -15,6 +15,24 @@
       "autoPort": false
     },
     {
+      "name": "euronics-dev-safe",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "SCHEDULER=off",
+        "S1_WEB_PRICE_WRITE=0",
+        "S1_WEB_FLAG_WRITE=0",
+        "S1_ORDER_WRITE=0",
+        "npm",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3111"
+      ],
+      "port": 3111,
+      "autoPort": false
+    },
+    {
       "name": "euronics-attach",
       "url": "http://localhost:3111"
     },
@@ -46,6 +64,25 @@
       "autoPort": false
     },
     {
+      "name": "kentro-eisagogis-dev",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "S1_WEB_PRICE_WRITE=0",
+        "S1_WEB_FLAG_WRITE=0",
+        "SCHEDULER=off",
+        "npm",
+        "--prefix",
+        "/Users/kozyris/EURONICS/euronics-kentro",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3112"
+      ],
+      "port": 3112,
+      "autoPort": false
+    },
+    {
       "name": "b2b-engine-local",
       "runtimeExecutable": "env",
       "runtimeArgs": [
@@ -57,6 +94,66 @@
         "dev"
       ],
       "port": 3100,
+      "autoPort": false
+    },
+    {
+      "name": "mockup-timologiakes",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3199",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "docs/mockups/timologiakes-viz"
+      ],
+      "port": 3199,
+      "autoPort": false
+    },
+    {
+      "name": "mockup-kampania",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3198",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "docs/mockups/kampania-katastasi"
+      ],
+      "port": 3198,
+      "autoPort": false
+    },
+    {
+      "name": "mockups",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4310",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "docs/mockups"
+      ],
+      "port": 4310,
+      "autoPort": false
+    },
+    {
+      "name": "mockup-b2b",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4317",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "docs/mockups/b2b"
+      ],
+      "port": 4317,
       "autoPort": false
     }
   ]

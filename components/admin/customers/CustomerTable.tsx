@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Columns3, RotateCcw, Building2, CircleAlert, Check } from "lucide-react";
-import { CustomerPeek, loadPeek, type CustomerRow } from "./CustomerList";
+import { B2bBadge, CustomerPeek, loadPeek, type CustomerRow } from "./CustomerList";
 import { BulkAade, CustomerActions, ToastBar, type Toast } from "./CustomerActions";
 import { sx } from "@/components/ui/sx";
 
@@ -16,7 +16,7 @@ const muted = (v: ReactNode) => <span className="text-eu-muted">{v}</span>;
 
 /** Όλες οι διαθέσιμες στήλες· `def` = ορατή αρχικά. Το `sort` είναι το κλειδί ταξινόμησης του server (?s=). */
 const COLS: Col[] = [
-  { id: "name", label: "Πελάτης", w: 185, sort: "name", def: true, title: (c) => `${c.name} · #${c.number}`, cell: (c) => <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">{c.business && <Building2 className="size-3.5 shrink-0 text-eu-blue" aria-label="εταιρεία" />}{c.status !== "active" && <span className={`size-2 shrink-0 rounded-full ${c.status === "blocked" ? "bg-eu-red" : "bg-eu-muted-3"}`} aria-label={ST[c.status]?.[0]} />}<Link href={`/admin/customers/${c.id}`} className="font-bold text-eu-ink hover:text-eu-blue hover:underline truncate">{c.name}</Link></span> },
+  { id: "name", label: "Πελάτης", w: 185, sort: "name", def: true, title: (c) => `${c.name} · #${c.number}`, cell: (c) => <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">{c.business && <Building2 className="size-3.5 shrink-0 text-eu-blue" aria-label="εταιρεία" />}{c.status !== "active" && <span className={`size-2 shrink-0 rounded-full ${c.status === "blocked" ? "bg-eu-red" : "bg-eu-muted-3"}`} aria-label={ST[c.status]?.[0]} />}<Link href={`/admin/customers/${c.id}`} className="font-bold text-eu-ink hover:text-eu-blue hover:underline truncate">{c.name}</Link><B2bBadge status={c.b2b} /></span> },
   { id: "number", label: "#", w: 70, sort: "number", right: true, cell: (c) => <span className="tabular-nums text-eu-ink-3">{c.number}</span> },
   { id: "email", label: "Email", w: 165, sort: "contact", def: true, title: (c) => c.email ?? "", cell: (c) => (c.email ? <span className="truncate">{c.email}</span> : muted("—")) },
   { id: "phone", label: "Τηλέφωνο", w: 105, def: true, cell: (c) => <span className="tabular-nums">{c.phone ?? "—"}</span> },
