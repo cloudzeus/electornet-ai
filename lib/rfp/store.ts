@@ -8,6 +8,7 @@ import { renderTemplate } from "@/lib/email/templates";
 import { getCustomerSession } from "@/lib/account/session";
 import { canMoveRfp, guardSubmit, isStale, nextRfpNumber } from "./core";
 import { nextQuestion, progress, SPACE_TEMPLATES, spaceFromTemplate } from "./questions";
+import { parseLines, quoteTotals } from "./quote";
 import { parseSpaces, rid, totalUnits, type RfpSpaceDoc } from "./types";
 
 /**
@@ -188,6 +189,53 @@ export async function suggestSpaces(sentence: string): Promise<{ projectKind: st
     return [{ ...t, qty: Number.isFinite(n) && n > 0 ? Math.min(n, 9999) : 1 }];
   });
   return { projectKind: kind, title: out.title?.slice(0, 120) || null, place: out.place?.slice(0, 120) || null, spaces: await linkCategories(spaces) };
+}
+
+/** Οι γραμμές της προσφοράς όπως τις βλέπει ο πελάτης — μόνο όταν η προσφορά έχει σταλεί. */
+export const SHOWN_TO_CUSTOMER = ["quoted", "won", "lost"];
+
+export async function customerQuote(number: string, customerId: string) {
+  const r = await db.rfp.findFirst({
+    where: { number, customerId },
+    include: { lines: { orderBy: { sort: "asc" } } },
+  });
+  if (!r || !SHOWN_TO_CUSTOMER.includes(r.status)) return null;
+  const lines = r.lines.map((l) => ({ ...parseLines([{ id: l.id, label: l.label, qty: l.qty, chosen: l.chosen, options: l.options }])[0], dbId: l.id }));
+  return { rfp: r, lines, totals: quoteTotals(lines) };
+}
+
+/** Ο πελάτης διαλέγει μία από τις επιλογές μιας γραμμής. Το won/lost το ορίζει πάντα ο χειριστής. */
+export async function chooseOption(number: string, customerId: string, lineId: string, index: number) {
+  const q = await customerQuote(number, customerId);
+  if (!q) return { ok: false as const, error: "Η προσφορά δεν βρέθηκε." };
+  if (q.rfp.status !== "quoted") return { ok: false as const, error: "Η προσφορά έχει κλείσει — τηλεφωνήστε μας για αλλαγή." };
+  const line = q.lines.find((l) => l.dbId === lineId);
+  if (!line || !line.options[index]) return { ok: false as const, error: "Η επιλογή δεν βρέθηκε." };
+  await db.rfpQuoteLine.update({ where: { id: lineId }, data: { chosen: index, pickedAt: new Date() } });
+  await tellStaff(q.rfp.id, "Ο πελάτης διάλεξε επιλογή", `${line.label}: ${line.options[index].title}`);
+  return { ok: true as const };
+}
+
+/** «Θέλω αλλαγές»: μπαίνει στο ιστορικό και φεύγει email στον χειριστή. */
+export async function askChanges(number: string, customerId: string, text: string) {
+  const message = text.trim().slice(0, 2000);
+  if (message.length < 3) return { ok: false as const, error: "Γράψτε τι θέλετε να αλλάξει." };
+  const r = await db.rfp.findFirst({ where: { number, customerId } });
+  if (!r || !SHOWN_TO_CUSTOMER.includes(r.status)) return { ok: false as const, error: "Η προσφορά δεν βρέθηκε." };
+  await db.rfp.update({ where: { id: r.id }, data: { timeline: push(r.timeline, { status: r.status, note: `Ζήτησε αλλαγές: ${message}`, by: "customer" }) } });
+  await tellStaff(r.id, "Ο πελάτης ζήτησε αλλαγές", message);
+  return { ok: true as const };
+}
+
+async function tellStaff(id: string, what: string, detail: string) {
+  const r = await db.rfp.findUnique({ where: { id }, include: { customer: { select: { firstName: true, lastName: true, company: true } } } });
+  if (!r) return;
+  const { staffTo } = await import("@/lib/orders/staff-mail");
+  const m = await renderTemplate("rfp-staff-reply", {
+    company: r.customer.company || `${r.customer.firstName} ${r.customer.lastName}`.trim(),
+    number: r.number, what, detail, url: `/admin/rfp/${r.id}`,
+  });
+  for (const to of staffTo()) await sendMail({ to, template: "rfp-staff-reply", ...m }).catch(() => null);
 }
 
 export { canMoveRfp };
