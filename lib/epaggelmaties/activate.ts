@@ -21,12 +21,14 @@ export async function activateB2b(customerId: string): Promise<{ ok: true; erp: 
   if (!c.vatNumber) return { ok: false, error: "Ο πελάτης δεν έχει ΑΦΜ — δεν γίνεται σύνδεση με το SoftOne." };
 
   const canWrite = (await getSetting("softone")).data.b2bErpWrite === true;
-  let found: string | null = null, isMember = false, takenByOther = false;
+  let found: string | null = null, isMember = false, takenByOther = false, cardUnknown = false;
   try {
     found = await findErpCustomerByAfm(c.vatNumber);
     if (found) {
       const { getTable } = await import("@/lib/softone/lookups");
       const rows = await getTable("TRDR", ["TRDR", "PRCCATEGORY", "TRDBUSINESS"], `SODTYPE=13 AND TRDR=${Number(found)}`);
+      // κενή απάντηση = δεν ξέρουμε (ο GetTable δεν βλέπει ανενεργές καρτέλες): ποτέ «καθαρή καρτέλα»
+      cardUnknown = !rows.length;
       const r = rows[0] ?? [];
       isMember = isMemberCard({ prcCategory: String(r[1] ?? ""), trdBusiness: String(r[2] ?? "") });
       takenByOther = !!(await db.customer.findFirst({ where: { erpTrdr: found, NOT: { id: customerId } }, select: { id: true } }));
@@ -36,7 +38,7 @@ export async function activateB2b(customerId: string): Promise<{ ok: true; erp: 
     return { ok: false, error: "Το SoftOne δεν απάντησε. Ο λογαριασμός λειτουργεί· η καρτέλα θα συνδεθεί από τη διαχείριση." };
   }
 
-  const outcome = erpOutcome({ found, isMember, takenByOther, canWrite });
+  const outcome = erpOutcome({ found, isMember, takenByOther, canWrite, cardUnknown });
   if (outcome === "member" || outcome === "conflict") {
     await db.customer.update({ where: { id: customerId }, data: { erpSyncStatus: "conflict" } });
   } else if (outcome === "linked") {
@@ -49,6 +51,6 @@ export async function activateB2b(customerId: string): Promise<{ ok: true; erp: 
   } else {
     await db.customer.update({ where: { id: customerId }, data: { erpSyncStatus: "queued" } });
   }
-  await db.customerEvent.create({ data: { customerId, kind: "b2b-activated", meta: { erp: outcome, trdr: found, isMember, takenByOther } } }).catch(() => null);
+  await db.customerEvent.create({ data: { customerId, kind: "b2b-activated", meta: { erp: outcome, trdr: found, isMember, takenByOther, cardUnknown } } }).catch(() => null);
   return { ok: true, erp: outcome };
 }

@@ -19,8 +19,12 @@ export function isMemberCard(c: { prcCategory: string; trdBusiness: string }): b
   return Number.isInteger(b) && b >= 1 && b <= 4;
 }
 
-/** Τι γίνεται με το ERP. Η καρτέλα μέλους υπερισχύει κάθε άλλου: δεν αγγίζεται ποτέ. */
-export function erpOutcome(x: { found: string | null; isMember?: boolean; takenByOther?: boolean; canWrite?: boolean }): ErpOutcome {
-  if (x.found) return x.isMember ? "member" : x.takenByOther ? "conflict" : "linked";
+/**
+ * Τι γίνεται με το ERP. Η καρτέλα μέλους υπερισχύει κάθε άλλου: δεν αγγίζεται ποτέ.
+ * `cardUnknown`: βρήκαμε TRDR αλλά δεν διαβάσαμε τι καρτέλα είναι (ο GetTable κρύβει ανενεργές
+ * γραμμές) — τότε ΔΕΝ δένεται τίποτα, το κρίνει άνθρωπος.
+ */
+export function erpOutcome(x: { found: string | null; isMember?: boolean; takenByOther?: boolean; canWrite?: boolean; cardUnknown?: boolean }): ErpOutcome {
+  if (x.found) return x.isMember ? "member" : x.takenByOther || x.cardUnknown ? "conflict" : "linked";
   return x.canWrite ? "created" : "queued";
 }

@@ -17,6 +17,8 @@ export interface B2bApplication {
   lastName: string;
   email: string;
   phone: string;
+  /** Προειδοποίηση για το προσωπικό (ΑΦΜ μέλους, διπλό ΑΦΜ)· ο αιτών δεν τη βλέπει ποτέ. */
+  flag?: string | null;
 }
 
 const trim = (v: string | null | undefined, max = 160) => (v ?? "").trim().slice(0, max) || null;
@@ -68,8 +70,22 @@ export function duplicateAfmBlocks(afm: string, others: { vatNumber: string | nu
   return others.some((o) => cleanAfm(o.vatNumber ?? "") === a && (o.b2bStatus === "pending" || o.b2bStatus === "approved"));
 }
 
-/** Τι κάνει το κλικ του συνδέσμου επιβεβαίωσης: νέος πελάτης, σήμανση υπάρχοντος, ή τίποτα (ξαναπατήθηκε). */
+/**
+ * Προειδοποίηση που συνοδεύει την αίτηση ως το προσωπικό. Η αίτηση ΔΕΝ κόβεται: ο επαγγελματίας
+ * παίρνει τον σύνδεσμο κανονικά και την απόφαση τη δίνει άνθρωπος βλέποντας την καρτέλα.
+ */
+export function applyFlag(x: { isMember: boolean; duplicate: boolean }): string | null {
+  if (x.isMember) return "Το ΑΦΜ ανήκει σε μέλος / συνεργαζόμενο κατάστημα.";
+  if (x.duplicate) return "Υπάρχει ήδη άλλος επαγγελματικός λογαριασμός με το ίδιο ΑΦΜ.";
+  return null;
+}
+
+/**
+ * Τι κάνει το κλικ του συνδέσμου επιβεβαίωσης: νέος πελάτης, σήμανση υπάρχοντος, ή τίποτα (ξαναπατήθηκε).
+ * Απορριφθείσα αίτηση ξαναμπαίνει σε εκκρεμότητα — αλλιώς η δεύτερη προσπάθεια θα χανόταν σιωπηλά.
+ */
 export function confirmOutcome(found: { customerId: string; b2bStatus: string | null } | null): "create" | "flag" | "already" {
   if (!found) return "create";
+  if (found.b2bStatus === "rejected") return "flag";
   return found.b2bStatus ? "already" : "flag";
 }

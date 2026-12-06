@@ -36,3 +36,9 @@ test("κάρτα μέλους: τιμολογιακή 100/110/200/210 ή εμπ�
   assert.equal(isMemberCard({ prcCategory: "", trdBusiness: "50" }), false);
   assert.equal(isMemberCard({ prcCategory: "", trdBusiness: "" }), false);
 });
+
+/** Εύρημα 2: κενή απάντηση GetTable ΔΕΝ σημαίνει «καθαρή καρτέλα» — δεν δένεται τυφλά. */
+test("όταν δεν ξέρουμε τι καρτέλα είναι, δεν γίνεται σύνδεση", () => {
+  assert.equal(erpOutcome({ found: "1842", isMember: false, takenByOther: false, cardUnknown: true }), "conflict");
+  assert.equal(erpOutcome({ found: "1842", isMember: false, takenByOther: false, cardUnknown: false }), "linked");
+});

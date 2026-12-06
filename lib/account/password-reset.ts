@@ -70,5 +70,9 @@ export async function resetPassword(token: string, password: string) {
   ]);
   const m = await renderTemplate("password-changed", { firstName: pr.customer.firstName, when: new Date().toLocaleString("el-GR"), ip: ev.ip, device: [ev.os, ev.browser].filter(Boolean).join(" · ") || null });
   await sendMail({ to: pr.email, template: "password-changed", meta: { customerId: pr.customerId }, ...m });
+  // εγκεκριμένος επαγγελματίας που όρισε κωδικό από εδώ (όχι από τον σύνδεσμο έγκρισης): τώρα δένεται
+  // με καρτέλα SoftOne. Το `needsActivation` φροντίζει να γίνει μία μόνο φορά.
+  const { activateB2b } = await import("@/lib/epaggelmaties/activate");
+  await activateB2b(pr.customerId).catch(() => null);
   return { ok: true as const, email: pr.email };
 }

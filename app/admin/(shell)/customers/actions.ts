@@ -183,7 +183,9 @@ export async function gdprAnonymise(customerId: string) {
   const c = await db.customer.findUniqueOrThrow({ where: { id: customerId } });
   const stub = `anon-${c.id.slice(-8)}`;
   await db.$transaction([
-    db.customer.update({ where: { id: customerId }, data: { email: `${stub}@anonymised.invalid`, firstName: "Ανώνυμος", lastName: "Πελάτης", company: null, vatNumber: null, doy: null, phone: null, mobile: null, birthday: null, gender: null, profession: null, passwordHash: null, loyaltyCard: null, notes: null, tags: [...c.tags.filter((t) => t !== "demo"), "anonymised"], status: "anonymised", newsletter: false, anonymisedAt: new Date() } }),
+    db.customer.update({ where: { id: customerId }, data: { email: `${stub}@anonymised.invalid`, firstName: "Ανώνυμος", lastName: "Πελάτης", company: null, vatNumber: null, doy: null, phone: null, mobile: null, birthday: null, gender: null, profession: null, passwordHash: null, loyaltyCard: null, notes: null, tags: [...c.tags.filter((t) => t !== "demo"), "anonymised"], status: "anonymised", newsletter: false, anonymisedAt: new Date(), b2bStatus: null, b2bAppliedAt: null } }),
+    // το αντίγραφο της αίτησης B2B κρατά επωνυμία, ΑΦΜ, Δ.Ο.Υ. και έδρα: καθαρίζει μαζί με την καρτέλα
+    db.customerEvent.updateMany({ where: { customerId, kind: { in: ["b2b-applied", "b2b-approved"] } }, data: { meta: { anonymised: true } } }),
     db.address.deleteMany({ where: { customerId } }),
     db.socialAccount.deleteMany({ where: { customerId } }),
     db.savedCard.deleteMany({ where: { customerId } }),

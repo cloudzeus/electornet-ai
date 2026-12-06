@@ -109,7 +109,7 @@ export function CustomerWorkspace({ customer, stores, perms, erpConfigured, init
           customerId={c.id}
           canWrite={perms.write}
           info={{
-            status: c.b2bStatus, appliedAt: c.b2bAppliedAt ?? null, erpTrdr: c.erpTrdr ?? null, erpSyncStatus: c.erpSyncStatus ?? null,
+            status: c.b2bStatus, appliedAt: c.b2bAppliedAt ?? null, erpTrdr: c.erpTrdr ?? null, erpSyncStatus: c.erpSyncStatus ?? null, hasPassword: !!c.passwordHash,
             application: (c.events as { kind: string; meta: B2bInfo["application"] }[] | undefined)?.find((e) => e.kind === "b2b-applied")?.meta ?? null,
           }}
         />

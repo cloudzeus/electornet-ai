@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { rateLimiter } from "@/lib/account/profile-core";
 import { isValidAfm } from "@/lib/aade/afm-core";
 import { lookupAfm } from "@/lib/aade/vat";
-import { aadeIsActive, aadeLookupError, applicationFromAade, confirmOutcome, duplicateAfmBlocks, isMemberAfm, type B2bApplication } from "./apply-core";
+import { aadeIsActive, aadeLookupError, applicationFromAade, applyFlag, confirmOutcome, duplicateAfmBlocks, isMemberAfm, type B2bApplication } from "./apply-core";
 
 /**
  * Αίτηση επαγγελματικού λογαριασμού, βήμα 1: ελέγχουμε το ΑΦΜ στο μητρώο και στέλνουμε σύνδεσμο
@@ -41,17 +41,14 @@ export async function applyForB2b(input: {
   const app = applicationFromAade(look.company, { firstName: input.firstName, lastName: input.lastName, email, phone: input.phone });
 
   // Μέλος ή ΑΦΜ που κρατά ήδη άλλος επαγγελματικός λογαριασμός: ο χρήστης βλέπει ΤΗΝ ΙΔΙΑ απάντηση
-  // (καμία αποκάλυψη για το ποιος είναι πελάτης μας) — αλλάζει μόνο ότι το δει το προσωπικό.
+  // (καμία αποκάλυψη για το ποιος είναι πελάτης μας) και η ροή συνεχίζει κανονικά· η προειδοποίηση
+  // ταξιδεύει μαζί με την αίτηση, φαίνεται στην καρτέλα και αποφασίζει άνθρωπος.
   const partners = await db.partner.findMany({ where: { afm: { not: null } }, select: { afm: true } });
-  if (isMemberAfm(app.afm, new Set(partners.map((p) => (p.afm ?? "").replace(/\D+/g, ""))))) {
-    await notifyStaff(app, "Το ΑΦΜ ανήκει σε μέλος / συνεργαζόμενο κατάστημα — δεν στάλθηκε σύνδεσμος.");
-    return SAME_ANSWER(email);
-  }
   const sameAfm = await db.customer.findMany({ where: { vatNumber: app.afm }, select: { vatNumber: true, b2bStatus: true } });
-  if (duplicateAfmBlocks(app.afm, sameAfm)) {
-    await notifyStaff(app, "Υπάρχει ήδη επαγγελματικός λογαριασμός με αυτό το ΑΦΜ — δεν στάλθηκε σύνδεσμος.");
-    return SAME_ANSWER(email);
-  }
+  app.flag = applyFlag({
+    isMember: isMemberAfm(app.afm, new Set(partners.map((p) => (p.afm ?? "").replace(/\D+/g, "")))),
+    duplicate: duplicateAfmBlocks(app.afm, sameAfm),
+  });
 
   const token = await new EncryptJWT({ ...app })
     .setProtectedHeader({ alg: "dir", enc: "A256GCM" }).setAudience(AUD).setIssuedAt().setExpirationTime(`${HOURS}h`)
@@ -77,6 +74,7 @@ export async function confirmB2bApplication(token: string): Promise<{ ok: true; 
   } catch { return { ok: false, error: "expired" }; }
 
   const found = await db.customer.findUnique({ where: { email: app.email }, select: { id: true, b2bStatus: true } });
+  const wasRejected = found?.b2bStatus === "rejected";
   const outcome = confirmOutcome(found ? { customerId: found.id, b2bStatus: found.b2bStatus } : null);
   if (outcome === "already") return { ok: true, customerId: found!.id, already: true };
 
@@ -98,7 +96,8 @@ export async function confirmB2bApplication(token: string): Promise<{ ok: true; 
   }
 
   await db.customerEvent.create({ data: { customerId, kind: "b2b-applied", meta: { ...app } } }).catch(() => null);
-  await notifyStaff(app, outcome === "flag" ? "Υπάρχων πελάτης λιανικής ζητά επαγγελματικό λογαριασμό." : null);
+  const note = outcome === "flag" ? (wasRejected ? "Νέα αίτηση μετά από προηγούμενη απόρριψη." : "Υπάρχων πελάτης λιανικής ζητά επαγγελματικό λογαριασμό.") : null;
+  await notifyStaff(app, [app.flag, note].filter(Boolean).join(" · ") || null);
   return { ok: true, customerId, already: false };
 }
 

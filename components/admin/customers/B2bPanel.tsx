@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Briefcase, Check, Loader2, Send, X } from "lucide-react";
+import { AlertTriangle, Briefcase, Check, Loader2, Send, X } from "lucide-react";
 import { b2bApprove, b2bReject, b2bResend } from "@/app/admin/(shell)/customers/actions";
 import { b2bBadge } from "@/lib/epaggelmaties/status-core";
 
 export interface B2bInfo {
-  status: string | null; appliedAt: string | null; erpTrdr: string | null; erpSyncStatus: string | null;
-  application: { afm: string; company: string; doy: string | null; activity: string | null; street: string | null; zip: string | null; city: string | null; phone: string } | null;
+  status: string | null; appliedAt: string | null; erpTrdr: string | null; erpSyncStatus: string | null; hasPassword: boolean;
+  application: { afm: string; company: string; doy: string | null; activity: string | null; street: string | null; zip: string | null; city: string | null; phone: string; flag?: string | null } | null;
 }
 
 const TONE = { b2b: "bg-eu-blue text-white", pending: "bg-eu-yellow/25 text-eu-yellow-ink", rejected: "bg-eu-chip text-eu-ink-3" } as const;
@@ -33,6 +33,13 @@ export function B2bPanel({ customerId, info, canWrite }: { customerId: string; i
         <span className={`rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-12)] ${TONE[badge.tone]}`}>{badge.label}</span>
         {info.appliedAt && <span className="text-eu-muted text-[length:var(--fs-12)]">αίτηση {day(info.appliedAt)}</span>}
       </header>
+
+      {a?.flag && (
+        <p data-help="b2b-flag" className="m-0 flex items-start gap-2 rounded-xl bg-eu-yellow/15 px-3 py-2 text-eu-ink-2 text-[length:var(--fs-13)]">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-eu-yellow-ink" aria-hidden />
+          <span><b className="text-eu-ink">Προσοχή:</b> {a.flag} Έλεγξε πριν την έγκριση.</span>
+        </p>
+      )}
 
       {a ? (
         <dl className="m-0 grid">
@@ -64,7 +71,7 @@ export function B2bPanel({ customerId, info, canWrite }: { customerId: string; i
           )}
         </div>
       )}
-      {canWrite && info.status === "approved" && (
+      {canWrite && info.status === "approved" && !info.hasPassword && (
         <button type="button" disabled={pending} onClick={() => act(() => b2bResend(customerId))} className="inline-flex w-fit items-center gap-2 rounded-xl border border-eu-line px-4 min-h-10 font-bold text-eu-ink-2 text-[length:var(--fs-13)] disabled:opacity-45 hover:border-eu-blue hover:text-eu-blue">
           <Send className="size-4" aria-hidden />Νέος σύνδεσμος κωδικού
         </button>
