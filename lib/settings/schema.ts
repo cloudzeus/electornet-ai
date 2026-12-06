@@ -239,6 +239,7 @@ export const SECTIONS: Section[] = [
       { key: "password", label: "Password", type: "secret", required: true, width: "half", group: "conn" },
       { key: "objs", label: "Εταιρεία · Υποκατάστημα · Module · Χρήστης", type: "softone-objs", group: "conn", help: "Με τα τέσσερα παραπάνω, το πρώτο login φέρνει τις διαθέσιμες επιλογές από το SoftOne." },
       { ...yesNo("customersAutoPush", "Αυτόματη αποστολή νέων πελατών στο SoftOne", "Κάθε νέος λογαριασμός / πρώτη παραγγελία δημιουργεί CUSTOMER (TRDR)."), group: "customers" },
+      { ...yesNo("b2bErpWrite", "Αποστολή επαγγελματιών (B2B) στο SoftOne", "Μόλις εγκριθεί επαγγελματίας και ορίσει τρόπο σύνδεσης, ανοίγει καρτέλα πελάτη με λογιστική κατηγορία 8. Κλειστό = η καρτέλα μπαίνει σε ουρά και τη στέλνει άνθρωπος από την καρτέλα του πελάτη."), group: "customers" },
       { key: "customerCodePrefix", label: "Πρόθεμα κωδικού πελάτη (CODE)", type: "text", placeholder: "WEB", help: "Ο κωδικός γίνεται π.χ. WEB000123 από τον αριθμό πελάτη του e-shop.", width: "half", group: "customers", rule: { re: /^[A-Z0-9-]{1,8}$/, bad: "Έως 8 κεφαλαία λατινικά/ψηφία" } },
       { key: "customerCountry", label: "Χώρα (COUNTRY id)", type: "text", placeholder: "1000", width: "half", group: "customers", rule: R.int, help: "Το id της Ελλάδας στον πίνακα χωρών του ERP." },
       { key: "customerCurrency", label: "Νόμισμα (SOCURRENCY id)", type: "text", placeholder: "100", width: "half", group: "customers", rule: R.int, help: "Το id του ευρώ." },

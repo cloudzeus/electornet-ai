@@ -83,10 +83,11 @@ async function event(customerId: string, kind: string, meta: unknown, staffId?: 
 }
 
 /** Create or update the ERP customer. Returns TRDR + CODE. */
-export async function pushCustomerToErp(customerId: string, staffId?: string | null) {
+export async function pushCustomerToErp(customerId: string, staffId?: string | null, opts: { trdCategory?: string } = {}) {
   if (!(await getS1Config())) return { ok: false as const, error: "Το SoftOne δεν έχει ρυθμιστεί." };
   const c = await db.customer.findUniqueOrThrow({ where: { id: customerId }, include: { addresses: { orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] } } });
-  const d = await defaults();
+  // ο καλών μπορεί να επιβάλει λογιστική κατηγορία (οι επαγγελματίες θέλουν ρητά την 8, η ρύθμιση είναι κενή)
+  const d = { ...(await defaults()), ...(opts.trdCategory ? { trdCategory: opts.trdCategory } : {}) };
   const main = c.addresses.find((a) => a.isDefault) ?? c.addresses[0] ?? null;
   const extras = c.addresses.filter((a) => a.id !== main?.id);
   try {
@@ -160,11 +161,13 @@ export async function searchErpCustomers(q: { afm?: string; email?: string; name
 }
 
 /** Link an existing ERP customer to a shop customer (by TRDR) and pull its identity. */
-export async function linkCustomerToErp(customerId: string, trdr: string, staffId?: string | null) {
+export async function linkCustomerToErp(customerId: string, trdr: string, staffId?: string | null, opts: { pull?: boolean } = {}) {
   const clash = await db.customer.findFirst({ where: { erpTrdr: trdr, NOT: { id: customerId } } });
   if (clash) return { ok: false as const, error: `Ο TRDR ${trdr} είναι ήδη συνδεδεμένος με τον πελάτη ${clash.email}.` };
   await db.customer.update({ where: { id: customerId }, data: { erpTrdr: trdr, erpSyncStatus: "linked" } });
   await event(customerId, "erp-link", { trdr }, staffId);
+  // `pull: false`: ο καλών κρατά τα δικά του στοιχεία (οι επαγγελματίες τα έχουν από το μητρώο ΑΑΔΕ)
+  if (opts.pull === false) return { ok: true as const, trdr };
   return pullCustomerFromErp(customerId, staffId);
 }
 
