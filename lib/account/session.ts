@@ -8,6 +8,7 @@ import { recordLogin } from "@/lib/gdpr/consent";
 import { rateLimiter } from "@/lib/account/profile-core";
 import { phoneDigits } from "@/lib/orders/contact";
 import { safeNext } from "@/lib/security/safe-next";
+import { B2B_BLOCKED_MESSAGE, b2bBlocksSignIn } from "@/lib/epaggelmaties/status-core";
 
 /** Customer session: signed JWT cookie (30 days), separate from the staff Auth.js session. */
 const COOKIE = "eu_session";
@@ -37,6 +38,9 @@ export async function getCustomerSession() {
 export async function loginCustomer(emailRaw: string, password: string) {
   const email = emailRaw.trim().toLowerCase();
   const c = await db.customer.findUnique({ where: { email } });
+  // εκκρεμής αίτηση επαγγελματία: ο λογαριασμός δεν είναι ακόμη δικός του. ΠΡΙΝ τον έλεγχο «χωρίς κωδικό»,
+  // αλλιώς θα έβλεπε «Λάθος email ή κωδικός» ενώ δεν έχει καν ορίσει κωδικό.
+  if (c && b2bBlocksSignIn(c)) { await recordLogin({ customerId: c.id, email, success: false, method: "password", reason: "b2b-pending" }); return { ok: false as const, error: B2B_BLOCKED_MESSAGE }; }
   if (!c || !c.passwordHash) { await recordLogin({ email, success: false, method: "password", reason: "unknown" }); return { ok: false as const, error: "Λάθος email ή κωδικός." }; }
   if (c.status !== "active") { await recordLogin({ customerId: c.id, email, success: false, method: "password", reason: "blocked" }); return { ok: false as const, error: "Ο λογαριασμός δεν είναι ενεργός. Επικοινώνησε μαζί μας." }; }
   if (!(await bcrypt.compare(password, c.passwordHash))) { await recordLogin({ customerId: c.id, email, success: false, method: "password", reason: "bad-password" }); return { ok: false as const, error: "Λάθος email ή κωδικός." }; }

@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { b2bBadge, b2bBlocksSignIn } from "./status-core";
 
 test("εκκρεμής χωρίς κωδικό δεν μπαίνει", () => {
@@ -19,4 +21,21 @@ test("badge ανά κατάσταση", () => {
   assert.deepEqual(b2bBadge("approved"), { label: "B2B", tone: "b2b" });
   assert.deepEqual(b2bBadge("pending"), { label: "B2B · εκκρεμεί", tone: "pending" });
   assert.equal(b2bBadge(null), null);
+});
+
+test("απορριφθείσα αίτηση δεν μπλοκάρει τη σύνδεση", () => {
+  assert.equal(b2bBlocksSignIn({ b2bStatus: "rejected", passwordHash: null }), false);
+  assert.equal(b2bBlocksSignIn({ b2bStatus: "rejected", passwordHash: "$2a$..." }), false);
+});
+
+/**
+ * Φρουρός: κάθε σημείο εισόδου πελάτη περνά από τον ΙΔΙΟ έλεγχο. Αν προστεθεί νέος τρόπος σύνδεσης
+ * και ξεχαστεί ο έλεγχος, εκκρεμής αίτηση θα μπορούσε να μπει πριν την έγκριση.
+ */
+test("και τα τρία σημεία εισόδου καλούν τον έλεγχο B2B", () => {
+  const root = join(import.meta.dirname, "..", "account");
+  for (const f of ["session.ts", "password-reset.ts", "social.ts"]) {
+    const src = readFileSync(join(root, f), "utf8");
+    assert.match(src, /b2bBlocksSignIn/, `lib/account/${f}: δεν καλεί το b2bBlocksSignIn`);
+  }
 });

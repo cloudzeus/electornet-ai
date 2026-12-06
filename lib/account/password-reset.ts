@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { captureEvidence, sha256 } from "@/lib/gdpr/evidence";
 import { sendMail } from "@/lib/email/send";
 import { renderTemplate } from "@/lib/email/templates";
+import { b2bBlocksSignIn } from "@/lib/epaggelmaties/status-core";
 
 /**
  * Lost password with email OTP.
@@ -26,7 +27,9 @@ export async function requestPasswordReset(emailRaw: string, opts: { staffId?: s
   const [perEmail, perIp] = await Promise.all([db.passwordReset.count({ where: { email, createdAt: { gte: since15 } } }), ev.ipHash ? db.passwordReset.count({ where: { ipHash: ev.ipHash, createdAt: { gte: since60 } } }) : Promise.resolve(0)]);
   if (perEmail >= 3 || perIp >= 10) return { ok: true as const, throttled: true as const };
   const c = await db.customer.findUnique({ where: { email } });
-  if (!c || c.status !== "active") {
+  // εκκρεμής επαγγελματίας χωρίς κωδικό: ΚΑΝΕΝΑΣ κωδικός μιας χρήσης — αλλιώς το «Ξέχασα τον κωδικό»
+  // θα έδινε είσοδο πριν την έγκριση. Ίδια σιωπηλή απάντηση, καμία αποκάλυψη.
+  if (!c || c.status !== "active" || b2bBlocksSignIn(c)) {
     await db.customerEvent.create({ data: { customerId: c?.id ?? "unknown", kind: "password-reset-request", meta: { email, found: false, ip: ev.ip } } }).catch(() => null);
     return { ok: true as const, throttled: false as const };
   }

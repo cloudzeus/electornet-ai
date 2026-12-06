@@ -11,18 +11,22 @@ import type { OAuthProfile } from "./oauth";
  *     (αλλιώς κάποιος θα μπορούσε να «πάρει» ξένο λογαριασμό δηλώνοντας το email του)
  *  3. αλλιώς νέος λογαριασμός (με αποδοχή όρων, όπως γράφει δίπλα στα κουμπιά)
  */
-export type SocialError = "no-email" | "unverified-exists" | "blocked";
+import { B2B_BLOCKED_MESSAGE, b2bBlocksSignIn } from "@/lib/epaggelmaties/status-core";
+
+export type SocialError = "no-email" | "unverified-exists" | "blocked" | "b2b-pending";
 export async function signInWithProfile(p: OAuthProfile, opts: { ip?: string | null; userAgent?: string | null } = {}): Promise<{ ok: true; customerId: string; created: boolean } | { ok: false; error: SocialError }> {
-  const linked = await db.socialAccount.findUnique({ where: { provider_providerAccountId: { provider: p.provider, providerAccountId: p.sub } }, include: { customer: { select: { id: true, status: true } } } });
+  const linked = await db.socialAccount.findUnique({ where: { provider_providerAccountId: { provider: p.provider, providerAccountId: p.sub } }, include: { customer: { select: { id: true, status: true, b2bStatus: true, passwordHash: true } } } });
   let customerId: string | null = null, created = false;
   if (linked) {
     if (linked.customer.status !== "active") return { ok: false, error: "blocked" };
+    if (b2bBlocksSignIn(linked.customer)) return { ok: false, error: "b2b-pending" };
     customerId = linked.customer.id;
   } else {
     if (!p.email) return { ok: false, error: "no-email" };
-    const existing = await db.customer.findUnique({ where: { email: p.email }, select: { id: true, status: true, emailVerifiedAt: true } });
+    const existing = await db.customer.findUnique({ where: { email: p.email }, select: { id: true, status: true, emailVerifiedAt: true, b2bStatus: true, passwordHash: true } });
     if (existing) {
       if (existing.status !== "active") return { ok: false, error: "blocked" };
+      if (b2bBlocksSignIn(existing)) return { ok: false, error: "b2b-pending" };
       if (!p.emailVerified) return { ok: false, error: "unverified-exists" };
       customerId = existing.id;
       if (!existing.emailVerifiedAt) await db.customer.update({ where: { id: existing.id }, data: { emailVerifiedAt: new Date() } });
@@ -46,6 +50,7 @@ export const SOCIAL_ERRORS: Record<SocialError | "failed" | "state" | "off", str
   "no-email": "Ο λογαριασμός δεν μας έδωσε email. Δοκίμασε άλλον τρόπο ή δώσε πρόσβαση στο email.",
   "unverified-exists": "Υπάρχει ήδη λογαριασμός με αυτό το email και ο πάροχος δεν επιβεβαίωσε ότι το email είναι δικό σου. Συνδέσου με τον κωδικό σου — αν δεν τον θυμάσαι, πάτα «Ξέχασα τον κωδικό».",
   blocked: "Ο λογαριασμός δεν είναι ενεργός. Επικοινώνησε μαζί μας.",
+  "b2b-pending": B2B_BLOCKED_MESSAGE,
   failed: "Η σύνδεση δεν ολοκληρώθηκε. Δοκίμασε ξανά.",
   state: "Η σύνδεση έληξε ή άνοιξε σε άλλο παράθυρο. Δοκίμασε ξανά.",
   off: "Αυτός ο τρόπος σύνδεσης δεν είναι διαθέσιμος.",
