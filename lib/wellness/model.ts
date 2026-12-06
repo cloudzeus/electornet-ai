@@ -6,6 +6,15 @@
 
 export type WellnessTheme = { title: string; text: string; image: string; href: string };
 
+/** Οι ενότητες της σελίδας /wellness που αναδιατάσσονται (το hero πάντα πρώτο, η σημείωση απορρήτου πάντα τελευταία). */
+export const WL_SECTIONS = ["themes", "showcase", "calc"] as const;
+export type WlSection = (typeof WL_SECTIONS)[number];
+export const WL_SECTION_LABEL: Record<WlSection, string> = {
+  themes: "Θεματικές — «Τέσσερις δρόμοι»",
+  showcase: "Βιτρίνα — «Προϊόντα και ιδέες, μαζί»",
+  calc: "Υπολογιστές & Περιοδικό",
+};
+
 export type WellnessDoc = {
   /** Η ενότητα φαίνεται δημόσια (η σελίδα /wellness απαντά). */
   visible: boolean;
@@ -19,6 +28,8 @@ export type WellnessDoc = {
   calc: { title: string; text: string; recos: { bmi: string[]; tdee: string[]; whtr: string[] } };
   /** Τεύχος των Ψηφιακών καταλόγων που προβάλλεται ως «Περιοδικό Wellness». */
   magazineKey: string | null;
+  /** Σειρά των ενοτήτων της σελίδας (drag & drop στη διαχείριση). */
+  sections: WlSection[];
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -45,7 +56,14 @@ export function normalizeWellness(raw: unknown): WellnessDoc {
       recos: { bmi: idList(recos.bmi, 4), tdee: idList(recos.tdee, 4), whtr: idList(recos.whtr, 4) },
     },
     magazineKey: typeof r.magazineKey === "string" && r.magazineKey ? r.magazineKey.slice(0, 80) : null,
+    sections: normalizeSections(r.sections),
   };
+}
+
+/** Κρατά μόνο έγκυρες, μοναδικές ενότητες και συμπληρώνει στο τέλος όσες λείπουν (παλιά έγγραφα χωρίς πεδίο = σημερινή σειρά). */
+function normalizeSections(v: unknown): WlSection[] {
+  const seen = (Array.isArray(v) ? v : []).filter((x): x is WlSection => (WL_SECTIONS as readonly string[]).includes(x as string));
+  return [...new Set([...seen, ...WL_SECTIONS])];
 }
 
 /** Αρχικό περιεχόμενο = το εγκεκριμένο mockup (κείμενα + φωτογραφίες σε /public/wellness). */
@@ -70,4 +88,5 @@ export const DEFAULT_WELLNESS: WellnessDoc = {
     recos: { bmi: [], tdee: [], whtr: [] },
   },
   magazineKey: null,
+  sections: [...WL_SECTIONS],
 };

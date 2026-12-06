@@ -9,6 +9,7 @@ import type { TickerItem } from "@/lib/cms/home-sections";
 import { saveTickerLiveAction } from "@/app/admin/(shell)/cms/home/actions";
 import { saveSlideTextAction } from "@/app/admin/(shell)/cms/slides/actions";
 import { btn, btnPri, card, field, h3, Lamp, secH, TextCheckChip } from "./status-ui";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
 
 /**
  * Η κορυφή της αρχικής μέσα στην οθόνη κατάστασης καμπάνιας: η κυλιόμενη λωρίδα και οι 3 ζώνες του hero. Δεν ανήκουν σε
@@ -252,10 +253,7 @@ function SlideRow({ s, picked, check, onSaved, onDirty }: { s: Slide; picked: bo
             </label>
             <label className={lab}>Κείμενο<textarea rows={3} className={`${field} py-2`} value={draft.body} maxLength={300} onChange={(e) => set({ body: e.target.value })} /></label>
           </div>
-          <label className={lab}>Σύνδεσμος του κουμπιού
-            <input className={field} value={draft.href} maxLength={300} placeholder="/prosfores" onChange={(e) => set({ href: e.target.value })} />
-            <span className="font-normal text-eu-ink-3">Ξεκινά με / για σελίδα του site, π.χ. /prosfores, ή με https://.</span>
-          </label>
+          <SiteLinkInput label="Σύνδεσμος του κουμπιού" inputClass={field} value={draft.href} onChange={(v) => set({ href: v })} />
           <TextCheckChip issues={issues} isImage={false} />
           {msg && <p role="alert" className="m-0 rounded-lg bg-eu-red/10 text-eu-red font-bold px-3 py-2 text-[length:var(--fs-13)]">{msg}</p>}
           <div className="flex flex-wrap items-center gap-2">

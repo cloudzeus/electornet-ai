@@ -56,7 +56,7 @@ export async function wellnessLanding(): Promise<WellnessLanding | null> {
   if (!doc) return null;
   const [products, cards, issues] = await Promise.all([
     getProductsByIds(doc.showcaseIds),
-    contentCards(doc.blogCategories, 4),
+    contentCards(doc.blogCategories, 5),
     doc.magazineKey ? getPublishedIssues() : Promise.resolve([]),
   ]);
   const issue = issues.find((i) => i.key === doc.magazineKey) ?? null;

@@ -922,3 +922,6 @@ html:has(dialog.blog-gallery[open]) { overflow: hidden; }
 /* Διαβαθμίσεις της ενότητας Wellness (δεν γράφονται ως inline style λόγω CSP). */
 .wl-hero-overlay { background: linear-gradient(100deg, rgba(4, 38, 35, 0.93) 0%, rgba(4, 38, 35, 0.6) 48%, rgba(4, 38, 35, 0.08) 80%); }
 .wl-card-overlay { background: linear-gradient(180deg, rgba(4, 38, 35, 0.1) 0%, rgba(4, 38, 35, 0.55) 55%, rgba(4, 38, 35, 0.88) 100%); }
+
+/* Άρθρα Blog: σκούρο ντεγκραντέ στη βάση της φωτογραφίας κεφαλίδας, ώστε ο λευκός τίτλος να διαβάζεται πάνω της */
+.art-hero-overlay { background: linear-gradient(180deg, rgb(13 23 48 / 0) 0%, rgb(13 23 48 / 0.22) 45%, rgb(13 23 48 / 0.84) 100%); }

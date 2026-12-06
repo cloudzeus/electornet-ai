@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight, Quote } from "lucide-react";
 import type { ReactNode } from "react";
 import { docText, type BlogBlock, type BlogHeader, type BlogImage, type BlogVideo, type RichNode } from "@/lib/blog/model";
 import type { Product } from "@/lib/data/types";
@@ -27,7 +28,7 @@ function rich(n: RichNode, key: number, ctx: { h: number }): ReactNode {
       if (!docText(n).trim()) return null;
       return n.attrs?.level === 3
         ? <h3 key={key} className="m-0 mt-2 font-heading font-bold text-eu-ink text-[length:var(--fs-20)] leading-snug">{kids()}</h3>
-        : <h2 key={key} id={`enotita-${++ctx.h}`} className="m-0 mt-4 font-heading font-bold text-eu-ink text-[length:var(--fs-26)] leading-tight tracking-[-0.01em] scroll-mt-28">{kids()}</h2>;
+        : <h2 key={key} id={`enotita-${++ctx.h}`} className="m-0 mt-4 font-heading font-bold text-eu-ink text-[length:var(--fs-26)] leading-tight tracking-[-0.01em] scroll-mt-28 after:content-[''] after:block after:h-[3px] after:w-10 after:rounded-full after:bg-eu-yellow after:mt-2.5">{kids()}</h2>;
     case "bulletList": return <ul key={key} className="m-0 pl-6 list-disc grid gap-1.5 marker:text-eu-blue">{kids()}</ul>;
     case "orderedList": return <ol key={key} className="m-0 pl-6 list-decimal grid gap-1.5 marker:text-eu-blue marker:font-bold">{kids()}</ol>;
     case "listItem": return <li key={key} className="pl-1 [&>p]:m-0">{kids()}</li>;
@@ -75,6 +76,31 @@ function Photos({ b }: { b: Extract<BlogBlock, { type: "photos" }> }) {
   return <div className="grid gap-4">{im.map((x, i) => <Figure key={i} im={x} frame="aspect-[3/2]" sizes="(max-width: 960px) 100vw, 944px" />)}</div>;
 }
 
+/** Έως 4 προϊόντα μέσα στο κείμενο: συμπαγείς σειρές αντί για τεράστιες κάρτες σε όλη τη στήλη. */
+function ProductRows({ title, products: list }: { title: string; products: Product[] }) {
+  return (
+    <section aria-label={title} className="grid gap-3">
+      <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-20)] leading-tight">{title}</h2>
+      <div className={`grid gap-2.5 ${list.length > 1 ? "@md:grid-cols-2" : ""}`}>
+        {list.map((p) => (
+          <Link key={p.id} href={`/proion/${p.slug}`} className="flex items-center gap-3.5 rounded-xl bg-white border border-eu-line p-3 no-underline hover:border-eu-blue">
+            <span className="size-20 shrink-0 rounded-lg grid place-items-center overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element -- μικρογραφία προϊόντος */}
+              {p.image && <img src={p.image} alt="" loading="lazy" className="max-w-full max-h-full object-contain" />}
+            </span>
+            <span className="min-w-0 flex-1 grid gap-0.5">
+              {p.brand && <span className="text-eu-muted text-[length:var(--fs-13)] font-bold">{p.brand}</span>}
+              <span className="font-semibold text-eu-ink text-[length:var(--fs-15)] leading-snug line-clamp-2">{p.title}</span>
+              {!p.noPrice && <b className="text-eu-navy text-[length:var(--fs-17)] tabular-nums">{p.price.toLocaleString("el-GR", { minimumFractionDigits: 2 })} €</b>}
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-eu-blue" aria-hidden />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Οι ενότητες του άρθρου με τη σειρά τους. `wide`: κλάση για ό,τι «βγαίνει» από τη στήλη του κειμένου (φωτογραφίες, video,
  * προϊόντα) στο πρότυπο «Περιοδικό»· στο «Με στήλη» μένουν όλα στο πλάτος της στήλης. `measure`: όριο πλάτους για κείμενο και
@@ -82,7 +108,13 @@ function Photos({ b }: { b: Extract<BlogBlock, { type: "photos" }> }) {
  */
 export function BlogBody({ body, products, title, wide = "", measure = "" }: { body: BlogBlock[]; products: Map<string, Product>; title: string; wide?: string; measure?: string }) {
   const ctx = { h: 0 };
-  const text = (b: Extract<BlogBlock, { type: "text" }>) => <div className="grid gap-4 min-w-0 content-start">{(b.doc.content ?? []).map((n, i) => rich(n, i, ctx))}</div>;
+  // Η πρώτη παράγραφος του άρθρου (lead) μεγαλύτερη και πιο σκούρα, όπως στα έντυπα περιοδικά.
+  let lead = true;
+  const text = (b: Extract<BlogBlock, { type: "text" }>) => {
+    const cls = lead ? "[&>p:first-child]:text-[length:var(--fs-20)] [&>p:first-child]:leading-[1.6] [&>p:first-child]:text-eu-ink" : "";
+    lead = false;
+    return <div className={`grid gap-4 min-w-0 content-start ${cls}`}>{(b.doc.content ?? []).map((n, i) => rich(n, i, ctx))}</div>;
+  };
   const out: ReactNode[] = [];
   for (let i = 0; i < body.length; i++) {
     const b = body[i], next = body[i + 1];
@@ -95,13 +127,17 @@ export function BlogBody({ body, products, title, wide = "", measure = "" }: { b
       } else out.push(<div key={b.id} className={`@container ${wide}`}><Photos b={b} /></div>);
     } else if (b.type === "video" && b.src) out.push(<div key={b.id} className={`@container ${wide}`}><VideoFigure v={b} title={title} /></div>);
     else if (b.type === "quote" && b.text.trim()) out.push(
-      <figure key={b.id} className={`m-0 my-2 border-l-4 border-eu-blue pl-5 grid gap-2 ${measure}`}>
-        <blockquote className="m-0 font-heading font-bold text-eu-navy text-[length:var(--fs-24)] leading-snug">{b.text}</blockquote>
-        {b.by && <figcaption className="text-eu-muted text-[length:var(--fs-15)]">{b.by}</figcaption>}
+      <figure key={b.id} className={`m-0 my-3 grid gap-2.5 justify-items-start ${measure}`}>
+        <Quote aria-hidden className="size-7 -scale-x-100 text-eu-yellow fill-eu-yellow" />
+        <blockquote className="m-0 font-heading font-bold text-eu-navy text-[length:var(--fs-26)] leading-snug text-balance">{b.text}</blockquote>
+        {b.by && <figcaption className="text-eu-muted text-[length:var(--fs-15)]">— {b.by}</figcaption>}
       </figure>);
     else if (b.type === "products") {
       const list = b.productIds.flatMap((id) => products.get(id) ?? []);
-      if (list.length) out.push(<div key={b.id} className={`min-w-0 ${wide}`}><ProductRail title={b.title || "Προϊόντα του άρθρου"} products={list} /></div>);
+      if (list.length) {
+        const t = b.title || "Προϊόντα του άρθρου";
+        out.push(<div key={b.id} className={`min-w-0 rounded-2xl bg-eu-surface px-4 py-5 @md:px-6 ${wide}`}>{list.length <= 4 ? <ProductRows title={t} products={list} /> : <ProductRail title={t} products={list} />}</div>);
+      }
     }
   }
   return <>{out}</>;

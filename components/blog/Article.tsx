@@ -6,7 +6,9 @@ import type { Product } from "@/lib/data/types";
 import { PageZone, zoneShows } from "@/components/site/PageZone";
 import { StickySidebar } from "@/components/fluid/StickySidebar";
 import { BlogBody, HeaderMedia } from "./BlogBody";
+import { Pic } from "./Pic";
 import { PostCard } from "./PostCard";
+import { ReadingProgress } from "./ReadingProgress";
 import { fmtDate } from "./preview";
 
 const ZONES = "blog-arthro";
@@ -19,19 +21,23 @@ export function AuthorFace({ photo, name, className = "size-11" }: { photo: stri
     : <span aria-hidden className={`${className} shrink-0 rounded-full bg-eu-chip text-eu-navy grid place-items-center font-heading font-extrabold`}>{name.trim().slice(0, 1).toLocaleUpperCase("el")}</span>;
 }
 
-/** Κατηγορία (με τη διαδρομή της) πάνω από τον τίτλο. */
-function Kicker({ post, cats, center }: { post: BlogPostFull; cats: BlogCat[]; center?: boolean }) {
+/** Κατηγορία (με τη διαδρομή της) πάνω από τον τίτλο. `light`: λευκό pill πάνω σε φωτογραφία. */
+function Kicker({ post, cats, center, light }: { post: BlogPostFull; cats: BlogCat[]; center?: boolean; light?: boolean }) {
   const path = pathOf(cats, post.categoryId).filter((c) => c.visible);
   if (!path.length) return null;
-  return <div className={`flex flex-wrap gap-x-1.5 font-bold text-eu-blue text-[length:var(--fs-15)] ${center ? "justify-center" : ""}`}>{path.map((c, i) => <span key={c.id}>{i > 0 && <span aria-hidden className="text-eu-muted-3 mr-1.5">›</span>}<Link href={`/blog/k/${c.slug}`} className="hover:underline">{c.name}</Link></span>)}</div>;
+  return (
+    <div className={`flex flex-wrap gap-x-1.5 font-bold text-[length:var(--fs-15)] ${center ? "justify-center" : ""} ${light ? "justify-self-center rounded-full bg-white/15 text-white backdrop-blur-sm px-3.5 py-1.5 text-[length:var(--fs-14)]" : "text-eu-blue"}`}>
+      {path.map((c, i) => <span key={c.id}>{i > 0 && <span aria-hidden className={`mr-1.5 ${light ? "text-white/60" : "text-eu-muted-3"}`}>›</span>}<Link href={`/blog/k/${c.slug}`} className="hover:underline">{c.name}</Link></span>)}
+    </div>
+  );
 }
 
-function Byline({ post, center }: { post: BlogPostFull; center?: boolean }) {
+function Byline({ post, center, light }: { post: BlogPostFull; center?: boolean; light?: boolean }) {
   const a = post.author;
   const date = post.publishAt ?? post.createdAt;
   return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-eu-muted text-[length:var(--fs-15)] ${center ? "justify-center" : ""}`}>
-      {a && <Link href={`/blog/syggrafeas/${a.slug}`} className="inline-flex items-center gap-2.5 min-h-11 text-eu-ink font-bold hover:text-eu-blue"><AuthorFace photo={a.photo} name={a.name} className="size-10" />{a.name}</Link>}
+    <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-[length:var(--fs-15)] ${light ? "text-white/80" : "text-eu-muted"} ${center ? "justify-center" : ""}`}>
+      {a && <Link href={`/blog/syggrafeas/${a.slug}`} className={`inline-flex items-center gap-2.5 min-h-11 font-bold ${light ? "text-white hover:text-eu-yellow" : "text-eu-ink hover:text-eu-blue"}`}><AuthorFace photo={a.photo} name={a.name} className="size-10" />{a.name}</Link>}
       {/* Ημερομηνία και χρόνος ανάγνωσης μένουν μαζί, για να μην κρέμεται τελεία στο τέλος της γραμμής στο κινητό. */}
       <span className="whitespace-nowrap"><time dateTime={date.toISOString()}>{fmtDate(date)}</time><span aria-hidden className="mx-2">·</span>{post.minutes}′ ανάγνωση</span>
     </div>
@@ -69,17 +75,35 @@ function Related({ related }: { related: BlogCard[] }) {
 
 /** Πρότυπο «Περιοδικό»: τίτλος στο κέντρο, φαρδιά εικόνα, κείμενο σε στενή στήλη· φωτογραφίες και video βγαίνουν πιο φαρδιά. */
 export function ArticleMagazine({ post, cats, products, related, preview }: Props) {
+  // Μία φωτογραφία χωρίς λεζάντα → βυθισμένος τίτλος μέσα στη φωτογραφία· gallery, video ή λεζάντα → κλασική κεφαλίδα.
+  const heroIm = post.header.kind === "photo" && post.header.images[0] && !post.header.images[0].caption ? post.header.images[0] : null;
   return (
     <>
+      <ReadingProgress />
       <article className="@container/art">
         <div className="eu-canvas eu-gutter pb-8 grid gap-8">
-          <header className="max-w-[820px] mx-auto text-center grid gap-4 pt-2">
-            <Kicker post={post} cats={cats} center />
-            <h1 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-44)] leading-[1.08] tracking-[-0.02em] text-balance">{post.title}</h1>
-            {post.excerpt && <p className="m-0 text-eu-ink-2 text-[length:var(--fs-19)] leading-relaxed text-pretty">{post.excerpt}</p>}
-            <Byline post={post} center />
-          </header>
-          <HeaderMedia header={post.header} title={post.title} tall="aspect-[16/10] @3xl:aspect-[21/9]" />
+          {heroIm ? (
+            <header className="relative grid items-end overflow-hidden rounded-3xl bg-eu-navy min-h-[26rem] @3xl:min-h-[32rem]">
+              <div className="absolute inset-0"><Pic src={heroIm.src} alt={heroIm.alt} sizes="(max-width: 1360px) 100vw, 1308px" priority /></div>
+              <span aria-hidden className="absolute inset-0 art-hero-overlay" />
+              <div className="relative w-full max-w-[860px] mx-auto grid justify-items-center text-center gap-4 px-5 pt-24 pb-8 @3xl:pb-12">
+                <Kicker post={post} cats={cats} center light />
+                <h1 className="m-0 font-heading font-bold text-white text-[length:var(--fs-44)] leading-[1.08] tracking-[-0.02em] text-balance">{post.title}</h1>
+                {post.excerpt && <p className="m-0 max-w-[640px] text-white/85 text-[length:var(--fs-18)] leading-relaxed text-pretty">{post.excerpt}</p>}
+                <Byline post={post} center light />
+              </div>
+            </header>
+          ) : (
+            <>
+              <header className="max-w-[820px] mx-auto text-center grid gap-4 pt-2">
+                <Kicker post={post} cats={cats} center />
+                <h1 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-44)] leading-[1.08] tracking-[-0.02em] text-balance">{post.title}</h1>
+                {post.excerpt && <p className="m-0 text-eu-ink-2 text-[length:var(--fs-19)] leading-relaxed text-pretty">{post.excerpt}</p>}
+                <Byline post={post} center />
+              </header>
+              <HeaderMedia header={post.header} title={post.title} tall="aspect-[16/10] @3xl:aspect-[21/9]" />
+            </>
+          )}
         </div>
         <PageZone page={ZONES} zone="top" preview={preview} />
         <div className="eu-canvas eu-gutter">
@@ -112,6 +136,7 @@ export async function ArticleSidebar({ post, cats, products, related, preview }:
   );
   return (
     <>
+      <ReadingProgress />
       <article className="@container/art">
         <div className="eu-canvas eu-gutter pb-8 grid gap-6">
           <header className="max-w-[900px] grid gap-3.5 pt-2">

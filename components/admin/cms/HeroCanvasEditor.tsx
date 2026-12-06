@@ -12,6 +12,7 @@ import { CANVAS_FONTS, canvasElFor, patchCanvasEl, type CanvasKind, type HeroCan
 import type { StickerParams } from "@/lib/stickers/model";
 import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
 import { sx } from "@/components/ui/sx";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
 
 /*
  * Εργαλειοθήκη + ιδιότητες για τον ελεύθερο καμβά του hero (ui-ux-pro-max). Ο ίδιος ο καμβάς (σύρσιμο, αλλαγή
@@ -63,7 +64,7 @@ function Panel({ el, device, onCommit, onDelete, onCutout, cutting, onPickSticke
       {isButton && (
         <>
           <label className="grid gap-1"><span className={lbl}>Κείμενο κουμπιού</span><input type="text" maxLength={40} value={el.content} onChange={(e) => onCommit({ ...el, content: e.target.value })} className="w-full rounded-lg border border-eu-line px-2.5 min-h-11 md:min-h-9 text-[length:var(--fs-14)]" /></label>
-          <label className="grid gap-1"><span className={lbl}>Πού οδηγεί</span><input type="text" placeholder="/k/... ή https://..." value={el.href ?? ""} onChange={(e) => onCommit({ ...el, href: e.target.value })} className="w-full rounded-lg border border-eu-line px-2.5 min-h-11 md:min-h-9 text-[length:var(--fs-14)]" /></label>
+          <SiteLinkInput label="Πού οδηγεί" inputClass="w-full rounded-lg border border-eu-line px-2.5 min-h-11 md:min-h-9 text-[length:var(--fs-14)]" value={el.href ?? ""} onChange={(v) => onCommit({ ...el, href: v })} />
         </>
       )}
 

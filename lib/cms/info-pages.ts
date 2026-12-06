@@ -36,6 +36,14 @@ export const INFO_PAGES: InfoPage[] = [
     },
   },
   {
+    key: "wellness", path: "/wellness", title: "Euronics Wellness", zones: ["top", "after", "bottom"], main: "Βιτρίνα Wellness",
+    labels: {
+      top: { label: "Κάτω από το hero", help: "Σε όλο το πλάτος, ανάμεσα στο hero και τις τέσσερις θεματικές. Για διαφημιστικό banner ή προσφορά." },
+      after: { label: "Μετά τη βιτρίνα", help: "Κάτω από τα προϊόντα και τα άρθρα, πριν από τους υπολογιστές και το περιοδικό." },
+      bottom: { label: "Τέλος σελίδας", help: "Σε όλο το πλάτος, κάτω από όλα. Για προϊόντα, προσφορές, καταστήματα." },
+    },
+  },
+  {
     // μία ρύθμιση για ΟΛΑ τα άρθρα· η προεπισκόπηση ανοίγει το πιο πρόσφατο (app/admin/(shell)/cms/pages/[key])
     key: "blog-arthro", path: "/blog", title: "Blog · σελίδα άρθρου (όλα τα άρθρα)", zones: ["top", "after", "aside", "bottom"], asideSide: "right", main: "Κείμενο άρθρου",
     labels: {

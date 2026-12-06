@@ -4,6 +4,8 @@ import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { CheckCircle2, ExternalLink, Eye, EyeOff, Loader2, Save, Send, Undo2 } from "lucide-react";
 import { ProductList } from "@/components/admin/cms/brand/ProductPicker";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
+import { SectionOrder } from "./SectionOrder";
 import { ImageUrlField } from "@/components/admin/promos/ImageUrlField";
 import type { PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import type { WellnessDoc } from "@/lib/wellness/model";
@@ -106,13 +108,17 @@ export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, s
         </Section>
       </div>
 
+      <Section data-help="diataxi" title="Διάταξη σελίδας" help="Σύρε από τη λαβή (ή με τα βέλη) για να αλλάξεις τη σειρά των ενοτήτων στη σελίδα. Το hero μένει πάντα πρώτο· οι ζώνες banners ακολουθούν την ενότητά τους.">
+        <SectionOrder order={doc.sections} onChange={(sections) => up({ sections })} />
+      </Section>
+
       <Section data-help="thematikes" title="Θεματικές — «Τέσσερις δρόμοι»" help="Οι 4 κάρτες κάτω από το hero. Ο σύνδεσμος μπορεί να είναι κατηγορία (π.χ. /katigoria/…), σελίδα μάρκας ή άρθρο.">
         <div className="grid @3xl:grid-cols-2 gap-3">
           {doc.themes.map((t, i) => (
             <div key={i} className="grid gap-2 rounded-xl bg-eu-surface p-3">
-              <div className="grid @xl:grid-cols-2 gap-2">
+              <div className="grid @xl:grid-cols-2 gap-2 items-start">
                 <label className={lbl}>Τίτλος<input className={input} value={t.title} onChange={(e) => up({ themes: doc.themes.with(i, { ...t, title: e.target.value }) })} /></label>
-                <label className={lbl}>Σύνδεσμος<input className={input} placeholder="/katigoria/…" value={t.href} onChange={(e) => up({ themes: doc.themes.with(i, { ...t, href: e.target.value }) })} /></label>
+                <SiteLinkInput label="Σύνδεσμος" inputClass={input} value={t.href} onChange={(v) => up({ themes: doc.themes.with(i, { ...t, href: v }) })} />
               </div>
               <label className={lbl}>Κείμενο<input className={input} value={t.text} onChange={(e) => up({ themes: doc.themes.with(i, { ...t, text: e.target.value }) })} /></label>
               <ImageUrlField label="Φωτογραφία" value={t.image} onChange={(v) => up({ themes: doc.themes.with(i, { ...t, image: v }) })} />

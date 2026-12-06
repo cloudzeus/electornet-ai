@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Images, Plus, X } from "lucide-react";
 import { ImagePickerDialog } from "./ImagePicker";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
 import { inputCls } from "@/components/admin/settings/ui";
 import { sx } from "@/components/ui/sx";
 
@@ -35,14 +36,8 @@ export function Area({ label, value, onChange, help, placeholder, max, rows = 3 
   );
 }
 
-const okHref = (h: string) => !h || /^\/[^\s]*$/.test(h) || /^https:\/\/[^\s]+$/.test(h);
 export function LinkField({ label, value, onChange, help }: { label: string; value: string; onChange: (v: string) => void; help?: ReactNode }) {
-  return (
-    <div className="grid gap-1 min-w-0">
-      <Txt label={label} value={value} onChange={onChange} mono inputMode="url" placeholder="/k/eikona-ixos/tileoraseis?brand=lg" help={help ?? "Σελίδα του site (ξεκινά με /) ή εξωτερικό https://. Αντέγραψε τη διεύθυνση από τον browser, χωρίς το domain."} />
-      {!okHref(value) && <span className="text-eu-red font-bold text-[length:var(--fs-13)]">Ο σύνδεσμος πρέπει να ξεκινά με / ή https://</span>}
-    </div>
-  );
+  return <SiteLinkInput label={label} value={value} onChange={onChange} inputClass={`${inputCls} font-mono text-[length:var(--fs-15)]`} help={typeof help === "string" ? help : undefined} />;
 }
 
 /** URL εικόνας ή βίντεο: επιλογή από φωτογραφίες προϊόντος, από tags ή από τη βιβλιοθήκη media, με προεπισκόπηση. */

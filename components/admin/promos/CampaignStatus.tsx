@@ -15,6 +15,7 @@ import { campaignStateAction } from "@/app/admin/(shell)/prosfores/kampanies/act
 import { btn, btnDanger, btnPri, card, ConfirmDialog, field, h3, Lamp, secH, TextCheckChip } from "./status-ui";
 import { QuickBasics, QuickProducts, useLiveProducts } from "./BannerQuick";
 import { ImageUrlField } from "./ImageUrlField";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
 import { HOME_TABS, HomeTiles, HomeZone, homeIssues, isHomeKey, type HomeKey } from "./CampaignHome";
 
 /**
@@ -505,10 +506,7 @@ function ZoneBanner({ r, order, first, many, picked, startEdit, promos, check, p
               <label className={lab}>Περιγραφή εικόνας (για όσους δεν τη βλέπουν)<input className={field} value={draft.alt ?? ""} maxLength={200} onChange={(e) => setDraft({ ...draft, alt: e.target.value || null })} /></label>
             </>
           )}
-          <label className={lab}>Σύνδεσμος στο κλικ
-            <input className={field} value={draft.href ?? ""} placeholder="/prosfores" onChange={(e) => setDraft({ ...draft, href: e.target.value || null })} />
-            <span className="font-normal text-eu-ink-3">Ξεκινά με / για σελίδα του site, π.χ. /prosfores. Κενό = το banner δεν πατιέται.</span>
-          </label>
+          <SiteLinkInput label="Σύνδεσμος στο κλικ" inputClass={field} value={draft.href ?? ""} onChange={(v) => setDraft({ ...draft, href: v || null })} help="Γράψε / για τις σελίδες του site. Κενό = το banner δεν πατιέται." />
           <TextCheckChip issues={issues} isImage={!g} />
           </fieldset>
           {g && <QuickProducts draft={draft} setDraft={setDraft} all={live.all} loading={live.loading} promoName={promos.find((p) => p.id === draft.promotionId)?.name ?? null} />}

@@ -13,6 +13,7 @@ import { issueProductsAction, issueProductsFromFileAction, publishIssueAction, s
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
 import { ProductPickerDialog } from "@/components/admin/cms/brand/ProductPicker";
 import { DateTime } from "@/components/admin/cms/brand/fields";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
 
 /*
  * Ο οπτικός editor σελίδας καταλόγου: αριστερά προσθήκη στοιχείων, στο κέντρο η σελίδα (ο ίδιος renderer με το
@@ -628,7 +629,7 @@ function ElInspector({ el, info, canUpload, updateEl, removeEl, duplicateEl, mov
             <Num label="Γωνίες" value={el.radius ?? 0} min={0} max={300} onChange={(v) => set({ radius: v })} />
           </div>
           <Seg label="Καθρέφτισμα" value={el.flip ? "1" : "0"} options={[{ v: "0", t: "Κανονικά" }, { v: "1", t: "Ανάποδα (↔)" }]} onChange={(v) => set({ flip: v === "1" ? true : undefined })} />
-          <Row label="Σύνδεσμος στο πάτημα (προαιρετικός)"><input value={el.href ?? ""} placeholder="/proion/… ή https://…" onChange={(e) => set({ href: e.target.value || undefined })} className="w-full rounded-lg border-2 border-eu-line px-2 min-h-10 text-[length:var(--fs-14)] bg-white" /></Row>
+          <SiteLinkInput label="Σύνδεσμος στο πάτημα (προαιρετικός)" inputClass="w-full rounded-lg border-2 border-eu-line px-2 min-h-10 text-[length:var(--fs-14)] bg-white" value={el.href ?? ""} onChange={(v) => set({ href: v || undefined })} />
         </section>
       )}
 
@@ -726,7 +727,7 @@ function ZoneInspector({ zone, info, canUpload, set, loadProducts }: { zone: Cat
                     <>
                       <div className="grid grid-cols-2 gap-1.5">
                         <Row label="Κείμενο"><input value={it.label} onChange={(e) => updateItem(it.id, { label: e.target.value })} className={inp} /></Row>
-                        <Row label="Σύνδεσμος"><input value={it.href} placeholder="/prosfores" onChange={(e) => updateItem(it.id, { href: e.target.value })} className={inp} /></Row>
+                        <SiteLinkInput label="Σύνδεσμος" inputClass={inp} value={it.href} onChange={(v) => updateItem(it.id, { href: v })} />
                       </div>
                       <div className="grid grid-cols-3 gap-1.5">
                         <Seg label="Μορφή" value={it.kind ?? "button"} options={[{ v: "button", t: "Κουμπί" }, { v: "link", t: "Σύνδεσμος" }]} onChange={(v) => updateItem(it.id, { kind: v })} />

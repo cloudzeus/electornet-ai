@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-05T13:04:14.135Z",
+ "generatedAt": "2026-12-06T05:36:00.222Z",
  "routes": [
   {
    "route": "/admin",
@@ -3206,6 +3206,11 @@
    ],
    "changes": [
     {
+     "hash": "63dd27a4",
+     "date": "2026-12-06T06:49:12+02:00",
+     "text": "Κατάλογοι: Chromium στον server για το PDF της δημοσίευσης"
+    },
+    {
      "hash": "f4a5e0b2",
      "date": "2026-12-05T14:39:47+02:00",
      "text": "Κατάλογοι: περισσότερος έλεγχος στα στοιχεία και ευκολότερη επιλογή στον editor"
@@ -3216,7 +3221,7 @@
      "text": "Ψηφιακοί κατάλογοι (flipbook): διαχείριση τευχών με οπτικό editor, δημόσιο /katalogos και PDF στη δημοσίευση"
     }
    ],
-   "updatedAt": "2026-12-05T14:39:47+02:00",
+   "updatedAt": "2026-12-06T06:49:12+02:00",
    "shots": {}
   },
   {
@@ -5758,12 +5763,19 @@
     "katastasi",
     "hero",
     "periodiko",
+    "diataxi",
     "thematikes",
     "vitrina",
     "ypologistes"
    ],
-   "changes": [],
-   "updatedAt": null,
+   "changes": [
+    {
+     "hash": "52a054a3",
+     "date": "2026-12-06T06:25:37+02:00",
+     "text": "Euronics Wellness: δημόσια ενότητα /wellness, My Wellness στον λογαριασμό και διαχείριση"
+    }
+   ],
+   "updatedAt": "2026-12-06T06:25:37+02:00",
    "shots": {
     "desktop": "/api/help-shot/wellness-d.jpg",
     "mobile": "/api/help-shot/wellness-m.jpg"
@@ -5791,6 +5803,21 @@
   }
  ],
  "recent": [
+  {
+   "hash": "63dd27a4",
+   "date": "2026-12-06T06:49:12+02:00",
+   "text": "Κατάλογοι: Chromium στον server για το PDF της δημοσίευσης",
+   "routes": []
+  },
+  {
+   "hash": "52a054a3",
+   "date": "2026-12-06T06:25:37+02:00",
+   "text": "Euronics Wellness: δημόσια ενότητα /wellness, My Wellness στον λογαριασμό και διαχείριση",
+   "routes": [
+    "/admin",
+    "/admin/wellness"
+   ]
+  },
   {
    "hash": "f4a5e0b2",
    "date": "2026-12-05T14:39:47+02:00",
@@ -6101,18 +6128,6 @@
    "hash": "81b97d99",
    "date": "2026-12-03T08:14:13+02:00",
    "text": "Κέντρο εισαγωγής 14f, διορθώσεις 2: ρυθμός ανανέωσης από όνομα + ίδια μονάδα, WiFi με ελεύθερες τιμές ξανά πρόταση, ένα labelNorm",
-   "routes": []
-  },
-  {
-   "hash": "2cec890c",
-   "date": "2026-12-03T08:08:27+02:00",
-   "text": "Κέντρο εισαγωγής 14f, διορθώσεις 1: πολιτική ανά πεδίο για το Icecat, μέρη/βάση εκτός βάρους-διαστάσεων, «Διαστάσεις» μετά τους άξονες, όνομα+τιμή ξανά πρόταση, «ψάξε ξανά» σε αλλαγή κατηγοριών",
-   "routes": []
-  },
-  {
-   "hash": "26130195",
-   "date": "2026-12-03T07:49:21+02:00",
-   "text": "Κέντρο εισαγωγής 14f: πεδία από στήλη, προτάσεις βάρους/εγγύησης/διαστάσεων, χωρίς ψεύτικα τεκμήρια τιμών, «υπάρχει» από όνομα, AI με ετικέτες Icecat",
    "routes": []
   }
  ],
@@ -8367,6 +8382,9 @@
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "periodiko": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "diataxi": [
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "thematikes": [

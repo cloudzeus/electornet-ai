@@ -12,6 +12,7 @@ import { BANNER_ELEMENTS, BG_ZOOMS, ELEMENT_ANIMS, type BgZoom } from "@/lib/pro
 import { bannerCutoutListAction, bannerCutoutsNowAction, bannerPreviewProductsAction, bannerSampleProductsAction, bannerTemplatesAction, deleteBannerTemplateAction, saveBannerTemplateAction } from "@/app/admin/(shell)/prosfores/theseis/actions";
 import { DesignedBanner } from "@/components/promo/DesignedBanner";
 import { StatusPill } from "@/components/admin/settings/ui";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
 import { ImageUrlField } from "./ImageUrlField";
 import { StickerPicker } from "@/components/admin/stickers/StickerPicker";
 import type { StickerParams } from "@/lib/stickers/model";
@@ -326,7 +327,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
               <F l="Όνομα (εσωτερικό)" help="Για να το βρίσκεις στη λίστα· ο πελάτης δεν το βλέπει."><input className={input} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={g?.title || "Banner"} /></F>
               <F l="Προσφορά" help="Το banner φαίνεται μόνο όσο η προσφορά είναι ενεργή· όταν λήξει κρύβεται μόνο του."><select className={input} value={d.promotionId ?? ""} onChange={(e) => set({ promotionId: e.target.value || null })}><option value="">— χωρίς —</option>{promos.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></F>
               <F l="Πού πηγαίνει: landing page"><select className={input} value={d.landingId ?? ""} onChange={(e) => set({ landingId: e.target.value || null })}><option value="">— χωρίς —</option>{landings.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></F>
-              <F l="ή σύνδεσμος" help="Μια σελίδα του site (/k/…) ή εξωτερικός (https://)."><input className={input} value={d.href ?? ""} onChange={(e) => set({ href: e.target.value || null })} placeholder="/k/… ή https://…" /></F>
+              <SiteLinkInput label="ή σύνδεσμος" inputClass={input} value={d.href ?? ""} onChange={(v) => set({ href: v || null })} help="Γράψε / για τις σελίδες του site, ή εξωτερικό https://." />
               <F l="Περιγραφή για αναγνώστες οθόνης" help="Τι δείχνει το banner, σε μία φράση."><input className={input} value={d.alt ?? ""} onChange={(e) => set({ alt: e.target.value || null })} /></F>
               <div className="grid grid-cols-1 @xl:grid-cols-2 gap-3">
                 <F l="Από" help="Κενό = από τώρα."><input type="datetime-local" className={input} value={localDt(d.startsAt)} onChange={(e) => set({ startsAt: e.target.value ? new Date(e.target.value).toISOString() : null })} /></F>
