@@ -84,11 +84,19 @@ export function spaceFromTemplate(projectKind: string, name: string): RfpSpaceDo
   return { id: rid(), name: t.name, qty: 1, facts: {}, items: t.items.map((i) => ({ id: rid(), categoryId: null, title: i.title, qty: 1, answers: {}, derived: null })) };
 }
 
-export interface RfpLike { projectKind: string; spaces: RfpSpaceDoc[]; wantedBy: unknown; installation: unknown; budget: unknown }
+export interface RfpLike {
+  projectKind: string; spaces: RfpSpaceDoc[]; wantedBy: unknown; installation: unknown; budget: unknown;
+  /** ό,τι απάντησε ο πελάτης με τα λόγια του, «Δεν ξέρω» και «Προτιμώ να μην πω» μέσα — αλλιώς η ερώτηση ξαναγύριζε */
+  answers?: unknown;
+}
 export type ClarifyLookup = (categoryId: string) => Promise<CategoryClarify | null>;
 
 const spaceQs = (kind: string) => SPACE_QUESTIONS[kind] ?? SPACE_QUESTIONS.other;
-const answeredProject = (rfp: RfpLike, key: string) => (key === "wantedBy" ? rfp.wantedBy : key === "installation" ? rfp.installation : rfp.budget) != null;
+const answeredProject = (rfp: RfpLike, key: string) => {
+  const said = (rfp.answers as Record<string, unknown> | null | undefined)?.[key];
+  if (typeof said === "string" && said.trim()) return true;
+  return (key === "wantedBy" ? rfp.wantedBy : key === "installation" ? rfp.installation : rfp.budget) != null;
+};
 
 /** Όλες οι ερωτήσεις του αιτήματος με τη σειρά τους, μαζί με το αν έχουν απαντηθεί. */
 async function walk(rfp: RfpLike, clarify: ClarifyLookup): Promise<{ q: RfpQuestion; done: boolean }[]> {

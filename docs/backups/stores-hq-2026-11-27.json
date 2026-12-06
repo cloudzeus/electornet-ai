@@ -1,0 +1,22 @@
+{
+ "store": {
+  "active": false,
+  "name": "MEGA ELECTRICS AEBE",
+  "address": "ΣΤΑΜ ΔΑΜΑΣΚΟΥ 12",
+  "city": "Αχαρναι",
+  "zip": "13671",
+  "region": "Αττική",
+  "phone": "2104835143",
+  "fax": null,
+  "email": null,
+  "services": [
+   "click-collect"
+  ],
+  "lat": 38.0841607,
+  "lng": 23.7368653
+ },
+ "partner": {
+  "id": "cmvwbu90s001ud4omyg7zl7zk",
+  "cooperating": false
+ }
+}

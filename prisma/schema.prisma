@@ -3908,6 +3908,8 @@ model Rfp {
   /// τοποθέτηση: yes-with-removal | yes | no | unknown
   installation String?
   note         String?              @db.Text
+  /// ό,τι απάντησε ο πελάτης με τα λόγια του στις ερωτήσεις του έργου — «Δεν ξέρω» και «Προτιμώ να μην πω» μέσα
+  answers      Json?
   /// [{ id, name, qty, facts, items:[{ id, categoryId, title, qty, answers, derived }] }]
   spaces       Json
   /// draft | submitted | needs-info | pricing | waiting-suppliers | quoted | won | lost | cancelled

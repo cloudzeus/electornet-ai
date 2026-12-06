@@ -16,13 +16,13 @@ export const ROLES: { key: string; name: string; description: string; system?: b
     key: "admin",
     name: "Admin",
     description: "Όλη η διαχείριση εκτός από ρόλους/δικαιώματα και integrations.",
-    permissions: ["cms.*", "catalog.*", "orders.*", "customers.*", "stores.*", "marketing.*", "service.*", "settings.read", "settings.write", "staff.read", "staff.write", "reports.read", "audit.read"],
+    permissions: ["cms.*", "catalog.*", "orders.*", "customers.*", "stores.*", "marketing.*", "service.*", "rfp.*", "settings.read", "settings.write", "staff.read", "staff.write", "reports.read", "audit.read"],
   },
   {
     key: "manager",
     name: "Manager",
     description: "Λειτουργία: παραγγελίες, πελάτες, καταστήματα, service, αναφορές.",
-    permissions: ["orders.*", "customers.read", "customers.write", "stores.*", "service.*", "reports.read", "catalog.products.read", "catalog.promos.write", "marketing.radar.read", "staff.read", "audit.read", "cms.media.read"],
+    permissions: ["orders.*", "customers.read", "customers.write", "stores.*", "service.*", "rfp.*", "reports.read", "catalog.products.read", "catalog.promos.write", "marketing.radar.read", "staff.read", "audit.read", "cms.media.read"],
   },
   {
     key: "marketer",
@@ -52,7 +52,7 @@ export const ROLES: { key: string; name: string; description: string; system?: b
     key: "employee",
     name: "Employee",
     description: "Υπάλληλος καταστήματος: παραγγελίες, πελάτες, απόθεμα, αιτήματα service.",
-    permissions: ["orders.read", "orders.write", "customers.read", "stores.read", "stores.stock.read", "service.tickets.read", "service.tickets.write", "catalog.products.read"],
+    permissions: ["orders.read", "orders.write", "customers.read", "stores.read", "stores.stock.read", "service.tickets.read", "service.tickets.write", "rfp.read", "catalog.products.read"],
   },
   {
     key: "customer",

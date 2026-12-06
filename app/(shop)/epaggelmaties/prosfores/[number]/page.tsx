@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { STATUS_LABEL } from "@/lib/rfp/core";
+import { CUSTOMER_STATUS_LABEL } from "@/lib/rfp/core";
 import { eur, VAT_PERCENT } from "@/lib/rfp/quote";
 import { customerQuote, NOT_B2B, requireB2b } from "@/lib/rfp/store";
 import { AskChanges, QuoteLines } from "@/components/rfp/QuoteLines";
@@ -44,7 +44,7 @@ export default async function ProsforaPage({ params }: { params: Promise<{ numbe
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1 className="m-0 font-heading font-extrabold text-eu-ink text-[length:var(--fs-28)]">Προσφορά {rfp.number}</h1>
           {rfp.title && <span className="text-eu-ink-3 text-[length:var(--fs-17)]">{rfp.title}</span>}
-          <span className="ml-auto font-bold text-eu-muted text-[length:var(--fs-15)]">{STATUS_LABEL[rfp.status] ?? rfp.status}</span>
+          <span className="ml-auto font-bold text-eu-muted text-[length:var(--fs-15)]">{CUSTOMER_STATUS_LABEL[rfp.status] ?? rfp.status}</span>
         </div>
         <p className="m-0 text-eu-ink-3 text-[length:var(--fs-15)]">
           {expired ? <strong className="text-eu-amber">Η ισχύς της προσφοράς έληξε στις {dt(until)} — τηλεφωνήστε μας για ανανέωση.</strong> : <>Ισχύει έως <strong>{dt(until)}</strong>. Όλες οι τιμές είναι <strong>χωρίς ΦΠΑ</strong>.</>}

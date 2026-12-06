@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Euronics Wellness · σχέδιο για έγκριση</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap&subset=greek" rel="stylesheet">
+<style>
+/* ---------- tokens: Euronics (από globals.css) + Wellness ---------- */
+:root{
+  --eu-navy:#122a58;--eu-blue:#1d428a;--eu-blue-light:#3663b4;--eu-yellow:#f1c400;--eu-red:#de3220;
+  --eu-ink:#1a1a1a;--eu-ink-2:#2b2b2b;--eu-ink-3:#4d4d4d;--eu-muted:#6d6d6d;--eu-surface:#f7f7f7;--eu-chip:#eef2f9;
+  --eu-line:#e2e2e2;--eu-line-2:#ebebeb;--eu-on-dark:#dce4f2;
+  --fs-12:clamp(0.75rem,0.837rem - 0.1087vw,0.8125rem);--fs-13:clamp(0.8125rem,0.8995rem - 0.1087vw,0.875rem);
+  --fs-14:clamp(0.875rem,0.962rem - 0.1087vw,0.9375rem);--fs-15:clamp(0.9375rem,1.0245rem - 0.1087vw,1rem);
+  --fs-16:1rem;--fs-17:1.0625rem;--fs-18:1.125rem;--fs-20:1.25rem;
+  --fs-22:clamp(1.0725rem,0.9541rem + 0.5261vw,1.375rem);--fs-24:clamp(1.17rem,1.0409rem + 0.5739vw,1.5rem);
+  --fs-28:clamp(1.375rem,1.2283rem + 0.6522vw,1.75rem);--fs-36:clamp(1.755rem,1.5613rem + 0.8609vw,2.25rem);
+  --fs-44:clamp(2.145rem,1.9083rem + 1.0522vw,2.75rem);--fs-56:clamp(2.4rem,2.0rem + 1.6vw,3.5rem);
+
+  /* Wellness: ζεστά ουδέτερα + sage */
+  --w-bg:#edf4f3;--w-card:#ffffff;--w-sand:#dfecea;--w-sand-2:#c8dcd8;
+  --w-ink:#0f1f1d;--w-ink-2:#203734;--w-mut:#4d6a67;
+  --w-line:rgba(18,35,34,.13);--w-line-soft:rgba(18,35,34,.08);
+  --w-green:#087567;         /* accent κείμενο/κουμπιά — 4.5:1 σε w-bg */
+  --w-green-deep:#064e49;
+  --w-green-soft:#cfe7e2;
+  --w-hero-a:#cdeeea;--w-hero-b:#f0faf9;
+  --zone-ok:#0a8a66;--zone-warn:#c9881c;--zone-bad:#d64b39;
+  --zone-ok-bg:#dcf3ec;--zone-warn-bg:#faf0d8;--zone-bad-bg:#fbe5e0;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--eu-surface);color:var(--eu-ink);font-family:Manrope,"Century Gothic",Arial,sans-serif;font-size:var(--fs-14);line-height:1.5;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0} ul,ol{padding:0;list-style:none}
+button,input,select{font:inherit;color:inherit} button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.i.s{width:16px;height:16px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mut{color:var(--w-mut)} .sm{font-size:var(--fs-13)} .xs{font-size:var(--fs-12)}
+:focus-visible{outline:3px solid var(--eu-blue-light);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+/* ---------- χάρτης mockup ---------- */
+.flow{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--eu-line);padding:8px 24px;display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end}
+.flow .ph{display:grid;gap:4px}
+.flow .ph>span{font-size:var(--fs-12);font-weight:600;color:var(--eu-muted)}
+.flow .ph>div{display:flex;gap:4px;flex-wrap:wrap}
+.flow button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 4px;border-radius:16px;border:1px solid var(--eu-line);background:#fff;font-size:var(--fs-13);font-weight:500;white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.flow button b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--eu-chip);color:var(--eu-navy);font-weight:600;font-size:var(--fs-12)}
+.flow button[aria-current=step]{background:var(--w-green-deep);border-color:var(--w-green-deep);color:#fff;font-weight:600}
+.flow button[aria-current=step] b{background:#fff;color:var(--w-green-deep)}
+.cap{max-width:1280px;margin:0 auto;padding:16px 24px 0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.cap h2{font-size:var(--fs-16);font-weight:600}
+.cap p{color:var(--eu-muted);font-size:var(--fs-13)}
+
+/* ---------- κέλυφος site ---------- */
+.site{background:var(--w-bg);border:1px solid var(--eu-line);border-radius:14px;max-width:1280px;margin:12px auto 48px;overflow:hidden}
+.topbar{background:#fff;border-bottom:1px solid var(--eu-line-2);padding:0 28px;display:flex;align-items:center;gap:24px;min-height:56px}
+.topbar .logo{font-weight:700;font-size:var(--fs-20);color:var(--eu-navy);letter-spacing:-.01em}
+.topbar .logo span{color:var(--eu-red)}
+.topbar nav{display:flex;gap:20px;color:var(--eu-ink-3);font-size:var(--fs-13);font-weight:500}
+.topbar nav .on{color:var(--w-green-deep);font-weight:600}
+.topbar .right{margin-left:auto;display:flex;gap:16px;color:var(--eu-ink-3)}
+.subnav{background:var(--w-bg);border-bottom:1px solid var(--w-line-soft);padding:0 28px;display:flex;gap:4px;align-items:center;min-height:46px;color:var(--w-ink-2);font-size:var(--fs-13);font-weight:500;overflow-x:auto}
+.subnav b{color:var(--w-green-deep);font-weight:700;margin-right:16px;font-size:var(--fs-14);display:flex;align-items:center;gap:8px}
+.subnav a{padding:6px 12px;border-radius:16px;white-space:nowrap}
+.subnav a.on{background:var(--w-green-soft);color:var(--w-green-deep);font-weight:600}
+.wrap{padding:28px;display:grid;gap:40px;color:var(--w-ink)}
+
+/* ---------- hero ---------- */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);border-radius:16px;overflow:hidden;min-height:430px;background:#05302c}
+.hero>img.bgp{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center right}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(4,38,35,.93) 0%,rgba(4,38,35,.6) 48%,rgba(4,38,35,.08) 80%)}
+.hero .txt,.hero .vis{position:relative;z-index:1}
+.hero .txt{padding:48px;display:grid;gap:16px;align-content:center;justify-items:start}
+.hero .kick{font-size:var(--fs-13);font-weight:600;color:#8fd4c8;display:flex;align-items:center;gap:8px}
+.hero h1{font-size:var(--fs-56);line-height:1.08;font-weight:600;color:#fff;letter-spacing:-.02em;max-width:12ch}
+.hero p{color:#d6e8e3;max-width:42ch;font-size:var(--fs-15)}
+.hero .cta{display:flex;gap:12px;margin-top:8px;align-items:center}
+.hero .btn.pri{background:#fff;color:var(--w-green-deep)}
+.hero .btn.pri:hover{background:#dcefe9}
+.hero .btn.sec{border-color:rgba(255,255,255,.5);color:#fff}
+.hero .btn.sec:hover{border-color:#fff;color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:12px;border:1px solid transparent;font-size:var(--fs-14);font-weight:600;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
+.btn.pri{background:var(--w-green-deep);color:#fff}
+.btn.pri:hover{background:var(--w-green)}
+.btn.sec{background:transparent;border-color:var(--w-line);color:var(--w-ink-2)}
+.btn.sec:hover{border-color:var(--w-green);color:var(--w-green-deep)}
+.hero .vis{position:relative;display:grid;place-items:center;padding:32px}
+.scale-card{background:#fff;border-radius:20px;box-shadow:0 18px 40px rgba(6,78,73,.16);padding:24px 26px;width:min(320px,100%);display:grid;gap:14px}
+.scale-card .lbl{display:flex;justify-content:space-between;align-items:baseline;color:var(--w-mut);font-size:var(--fs-12);font-weight:600}
+.scale-card .big{font-size:var(--fs-44);font-weight:600;letter-spacing:-.02em;color:var(--w-ink);line-height:1}
+.scale-card .big small{font-size:var(--fs-16);font-weight:500;color:var(--w-mut)}
+.scale-card .delta{color:var(--zone-ok);font-weight:600;font-size:var(--fs-13);display:flex;align-items:center;gap:6px}
+.scale-card svg.spark{width:100%;height:56px}
+.scale-card .foot{border-top:1px solid var(--w-line-soft);padding-top:12px;display:flex;justify-content:space-between;color:var(--w-mut);font-size:var(--fs-12)}
+.scale-card .foot b{color:var(--w-ink-2);font-weight:600;font-size:var(--fs-13)}
+
+/* ---------- κοινά sections site ---------- */
+.sec-h{display:flex;align-items:baseline;gap:16px}
+.sec-h h2{font-size:var(--fs-24);font-weight:600;color:var(--w-ink);letter-spacing:-.01em}
+.sec-h a{margin-left:auto;color:var(--w-green-deep);font-weight:600;font-size:var(--fs-13);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.themes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.theme{background:var(--w-card);border:1px solid var(--w-line-soft);border-radius:16px;overflow:hidden;display:grid;align-content:start;transition:border-color .15s var(--ease)}
+.theme .tph{display:block;height:136px}
+.theme .tph img{width:100%;height:100%;object-fit:cover;display:block}
+.theme .tin{padding:16px 20px 20px;display:grid;gap:8px}
+.theme:hover{border-color:var(--w-green)}
+.theme .ic{width:44px;height:44px;border-radius:12px;background:var(--w-green-soft);color:var(--w-green-deep);display:grid;place-items:center}
+.theme h3{font-size:var(--fs-16);font-weight:600;color:var(--w-ink)}
+.theme p{color:var(--w-mut);font-size:var(--fs-13)}
+.theme .n{color:var(--w-green-deep);font-size:var(--fs-12);font-weight:600}
+.prods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.prod{background:#fff;border:1px solid var(--eu-line-2);border-radius:14px;overflow:hidden;display:grid;grid-template-rows:150px auto}
+.prod .ph{background:var(--w-sand);display:grid;place-items:center;color:var(--w-mut)}
+.prod .ph svg{width:64px;height:64px;stroke-width:1.2}
+.prod .in{padding:14px 16px 16px;display:grid;gap:4px}
+.prod .b{font-size:var(--fs-12);color:var(--w-mut);font-weight:600}
+.prod h4{font-size:var(--fs-14);font-weight:600;color:var(--eu-ink-2);line-height:1.35}
+.prod .pr{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.prod .pr b{font-size:var(--fs-18);font-weight:700;color:var(--eu-ink)}
+.prod .pr s{color:var(--w-mut);font-size:var(--fs-13)}
+.prod .av{color:var(--zone-ok);font-size:var(--fs-12);font-weight:600;display:flex;gap:6px;align-items:center}
+.duo{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px}
+.calc-teaser{background:var(--w-green-deep);color:#fff;border-radius:16px;padding:32px;display:grid;gap:14px;align-content:center;justify-items:start}
+.calc-teaser h3{font-size:var(--fs-28);font-weight:600;letter-spacing:-.01em;max-width:18ch}
+.calc-teaser p{color:#cdddd0;max-width:46ch;font-size:var(--fs-14)}
+.calc-teaser .btn{background:#fff;color:var(--w-green-deep)}
+.mag{background:var(--w-sand);border-radius:16px;padding:28px;display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:center}
+.mag .cover{position:relative;overflow:hidden;width:120px;height:160px;border-radius:8px;background:linear-gradient(160deg,#064e49,#0a7e73);box-shadow:0 10px 24px rgba(6,78,73,.28);color:#fff;padding:12px;display:grid;align-content:space-between;font-weight:600}
+.mag .cover span{font-size:var(--fs-12);opacity:.85}
+.mag .cover b{font-size:var(--fs-15);line-height:1.3}
+.mag .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mag .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(4,36,33,.88),rgba(4,36,33,.18))}
+.mag .cover span,.mag .cover b{position:relative;z-index:1}
+.mag h3{font-size:var(--fs-18);font-weight:600;color:var(--w-ink)}
+.mag p{color:var(--w-mut);font-size:var(--fs-13);margin:6px 0 12px}
+.mag .row{display:flex;gap:10px}
+.mag .row .btn{white-space:nowrap}
+.arts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mix{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.mix .feat{grid-column:span 2;grid-row:span 2}
+.mcard{position:relative;border-radius:16px;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:20px;min-height:230px}
+.mcard::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(4,30,27,.72),rgba(4,30,27,.08) 60%)}
+.mcard>*{position:relative;z-index:1}
+.mcard img.bgp{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.mcard .tag{align-self:flex-start;background:rgba(0,0,0,.3);border-radius:12px;padding:3px 10px;font-size:var(--fs-12);font-weight:600;display:flex;gap:6px;align-items:center}
+.mcard h3{font-size:var(--fs-24);font-weight:600;line-height:1.2;letter-spacing:-.01em;max-width:20ch}
+.mcard h4{font-size:var(--fs-15);font-weight:600;line-height:1.3}
+.mcard .withp{display:flex;gap:8px;flex-wrap:wrap}
+.mcard .withp span{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.92);color:var(--w-ink);border-radius:12px;padding:6px 12px;font-size:var(--fs-12);font-weight:600}
+.mcard .withp b{color:var(--w-green-deep)}
+.mcard .play{position:absolute;top:calc(50% - 26px);left:calc(50% - 26px);width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;color:var(--w-green-deep);z-index:1}
+.mcard .play svg{width:20px;height:20px;fill:currentColor;stroke:none;margin-left:3px}
+.bg-a{background:linear-gradient(160deg,#2db3a1,#0b7f74)}
+.bg-b{background:linear-gradient(160deg,#e9c583,#c08f3e)}
+.bg-c{background:linear-gradient(160deg,#7fb4c9,#44798f)}
+.bg-d{background:linear-gradient(160deg,#9fb87c,#5e7f4c)}
+.art{background:#fff;border:1px solid var(--w-line-soft);border-radius:14px;overflow:hidden}
+.art .ph{height:140px;display:grid;place-items:end start;padding:12px;color:#fff;font-size:var(--fs-12);font-weight:600}
+.art .ph.a{background:linear-gradient(160deg,#2db3a1,#0b7f74)}
+.art .ph.b{background:linear-gradient(160deg,#e9c583,#c08f3e)}
+.art .ph.c{background:linear-gradient(160deg,#7fb4c9,#44798f)}
+.art .ph span{background:rgba(0,0,0,.28);border-radius:12px;padding:3px 10px}
+.art .in{padding:16px;display:grid;gap:6px}
+.art h4{font-size:var(--fs-15);font-weight:600;color:var(--w-ink);line-height:1.4}
+.art p{color:var(--w-mut);font-size:var(--fs-13)}
+
+/* ---------- υπολογιστές ---------- */
+.calc-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:16px;align-items:start}
+.card{background:var(--w-card);border:1px solid var(--w-line-soft);border-radius:16px;padding:24px}
+.card>h3{font-size:var(--fs-18);font-weight:600;color:var(--w-ink);display:flex;align-items:center;gap:10px}
+.card>h3 .ic{width:36px;height:36px;border-radius:10px;background:var(--w-green-soft);color:var(--w-green-deep);display:grid;place-items:center}
+.card .sub{color:var(--w-mut);font-size:var(--fs-13);margin:4px 0 0 46px}
+.calc-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:20px;align-items:center}
+.sliders{display:grid;gap:18px}
+.sl{display:grid;gap:8px}
+.sl .t{display:flex;justify-content:space-between;align-items:baseline}
+.sl label{font-size:var(--fs-13);font-weight:600;color:var(--w-ink-2)}
+.sl output{font-weight:700;color:var(--w-green-deep);font-size:var(--fs-15)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--w-green) 0 var(--p,50%),var(--w-sand-2) var(--p,50%) 100%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--w-green-deep);margin-top:-8px;box-shadow:0 2px 6px rgba(6,78,73,.28)}
+.seg{display:inline-flex;border:1px solid var(--w-line);border-radius:10px;overflow:hidden}
+.seg button{min-height:36px;padding:0 16px;background:#fff;border:0;font-weight:600;font-size:var(--fs-13);color:var(--w-mut)}
+.seg button[aria-pressed=true]{background:var(--w-green-deep);color:#fff}
+select.inp{min-height:40px;border:1px solid var(--w-line);border-radius:10px;padding:0 12px;background:#fff;width:100%}
+.gaugebox{display:grid;gap:6px;justify-items:center}
+.gaugebox svg{width:100%;max-width:340px;height:auto}
+.g-val{font-size:var(--fs-44);font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--w-ink)}
+.g-lab{font-weight:600;font-size:var(--fs-14);padding:4px 14px;border-radius:14px}
+.g-lab.ok{background:var(--zone-ok-bg);color:var(--zone-ok)}
+.g-lab.warn{background:var(--zone-warn-bg);color:var(--zone-warn)}
+.g-lab.bad{background:var(--zone-bad-bg);color:var(--zone-bad)}
+.g-note{color:var(--w-mut);font-size:var(--fs-13);text-align:center;max-width:36ch}
+.range-pill{display:flex;gap:8px;align-items:center;background:var(--w-sand);border-radius:12px;padding:10px 16px;font-size:var(--fs-13);color:var(--w-ink-2)}
+.range-pill b{color:var(--w-green-deep)}
+.reco{display:grid;gap:12px}
+.reco h4{font-size:var(--fs-14);font-weight:600;color:var(--w-ink)}
+.reco .mini{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--eu-line-2);border-radius:12px;padding:10px}
+.reco .mini .ph{width:64px;height:64px;border-radius:8px;background:var(--w-sand);display:grid;place-items:center;color:var(--w-mut)}
+.reco .mini h5{font-size:var(--fs-13);font-weight:600;color:var(--eu-ink-2)}
+.reco .mini .b{font-size:var(--fs-12);color:var(--w-mut)}
+.reco .mini .pr{font-weight:700;font-size:var(--fs-15);color:var(--eu-ink)}
+.tdee-out{display:grid;gap:12px}
+.tdee-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.tdee-row .k{font-size:var(--fs-13);font-weight:600;color:var(--w-ink-2);width:150px}
+.tdee-row .bar{display:block;height:10px;border-radius:5px;background:var(--w-sand-2);overflow:hidden}
+.tdee-row .bar i{display:block;height:100%;border-radius:5px;background:var(--w-green);transition:width .5s var(--ease)}
+.tdee-row output{font-weight:700;color:var(--w-ink);min-width:110px;text-align:right}
+.whtr-bar{position:relative;height:14px;border-radius:7px;margin:26px 8px 8px;background:linear-gradient(to right,var(--zone-warn-bg) 0 18%,var(--zone-ok-bg) 18% 52%,var(--zone-warn-bg) 52% 72%,var(--zone-bad-bg) 72% 100%)}
+.whtr-bar .mk{position:absolute;top:-7px;width:4px;height:28px;border-radius:2px;background:var(--w-ink);transition:left .4s var(--ease)}
+.whtr-scale{display:flex;justify-content:space-between;color:var(--w-mut);font-size:var(--fs-12);margin:0 8px}
+.disclaimer{background:var(--w-sand);border-radius:12px;padding:14px 18px;color:var(--w-ink-2);font-size:var(--fs-13);display:flex;gap:10px;align-items:flex-start}
+.disclaimer svg{margin-top:2px;color:var(--w-green-deep)}
+
+/* ---------- My Wellness ---------- */
+.mw-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.mw-head h2{font-size:var(--fs-28);font-weight:600;letter-spacing:-.01em;color:var(--w-ink)}
+.mw-head .priv{display:flex;gap:8px;align-items:center;color:var(--w-mut);font-size:var(--fs-13);background:var(--w-green-soft);color:var(--w-green-deep);border-radius:16px;padding:6px 14px;font-weight:600}
+.mw-head .btn{margin-left:auto}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.stat{background:#fff;border:1px solid var(--w-line-soft);border-radius:16px;padding:18px 20px;display:grid;gap:6px;align-content:start}
+.stat .k{color:var(--w-mut);font-size:var(--fs-13);font-weight:600}
+.stat .v{font-size:var(--fs-36);font-weight:700;letter-spacing:-.02em;line-height:1.05;color:var(--w-ink)}
+.stat .v small{font-size:var(--fs-15);font-weight:500;color:var(--w-mut)}
+.stat .d{font-size:var(--fs-13);font-weight:600;display:flex;align-items:center;gap:6px}
+.stat .d.down{color:var(--zone-ok)} .stat .d.up{color:var(--zone-warn)} .stat .d.flat{color:var(--w-mut)}
+.rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ring{display:grid;justify-items:center;gap:4px}
+.ring .hold{position:relative;width:92px;height:92px;display:grid;place-items:center}
+.ring svg{position:absolute;inset:0;width:92px;height:92px}
+.ring .rv{font-weight:700;font-size:var(--fs-15);color:var(--w-ink);position:relative}
+.ring .rk{color:var(--w-mut);font-size:var(--fs-12);font-weight:600}
+.mw-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,.55fr);gap:16px;align-items:start}
+.chart-card{background:#fff;border:1px solid var(--w-line-soft);border-radius:16px;padding:22px;display:grid;gap:14px}
+.chart-card .t{display:flex;align-items:center;gap:12px}
+.chart-card h3{font-size:var(--fs-16);font-weight:600;color:var(--w-ink)}
+.chart-card .seg{margin-left:auto}
+.chart-card .seg button{min-height:32px;padding:0 14px}
+.chartwrap{position:relative}
+.chartwrap svg{width:100%;height:auto;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--w-ink);color:#fff;border-radius:8px;padding:6px 10px;font-size:var(--fs-12);font-weight:600;transform:translate(-50%,-120%);white-space:nowrap;opacity:0;transition:opacity .12s var(--ease)}
+.tip small{display:block;font-weight:500;color:#cfd4c6}
+.goal{background:#fff;border:1px solid var(--w-line-soft);border-radius:16px;padding:20px;display:grid;gap:12px}
+.goal h3{font-size:var(--fs-15);font-weight:600;color:var(--w-ink)}
+.goal .gbar{height:12px;border-radius:6px;background:var(--w-sand-2);overflow:hidden}
+.goal .gbar i{display:block;height:100%;background:var(--w-green);border-radius:6px;width:0;transition:width 1s var(--ease)}
+.goal .gm{display:flex;justify-content:space-between;color:var(--w-mut);font-size:var(--fs-12)}
+.goal p{color:var(--w-ink-2);font-size:var(--fs-13)}
+.mlist{background:#fff;border:1px solid var(--w-line-soft);border-radius:16px;overflow:hidden}
+.mlist h3{font-size:var(--fs-15);font-weight:600;padding:16px 20px;border-bottom:1px solid var(--w-line-soft);color:var(--w-ink);display:flex;align-items:center}
+.mlist h3 .btn{margin-left:auto;min-height:34px;padding:0 14px;font-size:var(--fs-13)}
+.mlist li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--w-line-soft)}
+.mlist li:last-child{border-bottom:0}
+.mlist .dt{color:var(--w-mut);font-size:var(--fs-13)}
+.mlist .vals{display:flex;gap:16px;font-size:var(--fs-13);color:var(--w-ink-2);flex-wrap:wrap}
+.mlist .vals b{font-weight:700;color:var(--w-ink)}
+.mlist .acts{display:flex;gap:4px}
+.icobtn{width:34px;height:34px;border-radius:8px;border:0;background:transparent;color:var(--w-mut);display:grid;place-items:center;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.icobtn:hover{background:var(--w-sand);color:var(--w-ink)}
+.consent{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.consent .card h3{font-size:var(--fs-16)}
+.consent .pts{display:grid;gap:10px;margin:14px 0 18px}
+.consent .pts li{display:flex;gap:10px;align-items:flex-start;color:var(--w-ink-2);font-size:var(--fs-13)}
+.consent .pts svg{color:var(--w-green-deep);margin-top:2px}
+.formrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.formrow .f{display:grid;gap:6px}
+.formrow label{font-size:var(--fs-12);font-weight:600;color:var(--w-ink-2)}
+.formrow input{min-height:40px;border:1px solid var(--w-line);border-radius:10px;padding:0 12px;background:#fff;width:100%}
+
+/* ---------- διαχείριση ---------- */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1280px;margin:12px auto 48px;border:1px solid var(--eu-line);border-radius:14px;overflow:hidden;background:#fff;min-height:720px}
+.side{background:var(--eu-navy);color:#fff;padding:20px 12px;display:grid;gap:4px;align-content:start}
+.side .logo{font-weight:600;font-size:var(--fs-20);padding:0 12px 16px}
+.side .grp{min-height:36px;padding:0 12px;display:flex;align-items:center;font-size:var(--fs-12);font-weight:600;color:var(--eu-yellow)}
+.side li{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 12px;border-radius:8px;color:var(--eu-on-dark);font-size:var(--fs-13)}
+.side li.on{background:#fff;color:var(--eu-navy);font-weight:600}
+.side li.new::after{content:"νέο";margin-left:auto;font-size:var(--fs-12);font-weight:600;background:var(--eu-yellow);color:var(--eu-navy);border-radius:10px;padding:0 8px}
+.side li.on.new::after{display:none}
+.page{padding:20px 24px 40px;display:grid;gap:16px;align-content:start;background:var(--eu-surface)}
+.page .ph-h{display:flex;align-items:center;gap:12px}
+.page .ph-h h2{font-size:var(--fs-20);font-weight:600}
+.page .ph-h .btn{margin-left:auto;min-height:36px}
+.btn.navy{background:var(--eu-navy);color:#fff;border-color:var(--eu-navy)}
+.admin-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.zlist{background:#fff;border:1px solid var(--eu-line-2);border-radius:12px;overflow:hidden}
+.zlist header{padding:12px 16px;border-bottom:1px solid var(--eu-line-2);font-weight:600;font-size:var(--fs-13);color:var(--eu-ink-3)}
+.zlist li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--eu-line-2);font-size:var(--fs-13)}
+.zlist li:last-child{border-bottom:0}
+.zlist li.on{background:var(--eu-chip)}
+.zlist .grip{color:#b9b9b9;cursor:grab}
+.zlist .nm{font-weight:600;color:var(--eu-ink-2)}
+.zlist .ds{color:var(--eu-muted);font-size:var(--fs-12)}
+.zlist .sw{margin-left:auto;width:36px;height:20px;border-radius:10px;background:var(--w-green);position:relative;flex:none}
+.zlist .sw::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.zlist .sw.off{background:#c9c9c9}
+.zlist .sw.off::after{right:auto;left:2px}
+.panel{background:#fff;border:1px solid var(--eu-line-2);border-radius:12px;padding:18px;display:grid;gap:14px}
+.panel h3{font-size:var(--fs-15);font-weight:600}
+.panel .f{display:grid;gap:6px}
+.panel label{font-size:var(--fs-12);font-weight:600;color:var(--eu-ink-3)}
+.panel input,.panel select{min-height:38px;border:1px solid var(--eu-line);border-radius:8px;padding:0 10px;background:#fff;width:100%}
+.panel .help{font-size:var(--fs-12);color:var(--eu-muted)}
+.pickrow{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--eu-chip);border-radius:14px;padding:4px 10px;font-size:var(--fs-12);font-weight:600;color:var(--eu-navy)}
+.chip button{border:0;background:none;color:var(--eu-muted);padding:0;display:grid}
+.note-admin{background:var(--warn-bg,#fbf0db);border:1px solid #e9cf9b;border-radius:10px;padding:10px 14px;font-size:var(--fs-12);color:#73480a;display:flex;gap:8px;align-items:flex-start}
+
+/* ---------- responsive ---------- */
+@media (max-width: 960px){
+  .hero,.duo,.calc-grid,.calc-body,.mw-grid,.consent,.admin-grid{grid-template-columns:minmax(0,1fr)}
+  .themes,.prods,.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mix{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .arts{grid-template-columns:minmax(0,1fr)}
+  .shell{grid-template-columns:minmax(0,1fr)} .side{display:none}
+  .hero .txt{padding:32px 24px}
+  .wrap{padding:20px}
+}
+@media (max-width: 560px){
+  .themes,.prods,.stats,.mix{grid-template-columns:minmax(0,1fr)}
+  .mix .feat{grid-column:auto;grid-row:auto}
+}
+</style>
+</head>
+<body>
+
+<header class="flow" role="tablist" aria-label="Οθόνες του σχεδίου">
+  <div class="ph"><span>Το site</span><div>
+    <button data-s="s1" aria-current="step"><b>1</b> Αρχική Wellness</button>
+    <button data-s="s2"><b>2</b> Υπολογιστές</button>
+  </div></div>
+  <div class="ph"><span>Ο πελάτης</span><div>
+    <button data-s="s3"><b>3</b> My Wellness</button>
+  </div></div>
+  <div class="ph"><span>Η διαχείριση</span><div>
+    <button data-s="s4"><b>4</b> Ζώνες Wellness</button>
+  </div></div>
+</header>
+
+<!-- ============ 1. LANDING ============ -->
+<section class="screen" id="s1">
+  <div class="cap"><h2>/wellness — η αρχική της ενότητας</h2><p>Ίδιο κέλυφος site, δική της ταυτότητα. Όλα τα προϊόντα από τον υπάρχοντα κατάλογο.</p></div>
+  <div class="site">
+    <div class="topbar">
+      <span class="logo">euronics<span>.</span></span>
+      <nav><a>Προϊόντα</a><a>Προσφορές</a><a class="on">Wellness</a><a>Blog</a><a>Καταστήματα</a></nav>
+      <div class="right">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <svg class="i" viewBox="0 0 24 24"><path d="M20 21a8 8 0 1 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+        <svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4A2 2 0 0 0 9.6 17h8.9a2 2 0 0 0 2-1.6L22 7H6"/></svg>
+      </div>
+    </div>
+    <div class="subnav">
+      <b><svg class="i s" viewBox="0 0 24 24"><path d="M12 21c4.5-3.2 7-6.8 7-10.5A7 7 0 0 0 5 10.5C5 14.2 7.5 17.8 12 21Z"/><path d="M12 13a2.5 2.5 0 1 0 0-5"/></svg> Euronics Wellness</b>
+      <a class="on">Αρχική</a><a>Υγιεινή διατροφή</a><a>Γυμναστική στο σπίτι</a><a>Smart health</a><a>Χαλάρωση</a><a>Υπολογιστές</a><a>My Wellness</a>
+    </div>
+    <div class="wrap">
+
+      <div class="hero">
+        <img class="bgp" src="img/hero.jpg" alt="">
+        <div class="txt">
+          <span class="kick"><svg class="i s" viewBox="0 0 24 24"><path d="M12 3v2M5.6 5.6l1.4 1.4M3 12h2M18.4 5.6 17 7M19 12h2M12 21a6 6 0 0 0 6-6c0-3-2.5-5.5-6-9-3.5 3.5-6 6-6 9a6 6 0 0 0 6 6Z"/></svg> Euronics Wellness</span>
+          <h1>Ζήσε καλύτερα, κάθε μέρα.</h1>
+          <p>Συσκευές, εργαλεία και ιδέες για πιο υγιεινή διατροφή, κίνηση και ξεκούραση — με μετρήσεις που βλέπεις μόνο εσύ.</p>
+          <div class="cta">
+            <a class="btn pri">Υπολόγισε τον δείκτη σου</a>
+            <a class="btn sec">Δες τα προϊόντα</a>
+          </div>
+        </div>
+        <div class="vis">
+          <div class="scale-card">
+            <div class="lbl"><span>Σημερινή ζύγιση</span><span class="mono">07:42</span></div>
+            <div class="big">86,8 <small>κιλά</small></div>
+            <div class="delta"><svg class="i s" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7 7 7-7"/></svg> −0,4 κιλά από την περασμένη εβδομάδα</div>
+            <svg class="spark" viewBox="0 0 280 56" aria-hidden="true">
+              <path id="sparkA" fill="none" stroke="#0a7e73" stroke-width="2" stroke-linecap="round"/>
+              <path id="sparkF" fill="#0a7e73" opacity=".12"/>
+            </svg>
+            <div class="foot"><span>Λίπος <b>24,1 %</b></span><span>Μύες <b>38,2 %</b></span><span>Νερό <b>52,4 %</b></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-h" style="margin-bottom:16px"><h2>Τέσσερις δρόμοι για να ξεκινήσεις</h2></div>
+        <div class="themes">
+          <a class="theme"><span class="tph"><img src="img/food.jpg" alt=""></span><span class="tin"><h3>Υγιεινή διατροφή</h3><p>Air fryers, blenders, αποχυμωτές, ζυγαριές κουζίνας, ατμομάγειρες.</p><span class="n">214 προϊόντα</span></span></a>
+          <a class="theme"><span class="tph"><img src="img/fitness.jpg" alt=""></span><span class="tin"><h3>Γυμναστική στο σπίτι</h3><p>Διάδρομοι, walking pads, ποδήλατα, όργανα και αξεσουάρ.</p><span class="n">68 προϊόντα</span></span></a>
+          <a class="theme"><span class="tph"><img src="img/scale.jpg" alt=""></span><span class="tin"><h3>Smart health</h3><p>Έξυπνες ζυγαριές, smartwatches, fitness trackers, πιεσόμετρα.</p><span class="n">126 προϊόντα</span></span></a>
+          <a class="theme"><span class="tph"><img src="img/relax.jpg" alt=""></span><span class="tin"><h3>Χαλάρωση &amp; φροντίδα</h3><p>Συσκευές μασάζ, καθαριστές αέρα, υγραντήρες, περιποίηση.</p><span class="n">93 προϊόντα</span></span></a>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-h" style="margin-bottom:16px"><h2>Προϊόντα και ιδέες, μαζί</h2><a>Όλο το περιεχόμενο <svg class="i s" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+        <div class="mix">
+          <a class="mcard feat bg-a">
+            <img class="bgp" src="img/food.jpg" alt="">
+            <span class="tag"><svg class="i s" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2Z"/><path d="M8 7h7M8 11h7"/></svg> Οδηγός · 6′ διάβασμα</span>
+            <h3>Πρωινά με περισσότερη πρωτεΐνη, χωρίς πολλή σκέψη</h3>
+            <div class="withp"><span>Philips Blender 5000 <b>79,90 €</b></span><span>Ζυγαριά κουζίνας <b>24,90 €</b></span></div>
+          </a>
+          <div class="prod"><div class="ph"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M9 6h6"/></svg></div><div class="in"><span class="b">Philips</span><h4>Airfryer 5000 Series XL 6,2L</h4><div class="pr"><b>169,90 €</b><s>219,00 €</s></div><span class="av"><svg class="i s" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg> Παράδοση 1–3 ημέρες</span></div></div>
+          <div class="prod"><div class="ph"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 8h6"/></svg></div><div class="in"><span class="b">Withings</span><h4>Body Smart ζυγαριά σύστασης</h4><div class="pr"><b>89,95 €</b></div><span class="av"><svg class="i s" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg> Άμεσα διαθέσιμο</span></div></div>
+          <a class="mcard bg-c">
+            <img class="bgp" src="img/fitness.jpg" alt="">
+            <span class="play"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8Z"/></svg></span>
+            <span class="tag"><svg class="i s" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="3"/><path d="m17 10 4-2v8l-4-2"/></svg> Video · 4:32</span>
+            <h4>Σωστή στάση και ρυθμός στο walking pad</h4>
+            <div class="withp"><span>WalkingPad R2 <b>549,00 €</b></span></div>
+          </a>
+          <div class="prod"><div class="ph"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="5" width="10" height="14" rx="4"/><path d="M12 2v3M12 19v3"/></svg></div><div class="in"><span class="b">Garmin</span><h4>Venu Sq 2 GPS smartwatch</h4><div class="pr"><b>199,00 €</b><s>249,00 €</s></div><span class="av"><svg class="i s" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg> Άμεσα διαθέσιμο</span></div></div>
+          <a class="mcard bg-b">
+            <img class="bgp" src="img/recipe.jpg" alt="">
+            <span class="tag"><svg class="i s" viewBox="0 0 24 24"><path d="M3 11h18M5 11a7 7 0 0 1 14 0M8 19h8"/></svg> Συνταγή · Air fryer</span>
+            <h4>Τραγανά λαχανικά σε 18 λεπτά, με 1 κουταλιά λάδι</h4>
+            <div class="withp"><span>Airfryer 5000 XL <b>169,90 €</b></span></div>
+          </a>
+          <div class="prod"><div class="ph"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="14" width="18" height="5" rx="2.5"/><path d="M7 14V9a5 5 0 0 1 10 0v5"/></svg></div><div class="in"><span class="b">Kingsmith</span><h4>WalkingPad R2 αναδιπλούμενος</h4><div class="pr"><b>549,00 €</b></div><span class="av"><svg class="i s" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg> Παράδοση 1–3 ημέρες</span></div></div>
+          <a class="mcard bg-d">
+            <img class="bgp" src="img/scale.jpg" alt="">
+            <span class="tag"><svg class="i s" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2Z"/><path d="M8 7h7M8 11h7"/></svg> Οδηγός αγοράς</span>
+            <h4>Έξυπνη ζυγαριά: τι μετράει στα αλήθεια και τι όχι</h4>
+            <div class="withp"><span>3 προτάσεις από 34,99 €</span></div>
+          </a>
+        </div>
+        <p class="xs mut" style="margin-top:10px">Οι φωτογραφίες είναι ενδεικτικές (AI) — στο πραγματικό site έρχονται από το Blog και τη βιβλιοθήκη πολυμέσων.</p>
+      </div>
+
+      <div class="duo">
+        <div class="calc-teaser">
+          <h3>Πόσες θερμίδες χρειάζεσαι στα αλήθεια;</h3>
+          <p>Πέντε εργαλεία για BMI, μεταβολισμό, ημερήσιες θερμίδες και αναλογία μέσης — χωρίς εγγραφή, χωρίς να αποθηκεύεται τίποτα.</p>
+          <a class="btn">Δοκίμασε τους υπολογιστές</a>
+        </div>
+        <div class="mag">
+          <div class="cover"><img src="img/relax.jpg" alt=""><span>Τεύχος 01 · Χειμώνας</span><b>Wellness — Ζέσταμα από μέσα</b></div>
+          <div>
+            <h3>Το περιοδικό Wellness</h3>
+            <p>Συνταγές, προπονήσεις και οι προσφορές της εποχής, σε ψηφιακό τεύχος που ξεφυλλίζεις.</p>
+            <div class="row"><a class="btn pri" style="min-height:38px">Ξεφύλλισέ το</a><a class="btn sec" style="min-height:38px">Κατέβασε το PDF</a></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. ΥΠΟΛΟΓΙΣΤΕΣ ============ -->
+<section class="screen" id="s2" hidden>
+  <div class="cap"><h2>/wellness/ypologistes — διαδραστικά εργαλεία</h2><p>Όλα υπολογίζονται ζωντανά στη σελίδα. Τίποτα δεν αποθηκεύεται, τίποτα δεν φεύγει από τη συσκευή. Δοκίμασε τα sliders.</p></div>
+  <div class="site">
+    <div class="topbar">
+      <span class="logo">euronics<span>.</span></span>
+      <nav><a>Προϊόντα</a><a>Προσφορές</a><a class="on">Wellness</a><a>Blog</a><a>Καταστήματα</a></nav>
+    </div>
+    <div class="subnav">
+      <b><svg class="i s" viewBox="0 0 24 24"><path d="M12 21c4.5-3.2 7-6.8 7-10.5A7 7 0 0 0 5 10.5C5 14.2 7.5 17.8 12 21Z"/><path d="M12 13a2.5 2.5 0 1 0 0-5"/></svg> Euronics Wellness</b>
+      <a>Αρχική</a><a>Υγιεινή διατροφή</a><a>Γυμναστική στο σπίτι</a><a>Smart health</a><a>Χαλάρωση</a><a class="on">Υπολογιστές</a><a>My Wellness</a>
+    </div>
+    <div class="wrap">
+
+      <div class="calc-grid">
+        <!-- BMI -->
+        <div class="card">
+          <h3><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 1 9-9"/><path d="M12 12l5-3"/></svg></span> Δείκτης μάζας σώματος (BMI)</h3>
+          <p class="sub">Μια πρώτη εικόνα για τη σχέση βάρους και ύψους σου</p>
+          <div class="calc-body">
+            <div class="sliders">
+              <div class="sl"><div class="t"><label for="bmi-h">Ύψος</label><output id="bmi-h-out">178 εκ.</output></div><input type="range" id="bmi-h" min="140" max="210" value="178"></div>
+              <div class="sl"><div class="t"><label for="bmi-w">Βάρος</label><output id="bmi-w-out">86,8 κιλά</output></div><input type="range" id="bmi-w" min="40" max="160" value="87" step="0.5"></div>
+              <div class="range-pill"><svg class="i s" viewBox="0 0 24 24"><path d="M3 12h18M7 9v6M17 9v6"/></svg><span>Για το ύψος σου, εύρος αναφοράς <b id="bmi-range">58,6 – 79,2 κιλά</b></span></div>
+            </div>
+            <div class="gaugebox">
+              <svg id="bmi-gauge" viewBox="0 0 340 200" role="img" aria-label="Μετρητής δείκτη μάζας σώματος"></svg>
+              <div class="g-val" id="bmi-val">27,4</div>
+              <div class="g-lab warn" id="bmi-lab">Πάνω από το εύρος αναφοράς</div>
+              <p class="g-note">Το BMI δεν ξεχωρίζει μυς από λίπος — είναι ένδειξη, όχι διάγνωση.</p>
+            </div>
+          </div>
+        </div>
+        <!-- προτάσεις -->
+        <div class="card reco">
+          <h4>Για να το μετράς με ακρίβεια</h4>
+          <div class="mini"><div class="ph"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 8h6"/></svg></div><div><h5>Withings Body Smart</h5><span class="b">Ζυγαριά σύστασης σώματος</span></div><span class="pr">89,95 €</span></div>
+          <div class="mini"><div class="ph"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 8h6"/></svg></div><div><h5>Xiaomi Body Composition Scale S400</h5><span class="b">Ζυγαριά σύστασης σώματος</span></div><span class="pr">34,99 €</span></div>
+          <div class="mini"><div class="ph"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="5" width="10" height="14" rx="4"/><path d="M12 2v3M12 19v3"/></svg></div><div><h5>Garmin Venu Sq 2</h5><span class="b">Smartwatch με μετρήσεις</span></div><span class="pr">199,00 €</span></div>
+          <p class="xs mut">Οι προτάσεις βγαίνουν από το εργαλείο που βλέπεις — ποτέ από τις τιμές που πληκτρολογείς.</p>
+        </div>
+      </div>
+
+      <div class="calc-grid">
+        <!-- BMR / TDEE -->
+        <div class="card">
+          <h3><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 2c1 3-2 4-2 7a4 4 0 0 0 8 0c0-1-.4-2-1-3 0 4-2 3-2-1 0-1.5-1-2.5-3-3Z"/><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.5-2-5"/><path d="M12 22a7 7 0 0 1-7-7c0-2 1-3.5 2-5"/></svg></span> Μεταβολισμός &amp; ημερήσιες θερμίδες</h3>
+          <p class="sub">Βασικός μεταβολισμός (BMR) και εκτίμηση ημερήσιας κατανάλωσης (TDEE)</p>
+          <div class="calc-body">
+            <div class="sliders">
+              <div class="sl"><div class="t"><label>Φύλο (για τον τύπο υπολογισμού)</label></div>
+                <div class="seg" id="sex-seg"><button aria-pressed="true" data-v="m">Άνδρας</button><button aria-pressed="false" data-v="f">Γυναίκα</button></div>
+              </div>
+              <div class="sl"><div class="t"><label for="td-age">Ηλικία</label><output id="td-age-out">38 ετών</output></div><input type="range" id="td-age" min="18" max="80" value="38"></div>
+              <div class="sl"><div class="t"><label for="td-act">Σωματική δραστηριότητα</label></div>
+                <select class="inp" id="td-act">
+                  <option value="1.2">Καθιστική — ελάχιστη άσκηση</option>
+                  <option value="1.375" selected>Ελαφριά — 1 έως 3 φορές την εβδομάδα</option>
+                  <option value="1.55">Μέτρια — 3 έως 5 φορές την εβδομάδα</option>
+                  <option value="1.725">Έντονη — 6 έως 7 φορές την εβδομάδα</option>
+                </select>
+              </div>
+              <p class="xs mut">Χρησιμοποιεί το ύψος και το βάρος από τον υπολογιστή BMI πιο πάνω.</p>
+            </div>
+            <div class="tdee-out">
+              <div class="tdee-row"><span class="k">Βασικός μεταβολισμός</span><span class="bar"><i id="bmr-bar"></i></span><output id="bmr-out">1.780 θερμίδες</output></div>
+              <div class="tdee-row"><span class="k">Ημερήσια κατανάλωση</span><span class="bar"><i id="tdee-bar"></i></span><output id="tdee-out">2.448 θερμίδες</output></div>
+              <p class="sm" style="color:var(--w-ink-2)">Για διατήρηση βάρους χρειάζεσαι περίπου <b id="tdee-word">2.450</b> θερμίδες την ημέρα. Τύπος Mifflin–St Jeor — εκτίμηση, όχι ιατρική σύσταση.</p>
+            </div>
+          </div>
+        </div>
+        <!-- Μέση / ύψος -->
+        <div class="card">
+          <h3><span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7 12h10"/></svg></span> Αναλογία μέσης / ύψους</h3>
+          <p class="sub">Πιο ευαίσθητος δείκτης για το κεντρικό λίπος</p>
+          <div class="sl" style="margin-top:18px"><div class="t"><label for="whtr-w">Περίμετρος μέσης</label><output id="whtr-out">94 εκ.</output></div><input type="range" id="whtr-w" min="55" max="150" value="94"></div>
+          <div class="whtr-bar"><span class="mk" id="whtr-mk"></span></div>
+          <div class="whtr-scale"><span>0,35</span><span>0,43</span><span>0,50</span><span>0,58</span><span>0,65</span></div>
+          <p class="sm" style="margin-top:14px;color:var(--w-ink-2)">Αναλογία <b id="whtr-ratio">0,53</b> — <span id="whtr-txt">λίγο πάνω από το όριο του 0,50· αξίζει προσοχή</span>.</p>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+        <span>Τα εργαλεία δίνουν γενική ενημέρωση ευεξίας για ενήλικες με καθιερωμένους τύπους υπολογισμού. Δεν αποτελούν ιατρική διάγνωση ή εξατομικευμένη συμβουλή — για θέματα υγείας μίλησε με γιατρό ή διαιτολόγο. Οι τιμές που βάζεις δεν αποθηκεύονται και δεν αποστέλλονται πουθενά.</span>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. MY WELLNESS ============ -->
+<section class="screen" id="s3" hidden>
+  <div class="cap"><h2>/logariasmos/my-wellness — ο προσωπικός πίνακας</h2><p>Όλες οι μετρήσεις μένουν στη συσκευή του πελάτη — δεν αποθηκεύεται τίποτα στον server. Δοκίμασε τα διαστήματα και πέρνα το ποντίκι πάνω από το γράφημα.</p></div>
+  <div class="site">
+    <div class="topbar">
+      <span class="logo">euronics<span>.</span></span>
+      <nav><a>Προϊόντα</a><a>Προσφορές</a><a class="on">Wellness</a><a>Blog</a><a>Καταστήματα</a></nav>
+    </div>
+    <div class="wrap">
+
+      <!-- πρώτη φορά -->
+      <div class="consent">
+        <div class="card">
+          <h3>Πριν ξεκινήσεις — μια φορά μόνο</h3>
+          <ul class="pts">
+            <li><svg class="i s" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg><span><b>Οι μετρήσεις σου μένουν μόνο σε αυτή τη συσκευή.</b> Δεν τις βλέπουμε εμείς, δεν πάνε ποτέ σε server, διαφημίσεις ή στατιστικά.</span></li>
+            <li><svg class="i s" viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg><span>Μπορείς όποτε θες να κατεβάσεις το ιστορικό σου (CSV) ή να τα σβήσεις όλα με ένα κουμπί.</span></li>
+            <li><svg class="i s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><span>Αν αλλάξεις συσκευή ή καθαρίσεις τον browser, το ιστορικό χάνεται — είναι το τίμημα του να μην τα κρατάμε εμείς.</span></li>
+          </ul>
+          <a class="btn pri">Ξεκίνα το My Wellness</a>
+        </div>
+        <div class="card">
+          <h3>Νέα μέτρηση</h3>
+          <p class="sm mut" style="margin-top:4px">Πέρασε ό,τι δείχνει η ζυγαριά ή η συσκευή σου — μόνο το βάρος είναι υποχρεωτικό.</p>
+          <div class="formrow">
+            <div class="f"><label>Ημερομηνία</label><input type="date" value="2026-12-05"></div>
+            <div class="f"><label>Βάρος (κιλά)</label><input type="number" value="86.8" step="0.1"></div>
+            <div class="f"><label>Λίπος (%)</label><input type="number" value="24.1" step="0.1"></div>
+            <div class="f"><label>Μυϊκή μάζα (%)</label><input type="number" value="38.2" step="0.1"></div>
+            <div class="f"><label>Νερό (%)</label><input type="number" value="52.4" step="0.1"></div>
+            <div class="f"><label>Μέση (εκ.)</label><input type="number" value="94"></div>
+          </div>
+          <a class="btn pri" style="margin-top:16px;justify-self:start">Αποθήκευση στη συσκευή</a>
+        </div>
+      </div>
+
+      <div class="mw-head">
+        <h2>My Wellness</h2>
+        <span class="priv"><svg class="i s" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg> Μόνο σε αυτή τη συσκευή</span>
+        <a class="btn sec" style="margin-left:auto">Εξαγωγή CSV</a>
+        <a class="btn pri">Νέα μέτρηση</a>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><span class="k">Βάρος</span><span class="v">86,8 <small>κιλά</small></span><span class="d down"><svg class="i s" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7 7 7-7"/></svg> −0,4 από τις 28/11</span></div>
+        <div class="stat"><span class="k">Δείκτης BMI</span><span class="v">27,4</span><span class="d down"><svg class="i s" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7 7 7-7"/></svg> −0,1 από τις 28/11</span></div>
+        <div class="stat" style="grid-row:span 1;grid-column:span 2">
+          <span class="k">Σύσταση σώματος</span>
+          <div class="rings">
+            <div class="ring"><span class="hold"><svg viewBox="0 0 92 92" data-ring="24.1" data-max="45"></svg><span class="rv">24,1 %</span></span><span class="rk">Λίπος</span></div>
+            <div class="ring"><span class="hold"><svg viewBox="0 0 92 92" data-ring="38.2" data-max="60"></svg><span class="rv">38,2 %</span></span><span class="rk">Μύες</span></div>
+            <div class="ring"><span class="hold"><svg viewBox="0 0 92 92" data-ring="52.4" data-max="70"></svg><span class="rv">52,4 %</span></span><span class="rk">Νερό</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mw-grid">
+        <div class="chart-card">
+          <div class="t">
+            <h3>Πορεία βάρους</h3>
+            <div class="seg" id="range-seg"><button aria-pressed="false" data-r="3m">3 μήνες</button><button aria-pressed="false" data-r="6m">6 μήνες</button><button aria-pressed="true" data-r="1y">Έτος</button></div>
+          </div>
+          <div class="chartwrap">
+            <svg id="wchart" viewBox="0 0 720 260" role="img" aria-label="Γράφημα πορείας βάρους"></svg>
+            <div class="tip" id="wtip"></div>
+          </div>
+          <p class="xs mut">Από 92,4 σε 86,8 κιλά μέσα σε 13 μήνες — σταθερή πορεία χωρίς απότομες αλλαγές.</p>
+        </div>
+        <div style="display:grid;gap:16px">
+          <div class="goal">
+            <h3>Ο στόχος σου</h3>
+            <div class="gm"><span>Ξεκίνησες 92,4</span><span><b style="color:var(--w-ink)">Στόχος 82,0 κιλά</b></span></div>
+            <div class="gbar"><i id="goal-bar"></i></div>
+            <p><b id="goal-pct">54 %</b> της διαδρομής — απομένουν <b>4,8 κιλά</b>. Οι μικρές διακυμάνσεις από εβδομάδα σε εβδομάδα είναι φυσιολογικές.</p>
+          </div>
+          <div class="goal">
+            <h3>Μεταβολισμός</h3>
+            <div class="gm"><span>Βασικός (BMR)</span><b style="color:var(--w-ink)">1.780 θερμ.</b></div>
+            <div class="gm"><span>Ημερήσια εκτίμηση (TDEE)</span><b style="color:var(--w-ink)">2.448 θερμ.</b></div>
+            <p class="xs mut">Υπολογίζονται από τα στοιχεία σου με τον τύπο Mifflin–St Jeor.</p>
+          </div>
+        </div>
+      </div>
+
+      <ul class="mlist">
+        <h3>Ιστορικό μετρήσεων <a class="btn sec">Διαγραφή όλων</a></h3>
+        <li><span class="dt">5 Δεκ 2026</span><span class="vals"><span>Βάρος <b>86,8</b></span><span>Λίπος <b>24,1 %</b></span><span>Μύες <b>38,2 %</b></span><span>Νερό <b>52,4 %</b></span><span>Μέση <b>94 εκ.</b></span></span><span class="acts"><button class="icobtn" aria-label="Επεξεργασία"><svg class="i s" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3Z"/></svg></button><button class="icobtn" aria-label="Διαγραφή"><svg class="i s" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></button></span></li>
+        <li><span class="dt">28 Νοε 2026</span><span class="vals"><span>Βάρος <b>87,2</b></span><span>Λίπος <b>24,3 %</b></span><span>Μύες <b>38,0 %</b></span><span>Νερό <b>52,1 %</b></span></span><span class="acts"><button class="icobtn" aria-label="Επεξεργασία"><svg class="i s" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3Z"/></svg></button><button class="icobtn" aria-label="Διαγραφή"><svg class="i s" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></button></span></li>
+        <li><span class="dt">21 Νοε 2026</span><span class="vals"><span>Βάρος <b>87,5</b></span><span>Λίπος <b>24,6 %</b></span><span>Μύες <b>37,8 %</b></span></span><span class="acts"><button class="icobtn" aria-label="Επεξεργασία"><svg class="i s" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3Z"/></svg></button><button class="icobtn" aria-label="Διαγραφή"><svg class="i s" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></button></span></li>
+        <li><span class="dt">14 Νοε 2026</span><span class="vals"><span>Βάρος <b>87,9</b></span><span>Μέση <b>95 εκ.</b></span></span><span class="acts"><button class="icobtn" aria-label="Επεξεργασία"><svg class="i s" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3Z"/></svg></button><button class="icobtn" aria-label="Διαγραφή"><svg class="i s" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></button></span></li>
+      </ul>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. ΔΙΑΧΕΙΡΙΣΗ ============ -->
+<section class="screen" id="s4" hidden>
+  <div class="cap"><h2>/admin/wellness — διαχείριση της ενότητας</h2><p>Το γνώριμο μοτίβο «λίστα + ρυθμίσεις δίπλα». Προϊόντα με τον υπάρχοντα picker, άρθρα από το Blog, περιοδικό από τους Ψηφιακούς καταλόγους.</p></div>
+  <div class="shell">
+    <aside class="side">
+      <div class="logo">euronics<span style="color:var(--eu-yellow)">.</span></div>
+      <span class="grp">Περιεχόμενο</span>
+      <ul>
+        <li><svg class="i s" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg> Ζώνες αρχικής</li>
+        <li><svg class="i s" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2Z"/><path d="M8 7h7M8 11h7"/></svg> Blog</li>
+        <li><svg class="i s" viewBox="0 0 24 24"><path d="M2 6s2-2 5-2 5 2 5 2v14s-2-2-5-2-5 2-5 2V6ZM22 6s-2-2-5-2-5 2-5 2v14s2-2 5-2 5 2 5 2V6Z"/></svg> Ψηφιακοί κατάλογοι</li>
+        <li class="on new"><svg class="i s" viewBox="0 0 24 24"><path d="M12 21c4.5-3.2 7-6.8 7-10.5A7 7 0 0 0 5 10.5C5 14.2 7.5 17.8 12 21Z"/></svg> Wellness</li>
+        <li><svg class="i s" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Μάρκες</li>
+      </ul>
+      <span class="grp">Κατάλογος</span>
+      <ul>
+        <li><svg class="i s" viewBox="0 0 24 24"><path d="m7.5 4.3 9 5.2M3 7l9-4 9 4v10l-9 4-9-4V7ZM12 11 3 7M12 11l9-4M12 11v10"/></svg> Προϊόντα</li>
+        <li><svg class="i s" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg> Κατηγορίες</li>
+      </ul>
+    </aside>
+    <div class="page">
+      <div class="ph-h">
+        <h2>Euronics Wellness</h2>
+        <span class="chip" style="background:var(--w-green-soft);color:var(--w-green-deep)">Ενότητα ορατή</span>
+        <a class="btn" style="margin-left:auto">Προεπισκόπηση</a>
+        <a class="btn navy">Αποθήκευση</a>
+      </div>
+      <div class="admin-grid">
+        <div style="display:grid;gap:12px">
+          <ul class="zlist">
+            <header>Ζώνες της αρχικής Wellness — σύρε για σειρά, διακόπτης = ορατή</header>
+            <li><span class="grip">⋮⋮</span><div><div class="nm">Hero</div><div class="ds">Εικόνα, μήνυμα, 2 κουμπιά</div></div><span class="sw"></span></li>
+            <li class="on"><span class="grip">⋮⋮</span><div><div class="nm">Θεματικές ενότητες</div><div class="ds">4 κάρτες — διατροφή, γυμναστική, smart health, χαλάρωση</div></div><span class="sw"></span></li>
+            <li><span class="grip">⋮⋮</span><div><div class="nm">Βιτρίνα: προϊόντα + περιεχόμενο</div><div class="ds">Μωσαϊκό: προϊόντα (picker), άρθρα/videos από Blog &amp; πολυμέσα</div></div><span class="sw"></span></li>
+            <li><span class="grip">⋮⋮</span><div><div class="nm">Υπολογιστές</div><div class="ds">Πράσινο πλαίσιο πρόσκλησης</div></div><span class="sw"></span></li>
+            <li><span class="grip">⋮⋮</span><div><div class="nm">Περιοδικό Wellness</div><div class="ds">Τεύχος: «Χειμώνας 01» (Ψηφιακοί κατάλογοι)</div></div><span class="sw"></span></li>
+            <li><span class="grip">⋮⋮</span><div><div class="nm">Ιδέες &amp; συνταγές</div><div class="ds">Τελευταία 3 άρθρα από κατηγορίες Blog «Ευεξία», «Συνταγές»</div></div><span class="sw"></span></li>
+            <li><span class="grip">⋮⋮</span><div><div class="nm">Εποχιακές προσφορές</div><div class="ds">Σύνδεση με προσφορά: καμία</div></div><span class="sw off"></span></li>
+          </ul>
+          <div class="note-admin"><svg class="i s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><span>Οι μετρήσεις των πελατών στο My Wellness δεν φαίνονται πουθενά στη διαχείριση — μένουν στη συσκευή του καθενός.</span></div>
+        </div>
+        <div style="display:grid;gap:16px">
+          <div class="panel">
+            <h3>Θεματικές ενότητες — ρυθμίσεις</h3>
+            <div class="f"><label>Ενότητα</label><select><option>Υγιεινή διατροφή</option><option>Γυμναστική στο σπίτι</option><option>Smart health</option><option>Χαλάρωση &amp; φροντίδα</option></select></div>
+            <div class="f"><label>Κατηγορίες καταλόγου που τραβά</label>
+              <div class="pickrow"><span class="chip">Air fryers <button aria-label="Αφαίρεση">✕</button></span><span class="chip">Blenders <button aria-label="Αφαίρεση">✕</button></span><span class="chip">Αποχυμωτές <button aria-label="Αφαίρεση">✕</button></span><span class="chip">Ζυγαριές κουζίνας <button aria-label="Αφαίρεση">✕</button></span><a class="btn" style="min-height:30px;padding:0 10px;font-size:var(--fs-12)">+ Προσθήκη</a></div>
+              <span class="help">Ίδια λογική με τις ζώνες αρχικής — τα πλήθη ενημερώνονται μόνα τους.</span>
+            </div>
+            <div class="f"><label>Εικόνα banner</label><input value="wellness/diatrofi-hero.jpg"><span class="help">Από τη βιβλιοθήκη πολυμέσων.</span></div>
+          </div>
+          <div class="panel">
+            <h3>Προτάσεις ανά υπολογιστή</h3>
+            <div class="f"><label>Υπολογιστής</label><select><option>BMI — Δείκτης μάζας σώματος</option><option>BMR / TDEE — Μεταβολισμός</option><option>Αναλογία μέσης / ύψους</option></select></div>
+            <div class="f"><label>Προϊόντα που εμφανίζονται δίπλα</label>
+              <div class="pickrow"><span class="chip">Withings Body Smart <button aria-label="Αφαίρεση">✕</button></span><span class="chip">Xiaomi Scale S400 <button aria-label="Αφαίρεση">✕</button></span><span class="chip">Garmin Venu Sq 2 <button aria-label="Αφαίρεση">✕</button></span><a class="btn" style="min-height:30px;padding:0 10px;font-size:var(--fs-12)">+ Διάλεξε προϊόντα</a></div>
+              <span class="help">Ο ίδιος picker με τις «Προσφορές της εβδομάδας».</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+/* ---------- πλοήγηση οθονών ---------- */
+const tabs=[...document.querySelectorAll('.flow button')];
+tabs.forEach(b=>b.addEventListener('click',()=>{
+  tabs.forEach(x=>x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current','step');
+  document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!==b.dataset.s);
+  window.scrollTo({top:0});
+}));
+
+/* ---------- βοηθητικά ---------- */
+const fmt=(n,d=1)=>n.toLocaleString('el-GR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt0=n=>Math.round(n).toLocaleString('el-GR');
+function tween(el,from,to,d=1){ // μετρητής που «τρέχει»
+  const t0=performance.now(),dur=600;
+  function step(t){const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,3);
+    el.textContent=fmt(from+(to-from)*e,d);
+    if(p<1)requestAnimationFrame(step);}
+  requestAnimationFrame(step);
+}
+function paintRange(r){const p=(r.value-r.min)/(r.max-r.min)*100;r.style.setProperty('--p',p+'%')}
+document.querySelectorAll('input[type=range]').forEach(r=>{paintRange(r);r.addEventListener('input',()=>paintRange(r))});
+
+/* ---------- gauge BMI ---------- */
+const GA={min:15,max:40,cx:170,cy:178,r:140};
+function ang(v){return Math.PI*(1-(v-GA.min)/(GA.max-GA.min))} // 180°→0°
+function pt(v,r){const a=ang(v);return[GA.cx+r*Math.cos(a),GA.cy-r*Math.sin(a)]}
+function arc(v1,v2,r){const[x1,y1]=pt(v1,r),[x2,y2]=pt(v2,r);
+  return`M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`}
+const zones=[[15,18.5,'var(--zone-warn)'],[18.5,25,'var(--zone-ok)'],[25,30,'var(--zone-warn)'],[30,40,'var(--zone-bad)']];
+const gsvg=document.getElementById('bmi-gauge');
+let needle;
+(function buildGauge(){
+  let h='';
+  zones.forEach(([a,b,c],i,arr)=>{const g=0.35;
+    h+=`<path d="${arc(a+(i?g:0),b-(i<arr.length-1?g:0),GA.r)}" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="butt" opacity=".9"/>`});
+  // δείκτες ορίων
+  [18.5,25,30].forEach(v=>{const[x1,y1]=pt(v,GA.r-16),[x2,y2]=pt(v,GA.r+16);
+    h+=`<text x="${pt(v,GA.r+30)[0]}" y="${pt(v,GA.r+30)[1]}" text-anchor="middle" font-size="12" font-weight="600" fill="#577170">${String(v).replace('.',',')}</text>`});
+  h+=`<g id="needle" style="transition:transform .5s cubic-bezier(.2,.7,.2,1);transform-origin:${GA.cx}px ${GA.cy}px">
+        <line x1="${GA.cx}" y1="${GA.cy}" x2="${GA.cx}" y2="${GA.cy-GA.r+34}" stroke="#0f1f1d" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="${GA.cx}" cy="${GA.cy}" r="9" fill="#0f1f1d"/><circle cx="${GA.cx}" cy="${GA.cy}" r="3.5" fill="#fff"/>
+      </g>`;
+  gsvg.innerHTML=h; needle=gsvg.querySelector('#needle');
+})();
+function setGauge(v){
+  const c=Math.max(GA.min,Math.min(GA.max,v));
+  const deg=-90+((c-GA.min)/(GA.max-GA.min))*180; // -90 αριστερά → +90 δεξιά
+  needle.style.transform=`rotate(${deg}deg)`;
+}
+
+/* ---------- BMI calc ---------- */
+const bh=document.getElementById('bmi-h'),bw=document.getElementById('bmi-w');
+const bhOut=document.getElementById('bmi-h-out'),bwOut=document.getElementById('bmi-w-out');
+const bVal=document.getElementById('bmi-val'),bLab=document.getElementById('bmi-lab'),bRange=document.getElementById('bmi-range');
+let lastBmi=27.4;
+function classify(b){
+  if(b<18.5)return['Κάτω από το εύρος αναφοράς','warn'];
+  if(b<25)return['Μέσα στο εύρος αναφοράς','ok'];
+  if(b<30)return['Πάνω από το εύρος αναφοράς','warn'];
+  return['Αρκετά πάνω από το εύρος αναφοράς','bad'];
+}
+function calcBmi(){
+  const h=+bh.value,w=+bw.value,m=h/100,b=w/(m*m);
+  bhOut.textContent=`${h} εκ.`;bwOut.textContent=`${fmt(w,1)} κιλά`;
+  tween(bVal,lastBmi,b,1);lastBmi=b;
+  const[t,cls]=classify(b);bLab.textContent=t;bLab.className='g-lab '+cls;
+  bRange.textContent=`${fmt(18.5*m*m,1)} – ${fmt(25*m*m,1)} κιλά`;
+  setGauge(b);calcTdee();calcWhtr();
+}
+bh.addEventListener('input',calcBmi);bw.addEventListener('input',calcBmi);
+
+/* ---------- BMR / TDEE ---------- */
+let sex='m';
+const sexSeg=document.getElementById('sex-seg');
+sexSeg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  sexSeg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));
+  b.setAttribute('aria-pressed','true');sex=b.dataset.v;calcTdee();
+}));
+const tAge=document.getElementById('td-age'),tAgeOut=document.getElementById('td-age-out'),tAct=document.getElementById('td-act');
+const bmrOut=document.getElementById('bmr-out'),tdeeOut=document.getElementById('tdee-out'),bmrBar=document.getElementById('bmr-bar'),tdeeBar=document.getElementById('tdee-bar'),tdeeWord=document.getElementById('tdee-word');
+function calcTdee(){
+  const h=+bh.value,w=+bw.value,a=+tAge.value;
+  tAgeOut.textContent=`${a} ετών`;
+  const bmr=10*w+6.25*h-5*a+(sex==='m'?5:-161);
+  const tdee=bmr*+tAct.value;
+  bmrOut.textContent=`${fmt0(bmr)} θερμίδες`;tdeeOut.textContent=`${fmt0(tdee)} θερμίδες`;
+  tdeeWord.textContent=fmt0(Math.round(tdee/10)*10);
+  bmrBar.style.width=Math.min(100,bmr/3500*100)+'%';
+  tdeeBar.style.width=Math.min(100,tdee/3500*100)+'%';
+}
+tAge.addEventListener('input',calcTdee);tAct.addEventListener('change',calcTdee);
+
+/* ---------- μέση / ύψος ---------- */
+const ww=document.getElementById('whtr-w'),wOut=document.getElementById('whtr-out'),wMk=document.getElementById('whtr-mk'),wRatio=document.getElementById('whtr-ratio'),wTxt=document.getElementById('whtr-txt');
+function calcWhtr(){
+  const waist=+ww.value,h=+bh.value,r=waist/h;
+  wOut.textContent=`${waist} εκ.`;wRatio.textContent=fmt(r,2);
+  const p=Math.max(0,Math.min(1,(r-0.35)/(0.65-0.35)));
+  wMk.style.left=`calc(${(p*100).toFixed(1)}% - 2px)`;
+  wTxt.textContent=r<0.43?'χαμηλή — μέσα στο εύρος αναφοράς':r<0.50?'μέσα στο εύρος αναφοράς':r<0.58?'λίγο πάνω από το όριο του 0,50· αξίζει προσοχή':'αρκετά πάνω από το όριο — συζήτησέ το με γιατρό';
+}
+ww.addEventListener('input',calcWhtr);
+
+/* ---------- sparkline hero ---------- */
+(function(){
+  const d=[92.4,91.6,90.9,90.2,89.5,89.0,88.4,88.0,87.6,87.3,87.0,86.8];
+  const W=280,H=56,min=86,max=93;
+  const xy=d.map((v,i)=>[i/(d.length-1)*W,H-4-(v-min)/(max-min)*(H-10)]);
+  const line=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  document.getElementById('sparkA').setAttribute('d',line);
+  document.getElementById('sparkF').setAttribute('d',line+` L ${W} ${H} L 0 ${H} Z`);
+})();
+
+/* ---------- γράφημα βάρους My Wellness ---------- */
+const MONTHS=['Ιαν','Φεβ','Μάρ','Απρ','Μάι','Ιούν','Ιούλ','Αύγ','Σεπ','Οκτ','Νοέ','Δεκ'];
+function series(n,step,label){ // n σημεία που καταλήγουν 5/12/2026 στα 86,8
+  const out=[];const end=new Date(2026,11,5);
+  for(let i=n-1;i>=0;i--){
+    const t=(n-1-i)/(n-1); // 0 παλιό → 1 τώρα
+    const v=92.4-(92.4-86.8)*t+Math.sin(i*2.1)*0.25;
+    const d=new Date(end);d.setDate(d.getDate()-i*step);
+    out.push({d,v:Math.round(v*10)/10});
+  }
+  out[out.length-1].v=86.8;return out;
+}
+const SETS={'3m':series(13,7),'6m':series(26,7),'1y':series(14,30)};
+const wsvg=document.getElementById('wchart'),wtip=document.getElementById('wtip');
+let pts=[];
+function drawChart(key){
+  const data=SETS[key];
+  const W=720,H=260,L=46,R=14,T=16,B=34;
+  const vs=data.map(p=>p.v),min=Math.floor(Math.min(...vs))-1,max=Math.ceil(Math.max(...vs))+1;
+  const X=i=>L+i/(data.length-1)*(W-L-R);
+  const Y=v=>T+(1-(v-min)/(max-min))*(H-T-B);
+  let h='';
+  for(let g=min;g<=max;g+=Math.ceil((max-min)/4)){
+    h+=`<line x1="${L}" y1="${Y(g)}" x2="${W-R}" y2="${Y(g)}" stroke="rgba(58,62,49,.08)"/><text x="${L-8}" y="${Y(g)+4}" text-anchor="end" font-size="11" fill="#577170">${g}</text>`;
+  }
+  const lbl=Math.ceil(data.length/6);
+  data.forEach((p,i)=>{if(i%lbl===0||i===data.length-1){
+    h+=`<text x="${X(i)}" y="${H-10}" text-anchor="middle" font-size="11" fill="#577170">${p.d.getDate()} ${MONTHS[p.d.getMonth()]}</text>`}});
+  const line=data.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ');
+  h+=`<path d="${line} L ${X(data.length-1)} ${H-B} L ${L} ${H-B} Z" fill="#0a7e73" opacity=".10"/>`;
+  h+=`<path d="${line}" fill="none" stroke="#0a7e73" stroke-width="2.5" stroke-linecap="round"/>`;
+  h+=`<circle cx="${X(data.length-1)}" cy="${Y(data[data.length-1].v)}" r="5" fill="#0a7e73" stroke="#fff" stroke-width="2"/>`;
+  h+=`<text x="${X(data.length-1)-10}" y="${Y(data[data.length-1].v)-10}" text-anchor="end" font-size="12" font-weight="700" fill="#0f1f1d">86,8</text>`;
+  h+=`<line id="xh" y1="${T}" y2="${H-B}" stroke="#0f1f1d" stroke-dasharray="3 3" opacity="0"/>`;
+  wsvg.innerHTML=h;
+  pts=data.map((p,i)=>({x:X(i),y:Y(p.v),p}));
+}
+drawChart('1y');
+const rangeSeg=document.getElementById('range-seg');
+rangeSeg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  rangeSeg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));
+  b.setAttribute('aria-pressed','true');drawChart(b.dataset.r);
+}));
+wsvg.addEventListener('mousemove',e=>{
+  const r=wsvg.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*720;
+  let best=pts[0];for(const p of pts)if(Math.abs(p.x-x)<Math.abs(best.x-x))best=p;
+  const xh=wsvg.querySelector('#xh');xh.setAttribute('x1',best.x);xh.setAttribute('x2',best.x);xh.setAttribute('opacity','.35');
+  wtip.style.left=(best.x/720*100)+'%';wtip.style.top=(best.y/260*100)+'%';wtip.style.opacity='1';
+  wtip.innerHTML=`${fmt(best.p.v,1)} κιλά<small>${best.p.d.getDate()} ${MONTHS[best.p.d.getMonth()]} ${best.p.d.getFullYear()}</small>`;
+});
+wsvg.addEventListener('mouseleave',()=>{wtip.style.opacity='0';const xh=wsvg.querySelector('#xh');if(xh)xh.setAttribute('opacity','0')});
+
+/* ---------- δαχτυλίδια σύστασης ---------- */
+document.querySelectorAll('[data-ring]').forEach(svg=>{
+  const v=+svg.dataset.ring,max=+svg.dataset.max,r=38,c=2*Math.PI*r,p=Math.min(1,v/max);
+  svg.innerHTML=`<circle cx="46" cy="46" r="${r}" fill="none" stroke="#d4e8e6" stroke-width="8"/>
+    <circle cx="46" cy="46" r="${r}" fill="none" stroke="#0a7e73" stroke-width="8" stroke-linecap="round"
+      stroke-dasharray="${c}" stroke-dashoffset="${c}" transform="rotate(-90 46 46)" style="transition:stroke-dashoffset 1s cubic-bezier(.2,.7,.2,1)"/>`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{svg.querySelectorAll('circle')[1].style.strokeDashoffset=c*(1-p)}));
+});
+
+/* ---------- στόχος ---------- */
+requestAnimationFrame(()=>requestAnimationFrame(()=>{document.getElementById('goal-bar').style.width='54%'}));
+
+/* ---------- αρχικοί υπολογισμοί ---------- */
+calcBmi();
+</script>
+</body>
+</html>

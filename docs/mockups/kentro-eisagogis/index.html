@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Κέντρο εισαγωγής · σχέδιο</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap&subset=greek" rel="stylesheet">
+<style>
+/* Χρώματα και μεγέθη από app/globals.css (eu-*, --fs-*) */
+:root{
+  --eu-navy:#122a58;--eu-blue:#1d428a;--eu-blue-light:#3663b4;--eu-yellow:#f1c400;--eu-red:#de3220;--eu-green:#1e7b3c;--eu-amber:#b5761a;
+  --eu-ink:#1a1a1a;--eu-ink-2:#2b2b2b;--eu-ink-3:#4d4d4d;--eu-muted:#6d6d6d;--eu-surface:#f7f7f7;--eu-surface-2:#f0f0f0;--eu-chip:#eef2f9;
+  --eu-line:#e2e2e2;--eu-line-2:#ebebeb;--eu-desk:#e6e8ee;
+  --fs-14:clamp(0.875rem,0.962rem - 0.1087vw,0.9375rem);--fs-15:clamp(0.9375rem,1.0245rem - 0.1087vw,1rem);--fs-16:1rem;--fs-18:1.125rem;--fs-20:1.25rem;
+  --fs-24:clamp(1.1563rem,1.0217rem + 0.5978vw,1.5rem);--fs-28:clamp(1.375rem,1.2283rem + 0.6522vw,1.75rem);--fs-32:clamp(1.5625rem,1.3913rem + 0.7609vw,2rem);
+  /* καταστάσεις γραμμής (ελεγμένες με το validator του dataviz· πάντα με όνομα και αριθμό δίπλα) */
+  --st-new:#3663b4;--st-fill:#2f8f5b;--st-change:#d39a2c;--st-same:#b9bec8;--st-fix:#c8321f;
+  --t-memory-bg:#eef2f9;--t-memory:#17356e;--t-same-bg:#e6f2ea;--t-same:#1d5a33;--t-similar-bg:#fbf0db;--t-similar:#73480a;--t-fix-bg:#fbe9e6;--t-fix:#8f2414;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--eu-desk);color:var(--eu-ink);font-family:Manrope,"Century Gothic",Arial,sans-serif;font-size:var(--fs-15);line-height:1.5;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,p,ul,ol{margin:0}
+ul,ol{padding:0;list-style:none}
+a{color:var(--eu-blue)}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.i.lg{width:22px;height:22px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-14)}
+.mut{color:var(--eu-muted)}
+.ink3{color:var(--eu-ink-3)}
+.wrap-any{overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--eu-blue);outline-offset:2px}
+
+/* ---------- σελίδα του mockup ---------- */
+.page{max-width:1440px;margin:0 auto;padding:40px 24px 80px}
+.intro{display:grid;gap:16px;max-width:920px;margin-bottom:40px}
+.intro h1{font-size:var(--fs-32);font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.intro p{color:var(--eu-ink-3);font-size:var(--fs-16)}
+.intro .look{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.intro .look li{background:#fff;border:1px solid var(--eu-line);border-radius:12px;padding:12px 16px;display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-14);color:var(--eu-ink-2)}
+.intro .look svg{color:var(--eu-blue);margin-top:2px}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-radius:10px;background:#fff;border:1px solid var(--eu-line);color:var(--eu-ink-2);text-decoration:none;font-weight:500;font-size:var(--fs-14)}
+.toc a:hover{border-color:var(--eu-blue-light)}
+.toc b{font-weight:600;color:var(--eu-blue)}
+.demo{display:grid;gap:16px;margin-bottom:64px;scroll-margin-top:16px}
+.demo-cap{display:flex;gap:12px;align-items:flex-start;max-width:920px}
+.demo-cap .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--eu-navy);color:#fff;display:grid;place-items:center;font-weight:600;font-size:var(--fs-14)}
+.demo-cap h2{font-size:var(--fs-20);font-weight:600;line-height:1.3}
+.demo-cap p{color:var(--eu-ink-3);font-size:var(--fs-14);margin-top:2px}
+.sub-cap{font-size:var(--fs-14);font-weight:600;color:var(--eu-ink-3);display:flex;gap:8px;align-items:center}
+.sub-cap::before{content:"";width:16px;height:2px;background:var(--eu-muted)}
+.mob{display:grid;grid-template-columns:375px minmax(0,1fr);gap:32px;align-items:start}
+.mob-notes{display:grid;gap:10px;padding-top:12px;max-width:520px}
+.mob-notes h3{font-size:var(--fs-16);font-weight:600;display:flex;gap:8px;align-items:center}
+.mob-notes li{display:flex;gap:8px;font-size:var(--fs-14);color:var(--eu-ink-3)}
+.mob-notes li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--eu-blue-light);margin-top:9px}
+.phone{width:375px;border:8px solid #1f2430;border-radius:32px;overflow:hidden;background:var(--eu-surface)}
+@media (max-width:860px){.mob{display:none}.page{padding:24px 16px 64px}}
+
+/* ---------- οθόνη (κλιμακώνεται με container query) ---------- */
+.screen{container:scr/inline-size;background:var(--eu-surface);border:1px solid #d6d9e0;border-radius:18px;overflow:hidden}
+.phone .screen{border:0;border-radius:0}
+.scr-body{padding:24px 32px 32px;display:grid;gap:20px}
+.apphead{background:#fff;border-bottom:1px solid var(--eu-line);padding:16px 32px;display:grid;gap:14px}
+.ah-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.crumbs{font-size:var(--fs-14);color:var(--eu-muted)}
+.ah-title{font-size:var(--fs-24);font-weight:600;line-height:1.25;color:var(--eu-ink)}
+.ah-row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.steps{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}
+.steps li{display:flex;align-items:center;gap:8px;font-size:var(--fs-14);color:var(--eu-muted);min-height:32px}
+.steps .c{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--eu-line);background:#fff;font-weight:600;font-size:var(--fs-14);color:var(--eu-ink-3)}
+.steps .c svg{width:14px;height:14px;stroke-width:2.5}
+.steps .done .c{background:var(--eu-chip);border-color:#c9d5ec;color:var(--eu-blue)}
+.steps .done{color:var(--eu-ink-3)}
+.steps .cur .c{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff}
+.steps .cur{color:var(--eu-ink);font-weight:600}
+.steps .skip{opacity:.55}
+.steps .of{display:none;font-size:var(--fs-14);color:var(--eu-muted)}
+
+/* υπογραφή: η ταινία ασφαλείας — λέει πάντα αν έχει γραφτεί κάτι */
+.safe{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px;border-radius:10px;background:var(--eu-chip);color:var(--eu-navy);border:1px solid #d3ddef;font-weight:500;font-size:var(--fs-14)}
+.safe svg{color:var(--eu-blue)}
+.safe.run{background:#fdf5e2;border-color:#efdcae;color:#5c3d06}
+.safe.run svg{color:var(--eu-amber)}
+.safe.done{background:#e8f3ec;border-color:#c5e0cf;color:#174a2a}
+.safe.done svg{color:var(--eu-green)}
+
+.card{background:#fff;border:1px solid var(--eu-line);border-radius:14px;padding:20px;display:grid;gap:16px;align-content:start;min-width:0}
+.card h3{font-size:var(--fs-18);font-weight:600;line-height:1.3}
+.card h4{font-size:var(--fs-16);font-weight:600;line-height:1.3}
+.lead{color:var(--eu-ink-3);font-size:var(--fs-14)}
+
+.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;border-radius:10px;font:inherit;font-weight:600;font-size:var(--fs-15);cursor:pointer;text-decoration:none;border:1px solid transparent;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease);touch-action:manipulation}
+.btn-primary{background:var(--eu-navy);color:#fff}
+.btn-primary:hover{background:var(--eu-blue)}
+.btn-primary:active{transform:scale(.98)}
+.btn-secondary{background:#fff;color:var(--eu-ink);border-color:#cfd3da}
+.btn-secondary:hover{border-color:var(--eu-blue-light);color:var(--eu-blue)}
+.btn-ghost{background:transparent;color:var(--eu-blue);padding:0 8px}
+.btn-ghost:hover{background:var(--eu-chip)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.actions.end{justify-content:flex-end}
+
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font-size:var(--fs-14);font-weight:500;line-height:1.5;white-space:nowrap}
+.tag svg{width:14px;height:14px}
+.tag.memory{background:var(--t-memory-bg);color:var(--t-memory)}
+.tag.same{background:var(--t-same-bg);color:var(--t-same)}
+.tag.similar{background:var(--t-similar-bg);color:var(--t-similar)}
+.tag.none{background:var(--t-fix-bg);color:var(--t-fix)}
+.tag.neutral{background:var(--eu-surface-2);color:var(--eu-ink-3)}
+
+.pill{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:var(--fs-14);color:var(--eu-ink);white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.d-new{background:var(--st-new)}.d-fill{background:var(--st-fill)}.d-change{background:var(--st-change)}.d-same{background:var(--st-same)}.d-fix{background:var(--st-fix)}
+.d-warn{background:var(--st-change)}
+
+.where{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-14);font-weight:500;color:var(--eu-ink-2);background:var(--eu-surface-2);border-radius:6px;padding:2px 8px;white-space:nowrap}
+.where svg{width:14px;height:14px;color:var(--eu-ink-3)}
+
+.checks{display:grid;gap:8px}
+.checks li{display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-14);color:var(--eu-ink-2)}
+.checks svg{margin-top:2px;width:16px;height:16px}
+.checks .ok svg{color:var(--eu-green)}
+.checks .info svg{color:var(--eu-blue)}
+.checks .warn svg{color:var(--eu-amber)}
+
+/* ---------- 1. ανέβασμα ---------- */
+.drop{border:2px dashed #c3c9d4;border-radius:14px;background:#fff;padding:28px 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.drop .ico{width:56px;height:56px;border-radius:14px;background:var(--eu-chip);color:var(--eu-blue);display:grid;place-items:center;flex:none}
+.drop .ico svg{width:26px;height:26px}
+.drop .txt{flex:1 1 280px;display:grid;gap:4px;min-width:0}
+.drop .txt b{font-size:var(--fs-18);font-weight:600}
+.drop .txt span{color:var(--eu-ink-3);font-size:var(--fs-14)}
+.variants{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.variant{display:grid;gap:8px;align-content:start;min-width:0}
+.variant .vfile{font-size:var(--fs-14);color:var(--eu-muted);display:flex;gap:6px;align-items:center;min-width:0}
+.variant .vfile span{overflow-wrap:anywhere}
+.recog{border-top:4px solid var(--eu-blue)}
+.recog.supplier{border-top-color:var(--eu-blue-light)}
+.recog.codes{border-top-color:var(--eu-amber)}
+.recog-head{display:flex;gap:12px;align-items:flex-start}
+.tile{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--eu-chip);color:var(--eu-blue);flex:none}
+.recog.codes .tile{background:#fbf0db;color:#8a5a0d}
+.kicker{font-size:var(--fs-14);color:var(--eu-muted)}
+.recog-head h4{font-size:var(--fs-18)}
+.meta{font-weight:600;color:var(--eu-ink);font-size:var(--fs-15)}
+.memory-note{background:var(--eu-chip);border-radius:10px;padding:12px;display:flex;gap:10px;font-size:var(--fs-14);color:var(--eu-navy)}
+.memory-note svg{color:var(--eu-blue);margin-top:2px}
+.next{font-size:var(--fs-14);color:var(--eu-ink-3);border-top:1px solid var(--eu-line-2);padding-top:12px}
+
+/* ---------- 2. τι θέλεις να κάνεις ---------- */
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.choice{position:relative;display:grid;gap:12px;align-content:start;background:#fff;border:1.5px solid var(--eu-line);border-radius:14px;padding:20px;cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.choice:hover{border-color:#9fb3da}
+.choice input{position:absolute;opacity:0;pointer-events:none}
+.choice:has(input:checked){border-color:var(--eu-navy);box-shadow:inset 0 0 0 1px var(--eu-navy)}
+.choice:has(input:focus-visible){outline:3px solid var(--eu-blue);outline-offset:2px}
+.choice .top{display:flex;gap:12px;align-items:center}
+.choice .radio{margin-left:auto}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid #b7bdc8;flex:none;display:grid;place-items:center}
+.choice:has(input:checked) .radio{border-color:var(--eu-navy)}
+.choice:has(input:checked) .radio::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--eu-navy)}
+.choice h4{font-size:var(--fs-18);font-weight:600}
+.choice p{font-size:var(--fs-14);color:var(--eu-ink-3)}
+.choice .nums{display:grid;gap:6px;background:var(--eu-surface);border-radius:10px;padding:12px}
+.choice .nums b{font-weight:600}
+.choice .nums li{display:flex;gap:8px;align-items:center;font-size:var(--fs-14)}
+.reco{display:inline-flex;gap:6px;align-items:center;font-size:var(--fs-14);font-weight:600;color:var(--eu-navy);background:#fff6cc;border:1px solid #f0dc8a;border-radius:6px;padding:2px 8px}
+.why{display:flex;gap:10px;font-size:var(--fs-14);color:var(--eu-ink-2);background:#fffbea;border:1px solid #f3e4a6;border-radius:10px;padding:12px}
+.why svg{color:#8a6d00;margin-top:2px}
+.warnline{display:flex;gap:8px;font-size:var(--fs-14);color:#73480a}
+.warnline svg{color:var(--eu-amber);margin-top:2px;width:16px;height:16px}
+
+/* ---------- 3. χαρακτηριστικά ---------- */
+.spec-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start}
+.groups{display:grid;gap:8px}
+.group{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:52px;padding:8px 14px;border-radius:10px;border:1px solid var(--eu-line);background:#fff;font-weight:500;font-size:var(--fs-15);cursor:pointer;text-align:left;font-family:inherit;color:var(--eu-ink)}
+.group small{display:block;font-size:var(--fs-14);font-weight:400;color:var(--eu-muted)}
+.group[aria-current=true]{border-color:var(--eu-navy);background:var(--eu-chip)}
+.group .cnt{font-size:var(--fs-14);font-weight:600;white-space:nowrap}
+.group .cnt.todo{color:var(--t-similar)}
+.group .cnt.full{color:var(--t-same)}
+.progress{height:8px;border-radius:4px;background:var(--eu-surface-2);overflow:hidden;display:flex}
+.progress i{display:block;height:100%;background:var(--st-fill);border-radius:4px}
+.big{font-size:var(--fs-28);font-weight:600;line-height:1.1;letter-spacing:-.01em}
+.cell-demo{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center}
+.raw{background:var(--eu-surface);border:1px solid var(--eu-line);border-radius:10px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-14);color:var(--eu-ink-2);overflow-wrap:anywhere}
+.pairs{display:grid;gap:4px}
+.pairs li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;font-size:var(--fs-14);padding:4px 0;border-bottom:1px solid var(--eu-line-2)}
+.pairs li span:first-child{color:var(--eu-muted)}
+.arrow-c{color:var(--eu-muted)}
+.lbl-table{display:grid;border:1px solid var(--eu-line);border-radius:12px;overflow:hidden}
+.lbl-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,1.5fr);gap:16px;padding:14px 16px;border-top:1px solid var(--eu-line-2);align-items:start;background:#fff}
+.lbl-row.head{border-top:0;background:var(--eu-surface);padding:10px 16px;font-size:var(--fs-14);color:var(--eu-muted);font-weight:500}
+.lbl-row.need{box-shadow:inset 4px 0 0 var(--st-change);background:#fffcf4}
+.lbl-name{font-weight:600}
+.lbl-name small{display:block;font-weight:400;color:var(--eu-muted);font-size:var(--fs-14)}
+.samples{display:flex;flex-wrap:wrap;gap:6px}
+.samples span{font-size:var(--fs-14);background:var(--eu-surface);border:1px solid var(--eu-line-2);border-radius:6px;padding:1px 8px;overflow-wrap:anywhere}
+.pick{display:grid;gap:6px}
+.pick label{font-size:var(--fs-14);color:var(--eu-muted)}
+select,input[type=search]{font:inherit;font-size:var(--fs-15);min-height:44px;border:1px solid #c9ced8;border-radius:10px;padding:0 12px;background:#fff;color:var(--eu-ink);width:100%;max-width:100%}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234d4d4d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+.need select{border-color:var(--st-change)}
+.footer-bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--eu-line);border-radius:14px;padding:16px 20px}
+.footer-bar .say{display:grid;gap:4px;font-size:var(--fs-14);color:var(--eu-ink-3);flex:1 1 320px;min-width:0}
+.footer-bar .say b{color:var(--eu-ink);font-weight:600;font-size:var(--fs-15)}
+
+/* ---------- 4. προεπισκόπηση ---------- */
+.summary{align-items:start;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+.sbar{display:flex;gap:2px;height:36px}
+.sbar i{display:block;height:100%;min-width:6px}
+.sbar i:first-child{border-radius:6px 0 0 6px}
+.sbar i:last-child{border-radius:0 6px 6px 0}
+.hatch{background:repeating-linear-gradient(135deg,#c9cdd5 0 6px,#b9bec8 6px 12px)}
+.legend{display:grid;gap:2px}
+.legend li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--eu-line-2)}
+.legend li:last-child{border-bottom:0}
+.legend .dot{transform:translateY(1px)}
+.legend b{font-weight:600}
+.legend span.say{display:block;font-size:var(--fs-14);color:var(--eu-ink-3)}
+.legend .n{font-weight:600;font-size:var(--fs-18);text-align:right}
+.legend .muted-n{color:var(--eu-muted)}
+.eshop-callout{background:var(--eu-navy);color:#fff;border-radius:14px;padding:20px;display:grid;gap:12px;align-content:start}
+.eshop-callout p.big{color:#fff;font-size:var(--fs-32)}
+.eshop-callout p{color:#dce4f2;font-size:var(--fs-14)}
+.eshop-callout .row{display:flex;gap:12px;align-items:center}
+.eshop-callout .tile{background:#1d3c78;color:var(--eu-yellow)}
+.policy{display:grid;gap:8px;background:#fff;border:1px solid var(--eu-line);border-radius:14px;padding:16px 20px}
+.policy .opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border:1px solid var(--eu-line);border-radius:10px;cursor:pointer;min-height:44px;flex:1 1 260px;font-size:var(--fs-14);color:var(--eu-ink-3)}
+.opt b{display:block;color:var(--eu-ink);font-size:var(--fs-15);font-weight:600}
+.opt:has(input:checked){border-color:var(--eu-navy);background:var(--eu-chip)}
+.opt input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--eu-navy);flex:none}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-radius:10px;border:1px solid var(--eu-line);background:#fff;font:inherit;font-size:var(--fs-14);font-weight:500;color:var(--eu-ink-2);cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--eu-navy);background:var(--eu-navy);color:#fff}
+.chip .n{color:var(--eu-muted);font-weight:600}
+.chip[aria-pressed=true] .n{color:#c9d5ec}
+.filters .grow{flex:1 1 220px;display:flex;gap:8px;min-width:0}
+.filters select{width:auto;flex:1 1 180px}
+.rows{display:grid;border:1px solid var(--eu-line);border-radius:12px;overflow:hidden;background:#fff}
+.rows-head,.row-sum{display:grid;grid-template-columns:200px minmax(0,2fr) minmax(0,1.5fr) 120px 44px;gap:16px;align-items:center;padding:0 16px}
+.rows-head{min-height:40px;background:var(--eu-surface);font-size:var(--fs-14);color:var(--eu-muted);font-weight:500}
+.prow{border-top:1px solid var(--eu-line-2)}
+.prow summary{list-style:none;cursor:pointer}
+.prow summary::-webkit-details-marker{display:none}
+.row-sum{min-height:64px;padding-top:10px;padding-bottom:10px}
+.prow summary:hover{background:#fafbfc}
+.prow[open] summary{background:var(--eu-chip)}
+.prod b{display:block;font-weight:600;overflow-wrap:anywhere}
+.prod span{font-size:var(--fs-14);color:var(--eu-muted)}
+.found{font-size:var(--fs-14);color:var(--eu-ink-3)}
+.fields{font-size:var(--fs-14);color:var(--eu-ink-3)}
+.chev{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--eu-ink-3)}
+.prow[open] .chev svg{transform:rotate(180deg)}
+.chev svg{transition:transform .2s var(--ease)}
+.eshop-tag{display:inline-flex;gap:6px;align-items:center;font-size:var(--fs-14);font-weight:600;color:var(--eu-navy);background:#fff6cc;border:1px solid #f0dc8a;border-radius:6px;padding:0 8px;margin-top:4px}
+.eshop-tag svg{width:14px;height:14px}
+.drawer{padding:16px 16px 20px;background:#fbfcfe;border-top:1px solid #d9e1ef;display:grid;gap:12px}
+.drawer-head{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;font-size:var(--fs-14);color:var(--eu-ink-3)}
+.diff{display:grid;border:1px solid var(--eu-line);border-radius:10px;overflow:hidden;background:#fff}
+.diff-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 24px minmax(0,1.3fr) 150px minmax(0,1.4fr);gap:12px;padding:12px 14px;border-top:1px solid var(--eu-line-2);align-items:start;font-size:var(--fs-14)}
+.diff-row.head{border-top:0;background:var(--eu-surface);color:var(--eu-muted);font-weight:500;padding:8px 14px}
+.diff-row .f b{display:block;font-weight:600;font-size:var(--fs-15);color:var(--eu-ink)}
+.diff-row .f code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--eu-muted);font-size:var(--fs-14)}
+.empty{color:var(--eu-muted)}
+.after{font-weight:600;color:var(--eu-ink);overflow-wrap:anywhere}
+.keep{color:var(--eu-ink-3)}
+.diff-row .ar{color:var(--eu-muted);padding-top:1px}
+.diff-row .ar svg{width:16px;height:16px}
+.wheres{display:flex;flex-wrap:wrap;gap:6px}
+.diff-row .lbl-m{display:none}
+.diff-row.untouched{background:#fafafa}
+.fixnote{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-top:1px solid var(--eu-line-2);background:#fff8f6;font-size:var(--fs-14);color:var(--t-fix)}
+.fixnote svg{margin-top:2px;width:16px;height:16px}
+
+.catsrc{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;color:var(--eu-ink-3)}
+.tag.icecat{background:var(--t-memory-bg);color:var(--t-memory)}
+.tag.eprel{background:var(--t-same-bg);color:var(--t-same)}
+.diff-row .tag{margin-top:4px;white-space:normal}
+.diff-warn{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;background:#fdf5e2;border-top:1px solid #efdcae;font-size:var(--fs-14);color:#5c3d06}
+.diff-warn svg{color:var(--eu-amber);width:16px;height:16px;margin-top:2px}
+.enrich{gap:12px;margin:0}
+.cbx{display:flex;gap:12px;align-items:flex-start;cursor:pointer;min-height:44px;font-size:var(--fs-14);color:var(--eu-ink-3)}
+.cbx input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--eu-navy);flex:none}
+.cbx b{display:block;font-weight:600;color:var(--eu-ink);font-size:var(--fs-15)}
+.cbx.main b{font-size:var(--fs-16)}
+.subs{display:flex;flex-wrap:wrap;gap:8px 32px;padding-left:34px}
+.subs .cbx{flex:1 1 240px}
+
+.levels{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}
+.lv{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-14);font-weight:500;color:var(--eu-ink-3);background:var(--eu-surface-2);border-radius:6px;padding:1px 8px;white-space:nowrap}
+.lv svg{width:13px;height:13px;stroke-width:2.25;color:var(--eu-green)}
+.lv.off{background:transparent;border:1px dashed #c3c7cf;color:var(--eu-muted);text-decoration:line-through;text-decoration-color:#b0b4bc}
+.lvnote{display:block;margin-top:4px;font-size:var(--fs-14);color:var(--eu-muted)}
+.exnote{display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:var(--fs-14);color:#5c3d06;background:#fdf5e2;border:1px solid #efdcae;border-radius:8px;padding:6px 10px}
+.exnote svg{width:16px;height:16px;color:var(--eu-amber);margin-top:2px}
+.exnote span span{display:block;color:var(--eu-ink-3)}
+.diff-group{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:10px 14px;border-top:1px solid var(--eu-line);background:#f3f5f9;font-size:var(--fs-14)}
+.diff-group b{font-weight:600;color:var(--eu-navy);font-size:var(--fs-15)}
+.diff-group code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--eu-muted);font-size:var(--fs-14)}
+.diff-group span{color:var(--eu-ink-3);margin-left:auto}
+
+/* ---------- 5. εκτέλεση ---------- */
+.run-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+.batches{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.batches i{height:14px;border-radius:4px;background:var(--eu-surface-2);display:block;position:relative;overflow:hidden}
+.batches i.ok{background:var(--st-fill)}
+.batches i.part::after{content:"";position:absolute;inset:0;width:40%;background:var(--st-fill)}
+.batch-lbl{display:flex;justify-content:space-between;font-size:var(--fs-14);color:var(--eu-muted)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{border:1px solid var(--eu-line);border-radius:12px;padding:12px 14px;display:grid;gap:2px}
+.stat .lbl{font-size:var(--fs-14);color:var(--eu-ink-3);display:flex;gap:6px;align-items:center}
+.stat .v{font-size:var(--fs-24);font-weight:600}
+.now{display:flex;gap:10px;align-items:center;font-size:var(--fs-14);color:var(--eu-ink-2);background:var(--eu-surface);border-radius:10px;padding:10px 12px}
+.spin{animation:spin 1.2s linear infinite;color:var(--eu-blue)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.log{display:grid}
+.log li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--eu-line-2);font-size:var(--fs-14)}
+.log li:first-child{border-top:0}
+.log .ok{color:var(--eu-green)}.log .bad{color:var(--st-fix)}.log .wn{color:var(--eu-amber)}
+.log svg{width:18px;height:18px;margin-top:1px}
+.leave{display:flex;gap:12px;align-items:flex-start;background:var(--eu-chip);border-radius:12px;padding:16px;color:var(--eu-navy);font-size:var(--fs-14)}
+.leave b{display:block;font-size:var(--fs-15);font-weight:600}
+.leave svg{color:var(--eu-blue);margin-top:2px}
+.res-legend{display:flex;flex-wrap:wrap;gap:8px 24px}
+.res-legend li{display:flex;gap:8px;align-items:baseline;font-size:var(--fs-14);color:var(--eu-ink-3)}
+.res-legend b{color:var(--eu-ink);font-weight:600;font-size:var(--fs-16)}
+.attn{display:grid;border:1px solid var(--eu-line);border-radius:12px;overflow:hidden}
+.attn li{display:grid;grid-template-columns:24px minmax(0,1.2fr) minmax(0,2fr) 240px;gap:12px;align-items:start;padding:14px 16px;border-top:1px solid var(--eu-line-2);background:#fff;font-size:var(--fs-14)}
+.attn li:first-child{border-top:0}
+.attn .t b{display:block;font-weight:600;font-size:var(--fs-15)}
+.attn .t span{color:var(--eu-muted)}
+.attn .bad{color:var(--st-fix)}.attn .wn{color:var(--eu-amber)}
+.attn .r{color:var(--eu-ink-2)}
+.attn .r span{display:block;color:var(--eu-muted);margin-top:2px}
+.links{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:flex-end}
+.links a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-weight:500;font-size:var(--fs-14);text-decoration:none}
+.links a:hover{text-decoration:underline}
+.links svg{width:14px;height:14px}
+.done-list{display:grid;border:1px solid var(--eu-line);border-radius:12px;overflow:hidden}
+.done-list li{display:grid;grid-template-columns:24px minmax(0,1.6fr) minmax(0,1fr) 240px;gap:12px;align-items:center;padding:6px 16px;border-top:1px solid var(--eu-line-2);background:#fff;font-size:var(--fs-14)}
+.done-list li:first-child{border-top:0}
+.done-list .ok{color:var(--eu-green)}
+.done-list b{font-weight:600;font-size:var(--fs-15)}
+
+/* ---------- 6. ιστορικό ---------- */
+.hist{display:grid;border:1px solid var(--eu-line);border-radius:12px;overflow:hidden;background:#fff}
+.hist-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.8fr) minmax(0,.9fr) minmax(0,1.1fr) 168px;gap:16px;align-items:center;padding:14px 16px;border-top:1px solid var(--eu-line-2);font-size:var(--fs-14)}
+.hist-row.head{border-top:0;background:var(--eu-surface);color:var(--eu-muted);font-weight:500;padding:10px 16px}
+.hist-row .file b{display:flex;gap:8px;align-items:center;font-weight:600;font-size:var(--fs-15);overflow-wrap:anywhere}
+.hist-row .file span{color:var(--eu-muted)}
+.hist-row .what{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--eu-ink-2)}
+.hist-row .what span{display:inline-flex;gap:6px;align-items:center}
+.hist-row .lbl-m{display:none}
+.restored{font-size:var(--fs-14);color:var(--eu-muted);display:flex;gap:6px;align-items:center}
+.scrim{background:rgba(18,26,40,.55);padding:56px 24px;display:grid;place-items:center}
+.dialog{background:#fff;border-radius:18px;max-width:560px;width:100%;padding:24px;display:grid;gap:16px;box-shadow:0 12px 40px rgba(10,20,40,.25)}
+.dialog h3{font-size:var(--fs-20);font-weight:600;line-height:1.3}
+.dialog .main{font-size:var(--fs-16);color:var(--eu-ink-2)}
+.dialog .main b{font-weight:600;color:var(--eu-ink)}
+.untouched-list{display:grid;gap:0;border:1px solid var(--eu-line);border-radius:10px}
+.untouched-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px;border-top:1px solid var(--eu-line-2);font-size:var(--fs-14)}
+.untouched-list li:first-child{border-top:0}
+.untouched-list span:last-child{color:var(--eu-muted)}
+
+/* ---------- κινητό: ίδια οθόνη, άλλη διάταξη ---------- */
+@container scr (max-width:720px){
+  .apphead{padding:12px 16px;gap:10px}
+  .scr-body{padding:16px;gap:16px}
+  .ah-title{font-size:var(--fs-20)}
+  .steps{gap:6px}
+  .steps li:not(.cur) .l{display:none}
+  .steps .of{display:inline}
+  .safe{width:100%}
+  .card{padding:16px}
+  .variants,.choices,.summary,.run-grid,.spec-layout{grid-template-columns:minmax(0,1fr)}
+  .drop{padding:20px 16px}
+  .drop .btn{width:100%}
+  .groups{grid-template-columns:minmax(0,1fr)}
+  .cell-demo{grid-template-columns:minmax(0,1fr)}
+  .cell-demo .arrow-c{transform:rotate(90deg);justify-self:center}
+  .lbl-row{grid-template-columns:minmax(0,1fr);gap:10px}
+  .lbl-row.head{display:none}
+  .lbl-table .lbl-row:nth-child(2){border-top:0}
+  .rows-head{display:none}
+  .row-sum{grid-template-columns:minmax(0,1fr) 44px;gap:6px 8px;padding:12px}
+  .row-sum .pillc{grid-column:1;grid-row:1}
+  .row-sum .prod{grid-column:1/-1;grid-row:2}
+  .row-sum .found{grid-column:1/-1;grid-row:3}
+  .row-sum .fields{display:none}
+  .row-sum .chev{grid-column:2;grid-row:1;justify-self:end}
+  .drawer{padding:12px}
+  .diff-row{grid-template-columns:minmax(0,1fr);gap:6px}
+  .diff-row .ar{display:none}
+  .diff-row .lbl-m{display:inline!important}
+  .diff-row .lbl-m::after{content:": "}
+  .links{justify-content:flex-start}
+  .filters .grow{flex-wrap:wrap}
+  .filters .grow>*{flex:1 1 100%}
+  .diff-row.head{display:none}
+  .diff-row .f{grid-column:1/-1}
+  .diff-row .wheres,.diff-row .whyc{grid-column:1/-1}
+  .diff-row .whyc{color:var(--eu-ink-3)}
+  .diff-row .lbl-m{font-size:var(--fs-14);color:var(--eu-muted)}
+  .footer-bar{padding:16px}
+  .footer-bar .actions{width:100%}
+  .footer-bar .btn{width:100%}
+  .filters .chip{flex:1 1 auto}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .attn li{grid-template-columns:24px minmax(0,1fr)}
+  .attn li .r,.attn li .links{grid-column:2}
+  .done-list li{grid-template-columns:24px minmax(0,1fr);padding:8px 12px}
+  .done-list li .links{grid-column:2}
+  .done-list li .mt{grid-column:2}
+  .hist-row{grid-template-columns:minmax(0,1fr);gap:8px}
+  .hist-row.head{display:none}
+  .hist-row .lbl-m{display:inline;color:var(--eu-muted)}
+  .hist-row .btn{width:100%}
+  .scrim{padding:24px 12px;align-items:end}
+  .dialog{padding:20px}
+  .dialog .actions{flex-direction:column-reverse}
+  .dialog .btn{width:100%}
+  .actions.end .btn{flex:1 1 auto}
+  .big{font-size:var(--fs-24)}
+  .subs{padding-left:0;flex-direction:column}
+  .diff-group span{margin-left:0;flex-basis:100%}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+  <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-cx" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+</svg>
+
+<main class="page">
+  <header class="intro">
+    <h1>Κέντρο εισαγωγής: οι οθόνες προς έγκριση</h1>
+    <p>Ένα σημείο για κάθε αρχείο προϊόντων: νέα είδη, συμπλήρωση, αλλαγές και απενεργοποίηση. Τα δεδομένα εδώ είναι παραδείγματα και η σελίδα δεν συνδέεται με το SoftOne ή το eshop. Κάθε οθόνη φαίνεται σε υπολογιστή και από κάτω σε κινητό.</p>
+    <ul class="look" aria-label="Τι να ελέγξεις">
+      <li><svg class="i"><use href="#i-sheet"/></svg><span>Καταλαβαίνεις αμέσως τι αρχείο ανέβηκε και τι αναγνωρίστηκε</span></li>
+      <li><svg class="i"><use href="#i-list"/></svg><span>Βλέπεις τι θα γίνει σε κάθε είδος και γιατί, πεδίο προς πεδίο</span></li>
+      <li><svg class="i"><use href="#i-shield"/></svg><span>Είναι σαφές ότι τίποτα δεν γράφεται πριν πατήσεις «Εκτέλεση»</span></li>
+      <li><svg class="i"><use href="#i-undo"/></svg><span>Ξέρεις ότι κάθε εκτέλεση αναιρείται από το Ιστορικό</span></li>
+    </ul>
+    <nav class="toc" aria-label="Οθόνες">
+      <a href="#s1"><b>1</b> Ανέβασμα</a><a href="#s2"><b>2</b> Τι θα γίνει</a><a href="#s3"><b>3</b> Χαρακτηριστικά</a><a href="#s4"><b>4</b> Προεπισκόπηση</a><a href="#s5"><b>5</b> Εκτέλεση</a><a href="#s6"><b>6</b> Ιστορικό</a>
+    </nav>
+  </header>
+
+  <!-- ===================== 1 ===================== -->
+  <section class="demo" id="s1">
+    <div class="demo-cap"><span class="n">1</span><div><h2>Ανέβασμα και αναγνώριση</h2><p>Ένα πλαίσιο για κάθε αρχείο. Μόλις ανέβει, μία κάρτα λέει τι είναι, τι βρέθηκε και ποιο είναι το επόμενο βήμα. Από κάτω οι τρεις πιθανές κάρτες.</p></div></div>
+    <div class="screen" data-screen>
+      <header class="apphead">
+        <div class="ah-top"><span class="crumbs">Κατάλογος › Κέντρο εισαγωγής</span><a class="btn btn-ghost" href="#s6"><svg class="i"><use href="#i-history"/></svg>Ιστορικό</a></div>
+        <h3 class="ah-title">Εισαγωγή προϊόντων από αρχείο</h3>
+        <div class="ah-row">
+          <ol class="steps" aria-label="Βήματα"><li class="cur"><span class="c">1</span><span class="l">Αρχείο</span></li><li><span class="c">2</span><span class="l">Τι θα γίνει</span></li><li><span class="c">3</span><span class="l">Χαρακτηριστικά</span></li><li><span class="c">4</span><span class="l">Προεπισκόπηση</span></li><li><span class="c">5</span><span class="l">Εκτέλεση</span></li><li class="of">Βήμα 1 από 5</li></ol>
+          <span class="safe"><svg class="i"><use href="#i-shield"/></svg>Τίποτα δεν έχει γραφτεί ακόμη</span>
+        </div>
+      </header>
+      <div class="scr-body">
+        <label class="drop">
+          <span class="ico"><svg class="i"><use href="#i-upload"/></svg></span>
+          <span class="txt"><b>Σύρε εδώ το αρχείο ή διάλεξέ το</b><span>.xlsx ή .csv, έως 15 MB. Δεν χρειάζεται να ξέρεις τι αρχείο είναι: θα σου πω τι αναγνώρισα πριν κάνουμε οτιδήποτε.</span></span>
+          <span class="btn btn-secondary"><svg class="i"><use href="#i-sheet"/></svg>Διάλεξε αρχείο</span>
+          <input type="file" accept=".xlsx,.csv" hidden>
+        </label>
+
+        <div class="variants">
+          <div class="variant">
+            <p class="vfile"><svg class="i"><use href="#i-sheet"/></svg><span>Αν ανέβει: hoover-template-28-11.xlsx</span></p>
+            <article class="card recog">
+              <div class="recog-head"><span class="tile"><svg class="i lg"><use href="#i-sheet"/></svg></span><div><p class="kicker">Αναγνώρισα</p><h4>Δικό μας template</h4></div></div>
+              <p class="meta">Hoover · 2 ομάδες · 48 είδη · βγήκε 28/11</p>
+              <ul class="checks">
+                <li class="ok"><svg class="i"><use href="#i-check"/></svg><span>Έχει το κρυφό φύλλο που βάζουμε εμείς στα templates</span></li>
+                <li class="ok"><svg class="i"><use href="#i-check"/></svg><span>Και τα 48 είδη έχουν MTRL και υπάρχουν στο SoftOne</span></li>
+                <li class="info"><svg class="i"><use href="#i-info"/></svg><span>Θα γραφτεί ό,τι άλλαξες στο αρχείο. Αν κάτι άλλαξε στο SoftOne μετά τις 28/11, θα το δεις στην προεπισκόπηση.</span></li>
+              </ul>
+              <p class="next">Επόμενο: τι θα γίνει, μετά προεπισκόπηση. Δεν χρειάζεται αντιστοίχιση στηλών.</p>
+              <div class="actions"><button class="btn btn-primary">Συνέχεια<svg class="i"><use href="#i-arrow"/></svg></button><button class="btn btn-ghost">Δεν είναι αυτό</button></div>
+            </article>
+          </div>
+          <div class="variant">
+            <p class="vfile"><svg class="i"><use href="#i-sheet"/></svg><span>Αν ανέβει: estia-timokatalogos-dek.xlsx</span></p>
+            <article class="card recog supplier">
+              <div class="recog-head"><span class="tile"><svg class="i lg"><use href="#i-sheet"/></svg></span><div><p class="kicker">Αναγνώρισα</p><h4>Excel προμηθευτή</h4></div></div>
+              <p class="meta">312 γραμμές · φύλλο «Τιμοκατάλογος» · 19 στήλες</p>
+              <div class="memory-note"><svg class="i"><use href="#i-history"/></svg><span>Το έχω ξαναδεί: εφαρμόζω την αντιστοίχιση «Estia τιμοκατάλογος». 18 από 19 στήλες είναι ίδιες με την εισαγωγή της 14/11.</span></div>
+              <ul class="checks">
+                <li class="ok"><svg class="i"><use href="#i-check"/></svg><span>Κωδικός, EAN, Μάρκα, Μοντέλο, Περιγραφή, Βάρος</span></li>
+                <li class="warn"><svg class="i"><use href="#i-alert"/></svg><span>Νέα στήλη «Χαρακτηριστικά» με πολλά σε ένα κελί: θα τη σπάσω σε ετικέτες στο βήμα 3</span></li>
+              </ul>
+              <p class="next">Επόμενο: τι θα γίνει, χαρακτηριστικά, προεπισκόπηση.</p>
+              <div class="actions"><button class="btn btn-primary">Συνέχεια<svg class="i"><use href="#i-arrow"/></svg></button><button class="btn btn-ghost">Δες τις στήλες</button></div>
+            </article>
+          </div>
+          <div class="variant">
+            <p class="vfile"><svg class="i"><use href="#i-sheet"/></svg><span>Αν ανέβει: telos-kyklou-dek.csv</span></p>
+            <article class="card recog codes">
+              <div class="recog-head"><span class="tile"><svg class="i lg"><use href="#i-list"/></svg></span><div><p class="kicker">Αναγνώρισα</p><h4>Λίστα κωδικών</h4></div></div>
+              <p class="meta">40 είδη → προτείνεται απενεργοποίηση</p>
+              <ul class="checks">
+                <li class="ok"><svg class="i"><use href="#i-check"/></svg><span>Μία στήλη μόνο, με EAN. Καμία περιγραφή ή τιμή</span></li>
+                <li class="ok"><svg class="i"><use href="#i-check"/></svg><span>38 βρέθηκαν στο SoftOne</span></li>
+                <li class="warn"><svg class="i"><use href="#i-alert"/></svg><span>2 δεν βρέθηκαν πουθενά: θα τα δεις στην προεπισκόπηση</span></li>
+              </ul>
+              <p class="next">Αν ήθελες κάτι άλλο από απενεργοποίηση, το αλλάζεις στο επόμενο βήμα.</p>
+              <div class="actions"><button class="btn btn-primary">Συνέχεια<svg class="i"><use href="#i-arrow"/></svg></button><button class="btn btn-ghost">Δεν είναι αυτό</button></div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mob">
+      <div class="phone"><div class="phone-slot"></div></div>
+      <div class="mob-notes"><h3><svg class="i"><use href="#i-phone"/></svg>Στο κινητό</h3><ul><li>Τα βήματα γίνονται κουκκίδες με «Βήμα 1 από 5» και μόνο το τρέχον όνομα</li><li>Η γραμμή «Τίποτα δεν έχει γραφτεί ακόμη» πιάνει όλο το πλάτος, ώστε να φαίνεται πάντα</li><li>Οι κάρτες αναγνώρισης μπαίνουν η μία κάτω από την άλλη</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ===================== 2 ===================== -->
+  <section class="demo" id="s2">
+    <div class="demo-cap"><span class="n">2</span><div><h2>Τι θέλεις να κάνεις</h2><p>Τρεις επιλογές με ό,τι θα σήμαινε η καθεμία για αυτό το αρχείο. Η πιθανότερη είναι ήδη επιλεγμένη, με τον λόγο γραμμένο.</p></div></div>
+    <div class="screen" data-screen>
+      <header class="apphead">
+        <div class="ah-top"><span class="crumbs">Κατάλογος › Κέντρο εισαγωγής › estia-timokatalogos-dek.xlsx</span><a class="btn btn-ghost" href="#s6"><svg class="i"><use href="#i-history"/></svg>Ιστορικό</a></div>
+        <h3 class="ah-title">Τι θέλεις να κάνεις με αυτό το αρχείο;</h3>
+        <div class="ah-row">
+          <ol class="steps" aria-label="Βήματα"><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Αρχείο</span></li><li class="cur"><span class="c">2</span><span class="l">Τι θα γίνει</span></li><li><span class="c">3</span><span class="l">Χαρακτηριστικά</span></li><li><span class="c">4</span><span class="l">Προεπισκόπηση</span></li><li><span class="c">5</span><span class="l">Εκτέλεση</span></li><li class="of">Βήμα 2 από 5</li></ol>
+          <span class="safe"><svg class="i"><use href="#i-shield"/></svg>Τίποτα δεν έχει γραφτεί ακόμη</span>
+        </div>
+      </header>
+      <div class="scr-body">
+        <div class="why"><svg class="i"><use href="#i-info"/></svg><span>Προτείνω «Νέα και συμπλήρωση», γιατί 34 από τις 312 γραμμές δεν βρέθηκαν στο SoftOne ούτε με κωδικό, ούτε με EAN, ούτε με μάρκα και μοντέλο.</span></div>
+        <fieldset class="choices" style="border:0;padding:0;margin:0">
+          <legend class="sr-only" style="position:absolute;left:-9999px">Τρόπος εισαγωγής</legend>
+          <label class="choice">
+            <input type="radio" name="mode" checked>
+            <div class="top"><span class="tile"><svg class="i lg"><use href="#i-plus"/></svg></span><span class="reco">Προτείνεται</span><span class="radio"></span></div>
+            <h4>Νέα και συμπλήρωση</h4>
+            <p>Δημιουργεί στο SoftOne και στο eshop όσα δεν υπάρχουν πουθενά. Στα υπάρχοντα συμπληρώνει μόνο τα κενά.</p>
+            <ul class="nums"><li><span class="dot d-new"></span><b>34</b> νέα είδη</li><li><span class="dot d-fill"></span><b>120</b> συμπληρώσεις, από τις οποίες 12 μπαίνουν τώρα στο eshop</li></ul>
+          </label>
+          <label class="choice">
+            <input type="radio" name="mode">
+            <div class="top"><span class="tile"><svg class="i lg"><use href="#i-pen"/></svg></span><span class="radio"></span></div>
+            <h4>Μόνο συμπλήρωση υπαρχόντων</h4>
+            <p>Δεν δημιουργεί κανένα είδος. Συμπληρώνει όσα υπάρχουν ήδη στο SoftOne, μαζί με όσα λείπουν για να φανούν στο eshop.</p>
+            <ul class="nums"><li><span class="dot d-fill"></span><b>120</b> συμπληρώσεις</li><li><span class="dot d-same"></span><b>34</b> μένουν εκτός, ως «δεν βρέθηκε»</li></ul>
+          </label>
+          <label class="choice">
+            <input type="radio" name="mode">
+            <div class="top"><span class="tile"><svg class="i lg"><use href="#i-eyeoff"/></svg></span><span class="radio"></span></div>
+            <h4>Απενεργοποίηση</h4>
+            <p>Βγάζει από το eshop τα είδη του αρχείου. Δεν διαγράφει τίποτα και επαναφέρεται από το Ιστορικό.</p>
+            <ul class="nums"><li><span class="dot d-fix"></span><b>278</b> είδη θα έβγαιναν από το eshop</li></ul>
+            <p class="warnline"><svg class="i"><use href="#i-alert"/></svg><span>Συνήθως γίνεται με λίστα κωδικών, όχι με τιμοκατάλογο</span></p>
+          </label>
+        </fieldset>
+        <fieldset class="card enrich">
+          <legend style="position:absolute;left:-9999px">Συμπλήρωση από επίσημες βάσεις</legend>
+          <label class="cbx main"><input type="checkbox" checked><span><b>Συμπλήρωση κενών από Icecat και EPREL</b><span>Βρίσκει χαρακτηριστικά, φωτογραφίες και ενεργειακή κλάση από τις επίσημες βάσεις. Συμπληρώνει μόνο ό,τι λείπει· το αρχείο σου έχει προτεραιότητα.</span></span></label>
+          <div class="subs">
+            <label class="cbx"><input type="checkbox" checked><span><b>Icecat</b><span>Χαρακτηριστικά και φωτογραφίες</span></span></label>
+            <label class="cbx"><input type="checkbox" checked><span><b>EPREL</b><span>Ενεργειακή κλάση, για συσκευές με ενεργειακή σήμανση</span></span></label>
+          </div>
+        </fieldset>
+        <div class="actions end"><button class="btn btn-secondary"><svg class="i"><use href="#i-back"/></svg>Πίσω</button><button class="btn btn-primary">Συνέχεια: χαρακτηριστικά<svg class="i"><use href="#i-arrow"/></svg></button></div>
+      </div>
+    </div>
+    <div class="mob">
+      <div class="phone"><div class="phone-slot"></div></div>
+      <div class="mob-notes"><h3><svg class="i"><use href="#i-phone"/></svg>Στο κινητό</h3><ul><li>Ο λόγος της πρότασης μένει πάνω από τις επιλογές, πριν από οποιοδήποτε κουμπί</li><li>Κάθε κάρτα είναι ολόκληρη πατήσιμη, όχι μόνο ο κύκλος</li><li>Τα κουμπιά πιάνουν όλο το πλάτος, με το «Συνέχεια» δεξιά όπως στον υπολογιστή</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section class="demo" id="s3">
+    <div class="demo-cap"><span class="n">3</span><div><h2>Χαρακτηριστικά σε ένα κελί</h2><p>Το κελί σπάει σε ετικέτες. Κάθε ετικέτα αντιστοιχίζεται σε χαρακτηριστικό της ομάδας, με την πηγή της πρότασης γραμμένη. Ό,τι διαλέξεις το θυμάται για την επόμενη φορά.</p></div></div>
+    <div class="screen" data-screen>
+      <header class="apphead">
+        <div class="ah-top"><span class="crumbs">Κατάλογος › Κέντρο εισαγωγής › estia-timokatalogos-dek.xlsx</span><a class="btn btn-ghost" href="#s6"><svg class="i"><use href="#i-history"/></svg>Ιστορικό</a></div>
+        <h3 class="ah-title">Τι είναι κάθε ετικέτα της στήλης «Χαρακτηριστικά»</h3>
+        <div class="ah-row">
+          <ol class="steps" aria-label="Βήματα"><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Αρχείο</span></li><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Τι θα γίνει</span></li><li class="cur"><span class="c">3</span><span class="l">Χαρακτηριστικά</span></li><li><span class="c">4</span><span class="l">Προεπισκόπηση</span></li><li><span class="c">5</span><span class="l">Εκτέλεση</span></li><li class="of">Βήμα 3 από 5</li></ol>
+          <span class="safe"><svg class="i"><use href="#i-shield"/></svg>Τίποτα δεν έχει γραφτεί ακόμη</span>
+        </div>
+      </header>
+      <div class="scr-body">
+        <div class="spec-layout">
+          <aside class="card" style="gap:14px">
+            <div style="display:grid;gap:6px">
+              <p class="big">18 <span class="mut" style="font-size:var(--fs-18);font-weight:500">από 22</span></p>
+              <p class="lead">ετικέτες αντιστοιχίστηκαν. Για τις 4 που μένουν διάλεξε τι θα γίνει.</p>
+              <div class="progress" role="img" aria-label="18 από 22 ετικέτες"><i style="width:81.8%"></i></div>
+            </div>
+            <div class="groups" role="list" aria-label="Ομάδες κατηγορίας">
+              <button class="group" aria-current="true"><span>Πλυντήρια ρούχων<small>142 είδη · 8 ετικέτες</small></span><span class="cnt todo">6/8</span></button>
+              <button class="group"><span>Τηλεοράσεις<small>96 είδη · 10 ετικέτες</small></span><span class="cnt todo">9/10</span></button>
+              <button class="group"><span>Ψυγεία<small>74 είδη · 4 ετικέτες</small></span><span class="cnt todo">3/4</span></button>
+            </div>
+            <p class="lead">Η ίδια ετικέτα μπορεί να είναι άλλο χαρακτηριστικό σε άλλη ομάδα, γι' αυτό η αντιστοίχιση γίνεται ανά ομάδα.</p>
+          </aside>
+
+          <div style="display:grid;gap:16px;min-width:0">
+            <div class="card">
+              <h4 style="display:flex;gap:8px;align-items:center"><svg class="i"><use href="#i-scissors"/></svg>Πώς διάβασα ένα κελί</h4>
+              <div class="cell-demo">
+                <div class="raw">Χωρητικότητα (kg): 9; Στροφές στυψίματος: 1400; Ενεργειακή κλάση: A; Ατμός: Ναι; - Δώρο σετ σύνδεσης</div>
+                <svg class="i lg arrow-c"><use href="#i-arrow"/></svg>
+                <ul class="pairs"><li><span>Χωρητικότητα (kg)</span><span>9</span></li><li><span>Στροφές στυψίματος</span><span>1400</span></li><li><span>Ενεργειακή κλάση</span><span>A</span></li><li><span>Ατμός</span><span>Ναι</span></li></ul>
+              </div>
+              <p class="lead">Γραμμές χωρίς ετικέτα, όπως «- Δώρο σετ σύνδεσης», δεν μπαίνουν πουθενά. Βρέθηκαν σε 3 είδη.</p>
+            </div>
+
+            <div class="lbl-table" role="table" aria-label="Ετικέτες στα Πλυντήρια ρούχων">
+              <div class="lbl-row head" role="row"><span>Ετικέτα στο αρχείο</span><span>Δείγματα τιμών</span><span>Γίνεται</span></div>
+              <div class="lbl-row" role="row"><div class="lbl-name">Χωρητικότητα (kg)<small>σε 142 είδη</small></div><div class="samples"><span>8</span><span>9</span><span>10,5</span></div><div class="pick"><select data-opts="w" data-sel="Χωρητικότητα κάδου (kg)" aria-label="Χωρητικότητα (kg) γίνεται"></select><span><span class="tag memory"><svg class="i"><use href="#i-history"/></svg>από μνήμη</span></span></div></div>
+              <div class="lbl-row" role="row"><div class="lbl-name">Στροφές στυψίματος<small>σε 140 είδη</small></div><div class="samples"><span>1400</span><span>1200</span><span>1600</span></div><div class="pick"><select data-opts="w" data-sel="Μέγιστες στροφές (rpm)" aria-label="Στροφές στυψίματος γίνεται"></select><span><span class="tag memory"><svg class="i"><use href="#i-history"/></svg>από μνήμη</span></span></div></div>
+              <div class="lbl-row" role="row"><div class="lbl-name">Ενεργειακή κλάση<small>σε 142 είδη</small></div><div class="samples"><span>A</span><span>B</span><span>A</span></div><div class="pick"><select data-opts="w" data-sel="Ενεργειακή κλάση" aria-label="Ενεργειακή κλάση γίνεται"></select><span><span class="tag same"><svg class="i"><use href="#i-check"/></svg>ίδιο όνομα</span></span></div></div>
+              <div class="lbl-row" role="row"><div class="lbl-name">Χρώμα<small>σε 142 είδη</small></div><div class="samples"><span>Λευκό</span><span>Λευκό</span><span>Ασημί</span></div><div class="pick"><select data-opts="w" data-sel="Χρώμα" aria-label="Χρώμα γίνεται"></select><span><span class="tag same"><svg class="i"><use href="#i-check"/></svg>ίδιο όνομα</span></span></div></div>
+              <div class="lbl-row" role="row"><div class="lbl-name">Θόρυβος στυψίματος<small>σε 131 είδη</small></div><div class="samples"><span>72 dB</span><span>74 dB</span><span>69 dB</span></div><div class="pick"><select data-opts="w" data-sel="Στάθμη θορύβου στυψίματος (dB)" aria-label="Θόρυβος στυψίματος γίνεται"></select><span><span class="tag similar"><svg class="i"><use href="#i-alert"/></svg>παρόμοιο, έλεγξέ το</span></span></div></div>
+              <div class="lbl-row" role="row"><div class="lbl-name">Wi-Fi / Εφαρμογή<small>σε 37 είδη</small></div><div class="samples"><span>Ναι (SmartThinQ)</span><span>Όχι</span><span>Ναι (Home Connect)</span></div><div class="pick"><select data-opts="w" data-sel="Συνδεσιμότητα" aria-label="Wi-Fi γίνεται"></select><span><span class="tag similar"><svg class="i"><use href="#i-alert"/></svg>παρόμοιο, έλεγξέ το</span></span></div></div>
+              <div class="lbl-row need" role="row"><div class="lbl-name">Ατμός<small>σε 58 είδη</small></div><div class="samples"><span>Ναι</span><span>Όχι</span><span>Ναι</span></div><div class="pick"><select data-opts="w" data-sel="" aria-label="Ατμός γίνεται"></select><span><span class="tag none"><svg class="i"><use href="#i-x"/></svg>δεν βρήκα αντίστοιχο</span></span></div></div>
+              <div class="lbl-row need" role="row"><div class="lbl-name">Κωδικός EPREL<small>σε 142 είδη</small></div><div class="samples"><span>1653210</span><span>1498874</span><span>1720456</span></div><div class="pick"><select data-opts="w" data-sel="" aria-label="Κωδικός EPREL γίνεται"></select><span><span class="tag none"><svg class="i"><use href="#i-x"/></svg>δεν βρήκα αντίστοιχο</span></span></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="footer-bar">
+          <div class="say"><b>Ό,τι διαλέξεις εδώ το θυμάμαι</b><span>Την επόμενη φορά που θα δω την ετικέτα «Ατμός» σε πλυντήριο, από οποιονδήποτε προμηθευτή, θα την αντιστοιχίσω μόνο μου. Οι 4 ετικέτες χωρίς απόφαση αγνοούνται και φαίνονται στην προεπισκόπηση.</span></div>
+          <div class="actions"><button class="btn btn-secondary"><svg class="i"><use href="#i-back"/></svg>Πίσω</button><button class="btn btn-primary">Συνέχεια: προεπισκόπηση<svg class="i"><use href="#i-arrow"/></svg></button></div>
+        </div>
+      </div>
+    </div>
+    <div class="mob">
+      <div class="phone"><div class="phone-slot"></div></div>
+      <div class="mob-notes"><h3><svg class="i"><use href="#i-phone"/></svg>Στο κινητό</h3><ul><li>Ο πίνακας γίνεται κάρτες: ετικέτα, δείγματα, επιλογή, πηγή, με αυτή τη σειρά</li><li>Οι ετικέτες χωρίς αντιστοίχιση έχουν πορτοκαλί γραμμή στα αριστερά και λένε «δεν βρήκα αντίστοιχο» με λέξεις</li><li>Η επιλογή είναι η εγγενής λίστα του κινητού, ύψους 44px</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ===================== 4 ===================== -->
+  <section class="demo" id="s4">
+    <div class="demo-cap"><span class="n">4</span><div><h2>Προεπισκόπηση</h2><p>Πρώτα η μεγάλη εικόνα, μετά κάθε είδος. Κάθε γραμμή ανοίγει και δείχνει πεδίο προς πεδίο τι υπάρχει τώρα, τι θα γραφτεί, πού και γιατί.</p></div></div>
+    <div class="screen" data-screen>
+      <header class="apphead">
+        <div class="ah-top"><span class="crumbs">Κατάλογος › Κέντρο εισαγωγής › estia-timokatalogos-dek.xlsx</span><a class="btn btn-ghost" href="#s6"><svg class="i"><use href="#i-history"/></svg>Ιστορικό</a></div>
+        <h3 class="ah-title">Τι θα γίνει σε 312 γραμμές</h3>
+        <div class="ah-row">
+          <ol class="steps" aria-label="Βήματα"><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Αρχείο</span></li><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Τι θα γίνει</span></li><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Χαρακτηριστικά</span></li><li class="cur"><span class="c">4</span><span class="l">Προεπισκόπηση</span></li><li><span class="c">5</span><span class="l">Εκτέλεση</span></li><li class="of">Βήμα 4 από 5</li></ol>
+          <span class="safe"><svg class="i"><use href="#i-shield"/></svg>Τίποτα δεν έχει γραφτεί ακόμη</span>
+        </div>
+      </header>
+      <div class="scr-body">
+        <div class="summary">
+          <div class="card">
+            <div class="sbar" role="img" aria-label="Νέα 34, Συμπλήρωση 120, Αλλαγή 18, Χωρίς αλλαγή 131, Χρειάζεται διόρθωση 9">
+              <i class="d-new" style="flex:34" title="Νέα: 34"></i><i class="d-fill" style="flex:120" title="Συμπλήρωση: 120"></i><i class="d-change" style="flex:18" title="Αλλαγή: 18"></i><i class="hatch" style="flex:131" title="Χωρίς αλλαγή: 131"></i><i class="d-fix" style="flex:9" title="Χρειάζεται διόρθωση: 9"></i>
+            </div>
+            <ul class="legend">
+              <li><span class="dot d-new"></span><span><b>Νέα</b><span class="say">Δεν υπάρχουν πουθενά. Δημιουργούνται στο SoftOne και στο eshop</span></span><span class="n">34</span></li>
+              <li><span class="dot d-fill"></span><span><b>Συμπλήρωση</b><span class="say">Υπάρχουν στο SoftOne. Γράφονται μόνο τα κενά πεδία</span></span><span class="n">120</span></li>
+              <li><span class="dot d-change"></span><span><b>Αλλαγή</b><span class="say">Το αρχείο έχει άλλη τιμή. Μένουν όπως είναι, γιατί γράφουμε μόνο τα κενά</span></span><span class="n muted-n">18</span></li>
+              <li><span class="dot d-same"></span><span><b>Χωρίς αλλαγή</b><span class="say">Ίδια με το SoftOne. Δεν αγγίζονται</span></span><span class="n muted-n">131</span></li>
+              <li><span class="dot d-fix"></span><span><b>Χρειάζεται διόρθωση</b><span class="say">Δεν γράφονται. Κατέβασε το αρχείο διορθώσεων, διόρθωσέ τα και ξαναφόρτωσέ τα</span></span><span class="n">9</span></li>
+            </ul>
+          </div>
+          <div style="display:grid;gap:16px;align-content:start;min-width:0">
+            <div class="eshop-callout">
+              <div class="row"><span class="tile"><svg class="i lg"><use href="#i-cart"/></svg></span><p class="big">12</p></div>
+              <p><b style="color:#fff;font-weight:600;font-size:var(--fs-16)">θα μπουν τώρα στο eshop.</b> Μετράει όσα υπάρχουν στο SoftOne και παίρνουν τουλάχιστον ένα από τα 3 επίπεδα: πεδία eshop, τιμή web, χαρακτηριστικά. Χωρίς όσα έχουν Εξαίρεση Web.</p>
+              <button class="btn btn-secondary" style="justify-self:start">Δείξε μόνο αυτά</button>
+            </div>
+            <div class="policy">
+              <h4 style="font-size:var(--fs-16);font-weight:600">Τι γράφεται στα υπάρχοντα</h4>
+              <div class="opts">
+                <label class="opt"><input type="radio" name="pol" checked><span><b>Μόνο τα κενά</b>Προτείνεται για Excel προμηθευτή</span></label>
+                <label class="opt"><input type="radio" name="pol"><span><b>Ό,τι άλλαξε στο αρχείο</b>Γράφει και τις 18 αλλαγές</span></label>
+              </div>
+            </div>
+            <div class="policy">
+              <h4 style="font-size:var(--fs-16);font-weight:600">Συμπλήρωση από επίσημες βάσεις</h4>
+              <ul class="checks">
+                <li class="info"><svg class="i"><use href="#i-db"/></svg><span><b style="font-weight:600">Icecat:</b> χαρακτηριστικά σε 96 είδη, φωτογραφίες σε 41</span></li>
+                <li class="info"><svg class="i"><use href="#i-db"/></svg><span><b style="font-weight:600">EPREL:</b> ενεργειακή κλάση σε 58</span></li>
+                <li class="warn"><svg class="i"><use href="#i-alert"/></svg><span>Σε 3 είδη το αρχείο διαφέρει από το EPREL. Κρατήθηκε του αρχείου, θα τα δεις με προειδοποίηση</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="filters" aria-label="Φίλτρα">
+          <button class="chip" aria-pressed="true">Όλα <span class="n">312</span></button>
+          <button class="chip" aria-pressed="false"><span class="dot d-new"></span>Νέα <span class="n">34</span></button>
+          <button class="chip" aria-pressed="false"><span class="dot d-fill"></span>Συμπλήρωση <span class="n">120</span></button>
+          <button class="chip" aria-pressed="false"><span class="dot d-change"></span>Αλλαγή <span class="n">18</span></button>
+          <button class="chip" aria-pressed="false"><span class="dot d-same"></span>Χωρίς αλλαγή <span class="n">131</span></button>
+          <button class="chip" aria-pressed="false"><span class="dot d-fix"></span>Διόρθωση <span class="n">9</span></button>
+          <div class="grow"><select aria-label="Κατηγορία"><option>Όλες οι κατηγορίες</option><option>Πλυντήρια ρούχων (142)</option><option>Τηλεοράσεις (96)</option><option>Ψυγεία (74)</option></select><input type="search" placeholder="Μοντέλο, EAN, MTRL" aria-label="Αναζήτηση"></div>
+        </div>
+
+        <div class="rows">
+          <div class="rows-head"><span>Τι θα γίνει</span><span>Είδος</span><span>Πώς βρέθηκε</span><span>Πεδία</span><span></span></div>
+
+          <details class="prow" open>
+            <summary class="row-sum">
+              <span class="pillc"><span class="pill"><span class="dot d-fill"></span>Συμπλήρωση</span></span>
+              <span class="prod"><b>Hoover H-Wash 500 HW 49AMC/1-S</b><span class="mono">EAN 8059019034567</span><br><span class="eshop-tag"><svg class="i"><use href="#i-cart"/></svg>Μπαίνει τώρα στο eshop</span><span class="levels" aria-label="Τι συμπληρώνεται"><span class="lv"><svg class="i"><use href="#i-check"/></svg>Πεδία eshop</span><span class="lv"><svg class="i"><use href="#i-check"/></svg>Χαρακτηριστικά</span></span></span>
+              <span class="found">Στο SoftOne με EAN · MTRL 152384 · δεν είναι στο eshop<span class="catsrc">Κατηγορία: Πλυντήρια ρούχων <span class="tag neutral">από διαδρομή κελιού</span></span></span>
+              <span class="fields">2 από 3 επίπεδα</span>
+              <span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span>
+            </summary>
+            <div class="drawer">
+              <div class="drawer-head"><span>Πριν → μετά, ανά επίπεδο. Τα γκρι πεδία μένουν όπως είναι.</span><a href="#" class="btn btn-ghost">Άνοιγμα στο SoftOne (MTRL 152384)<svg class="i"><use href="#i-ext"/></svg></a></div>
+              <div class="diff" role="table" aria-label="Πεδία">
+                <div class="diff-row head" role="row"><span>Πεδίο</span><span>Τώρα</span><span></span><span>Μετά</span><span>Πού γράφεται</span><span>Γιατί</span></div>
+                <div class="diff-group" role="row"><b>Πεδία eshop</b><code>MTRL · πεδία CCC</code><span>Όνομα, κατηγορίες, ομάδα, διαστάσεις</span></div>
+<div class="diff-row" role="row"><span class="f"><b>Όνομα στο eshop</b><code>WEBNAME</code></span><span><span class="lbl-m">Τώρα</span><span class="empty">κενό</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="after">Πλυντήριο ρούχων Hoover H-Wash 500 9 kg</span> <span class="tag neutral">από το αρχείο</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-db"/></svg>SoftOne</span></span><span class="whyc">Ήταν κενό. Χωρίς αυτό δεν φαίνεται στο eshop</span></div>
+                <div class="diff-row" role="row"><span class="f"><b>Κατηγορία στο eshop</b><code>CCCWEBCATEGORY1/2</code></span><span><span class="lbl-m">Τώρα</span><span class="empty">κενό</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="after">Λευκές συσκευές › Πλυντήρια ρούχων</span> <span class="tag neutral">από διαδρομή κελιού</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-db"/></svg>SoftOne</span><span class="where"><svg class="i"><use href="#i-cart"/></svg>eshop</span></span><span class="whyc">Ήταν κενό. Από τη στήλη «Κατηγορία» του αρχείου</span></div>
+                <div class="diff-row" role="row"><span class="f"><b>Ομάδα χαρακτηριστικών</b><code>CCCWEBGRSPECS</code></span><span><span class="lbl-m">Τώρα</span><span class="empty">κενό</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="after">Πλυντήρια ρούχων</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-db"/></svg>SoftOne</span></span><span class="whyc">Ήταν κενό. Ακολουθεί την κατηγορία</span></div>
+                <div class="diff-row untouched" role="row"><span class="f"><b>Περιγραφή</b><code>CCCWREMARKS</code></span><span><span class="lbl-m">Τώρα</span><span class="keep">«Πλυντήριο εμπρόσθιας φόρτωσης 9 kg με…»</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="keep">Μένει όπως είναι</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-db"/></svg>SoftOne</span></span><span class="whyc">Το αρχείο έχει άλλο κείμενο, αλλά γράφουμε μόνο τα κενά</span></div>
+                <div class="diff-row untouched" role="row"><span class="f"><b>Βάρος</b><code>WEIGHT</code></span><span><span class="lbl-m">Τώρα</span><span class="keep">64 kg</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="keep">64 kg</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-db"/></svg>SoftOne</span></span><span class="whyc">Ίδιο με το αρχείο</span></div>
+                <div class="diff-group" role="row"><b>Τιμή web</b><code>MTREXTRA.NUM04</code><span>Μόνο όταν το SoftOne δεν έχει τιμή web</span></div>
+                <div class="diff-row untouched" role="row"><span class="f"><b>Τιμή web</b><code>MTREXTRA.NUM04</code></span><span><span class="lbl-m">Τώρα</span><span class="keep">549,00 €</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="keep">Μένει όπως είναι</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-db"/></svg>SoftOne</span></span><span class="whyc">Υπάρχει ήδη τιμή web. Γράφεται μόνο όταν λείπει</span></div>
+                <div class="diff-group" role="row"><b>Χαρακτηριστικά</b><code>CCCITEMWEBSPECSLNS</code><span>Όταν το είδος έχει ομάδα αλλά καμία γραμμή</span></div>
+                <div class="diff-row" role="row"><span class="f"><b>Χαρακτηριστικά</b><code>11 γραμμές</code></span><span><span class="lbl-m">Τώρα</span><span class="empty">0 γραμμές</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="after">Χωρητικότητα 9 kg, 1400 rpm και 9 ακόμη</span> <span class="tag neutral">8 από το αρχείο</span> <span class="tag icecat">3 από Icecat</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-db"/></svg>SoftOne</span><span class="where"><svg class="i"><use href="#i-cart"/></svg>eshop</span></span><span class="whyc">Από το κελί «Χαρακτηριστικά» με την αντιστοίχιση του βήματος 3. Όσα έλειπαν, από Icecat</span></div>
+                <div class="diff-row" role="row"><span class="f"><b>Ενεργειακή κλάση</b><code>χαρακτηριστικό</code></span><span><span class="lbl-m">Τώρα</span><span class="empty">κενό</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="after">B</span> <span class="tag neutral">από το αρχείο</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-db"/></svg>SoftOne</span><span class="where"><svg class="i"><use href="#i-cart"/></svg>eshop</span></span><span class="whyc">Ήταν κενό. Το αρχείο έχει προτεραιότητα</span></div>
+                <div class="diff-warn" role="row"><svg class="i"><use href="#i-alert"/></svg><span>Η ενεργειακή κλάση του αρχείου (B) διαφέρει από το EPREL (A): κρατήθηκε του αρχείου — έλεγξέ το</span></div>
+                <div class="diff-group" role="row"><b>Μόνο στο eshop</b><code></code><span>Φωτογραφίες, ετικέτα, σελίδα</span></div>
+                <div class="diff-row" role="row"><span class="f"><b>Φωτογραφίες</b><code>eshop</code></span><span><span class="lbl-m">Τώρα</span><span class="empty">καμία</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="after">6 φωτογραφίες</span> <span class="tag icecat">από Icecat</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-cart"/></svg>eshop</span></span><span class="whyc">Το αρχείο δεν είχε φωτογραφίες</span></div>
+                <div class="diff-row" role="row"><span class="f"><b>Ετικέτα ενέργειας</b><code>PDF</code></span><span><span class="lbl-m">Τώρα</span><span class="empty">καμία</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="after">Ετικέτα EPREL 1653210</span> <span class="tag eprel">από EPREL</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-cart"/></svg>eshop</span></span><span class="whyc">Έλειπε. Φαίνεται δίπλα στην ενεργειακή κλάση στο eshop</span></div>
+                <div class="diff-row" role="row"><span class="f"><b>Σελίδα eshop</b><code>νέα</code></span><span><span class="lbl-m">Τώρα</span><span class="empty">δεν υπάρχει</span></span><span class="ar"><svg class="i"><use href="#i-arrow"/></svg></span><span><span class="lbl-m">Μετά</span><span class="after wrap-any">/p/hoover-h-wash-500-hw-49amc-1-s</span></span><span class="wheres"><span class="where"><svg class="i"><use href="#i-cart"/></svg>eshop</span></span><span class="whyc">Δημιουργείται μόλις γραφτούν τα παραπάνω στο SoftOne</span></div>
+</div>
+            </div>
+          </details>
+
+          <details class="prow">
+            <summary class="row-sum">
+              <span class="pillc"><span class="pill"><span class="dot d-fill"></span>Συμπλήρωση</span></span>
+              <span class="prod"><b>Bosch WAN28282GR</b><span class="mono">EAN 4242005209862</span><span class="levels" aria-label="Τι συμπληρώνεται"><span class="lv"><svg class="i"><use href="#i-check"/></svg>Πεδία eshop</span><span class="lv off">Τιμή web</span><span class="lv"><svg class="i"><use href="#i-check"/></svg>Χαρακτηριστικά</span></span><span class="lvnote">Τιμή web: αναμένει δοκιμή — η εγγραφή τιμής δεν έχει ενεργοποιηθεί</span></span>
+              <span class="found">Στο SoftOne με κωδικό · MTRL 150871 · στο eshop χωρίς χαρακτηριστικά<span class="catsrc">Κατηγορία: Πλυντήρια ρούχων <span class="tag memory"><svg class="i"><use href="#i-history"/></svg>από μνήμη</span></span></span>
+              <span class="fields">2 από 3 επίπεδα</span>
+              <span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span>
+            </summary>
+          </details>
+          <details class="prow">
+            <summary class="row-sum">
+              <span class="pillc"><span class="pill"><span class="dot d-fill"></span>Συμπλήρωση</span></span>
+              <span class="prod"><b>Samsung RB38C7B5DS9</b><span class="mono">EAN 8806094799143</span><span class="levels" aria-label="Τι συμπληρώνεται"><span class="lv"><svg class="i"><use href="#i-check"/></svg>Πεδία eshop</span><span class="lv"><svg class="i"><use href="#i-check"/></svg>Χαρακτηριστικά</span></span><span class="exnote"><svg class="i"><use href="#i-eyeoff"/></svg><span>Το είδος έχει Εξαίρεση Web — δεν θα φανεί στο eshop<span>Η Εξαίρεση Web δεν αλλάζει ποτέ αυτόματα από την εισαγωγή</span></span></span></span>
+              <span class="found">Στο SoftOne με EAN · MTRL 149330<span class="catsrc">Κατηγορία: Ψυγεία <span class="tag neutral">από παρόμοιο είδος</span></span></span>
+              <span class="fields">2 από 3 επίπεδα</span>
+              <span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span>
+            </summary>
+          </details>
+          <details class="prow">
+            <summary class="row-sum">
+              <span class="pillc"><span class="pill"><span class="dot d-new"></span>Νέο</span></span>
+              <span class="prod"><b>LG F4WV709P1E</b><span class="mono">EAN 8806091548012</span></span>
+              <span class="found">Δεν βρέθηκε με κωδικό, EAN ή μάρκα και μοντέλο<span class="catsrc">Κατηγορία: Πλυντήρια ρούχων <span class="tag similar"><svg class="i"><use href="#i-alert"/></svg>πρόταση AI — έλεγξέ την</span></span></span>
+              <span class="fields">14 πεδία</span>
+              <span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span>
+            </summary>
+          </details>
+          <details class="prow">
+            <summary class="row-sum">
+              <span class="pillc"><span class="pill"><span class="dot d-change"></span>Αλλαγή που δεν γράφεται</span></span>
+              <span class="prod"><b>Samsung WW90T534DAW</b><span class="mono">EAN 8806090579126</span></span>
+              <span class="found">Στο SoftOne με κωδικό · MTRL 148902<span class="catsrc">Κατηγορία: Πλυντήρια ρούχων <span class="tag memory"><svg class="i"><use href="#i-history"/></svg>από μνήμη</span></span></span>
+              <span class="fields">1 διαφορά</span>
+              <span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span>
+            </summary>
+          </details>
+          <details class="prow">
+            <summary class="row-sum">
+              <span class="pillc"><span class="pill"><span class="dot d-same"></span>Χωρίς αλλαγή</span></span>
+              <span class="prod"><b>Bosch WGG244A9GR</b><span class="mono">EAN 4242005265318</span></span>
+              <span class="found">Στο SoftOne και στο eshop · MTRL 151077<span class="catsrc">Κατηγορία: Πλυντήρια ρούχων <span class="tag neutral">από παρόμοιο είδος</span></span></span>
+              <span class="fields">0 πεδία</span>
+              <span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span>
+            </summary>
+          </details>
+          <details class="prow">
+            <summary class="row-sum">
+              <span class="pillc"><span class="pill"><span class="dot d-fix"></span>Χρειάζεται διόρθωση</span></span>
+              <span class="prod"><b>HWP 48AMBC</b><span class="mono">χωρίς EAN</span></span>
+              <span class="found">Λείπουν μάρκα και EAN: δεν μπορώ να ξέρω αν υπάρχει ήδη</span>
+              <span class="fields">—</span>
+              <span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span>
+            </summary>
+          </details>
+        </div>
+
+        <div class="footer-bar">
+          <div class="say"><b>Θα γραφτούν 154 είδη σε 7 παρτίδες</b><span>Οι 9 προς διόρθωση, οι 18 με διαφορές και οι 131 χωρίς αλλαγή δεν αγγίζονται. Μετά την εκτέλεση όλα επαναφέρονται από το Ιστορικό.</span></div>
+          <div class="actions"><button class="btn btn-secondary"><svg class="i"><use href="#i-download"/></svg>Λήψη προεπισκόπησης (Excel)</button><button class="btn btn-secondary"><svg class="i"><use href="#i-download"/></svg>Λήψη διορθώσεων (9)</button><button class="btn btn-primary"><svg class="i"><use href="#i-play"/></svg>Εκτέλεση: 34 νέα, 120 συμπληρώσεις</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="mob">
+      <div class="phone"><div class="phone-slot"></div></div>
+      <div class="mob-notes"><h3><svg class="i"><use href="#i-phone"/></svg>Στο κινητό</h3><ul><li>Η μπάρα-σύνοψη μένει, με τα ονόματα και τους αριθμούς από κάτω: κανένα χρώμα δεν μένει χωρίς λέξη</li><li>Κάθε είδος είναι κάρτα· τα 3 επίπεδα (πεδία eshop, τιμή web, χαρακτηριστικά) φαίνονται ως μικρές ετικέτες κάτω από το όνομα</li><li>Το άνοιγμα δείχνει τα πεδία ομαδοποιημένα ανά επίπεδο, ως «Τώρα → Μετά», με το πού και το γιατί από κάτω</li><li>Το κουμπί «Εκτέλεση» είναι τελευταίο και πιάνει όλο το πλάτος, ώστε να μην πατηθεί κατά λάθος</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ===================== 5 ===================== -->
+  <section class="demo" id="s5">
+    <div class="demo-cap"><span class="n">5</span><div><h2>Εκτέλεση</h2><p>Γράφει σε παρτίδες στον server. Οι αριθμοί αλλάζουν ζωντανά και η καρτέλα κλείνει χωρίς να σταματήσει τίποτα. Στο τέλος, αποτέλεσμα με γράφημα και σύνδεσμο σε κάθε είδος.</p></div></div>
+    <p class="sub-cap">5α · Σε εξέλιξη</p>
+    <div class="screen" data-screen>
+      <header class="apphead">
+        <div class="ah-top"><span class="crumbs">Κατάλογος › Κέντρο εισαγωγής › estia-timokatalogos-dek.xlsx</span><a class="btn btn-ghost" href="#s6"><svg class="i"><use href="#i-history"/></svg>Ιστορικό</a></div>
+        <h3 class="ah-title">Γράφω την εισαγωγή</h3>
+        <div class="ah-row">
+          <ol class="steps" aria-label="Βήματα"><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Αρχείο</span></li><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Τι θα γίνει</span></li><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Χαρακτηριστικά</span></li><li class="done"><span class="c"><svg class="i"><use href="#i-check"/></svg></span><span class="l">Προεπισκόπηση</span></li><li class="cur"><span class="c">5</span><span class="l">Εκτέλεση</span></li><li class="of">Βήμα 5 από 5</li></ol>
+          <span class="safe run"><svg class="i spin"><use href="#i-loader"/></svg>Γράφει τώρα · παρτίδα 4 από 7</span>
+        </div>
+      </header>
+      <div class="scr-body">
+        <div class="run-grid">
+          <div class="card" aria-live="polite">
+            <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between"><p class="big">92 <span class="mut" style="font-size:var(--fs-18);font-weight:500">από 154 είδη</span></p><span class="lead">περίπου 4 λεπτά ακόμη</span></div>
+            <div style="display:grid;gap:6px">
+              <div class="batches" role="img" aria-label="3 παρτίδες έτοιμες, η 4η σε εξέλιξη, 3 απομένουν"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="part"></i><i></i><i></i><i></i></div>
+              <div class="batch-lbl"><span>Παρτίδα 1</span><span>Παρτίδα 7</span></div>
+            </div>
+            <div class="tiles">
+              <div class="stat"><span class="lbl"><span class="dot d-fill"></span>Γράφτηκαν</span><span class="v">88</span></div>
+              <div class="stat"><span class="lbl"><span class="dot d-warn"></span>Με προειδοποίηση</span><span class="v">1</span></div>
+              <div class="stat"><span class="lbl"><span class="dot d-fix"></span>Απέτυχαν</span><span class="v">3</span></div>
+              <div class="stat"><span class="lbl"><span class="dot d-same"></span>Απομένουν</span><span class="v">62</span></div>
+            </div>
+            <p class="now"><svg class="i spin"><use href="#i-loader"/></svg><span>Τώρα: <b style="font-weight:600">LG F4WV709P1E</b>, δημιουργία στο SoftOne και έλεγχος ότι γράφτηκε</span></p>
+          </div>
+          <div style="display:grid;gap:16px;min-width:0">
+            <div class="leave"><svg class="i lg"><use href="#i-info"/></svg><span><b>Μπορείς να κλείσεις την καρτέλα, συνεχίζει</b>Η εισαγωγή τρέχει στον server. Θα τη βρεις στο Ιστορικό με όλη την αναφορά.</span></div>
+            <div class="card" style="gap:4px">
+              <h4>Τελευταία είδη</h4>
+              <ul class="log">
+                <li><svg class="i ok"><use href="#i-cc"/></svg><span>Bosch WAN28282GR · συμπλήρωση 4 πεδίων</span><span class="mut">μόλις τώρα</span></li>
+                <li><svg class="i wn"><use href="#i-alert"/></svg><span>Hoover H3W 49TA4 · γράφτηκε, αλλά το βάρος διαβάστηκε 6,4 kg αντί για 64 kg</span><span class="mut">πριν 12″</span></li>
+                <li><svg class="i ok"><use href="#i-cc"/></svg><span>Samsung QE55Q60D · νέο, MTRL 159812</span><span class="mut">πριν 20″</span></li>
+                <li><svg class="i bad"><use href="#i-cx"/></svg><span>LG OLED55C44LA · το SoftOne δεν απάντησε εγκαίρως</span><span class="mut">πριν 31″</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="actions end"><a class="btn btn-secondary" href="#s6"><svg class="i"><use href="#i-history"/></svg>Πήγαινε στο Ιστορικό</a></div>
+      </div>
+    </div>
+    <div class="mob">
+      <div class="phone"><div class="phone-slot"></div></div>
+      <div class="mob-notes"><h3><svg class="i"><use href="#i-phone"/></svg>Στο κινητό</h3><ul><li>Οι τέσσερις μετρητές γίνονται δύο επί δύο</li><li>Το «μπορείς να κλείσεις την καρτέλα» μένει ψηλά, γιατί στο κινητό η καρτέλα κλείνει εύκολα</li></ul></div>
+    </div>
+
+    <p class="sub-cap">5β · Αποτέλεσμα</p>
+    <div class="screen" data-screen>
+      <header class="apphead">
+        <div class="ah-top"><span class="crumbs">Κατάλογος › Κέντρο εισαγωγής › estia-timokatalogos-dek.xlsx</span><a class="btn btn-ghost" href="#s6"><svg class="i"><use href="#i-history"/></svg>Ιστορικό</a></div>
+        <h3 class="ah-title">Γράφτηκαν 151 από 154 είδη</h3>
+        <div class="ah-row">
+          <span class="crumbs">Σήμερα 11:42–11:49 · Μαρία Κ.</span>
+          <span class="safe done"><svg class="i"><use href="#i-cc"/></svg>Γράφτηκαν 151 είδη · η εκτέλεση επαναφέρεται από το Ιστορικό</span>
+        </div>
+      </header>
+      <div class="scr-body">
+        <div class="card">
+          <div class="sbar" role="img" aria-label="Γράφτηκαν και ελέγχθηκαν 149, με προειδοποίηση 2, απέτυχαν 3">
+            <i class="d-fill" style="flex:149" title="Γράφτηκαν και ελέγχθηκαν: 149"></i><i class="d-warn" style="flex:2" title="Με προειδοποίηση: 2"></i><i class="d-fix" style="flex:3" title="Απέτυχαν: 3"></i>
+          </div>
+          <ul class="res-legend">
+            <li><span class="dot d-fill"></span><b>149</b>γράφτηκαν και ελέγχθηκαν</li>
+            <li><span class="dot d-warn"></span><b>2</b>γράφτηκαν, αλλά ο έλεγχος βρήκε διαφορά</li>
+            <li><span class="dot d-fix"></span><b>3</b>απέτυχαν, δεν γράφτηκε τίποτα σε αυτά</li>
+          </ul>
+          <p class="lead">Από τα 151: 33 νέα δημιουργήθηκαν, 118 συμπληρώθηκαν, 12 μπήκαν τώρα στο eshop.</p>
+        </div>
+
+        <div style="display:grid;gap:10px">
+          <h4 style="font-size:var(--fs-16);font-weight:600">Χρειάζονται προσοχή (5)</h4>
+          <ul class="attn">
+            <li><svg class="i bad"><use href="#i-cx"/></svg><span class="t"><b>LG OLED55C44LA</b><span>Νέο · EAN 8806096012345</span></span><span class="r">Το SoftOne δεν απάντησε εγκαίρως.<span>Ασφαλές να ξανατρέξει: πριν από κάθε δημιουργία ελέγχω ξανά κωδικό και EAN.</span></span><span></span></li>
+            <li><svg class="i bad"><use href="#i-cx"/></svg><span class="t"><b>Samsung UE50DU7172</b><span>Νέο · EAN 8806095467201</span></span><span class="r">Το SoftOne απάντησε: λείπει κατηγορία ΦΠΑ.<span>Διόρθωσέ το στο αρχείο διορθώσεων και ξανατρέξε.</span></span><span></span></li>
+            <li><svg class="i bad"><use href="#i-cx"/></svg><span class="t"><b>Bosch WAV28K90ME</b><span>Συμπλήρωση · MTRL 150233</span></span><span class="r">Το SoftOne δεν απάντησε εγκαίρως.<span>Ασφαλές να ξανατρέξει.</span></span><span class="links"><a href="#">MTRL 150233<svg class="i"><use href="#i-ext"/></svg></a></span></li>
+            <li><svg class="i wn"><use href="#i-alert"/></svg><span class="t"><b>Hoover H3W 49TA4</b><span>Συμπλήρωση · MTRL 152390</span></span><span class="r">Γράφτηκε, αλλά το βάρος διαβάστηκε 6,4 kg αντί για 64 kg.<span>Έλεγξέ το στο SoftOne.</span></span><span class="links"><a href="#">MTRL 152390<svg class="i"><use href="#i-ext"/></svg></a><a href="#">Σελίδα eshop<svg class="i"><use href="#i-ext"/></svg></a></span></li>
+            <li><svg class="i wn"><use href="#i-alert"/></svg><span class="t"><b>Samsung WW90T534DAW</b><span>Συμπλήρωση · MTRL 148902</span></span><span class="r">Γράφτηκαν 10 από 11 χαρακτηριστικά.<span>Η «Στάθμη θορύβου» δεν βρέθηκε στον έλεγχο.</span></span><span class="links"><a href="#">MTRL 148902<svg class="i"><use href="#i-ext"/></svg></a><a href="#">Σελίδα eshop<svg class="i"><use href="#i-ext"/></svg></a></span></li>
+          </ul>
+        </div>
+
+        <div style="display:grid;gap:10px">
+          <h4 style="font-size:var(--fs-16);font-weight:600">Όλα τα είδη (151)</h4>
+          <ul class="done-list">
+            <li><svg class="i ok"><use href="#i-cc"/></svg><span><b>Hoover H-Wash 500 HW 49AMC/1-S</b> <span class="mut">· μπήκε στο eshop</span></span><span class="mt mut">5 πεδία</span><span class="links"><a href="#">MTRL 152384<svg class="i"><use href="#i-ext"/></svg></a><a href="#">Σελίδα eshop<svg class="i"><use href="#i-ext"/></svg></a></span></li>
+            <li><svg class="i ok"><use href="#i-cc"/></svg><span><b>Samsung QE55Q60D</b> <span class="mut">· νέο</span></span><span class="mt mut">14 πεδία</span><span class="links"><a href="#">MTRL 159812<svg class="i"><use href="#i-ext"/></svg></a><a href="#">Σελίδα eshop<svg class="i"><use href="#i-ext"/></svg></a></span></li>
+            <li><svg class="i ok"><use href="#i-cc"/></svg><span><b>LG F4WV709P1E</b> <span class="mut">· νέο</span></span><span class="mt mut">14 πεδία</span><span class="links"><a href="#">MTRL 159815<svg class="i"><use href="#i-ext"/></svg></a><a href="#">Σελίδα eshop<svg class="i"><use href="#i-ext"/></svg></a></span></li>
+          </ul>
+          <a href="#" class="btn btn-ghost" style="justify-self:start">Δες και τα 151</a>
+        </div>
+
+        <div class="footer-bar">
+          <div class="say"><b>3 είδη δεν γράφτηκαν</b><span>Ξανατρέχουν μόνο αυτά. Όσα γράφτηκαν δεν ξαναγράφονται.</span></div>
+          <div class="actions"><button class="btn btn-secondary"><svg class="i"><use href="#i-download"/></svg>Λήψη αναφοράς (Excel)</button><button class="btn btn-primary"><svg class="i"><use href="#i-undo"/></svg>Ξανατρέξε τις αποτυχημένες (3)</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="mob">
+      <div class="phone"><div class="phone-slot"></div></div>
+      <div class="mob-notes"><h3><svg class="i"><use href="#i-phone"/></svg>Στο κινητό</h3><ul><li>Η αιτία και το «τι κάνω» κάθε αποτυχίας μένουν κάτω από το όνομα του είδους</li><li>Οι σύνδεσμοι MTRL και σελίδας eshop είναι ύψους 44px</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ===================== 6 ===================== -->
+  <section class="demo" id="s6">
+    <div class="demo-cap"><span class="n">6</span><div><h2>Ιστορικό και επαναφορά</h2><p>Κάθε εκτέλεση με αρχείο, χρήστη, ώρα και αποτέλεσμα. Η «Επαναφορά» λέει πρώτα ακριβώς τι θα αλλάξει και τι δεν θα αγγίξει.</p></div></div>
+    <p class="sub-cap">6α · Λίστα εκτελέσεων</p>
+    <div class="screen" data-screen>
+      <header class="apphead">
+        <div class="ah-top"><span class="crumbs">Κατάλογος › Κέντρο εισαγωγής › Ιστορικό</span><a class="btn btn-ghost" href="#s1"><svg class="i"><use href="#i-upload"/></svg>Νέα εισαγωγή</a></div>
+        <h3 class="ah-title">Ιστορικό εισαγωγών</h3>
+        <p class="lead">Η επαναφορά γράφει πίσω μόνο τα πεδία που έχουν ακόμη την τιμή που γράψαμε. Ό,τι άλλαξε κάποιος άλλος στο μεταξύ δεν το αγγίζει.</p>
+      </header>
+      <div class="scr-body">
+        <div class="hist" role="table" aria-label="Εκτελέσεις">
+          <div class="hist-row head" role="row"><span>Αρχείο</span><span>Τι έγινε</span><span>Ποιος</span><span>Πότε</span><span></span></div>
+          <div class="hist-row" role="row">
+            <span class="file"><b><svg class="i"><use href="#i-sheet"/></svg>estia-timokatalogos-dek.xlsx</b><span>Νέα και συμπλήρωση</span></span>
+            <span class="what"><span><span class="dot d-new"></span>33 νέα</span><span><span class="dot d-fill"></span>118 συμπληρώσεις</span><span><span class="dot d-fix"></span>3 απέτυχαν</span></span>
+            <span><span class="lbl-m">Από </span>Μαρία Κ.</span>
+            <span><span class="lbl-m">Πότε: </span>Σήμερα 11:42</span>
+            <button class="btn btn-secondary"><svg class="i"><use href="#i-undo"/></svg>Επαναφορά</button>
+          </div>
+          <div class="hist-row" role="row">
+            <span class="file"><b><svg class="i"><use href="#i-sheet"/></svg>lg-template-27-11.xlsx</b><span>Δικό μας template · αλλαγές</span></span>
+            <span class="what"><span><span class="dot d-change"></span>87 είδη, 214 πεδία</span></span>
+            <span><span class="lbl-m">Από </span>Γιώργος Π.</span>
+            <span><span class="lbl-m">Πότε: </span>28/11 16:05</span>
+            <button class="btn btn-secondary"><svg class="i"><use href="#i-undo"/></svg>Επαναφορά</button>
+          </div>
+          <div class="hist-row" role="row">
+            <span class="file"><b><svg class="i"><use href="#i-sheet"/></svg>telos-kyklou-noe.csv</b><span>Απενεργοποίηση</span></span>
+            <span class="what"><span><span class="dot d-fix"></span>40 βγήκαν από το eshop</span></span>
+            <span><span class="lbl-m">Από </span>Νίκος Σ.</span>
+            <span><span class="lbl-m">Πότε: </span>25/11 09:30</span>
+            <button class="btn btn-secondary"><svg class="i"><use href="#i-undo"/></svg>Επαναφορά</button>
+          </div>
+          <div class="hist-row" role="row">
+            <span class="file"><b><svg class="i"><use href="#i-sheet"/></svg>samsung-tv-nea.xlsx</b><span>Νέα και συμπλήρωση</span></span>
+            <span class="what"><span><span class="dot d-new"></span>12 νέα</span><span><span class="dot d-fill"></span>20 συμπληρώσεις</span></span>
+            <span><span class="lbl-m">Από </span>Ελένη Μ.</span>
+            <span><span class="lbl-m">Πότε: </span>21/11 13:12</span>
+            <span class="restored"><svg class="i"><use href="#i-undo"/></svg>Επαναφέρθηκε 22/11 από Ελένη Μ.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mob">
+      <div class="phone"><div class="phone-slot"></div></div>
+      <div class="mob-notes"><h3><svg class="i"><use href="#i-phone"/></svg>Στο κινητό</h3><ul><li>Κάθε εκτέλεση είναι κάρτα, με το «Επαναφορά» στο κάτω μέρος σε όλο το πλάτος</li></ul></div>
+    </div>
+
+    <p class="sub-cap">6β · Επιβεβαίωση επαναφοράς</p>
+    <div class="screen" data-screen>
+      <div class="scrim">
+        <div class="dialog" role="dialog" aria-modal="true" aria-label="Επαναφορά εισαγωγής">
+          <h3>Επαναφορά της εισαγωγής lg-template-27-11.xlsx;</h3>
+          <p class="main"><b>Θα επαναφερθούν 214 πεδία σε 87 είδη.</b> 3 πεδία άλλαξαν από άλλον μετά την εισαγωγή και δεν θα αγγιχτούν.</p>
+          <ul class="checks">
+            <li class="ok"><svg class="i"><use href="#i-check"/></svg><span>Τα 214 πεδία παίρνουν την τιμή που είχαν πριν από τις 28/11 16:05, στο SoftOne και στο eshop</span></li>
+            <li class="info"><svg class="i"><use href="#i-info"/></svg><span>Δεν διαγράφεται κανένα είδος. Αυτή η εισαγωγή δεν είχε δημιουργήσει νέα</span></li>
+            <li class="info"><svg class="i"><use href="#i-history"/></svg><span>Η επαναφορά γράφεται κι αυτή στο Ιστορικό</span></li>
+          </ul>
+          <div style="display:grid;gap:8px">
+            <p class="lead">Μένουν όπως είναι:</p>
+            <ul class="untouched-list">
+              <li><span><b style="font-weight:600">LG GBB72PZVCN1</b> · Περιγραφή</span><span>άλλαξε 30/11 από Νίκο Σ.</span></li>
+              <li><span><b style="font-weight:600">LG F2DV5S8S0E</b> · Όνομα στο eshop</span><span>άλλαξε 1/12 από Ελένη Μ.</span></li>
+              <li><span><b style="font-weight:600">LG 65UR78006LK</b> · Βάρος</span><span>άλλαξε 1/12 από Ελένη Μ.</span></li>
+            </ul>
+          </div>
+          <div class="actions end"><button class="btn btn-secondary">Ακύρωση</button><button class="btn btn-primary"><svg class="i"><use href="#i-undo"/></svg>Επαναφορά 214 πεδίων</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="mob">
+      <div class="phone"><div class="phone-slot"></div></div>
+      <div class="mob-notes"><h3><svg class="i"><use href="#i-phone"/></svg>Στο κινητό</h3><ul><li>Το παράθυρο ανεβαίνει από κάτω, με την «Επαναφορά» πάνω και την «Ακύρωση» κάτω, κοντά στον αντίχειρα</li></ul></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// Λίστα επιλογών για κάθε ετικέτα (ίδια για όλες τις γραμμές της ομάδας)
+const W = ["Χωρητικότητα κάδου (kg)","Μέγιστες στροφές (rpm)","Ενεργειακή κλάση","Χρώμα","Στάθμη θορύβου στυψίματος (dB)","Συνδεσιμότητα","Διαστάσεις (Υ×Π×Β)"];
+const OTHER = ["Νέο χαρακτηριστικό στην ομάδα","Αγνόηση","Στην περιγραφή"];
+document.querySelectorAll("select[data-opts]").forEach((s) => {
+  const sel = s.dataset.sel;
+  let h = sel ? "" : '<option selected>Διάλεξε τι θα γίνει…</option>';
+  h += '<optgroup label="Χαρακτηριστικό της ομάδας">' + W.map((o) => `<option${o === sel ? " selected" : ""}>${o}</option>`).join("") + "</optgroup>";
+  h += '<optgroup label="Άλλο">' + OTHER.map((o) => `<option>${o}</option>`).join("") + "</optgroup>";
+  s.innerHTML = h;
+});
+// Η ίδια οθόνη σε πλαίσιο κινητού 375px (container query → διάταξη κινητού)
+document.querySelectorAll("[data-screen]").forEach((scr, i) => {
+  const slot = scr.nextElementSibling?.querySelector(".phone-slot");
+  if (!slot) return;
+  const c = scr.cloneNode(true);
+  c.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+  c.querySelectorAll("[name]").forEach((e) => (e.name += "-m" + i));
+  c.setAttribute("aria-hidden", "true");
+  c.inert = true;
+  slot.appendChild(c);
+});
+</script>
+</body>
+</html>

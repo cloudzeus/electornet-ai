@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Euronics B2B — mockup οθονών</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --eu-navy:#122a58; --eu-navy-2:#17356e; --eu-navy-line:#2a4577;
+  --eu-blue:#1d428a; --eu-blue-light:#3663b4; --eu-yellow:#f1c400;
+  --eu-ink:#1a1a1a; --eu-ink-3:#4d4d4d; --eu-muted:#6d6d6d; --eu-muted-3:#c9c9c9;
+  --eu-chip:#eef2f9; --eu-line:#e2e2e2; --eu-line-3:#f0f0f0;
+  --eu-green:#1e7b3c; --eu-red:#de3220;
+  --warn-soft:#fbf0db; --warn-ink:#73480a; --warn-line:#e6d3a8;
+  --ok-soft:#e8f3ec; --ok-line:#bcdcc6;
+  --fs-12:clamp(.75rem,.7143rem+.0558vw,.78125rem);
+  --fs-13:clamp(.8125rem,.7411rem+.1116vw,.875rem);
+  --fs-14:clamp(.875rem,.8393rem+.0558vw,.9375rem);
+  --fs-15:clamp(.9375rem,.8661rem+.1116vw,1rem);
+  --fs-18:clamp(1.0625rem,.9911rem+.1116vw,1.125rem);
+  --fs-20:clamp(1.25rem,1.1071rem+.2232vw,1.375rem);
+  --fs-26:clamp(1.625rem,1.4107rem+.3348vw,1.8125rem);
+  --fs-32:clamp(2rem,1.7143rem+.4464vw,2.25rem);
+  --ease:cubic-bezier(.2,.6,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:Manrope,"Century Gothic",Arial,sans-serif;color:var(--eu-ink);background:#f6f7f9;font-size:var(--fs-15);line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{margin:0;font-weight:800;line-height:1.2}
+p{margin:0}
+a{color:inherit}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- σκελετός εγγράφου mockup ---------- */
+.doc{max-width:1200px;margin:0 auto;padding:32px 24px 96px}
+.doc-head{padding:24px 0 8px}
+.doc-head h1{font-size:var(--fs-32)}
+.doc-head p{margin-top:8px;color:var(--eu-ink-3);max-width:68ch;font-size:var(--fs-15)}
+.note{margin-top:16px;border-left:3px solid var(--eu-blue);background:#fff;padding:12px 16px;border-radius:0 12px 12px 0;color:var(--eu-ink-3);font-size:var(--fs-14)}
+.sec{margin-top:48px}
+.sec-label{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.sec-label .n{font-family:"IBM Plex Mono",monospace;font-size:var(--fs-12);color:var(--eu-muted)}
+.sec-label h2{font-size:var(--fs-20)}
+.sec-label .path{font-family:"IBM Plex Mono",monospace;font-size:var(--fs-12);color:var(--eu-blue);background:var(--eu-chip);padding:2px 8px;border-radius:6px}
+.sec-note{color:var(--eu-ink-3);font-size:var(--fs-14);margin-bottom:16px;max-width:76ch}
+.frame{background:#fff;border:1px solid var(--eu-line);border-radius:16px;overflow:hidden}
+.frame-bar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--eu-line-3);background:#fafbfc}
+.frame-bar span{font-family:"IBM Plex Mono",monospace;font-size:var(--fs-12);color:var(--eu-muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--eu-muted-3)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+@media (max-width:1000px){.pair{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- κοινά στοιχεία site ---------- */
+.site-nav{display:flex;align-items:center;justify-content:space-between;padding:16px 32px;background:var(--eu-navy);color:#fff}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:var(--fs-18);letter-spacing:-.01em}
+.logo .mark{width:24px;height:24px;border-radius:6px;background:var(--eu-yellow);display:grid;place-items:center;color:var(--eu-navy);font-size:12px;font-weight:800}
+.site-nav nav{display:flex;align-items:center;gap:24px;font-size:var(--fs-14);font-weight:500}
+.site-nav nav a{color:#dfe5f0;text-decoration:none;transition:color .15s var(--ease)}
+.site-nav nav a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:10px;border:1px solid transparent;font:inherit;font-size:var(--fs-15);font-weight:600;cursor:pointer;text-decoration:none;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
+.btn:active{transform:scale(.99)}
+.btn-primary{background:var(--eu-blue);color:#fff}
+.btn-primary:hover{background:var(--eu-blue-light)}
+.btn-ghost{background:#fff;border-color:var(--eu-line);color:var(--eu-ink)}
+.btn-ghost:hover{border-color:var(--eu-muted-3)}
+.btn-sm{height:36px;padding:0 14px;font-size:var(--fs-14);border-radius:8px}
+.link{color:var(--eu-blue);font-weight:600;text-decoration:none}
+.link:hover{text-decoration:underline}
+.ico{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- 1. υποδοχή ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:48px;padding:56px 32px;align-items:center;background:
+  linear-gradient(180deg,#fff 0%,#fbfcfd 100%)}
+.eyebrow{font-size:var(--fs-13);font-weight:700;color:var(--eu-blue);margin-bottom:12px}
+.hero h1{font-size:var(--fs-32);max-width:22ch}
+.hero p.lead{margin-top:16px;color:var(--eu-ink-3);font-size:var(--fs-18);max-width:46ch}
+.hero .cta{display:flex;align-items:center;gap:16px;margin-top:28px}
+.steps{display:grid;gap:4px;margin-top:40px;max-width:52ch}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start;padding:12px 0}
+.step+.step{border-top:1px solid var(--eu-line-3)}
+.step .k{width:28px;height:28px;border-radius:8px;background:var(--eu-chip);color:var(--eu-blue);display:grid;place-items:center;font-size:var(--fs-13);font-weight:700;font-family:"IBM Plex Mono",monospace}
+.step h4{font-size:var(--fs-15)}
+.step p{color:var(--eu-muted);font-size:var(--fs-14);margin-top:2px}
+
+/* η στιγμή: η καρτέλα μητρώου */
+.registry{border:1px solid var(--eu-line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(18,42,88,.04),0 8px 24px rgba(18,42,88,.06);overflow:hidden}
+.registry-top{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--eu-navy);color:#fff}
+.registry-top .t{font-size:var(--fs-13);font-weight:600;color:#c9d4e8}
+.registry-top .afm{font-size:var(--fs-15);font-weight:500}
+.registry-body{padding:20px}
+.registry-body .co{font-size:var(--fs-20);font-weight:800;line-height:1.25}
+.kv{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px 16px;margin-top:16px;font-size:var(--fs-14)}
+.kv dt{color:var(--eu-muted)}
+.kv dd{margin:0;color:var(--eu-ink)}
+.verified{display:flex;align-items:center;gap:8px;margin-top:20px;padding:10px 12px;background:var(--ok-soft);border:1px solid var(--ok-line);border-radius:10px;color:var(--eu-green);font-size:var(--fs-13);font-weight:600}
+.stamp{margin-top:16px;padding-top:16px;border-top:1px dashed var(--eu-line);display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-12);color:var(--eu-muted)}
+
+/* ---------- φόρμες ---------- */
+.form-card{padding:32px;max-width:560px}
+.form-card h1{font-size:var(--fs-26)}
+.form-card .sub{margin-top:8px;color:var(--eu-ink-3);font-size:var(--fs-15)}
+.field{margin-top:20px}
+.field label{display:block;font-size:var(--fs-14);font-weight:600;margin-bottom:6px}
+.field .hint{font-size:var(--fs-13);color:var(--eu-muted);font-weight:400;margin-top:4px}
+.inp{width:100%;height:48px;padding:0 14px;border:1px solid var(--eu-line);border-radius:10px;background:#fff;font:inherit;font-size:var(--fs-15);color:var(--eu-ink);transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.inp:focus{outline:none;border-color:var(--eu-blue);box-shadow:0 0 0 3px rgba(29,66,138,.14)}
+.inp::placeholder{color:var(--eu-muted-3)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:560px){.row2{grid-template-columns:1fr}}
+.afm-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.check{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;margin-top:24px;font-size:var(--fs-14);color:var(--eu-ink-3)}
+.check input{width:20px;height:20px;margin:0;accent-color:var(--eu-blue)}
+.divider{display:flex;align-items:center;gap:12px;margin:24px 0;color:var(--eu-muted);font-size:var(--fs-13)}
+.divider::before,.divider::after{content:"";height:1px;background:var(--eu-line);flex:1}
+.social{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:480px){.social{grid-template-columns:1fr}}
+.social .btn{width:100%}
+
+/* ---------- κατάσταση «στάλθηκε» ---------- */
+.sent{padding:48px 32px;max-width:560px;text-align:left}
+.sent .badge-ok{width:48px;height:48px;border-radius:12px;background:var(--ok-soft);border:1px solid var(--ok-line);display:grid;place-items:center;color:var(--eu-green)}
+.sent h1{font-size:var(--fs-26);margin-top:20px}
+.sent p{margin-top:12px;color:var(--eu-ink-3);max-width:50ch}
+.timeline{margin-top:28px;display:grid;gap:0}
+.tl{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;padding:10px 0;font-size:var(--fs-14)}
+.tl .pip{width:10px;height:10px;border-radius:50%;margin:6px 5px;background:var(--eu-line);position:relative}
+.tl.done .pip{background:var(--eu-green)}
+.tl.now .pip{background:var(--eu-blue);box-shadow:0 0 0 3px rgba(29,66,138,.16)}
+.tl .pip::after{content:"";position:absolute;left:50%;top:14px;width:1px;height:28px;background:var(--eu-line);transform:translateX(-50%)}
+.tl:last-child .pip::after{display:none}
+.tl strong{font-weight:600}
+.tl span{color:var(--eu-muted)}
+
+/* ---------- διαχείριση ---------- */
+.admin{background:#fff}
+.admin-head{padding:20px 24px;border-bottom:1px solid var(--eu-line-3)}
+.admin-head h1{font-size:var(--fs-20)}
+.admin-head p{color:var(--eu-muted);font-size:var(--fs-13);margin-top:4px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;padding:16px 24px;border-bottom:1px solid var(--eu-line-3)}
+.chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--eu-line);background:#fff;font-size:var(--fs-13);font-weight:600;color:var(--eu-ink-3);cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease),color .15s var(--ease)}
+.chip:hover{border-color:var(--eu-muted-3)}
+.chip .c{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;color:var(--eu-muted);font-weight:500}
+.chip.on{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff}
+.chip.on .c{color:#aebbd4}
+.chip.alert{border-color:var(--warn-line);background:var(--warn-soft);color:var(--warn-ink)}
+.chip.alert .c{color:var(--warn-ink)}
+.trow{display:grid;grid-template-columns:36px minmax(0,2.2fr) minmax(0,1.6fr) 132px 92px 128px;gap:16px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--eu-line-3);font-size:var(--fs-14)}
+.trow.head{padding:10px 24px;border-bottom:1px solid var(--eu-line);color:var(--eu-muted);font-size:var(--fs-12);font-weight:600}
+.trow:hover:not(.head){background:#fbfcfd}
+.av{width:36px;height:36px;border-radius:50%;background:var(--eu-chip);color:var(--eu-blue);display:grid;place-items:center;font-size:var(--fs-13);font-weight:800}
+.av.pend{background:var(--warn-soft);color:var(--warn-ink)}
+.who strong{font-weight:600;display:block}
+.who span{color:var(--eu-muted);font-size:var(--fs-13)}
+.badges{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.b{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;font-size:var(--fs-12);font-weight:700;letter-spacing:.01em}
+.b-b2b{background:var(--eu-blue);color:#fff}
+.b-pend{background:var(--warn-soft);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.b-rej{background:#f3f4f6;color:var(--eu-muted);border:1px solid var(--eu-line)}
+.b .pip{width:6px;height:6px;border-radius:50%;background:currentColor}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+.ibtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--eu-line);background:#fff;display:grid;place-items:center;color:var(--eu-ink-3);cursor:pointer;transition:border-color .15s var(--ease),color .15s var(--ease),background-color .15s var(--ease)}
+.ibtn:hover{border-color:var(--eu-muted-3)}
+.ibtn.ok:hover{color:var(--eu-green);border-color:var(--ok-line);background:var(--ok-soft)}
+.ibtn.no:hover{color:var(--eu-red);border-color:#f0c4be;background:#fdecea}
+
+/* ---------- καρτέλα πελάτη: ενότητα B2B ---------- */
+.panel{border:1px solid var(--eu-line);border-radius:14px;overflow:hidden;background:#fff}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-bottom:1px solid var(--eu-line-3)}
+.panel-head h3{font-size:var(--fs-15)}
+.panel-body{padding:20px}
+.panel-foot{display:flex;gap:8px;padding:16px 20px;border-top:1px solid var(--eu-line-3);background:#fafbfc}
+.erp{display:flex;align-items:center;gap:8px;margin-top:16px;padding:10px 12px;border:1px solid var(--warn-line);background:var(--warn-soft);border-radius:10px;font-size:var(--fs-13);color:var(--warn-ink)}
+
+/* ---------- κινητό ---------- */
+.phones{display:flex;gap:24px;flex-wrap:wrap}
+.phone{width:360px;border:1px solid var(--eu-line);border-radius:20px;overflow:hidden;background:#fff;flex:none}
+.phone-bar{height:28px;background:var(--eu-navy);display:flex;align-items:center;justify-content:center}
+.phone-bar i{width:56px;height:5px;border-radius:3px;background:#3c548a;display:block}
+.phone .site-nav{padding:12px 16px}
+.phone .site-nav nav{display:none}
+.phone .hero{grid-template-columns:1fr;gap:28px;padding:28px 16px}
+.phone .form-card{padding:20px 16px}
+.phone .hero h1{font-size:var(--fs-26)}
+.phone .hero p.lead{font-size:var(--fs-15)}
+</style>
+</head>
+<body>
+<div class="doc">
+
+<header class="doc-head">
+  <h1>Ενότητα B2B — οι οθόνες πριν την υλοποίηση</h1>
+  <p>Πέντε οθόνες: τρεις στο site για τον επαγγελματία και δύο αλλαγές στη διαχείριση. Τα χρώματα, η τυπογραφία
+  και οι αποστάσεις είναι τα πραγματικά tokens του project, ώστε αυτό που βλέπεις να είναι αυτό που θα φτιαχτεί.</p>
+  <div class="note"><b>Η στιγμή της οθόνης</b> είναι η καρτέλα του μητρώου ΑΑΔΕ: γράφεις το ΑΦΜ και η εταιρεία σου
+  εμφανίζεται συμπληρωμένη. Εκεί πάει το χρώμα και η λεπτομέρεια — όλα τα άλλα μένουν ήσυχα. Το ΑΦΜ εμφανίζεται πάντα
+  σε μονόχωρη γραμματοσειρά, σε κάθε οθόνη, και είναι η υπογραφή της ενότητας.</div>
+</header>
+
+<!-- 1 -->
+<section class="sec">
+  <div class="sec-label"><span class="n">01</span><h2>Υποδοχή</h2><span class="path">/epaggelmaties</span></div>
+  <p class="sec-note">Λέει σε ποιους απευθύνεται, τι γίνεται μετά την εγγραφή και πόσο κρατά. Δύο ενέργειες, καμία άλλη. Τέσσερα βήματα, γιατί προστέθηκε η επιβεβαίωση του email.</p>
+  <div class="frame">
+    <div class="frame-bar"><i class="dot"></i><span>euronics.gr/epaggelmaties</span></div>
+    <div class="site-nav">
+      <div class="logo"><span class="mark">E</span>euronics</div>
+      <nav><a href="#">Προσφορές</a><a href="#">Κατηγορίες</a><a href="#">Καταστήματα</a><a href="#">Υποστήριξη</a>
+        <a href="#" class="btn btn-sm btn-ghost">Σύνδεση</a></nav>
+    </div>
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Για επαγγελματίες</p>
+        <h1>Λογαριασμός χονδρικής για την επιχείρησή σου</h1>
+        <p class="lead">Ξενοδοχεία, εστίαση και γραφεία που παραγγέλνουν συσκευές σε ποσότητα. Εγγράφεσαι με το
+        ΑΦΜ της επιχείρησης, εμείς ελέγχουμε τα στοιχεία και ανοίγουμε τον λογαριασμό.</p>
+        <div class="cta">
+          <a href="#eggrafi" class="btn btn-primary">Αίτηση εγγραφής
+            <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a href="#" class="link">Έχω ήδη λογαριασμό B2B</a>
+        </div>
+        <div class="steps">
+          <div class="step"><span class="k">1</span><div><h4>Συμπληρώνεις το ΑΦΜ και τα στοιχεία επικοινωνίας</h4>
+            <p>Η επωνυμία, η έδρα και η Δ.Ο.Υ. έρχονται από το μητρώο — δεν τα γράφεις εσύ</p></div></div>
+          <div class="step"><span class="k">2</span><div><h4>Επιβεβαιώνεις το email σου</h4>
+            <p>Πατάς τον σύνδεσμο που σου στέλνουμε — μέχρι τότε δεν κρατάμε τίποτα</p></div></div>
+          <div class="step"><span class="k">3</span><div><h4>Ελέγχουμε την αίτηση</h4>
+            <p>Μία εργάσιμη ημέρα· θα σε ειδοποιήσουμε στο email σου</p></div></div>
+          <div class="step"><span class="k">4</span><div><h4>Ορίζεις κωδικό και μπαίνεις</h4>
+            <p>Με κωδικό, ή με τον λογαριασμό Microsoft ή Google της εταιρείας</p></div></div>
+        </div>
+      </div>
+      <div class="registry">
+        <div class="registry-top"><span class="t">Μητρώο ΑΑΔΕ</span><span class="afm mono">094127893</span></div>
+        <div class="registry-body">
+          <p class="co">ΞΕΝΟΔΟΧΕΙΑΚΕΣ ΕΠΙΧΕΙΡΗΣΕΙΣ ΑΙΓΑΙΟΥ Α.Ε.</p>
+          <dl class="kv">
+            <dt>Δραστηριότητα</dt><dd>Ξενοδοχεία και παρόμοια καταλύματα</dd>
+            <dt>Έδρα</dt><dd>Λεωφ. Ποσειδώνος 48, 16674 Γλυφάδα</dd>
+            <dt>Δ.Ο.Υ.</dt><dd>ΦΑΕ ΠΕΙΡΑΙΑ</dd>
+            <dt>Έναρξη</dt><dd class="num">12/04/2009</dd>
+          </dl>
+          <div class="verified">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+            Ενεργή επιχείρηση — τα στοιχεία ήρθαν από το μητρώο
+          </div>
+          <div class="stamp"><span>Έλεγχος 06/12/2026, 09:14</span><span class="mono">RgWsPublic2</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="sec" id="eggrafi">
+  <div class="sec-label"><span class="n">02</span><h2>Αίτηση εγγραφής</h2><span class="path">/epaggelmaties/eggrafi</span></div>
+  <p class="sec-note">Τέσσερα πεδία και τίποτα άλλο. Μόλις το ΑΦΜ περάσει τον έλεγχο, η καρτέλα του μητρώου γεμίζει
+  δεξιά και ο χρήστης επιβεβαιώνει ότι είναι η εταιρεία του. Χωρίς κωδικό σε αυτό το βήμα — ο κωδικός μπαίνει μετά την έγκριση.</p>
+  <div class="pair">
+    <div class="frame">
+      <div class="frame-bar"><i class="dot"></i><span>euronics.gr/epaggelmaties/eggrafi</span></div>
+      <div class="form-card">
+        <p class="eyebrow">Για επαγγελματίες</p>
+        <h1>Αίτηση λογαριασμού B2B</h1>
+        <p class="sub">Τα στοιχεία της επιχείρησης τα φέρνουμε από το μητρώο. Εσύ δίνεις το ΑΦΜ και πώς θα σε βρούμε.</p>
+
+        <div class="field">
+          <label for="afm">ΑΦΜ επιχείρησης</label>
+          <div class="afm-row">
+            <input class="inp mono" id="afm" value="094127893" inputmode="numeric">
+            <button class="btn btn-ghost" style="height:48px">Έλεγχος</button>
+          </div>
+          <p class="hint">Εννέα ψηφία. Ελέγχουμε στο μητρώο ΑΑΔΕ ότι η επιχείρηση είναι ενεργή.</p>
+        </div>
+
+        <div class="row2">
+          <div class="field"><label for="fn">Όνομα υπευθύνου</label><input class="inp" id="fn" value="Νίκος"></div>
+          <div class="field"><label for="ln">Επώνυμο</label><input class="inp" id="ln" value="Παπαδάκης"></div>
+        </div>
+        <div class="field"><label for="em">Email επικοινωνίας</label><input class="inp" id="em" value="promithies@aegeanhotels.gr">
+          <p class="hint">Εδώ θα σταλεί η απάντηση και ο σύνδεσμος για τον κωδικό.</p></div>
+        <div class="field"><label for="tel">Τηλέφωνο</label><input class="inp mono" id="tel" value="2108945120"></div>
+
+        <label class="check"><input type="checkbox" checked>
+          <span>Δηλώνω ότι εκπροσωπώ την επιχείρηση και αποδέχομαι τους <a href="#" class="link">όρους χρήσης</a>
+          και την <a href="#" class="link">πολιτική απορρήτου</a></span></label>
+
+        <div style="margin-top:28px;display:flex;gap:16px;align-items:center">
+          <button class="btn btn-primary">Στείλε την αίτηση</button>
+          <span style="color:var(--eu-muted);font-size:var(--fs-13)">Απάντηση σε μία εργάσιμη</span>
+        </div>
+      </div>
+    </div>
+    <div class="registry">
+      <div class="registry-top"><span class="t">Μητρώο ΑΑΔΕ</span><span class="afm mono">094127893</span></div>
+      <div class="registry-body">
+        <p class="co">ΞΕΝΟΔΟΧΕΙΑΚΕΣ ΕΠΙΧΕΙΡΗΣΕΙΣ ΑΙΓΑΙΟΥ Α.Ε.</p>
+        <dl class="kv">
+          <dt>Δραστηριότητα</dt><dd>Ξενοδοχεία και παρόμοια καταλύματα</dd>
+          <dt>Έδρα</dt><dd>Λεωφ. Ποσειδώνος 48, 16674 Γλυφάδα</dd>
+          <dt>Δ.Ο.Υ.</dt><dd>ΦΑΕ ΠΕΙΡΑΙΑ</dd>
+        </dl>
+        <div class="verified">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+          Ενεργή επιχείρηση
+        </div>
+        <p style="margin-top:16px;font-size:var(--fs-13);color:var(--eu-muted)">Δεν είναι η επιχείρησή σου;
+          <a href="#" class="link">Άλλαξε το ΑΦΜ</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="sec">
+  <div class="sec-label"><span class="n">03</span><h2>Επιβεβαίωση email</h2><span class="path">/epaggelmaties/eggrafi → μετά την υποβολή</span></div>
+  <p class="sec-note">Μέχρι να πατηθεί ο σύνδεσμος δεν γράφεται τίποτα στη βάση και δεν ειδοποιείται το προσωπικό — ίδιο μοτίβο με τη λιανική εγγραφή. Έτσι η φόρμα δεν γίνεται δίοδος για σκουπίδια και κανείς δεν υποβάλλει αίτηση με ξένο email.</p>
+  <div class="frame">
+    <div class="frame-bar"><i class="dot"></i><span>euronics.gr/epaggelmaties/eggrafi</span></div>
+    <div class="sent">
+      <div class="badge-ok"><svg class="ico" viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M20 6 9 17l-5-5"/></svg></div>
+      <h1>Έλεγξε το email σου</h1>
+      <p>Στείλαμε έναν σύνδεσμο στο <b>promithies@aegeanhotels.gr</b>. Πάτησέ τον για να επιβεβαιώσεις τη
+      διεύθυνση — μόνο μετά από αυτό η αίτηση για την <b>ΞΕΝΟΔΟΧΕΙΑΚΕΣ ΕΠΙΧΕΙΡΗΣΕΙΣ ΑΙΓΑΙΟΥ Α.Ε.</b> έρχεται σε εμάς.</p>
+      <div class="timeline">
+        <div class="tl now"><i class="pip"></i><div><strong>Επιβεβαίωση του email σου</strong> <span>· ο σύνδεσμος ισχύει 24 ώρες</span></div></div>
+        <div class="tl"><i class="pip"></i><div><strong>Έλεγχος από την ομάδα μας</strong> <span>· μία εργάσιμη</span></div></div>
+        <div class="tl"><i class="pip"></i><div><strong>Ορισμός κωδικού</strong> <span>· σύνδεσμος στο email σου</span></div></div>
+      </div>
+      <div style="margin-top:28px"><a href="#" class="btn btn-ghost">Επιστροφή στο κατάστημα</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="sec">
+  <div class="sec-label"><span class="n">04</span><h2>Ορισμός κωδικού</h2><span class="path">/epaggelmaties/kodikos/[token]</span></div>
+  <p class="sec-note">Ανοίγει από τον σύνδεσμο του email, ισχύ 7 ημέρες. Εναλλακτικά μπαίνει με Microsoft ή Google —
+  και στις δύο περιπτώσεις ο λογαριασμός ενεργοποιείται και στέλνεται στο SoftOne.</p>
+  <div class="frame" style="max-width:640px">
+    <div class="frame-bar"><i class="dot"></i><span>euronics.gr/epaggelmaties/kodikos/·····</span></div>
+    <div class="form-card">
+      <p class="eyebrow">ΞΕΝΟΔΟΧΕΙΑΚΕΣ ΕΠΙΧΕΙΡΗΣΕΙΣ ΑΙΓΑΙΟΥ Α.Ε. <span class="mono" style="color:var(--eu-muted);font-weight:500">· 094127893</span></p>
+      <h1>Καλώς ήρθες, Νίκο</h1>
+      <p class="sub">Η αίτησή σου εγκρίθηκε. Όρισε τον κωδικό σου για τον λογαριασμό
+        <b>promithies@aegeanhotels.gr</b> — ο σύνδεσμος ισχύει έως 13/12/2026.</p>
+      <div class="field"><label for="p1">Νέος κωδικός</label><input class="inp" id="p1" type="password" value="xxxxxxxxxxxx">
+        <p class="hint">Τουλάχιστον 8 χαρακτήρες, με γράμματα και αριθμούς.</p></div>
+      <div class="field"><label for="p2">Επανάληψη κωδικού</label><input class="inp" id="p2" type="password" value="xxxxxxxxxxxx"></div>
+      <div style="margin-top:24px"><button class="btn btn-primary" style="width:100%">Όρισε κωδικό και μπες</button></div>
+      <div class="divider">ή</div>
+      <div class="social">
+        <button class="btn btn-ghost"><svg class="ico" viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Microsoft</button>
+        <button class="btn btn-ghost"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>Google</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="sec">
+  <div class="sec-label"><span class="n">05</span><h2>Λίστα πελατών — badge και φίλτρα</h2><span class="path">/admin/customers</span></div>
+  <p class="sec-note">Δύο νέα φίλτρα δίπλα στα υπάρχοντα, και η ένδειξη B2B στη γραμμή. Το εκκρεμές αίτημα έχει
+  προειδοποιητικό χρώμα και τα κουμπιά έγκρισης πάνω στη γραμμή — δεν χρειάζεται να μπεις στην καρτέλα.</p>
+  <div class="frame admin">
+    <div class="admin-head"><h1>Πελάτες</h1><p>677 ενεργοί · 2 αιτήματα B2B περιμένουν</p></div>
+    <div class="filters">
+      <button class="chip">Όλοι <span class="c">677</span></button>
+      <button class="chip alert">Αιτήματα B2B <span class="c">2</span></button>
+      <button class="chip on">B2B <span class="c">14</span></button>
+      <button class="chip">Επιχειρήσεις <span class="c">677</span></button>
+      <button class="chip">Με αγορές <span class="c">412</span></button>
+      <button class="chip">Χωρίς SoftOne <span class="c">46</span></button>
+      <button class="chip">Newsletter <span class="c">289</span></button>
+    </div>
+    <div class="trow head"><span></span><span>Πελάτης</span><span>Επικοινωνία</span><span>ΑΦΜ</span><span>Αγορές</span><span></span></div>
+
+    <div class="trow">
+      <span class="av pend">ΞΕ</span>
+      <div class="who"><strong>ΞΕΝΟΔΟΧΕΙΑΚΕΣ ΕΠΙΧΕΙΡΗΣΕΙΣ ΑΙΓΑΙΟΥ Α.Ε.</strong>
+        <span>Νίκος Παπαδάκης · αίτηση 06/12</span>
+        <div class="badges"><span class="b b-pend"><i class="pip"></i>B2B · εκκρεμεί</span></div></div>
+      <div><span style="color:var(--eu-ink-3)">promithies@aegeanhotels.gr</span><br><span class="mono" style="color:var(--eu-muted);font-size:var(--fs-13)">2108945120</span></div>
+      <span class="mono">094127893</span>
+      <span class="num" style="color:var(--eu-muted)">—</span>
+      <div class="acts">
+        <button class="ibtn ok" title="Έγκριση"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button>
+        <button class="ibtn no" title="Απόρριψη"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <button class="ibtn" title="Άνοιγμα"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+
+    <div class="trow">
+      <span class="av">ΓΕ</span>
+      <div class="who"><strong>ΓΕΥΣΕΙΣ ΒΟΡΕΙΟΥ Ο.Ε.</strong><span>Ελένη Στεργίου</span>
+        <div class="badges"><span class="b b-b2b">B2B</span></div></div>
+      <div><span style="color:var(--eu-ink-3)">eleni@gefseis.gr</span><br><span class="mono" style="color:var(--eu-muted);font-size:var(--fs-13)">2310445120</span></div>
+      <span class="mono">998214507</span>
+      <span class="num">8</span>
+      <div class="acts"><button class="ibtn" title="Άνοιγμα"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    </div>
+
+    <div class="trow">
+      <span class="av">ΑΚ</span>
+      <div class="who"><strong>ΑΚΤΗ ΜΕΛΑΘΡΟΝ Α.Ε.</strong><span>Γιώργος Βλάχος</span>
+        <div class="badges"><span class="b b-b2b">B2B</span><span class="b b-rej" title="παλαιότερη αίτηση">απορρίφθηκε 11/26</span></div></div>
+      <div><span style="color:var(--eu-ink-3)">logistirio@aktimelathron.gr</span><br><span class="mono" style="color:var(--eu-muted);font-size:var(--fs-13)">2665031200</span></div>
+      <span class="mono">800512344</span>
+      <span class="num">31</span>
+      <div class="acts"><button class="ibtn" title="Άνοιγμα"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    </div>
+
+    <div class="trow">
+      <span class="av">ΠΑ</span>
+      <div class="who"><strong>Παππάς Δημήτριος</strong><span>ιδιώτης</span></div>
+      <div><span style="color:var(--eu-ink-3)">d.pappas@gmail.com</span><br><span class="mono" style="color:var(--eu-muted);font-size:var(--fs-13)">6944120055</span></div>
+      <span class="mono" style="color:var(--eu-muted)">—</span>
+      <span class="num">2</span>
+      <div class="acts"><button class="ibtn" title="Άνοιγμα"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="sec">
+  <div class="sec-label"><span class="n">06</span><h2>Καρτέλα πελάτη — ενότητα B2B</h2><span class="path">/admin/customers/[id]</span></div>
+  <p class="sec-note">Ό,τι χρειάζεται ο διαχειριστής για την απόφαση, σε ένα πλαίσιο: τι δήλωσε, τι λέει το μητρώο,
+  και η κατάσταση στο SoftOne. Όταν ο διακόπτης αποστολής είναι κλειστός, το λέει και περιμένει κουμπί.</p>
+  <div class="pair">
+    <div class="panel">
+      <div class="panel-head"><h3>Λογαριασμός B2B</h3><span class="b b-pend"><i class="pip"></i>εκκρεμεί</span></div>
+      <div class="panel-body">
+        <dl class="kv" style="grid-template-columns:148px minmax(0,1fr);margin-top:0">
+          <dt>Αίτηση</dt><dd class="num">06/12/2026, 09:14 · από τη φόρμα /b2b/eggrafi</dd>
+          <dt>ΑΦΜ</dt><dd class="mono">094127893 <span style="color:var(--eu-green);font-weight:600">· ενεργή στο μητρώο</span></dd>
+          <dt>Επωνυμία</dt><dd>ΞΕΝΟΔΟΧΕΙΑΚΕΣ ΕΠΙΧΕΙΡΗΣΕΙΣ ΑΙΓΑΙΟΥ Α.Ε.</dd>
+          <dt>Δραστηριότητα</dt><dd>Ξενοδοχεία και παρόμοια καταλύματα</dd>
+          <dt>Έδρα</dt><dd>Λεωφ. Ποσειδώνος 48, 16674 Γλυφάδα</dd>
+          <dt>Δ.Ο.Υ.</dt><dd>ΦΑΕ ΠΕΙΡΑΙΑ</dd>
+          <dt>Υπεύθυνος</dt><dd>Νίκος Παπαδάκης · promithies@aegeanhotels.gr · <span class="mono">2108945120</span></dd>
+        </dl>
+        <div class="erp">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+          Δεν βρέθηκε καρτέλα με αυτό το ΑΦΜ στο SoftOne, ούτε σε μέλος. Με την έγκριση θα δημιουργηθεί νέα, με εμπορική κατηγορία 8 — η αποστολή περιμένει τον διακόπτη B2B.
+        </div>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn-primary btn-sm"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Έγκριση και αποστολή συνδέσμου</button>
+        <button class="btn btn-ghost btn-sm">Απόρριψη</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Λογαριασμός B2B</h3><span class="b b-b2b">εγκεκριμένος</span></div>
+      <div class="panel-body">
+        <dl class="kv" style="grid-template-columns:120px minmax(0,1fr);margin-top:0">
+          <dt>Εγκρίθηκε</dt><dd class="num">28/11/2026 · Μαρία Κ.</dd>
+          <dt>Ενεργοποίηση</dt><dd class="num">28/11/2026 · με κωδικό</dd>
+          <dt>SoftOne</dt><dd>Συνδέθηκε με <span class="mono">TRDR 1842</span><br><span class="mono" style="color:var(--eu-muted);font-size:var(--fs-13)">WEB998214507</span></dd>
+        </dl>
+      </div>
+      <div class="panel-foot"><button class="btn btn-ghost btn-sm">Ανάκληση B2B</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="sec">
+  <div class="sec-label"><span class="n">07</span><h2>Στο κινητό</h2><span class="path">360px</span></div>
+  <p class="sec-note">Το site είναι super adaptive από 360px: όλα στοιβάζονται με σειρά ανάγνωσης και η καρτέλα του
+  μητρώου έρχεται αμέσως κάτω από το ΑΦΜ, όχι στο τέλος.</p>
+  <div class="phones">
+    <div class="phone">
+      <div class="phone-bar"><i></i></div>
+      <div class="site-nav"><div class="logo"><span class="mark">E</span>euronics</div>
+        <svg class="ico" viewBox="0 0 24 24" style="color:#fff;width:22px;height:22px"><path d="M3 6h18M3 12h18M3 18h18"/></svg></div>
+      <div class="hero">
+        <div>
+          <p class="eyebrow">Για επαγγελματίες</p>
+          <h1>Λογαριασμός χονδρικής για την επιχείρησή σου</h1>
+          <p class="lead">Εγγράφεσαι με το ΑΦΜ, εμείς ελέγχουμε τα στοιχεία και ανοίγουμε τον λογαριασμό.</p>
+          <div class="cta" style="flex-direction:column;align-items:stretch;gap:12px">
+            <a href="#" class="btn btn-primary" style="width:100%">Αίτηση εγγραφής</a>
+            <a href="#" class="link" style="text-align:center">Έχω ήδη λογαριασμό B2B</a>
+          </div>
+          <div class="steps" style="margin-top:28px">
+            <div class="step"><span class="k">1</span><div><h4>ΑΦΜ και στοιχεία</h4><p>Η επωνυμία έρχεται από το μητρώο</p></div></div>
+            <div class="step"><span class="k">2</span><div><h4>Επιβεβαίωση email</h4><p>Ένας σύνδεσμος στο email σου</p></div></div>
+            <div class="step"><span class="k">3</span><div><h4>Έλεγχος</h4><p>Μία εργάσιμη ημέρα</p></div></div>
+            <div class="step"><span class="k">4</span><div><h4>Κωδικός</h4><p>Ή με Microsoft / Google</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="phone-bar"><i></i></div>
+      <div class="site-nav"><div class="logo"><span class="mark">E</span>euronics</div>
+        <svg class="ico" viewBox="0 0 24 24" style="color:#fff;width:22px;height:22px"><path d="M3 6h18M3 12h18M3 18h18"/></svg></div>
+      <div class="form-card" style="max-width:none">
+        <p class="eyebrow">Για επαγγελματίες</p>
+        <h1 style="font-size:var(--fs-20)">Αίτηση λογαριασμού B2B</h1>
+        <div class="field"><label for="m1">ΑΦΜ επιχείρησης</label>
+          <div class="afm-row"><input class="inp mono" id="m1" value="094127893"><button class="btn btn-ghost" style="height:48px">Έλεγχος</button></div></div>
+        <div class="registry" style="margin-top:16px;box-shadow:none">
+          <div class="registry-top" style="padding:12px 16px"><span class="t">Μητρώο ΑΑΔΕ</span><span class="afm mono">094127893</span></div>
+          <div class="registry-body" style="padding:16px">
+            <p class="co" style="font-size:var(--fs-15)">ΞΕΝΟΔΟΧΕΙΑΚΕΣ ΕΠΙΧΕΙΡΗΣΕΙΣ ΑΙΓΑΙΟΥ Α.Ε.</p>
+            <dl class="kv" style="grid-template-columns:76px minmax(0,1fr);margin-top:12px;font-size:var(--fs-13)">
+              <dt>Έδρα</dt><dd>Λεωφ. Ποσειδώνος 48, Γλυφάδα</dd>
+              <dt>Δ.Ο.Υ.</dt><dd>ΦΑΕ ΠΕΙΡΑΙΑ</dd></dl>
+            <div class="verified" style="margin-top:12px">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Ενεργή επιχείρηση</div>
+          </div>
+        </div>
+        <div class="field"><label for="m2">Όνομα υπευθύνου</label><input class="inp" id="m2" value="Νίκος"></div>
+        <div class="field"><label for="m3">Επώνυμο</label><input class="inp" id="m3" value="Παπαδάκης"></div>
+        <div class="field"><label for="m4">Email επικοινωνίας</label><input class="inp" id="m4" value="promithies@aegeanhotels.gr"></div>
+        <div class="field"><label for="m5">Τηλέφωνο</label><input class="inp mono" id="m5" value="2108945120"></div>
+        <label class="check"><input type="checkbox" checked><span>Εκπροσωπώ την επιχείρηση και αποδέχομαι τους <a href="#" class="link">όρους</a></span></label>
+        <div style="margin-top:24px"><button class="btn btn-primary" style="width:100%">Στείλε την αίτηση</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

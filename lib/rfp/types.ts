@@ -26,6 +26,25 @@ export interface RfpSpaceDoc {
 }
 
 export const MAX_QTY = 9999;
+/** Όρια ενός αιτήματος: κανένα αληθινό έργο δεν τα ξεπερνά, αλλά ένα χαλασμένο JSON μπορεί. */
+export const MAX_SPACES = 50;
+export const MAX_ITEMS = 50;
+
+/**
+ * Ποσό από ελληνικό κείμενο: «5.000» = πέντε χιλιάδες, «450,5» = τετρακόσια πενήντα και μισό.
+ * Οι τελείες ανά τριάδα είναι χιλιάδες — αλλιώς «5.000 €» γινόταν 5 €.
+ */
+export function parseMoney(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const raw = v.replace(/[^\d.,]/g, "");
+  if (!raw) return null;
+  const clean = raw.includes(",")
+    ? raw.replace(/\./g, "").replace(",", ".")
+    : raw.replace(/\.(?=\d{3}\b)/g, "");
+  const n = Number(clean);
+  return Number.isFinite(n) ? n : null;
+}
 
 export const rid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/-/g, "").slice(0, 10);
 
@@ -64,7 +83,7 @@ const item = (v: unknown): RfpItemDoc | null => {
 
 export function parseSpaces(v: unknown): RfpSpaceDoc[] {
   if (!Array.isArray(v)) return [];
-  return v.flatMap((raw) => {
+  return v.slice(0, MAX_SPACES).flatMap((raw) => {
     if (!raw || typeof raw !== "object") return [];
     const o = raw as Record<string, unknown>;
     const name = text(o.name, 80);
@@ -74,7 +93,7 @@ export function parseSpaces(v: unknown): RfpSpaceDoc[] {
       name,
       qty: qty(o.qty),
       facts: strings(o.facts),
-      items: Array.isArray(o.items) ? o.items.flatMap((x) => { const i = item(x); return i ? [i] : []; }) : [],
+      items: Array.isArray(o.items) ? o.items.slice(0, MAX_ITEMS).flatMap((x) => { const i = item(x); return i ? [i] : []; }) : [],
     }];
   });
 }

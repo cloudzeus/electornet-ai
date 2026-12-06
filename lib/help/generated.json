@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T15:26:53.090Z",
+ "generatedAt": "2026-12-06T15:50:58.774Z",
  "routes": [
   {
    "route": "/admin",
@@ -5778,6 +5778,12 @@
  ],
  "recent": [
   {
+   "hash": "9b8f3707",
+   "date": "2026-12-06T17:27:09+02:00",
+   "text": "Προσφορές: οδηγοί βοήθειας για την ουρά και την καρτέλα",
+   "routes": []
+  },
+  {
    "hash": "1a52dedb",
    "date": "2026-12-06T17:26:02+02:00",
    "text": "Προσφορές: η καρτέλα της διαχείρισης, επιλογές και προμηθευτές",
@@ -6065,18 +6071,6 @@
     "/admin/cms/pages",
     "/admin/cms/pages/[key]",
     "/admin/cms/slides"
-   ]
-  },
-  {
-   "hash": "85d20b67",
-   "date": "2026-12-05T08:23:20+02:00",
-   "text": "Newsletter designer: ζώνες με drag & drop, ιδιότητες, πρότυπα και επίσημο πλαίσιο",
-   "routes": [
-    "/admin",
-    "/admin/prosfores",
-    "/admin/prosfores/kampanies",
-    "/admin/prosfores/newsletter",
-    "/admin/prosfores/newsletter/[id]"
    ]
   }
  ],
@@ -8283,6 +8277,9 @@
   ],
   "quote": [
    "components/admin/rfp/QuotePanel.tsx"
+  ],
+  "status": [
+   "components/admin/rfp/StatusMove.tsx"
   ],
   "suppliers": [
    "components/admin/rfp/SupplierAsk.tsx"

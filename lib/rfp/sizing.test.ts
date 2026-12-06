@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseSpaces, totalUnits, type RfpSpaceDoc } from "./types";
-import { btuFor, sizingNote } from "./sizing";
+import { btuFor, sizingNote, sqmFrom } from "./sizing";
 
 const item = (title: string, qty = 1) => ({ id: "i1", categoryId: null, title, qty, answers: {}, derived: null });
 const space = (name: string, qty: number, items = [item("Κλιματιστικό")]): RfpSpaceDoc => ({ id: "s1", name, qty, facts: {}, items });
@@ -67,4 +67,16 @@ test("parseSpaces: δίνει id σε ό,τι δεν έχει", () => {
   assert.ok(s.id.length > 0);
   assert.ok(s.items[0].id.length > 0);
   assert.notEqual(s.id, s.items[0].id);
+});
+
+test("sqmFrom: εύρος κουμπιού δίνει το άνω άκρο, όχι κολλημένους αριθμούς", () => {
+  assert.equal(sqmFrom("15–25"), 25);
+  assert.equal(sqmFrom("25–35"), 35);
+  assert.equal(sqmFrom("35-50"), 50);
+  assert.equal(sqmFrom("έως 15"), 15);
+  assert.equal(sqmFrom("πάνω από 50"), 50);
+  assert.equal(sqmFrom("18 τ.μ."), 18);
+  assert.equal(sqmFrom("18,5"), 18.5);
+  assert.equal(sqmFrom("Δεν ξέρω"), null);
+  assert.equal(sqmFrom(""), null);
 });

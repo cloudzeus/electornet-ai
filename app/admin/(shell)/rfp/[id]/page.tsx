@@ -4,11 +4,12 @@ import { ArrowLeft, Mail, Phone } from "lucide-react";
 import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { STATUS_LABEL, STATUS_TONE } from "@/lib/rfp/core";
-import { loadRfpCard, markSeen } from "@/lib/rfp/store";
+import { loadRfpCard } from "@/lib/rfp/store";
 import { totalUnits } from "@/lib/rfp/types";
 import { QuotePanel } from "@/components/admin/rfp/QuotePanel";
 import { SupplierAsk } from "@/components/admin/rfp/SupplierAsk";
 import { Owner } from "@/components/admin/rfp/Owner";
+import { StatusMove } from "@/components/admin/rfp/StatusMove";
 
 export const metadata = { title: "Αίτημα προσφοράς" };
 export const dynamic = "force-dynamic";
@@ -28,7 +29,6 @@ export default async function RfpCardPage({ params }: { params: Promise<{ id: st
   if (!data) notFound();
   const { rfp, spaces, lines, suppliers, owner } = data;
   const canWrite = can(user.permissions, "rfp.write");
-  if (!rfp.seenAt) await markSeen(id);
   const c = rfp.customer;
   const who = c.company || `${c.firstName} ${c.lastName}`.trim();
   const tl = Array.isArray(rfp.timeline) ? (rfp.timeline as { at: string; status: string; note?: string; by?: string }[]) : [];
@@ -46,8 +46,9 @@ export default async function RfpCardPage({ params }: { params: Promise<{ id: st
         </div>
         <p className="m-0 text-eu-muted text-[length:var(--fs-14)]">
           <span className="font-mono">{rfp.number}</span>{c.vatNumber ? ` · ΑΦΜ ${c.vatNumber}` : ""} · {totalUnits(spaces).toLocaleString("el-GR")} τεμάχια σε {spaces.length} χώρους · στάλθηκε {dt(rfp.submittedAt ?? rfp.createdAt)}
-          {rfp.quotedAt ? ` · προσφορά ${dt(rfp.quotedAt)}` : ""}{rfp.seenAt ? " · ο πελάτης την είδε" : ""}
+          {rfp.quotedAt ? ` · προσφορά ${dt(rfp.quotedAt)}` : ""}{rfp.seenAt ? ` · ο πελάτης την είδε ${dt(rfp.seenAt)}` : ""}
         </p>
+        {canWrite && <StatusMove id={rfp.id} status={rfp.status} />}
       </div>
 
       <div className="grid items-start gap-4 @4xl:grid-cols-[22rem_minmax(0,1fr)]">

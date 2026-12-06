@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Καμπάνια · οθόνη κατάστασης · σχέδιο</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap&subset=greek" rel="stylesheet">
+<style>
+/* Χρώματα και μεγέθη από app/globals.css (eu-*, --fs-*) */
+:root{
+  --eu-navy:#122a58;--eu-navy-line:#2a4577;--eu-blue:#1d428a;--eu-blue-light:#3663b4;--eu-yellow:#f1c400;--eu-red:#de3220;--eu-green:#1e7b3c;
+  --eu-ink:#1a1a1a;--eu-ink-2:#2b2b2b;--eu-ink-3:#4d4d4d;--eu-muted:#6d6d6d;--eu-surface:#f7f7f7;--eu-surface-2:#f0f0f0;--eu-chip:#eef2f9;
+  --eu-line:#e2e2e2;--eu-line-2:#ebebeb;--eu-on-dark:#dce4f2;--eu-on-dark-2:#a5b5d7;
+  --fs-12:clamp(0.75rem,0.837rem - 0.1087vw,0.8125rem);--fs-13:clamp(0.8125rem,0.8995rem - 0.1087vw,0.875rem);
+  --fs-14:clamp(0.875rem,0.962rem - 0.1087vw,0.9375rem);--fs-15:clamp(0.9375rem,1.0245rem - 0.1087vw,1rem);--fs-16:1rem;--fs-18:1.125rem;
+  --fs-20:1.25rem;--fs-28:clamp(1.375rem,1.2283rem + 0.6522vw,1.75rem);
+  /* καταστάσεις: πάντα με κουκκίδα και λέξη δίπλα, ποτέ μόνο χρώμα */
+  --ok:#1d5a33;--ok-bg:#e6f2ea;--warn:#73480a;--warn-bg:#fbf0db;--warn-line:#e9cf9b;
+  /* το εικαστικό της Cyber Week (πραγματικά χρώματα των banners) */
+  --cw:#05060f;--cw-accent:#22e06b;
+  /* γράφημα: η καμπάνια με το μπλε της μάρκας, η προηγούμενη ουδέτερη */
+  --series-now:#3663b4;--series-prev:#7d8594;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--eu-surface);color:var(--eu-ink);font-family:Manrope,"Century Gothic",Arial,sans-serif;font-size:var(--fs-14);line-height:1.5;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,ul,ol{margin:0}
+ul,ol{padding:0;list-style:none}
+a{color:var(--eu-blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;cursor:pointer}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mut{color:var(--eu-muted)}
+.num{text-align:right;white-space:nowrap}
+:focus-visible{outline:3px solid var(--eu-blue-light);outline-offset:2px}
+
+/* ---------- σημείωμα του σχεδίου ---------- */
+.note{background:#fff;border-bottom:1px solid var(--eu-line);padding:8px 24px;font-size:var(--fs-13);color:var(--eu-ink-3);display:flex;gap:8px;align-items:center}
+.note b{font-weight:600;color:var(--eu-ink);white-space:nowrap}
+
+/* ---------- κέλυφος διαχείρισης (όπως είναι σήμερα) ---------- */
+.shell{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100dvh}
+.side{background:var(--eu-navy);color:#fff;padding:16px 12px;display:grid;gap:4px;align-content:start}
+.side img{height:24px;width:auto;margin:4px 12px 16px}
+.side .grp{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;font-size:var(--fs-12);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--eu-yellow)}
+.side .grp span{color:var(--eu-on-dark-2);font-weight:500;letter-spacing:0}
+.side .grp.on{color:#fff}
+.side ul{display:grid;gap:2px;margin-bottom:8px}
+.side li a{display:flex;align-items:center;min-height:36px;padding:0 12px 0 24px;border-radius:8px;color:var(--eu-on-dark);font-size:var(--fs-14)}
+.side li a.on{background:#fff;color:var(--eu-navy);font-weight:600}
+.main{min-width:0;display:grid;grid-template-rows:auto 1fr}
+.top{background:#fff;border-bottom:1px solid var(--eu-line);min-height:56px;padding:0 24px;display:flex;align-items:center;justify-content:space-between}
+.top h1{font-size:var(--fs-20);font-weight:600}
+.page{padding:24px;display:grid;gap:24px;align-content:start;max-width:1320px}
+
+/* ---------- κουμπιά ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 16px;border-radius:10px;border:1px solid var(--eu-line);background:#fff;font-size:var(--fs-13);font-weight:600;color:var(--eu-ink-2);white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
+.btn:hover{border-color:var(--eu-blue-light);color:var(--eu-blue);text-decoration:none}
+.btn.pri{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff}
+.btn.pri:hover{background:var(--eu-blue);border-color:var(--eu-blue);color:#fff}
+.btn.sm{min-height:32px;padding:0 12px}
+.btn[disabled]{opacity:.45;cursor:default}
+
+/* ---------- κεφαλίδα καμπάνιας ---------- */
+.crumb{font-size:var(--fs-13);color:var(--eu-muted)}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.head h2{font-size:var(--fs-28);font-weight:600;line-height:1.2;display:flex;align-items:center;gap:12px}
+.head .meta{color:var(--eu-ink-3);margin-top:4px}
+.head .meta b{font-weight:600;color:var(--warn)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- λαμπάκι: αναμμένο = φαίνεται στο site ---------- */
+.lamp{width:10px;height:10px;border-radius:50%;flex:none;border:2px solid var(--eu-muted);background:transparent}
+.lamp.on{border-color:var(--eu-green);background:var(--eu-green);box-shadow:0 0 0 3px var(--ok-bg)}
+.lamp.warn{border-color:#b5761a}
+.st{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-13);font-weight:600;white-space:nowrap}
+.st.on{color:var(--ok)} .st.off{color:var(--eu-ink-3)}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:0 12px;border-radius:14px;background:var(--ok-bg);color:var(--ok);font-size:var(--fs-13);font-weight:600}
+
+/* ---------- διαδρομή: φάκελος → προσφορά → banners → προορισμός ---------- */
+.card{background:#fff;border:1px solid var(--eu-line);border-radius:14px}
+.route{display:grid;grid-template-columns:repeat(4,1fr)}
+.route a{position:relative;display:grid;gap:4px;padding:16px 20px;color:inherit;border-radius:14px}
+.route a:hover{background:var(--eu-surface);text-decoration:none}
+.route a+a::before{content:"";position:absolute;left:-10px;top:26px;width:20px;height:2px;background:var(--eu-line)}
+.route .k{display:flex;align-items:center;gap:8px;font-size:var(--fs-13);color:var(--eu-muted);font-weight:500}
+.route .v{font-size:var(--fs-18);font-weight:600;line-height:1.3}
+.route .d{font-size:var(--fs-13);color:var(--eu-ink-3)}
+.route .todo .v{color:var(--warn)}
+
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:start}
+.sec-h{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 20px;border-bottom:1px solid var(--eu-line-2)}
+.sec-h h3{font-size:var(--fs-16);font-weight:600}
+.sec-h h3 small{font-size:var(--fs-14);font-weight:500;color:var(--eu-ink-3);margin-left:8px}
+
+/* ---------- θέλει ενέργεια ---------- */
+.todo-list li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--eu-line-2)}
+.todo-list li:last-child{border-bottom:0}
+.todo-list svg{color:#b5761a}
+.todo-list li.done svg{color:var(--eu-green)}
+.todo-list b{font-weight:600;display:block}
+.todo-list span{font-size:var(--fs-13);color:var(--eu-ink-3)}
+
+/* ---------- προσφορά ---------- */
+.offer{padding:16px 20px;display:grid;gap:12px}
+.offer .name{font-size:var(--fs-16);font-weight:600}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:var(--fs-13)}
+.facts dt{color:var(--eu-muted)} .facts dd{margin:0;color:var(--eu-ink-2);font-weight:500}
+
+/* ---------- χάρτης θέσεων: μικρογραφίες σελίδων του site ---------- */
+.map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;padding:20px}
+.spot{display:grid;gap:8px;padding:0;border:0;background:none;text-align:left}
+.pg{position:relative;aspect-ratio:4/3;border-radius:8px;background:var(--eu-surface);border:1px solid var(--eu-line);overflow:hidden;transition:border-color .15s var(--ease)}
+.spot:hover .pg,.spot.sel .pg{border-color:var(--eu-blue-light)}
+.pg i{position:absolute;border-radius:2px;background:#dfe2e8}
+.pg i.nav{left:0;top:0;right:0;height:9%;border-radius:0;background:var(--eu-navy)}
+.pg i.ban{background:repeating-linear-gradient(135deg,#fff 0 4px,#e9ebf0 4px 8px);outline:1.5px dashed #9aa1ad;outline-offset:-1.5px}
+.spot.lit .pg i.ban{background:var(--cw);outline:0}
+.spot.lit .pg i.ban::after{content:"";position:absolute;left:8%;bottom:22%;width:34%;height:3px;border-radius:2px;background:var(--cw-accent)}
+.spot b{font-size:var(--fs-13);font-weight:600;line-height:1.3;min-height:2.6em}
+.spot .st{font-weight:500}
+
+/* ---------- πίνακας banners ---------- */
+table{width:100%;border-collapse:collapse;font-size:var(--fs-13)}
+th{font-weight:500;color:var(--eu-muted);text-align:left;padding:8px 12px;border-top:1px solid var(--eu-line-2);border-bottom:1px solid var(--eu-line-2);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--eu-line-2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+th:first-child,td:first-child{padding-left:20px} th:last-child,td:last-child{padding-right:20px}
+tbody tr{transition:background-color .15s var(--ease)}
+tbody tr.hl{background:var(--eu-chip)}
+.bn{display:flex;align-items:center;gap:12px}
+.th{width:72px;height:32px;border-radius:4px;background:var(--cw);flex:none;object-fit:cover;object-position:right center;display:block}
+.bn button.t{border:0;background:none;padding:0;font-weight:600;color:var(--eu-ink);text-align:left}
+.bn button.t:hover{color:var(--eu-blue);text-decoration:underline}
+.bn a{font-weight:600;color:var(--eu-ink)}
+.chk.ok{white-space:nowrap}
+.chk a{font-weight:600;color:var(--warn);text-decoration:underline;white-space:nowrap}
+th:first-child{width:28%}
+.bn small{display:block;color:var(--eu-muted);font-size:var(--fs-12)}
+.chk{display:inline-flex;gap:8px;align-items:flex-start;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:4px 8px;max-width:300px;line-height:1.4}
+.chk svg{width:16px;height:16px;margin-top:2px}
+.chk.ok{background:none;border-color:transparent;color:var(--eu-ink-3);padding-left:0}
+.chk.ok svg{color:var(--eu-green)}
+.row-acts{display:flex;gap:8px;justify-content:flex-end}
+
+/* ---------- γράφημα ---------- */
+.chart{padding:16px 20px 20px;display:grid;gap:16px}
+.chart .say{font-size:var(--fs-15);color:var(--eu-ink-2);max-width:60ch}
+.chart .say b{font-weight:600}
+.legend{display:flex;gap:16px;font-size:var(--fs-13);color:var(--eu-ink-3)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.bars{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px 16px;align-items:center}
+.bars .lab{font-size:var(--fs-13);font-weight:600}
+.pair{display:grid;gap:2px;border-left:1px solid var(--eu-line);padding:2px 0}
+.bar{display:flex;align-items:center;gap:8px;min-height:20px}
+.bar i{display:block;height:14px;border-radius:0 4px 4px 0;min-width:2px}
+.bar i.now{background:var(--series-now)} .bar i.prev{background:var(--series-prev)}
+.bar span{font-size:var(--fs-12);color:var(--eu-ink-3);white-space:nowrap}
+.bar span b{font-weight:600;color:var(--eu-ink)}
+.bar:hover span{color:var(--eu-ink)}
+
+/* ---------- προορισμός ---------- */
+.dest{padding:16px 20px;display:grid;gap:12px}
+.dest .url{display:flex;align-items:center;gap:8px;font-size:var(--fs-16);font-weight:600}
+.dest p{font-size:var(--fs-13);color:var(--eu-ink-3)}
+/* ---------- modal: το περιεχόμενο μίας ζώνης, όπως το σχεδιάζει το site ---------- */
+dialog{border:0;padding:0;border-radius:16px;width:min(1120px,calc(100vw - 48px));max-height:calc(100dvh - 48px);background:var(--eu-surface);color:inherit;box-shadow:0 24px 64px rgba(18,42,88,.28)}
+dialog::backdrop{background:rgba(10,18,36,.55)}
+dialog[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+body:has(dialog[open]){overflow:hidden}
+.z-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 24px 12px;background:#fff}
+.z-head h3{font-size:var(--fs-20);font-weight:600;line-height:1.3}
+.z-head p{font-size:var(--fs-13);color:var(--eu-ink-3);margin-top:4px}
+.z-tabs{display:flex;gap:4px;padding:0 20px;background:#fff;border-bottom:1px solid var(--eu-line);overflow-x:auto}
+.z-tabs button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;font-size:var(--fs-13);font-weight:500;color:var(--eu-ink-3);white-space:nowrap}
+.z-tabs button:hover{color:var(--eu-blue)}
+.z-tabs button[aria-selected=true]{border-bottom-color:var(--eu-navy);color:var(--eu-navy);font-weight:600}
+.z-body{overflow-y:auto;overscroll-behavior:contain;padding:24px;display:flex;flex-direction:column;gap:24px}
+.z-body>*{flex:none}
+.z-empty{display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:12px;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn);font-weight:500}
+.zb{background:#fff;border:1px solid var(--eu-line);border-radius:14px;overflow:hidden}
+.zb.pick{border-color:var(--eu-blue-light);box-shadow:0 0 0 3px var(--eu-chip)}
+.zb-h{display:flex;align-items:center;gap:16px;padding:12px 16px;flex-wrap:wrap}
+.zb-h .ord{width:28px;height:28px;border-radius:50%;background:var(--eu-chip);color:var(--eu-navy);font-weight:600;display:grid;place-items:center;flex:none}
+.zb-h .nm{flex:1;min-width:200px}
+.zb-h .nm b{font-weight:600;font-size:var(--fs-15);display:block}
+.zb-h .nm small{font-size:var(--fs-13);color:var(--eu-muted)}
+.zb-h .now{font-size:var(--fs-12);font-weight:600;color:var(--ok);background:var(--ok-bg);border-radius:12px;padding:2px 10px}
+.zb-stage{background:var(--eu-surface-2);padding:16px;border-top:1px solid var(--eu-line-2);border-bottom:1px solid var(--eu-line-2)}
+.zb-stage img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:12px}
+.zb-stage.off img{opacity:.92}
+.zb-f{display:flex;align-items:center;gap:16px;padding:12px 16px;flex-wrap:wrap;font-size:var(--fs-13);color:var(--eu-ink-3)}
+.zb-f .sp{flex:1}
+.zb-f .lnk{display:inline-flex;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M7 8H3"/><path d="M21 16h-4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-mega" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+  <symbol id="i-percent" viewBox="0 0 24 24"><line x1="19" x2="5" y1="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+</svg>
+
+<p class="note"><b>Σχέδιο για έγκριση</b> Η σελίδα μιας καμπάνιας ως οθόνη κατάστασης. Στοιχεία της Cyber Week από τη βάση, 4 Δεκ 2026. Πάτα μια μικρογραφία σελίδας ή τον τίτλο ενός banner για να δεις τη ζώνη με το πραγματικό της περιεχόμενο. Τα «Δημοσίευση» και «Παύση» δουλεύουν μόνο μέσα στο σχέδιο.</p>
+
+<div class="shell">
+  <nav class="side" aria-label="Μενού διαχείρισης">
+    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjAuMjQ5IDk2LjY2MyI+PHBhdGggZD0iTTE0Ny42MyAzMS43NWMwLTUuMDQgMi41Mi02LjcxIDYuMDEtNi43MWgxLjU0YzMuNjQgMCA2LjE1IDEuNTQgNi4xNSA2LjcxVjY0LjJjMCAxMS42MSA1Ljg3IDE4LjQ2IDE2LjA4IDE4LjQ2IDguMzcgMCAxNC45My00LjczIDE4LjQzLTExLjg0LjAyLS4wMy4wMi0uMDcuMDItLjFWMzEuNzVjMC01LjA0IDIuNTItNi43MSA2LjAyLTYuNzFoMS41NGMzLjY0IDAgNi4xNiAxLjU0IDYuMTYgNi43MXY1OS44OGMwIDEuMDQtMi4yNCAxLjk0LTQuOSAxLjk0LTQuMiAwLTguNTMtMS45Ni04LjgxLTEwLjYzLTQuNzUgNi44Ni0xMi4wMiAxMS43NS0yMi4zNyAxMS43NS0xNy43NiAwLTI1Ljg3LTEyLjAzLTI1Ljg3LTI4Ljgxem03Mi4zMiA1NS4yNGMwIDUuMDMgMi41MiA2LjU3IDYuMTUgNi41N2gxLjU0YzMuNDkgMCA2LjE1LTEuNTQgNi4xNS02LjU3VjYzLjM2YzAtMTUuNTIgNC4zNC0yNi4xNSAxNS4yNS0yNi4xNSAzLjc3IDAgNi40MyAxLjI2IDguNTMgMi45NC4yOC4yOCA0LjItMS44MiA0LjItNy4xMyAwLTUuNTktNC4wNi04Ljk1LTExLjA1LTguOTUtOC41MyAwLTE0LjEyIDQuNDctMTcuMDYgMTIuNzMtLjE0LTkuNTEtNC42MS0xMS43NS04LjY3LTExLjc1LTIuOCAwLTUuMDMuODQtNS4wMyAxLjkzdjYwLjAzWm03Ny4yNS02Mi45M2MtMjAuODQgMC0zNS4zOCAxNC42OC0zNS4zOCAzNS4yNCAwIDIwLjU2IDE0LjQxIDM1LjUzIDM1LjI0IDM1LjUzIDIwLjgzIDAgMzUuMjQtMTQuNjggMzUuMjQtMzUuMjQgMC0yMC41Ni0xNC41NC0zNS41Mi0zNS4xLTM1LjUybS0uMTQgNTkuNDNjLTEyLjg3IDAtMjIuNTItMTAuMzUtMjIuNTItMjQuMnM5LjY1LTIzLjkxIDIyLjUyLTIzLjkxIDIyLjM4IDEwLjIxIDIyLjM4IDI0LjE5LTkuNTEgMjMuOTItMjIuMzggMjMuOTJtNDIuODUgMy40OWMwIDUuMDMgMi41MiA2LjU3IDYuMTUgNi41N2gxLjU0YzMuNSAwIDYuMTUtMS41NCA2LjE1LTYuNTdWNDcuOTdjMy4zNi02Ljk5IDEwLjA3LTExLjc1IDE4Ljg4LTExLjc1IDkuNzkgMCAxNS41MiA2Ljk5IDE1LjUyIDE4LjMydjMyLjQ1YzAgNS4wMyAyLjUyIDYuNTcgNi4xNSA2LjU3aDEuNTRjMy41IDAgNi4xNS0xLjU0IDYuMTUtNi41N1Y1Mi44NmMwLTE2LjY0LTguMjUtMjguODEtMjYuMDEtMjguODEtMTAuMzUgMC0xNy43NiA1LjA0LTIyLjM4IDExLjg5LS40Mi04LjgxLTQuNjEtMTAuOTEtOC42Ny0xMC45MS0yLjggMC01LjA0Ljg4LTUuMDQgMS45NXY2MC4wMVptNzEuNzgtNzkuMTZjMCA0LjkgMy4wOCA3LjY5IDguMjUgNy42OXM4LjI1LTIuNjYgOC4yNS03LjY5YzAtNS4wNC0yLjk0LTcuODMtOC4xMS03Ljgzcy04LjM5IDIuOC04LjM5IDcuODNtMS4yNiA3OS4xNmMwIDUuMDMgMi42NiA2LjU3IDYuMjkgNi41N2gxLjRjMy42MyAwIDYuMTUtMS41NCA2LjE1LTYuNTdWMzEuNzVjMC01LjE3LTIuNTItNi43MS02LjE1LTYuNzFoLTEuNGMtMy42NCAwLTYuMyAxLjY4LTYuMyA2LjcxdjU1LjI0em01Ny4zNC02Mi45M2MtMjAuMTQgMC0zNC45NiAxNC44Mi0zNC45NiAzNS4yNHMxNC42OCAzNS41MiAzNC45NiAzNS41MiAyOC44MS0xMi4zMSAyOC44MS0xOC40Ni03LjgzLTYuOTktOC4yNS02LjI5Yy0zLjA3IDcuNDEtOC45NSAxMy4xNS0yMC4yOCAxMy4xNS0xMi43MiAwLTIyLjA5LTEwLjA3LTIyLjA5LTIzLjkyIDAtMTMuODUgOS41MS0yMy42NCAyMi4wOS0yMy42NCAxMS40NyAwIDE3LjIxIDUuNzMgMjAuMjggMTMuMTQuNDIuNyA4LjI1LS40MiA4LjI1LTYuMTUgMC02LjMtOC44MS0xOC42LTI4LjgxLTE4LjZtMzguOTcgNTAuMDVjLS43Ni0uMDYtNS4zOCAyLjE2LTUuMzggNi4zMiAwIDYuNDMgOS42NSAxNC4yNiAyOC4zOSAxNC4yNiAxNy4zNCAwIDI3Ljk3LTguMjUgMjcuOTctMjEuMTIgMC0xNC41NS0xNC40LTE3LjYyLTI0Ljc1LTE5Ljg2LTEwLjkxLTIuMzgtMTYuNzgtMy43OC0xNi43OC05LjkzIDAtNS42IDUuMDQtOS4yMyAxNC41NS05LjIzIDguNTEgMCAxNS40OCAzLjg5IDE5LjY4IDkuNDYuMDMuMDMuMDQuMDYuMDguMDguNTcuMjIgNS41NS0yLjI3IDUuNTUtNi40NyAwLTYuMjktOC42Ny0xMy41Ny0yNS44Ny0xMy41Ny0xNy4yIDAtMjYuODUgOC41My0yNi44NSAyMS4xMiAwIDE0LjI3IDEzLjcxIDE3LjM0IDIzLjY0IDE5LjQ0IDExLjA1IDIuMzggMTcuMzQgMy42NCAxNy4zNCAxMC40OSAwIDUuNTktNS4zMiA5LjA5LTE0LjgyIDkuMDktMTAuNTkgMC0xOC4xMi00LjMtMjIuNi05Ljk5LS4wNC0uMDUtLjA3LS4wOS0uMTMtLjFNMTMzLjQ0IDU4LjMyYzYuNzItMi4yMiA2LjU5LTUuMzQgNS44Ny04Ljc0LTIuMDYtMTAuOTktMTEuMDEtMjUuNTItMzAuODQtMjUuNTJzLTM0LjQgMTUuMjUtMzQuNCAzNS42NmMwIDIwLjk4IDE0LjI2IDM1LjEgMzUuNTIgMzUuMSAxOC4zMiAwIDI4LjY3LTkuMzcgMjguNjctMTUuMjQgMC01LjMyLTUuNzQtNi44NS03LjAyLTYuODktLjE1IDAtLjI4LjA4LS4zNS4yMS0zLjUxIDUuOTQtOS4zOCAxMS4wMS0yMS4wMiAxMS4wMS0xMi42MyAwLTIxLjgxLTguMjctMjIuOS0yMC41Ni0uMzMtMy4yLS4yOS02LjQyLjEyLTkuNjUgMS42OC0xMS4xOSAxMC4yMS0xOS4xNiAyMS4yNi0xOS4xNiA5LjgzIDAgMTYuNTMgNS44NSAxOC40NyAxNS4xNC4wNC4xNy0uMDUuMzYtLjIxLjQzLTExLjMxIDUuMTktMzIuMTcgNC45MS0zNC4wMyA0Ljg3LS4wOSAwLS4xNS4wNS0uMTcuMTMtLjU0IDIuMzctLjQzIDYuMTMgMCA4LjQ1LjAyLjEuMS4xNy4yLjE3IDEzLjE0LjY5IDI1LjgtLjQ4IDQwLjgzLTUuNDQiIGZpbGw9IiNGRkZGRkYiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC4wMSkiPjwvcGF0aD48cGF0aCBkPSJNNDguMDUgNjkuMThjLS4xNC0yLjQ2IDMuMDUtMy4wNSAzLjM4LS4xNi43MyA2LjI5IDIuMzIgMjIuNDkgMi40OCAyNC43My4yIDIuNzctMi41NiA0LjAyLTQuNzggMS43LS41NS0uNTgtMTQuNzQtMTUuMjMtMTUuNzgtMTYuNC0xLjAyLTEuMTUtMS42NS0xLjE3LTIuOTYtLjctLjU5LjIxLTE1LjMyIDUuNzUtMjIuMTEgOC4yOC00Ljc2IDEuNzctNi44NS0xLjM5LTQuNS00LjgxIDMuNDMtNC45OCAxMy4wNS0xOC4zMyAxMy4zNC0xOC44LjgtMS4yNi43Ny0xLjk5LS42NS0zLjcxLTEuMDMtMS4yNS0xMC4yNS0xMS0xMi4xNC0xMy4zNC0xLjU0LTEuOTEtNC44Mi00LjU2LTQuMjgtNy4zMi40Mi0yLjEzIDIuNDEtMy4wMyA0LjM5LTIuNzEgMi42My40MyAxOC42NSA1LjUyIDIzLjI0IDYuNC45NS4xOSAxLjU5LS45OSAzLjE1LTMuNDQgNC45OC03LjgxIDkuMzMtMTQuMTIgMTEuMzQtMTYuNzkgMi43Ny0zLjY4IDYuNTQtMi42MSA2LjkgMi4wMS40NyA1Ljk2IDEuNDkgMTcuNjggMi4wNyAyMy4wMS4xNiAxLjQ3LjczIDIuNDYgMS45OSAyLjkgMy44IDEuMzYgNi40IDIuNDQgMTUuNzQgMy44Ny4xNS4wMi4yNi4xNy4yMy4zMi0uNjMgMy4zOS0uNDUgNi4zNi0uMzYgNy4yOS4wMS4xNi0uMTEuMjktLjI3LjI2LTUuMDEtLjg5LTE1LjIyLTIuODYtMjEuNTEtNi4wNy0xLjU3LS44LTIuNy0yLjI5LTMuMDYtNC4xMS0uMjktMS40OS0uODctMTMuMTktMS4xNC0xNy40NC0yLjYxIDQuMDQtOC41NCAxMy4zMS04LjkyIDEzLjg4LS44OSAxLjMxLTMuMjIgMi43OS02LjQyIDEuODMtMS41OC0uNDgtMTEuNDMtMy4zNy0xNC40Ny00LjIzIDIuMjcgMi44NyA5LjU0IDEwLjcgMTAuNDUgMTEuODEgMS4xIDEuMzMgMi4wMiAyLjc5IDEuOTIgNC4yMS0uMSAxLjQ3LTEuMzUgMi43OC0yLjE0IDMuOTUtMS4wNyAxLjU5LTguNDYgMTAuMzktMTAuNDQgMTMuMzEgMy43My0xLjM0IDE1LjY0LTYuMTQgMTcuNDEtNi43NiAyLjYxLS45MSA0LjMtLjIgNS40NiAxLjIxIDIuOTQgMy41OCAxMS4wMiAxMS44NyAxMy4xMiAxNC43bC0uNjgtMTguODlaIiBmaWxsPSIjRjFDNDAwIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSguMDEpIj48L3BhdGg+PC9zdmc+" alt="euronics">
+    <div class="grp">Dashboard</div>
+    <div class="grp">Πωλήσεις &amp; πελάτες <span>11</span></div>
+    <div class="grp">Αποστολές <span>6</span></div>
+    <div class="grp">Κατάλογος <span>13</span></div>
+    <div class="grp on">Καμπάνιες &amp; banners <span>8</span></div>
+    <ul>
+      <li><a class="on" href="#">Καμπάνιες</a></li>
+      <li><a href="#">Προσφορές &amp; κουπόνια</a></li>
+      <li><a href="#">Banners</a></li>
+      <li><a href="#">Stickers</a></li>
+      <li><a href="#">Ζώνες αρχικής</a></li>
+      <li><a href="#">Ζώνες σελίδων</a></li>
+      <li><a href="#">Hero slides</a></li>
+      <li><a href="#">Καμπάνιες κατασκευαστών</a></li>
+    </ul>
+    <div class="grp">Υπηρεσίες <span>2</span></div>
+    <div class="grp">Περιεχόμενο <span>4</span></div>
+    <div class="grp">Marketing &amp; αναφορές <span>5</span></div>
+  </nav>
+
+  <div class="main">
+    <header class="top"><h1>Καμπάνιες</h1><a class="btn sm" href="#">Βοήθεια · F1</a></header>
+    <main class="page">
+
+      <div>
+        <p class="crumb"><a href="#">Καμπάνιες</a> / Cyber Week</p>
+        <div class="head">
+          <div>
+            <h2>Cyber Week <span class="pill"><i class="lamp on"></i>Τρέχει</span></h2>
+            <p class="meta"><span class="mono">KAM-2026-003</span> · 30 Νοε – 6 Δεκ 2026 · <b>λήγει σε 2 ημέρες</b>, Κυριακή 23:59</p>
+          </div>
+          <div class="acts">
+            <a class="btn" href="#"><svg class="i"><use href="#i-sliders"/></svg>Στοιχεία &amp; ημερομηνίες</a>
+            <a class="btn" href="#"><svg class="i"><use href="#i-mail"/></svg>Newsletter</a>
+            <a class="btn" href="#"><svg class="i"><use href="#i-pause"/></svg>Παύση καμπάνιας</a>
+          </div>
+        </div>
+      </div>
+
+      <nav class="card route" aria-label="Διαδρομή καμπάνιας">
+        <a href="#s-offer"><span class="k"><i class="lamp on"></i>1 · Φάκελος</span><span class="v">Τρέχει</span><span class="d">7 ημέρες, χωρίς budget</span></a>
+        <a href="#s-offer"><span class="k"><i class="lamp on"></i>2 · Προσφορά</span><span class="v">195 προϊόντα</span><span class="d">Διαγραμμένες τιμές SoftOne · ενεργή</span></a>
+        <a href="#s-banners" id="r-ban"></a>
+        <a href="#s-dest" class="todo"><span class="k"><i class="lamp warn"></i>4 · Προορισμός κλικ</span><span class="v">Χωρίς δική της σελίδα</span><span class="d">Τα banners οδηγούν στο /prosfores</span></a>
+      </nav>
+
+      <div class="cols">
+        <section class="card" aria-labelledby="h-todo">
+          <div class="sec-h"><h3 id="h-todo">Θέλει ενέργεια</h3></div>
+          <ul class="todo-list" id="todo"></ul>
+        </section>
+        <section class="card" id="s-offer" aria-labelledby="h-offer">
+          <div class="sec-h"><h3 id="h-offer">Προσφορά</h3><a class="btn sm" href="#">Άνοιγμα</a></div>
+          <div class="offer">
+            <div><p class="name">Cyber Week</p><p class="mut mono">CMP-2026-017</p></div>
+            <dl class="facts">
+              <dt>Είδος</dt><dd>Διαγραμμένες τιμές SoftOne</dd>
+              <dt>Ισχύει</dt><dd><span class="st on"><i class="lamp on"></i>Ενεργή</span> · 30 Νοε – 6 Δεκ</dd>
+              <dt>Προϊόντα</dt><dd><a href="#">195 προϊόντα</a></dd>
+              <dt>Αγορές από</dt><dd>30 Νοε, 00:01</dd>
+              <dt>Κουπόνια</dt><dd>Κανένα</dd>
+            </dl>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" id="s-banners" aria-labelledby="h-ban">
+        <div class="sec-h">
+          <h3 id="h-ban">Banners <small id="ban-count"></small></h3>
+          <div class="acts">
+            <a class="btn sm" href="#"><svg class="i"><use href="#i-wand"/></svg>Banner Wizard</a>
+            <button class="btn sm" id="bulk"></button>
+          </div>
+        </div>
+        <div class="map" id="map" aria-label="Πού φαίνεται στο site"></div>
+        <table>
+          <thead><tr><th>Banner</th><th>Θέση στο site</th><th>Κατάσταση</th><th class="num">Προβολές · κλικ</th><th>Έλεγχος κειμένου</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+
+      <div class="cols">
+        <section class="card" aria-labelledby="h-perf">
+          <div class="sec-h"><h3 id="h-perf">Απόδοση banners <small>κλικ στις 100 προβολές</small></h3></div>
+          <div class="chart">
+            <p class="say"><b>Οι λίστες κατηγοριών φέρνουν 188 από τα 222 κλικ.</b> Το «βάθρο» της αρχικής, το banner με τις περισσότερες προβολές στη Black Friday, δεν έχει δημοσιευτεί.</p>
+            <div class="legend"><span><i style="background:var(--series-now)"></i>Cyber Week</span><span><i style="background:var(--series-prev)"></i>Black Friday, ίδια θέση</span></div>
+            <div class="bars" role="img" aria-label="Κλικ στις 100 προβολές ανά θέση: λίστες κατηγοριών 0,48 έναντι 0,25 στη Black Friday, αρχική 0,23 έναντι 0,21, αρχική βάθρο αδημοσίευτο έναντι 0,23">
+              <span class="lab">Λίστες κατηγοριών</span>
+              <div class="pair">
+                <div class="bar" title="Cyber Week: 188 κλικ σε 39.330 προβολές"><i class="now" style="width:76.8%"></i><span><b>0,48</b> · 188 κλικ</span></div>
+                <div class="bar" title="Black Friday: 3 κλικ σε 1.224 προβολές"><i class="prev" style="width:40%"></i><span><b>0,25</b> · 3 κλικ, μικρό δείγμα</span></div>
+              </div>
+              <span class="lab">Αρχική</span>
+              <div class="pair">
+                <div class="bar" title="Cyber Week: 34 κλικ σε 14.936 προβολές"><i class="now" style="width:36.8%"></i><span><b>0,23</b> · 34 κλικ</span></div>
+                <div class="bar" title="Black Friday: 4 κλικ σε 1.880 προβολές"><i class="prev" style="width:33.6%"></i><span><b>0,21</b> · 4 κλικ</span></div>
+              </div>
+              <span class="lab">Αρχική (βάθρο)</span>
+              <div class="pair">
+                <div class="bar"><i class="now" style="width:0"></i><span>πρόχειρο, δεν έχει προβολές</span></div>
+                <div class="bar" title="Black Friday: 82 κλικ σε 36.337 προβολές"><i class="prev" style="width:36.8%"></i><span><b>0,23</b> · 82 κλικ σε 36.337 προβολές</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="card" id="s-dest" aria-labelledby="h-dest">
+          <div class="sec-h"><h3 id="h-dest">Προορισμός κλικ</h3></div>
+          <div class="dest">
+            <p class="url"><svg class="i"><use href="#i-link"/></svg>/prosfores</p>
+            <p>Η γενική σελίδα προσφορών. 6 banners οδηγούν εκεί και 3 δεν έχουν σύνδεσμο. Η Black Friday είχε δική της σελίδα, /prosfores/black-friday.</p>
+            <div class="acts"><a class="btn sm" href="#">Φτιάξε σελίδα Cyber Week</a><a class="btn sm" href="#">Όρισε σύνδεσμο στα 3</a></div>
+          </div>
+        </section>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<dialog id="zone" aria-labelledby="z-title">
+  <div class="z-head"><div><h3 id="z-title"></h3><p id="z-sub"></p></div><button class="btn sm" data-close>Κλείσιμο · Esc</button></div>
+  <div class="z-tabs" id="z-tabs" role="tablist" aria-label="Ζώνες της καμπάνιας"></div>
+  <div class="z-body" id="z-body"></div>
+</dialog>
+
+<script>
+const SLOTS = {
+  home: { label: "Αρχική · λωρίδα πριν το κάτω μέρος", size: "1600×300, κινητό 800×400", path: "/", name: "Αρχική", pg: '<i class="nav"></i><i style="left:6%;top:15%;right:6%;height:26%"></i><i style="left:6%;top:46%;width:27%;height:16%"></i><i style="left:36.5%;top:46%;width:27%;height:16%"></i><i style="right:6%;top:46%;width:27%;height:16%"></i><i class="ban" style="left:6%;right:6%;top:68%;height:20%"></i>' },
+  list: { label: "Λίστες κατηγοριών · πάνω από τα προϊόντα", size: "1600×200", path: "/k/…", name: "Λίστες κατηγοριών", pg: '<i class="nav"></i><i class="ban" style="left:6%;right:6%;top:15%;height:17%"></i><i style="left:6%;top:38%;width:20%;bottom:8%"></i><i style="left:30%;top:38%;width:19%;height:24%"></i><i style="left:52.5%;top:38%;width:19%;height:24%"></i><i style="right:6%;top:38%;width:19%;height:24%"></i><i style="left:30%;top:68%;width:19%;height:24%"></i><i style="left:52.5%;top:68%;width:19%;height:24%"></i><i style="right:6%;top:68%;width:19%;height:24%"></i>' },
+  pdp: { label: "Σελίδα προϊόντος · κάτω από τη φωτογραφία", size: "800×400", path: "/proion/…", name: "Σελίδα προϊόντος", pg: '<i class="nav"></i><i style="left:6%;top:15%;width:44%;height:44%"></i><i class="ban" style="left:6%;top:65%;width:44%;height:24%"></i><i style="right:6%;top:15%;width:38%;height:8%"></i><i style="right:6%;top:28%;width:26%;height:12%"></i><i style="right:6%;top:46%;width:38%;height:13%;background:#c9cdd6"></i>' },
+  cart: { label: "Καλάθι · πάνω", size: "1600×200", path: "/kalathi", name: "Καλάθι", pg: '<i class="nav"></i><i class="ban" style="left:6%;right:6%;top:15%;height:15%"></i><i style="left:6%;top:36%;width:54%;height:14%"></i><i style="left:6%;top:54%;width:54%;height:14%"></i><i style="left:6%;top:72%;width:54%;height:14%"></i><i style="right:6%;top:36%;width:28%;height:38%"></i>' },
+  offers: { label: "Σελίδα προσφορών · πάνω", size: "1600×300", path: "/prosfores", name: "Σελίδα προσφορών", pg: '<i class="nav"></i><i class="ban" style="left:6%;right:6%;top:15%;height:24%"></i><i style="left:6%;top:46%;width:19%;height:42%"></i><i style="left:29%;top:46%;width:19%;height:42%"></i><i style="left:52%;top:46%;width:19%;height:42%"></i><i style="right:6%;top:46%;width:19%;height:42%"></i>' },
+  infoTop: { label: "Πληροφοριακές σελίδες · σε όλο το πλάτος", size: "1600×300, κινητό 800×400", path: "πληροφοριακές σελίδες", name: "Πληροφοριακές, πλάτος", pg: '<i class="nav"></i><i class="ban" style="left:6%;right:6%;top:15%;height:22%"></i><i style="left:6%;top:44%;width:60%;height:6%"></i><i style="left:6%;top:55%;right:6%;height:5%"></i><i style="left:6%;top:65%;right:6%;height:5%"></i><i style="left:6%;top:75%;width:70%;height:5%"></i>' },
+  infoSide: { label: "Πληροφοριακές σελίδες · πλευρική στήλη", size: "600×600", path: "πληροφοριακές σελίδες", name: "Πληροφοριακές, στήλη", pg: '<i class="nav"></i><i style="left:6%;top:15%;width:40%;height:6%"></i><i style="left:6%;top:27%;width:54%;height:5%"></i><i style="left:6%;top:37%;width:54%;height:5%"></i><i style="left:6%;top:47%;width:54%;height:5%"></i><i style="left:6%;top:57%;width:44%;height:5%"></i><i class="ban" style="right:6%;top:15%;width:28%;height:38%"></i>' },
+};
+const B = [
+  { slot: "home", img: "zones/home-strip-1.jpg", href: "/prosfores", t: "CW26 · Αρχική", kind: "Σχεδιασμένο · σειρά 1", live: true, v: 14936, c: 34 },
+  { slot: "home", img: "zones/home-strip-2.jpg", href: "", t: "CW26 · Header καμπάνιας", kind: "Έτοιμη εικόνα · σειρά 2" },
+  { slot: "home", img: "zones/home-strip-3.jpg", href: "/prosfores", t: "CW26 · Αρχική (βάθρο)", kind: "Σχεδιασμένο · σειρά 3" },
+  { slot: "list", img: "zones/listing-top-1.jpg", href: "/prosfores", t: "CW26 · Λίστες κατηγοριών", kind: "Σχεδιασμένο", live: true, v: 39330, c: 188, warn: "Γράφει «έως 07 Δεκ»· η καμπάνια λήγει 6 Δεκ στις 23:59" },
+  { slot: "pdp", img: "zones/pdp-below-buybox-1.jpg", href: "/prosfores", t: "CW26 · Σελίδα προϊόντος", kind: "Σχεδιασμένο" },
+  { slot: "cart", img: "zones/cart-top-1.jpg", href: "", t: "CW26 · Καλάθι", kind: "Σχεδιασμένο", warn: "Λέει «γράψε CW26 στο κουπόνι»· η προσφορά δεν έχει κουπόνι" },
+  { slot: "offers", img: "zones/offers-top-1.jpg", href: "/prosfores", t: "CW26 · Σελίδα προσφορών", kind: "Σχεδιασμένο", warn: "Γράφει «12 συσκευές»· η προσφορά έχει 195 προϊόντα" },
+  { slot: "infoTop", img: "zones/info-top-1.jpg", href: "/prosfores", t: "CW26 · Πληροφοριακές (πλάτος)", kind: "Σχεδιασμένο" },
+  { slot: "infoSide", img: "zones/info-aside-1.jpg", href: "", t: "CW26 · Πληροφοριακές (στήλη)", kind: "Σχεδιασμένο" },
+];
+const n = (x) => x.toLocaleString("el-GR");
+const ico = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
+const $ = (id) => document.getElementById(id);
+let zone = null, pick = -1;
+
+function render() {
+  const live = B.filter((b) => b.live).length, drafts = B.filter((b) => !b.live);
+  const ready = drafts.filter((b) => !b.warn).length, fix = drafts.length - ready;
+  const liveWarn = B.filter((b) => b.live && b.warn).length;
+  $("ban-count").textContent = `${live} από ${B.length} στο site`;
+  $("r-ban").className = live < B.length ? "todo" : "";
+  $("r-ban").innerHTML = `<span class="k"><i class="lamp ${live === B.length ? "on" : "warn"}"></i>3 · Banners</span><span class="v">${live} από ${B.length} στο site</span><span class="d">${drafts.length ? `${drafts.length} πρόχειρα δεν φαίνονται` : "Όλα δημοσιευμένα"}</span>`;
+  $("bulk").innerHTML = `${ico("play")}Δημοσίευση των ${ready} έτοιμων`;
+  $("bulk").disabled = !ready;
+
+  $("map").innerHTML = Object.entries(SLOTS).map(([k, s]) => {
+    const mine = B.filter((b) => b.slot === k), on = mine.filter((b) => b.live).length;
+    return `<button class="spot ${on ? "lit" : ""}" data-slot="${k}" title="Δες τη ζώνη με το πραγματικό της περιεχόμενο"><span class="pg">${s.pg}</span><b>${s.name}</b><span class="st ${on ? "on" : "off"}"><i class="lamp ${on ? "on" : ""}"></i>${on ? (mine.length > 1 ? `${on} από ${mine.length} στο site` : "Στο site") : "Κενή θέση"}</span></button>`;
+  }).join("");
+
+  $("rows").innerHTML = B.map((b, i) => `<tr>
+    <td><div class="bn"><img class="th" src="${b.img}" alt=""><span><button class="t" data-open="${i}" title="Δες το στη ζώνη του, όπως το σχεδιάζει το site">${b.t}</button><small>${b.kind}</small></span></div></td>
+    <td>${SLOTS[b.slot].name}</td>
+    <td><span class="st ${b.live ? "on" : "off"}"><i class="lamp ${b.live ? "on" : ""}"></i>${b.live ? "Στο site" : "Πρόχειρο"}</span></td>
+    <td class="num">${b.v ? `${n(b.v)} · ${n(b.c)}` : "<span class='mut'>—</span>"}</td>
+    <td>${b.warn ? `<span class="chk">${ico("alert")}<span>${b.warn}. <a href="#">Διόρθωση</a></span></span>` : `<span class="chk ok">${ico("check")}Συμφωνεί με την προσφορά</span>`}</td>
+    <td><div class="row-acts"><button class="btn sm" data-i="${i}">${b.live ? "Παύση" : "Δημοσίευση"}</button></div></td>
+  </tr>`).join("");
+
+  const items = [];
+  if (drafts.length) items.push({ t: `${drafts.length} banners δεν φαίνονται στο site`, d: `${ready} είναι έτοιμα${fix ? ` και ${fix} θέλουν διόρθωση κειμένου πρώτα` : ""}.`, a: ready ? `<button class="btn sm pri" data-bulk>Δημοσίευση των ${ready}</button>` : "" });
+  else items.push({ done: true, t: "Όλα τα banners είναι στο site", d: "Και οι 7 θέσεις έχουν banner της καμπάνιας.", a: "" });
+  if (liveWarn) items.push({ t: "Το banner στις λίστες γράφει λάθος ημερομηνία", d: "Δείχνει «έως 07 Δεκ» και είναι στο site τώρα· η καμπάνια λήγει 6 Δεκ στις 23:59.", a: `<a class="btn sm" href="#">Διόρθωση</a>` });
+  items.push({ t: "Η καμπάνια δεν έχει δική της σελίδα", d: "Τα κλικ πάνε στη γενική σελίδα προσφορών, μαζί με ό,τι άλλο τρέχει.", a: `<a class="btn sm" href="#s-dest">Δες τον προορισμό</a>` });
+  if (zone) renderZone();
+  $("todo").innerHTML = items.map((x) => `<li class="${x.done ? "done" : ""}">${ico(x.done ? "check" : "alert")}<div><b>${x.t}</b><span>${x.d}</span></div>${x.a}</li>`).join("");
+}
+function renderZone() {
+  const s = SLOTS[zone], mine = B.map((b, i) => ({ b, i })).filter((x) => x.b.slot === zone);
+  const first = mine.find((x) => x.b.live);
+  $("z-title").textContent = s.label;
+  $("z-sub").textContent = `${s.path} · ${s.size} · ${mine.length === 1 ? "1 banner της καμπάνιας" : `${mine.length} banners της καμπάνιας, ο πελάτης βλέπει ένα τη φορά: το πρώτο δημοσιευμένο στη σειρά`}`;
+  $("z-tabs").innerHTML = Object.entries(SLOTS).map(([k, x]) => `<button role="tab" aria-selected="${k === zone}" data-zone="${k}"><i class="lamp ${B.some((b) => b.slot === k && b.live) ? "on" : ""}"></i>${x.name}</button>`).join("");
+  $("z-body").innerHTML = (first ? "" : `<p class="z-empty">${ico("alert")}Η ζώνη είναι κενή στο site: ο πελάτης δεν βλέπει τίποτα εδώ. Από κάτω είναι ό,τι έχει ετοιμαστεί.</p>`) + mine.map(({ b, i }, k) => `<article class="zb ${i === pick ? "pick" : ""}" id="zb-${i}">
+    <div class="zb-h">${mine.length > 1 ? `<span class="ord">${k + 1}</span>` : ""}<span class="nm"><b>${b.t}</b><small>${b.kind.split(" · ")[0]}</small></span>
+      ${first && first.i === i ? `<span class="now">Αυτό βλέπει ο πελάτης τώρα</span>` : ""}
+      <span class="st ${b.live ? "on" : "off"}"><i class="lamp ${b.live ? "on" : ""}"></i>${b.live ? "Στο site" : "Πρόχειρο"}</span>
+      <span class="row-acts"><a class="btn sm" href="#">${ico("pencil")}Επεξεργασία</a><button class="btn sm" data-i="${i}">${b.live ? "Παύση" : "Δημοσίευση"}</button></span></div>
+    <div class="zb-stage ${b.live ? "" : "off"}"><img src="${b.img}" alt="Το banner «${b.t}» όπως το σχεδιάζει το site"></div>
+    <div class="zb-f"><span class="lnk">${ico("link")}${b.href ? `Οδηγεί στο ${b.href}` : "Χωρίς σύνδεσμο"}</span>${b.v ? `<span>${n(b.v)} προβολές · ${n(b.c)} κλικ</span>` : ""}<span class="sp"></span>${b.warn ? `<span class="chk">${ico("alert")}<span>${b.warn}. <a href="#">Διόρθωση</a></span></span>` : `<span class="chk ok">${ico("check")}Το κείμενο συμφωνεί με την προσφορά</span>`}</div>
+  </article>`).join("");
+}
+function openZone(k, i = -1) {
+  zone = k; pick = i; renderZone();
+  if (!$("zone").open) $("zone").showModal();
+  $("z-body").scrollTop = 0;
+  if (i >= 0) document.getElementById("zb-" + i)?.scrollIntoView({ block: "nearest" });
+}
+$("zone").addEventListener("close", () => { zone = null; });
+function bulk() { B.forEach((b) => { if (!b.live && !b.warn) b.live = true; }); render(); }
+document.addEventListener("click", (e) => {
+  const row = e.target.closest("[data-i]"), spot = e.target.closest("[data-slot]"), open = e.target.closest("[data-open]"), tab = e.target.closest("[data-zone]");
+  if (row) { const b = B[+row.dataset.i]; b.live = !b.live; render(); }
+  else if (open) openZone(B[+open.dataset.open].slot, +open.dataset.open);
+  else if (spot) openZone(spot.dataset.slot);
+  else if (tab) openZone(tab.dataset.zone);
+  else if (e.target.closest("[data-close]") || e.target === $("zone")) $("zone").close();
+  else if (e.target.closest("#bulk, [data-bulk]")) bulk();
+  else if (e.target.closest('a[href="#"]')) e.preventDefault();
+});
+render();
+</script>
+</body>
+</html>

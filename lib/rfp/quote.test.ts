@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eur, parseLines, quoteTotals } from "./quote";
+import { eur, parseLines, quoteTotals, MAX_OPTIONS, quoteBlocker } from "./quote";
 
 const line = (over: object = {}) => ({ id: "l1", label: "Κλιματιστικό", qty: 10, chosen: null, options: [
   { tier: "value", title: "Α", listPrice: 500, offerPrice: 400, note: null, variantId: null },
@@ -46,4 +46,20 @@ test("parseLines καθαρίζει τιμές και ποσότητες", () =>
 
 test("eur γράφει ευρώ με δύο δεκαδικά", () => {
   assert.match(eur(4000), /4\.000,00/);
+});
+
+const opt = (title: string, offerPrice: number) => ({ tier: "best", variantId: null, title, listPrice: offerPrice, offerPrice, note: null });
+
+test("parseLines: ποτέ πάνω από 3 επιλογές ανά γραμμή", () => {
+  const [l] = parseLines([{ id: "l1", label: "Κλιματιστικό", qty: 1, options: [opt("Α", 1), opt("Β", 2), opt("Γ", 3), opt("Δ", 4)] }]);
+  assert.equal(l.options.length, MAX_OPTIONS);
+});
+
+test("quoteBlocker: δεν φεύγει προσφορά με μηδενική τιμή ή χωρίς τίτλο", () => {
+  const ok = parseLines([{ id: "l1", label: "Κλιματιστικό", qty: 2, options: [opt("Daikin", 420)] }]);
+  assert.equal(quoteBlocker(ok), null);
+  assert.equal(quoteBlocker([]), "Η προσφορά δεν έχει καμία γραμμή.");
+  assert.match(quoteBlocker(parseLines([{ id: "l1", label: "Κλιματιστικό", qty: 1, options: [] }]))!, /επιλογή/);
+  assert.match(quoteBlocker(parseLines([{ id: "l1", label: "Κλιματιστικό", qty: 1, options: [opt("Daikin", 0)] }]))!, /τιμή/);
+  assert.match(quoteBlocker(parseLines([{ id: "l1", label: "Κλιματιστικό", qty: 1, options: [opt("   ", 10)] }]))!, /περιγραφή|τίτλο/);
 });

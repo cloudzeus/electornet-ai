@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banner Design · όλο το flow · σχέδιο για έγκριση</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&display=swap&subset=greek" rel="stylesheet">
+<style>
+/* Χρώματα και μεγέθη από app/globals.css (eu-*, --fs-*) */
+:root{
+  --eu-navy:#122a58;--eu-blue:#1d428a;--eu-blue-light:#3663b4;--eu-yellow:#f1c400;--eu-red:#de3220;--eu-green:#1e7b3c;
+  --eu-ink:#1a1a1a;--eu-ink-2:#2b2b2b;--eu-ink-3:#4d4d4d;--eu-muted:#6d6d6d;--eu-surface:#f7f7f7;--eu-chip:#eef2f9;
+  --eu-line:#e2e2e2;--eu-line-2:#ebebeb;--eu-on-dark:#dce4f2;
+  --fs-12:clamp(0.75rem,0.837rem - 0.1087vw,0.8125rem);--fs-13:clamp(0.8125rem,0.8995rem - 0.1087vw,0.875rem);
+  --fs-14:clamp(0.875rem,0.962rem - 0.1087vw,0.9375rem);--fs-16:1rem;--fs-18:1.125rem;--fs-20:1.25rem;
+  --fs-28:clamp(1.375rem,1.2283rem + 0.6522vw,1.75rem);
+  --ok:#1d5a33;--ok-bg:#e6f2ea;--warn:#73480a;--warn-bg:#fbf0db;--warn-line:#e9cf9b;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--eu-surface);color:var(--eu-ink);font-family:Manrope,"Century Gothic",Arial,sans-serif;font-size:var(--fs-14);line-height:1.5;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,p,ul,ol{margin:0} ul,ol{padding:0;list-style:none}
+button,input,select,textarea{font:inherit;color:inherit} button{cursor:pointer}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mut{color:var(--eu-muted)} .sm{font-size:var(--fs-13)}
+:focus-visible{outline:3px solid var(--eu-blue-light);outline-offset:2px}
+
+/* ---------- κέλυφος ---------- */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100dvh}
+.side{background:var(--eu-navy);color:#fff;padding:20px 12px;display:grid;gap:4px;align-content:start}
+.side .logo{font-weight:600;font-size:var(--fs-20);padding:0 12px 16px}
+.side .grp{min-height:36px;padding:0 12px;display:flex;align-items:center;font-size:var(--fs-12);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--eu-yellow)}
+.side li{display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:0 12px 0 24px;border-radius:8px;color:var(--eu-on-dark)}
+.side li.on{background:#fff;color:var(--eu-navy);font-weight:600}
+.side li em{font-style:normal;font-size:var(--fs-12);font-weight:600;background:var(--eu-yellow);color:var(--eu-navy);border-radius:10px;padding:0 8px}
+.main{min-width:0}
+.page{padding:20px 24px 40px;display:grid;gap:20px;align-content:start;max-width:1400px}
+
+/* ---------- ο χάρτης του flow ---------- */
+.flow{background:#fff;border-bottom:1px solid var(--eu-line);padding:10px 24px;display:flex;gap:20px;flex-wrap:wrap;align-items:flex-end}
+.flow .ph{display:grid;gap:4px}
+.flow .ph>span{font-size:var(--fs-12);font-weight:600;color:var(--eu-muted)}
+.flow .ph>div{display:flex;gap:4px;flex-wrap:wrap}
+.flow button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px 0 4px;border-radius:16px;border:1px solid var(--eu-line);background:#fff;font-size:var(--fs-13);font-weight:500;white-space:nowrap}
+.flow button b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--eu-chip);color:var(--eu-navy);font-weight:600;font-size:var(--fs-12)}
+.flow button[aria-current=step]{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff;font-weight:600}
+.flow button[aria-current=step] b{background:#fff}
+.flow .hint{margin-left:auto;font-size:var(--fs-13);color:var(--eu-ink-3);max-width:30ch;text-align:right}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 16px;border-radius:10px;border:1px solid var(--eu-line);background:#fff;font-size:var(--fs-13);font-weight:600;color:var(--eu-ink-2);white-space:nowrap;transition:border-color .15s var(--ease),color .15s var(--ease),background-color .15s var(--ease)}
+.btn:hover{border-color:var(--eu-blue-light);color:var(--eu-blue)}
+.btn.pri{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff}
+.btn.pri:hover{background:var(--eu-blue);color:#fff}
+.btn.ghost{border-color:transparent;background:none;color:var(--eu-blue)}
+.btn[disabled]{opacity:.45;cursor:default}
+.card{background:#fff;border:1px solid var(--eu-line);border-radius:14px}
+.pad{padding:14px 16px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.head .crumb{font-size:var(--fs-13);color:var(--eu-muted)}
+.head h2{font-size:var(--fs-28);font-weight:600;line-height:1.2}
+.head p{color:var(--eu-ink-3);max-width:78ch;margin-top:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fact{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn);border-radius:12px;padding:10px 16px}
+.fact b{font-weight:600}
+.info{background:var(--eu-chip);color:var(--eu-navy);border-radius:12px;padding:10px 16px}
+.info b{font-weight:600}
+.next{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--eu-line);padding-top:16px}
+.toast{color:var(--ok);font-weight:600;font-size:var(--fs-13)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:13px;background:var(--eu-chip);color:var(--eu-navy);font-size:var(--fs-13);font-weight:500;white-space:nowrap}
+.chip.none{background:var(--eu-surface);color:var(--eu-ink-3);border:1px solid var(--eu-line)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.seg button{min-height:32px;min-width:36px;padding:0 10px;border-radius:8px;border:1px solid var(--eu-line);background:#fff;font-size:var(--fs-13);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff;font-weight:600}
+.seg button[disabled]{opacity:.4;cursor:default}
+select,.inp{min-height:34px;border:1px solid var(--eu-line);border-radius:8px;padding:0 10px;background:#fff;width:100%}
+
+/* λαμπάκι κατάστασης: πάντα με λέξη δίπλα */
+.st{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-13);font-weight:600;white-space:nowrap;color:var(--eu-ink-3)}
+.st::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid var(--eu-muted)}
+.st.live{color:var(--ok)} .st.live::before{border-color:var(--eu-green);background:var(--eu-green);box-shadow:0 0 0 3px var(--ok-bg)}
+.st.paused::before{border-color:#b5761a} .st.paused{color:var(--warn)}
+.st.empty::before{border-style:dashed}
+
+/* ---------- λίστα props ---------- */
+.props h3{font-size:var(--fs-16);font-weight:600;padding:14px 16px;border-bottom:1px solid var(--eu-line-2);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.props h3 small{font-weight:500;font-size:var(--fs-13);color:var(--eu-ink-3)}
+.props .g{padding:10px 16px 2px;font-size:var(--fs-12);font-weight:600;color:var(--eu-muted)}
+.pr{display:grid;grid-template-columns:148px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px 16px;min-height:44px}
+.pr+.pr{border-top:1px solid var(--eu-line-2)}
+.pr>label{color:var(--eu-ink-3);font-size:var(--fs-13)}
+.sw{display:inline-flex;gap:6px;align-items:center}
+.sw button{width:30px;height:30px;border-radius:8px;border:1px solid var(--eu-line);padding:0}
+.sw button[aria-pressed=true]{outline:3px solid var(--eu-blue-light);outline-offset:2px}
+.sw code{font-size:var(--fs-13);color:var(--eu-ink-3);margin-left:4px}
+.from{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-12);font-weight:600;white-space:nowrap;color:var(--eu-muted)}
+.from::before{content:"";width:8px;height:8px;border-radius:50%;background:#b9bec8}
+.from.camp{color:var(--eu-blue)} .from.camp::before{background:var(--eu-blue-light)}
+.from.here{color:var(--warn)} .from.here::before{background:#d08a17}
+.from button{border:0;background:none;padding:0 0 0 4px;color:var(--eu-blue);font-weight:600;text-decoration:underline}
+.legend{display:flex;gap:16px;flex-wrap:wrap;border-top:1px solid var(--eu-line-2);padding:12px 16px}
+.warnline{border-top:1px solid var(--eu-line-2);padding:12px 16px;color:var(--eu-ink-3);font-size:var(--fs-13)}
+.warnline b{color:var(--eu-ink);font-weight:600}
+
+.work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
+.stage{position:sticky;top:12px;display:grid;gap:12px}
+.pv{padding:16px;display:grid;gap:12px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.bar label{font-size:var(--fs-13);color:var(--eu-ink-3);display:inline-flex;gap:8px;align-items:center}
+.frame{margin:0 auto;border:1px dashed #c4c9d3;border-radius:12px;padding:12px;background:#fff;transition:width .25s var(--ease)}
+.cap{font-size:var(--fs-13);color:var(--eu-ink-3)}
+.code pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:var(--fs-12);background:var(--eu-surface);border-radius:8px;padding:10px 12px;color:var(--eu-ink-2)}
+
+/* ---------- το banner (απομίμηση του DesignedBanner με τα πραγματικά υλικά) ---------- */
+.bn .k{font-size:var(--fs-13);font-weight:600;color:var(--eu-blue)}
+.bn .t{font-size:var(--fs-20);font-weight:600;line-height:1.25;margin-bottom:8px}
+.bn .grid{display:grid;gap:8px}
+.tlw{container-type:inline-size}
+.tl{position:relative;aspect-ratio:1;border-radius:6cqw;overflow:hidden;background-size:cover;background-position:center}
+.tl.spot::after{content:"";position:absolute;inset:0;background:radial-gradient(45% 45% at 35% 45%,rgba(255,255,255,.2),transparent 70%);animation:spot 6s ease-in-out infinite alternate;pointer-events:none}
+@keyframes spot{to{transform:translate(22%,8%)}}
+.tl .tb{position:absolute;right:6cqw;top:6cqw;text-align:right;max-width:54cqw;z-index:1}
+.tl .tb b{display:block;font-size:7.4cqw;font-weight:600;line-height:1.1}
+.tl .tb span{display:block;font-size:3.7cqw;line-height:1.25;margin-top:1cqw}
+.tl img{position:absolute;left:5cqw;top:27cqw;width:54cqw;height:54cqw;object-fit:contain;z-index:1}
+.tl.float img{animation:fl 3.2s ease-in-out infinite}
+@keyframes fl{50%{transform:translateY(-2.5cqw)}}
+.tl .pc{position:absolute;right:6cqw;bottom:5cqw;text-align:right;z-index:1}
+.tl .pc small{display:block;font-size:3.6cqw;font-weight:600}
+.tl .pc strong{display:block;font-size:11.5cqw;font-weight:600;line-height:1;color:var(--acc)}
+.tl.pulse .pc strong{animation:pu 1.8s ease-in-out infinite}
+@keyframes pu{50%{transform:scale(1.06)}}
+.tl .pc s{display:block;font-size:3.5cqw;opacity:.75}
+.tl.pod::before{content:"";position:absolute;left:7cqw;bottom:13cqw;width:52cqw;height:11cqw;border-radius:50%;background:rgba(0,0,0,.22)}
+.tl.pod .pc{right:5cqw;bottom:5cqw;width:36cqw;aspect-ratio:1;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-content:center;text-align:center}
+.tl.pod .pc strong{color:inherit;font-size:8cqw}
+.stk{position:absolute;z-index:2;width:var(--s);aspect-ratio:1;display:grid;place-content:center;text-align:center;font-weight:800;font-size:calc(var(--s)*.17);line-height:1;rotate:-11deg}
+.tl .stk{--s:25cqw}
+.tl .stk.bl{left:3cqw;bottom:6cqw}.tl .stk.br{right:4cqw;bottom:31cqw}.tl .stk.tl2{left:3cqw;top:3cqw}.tl .stk.tr{right:4cqw;top:22cqw}
+.spw{container-type:inline-size}
+.sp{--u:1cqw;position:relative;display:grid;grid-template-columns:1.1fr 1.5fr;align-items:center;gap:calc(var(--u)*2);padding:calc(var(--u)*2.6);border-radius:calc(var(--u)*2);background-size:240% auto;background-position:100% 100%;overflow:hidden}
+.sp.solo{grid-template-columns:1fr;padding:calc(var(--u)*3.4) calc(var(--u)*2.6)}
+.sp .k{font-size:calc(var(--u)*1.35);font-weight:600;color:var(--acc)}
+.sp .t{font-size:calc(var(--u)*2.7);font-weight:600;line-height:1.15;margin-top:calc(var(--u)*.4)}
+.sp .cta{display:inline-block;margin-top:calc(var(--u)*1.3);background:var(--acc);color:#0b1220;border-radius:99px;padding:calc(var(--u)*.7) calc(var(--u)*1.7);font-size:calc(var(--u)*1.2);font-weight:600}
+.sp .sc{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*1)}
+.sp .sc div{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*1);display:grid;gap:calc(var(--u)*.2)}
+.sp.dk .sc div{background:rgba(0,0,0,.06);border-color:rgba(0,0,0,.14)}
+.sp .sc img{width:100%;height:calc(var(--u)*9);object-fit:contain}
+.sp .sc b{font-size:calc(var(--u)*1.35);font-weight:600}
+.sp .sc span{font-size:calc(var(--u)*1.05);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp .sc strong{font-size:calc(var(--u)*2);font-weight:600;color:var(--acc);line-height:1.1}
+.sp .stk{--s:calc(var(--u)*6.4);right:calc(var(--u)*.6);top:calc(var(--u)*.6)}
+@container (max-width:520px){
+  .sp{--u:3cqw;grid-template-columns:1fr}
+  .sp .sc{grid-template-columns:repeat(2,1fr)} .sp .sc div:nth-child(n+3){display:none}
+}
+.wide .sp{--u:1cqw;grid-template-columns:1.1fr 1.5fr}.wide .sp.solo{grid-template-columns:1fr}.wide .sp .sc{grid-template-columns:repeat(3,1fr)}.wide .sp .sc div:nth-child(n+3){display:grid}
+.sl{max-width:300px;margin:0 auto;position:relative}
+.sl .ar{position:absolute;top:44%;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);display:grid;place-items:center;z-index:3;color:var(--eu-navy)}
+.sl .ar.l{left:8px}.sl .ar.r{right:8px}
+.sl .dots{display:flex;gap:6px;justify-content:center;margin-top:10px}
+.sl .dots i{width:6px;height:6px;border-radius:3px;background:#c9ced8}.sl .dots i:first-child{width:22px;background:var(--eu-navy)}
+.needs{border:1px dashed #c4c9d3;border-radius:12px;padding:20px;text-align:center;color:var(--eu-ink-3)}
+@media (prefers-reduced-motion:reduce){.tl.spot::after,.tl.float img,.tl.pulse .pc strong{animation:none}}
+
+/* ---------- κάρτες σχεδίων ---------- */
+.lib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.des{overflow:hidden;display:grid;grid-template-rows:auto 1fr}
+.des .shot{background:var(--eu-surface);border-bottom:1px solid var(--eu-line-2);padding:14px;min-height:150px;display:grid;align-items:center}
+.des .shot .bn .t{font-size:var(--fs-16)}
+.des .body{padding:14px 16px;display:grid;gap:8px;align-content:start}
+.des h3{font-size:var(--fs-16);font-weight:600}
+.des .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.where{border-top:1px solid var(--eu-line-2);padding-top:8px;display:grid;gap:4px;font-size:var(--fs-13)}
+.where li{display:flex;justify-content:space-between;gap:12px}
+.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pick button{display:grid;gap:8px;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--eu-line);background:#fff}
+.pick button[aria-pressed=true]{border-color:var(--eu-navy);box-shadow:inset 0 0 0 1px var(--eu-navy)}
+.pick button .shot{min-height:96px;display:grid;align-items:center;pointer-events:none}
+.pick button .shot .bn .t,.pick button .shot .bn .k{display:none}
+.pick b{font-weight:600}
+.opt{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start;padding:14px 16px}
+.opt+.opt{border-top:1px solid var(--eu-line-2)}
+.opt h4{font-size:var(--fs-14);font-weight:600}
+.opt p{font-size:var(--fs-13);color:var(--eu-ink-3)}
+textarea{width:100%;min-height:72px;border:1px solid var(--eu-line);border-radius:8px;padding:8px 10px;background:#fff;resize:vertical}
+
+/* ---------- ζώνες ---------- */
+.zt{display:grid}
+.zt .pgh{padding:10px 16px;font-size:var(--fs-12);font-weight:600;color:var(--eu-muted);background:var(--eu-surface);border-top:1px solid var(--eu-line-2);border-bottom:1px solid var(--eu-line-2)}
+.zt .pgh:first-child{border-top:0;border-radius:14px 14px 0 0}
+.zr{display:grid;grid-template-columns:230px minmax(0,1.3fr) minmax(0,1fr) 120px auto;gap:16px;align-items:center;padding:12px 16px}
+.zr+.zr{border-top:1px solid var(--eu-line-2)}
+.zr .mini{pointer-events:none}
+.zr .mini .bn .k,.zr .mini .bn .t{display:none}
+.zr .mini .sl{max-width:110px}.zr .mini .sl .ar,.zr .mini .sl .dots{display:none}
+.zr .mini .hole{border:1px dashed #c4c9d3;border-radius:10px;min-height:64px;display:grid;place-items:center;color:var(--eu-muted);font-size:var(--fs-13)}
+.zr b{font-weight:600;display:block}
+.zr .put{display:flex;gap:8px;align-items:center}
+.zmeta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.zmeta .card{padding:12px 16px;display:grid;gap:6px;align-content:start}
+.zmeta .card>span{font-size:var(--fs-13);color:var(--eu-muted)}
+.zmeta .card b{font-weight:600}
+.four{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}.four figure.wide{grid-column:1/-1}
+.four figure{margin:0;display:grid;gap:6px}
+.four figcaption{font-size:var(--fs-13);color:var(--eu-ink-3)}
+.four .bn .t{font-size:var(--fs-14)} .four .bn .k{font-size:var(--fs-12)}
+
+/* ---------- παράθυρα ---------- */
+dialog{border:0;border-radius:16px;padding:0;width:min(760px,92vw);box-shadow:0 20px 60px rgba(10,20,50,.35)}
+dialog::backdrop{background:rgba(10,20,45,.5)}
+dialog header{padding:16px 20px;border-bottom:1px solid var(--eu-line-2);display:flex;gap:12px;align-items:center}
+dialog header h3{font-size:var(--fs-18);font-weight:600}
+dialog header svg{color:#b5761a}
+dialog .bd{padding:16px 20px;display:grid;gap:12px}
+dialog footer{padding:12px 20px;border-top:1px solid var(--eu-line-2);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-13)}
+th{text-align:left;font-weight:600;color:var(--eu-muted);padding:6px 8px;border-bottom:1px solid var(--eu-line)}
+td{padding:8px;border-bottom:1px solid var(--eu-line-2);vertical-align:top}
+td .yes{color:var(--ok);font-weight:600} td .no{color:var(--eu-ink-3)}
+.arrow{color:var(--eu-muted);padding:0 6px}
+.mig{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 16px}
+.mig+.mig{border-top:1px solid var(--eu-line-2)}
+.mig .mini{pointer-events:none}.mig .mini .bn .k,.mig .mini .bn .t{display:none}.mig .mini .sl{max-width:100px}.mig .mini .sl .ar,.mig .mini .sl .dots{display:none}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="logo">euronics</div>
+    <div class="grp">Καμπάνιες &amp; banners</div>
+    <ul id="nav"></ul>
+  </aside>
+  <div class="main">
+    <nav class="flow" id="flow" aria-label="Τα βήματα του flow"></nav>
+    <div class="page" id="page"></div>
+  </div>
+</div>
+<dialog id="dlg"></dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ic = { plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>', copy: '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>', paste: '<svg class="i" viewBox="0 0 24 24"><path d="M9 4h6v3H9zM8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg>', warn: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zM12 10v5M12 17.5v.5"/></svg>', l: '<svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>', r: '<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>' };
+
+/* ---------- πραγματικά υλικά από τα σημερινά banners της Cyber Week ---------- */
+const CDN = "https://euronics.b-cdn.net/2026/11/";
+const BG = { cw: CDN + "0333754352f44202-cw26-post-600x600-right.webp", bf: CDN + "d44209d1e9b84cd3-bf26-bg-story.jpg" };
+const PROD = [
+  { b: "PHILIPS", t: "NA231/00 Φριτέζα", img: "9e0df7a69c034316-cutout-cmuawui661c84d4r2p9ap46bh.png", p: 79.99, w: 99.9 },
+  { b: "EPSON", t: "Expression XP-3150 Πολυμηχάνημα", img: "b603d618189542f8-cutout-cmuawtr4c0q2gd4r2okpsfen1.png", p: 79, w: 95 },
+  { b: "APPLE", t: "MacBook Air 15.3'' M5/16GB/512GB", img: "7e1066487fc7458f-cutout-cmwnb9vuy007hny12bv2y3dg5.png", p: 1599, w: 1749 },
+  { b: "PHILIPS", t: "X3003/00 Ξυριστική Μηχανή", img: "2eeff180fa354c0e-cutout-cmuawuapp14z6d4r295zm8us1.png", p: 54.99, w: 64.9 },
+  { b: "ELECTROLUX", t: "EW6T837E Πλυντήριο Ρούχων", img: "afd2125f6a1542cd-cutout-cmuawuep618q0d4r2tjdfstw6.png", p: 419, w: 485 },
+  { b: "PHILIPS", t: "BRI921/00 Αποτριχωτική", img: "21b1fdf5e89349fd-cutout-cmuawuapn14t9d4r24y5x5shn.png", p: 249.9, w: 359 },
+  { b: "XIAOMI", t: "Redmi 17 5G 4Gb/128Gb", img: "3aa74fb14a704ed8-cutout-cmwngnjsx0008ms12bpdlsnxc.png", p: 199.9, w: 269.9 },
+];
+const STK = { cw: { fill: "#030303", color: "#00ff4c", text: "CYBER<br>WEEK", name: "Cyber Week" }, bf: { fill: "#f1c400", color: "#111", text: "BLACK<br>FRIDAY", name: "Black Friday" } };
+const BURST = "polygon(" + Array.from({ length: 40 }, (_, i) => { const r = i % 2 ? 41 : 50, a = (i / 40) * Math.PI * 2; return `${(50 + r * Math.sin(a)).toFixed(1)}% ${(50 - r * Math.cos(a)).toFixed(1)}%`; }).join(",") + ")";
+const eur = (n) => { const [a, c] = n.toFixed(2).split("."); return `${Number(a).toLocaleString("el-GR")}${c === "00" ? "" : "," + c} €`; };
+
+/* ---------- τα props: ένας ορισμός για λίστα, χειριστήρια, αντιγραφή ---------- */
+const SPEC = [
+  { g: "Σχήμα" },
+  { k: "shape", l: "Σχήμα", grp: "layout", t: "seg", o: [["posts", "Τετράγωνα"], ["strip", "Λωρίδα"], ["slider", "Slider"]] },
+  { k: "style", l: "Στυλ τετραγώνου", grp: "layout", t: "seg", o: [["visual", "Εικαστικό"], ["podium", "Βάθρο"]] },
+  { g: "Φόντο" },
+  { k: "bgColor", l: "Χρώμα φόντου", grp: "look", t: "sw", o: ["#05060f", "#000000", "#122a58", "#ffd400", "#ffffff"] },
+  { k: "bgImage", l: "Εικόνα φόντου", grp: "look", t: "sel", o: [["", "Καμία"], ["cw", "Εικαστικό Cyber Week"], ["bf", "Εικαστικό Black Friday"]] },
+  { k: "bgAnim", l: "Κίνηση φόντου", grp: "look", t: "sel", o: [["none", "Καμία"], ["spot", "Προβολέας"]] },
+  { g: "Κείμενα" },
+  { k: "kicker", l: "Υπέρτιτλος", grp: "text", t: "txt" },
+  { k: "title", l: "Τίτλος", grp: "text", t: "txt" },
+  { k: "cta", l: "Κουμπί", grp: "text", t: "txt" },
+  { g: "Χρώματα" },
+  { k: "ink", l: "Χρώμα γραμμάτων", grp: "look", t: "seg", o: [["light", "Ανοιχτά"], ["dark", "Σκούρα"]] },
+  { k: "accent", l: "Χρώμα τιμής", grp: "look", t: "sw", o: ["#22e06b", "#f1c400", "#de3220", "#122a58"] },
+  { g: "Προϊόντα" },
+  { k: "max", l: "Πόσα φαίνονται", grp: "layout", t: "seg", o: [[2, "2"], [3, "3"], [4, "4"], [6, "6"], [8, "8"]] },
+  { k: "rowD", l: "Ανά σειρά · υπολογιστής", grp: "layout", t: "seg", o: [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]] },
+  { k: "rowT", l: "Ανά σειρά · tablet", grp: "layout", t: "seg", o: [[1, "1"], [2, "2"], [3, "3"], [4, "4"]] },
+  { k: "rowM", l: "Ανά σειρά · κινητό", grp: "layout", t: "seg", o: [[1, "1"], [2, "2"]] },
+  { k: "tileAnim", l: "Κίνηση προϊόντος", grp: "look", t: "sel", o: [["none", "Καμία"], ["float", "Αιώρηση"], ["pulse", "Παλμός τιμής"]] },
+  { g: "Sticker" },
+  { k: "sticker", l: "Sticker", grp: "look", t: "sel", o: [["", "Κανένα"], ["cw", "Cyber Week"], ["bf", "Black Friday"]] },
+  { k: "stickerPos", l: "Θέση sticker", grp: "look", t: "seg", o: [["tl2", "Πάνω αρ."], ["tr", "Πάνω δεξ."], ["bl", "Κάτω αρ."], ["br", "Κάτω δεξ."]] },
+];
+const ROWS = SPEC.filter((s) => s.k), KEYS = ROWS.map((s) => s.k), LBL = Object.fromEntries(ROWS.map((s) => [s.k, s.l]));
+const show = (k, v) => { const s = ROWS.find((x) => x.k === k); const o = s.o && s.t !== "sw" ? s.o.find(([x]) => x === v) : null; return o ? o[1] : v === "" ? "κενό" : String(v); };
+const NUM = new Set(["max", "rowD", "rowT", "rowM"]);
+
+const D0 = { shape: "posts", style: "visual", bgColor: "#122a58", bgImage: "", bgAnim: "spot", kicker: "", title: "Τίτλος banner", cta: "Δες τις προσφορές", ink: "light", accent: "#f1c400", max: 4, rowD: 4, rowT: 3, rowM: 2, tileAnim: "none", sticker: "", stickerPos: "bl" };
+const DESIGNS = [
+  { id: "posts", name: "Τετράγωνα σε εικαστικό", today: 7, chips: ["Ένα τετράγωνο ανά προϊόν", "4 · 3 · 2 ανά σειρά"], p: { ...D0 } },
+  { id: "strip", name: "Λωρίδα με κείμενο και προϊόντα", today: 5, chips: ["Τίτλος και κουμπί αριστερά", "Και χωρίς προϊόντα"], p: { ...D0, shape: "strip", max: 3 } },
+  { id: "slider", name: "Slider, ένα προϊόν τη φορά", today: 4, chips: ["Αλλάζει μόνο του", "Για στενές ζώνες"], p: { ...D0, shape: "slider", max: 6, tileAnim: "float" } },
+  { id: "podium", name: "Τετράγωνα σε βάθρο", today: 1, chips: ["Προϊόν σε βάθρο", "Στρογγυλή τιμή"], p: { ...D0, style: "podium", bgColor: "#ffd400", ink: "dark", accent: "#122a58", bgAnim: "none" } },
+];
+const design = (id) => DESIGNS.find((d) => d.id === id);
+/* ό,τι ορίζει η καμπάνια μία φορά για όλες τις ζώνες της */
+const CW0 = { bgColor: "#05060f", bgImage: "cw", ink: "light", accent: "#22e06b", kicker: "Cyber Week", sticker: "cw" };
+const LOOKS = {
+  none: { name: "Χωρίς καμπάνια", props: {} },
+  cw: { name: "Cyber Week", code: "KAM-2026-003", props: { ...CW0 } },
+  bf: { name: "Black Friday", code: "KAM-2026-002", props: { bgColor: "#000000", bgImage: "bf", ink: "light", accent: "#f1c400", kicker: "Black Friday", sticker: "bf" } },
+};
+const LOOK_KEYS = Object.keys(CW0);
+const ZONES = [
+  { id: "z1", camp: "cw", page: "Αρχική", zone: "Κάτω από το hero", st: "live", design: "posts", ov: { title: "Τέσσερα που ξεχωρίζουν" }, promo: 1, src: "manual" },
+  { id: "z2", camp: "cw", page: "Αρχική", zone: "Ανάμεσα στις ενότητες", st: "draft", design: "posts", ov: { title: "Έξι για το σπίτι", max: 6, rowD: 3 }, promo: 1, src: "promo" },
+  { id: "z3", camp: "cw", page: "Λίστες κατηγοριών", zone: "Πάνω από τα προϊόντα", st: "live", design: "strip", ov: { title: "Έως −20 % έως 07 Δεκεμβρίου", cta: "Όλες οι προσφορές" }, promo: 1, src: "manual" },
+  { id: "z4", camp: "cw", page: "Σελίδα προϊόντος", zone: "Κάτω από το κουμπί αγοράς", st: "empty" },
+  { id: "z5", camp: "cw", page: "Καλάθι", zone: "Πάνω από το καλάθι", st: "empty" },
+  { id: "z6", camp: "cw", page: "Πληροφοριακές σελίδες", zone: "Στήλη δεξιά", st: "live", design: "slider", ov: {}, promo: 1, src: "promo" },
+  { id: "z7", camp: "none", page: "Αρχική", zone: "Πάνω από το υποσέλιδο", st: "live", design: "strip", ov: { kicker: "Υπηρεσίες", title: "Δωρεάν παράδοση έως 15 χλμ από κατάστημα", cta: "Δες τα καταστήματα" }, promo: 0, src: "none" },
+  { id: "z8", camp: "bf", page: "Αρχική", zone: "Κάτω από το hero", st: "paused", design: "podium", ov: { title: "Προσωπική φροντίδα σε τιμή Black Friday" }, promo: 1, src: "manual" },
+  { id: "z9", camp: "bf", page: "Καλάθι", zone: "Πάνω από το καλάθι", st: "paused", design: "posts", ov: { title: "Black Friday στο καλάθι σου", max: 3, rowD: 3 }, promo: 1, src: "promo" },
+];
+const zone = (id) => ZONES.find((z) => z.id === id);
+const zBase = (z) => ({ ...design(z.design).p, ...LOOKS[z.camp].props });
+const zEff = (z) => ({ ...zBase(z), ...z.ov });
+const ST = { live: "Ζωντανό", draft: "Πρόχειρο", paused: "Σε παύση", empty: "Κενή ζώνη" };
+const usedBy = (id) => ZONES.filter((z) => z.design === id);
+
+/* ---------- σχεδίαση banner ---------- */
+function sticker(p) { const s = STK[p.sticker]; return s ? `<span class="stk ${p.stickerPos}" style="background:${s.fill};color:${s.color};clip-path:${BURST}">${s.text}</span>` : ""; }
+const bgCss = (p) => `background-color:${p.bgColor};${p.bgImage ? `background-image:url(${BG[p.bgImage]});` : ""}color:${p.ink === "dark" ? "#14171f" : "#fff"};--acc:${p.accent}`;
+function tile(p, x) {
+  return `<div class="tlw"><div class="tl ${p.style === "podium" ? "pod" : ""} ${p.bgAnim === "spot" ? "spot" : ""} ${p.tileAnim}" style="${bgCss(p)}">
+    <div class="tb"><b>${x.b}</b><span>${esc(x.t)}</span></div><img src="${CDN + x.img}" alt="">${sticker(p)}
+    <div class="pc"><small>ΜΟΝΟ</small><strong>${eur(x.p)}</strong>${p.style === "podium" ? "" : `<s>${eur(x.w)}</s>`}</div></div></div>`;
+}
+function banner(p, dev = "D", src = "manual") {
+  const n = src === "none" ? 0 : p.max;
+  if (p.shape === "strip") {
+    const c = PROD.slice(4, 4 + Math.min(3, n));
+    return `<div class="spw"><div class="sp ${c.length ? "" : "solo"} ${p.ink === "dark" ? "dk" : ""}" style="${bgCss(p)}">
+      <div>${p.kicker ? `<div class="k">${esc(p.kicker)}</div>` : ""}<div class="t">${esc(p.title)}</div>${p.cta ? `<span class="cta">${esc(p.cta)}</span>` : ""}</div>
+      ${c.length ? `<div class="sc">${c.map((x) => `<div><img src="${CDN + x.img}" alt=""><b>${x.b}</b><span>${esc(x.t)}</span><strong>${eur(x.p)}</strong></div>`).join("")}</div>` : ""}${sticker(p)}</div></div>`;
+  }
+  if (!n) return `<div class="needs">Τα τετράγωνα θέλουν προϊόντα. Διάλεξε προϊόντα ή άλλαξε σχέδιο σε «Λωρίδα».</div>`;
+  if (p.shape === "slider") return `<div class="sl">${tile(p, PROD[4])}<span class="ar l">${ic.l}</span><span class="ar r">${ic.r}</span><div class="dots">${"<i></i>".repeat(Math.min(n, 6))}</div></div>`;
+  const cols = p[{ D: "rowD", T: "rowT", M: "rowM" }[dev]];
+  return `<div class="bn">${p.kicker ? `<div class="k">${esc(p.kicker)}</div>` : ""}${p.title ? `<div class="t">${esc(p.title)}</div>` : ""}<div class="grid" style="grid-template-columns:repeat(${cols},1fr)">${Array.from({ length: n }, (_, i) => tile(p, PROD[i % PROD.length])).join("")}</div></div>`;
+}
+const DEV = { D: ["Υπολογιστής", "100%"], T: ["Tablet", "64%"], M: ["Κινητό", "300px"] };
+const devBar = (set) => `<span class="seg">${Object.entries(DEV).map(([k, [l]]) => `<button type="button" data-dev="${set}:${k}" aria-pressed="${S.dev[set] === k}">${l}</button>`).join("")}</span>`;
+const frame = (set, html) => `<div class="frame" style="width:${DEV[S.dev[set]][1]}">${html}</div>`;
+
+/* ---------- λίστα props με χειριστήρια ---------- */
+function control(set, s, v) {
+  const a = `data-set="${set}" data-k="${s.k}"`;
+  if (s.t === "txt") return `<input class="inp" type="text" ${a} value="${esc(v)}" aria-label="${s.l}">`;
+  if (s.t === "sel") return `<select ${a} aria-label="${s.l}">${s.o.map(([x, l]) => `<option value="${x}"${x === v ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+  if (s.t === "sw") return `<span class="sw">${s.o.map((c) => `<button type="button" ${a} data-v="${c}" aria-pressed="${c === v}" aria-label="${s.l} ${c}" style="background:${c}"></button>`).join("")}<code class="mono">${v}</code></span>`;
+  return `<span class="seg">${s.o.map(([x, l]) => `<button type="button" ${a} data-v="${x}" aria-pressed="${x === v}">${l}</button>`).join("")}</span>`;
+}
+function plist(set, p, { keys = KEYS, from = null } = {}) {
+  let out = "", pending = "";
+  for (const s of SPEC) {
+    if (s.g) { pending = `<div class="g">${s.g}</div>`; continue; }
+    if (!keys.includes(s.k)) continue;
+    out += pending + `<div class="pr"><label>${s.l}</label><div>${control(set, s, p[s.k])}</div>${from ? from(s.k, p[s.k]) : "<span></span>"}</div>`; pending = "";
+  }
+  return out;
+}
+const fromTag = (z) => (k, v) => { const b = zBase(z); return v !== b[k] ? `<span class="from here">Εδώ<button type="button" data-reset="${z.id}:${k}">επαναφορά</button></span>` : k in LOOKS[z.camp].props ? `<span class="from camp">Καμπάνια</span>` : `<span class="from">Σχέδιο</span>`; };
+
+/* ---------- κατάσταση του σχεδίου ---------- */
+const S = { scr: 1, zid: "z1", dev: { d: "D", z: "D", f: "D" }, filter: "all", where: null, toast: "", newShape: "posts", newName: "",
+  d: { id: "posts", p: { ...DESIGNS[0].p }, look: "none", copy: { look: true, text: true, layout: true } }, clip: "" };
+const SETS = {
+  d: { get: () => S.d.p, set: (k, v) => { S.d.p[k] = v; } },
+  l: { get: () => LOOKS.cw.props, set: (k, v) => { LOOKS.cw.props[k] = v; } },
+  z: zset(() => S.zid), f: zset(() => "z7"),
+};
+function zset(id) { return { get: () => zEff(zone(id())), set: (k, v) => { const z = zone(id()); if (zBase(z)[k] === v) delete z.ov[k]; else z.ov[k] = v; } }; }
+const dDiff = () => KEYS.filter((k) => S.d.p[k] !== design(S.d.id).p[k]);
+const copyJson = (p, groups) => JSON.stringify({ euronicsBanner: 1, ...Object.fromEntries(ROWS.filter((s) => !groups || groups[s.grp]).map((s) => [s.k, p[s.k]])) }, null, 1);
+
+/* ---------- οι οθόνες ---------- */
+const STEPS = [
+  ["Α · Σχεδιάζω το banner", [[1, "Τα σχέδια"], [2, "Νέο σχέδιο"], [3, "Props και προεπισκόπηση"], [4, "Αποθήκευση"]]],
+  ["Β · Στήνω την καμπάνια", [[5, "Εμφάνιση καμπάνιας"], [6, "Οι ζώνες της"]]],
+  ["Γ · Ρυθμίζω μια ζώνη", [[7, "Banner στη ζώνη"], [8, "Επικόλληση props"], [9, "Χωρίς προσφορά"]]],
+  ["Δ · Εικόνα και μετάβαση", [[10, "Όλα τα banners"], [11, "Τα σημερινά banners"]]],
+];
+const NAV = { "Καμπάνιες": [5, 6, 7, 8], "Προσφορές & κουπόνια": [], "Banner Design": [1, 2, 3, 4, 11], "Banners στις ζώνες": [9, 10] };
+const head = (crumb, h, lead, acts = "") => `<div class="head"><div><div class="crumb">${crumb}</div><h2>${h}</h2><p>${lead}</p></div><div class="acts">${acts}</div></div>`;
+const foot = () => { const all = STEPS.flatMap((x) => x[1]), i = all.findIndex(([n]) => n === S.scr), a = all[i - 1], b = all[i + 1];
+  return `<div class="next">${a ? `<button class="btn" data-go="${a[0]}">${ic.l}${a[0]}. ${a[1]}</button>` : "<span></span>"}${b ? `<button class="btn pri" data-go="${b[0]}">Επόμενο: ${b[0]}. ${b[1]}${ic.r}</button>` : "<span></span>"}</div>`; };
+const toast = () => S.toast ? `<span class="toast" role="status">${S.toast}</span>` : "";
+
+function scr1() {
+  const list = DESIGNS.filter((d) => S.filter === "all" || d.p.shape === S.filter);
+  return head("Banner Design", "Τα σχέδια banner", "Ένα σχέδιο το φτιάχνεις μία φορά και το χρησιμοποιείς σε όποια καμπάνια και όποια ζώνη θέλεις. Εκεί αλλάζεις μόνο ό,τι διαφέρει.", `${toast()}<button class="btn pri" data-go="2">${ic.plus}Νέο σχέδιο</button>`) +
+    `<p class="fact"><b>Σήμερα:</b> 17 σχεδιασμένα banners στη λίστα, που είναι στην ουσία 4 σχέδια. Τα υπόλοιπα είναι αντίγραφα με άλλο τίτλο, άλλη προσφορά ή άλλη ζώνη.</p>
+    <div class="bar"><span class="seg">${[["all", "Όλα"], ["posts", "Τετράγωνα"], ["strip", "Λωρίδα"], ["slider", "Slider"]].map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join("")}</span><span class="mut sm">Εδώ τα βλέπεις ουδέτερα, χωρίς χρώματα καμπάνιας.</span></div>
+    <div class="lib">${list.map((d) => { const u = usedBy(d.id); return `<article class="card des">
+      <div class="shot">${banner(d.p)}</div>
+      <div class="body"><h3>${d.name}</h3><div class="chips">${d.chips.map((c) => `<span class="chip">${c}</span>`).join("")}</div>
+        <div class="row"><button class="btn ghost" data-where="${d.id}" aria-expanded="${S.where === d.id}">Σε ${u.length} ${u.length === 1 ? "ζώνη" : "ζώνες"}: πού παίζει</button>
+          <span class="acts"><button class="btn" data-open="${d.id}">Άνοιγμα</button><button class="btn" data-copyd="${d.id}">${ic.copy}Αντιγραφή props</button></span></div>
+        ${S.where === d.id ? `<ul class="where">${u.map((z) => `<li><span>${z.page} · ${z.zone} <span class="mut">(${LOOKS[z.camp].name})</span></span><span class="st ${z.st}">${ST[z.st]}</span></li>`).join("")}</ul>` : ""}
+      </div></article>`; }).join("")}</div>`;
+}
+function scr2() {
+  return head("Banner Design · νέο", "Νέο σχέδιο", "Διάλεξε από πού ξεκινάς. Ό,τι και να διαλέξεις, μετά το αλλάζεις όπως θέλεις στα props.", `<button class="btn" data-go="1">Άκυρο</button><button class="btn pri" data-create>Συνέχεια στα props${ic.r}</button>`) +
+    `<div class="card">
+      <div class="opt"><div><h4>Όνομα σχεδίου</h4><p>Το βλέπεις στη λίστα και όταν διαλέγεις σχέδιο σε ζώνη.</p></div><input class="inp" id="newName" type="text" value="${esc(S.newName)}" placeholder="π.χ. Τρία μεγάλα τετράγωνα"></div>
+      <div class="opt"><div><h4>Από έτοιμο σχήμα</h4><p>Το πιο συνηθισμένο. Ξεκινάς από ένα σχέδιο που υπάρχει και το αλλάζεις.</p></div>
+        <div class="pick">${DESIGNS.map((d) => `<button type="button" data-pick="${d.id}" aria-pressed="${S.newShape === d.id}"><span class="shot wide">${banner({ ...d.p, max: Math.min(d.p.max, 4) })}</span><b>${d.name}</b></button>`).join("")}</div></div>
+      <div class="opt"><div><h4>Από banner που υπάρχει</h4><p>Παίρνει την εμφάνιση ενός από τα σημερινά banners.</p></div>
+        <select data-pick-existing><option value="">Διάλεξε banner…</option><option>CW26 · Αρχική</option><option>CW26 · Λίστες κατηγοριών</option><option>BF26 · Αρχική (βάθρο)</option><option>BF26 · Πληροφοριακές (στήλη)</option></select></div>
+      <div class="opt"><div><h4>Με επικόλληση props</h4><p>Αν σου έστειλε κάποιος props ή τα αντέγραψες από άλλο σχέδιο.</p></div>
+        <textarea class="mono sm" placeholder='{ "euronicsBanner": 1, "shape": "posts", … }' aria-label="Επικόλληση props"></textarea></div>
+    </div>`;
+}
+function scr3() {
+  const d = design(S.d.id), diff = dDiff(), p = { ...S.d.p, ...LOOKS[S.d.look].props };
+  const over = S.d.look === "none" ? "" : `Με την ${LOOKS[S.d.look].name}, τα ${LOOK_KEYS.map((k) => LBL[k].toLowerCase()).join(", ")} έρχονται από την καμπάνια, όχι από το σχέδιο.`;
+  const u = usedBy(d.id);
+  return head(`Banner Design · ${d.name}`, d.name, "Αριστερά η λίστα με τα props. Κάθε αλλαγή φαίνεται αμέσως δεξιά, σε υπολογιστή, tablet και κινητό.", `${toast()}<button class="btn" data-go="1">Όλα τα σχέδια</button><button class="btn pri" data-save ${diff.length ? "" : "disabled"}>Αποθήκευση${diff.length ? ` (${diff.length})` : ""}</button>`) +
+    `<div class="work">
+      <div class="card props"><h3>Τα props του σχεδίου <small>${diff.length ? `${diff.length} αλλαγές που δεν αποθήκευσες` : `${KEYS.length} props`}</small></h3>${plist("d", S.d.p)}
+        <p class="warnline"><b>Χρησιμοποιείται σε ${u.length} ζώνες.</b> Όταν αποθηκεύεις, αλλάζουν κι εκείνες, εκτός από όσα props έχουν δική τους τιμή στη ζώνη ή τα ορίζει η καμπάνια.</p></div>
+      <div class="stage">
+        <div class="card pv"><div class="bar">${devBar("d")}<label>Δες το με καμπάνια <span class="seg">${Object.entries(LOOKS).map(([k, l]) => `<button type="button" data-trylook="${k}" aria-pressed="${S.d.look === k}">${k === "none" ? "Καμία" : l.name}</button>`).join("")}</span></label></div>
+          ${frame("d", banner(p, S.dev.d))}<p class="cap">${over || "Έτσι φαίνεται το σχέδιο μόνο του. Διάλεξε καμπάνια για να δεις πώς το ντύνει."}</p></div>
+        <div class="card pad code" style="display:grid;gap:10px"><div class="bar"><b style="font-weight:600">Αντιγραφή props</b><button class="btn pri" data-copy>${ic.copy}Αντιγραφή</button></div>
+          <div class="bar" style="justify-content:flex-start"><span class="sm mut">Τι παίρνεις μαζί:</span><span class="seg">${[["look", "Εμφάνιση"], ["text", "Κείμενα"], ["layout", "Σχήμα και διάταξη"]].map(([k, l]) => `<button type="button" data-cg="${k}" aria-pressed="${S.d.copy[k]}">${l}</button>`).join("")}</span></div>
+          <pre class="mono">${esc(copyJson(S.d.p, S.d.copy))}</pre></div>
+      </div></div>`;
+}
+function dlgSave() {
+  const d = design(S.d.id), diff = dDiff(), u = usedBy(d.id);
+  let nCh = 0, nLive = 0;
+  const rows = u.map((z) => { const ch = [], keep = [];
+    for (const k of diff) (k in z.ov ? keep.push(`${LBL[k]} (δικό της)`) : k in LOOKS[z.camp].props ? keep.push(`${LBL[k]} (της καμπάνιας)`) : ch.push(LBL[k]));
+    if (ch.length) { nCh++; if (z.st === "live") nLive++; }
+    return `<tr><td><b style="font-weight:600">${z.page}</b><br>${z.zone}</td><td>${LOOKS[z.camp].name}</td><td><span class="st ${z.st}">${ST[z.st]}</span></td><td>${ch.length ? `<span class="yes">Αλλάζει:</span> ${ch.join(", ")}` : `<span class="no">Δεν αλλάζει τίποτα</span>`}${keep.length ? `<br><span class="no">Μένει όπως είναι: ${keep.join(", ")}</span>` : ""}</td></tr>`; }).join("");
+  return `<header>${ic.warn}<h3>Αλλάζουν ${nCh} από τις ${u.length} ζώνες που το χρησιμοποιούν${nLive ? ` · ${nLive} ${nLive === 1 ? "ζωντανή" : "ζωντανές"}` : ""}</h3></header>
+    <div class="bd"><p><b style="font-weight:600">Τι άλλαξες στο «${d.name}»:</b> ${diff.map((k) => `${LBL[k]} <span class="mut">${show(k, d.p[k])}</span><span class="arrow">→</span>${show(k, S.d.p[k])}`).join(" · ")}</p>
+      <table><thead><tr><th>Ζώνη</th><th>Καμπάνια</th><th>Κατάσταση</th><th>Τι θα γίνει</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="sm mut">Οι ζωντανές ζώνες αλλάζουν στο site αμέσως μετά την αποθήκευση. Αν θες να δοκιμάσεις χωρίς να τις αγγίξεις, αποθήκευσε ως νέο σχέδιο.</p></div>
+    <footer><button class="btn" data-close>Άκυρο</button><button class="btn" data-saveas>Αποθήκευση ως νέο σχέδιο</button><button class="btn pri" data-saveok>Αποθήκευση και ενημέρωση ζωνών</button></footer>`;
+}
+function scr5() {
+  const lp = LOOKS.cw.props, same = LOOK_KEYS.every((k) => lp[k] === CW0[k]);
+  return head("Καμπάνιες · KAM-2026-003 Cyber Week", "Εμφάνιση καμπάνιας", "Εδώ ορίζεις μία φορά ό,τι είναι ίδιο σε όλα τα banners της καμπάνιας. Δεν χρειάζεται να το ξαναβάλεις σε κάθε ζώνη.", `${toast()}<button class="btn" data-lookfrom="bf">Πάρε την εμφάνιση της Black Friday</button><button class="btn" data-lookreset ${same ? "disabled" : ""}>Επαναφορά</button>`) +
+    `<p class="info"><b>Γιατί χρειάζεται:</b> σήμερα υπάρχει πρόχειρο banner της Cyber Week («CW26 · Αρχική») που γράφει ακόμη υπέρτιτλο «Black Friday», επειδή αντιγράφηκε από παλιό. Όταν ο υπέρτιτλος έρχεται από την καμπάνια, αυτό δεν μπορεί να γίνει.</p>
+    <div class="work">
+      <div class="card props"><h3>Τα props της καμπάνιας <small>ισχύουν σε ${ZONES.filter((z) => z.camp === "cw" && z.design).length} ζώνες</small></h3>${plist("l", lp, { keys: LOOK_KEYS })}
+        <p class="warnline">Ό,τι δεν είναι σε αυτή τη λίστα (σχήμα, πόσα ανά σειρά, τίτλος) το δίνει το σχέδιο ή η ζώνη.</p></div>
+      <div class="stage"><div class="card pv"><b style="font-weight:600">Έτσι γίνονται τα σχέδιά σου με αυτή την καμπάνια</b>
+        <div class="four">${DESIGNS.map((d) => `<figure class="${d.p.shape === "strip" ? "wide" : ""}">${banner({ ...d.p, ...lp, max: d.p.shape === "posts" ? 2 : d.p.max, rowD: 2, title: d.p.shape === "strip" ? "Τίτλος της ζώνης" : "" })}<figcaption>${d.name}</figcaption></figure>`).join("")}</div></div></div>
+    </div>`;
+}
+function zrow(z, cols) {
+  if (z.st === "empty") return `<div class="zr"><div class="mini"><div class="hole">κενή</div></div><div><b>${z.zone}</b><span class="mut sm">Δεν έχει banner</span></div>
+    <div class="put"><select data-put="${z.id}" aria-label="Σχέδιο για τη ζώνη"><option value="">Βάλε σχέδιο…</option>${DESIGNS.map((d) => `<option value="${d.id}">${d.name}</option>`).join("")}</select></div>
+    <span class="st empty">${ST.empty}</span><button class="btn" data-putpaste="${z.id}">${ic.paste}Επικόλληση props</button></div>`;
+  const n = Object.keys(z.ov).length;
+  return `<div class="zr"><div class="mini wide">${banner({ ...zEff(z), max: Math.min(zEff(z).max, 4), rowD: Math.min(zEff(z).max, 4) }, "D", z.src)}</div>
+    <div><b>${cols ? `${z.zone}` : z.zone}</b><span class="mut sm">${esc(zEff(z).title)}</span></div>
+    <div><div class="sm">Σχέδιο: <b style="display:inline">${design(z.design).name}</b></div>${cols ? `<div class="chips" style="margin-top:4px"><span class="chip ${z.camp === "none" ? "none" : ""}">${LOOKS[z.camp].name}</span><span class="chip ${z.promo ? "" : "none"}">${z.promo ? "Με προσφορά" : "Χωρίς προσφορά"}</span></div>` : `<span class="from ${n ? "here" : ""}">${n ? `${n} αλλαγμένα εδώ` : "Όλα όπως το σχέδιο"}</span>`}</div>
+    <span class="st ${z.st}">${ST[z.st]}</span><button class="btn" data-openz="${z.id}">Άνοιγμα</button></div>`;
+}
+function ztable(list, cols) { let out = "", pg = ""; for (const z of list) { if (z.page !== pg) { pg = z.page; out += `<div class="pgh">${pg}</div>`; } out += zrow(z, cols); } return `<div class="card zt">${out}</div>`; }
+function scr6() {
+  const zs = ZONES.filter((z) => z.camp === "cw"), filled = zs.filter((z) => z.design).length;
+  return head("Καμπάνιες · KAM-2026-003 Cyber Week", "Οι ζώνες της καμπάνιας", "Κάθε ζώνη παίρνει ένα σχέδιο. Τα χρώματα και το sticker τα φέρνει η καμπάνια, οπότε σε μια κενή ζώνη αρκεί να διαλέξεις σχέδιο.", `${toast()}<button class="btn" data-go="5">Εμφάνιση καμπάνιας</button>`) +
+    `<p class="info"><b>${filled} από ${zs.length} ζώνες έχουν banner.</b> Δοκίμασε σε μια κενή: διάλεξε σχέδιο από τη λίστα της και μπαίνει ως πρόχειρο, ήδη ντυμένο Cyber Week.</p>` + ztable(zs, false);
+}
+function zoneScreen(set, z, crumb, lead) {
+  const p = zEff(z), look = LOOKS[z.camp], n = Object.keys(z.ov).length, promoOn = !!z.promo;
+  return head(crumb, `${z.page} · ${z.zone}`, lead, `${toast()}<button class="btn" data-paste="${z.id}">${ic.paste}Επικόλληση props</button><button class="btn pri" disabled>Αποθήκευση</button>`) +
+    `<div class="zmeta">
+      <div class="card"><span>Σχέδιο</span><select data-zdesign="${z.id}">${DESIGNS.map((d) => `<option value="${d.id}"${d.id === z.design ? " selected" : ""}>${d.name}</option>`).join("")}</select></div>
+      <div class="card"><span>Καμπάνια</span><b>${look.code ? `${look.code} · ` : ""}${look.name}</b><span>${z.camp === "none" ? "Το banner δεν ανήκει σε καμπάνια." : "Δίνει φόντο, χρώματα, υπέρτιτλο, sticker."}</span></div>
+      <div class="card"><span>Προσφορά (προαιρετικά)</span><select data-zpromo="${z.id}"><option value="1"${promoOn ? " selected" : ""}>${z.camp === "bf" ? "Black Friday (CMP-2026-016)" : "Cyber Week (CMP-2026-017)"}</option><option value="0"${promoOn ? "" : " selected"}>Χωρίς προσφορά</option></select><span>${promoOn ? "Φαίνεται όσο τρέχει η προσφορά." : "Φαίνεται πάντα, ή στις ημερομηνίες που θα βάλεις."}</span></div>
+      <div class="card"><span>Προϊόντα</span><span class="seg">${[["promo", "Της προσφοράς"], ["manual", "Τα διαλέγω εγώ"], ["none", "Κανένα"]].map(([k, l]) => `<button type="button" data-zsrc="${z.id}:${k}" aria-pressed="${z.src === k}" ${k === "promo" && !promoOn ? "disabled" : ""}>${l}</button>`).join("")}</span>${promoOn ? "" : "<span>Χωρίς προσφορά δεν υπάρχουν «προϊόντα της προσφοράς».</span>"}</div>
+    </div>
+    <div class="work">
+      <div class="card props"><h3>Τα props σε αυτή τη ζώνη <small>${n ? `${n} αλλαγμένα εδώ` : "όλα όπως το σχέδιο"}</small></h3>${plist(set, p, { from: fromTag(z) })}
+        <p class="legend"><span class="from">Σχέδιο: όπως στο Banner Design</span>${z.camp === "none" ? "" : `<span class="from camp">Καμπάνια: ίδιο σε όλες τις ζώνες της</span>`}<span class="from here">Εδώ: μόνο σε αυτή τη ζώνη</span></p></div>
+      <div class="stage"><div class="card pv"><div class="bar">${devBar(set)}<span class="st ${z.st}">${ST[z.st]}</span></div>${frame(set, banner(p, S.dev[set], z.src))}
+        <p class="cap">Αν αύριο αλλάξει το σχέδιο ή η εμφάνιση της καμπάνιας, εδώ αλλάζουν όλα εκτός από όσα έχουν την ένδειξη «Εδώ».</p></div></div>
+    </div>`;
+}
+const scr7 = () => zoneScreen("z", zone(S.zid), `${zone(S.zid).camp === "none" ? "Banners στις ζώνες" : `Καμπάνιες · ${LOOKS[zone(S.zid).camp].name}`} · ζώνη`, "Η ζώνη παίρνει ένα σχέδιο και κρατά μόνο τις δικές της αλλαγές. Δίπλα σε κάθε prop βλέπεις από πού έρχεται η τιμή του.");
+const scr9 = () => `<p class="info"><b>Banner χωρίς προσφορά και χωρίς καμπάνια.</b> Ίδια οθόνη, ίδιο σχέδιο. Δεν έχει επίπεδο καμπάνιας, άρα κάθε prop είναι είτε του σχεδίου είτε αλλαγμένο εδώ.</p>` + zoneScreen("f", zone("z7"), "Banners στις ζώνες · ζώνη", "Ένα banner υπηρεσίας: μόνο κείμενο και κουμπί, χωρίς προϊόντα. Δεν λήγει με καμία προσφορά.");
+function pasteSource() { let o = null; try { o = JSON.parse(S.clip); } catch {} if (o && o.euronicsBanner === 1) return { o, mine: true };
+  return { o: { euronicsBanner: 1, ...D0, title: "Έξι για το σπίτι", max: 6, rowD: 3, tileAnim: "float", stickerPos: "br", accent: "#22e06b", bgColor: "#05060f", bgImage: "cw", kicker: "Cyber Week", sticker: "cw" }, mine: false }; }
+function dlgPaste(id) {
+  const z = zone(id), p = zEff(z), { o, mine } = pasteSource(), ch = KEYS.filter((k) => k in o && o[k] !== p[k]);
+  return `<header>${ic.paste}<h3>Επικόλληση props στη ζώνη «${z.zone}»</h3></header>
+    <div class="bd"><p class="sm mut">${mine ? "Βρήκα τα props που αντέγραψες στο βήμα 3." : "Δεν έχεις αντιγράψει κάτι ακόμη, οπότε δείχνω ένα παράδειγμα."} Διάλεξε ποια θα περάσουν. Όσα ορίζει η καμπάνια μένουν ατσεκάριστα, για να μη χαλάσει η εμφάνισή της χωρίς να το θέλεις.</p>
+      ${ch.length ? `<table><thead><tr><th></th><th>Prop</th><th>Τώρα στη ζώνη</th><th>Μετά</th></tr></thead><tbody>${ch.map((k) => `<tr><td><input type="checkbox" data-pk="${k}" ${k in LOOKS[z.camp].props ? "" : "checked"} aria-label="${LBL[k]}"></td><td>${LBL[k]}${k in LOOKS[z.camp].props ? `<br><span class="from camp">το ορίζει η καμπάνια</span>` : ""}</td><td class="mut">${esc(show(k, p[k]))}</td><td><b style="font-weight:600">${esc(show(k, o[k]))}</b></td></tr>`).join("")}</tbody></table>` : `<p>Τα props είναι ήδη ίδια με της ζώνης. Δεν αλλάζει τίποτα.</p>`}
+      <p class="sm mut">${KEYS.length - ch.length} props είναι ήδη ίδια και δεν φαίνονται.</p></div>
+    <footer><button class="btn" data-close>Άκυρο</button><button class="btn pri" data-pasteok="${id}" ${ch.length ? "" : "disabled"}>Εφαρμογή στη ζώνη</button></footer>`;
+}
+function scr10() {
+  const live = ZONES.filter((z) => z.st === "live").length;
+  return head("Banners στις ζώνες", "Όλα τα banners, ανά σελίδα", "Η λίστα δείχνει το ίδιο το banner, όχι ένα χρωματιστό τετράγωνο. Βλέπεις τι παίζει τώρα, από ποιο σχέδιο και σε ποια καμπάνια.", `<button class="btn" data-go="1">Banner Design</button>`) +
+    `<div class="chips"><span class="chip">${live} ζωντανά</span><span class="chip none">${ZONES.filter((z) => z.st === "paused").length} σε παύση</span><span class="chip none">${ZONES.filter((z) => z.st === "draft").length} πρόχειρα</span><span class="chip none">${ZONES.filter((z) => z.st === "empty").length} κενές ζώνες</span></div>` +
+    ztable([...ZONES].sort((a, b) => a.page.localeCompare(b.page, "el")), true);
+}
+const MIG = [["posts", 7, "CW26 · Αρχική, BF26 · Banners με σκούρο BG, Black Friday · BF26 · Αρχική…"], ["strip", 5, "CW26 · Λίστες κατηγοριών, BF26 · Καλάθι, BF26 · Σελίδα προσφορών…"], ["slider", 4, "BF26 · Πληροφοριακές (στήλη), BF26 · Σελίδα προϊόντος, DARK-banner…"], ["podium", 1, "BF26 · Αρχική (βάθρο)"]];
+const DONE = new Set();
+function scr11() {
+  return head("Banner Design · μετάβαση", "Τα σημερινά banners περνούν σε σχέδια", "Τίποτα δεν αλλάζει μόνο του. Τα 17 banners μένουν όπως είναι μέχρι να τα δέσεις με ένα σχέδιο, ομάδα ομάδα.", toast()) +
+    `<p class="info"><b>Το site δεν αλλάζει όταν δένεις.</b> Κάθε banner κρατά ακριβώς την εμφάνιση που έχει: ό,τι διαφέρει από το σχέδιο γράφεται ως αλλαγή «Εδώ» στη ζώνη του.</p>
+    <div class="card">${MIG.map(([id, n, ex]) => { const d = design(id), ok = DONE.has(id); return `<div class="mig"><div class="mini wide">${banner({ ...d.p, ...CW0, max: Math.min(d.p.max, 2), rowD: 2 })}</div>
+      <div><b style="font-weight:600">${d.name}</b><div class="sm mut">${n} ${n === 1 ? "banner" : "banners"} σήμερα: ${ex}</div></div>
+      <div class="sm">Μένουν ως αλλαγές της ζώνης: <b style="font-weight:600">τίτλος, προϊόντα, προσφορά, ημερομηνίες</b>. Φόντο, χρώματα και sticker πάνε στην καμπάνια όπου ταιριάζουν.</div>
+      ${ok ? `<span class="st live">Δέθηκαν ${n}</span>` : `<button class="btn" data-bind="${id}">Δέσε ${n === 1 ? "το" : `τα ${n}`}</button>`}</div>`; }).join("")}</div>
+    <p class="fact"><b>Προσοχή στα δύο πρόχειρα της Cyber Week</b> («CW26 · Αρχική», «CW26 · Header καμπάνιας»): είναι δεμένα με προσφορά Black Friday που έληξε. Στο δέσιμο θα σου ζητήσει να διαλέξεις προσφορά ή «Χωρίς προσφορά».</p>`;
+}
+const SCR = { 1: scr1, 2: scr2, 3: scr3, 4: scr3, 5: scr5, 6: scr6, 7: scr7, 8: scr7, 9: scr9, 10: scr10, 11: scr11 };
+
+function draw() {
+  $("#flow").innerHTML = STEPS.map(([ph, st]) => `<div class="ph"><span>${ph}</span><div>${st.map(([n, l]) => `<button type="button" data-go="${n}" ${n === S.scr ? 'aria-current="step"' : ""}><b>${n}</b>${l}</button>`).join("")}</div></div>`).join("") + `<span class="hint">Σχέδιο για έγκριση. Όλα πατιούνται, τίποτα δεν αποθηκεύεται.</span>`;
+  $("#nav").innerHTML = Object.entries(NAV).map(([l, on]) => `<li class="${on.includes(S.scr) ? "on" : ""}">${l}${l === "Banner Design" ? "<em>νέο</em>" : ""}</li>`).join("");
+  $("#page").innerHTML = SCR[S.scr]() + foot();
+}
+function openDlg(html) { const d = $("#dlg"); d.innerHTML = html; if (!d.open) d.showModal(); }
+function go(n) {
+  S.scr = +n; S.toast = ""; if ($("#dlg").open) $("#dlg").close();
+  if (S.scr === 4 && !dDiff().length) { S.d.id = "posts"; S.d.p = { ...design("posts").p, rowD: 3, tileAnim: "float", title: "Νέος τίτλος σχεδίου" }; }
+  draw(); window.scrollTo(0, 0);
+  if (S.scr === 4) openDlg(dlgSave()); if (S.scr === 8) openDlg(dlgPaste(S.zid));
+}
+const say = (t) => { S.toast = t; draw(); };
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.go) return go(d.go);
+  if (d.close !== undefined) { $("#dlg").close(); if (S.scr === 4) S.scr = 3; if (S.scr === 8) S.scr = 7; return draw(); }
+  if (d.openz) { if (d.openz === "z7") return go(9); S.zid = d.openz; return go(7); }
+  if (d.dev) { const [s, k] = d.dev.split(":"); S.dev[s] = k; return draw(); }
+  if (d.set) { SETS[d.set].set(d.k, NUM.has(d.k) ? +d.v : d.v); S.toast = ""; return draw(); }
+  if (d.reset) { const [id, k] = d.reset.split(":"); delete zone(id).ov[k]; return draw(); }
+  if (d.filter) { S.filter = d.filter; return draw(); }
+  if (d.where) { S.where = S.where === d.where ? null : d.where; return draw(); }
+  if (d.open) { S.d.id = d.open; S.d.p = { ...design(d.open).p }; return go(3); }
+  if (d.copyd) { S.clip = copyJson(design(d.copyd).p); try { await navigator.clipboard.writeText(S.clip); } catch {} return say(`Αντιγράφηκαν τα props του «${design(d.copyd).name}».`); }
+  if (d.pick) { S.newShape = d.pick; S.newName = $("#newName").value; return draw(); }
+  if (d.create !== undefined) { const name = $("#newName").value.trim() || "Νέο σχέδιο"; const src = design(S.newShape); const id = "n" + DESIGNS.length; DESIGNS.push({ id, name, today: 0, chips: ["Νέο", "Δεν παίζει ακόμη πουθενά"], p: { ...src.p } }); S.d.id = id; S.d.p = { ...src.p }; S.newName = ""; return go(3); }
+  if (d.trylook) { S.d.look = d.trylook; return draw(); }
+  if (d.cg) { S.d.copy[d.cg] = !S.d.copy[d.cg]; return draw(); }
+  if (d.copy !== undefined) { S.clip = copyJson(S.d.p, S.d.copy); try { await navigator.clipboard.writeText(S.clip); } catch {} return say("Αντιγράφηκαν. Πήγαινε σε μια ζώνη (βήμα 7) και πάτα «Επικόλληση props»."); }
+  if (d.save !== undefined) { S.scr = 4; draw(); return openDlg(dlgSave()); }
+  if (d.saveok !== undefined) { const n = usedBy(S.d.id).length; Object.assign(design(S.d.id).p, S.d.p); $("#dlg").close(); S.scr = 3; return say(`Αποθηκεύτηκε. Οι ζώνες που το χρησιμοποιούν (${n}) ενημερώθηκαν. Δες τες στο βήμα 6 ή 10.`); }
+  if (d.saveas !== undefined) { const src = design(S.d.id), id = "n" + DESIGNS.length; DESIGNS.push({ id, name: src.name + " (παραλλαγή)", today: 0, chips: ["Νέο", "Δεν παίζει ακόμη πουθενά"], p: { ...S.d.p } }); S.d.id = id; $("#dlg").close(); S.scr = 3; return say("Αποθηκεύτηκε ως νέο σχέδιο. Καμία ζώνη δεν άλλαξε."); }
+  if (d.lookfrom) { Object.assign(LOOKS.cw.props, LOOKS[d.lookfrom].props); return say("Πήρες την εμφάνιση της Black Friday. Άλλαξε ό,τι διαφέρει."); }
+  if (d.lookreset !== undefined) { Object.assign(LOOKS.cw.props, CW0); return say("Επανήλθε η εμφάνιση της Cyber Week."); }
+  if (d.zsrc) { const [id, k] = d.zsrc.split(":"); zone(id).src = k; return draw(); }
+  if (d.paste) { if (S.scr === 7) S.scr = 8; draw(); return openDlg(dlgPaste(d.paste)); }
+  if (d.putpaste) { const z = zone(d.putpaste), { o } = pasteSource(); const id = DESIGNS.find((x) => x.p.shape === o.shape && x.p.style === o.style)?.id ?? "posts"; Object.assign(z, { st: "draft", design: id, ov: {}, promo: 1, src: "promo" }); const b0 = zBase(z); for (const k of KEYS) if (k in o && o[k] !== b0[k]) z.ov[k] = o[k]; return say(`Μπήκε πρόχειρο banner στη ζώνη «${z.zone}» από τα props που αντέγραψες.`); }
+  if (d.pasteok) { const z = zone(d.pasteok), { o } = pasteSource(), b0 = zBase(z); const ks = [...document.querySelectorAll("#dlg [data-pk]:checked")].map((x) => x.dataset.pk); for (const k of ks) { if (b0[k] === o[k]) delete z.ov[k]; else z.ov[k] = o[k]; } $("#dlg").close(); if (S.scr === 8) S.scr = 7; return say(`Πέρασαν ${ks.length} props στη ζώνη.`); }
+  if (d.bind) { DONE.add(d.bind); return say("Δέθηκαν. Στο site δεν άλλαξε τίποτα."); }
+});
+document.addEventListener("change", (e) => {
+  const t = e.target, d = t.dataset;
+  if (d.set) { SETS[d.set].set(d.k, t.value); S.toast = ""; return draw(); }
+  if (d.zdesign) { zone(d.zdesign).design = t.value; return draw(); }
+  if (d.zpromo) { const z = zone(d.zpromo); z.promo = +t.value; if (!z.promo && z.src === "promo") z.src = "manual"; return draw(); }
+  if (d.put && t.value) { Object.assign(zone(d.put), { st: "draft", design: t.value, ov: {}, promo: 1, src: "promo" }); return say(`Μπήκε πρόχειρο banner στη ζώνη «${zone(d.put).zone}». Είναι ήδη ντυμένο Cyber Week.`); }
+});
+$("#dlg").addEventListener("close", () => { if ($("#dlg").open) return; if (S.scr === 4) { S.scr = 3; draw(); } if (S.scr === 8) { S.scr = 7; draw(); } });
+draw();
+</script>
+</body>
+</html>

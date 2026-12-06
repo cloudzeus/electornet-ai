@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Οπτική αναπαράσταση τιμολογιακών κανόνων</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:#122a58; --navy-2:#0c1d40; --blue:#1d428a; --green:#1e7b3c; --green-l:#3fbf6b; --amber:#b5761a;
+    --ink:#14213d; --ink-2:#4a5570; --ink-3:#7a849b; --line:#e3e7ef; --surface:#f6f7fa;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Manrope, system-ui, sans-serif; color:var(--ink); background:var(--surface); font-size:14px; }
+  .wrap { max-width:1360px; margin:0 auto; padding:32px 32px 64px; }
+  h1 { font-size:24px; font-weight:600; margin:0 0 4px; }
+  .lead { color:var(--ink-2); margin:0 0 28px; max-width:760px; line-height:1.55; }
+  .tag { display:inline-block; font-size:12px; font-weight:600; color:var(--blue); background:#e8eef9; border-radius:6px; padding:3px 8px; margin-bottom:10px; }
+  h2 { font-size:20px; font-weight:600; margin:0 0 4px; }
+  .sub { color:var(--ink-2); margin:0 0 16px; line-height:1.5; max-width:820px; }
+  section { margin-bottom:48px; }
+
+  /* ---------- A: καταρράκτης ---------- */
+  .stage { display:grid; grid-template-columns:minmax(0,1fr) 320px; border-radius:16px; overflow:hidden; background:var(--navy-2); }
+  .scene { position:relative; height:700px; background:radial-gradient(120% 90% at 50% 0%, #17336b 0%, #0c1d40 70%); }
+  .scene canvas { display:block; }
+  .css2d { position:absolute; inset:0; pointer-events:none; }
+  .tower-title { color:#fff; font-size:13px; font-weight:600; text-align:center; white-space:nowrap; }
+  .tower-title small { display:block; font-weight:400; color:#9fb2d8; font-size:12px; }
+  .plate { width:178px; color:#dce5f7; font-size:11.5px; line-height:1.3; text-align:center; text-shadow:0 1px 2px #0c1d40; transition:opacity .3s; }
+  .plate b { color:#fff; font-weight:600; margin-right:4px; }
+  .plate .n { color:#8ea3cc; }
+  .plate.ghost { opacity:.55; }
+  .plate .st { display:none; margin:3px auto 0; font-weight:600; font-size:11.5px; border-radius:5px; padding:2px 6px; width:max-content; }
+  .plate.pass .st { display:block; background:rgba(255,255,255,.08); color:#a9b8d6; }
+  .plate.miss .st { display:block; background:rgba(222,50,32,.18); color:#ffb4a8; }
+  .plate.win .st { display:block; background:var(--green); color:#fff; }
+  .caption { position:absolute; left:24px; right:24px; bottom:20px; display:flex; gap:12px; align-items:center; }
+  .caption p { margin:0; flex:1; color:#fff; font-size:15px; line-height:1.45; background:rgba(8,20,46,.72); border:1px solid rgba(255,255,255,.08); border-radius:10px; padding:12px 16px; min-height:48px; }
+  .btn { font:inherit; font-weight:600; font-size:14px; border:0; border-radius:10px; padding:0 18px; height:48px; cursor:pointer; background:#fff; color:var(--navy); display:inline-flex; align-items:center; gap:8px; }
+  .btn:focus-visible { outline:3px solid #8fb0ff; outline-offset:2px; }
+  .hint { position:absolute; top:16px; left:20px; color:#8ea3cc; font-size:12px; }
+
+  .bill { background:#fff; padding:24px 22px; display:flex; flex-direction:column; gap:14px; }
+  .bill h3 { margin:0; font-size:15px; font-weight:600; }
+  .bill .meta { color:var(--ink-2); font-size:13px; line-height:1.5; margin:0; }
+  .bar { height:14px; border-radius:7px; background:var(--line); overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--blue); border-radius:7px; transition:width .9s cubic-bezier(.2,.7,.2,1); }
+  .rows { display:flex; flex-direction:column; gap:8px; }
+  .row { display:flex; justify-content:space-between; gap:10px; font-size:13.5px; opacity:.25; transition:opacity .4s; }
+  .row.on { opacity:1; }
+  .row span:first-child { color:var(--ink-2); }
+  .row em { font-style:normal; color:var(--ink-3); font-size:12px; display:block; }
+  .num { font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; }
+  .total { border-top:1px solid var(--line); padding-top:12px; display:flex; justify-content:space-between; align-items:baseline; }
+  .total .big { font-size:28px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .ok { display:none; align-items:center; gap:8px; background:#e7f4ec; color:var(--green); font-weight:600; font-size:13px; border-radius:8px; padding:8px 10px; }
+  .ok.on { display:flex; }
+
+  /* ---------- B: δαχτυλίδι ---------- */
+  .ringcard { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:24px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px; }
+  .ringcard svg { width:100%; height:auto; max-height:720px; display:block; }
+  .sup { cursor:pointer; }
+  .itm { transition:opacity .15s; }
+  .dim .itm, .dim .sup, .dim .d2 { opacity:.18; }
+  .dim .hl { opacity:1 !important; }
+  .itm.hl { stroke:#14213d; stroke-width:1.5; }
+  .side h3 { font-size:15px; font-weight:600; margin:0 0 10px; }
+  .bin { display:grid; grid-template-columns:16px 104px 1fr 36px; gap:8px; align-items:center; font-size:13px; margin-bottom:6px; }
+  .sw { width:16px; height:16px; border-radius:4px; }
+  .hb { height:10px; border-radius:0 4px 4px 0; background:var(--ink-3); opacity:.35; }
+  .note { background:#fff7e8; border:1px solid #f1dcb3; border-radius:12px; padding:14px; font-size:13.5px; line-height:1.5; margin:18px 0; }
+  .note b { color:#7a4d0e; }
+  .r4000 { font-size:13px; }
+  .r4000 div { display:grid; grid-template-columns:1fr 60px; gap:8px; padding:5px 0; border-bottom:1px solid var(--line); }
+  .r4000 div:last-child { border:0; }
+  .muted { color:var(--ink-3); font-size:12px; }
+  .center-t { font-variant-numeric:tabular-nums; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./three/build/three.module.js",
+  "three/addons/": "./three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="wrap">
+  <h1>Πώς βγαίνει η τιμή ενός είδους, οπτικά</h1>
+  <p class="lead">Δύο προτάσεις για τη σελίδα «Τιμολογιακές πολιτικές». Όλα τα νούμερα είναι πραγματικά, από τη συμφωνία 4000 του SoftOne (πελάτης Μ0006, είδος MG23F301TAS/GC) και τον κανόνα 4020. Διαλέγεις ποια μπαίνει στη σελίδα, ή και τις δύο.</p>
+
+  <section>
+    <span class="tag">Πρόταση Α · κίνηση, three.js</span>
+    <h2>Ο καταρράκτης: το είδος πέφτει μέσα από τους κανόνες</h2>
+    <p class="sub">Κάθε σειρά της συμφωνίας είναι ένας πύργος, κάθε κανόνας μια πλάκα (πιο χοντρή όσο περισσότερες εγγραφές έχει, διάφανη όταν είναι άδεια). Το είδος πέφτει από πάνω, περνά από όσους κανόνες δεν το αφορούν και σταματά στον πρώτο που ταιριάζει. Δεξιά η γραμμή του παραστατικού «κόβεται» ζωντανά.</p>
+    <div class="stage">
+      <div class="scene" id="scene">
+        <div class="hint">Σύρε για να περιστρέψεις</div>
+        <div class="caption"><p id="cap">Πάτα «Παίξε» για να δεις πώς το SoftOne βρίσκει την τιμή του MG23F301TAS/GC για τον πελάτη Μ0006.</p>
+          <button class="btn" id="play" type="button">▶ Παίξε</button></div>
+      </div>
+      <aside class="bill" aria-live="polite">
+        <h3>Η γραμμή του παραστατικού</h3>
+        <p class="meta">Είδος MG23F301TAS/GC · πελάτης Μ0006 · συμφωνία 4000 «Νέα βασική συμφωνία»</p>
+        <div class="bar"><i id="bar"></i></div>
+        <div class="rows">
+          <div class="row" data-k="1001"><span>Τιμή μονάδος<em>κανόνας 1001 · Ειδικές τιμές αποθήκης</em></span><span class="num">110,35 €</span></div>
+          <div class="row" data-k="4000"><span>Έκπτωση 13,37 %<em>κανόνας 4000 · Samsung, Είδη λευκά</em></span><span class="num">−14,75 €</span></div>
+          <div class="row" data-k="4040"><span>Αξιακή έκπτωση<em>κανόνας 4040 · ανά τιμολ. κατηγορία και είδος</em></span><span class="num">−20,00 €</span></div>
+          <div class="row" data-k="301"><span>Έκπτωση παραστατικού<em>κανόνας 301 · χωρίς εγγραφές σήμερα</em></span><span class="num">0,00 €</span></div>
+        </div>
+        <div class="total"><span>Καθαρή αξία</span><span class="big" id="net">—</span></div>
+        <div class="ok" id="ok">✓ Ίδιο ποσό με τον υπολογισμό του SoftOne</div>
+      </aside>
+    </div>
+  </section>
+
+  <section>
+    <span class="tag">Πρόταση Β · στατικό, SVG</span>
+    <h2>Το δαχτυλίδι εκπτώσεων: όλος ο κανόνας 4020 σε μια ματιά</h2>
+    <p class="sub">Μέσα οι προμηθευτές, όσο πιο μεγάλο το τόξο τόσο περισσότερα είδη. Έξω κάθε είδος ξεχωριστά, όσο πιο σκούρο μπλε τόσο μεγαλύτερη η έκπτωση. Το λεπτό εξωτερικό τόξο είναι η δεύτερη έκπτωση, που εφαρμόζεται πάνω στην πρώτη. Πέρνα το ποντίκι από ένα είδος ή έναν προμηθευτή.</p>
+    <div class="ringcard">
+      <svg id="ring" viewBox="0 0 720 720" role="img" aria-label="Δαχτυλίδι εκπτώσεων κανόνα 4020"></svg>
+      <div class="side">
+        <h3>Έκπτωση 1 ανά είδος</h3>
+        <div id="bins"></div>
+        <p class="muted" style="margin:6px 0 0">Μήκος μπάρας = πόσα είδη έχουν αυτή την έκπτωση</p>
+        <div class="note"><b>Εύρημα:</b> ο κανόνας έχει 1.888 εγγραφές, αλλά είναι ο ίδιος πίνακας 4 φορές. Οι 4 τιμολογιακές κατηγορίες δίνουν ίδιες εκπτώσεις σε 472 από τα 473 είδη. Μια αλλαγή έκπτωσης πρέπει σήμερα να γίνει σε 4 σημεία.</div>
+        <h3>Και ο κανόνας 4000, για ό,τι δεν βρίσκει ο 4020</h3>
+        <div class="r4000" id="r4000"></div>
+        <p class="muted">Ανά προμηθευτή και BU, κατηγορία «Περιφέρεια»</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>window.VIZ = {"policy":{"id":4000,"name":"ΝΕΑ ΒΑΣΙΚΗ ΣΥΜΦΩΝΙΑ","lines":[{"doc":false,"label":"Τιμή και έκπτωση","rules":[{"id":4100,"name":"Είδη Προσφοράς (Μία τιμή)","rows":0,"dims":["Είδος"],"fields":["Τιμή μονάδος"]},{"id":4110,"name":"Είδη Προσφοράς ανά Εμπ. Κατ.Πελάτη","rows":0,"dims":["Είδος","Εμπ. κατηγορία"],"fields":["Τιμή μονάδος"]},{"id":1001,"name":"ΕΙΔΙΚΕΣ ΤΙΜΕΣ ΑΠΟΘΗΚΗΣ","rows":21471,"dims":["Είδος","Αποθήκη γραμμής","Εμπ. κατηγορία"],"fields":["Τιμή μονάδος"]},{"id":1002,"name":"ΕΙΔΙΚΕΣ ΤΙΜΕΣ ΤΡΙΓΩΝΙΚΗΣ","rows":21,"dims":["Είδος","Αποθήκη γραμμής","Εμπ. κατηγορία"],"fields":["Τιμή μονάδος"]},{"id":1003,"name":"Α.Χ. Προμηθευτής","rows":70,"dims":["Αποθήκη γραμμής","Προμηθευτής είδους","Εμπ. κατηγορία"],"fields":["Τιμή μονάδος","Εκπτωση γραμμής 1 (%)"]}]},{"doc":false,"label":"Έκπτωση %","rules":[{"id":4100,"name":"Είδη Προσφοράς (Μία τιμή)","rows":0,"dims":["Είδος"],"fields":["Τιμή μονάδος"]},{"id":4110,"name":"Είδη Προσφοράς ανά Εμπ. Κατ.Πελάτη","rows":0,"dims":["Είδος","Εμπ. κατηγορία"],"fields":["Τιμή μονάδος"]},{"id":4030,"name":"Ειδική Έκπτωση ανά Πελάτη -Συν. Έιδος","rows":3,"dims":["Πελάτης","Προμηθευτής είδους","Είδος"],"fields":["Εκπτωση γραμμής 1 (%)","Εκπτωση γραμμής 2 (%)","Εκπτωση γραμμής 3 (%)"]},{"id":4020,"name":"Ειδική Έκπτωση ανά Τιμ. Κατ. Πελ.-Συν. Έιδος","rows":1888,"dims":["Τιμολ. κατηγορία","Προμηθευτής είδους","Είδος"],"fields":["Εκπτωση γραμμής 1 (%)","Εκπτωση γραμμής 2 (%)","Εκπτωση γραμμής 3 (%)"]},{"id":4010,"name":"Ειδική Έκπτωση ανά Πελάτη. Πελ.-Συν. Προμ-B.U.","rows":0,"dims":["Πελάτης","Προμηθευτής είδους","BU"],"fields":["Εκπτωση γραμμής 1 (%)","Εκπτωση γραμμής 2 (%)","Εκπτωση γραμμής 3 (%)"]},{"id":4000,"name":"Έκπτωση ανά Τιμ. Κατ. Πελ.-Συν. Προμ-B.U.","rows":32,"dims":["Τιμολ. κατηγορία","Προμηθευτής είδους","BU"],"fields":["Εκπτωση γραμμής 1 (%)","Εκπτωση γραμμής 2 (%)","Εκπτωση γραμμής 3 (%)"]}]},{"doc":false,"label":"Έκπτωση σε €","rules":[{"id":4100,"name":"Είδη Προσφοράς (Μία τιμή)","rows":0,"dims":["Είδος"],"fields":["Τιμή μονάδος"]},{"id":4110,"name":"Είδη Προσφοράς ανά Εμπ. Κατ.Πελάτη","rows":0,"dims":["Είδος","Εμπ. κατηγορία"],"fields":["Τιμή μονάδος"]},{"id":4040,"name":"Αξιακή έκπτωση / τιμολ.κατηγορία πελάτη / είδος","rows":120,"dims":["Τιμολ. κατηγορία","Είδος"],"fields":["Εκπτωση γραμμής 3 (Αξιακή)"]}]},{"doc":true,"label":"Έκπτωση παραστατικού","rules":[{"id":301,"name":"Έκπτωση 3%","rows":0,"dims":["Τιμολ. κατηγορία","Αποθήκη παρ/κού"],"fields":["Εκπτωση παρ/κού 1"]}]}]},"r4020":[["Lg Electronics","S70TY.AEUSLLK","Soundbar S70TY.AEUSLLK 400W 3.1 LG",20,0,0],["Lg Electronics","S40T.DEUSLLK","S40T.DEUSLLK Soundbar για TV 2.1 καναλιών S40T LG",15,0,0],["Lg Electronics","S80TR.DEUSLLK","S80TR.DEUSLLK Soundbar LG",15,0,0],["Lg Electronics","S70TR.AEUSLLK","S70TR.AEUSLLK Soudbar _OS LG",15,0,0],["Lg Electronics","S30A.AEUTLLK","S30A.AEUTLLK Soundbar_OS",15,0,0],["Lg Electronics","GBP31DSLZN.ADSQEUZ","GBP31DSLZN.ADSQEUZ 2D BOTTOM FREEZER",12.45,12,0],["Lg Electronics","GBP32DSLZN.ADSQEUR","GBP32DSLZN.ADSQEUR ΨΥΓ/ΚΤΗΣ LG",12.45,5,0],["Lg Electronics","GBP31DSLZN.ADSQEUR","GBP31DSLZN.ADSQEUR  2D BOTTOM FREEZER",12.45,12,0],["Lg Electronics","F4WV308S3E.ABWQPHS","F4WV308S3E.ABWQPHS CLOTHES WASHER_DRUM (DD)_STEAM LG",12.45,6,0],["Lg Electronics","F4WV508S0E.ABWQPHS","F4WV508S0E.ABWQPHS CLOTHES WASHER _DRUM (DD)_STEAM LG",12.45,4,0],["Lg Electronics","GBB566PZHMN.APZQEUT","GBB566PZHMN.APZQEUT  2D Bottom Freezer",12.45,23,0],["Lg Electronics","GBF567PZCMB.APZQEUT","GBF567PZCMB.APZQEUT 2D BOTTOM FREEZER LG",12.45,26,0],["Lg Electronics","F4WV508S0E.ABWQWHS","F4WV508S0E.ABWQWHS Clothes Washer_Drum(DD)_STEAM LG",12.45,4,0],["Lg Electronics","F4WV308S3E.ABWQWHS","F4WV308S3E.ABWQWHS CLOTHES WASHER_DRUM(DD)_STEAM_LG",12.45,6,0],["Lg Electronics","GBP62DSNGN.ADSQEUR","GBP62DSNGN.ADSQEUR 2D Bottom Freezer",12.45,3,0],["Lg Electronics","F2WV3S7N3E.ABWQPHS","F2WV3S7N3E.ABWQPHS CLOTHES WASHER _DRUM(DD)",12.45,23,0],["Lg Electronics","GSLV70PZTE.APZQEUR","GSLV70PZTE.APZQEUR   25CU LG",12.45,12,0],["Lg Electronics","F2WV3S7N3E.ABWQWHS","F2WV3S7N3E.ABWQWHS CLOTHES WASHER _DRUM(DD)",12.45,23,0],["Lg Electronics","GTBV38PZGKD.APZQEUR","GTBV38PZGKD.APZQEUR Medium REF",12.45,20,0],["Lg Electronics","RH80V9AVHN.BBWQKHS","Clothes Dryer RH80V9AVHN.BBWQKHS",12.45,12,0],["Lg Electronics","RH80V9AV0N.BBWQKHS","RH80V9AV0N.BBWQKHS Clothes Dryer LG",12.45,23,0],["Lg Electronics","RC80V9AV3W.BBWQKHS","RC80V9AV3W.BBWQKHS Clothes Dryer LG",12.45,12,0],["Lg Electronics","#119547","",12.45,12,0],["Lg Electronics","GBP62DSXCC1.ADSQEUR","GBP62DSXCC1.ADSQEUR 2D Bottom Freezer LG",12.45,10,0],["Lg Electronics","GBP32DSLZN.ADSQEUZ","GBP32DSLZN.ADSQEUZ ΨΥΓ/ΚΤΗΣ LG",12.45,5,0],["Lg Electronics","GBP62DSNGN.ADSQEUZ","GBP62DSNGN.ADSQEUZ 2D Bottom Freezer",12.45,3,0],["Lg Electronics","D4R5009TSWW.ABWQPHS","D4R5009TSWW.ABWQPHS Clothes Washer_Drum(DD)_Steam_",12.45,23,0],["Lg Electronics","D4R7010TSWB.ABWQPHS","Clothes Washer_Drum(DD)_Steam_D4R7010TSWB.ABWQPHS",12.45,23,0],["Lg Electronics","D4R7009TSSB.APTQPHS","D4R7009TSSB.APTQPHS Clothes Washer_Drum(DD)_Steam_",12.45,23,0],["Lg Electronics","DF365FMS.ABMQEHS","DF365FMS.ABMQEHS Dishwasher",12.45,14,0],["Lg Electronics","DF365FPS.APZQEHS","DF365FPS.APZQEHS Dishwasher",12.45,14,0],["Lg Electronics","F2R5009TSMB.AMBQPHS","F2R5009TSMB.AMBQPHS Clothes Washer_Drum(DD)_Steam_",12.45,20,0],["Lg Electronics","D4R9513TPBC.APBQPHS","D4R9513TPBC.APBQPHS Clothes Washer_Drum(DD)_Steam_",12.45,14,0],["Lg Electronics","GMG960EVEE.AEVQEUR","GMG960EVEE.AEVQEUR 4D F/D Swing",12.45,23,0],["Lg Electronics","F4R7509TSWG.AB\r\nWQPHS","F4R7509TSWG.ABWQPHS Clothes Washer_Drum(DD)_Steam_",12.45,17,0],["Lg Electronics","GSGV80PYLL.APYQEUR","GSGV80PYLL.APYQEUR SxS 25CU",12.45,39,0],["Lg Electronics","F2R5009TSMB.AMBQWHS","F2R5009TSMB.AMBQWHS Clothes Washer_Drum(DD)_Steam_",12.45,20,0],["Lg Electronics","D2R50S8TSWB.ABWQPHS","D2R50S8TSWB.ABWQPHS Clothes Washer_Drum(DD)_Steam_",12.45,18,0],["Lg Electronics","F4R3010NSWB.ABWQWHS","F4R3010NSWB.ABWQWHS Clothes Washer_Drum(DD)_Steam_",12.45,20,0],["Lg Electronics","D2R5009TSMB.AMBQPHS","D2R5009TSMB.AMBQPHS Clothes Washer_Drum(DD)_Steam_",12.45,15,0],["Lg Electronics","GSVV80PYLL.APYQEUR","GSVV80PYLL.APYQEUR SxS 25CU",12.45,12,0],["Lg Electronics","GTBV44SWBKD.ASWQEUR","GTBV44SWBKD.ASWQEUR X Large REF",12.45,15,0],["Lg Electronics","GTBV44PYFKD.APYQEUR","GTBV44PYFKD.APYQEUR X Large REF",12.45,10.7,0],["Lg Electronics","GTBV36SWGKD.ASWQEUR","GTBV36SWGKD.ASWQEUR Large REF LG",12.45,12,0],["Lg Electronics","GBV5240DPY.APYQEUZ","GBV5240DPY.APYQEUZ 2D Bottom Freezer",12.45,12,0],["Lg Electronics","GBV3200DPY.APYQEUZ","GBV3200DPY.APYQEUZ 2D BOTTOM FREEZER LG",12.45,16,0],["Lg Electronics","F4X1009NWH.AGWQPHS","F4X1009NWH.AGWQPHS Clothes Washer_Drum(DD) Steam_24",12.45,23,0],["Lg Electronics","F4X1008NWH.AGWQP","F4X1008NWH.AGWQP Clothes Washer Drum(DD) Steam 24",12.45,6,0],["Lg Electronics","F4X1008NWK.AGWQPHS","F4X1008NWK.AGWQPHS Clothes Washer Drum(DD) Steam 24",12.45,23,0],["Lg Electronics","GBV3100DPY.APYQEUZ","GBV3100DPY.APYQEUZ 2D Bottom Freezer",12.45,12,0],["Lg Electronics","GTB744BMBED.ABMQEUΖ","GTB744BMBED.ABMQEUΖ ULTRA X LARGE REF",12.45,11,0],["Lg Electronics","F4X1008NMK.AMBQPHS","F4X1008NMK.AMBQPHS CLOTHES WASHER  DRUMM(DD) STEAM 24",12.45,12,0],["Lg Electronics","WSED7612S.BST\r\nQEUS","WSED7612S.BSTQEUS Single Oven",12.45,15,0],["Lg Electronics","MGBZ2593F.CBKQEUR","MGBZ2593F.CBKQEUR Grill(Built-In)",12.45,33,0],["Lg Electronics","WSED7665B.BKSQEUS","WSED7665B.BKSQEUS Single Oven",12.45,22,0],["Lg Electronics","CBIZ2435B.CBKQ\r\nEUR","CBIZ2435B.CBKQEUR Induction",12.45,22,0],["Lg Electronics","GTB916PZHED.APZQEUR","GTB916PZHED.APZQEUR Ultra X Large REF",12.45,20.8,0],["Lg Electronics","WS5D7230S.CSTQEUZ","WS5D7230S.CSTQEUZ Single Oven",12.45,15,0],["Lg Electronics","CI5Z2423BN","Εντοιχιζόμενη επαγωγική εστία CI5Z2423BN LG",12.45,15,0],["Lg Electronics","GBF7272DPY.APY\r\nQEUZ","GBF7272DPY.APYQEUZ 2D Bottom Freezer",12.45,15,0],["Lg Electronics","GTBV22SWNJ.ASWQEUR","GTBV22SWNJ.ASWQEUR Medium REF LG",12.45,25,0],["Lg Electronics","CI5Z2423BN.CBKQEUZ","CI5Z2423BN.CBKQEUZ Induction",12.45,15,0],["Lg Electronics","GBBSJ20EPY.APYQEU","GBBSJ20EPY 2D BOTTOM FREEZER LG",12.45,23,0],["Lg Electronics","RH80V9AV2N.BBWQKHS","RH80V9AV2N.BBWQKHS Clothes Dryer",12.45,23,0],["Lg Electronics","GBBW322DPY.APYQUER","GBBW322DPY.APYQUER 2D Bottom Freezer LG",12.45,23,0],["Lg Electronics","GBBSJ20EEP.AEP\r\nQEUZ","GBBSJ20EEP.AEPQEUZ 2D Bottom Freezer",12.45,23,0],["Lg Electronics","GBBSJ10EPY.APY\r\nQEUZ","GBBSJ10EPY.APYQEUZ 2D Bottom Freezer",12.45,23,0],["Lg Electronics","GBBW726CEV.AEVQEU","GBBW726CEV 2D Bottom Freezer",12.45,20,0],["Lg Electronics","DF375HMS.ABMQ\r\nEHS","DF375HMS.ABMQEHS Dishwasher",12.45,18,0],["Lg Electronics","#147443","",12.45,18,0],["Lg Electronics","GTBV20PYZJD.AP\r\nYQEUR","GTBV20PYZJD.APYQEUR Medium REF",12.45,16,0],["Lg Electronics","GTBV20SWZJD.ASWQEUR","GTBV20SWZJD.ASWQEUR Medium REF",12.45,20,0],["Lg Electronics","WS5D7210S.CSTQEUZ","WS5D7210S Εντοιχιζόμενος Φούρνος 72L, A LG",12.45,22,0],["Lg Electronics","GBBW726CMB.AMBQEUR","GBBW726CMB.AMBQEUR 2D Bottom Freezer",12.45,20,0],["Lg Electronics","GTBV61PYBQD.APYQEUR","GTBV61PYBQD.APYQEUR Ultra X Large REF",12.45,30,0],["Lg Electronics","F2X50S9TBB.AEBQNHS","F2X50S9TBB.AEBQNHS Clothes Washer_Drum(DD) team_24",12.45,23,0],["Lg Electronics","RHX1009NWH.BGWQKHS","RHX1009NWH.BGWQKHS  Clothes Dryer",12.45,20,0],["Lg Electronics","GBBS322BPY.APYQEUZ","GBBS322BPY.APYQEUZ 2D Bottom Freezer",12.45,20,0],["Lg Electronics","RHX5010THB.AG 24 WQPHS","RHX5010THB.AG 24WQPHS X500, 10kg, Essence White+Black Panel,",12.45,25,0],["Lg Electronics","F4X5009TWB.AGWQPHS","F4X5009TWB.AGWQPHS Clothes Washer_Drum(DD)_Steam_24 LG",12.45,25,0],["Lg Electronics","W4X1085NWB.AGWQPHS","W4X1085NWB.AGWQPHS Clothes Washer_Drum(DD) _Steam_24",12.45,30,0],["Lg Electronics","GMBS30SDPY.APYQEUZ","GMBS30SDPY.APYQEUZ 4D F/D Swing",12.45,22,0],["Lg Electronics","RHX1009NWK.AGWQPHS","RHX1009NWK.AGWQPHS Clothes Dryer",12.45,20,0],["Lg Electronics","HT3Z2413S.CSTQEUZ","HT3Z2413S.CSTQEUZ TELESCOPIC  LG",12.45,20,0],["Lg Electronics","CK43.DEUSLLK","CK43.DEUSLLK Mini CD LG",12,0,0],["Lg Electronics","S60T.AEUSLLK","S60T.AEUSLLK Soundbar για TV 3.1 κανάλια S60T LG",12,15,0],["Lg Electronics","S60TR.AEUSLLK","S60TR.AEUSLLK Soundbar_OS LG",12,15,0],["Lg Electronics","SQM1.AEUSLLK","SQM1.AEUSLLK SOUNDBAR LG",12,0,0],["Lg Electronics","CK43N.DEUSLLK","CK43N.DEUSLLK SPEAKER MINI LG",12,0,0],["Lg Electronics","32LQ630B6LA.API","32LQ630B6LA.API LED LCD TV 32(HD)",5,8,0],["Lg Electronics","43NANO766QA.API","43NANO766QA.API LED LCD TV43 (UD)",5,2,0],["Lg Electronics","75UR78006LK.API","75UR78006LK.API LED 4K UHD SMART 75\" TV LG",5,11,0],["Lg Electronics","65UR81006LJ.API","65UR81006LJ.API LED LCD TV 65(UD) LG",5,13,0],["Lg Electronics","55UR81006LJ.API","55UR81006LJ.API LED LCD TV55(UD",5,10,0],["Lg Electronics","43UR78006LK.API","43UR78006LK.API LED LCD TV 43 (UD)",5,12,0],["Lg Electronics","55NANO816QA.API","55NANO816QA.API LED LCD TV55 (UD)",5,10,0],["Lg Electronics","55NANO82T6B.API","55NANO82T6B.API Τηλεόραση 55 ιντσών NanoCell 4K Smart TV LG",5,12,0],["Lg Electronics","55UT81006LA.API","55UT81006LA.API Τηλεόραση 55 ιντσών UHD UT81 4K Smart TV LG",5,19,0],["Lg Electronics","75UT81006LA.API","75UT81006LA.API LED LCD TV 75 (UD)",5,10,0],["Lg Electronics","75NANO81A6A.A\r\nPI","75NANO81A6A.API LED LCD TV 75 (UD)",5,19,0],["Lg Electronics","55UA75006LA.API","55UA75006LA.API LED LCD TV 55 (UD)",5,2,0],["Lg Electronics","55UA73006LA.APIQ","55UA73006LA.APIQ LED LCD TV 55(O/S, UD)",5,2,0],["Lg Electronics","55QNED70A6A.A\r\nPI","55QNED70A6A.API LED LCD TV 55 (UD)",5,19,0],["Lg Electronics","65QNED70A6A.API","65QNED70A6A.API LED LCD TV 65 (UD)",5,14,0],["Lg Electronics","65NANO81A6A.API","65NANO81A6A.API LED LCD TV 65 (UD)",5,14,0],["Lg Electronics","86UA75006LA.APIQ","86UA75006LA.APIQ LED LCD TV 86 (O/S.UD) LG",5,17,0],["Lg Electronics","43UA73006LA.APIQ","43UA73006LA.APIQ LED LCD TV43 (O/S,UD)",5,3,0],["Lg Electronics","50UA75006LA.API","50UA75006LA.API  LED LCD TV 50(UD)  LG",5,5,0],["Lg Electronics","65UA75006LA.API","65UA75006LA.API  LED LCD TV65(UD)",5,2,0],["Lg Electronics","43NANO81A6A.API","43NANO81A6A.API LED LCD TV 43 (UD)",5,5,0],["Lg Electronics","50NANO81A6A.API","50NANO81A6A.API LED LCD TV 50(UD)",5,4.5,0],["Lg Electronics","43QNED70A6A.API","43QNED70A6A.API LED LCD TV 43 (UD) LG",5,5,0],["Lg Electronics","43UA75006LA.API","43UA75006LA.API LED LCD TV 43 (UD)",5,3,0],["Lg Electronics","55NANO81A6A.API","55NANO81A6A.API LED LCD TV 55 (UD)",5,21,0],["Lg Electronics","S20A.CEUSLLK","S20A.CEUSLLK SOUNDBAR OS LG",5,15,0],["Lg Electronics","50QNED70A6A.API","50QNED70A6A.API  LED LCD TV 50 (UD)",5,5,0],["Lg Electronics","43QNED81B6C.API","43QNED81B6C.API LED LCD TV 43 (UD)",5,4.5,0],["Lg Electronics","50NU850B6LA.API","50NU850B6LA.API LED LCD TV 50 (UD)",5,15,0],["Lg Electronics","50QNED8MB6C.API","50QNED8MB6C.API LED LCD TV 50 (UD)",5,15,0],["Lg Electronics","55NU850B6LA.API","55NU850B6LA.API LED LCD TV 55 (UD)",5,2,0],["Lg Electronics","65QNED72B6B.API","65QNED72B6B.API LED LCD TV 65 (UD)",5,11.5,0],["Lg Electronics","43QNED72B6B.API","43QNED72B6B.API LED LCD TV 43 (UD)",5,9,0],["Lg Electronics","55QNED72B6B.API","55QNED72B6B.API LED LCD TV 55 (UD) LG",5,9,0],["Lg Electronics","65NU850B6LA.API","65NU850B6LA.API LED LCD TV 65 (UD) LG",5,2,0],["Lg Electronics","50QNED72B6B.API","50QNED72B6B.API LED LCD TV 50 (UD)",5,10,0],["Lg Electronics","65QNED81B6A.API","65QNED81B6A.API LED LCD TV 65 (UD)",5,10.5,0],["Lg Electronics","55QNED81B6A.API","55QNED81B6A.API LED LCD TV 55 (UD) LG",5,8.5,0],["Lg Electronics","55QNED8MB6C.API","55QNED8MB6C.API LED LCD TV 55 (UD)",5,15,0],["Lg Electronics","85NU850B6LA.API","85NU850B6LA.API LED LCD TV 85 (UD)",5,15,0],["Lg Electronics","65QNED8MB6C.API","65QNED8MB6C.API LED LCD TV 65 (UD)",5,15,0],["Lg Electronics","75NU850B6LA.API","75NU850B6LA.API LED LCD TV 75(UD)",5,15,0],["Samsung","VS80F28DES/GE","VS80F28DES/GE VCS,SEPOL,220-240V/50-60HZ,770,MULTI CYC",40,0,0],["Samsung","VS15A6031R1/GE","VS15A6031R1/GE ΣΚΟΥΠΑ STICK JET 60 150W MINT",30,0,0],["Samsung","VS15A60AGR5/GE","VS15A60AGR5/GE Jet65 Stick VC Σκούπα Χειρός με Digital Inver",29,0,0],["Samsung","HW-Q600F/EN","HW-Q600F/EN Ηχομπάρα,Dolby Atmos,3.1.2 ch,320W",20,0,0],["Samsung","WF18T8000GW/LV","WF18T8000GW/LV ΠΛΥΝΤΗΡΙΟ 18 KG ECO BUBBLE ΑΤΜΟΣ WIFI SAMSUNG",13.37,14,0],["Samsung","DV90BB7445GBS6","DV90BB7445GBS6 Στεγνωτήριο με AI Dry, 9 kg, Samsung",13.37,13,0],["Samsung","RB38C602CSA/EF","RB38C602CSA/EF Ψυγ/κτης 203χ60,BMF,C, Metal Graphite, W",13.37,15,0],["Samsung","WW80CG04DAELE","WW80CG04DAELE FWM.SEB.LV.8 SAMSUNG",13.37,20,0],["Samsung","WW80CGC04DAELE","WW80CGC04DAELE Πλυντήριο 8kg,EB,Ατμός,Άσπρο,Wifi, A",13.37,20,0],["Samsung","RB38C7B6CS9/EF","RB38C7B6CS9/EF Ψυγ/κτης 203χ60,BESPOKE,MC,C,Wine Self,I",13.37,12,0],["Samsung","RB38C6B2E22/EF","RB38C6B2E22/EF Ψυγ/κτης 203x60,BESPOKE,E Grade,WiFi,Bla",13.37,13,20],["Samsung","RB38C7B6AS9/EF","RB38C7B6AS9/EF Ψυγ/κτης 203χ60,BESPOKE,MC,A,Wine Self,I",13.37,12,0],["Samsung","RB38C7B5DB1/EF","RB38C7B5DB1/EF Ψυγ/κτης 203χ60,BESPOKE,D,Metal Back,Bla",13.37,10,0],["Samsung","RB38C600ESA/EF","RB38C600ESA/EF RLF 382.2.220V 50/60HZ",13.37,15,0],["Samsung","RB53DG703EB1EF","Ψυγειοκαταψύκτης RB53DG703EB1EF 538 L Ανθρακί SAMSUNG",13.37,25,0],["Samsung","RB50DG602ES9EF","Ψυγειοκαταψύκτης RB50DG602ES9EF 508 L Ασημί μεταλλικό SAMSUN",13.37,10,0],["Samsung","WW11DB7B94GBU4","Πλυντήριο ρούχων 11 kg WW11DB7B94GBU4 Μαύρο SAMSUNG",13.37,20,0],["Samsung","WW11DG5B25AELE","WW11DG5B25AELE Πλυντήριο,11kg,A Grade , White",13.37,23,0],["Samsung","WW11DG6B85LEU4","WW11DG6B85LEU4 Πλυντήριο,11kg, A Grade, AD,White",13.37,20,0],["Samsung","RS65DG5403S9EF","RS65DG5403S9EF Ντουλάπα, Ε ,Inox, E ,Wifi ,Non Plumbing",13.37,15,0],["Samsung","RT62K711RSL/ES","RT62K711RSL/ES Ψυγείο, 620L, E, 1.86M,Stainless Steel SAMSUN",13.37,10,0],["Samsung","WW90DG6U85LKU4","WW90DG6U85LKU4 ΠΛΥΝΤΗΡΙΟ 9KG ,AD, ΑΤΜΟΣ, Α-10%, ΛΕΥΚΟ",13.37,25,0],["Samsung","DV80CGC2B0AELE","DV80CGC2B0AELE Στεγνωτηριο , 8kg , A+++ , HP , Wif",13.37,20,0],["Samsung","RT31CG5624S9ES","RT31CG5624S9ES Δίπορτο ψυγείο,308lt,E,Refined Inox",13.37,12,0],["Samsung","RT35CG5644S9ES","RT35CG5644S9ES Δίπορτο ψυγείο,348lt,E,Refined Inox SAMSUNG",13.37,12,0],["Samsung","DV90DG52A0ABLE","DV90DG52A0ABLE ΣΤΕΓΝΩΤΗΡΙΟ 9KG ,HP, Α+++, ΜΑΥΡΟ",13.37,20,0],["Samsung","DV90DG52A0AELE","DV90DG52A0AELE ΣΤΕΓΝΩΤΗΡΙΟ 9KG ,HP, Α+++, ΛΕΥΚΟ",13.37,20,0],["Samsung","DV90DB7845GBU4","DV90DB7845GBU4 Στεγνωτήριο,9kg,B,BESPOKE,HP,AI,Μαύρο",13.37,15,0],["Samsung","WW10FG6U94LBU4","WW10FG6U94LBU4 Πλυντήριο 10kg, A, AD, AI Wash, Ατμός, Μ",13.37,30,0],["Samsung","WW10FG5U34AELE","WW10FG5U34AELE Πλυντήριο 10kg, A, EB, Ατμός, Άσπρο,Wif",13.37,28,0],["Samsung","WD90DB7B85GWU4","WD90DB7B85GWU4 9+6 kg Combo με SmartThings AI Energy Mode κα",13.37,20,0],["Samsung","RS57DG410EB4EF","RS57DG410EB4EF 2πορτη Ντουλάπα, 578lt, E, Wifi,Black Do",13.37,35,0],["Samsung","WD90HG6U94BBU4","WD90HG6U94BBU4 Πλυν/Στεγν,9/6kg,ΑΙ,Steam,Wifi,ΜαύροΠλυν/Στεγ",13.37,15,25],["Samsung","WD90HG5U34BELE","WD90HG5U34BELE Πλυντήριο - Στεγνωτήριο 9kg/6kg Sasmsung",13.37,15,25],["Samsung","UE55CU8572UXXH","UE55CU8572UXXH 55\" Crystal UHD 4K CU8500 Smart TV (2023) SAM",10,0,0],["Samsung","QE43Q60CAUXXH","QE43Q60CAUXXH 43\" QLED 4K Q60C Smart TV (2023) SAMSUNG",5,4,0],["Samsung","QE75Q70DATXXH","QE75Q70DATXXH 75\" QLED 4K Q70D Smart TV (2024) SAMSUNG",5,4,0],["Samsung","QE75Q60DAUXXH","QE75Q60DAUXXH 75\" QLED 4K Q60D Smart TV (2024) SAMSUNG",5,4,0],["Samsung","QE65Q70DATXXH","QE65Q70DATXXH 65\" QLED 4K Q70D Smart TV (2024) SAMSUNG",5,4,0],["Samsung","QE65Q60DAUXXH","QE65Q60DAUXXH 65\" QLED 4K Q60D Smart TV (2024) SAMSUNG",5,4,0],["Samsung","QE55Q70DATXXH","QE55Q70DATXXH 55\" QLED 4K Q70D Smart TV (2024) SAMSUNG",5,4,0],["Samsung","QE55Q60DAUXXH","QE55Q60DAUXXH 55\" QLED 4K Q60D Smart TV (2024) SAMSUNG",5,4,0],["Samsung","QE50Q60DAUXXH","QE50Q60DAUXXH 50\" QLED 4K Q60D Smart TV (2024) SAMSUNG",5,4,0],["Samsung","QE43Q60DAUXXH","QE43Q60DAUXXH 43\" QLED 4K Q60D Smart TV (2024) SAMSUNG",5,4,0],["Samsung","UE85DU8072UXXH","UE85DU8072UXXH 85\" Crystal UHD 4K Smart TV (2024) SAMSUNG",5,0,0],["Samsung","UE65DU8072UXXH","UE65DU8072UXXH 65\" Crystal UHD 4K Smart TV (2024) SAMSUNG",5,0,0],["Samsung","UE55DU8072UXXH","UE55DU8072UXXH 55\" Crystal UHD 4K Smart TV (2024) SAMSUNG",5,0,0],["Samsung","UE50DU8072UXXH","UE50DU8072UXXH 50\" Crystal UHD 4K Smart TV (2024) SAMSUNG",5,0,0],["Samsung","UE43DU8072UXXH","UE43DU8072UXXH 43\" Crystal UHD 4K Smart TV (2024) SAMSUNG",5,0,0],["Samsung","UE85DU7172UXXH","UE85DU7172UXXH Crystal UHD DU7000 4K Tizen OS Smart TV 85\" 2",5,0,0],["Samsung","UE75DU7172UXXH","UE75DU7172UXXH Crystal UHD DU7000 4K Tizen OS Smart TV 75\" 2",5,0,0],["Samsung","UE65DU7172UXXH","UE65DU7172UXXH Crystal UHD DU7000 4K Tizen OS Smart TV 65\" 2",5,10,0],["Samsung","UE55DU7172UXXH","UE55DU7172UXXH Crystal UHD DU7000 4K Tizen OS Smart TV 55\" 2",5,0,0],["Samsung","UE50DU7172UXXH","UE50DU7172UXXH Crystal UHD DU7000 4K Tizen OS Smart TV 50\" 2",5,0,0],["Samsung","UE43DU7172UXXH","UE43DU7172UXXH Crystal UHD DU7000 4K Tizen OS Smart TV 43\" 2",5,11,0],["Samsung","UE75DU8572UXXH","UE75DU8572UXXH Crystal UHD DU8500 4K Tizen OS Smart TV 75\" 2",5,0,0],["Samsung","UE65DU8572UXXH","UE65DU8572UXXH Crystal UHD DU8500 4K Tizen OS Smart TV 65\" 2",5,0,0],["Samsung","UE55DU8572UXXH","UE55DU8572UXXH Crystal UHD DU8500 4K Tizen OS Smart TV 55\" 2",5,0,0],["Samsung","UE50DU8572UXXH","UE50DU8572UXXH Crystal UHD DU8500 4K Tizen OS Smart TV 50\" 2",5,0,0],["Samsung","UE43DU8572UXXH","UE43DU8572UXXH Crystal UHD DU8500 4K Tizen OS Smart TV 43\" 2",5,0,0],["Samsung","QE85QN70FAUXXH","Samsung Neo QLED 4K QE85QN70FAUXXH Mini LED AI TV",5,0,0],["Samsung","QE75QN70FAUXXH","Samsung Neo QLED 4K QE75QN70FAUXXH Mini LED AI TV",5,0,0],["Samsung","QE65QN70FAUXXH","Samsung Neo QLED 4K QE65QN70FAUXXH Mini LED AI TV",5,0,0],["Samsung","QE55QN70FAUXXH","Samsung Neo QLED 4K QE55QN70FAUXXH Mini LED AI TV",5,0,0],["Samsung","UE75U8072FUXXH","UE75U8072FUXXH LED TV HUNGARY SAMSUNG",5,0,0],["Samsung","UE65U8072FUXXH","UE65U8072FUXXH LED TV HUNGARY SAMSUNG",5,0,0],["Samsung","UE55U8072FUXXH","UE55U8072FUXXH LED TV HUNGARY SAMSUNG",5,0,0],["Samsung","QE43Q8FAAUXXH","QE43Q8FAAUXXH ΤΗΛ/ΣΗ 43'', QLED 4K,Q8F",5,0,0],["Samsung","QE65Q8FAAUXXH","QE65Q8FAAUXXH ΤΗΛ/ΣΗ 65'', QLED 4K,Q8F",5,0,0],["Samsung","QE55Q8FAAUXXH","QE55Q8FAAUXXH ΤΗΛ/ΣΗ 55'', QLED 4K,Q8F",5,0,0],["Samsung","UE85U8072FUXXH","UE85U8072FUXXH LED TV HUNGARY UWS51/U85F SAMSUNG",5,0,0],["Samsung","UE43U8072FUXXH","UE43U8072FUXXH LED TV UE43U8072FU.43 HUNGARY",5,0,0],["Samsung","QE50Q8FAAUXXH","QLED TV QE50Q8FAAUXXH 50 HUNGARY  QW50/Q50F",5,0,0],["Samsung","QE75Q8FAAUXXH","QLED  TV QE75Q8FAAU 50 HUNGAR",5,0,0],["Samsung","UE50U8072FUXX","UE50U8072FUXX LED TV HUNGARY UWS50/U50F SAMSUNG",5,0,0],["Samsung","UE32H5002FKXXH","LED TV UE32H5002FKXXH 32.HUNGARY UWB50/U32F SAMSUNG",5,15,0],["Samsung","UE32F6002FKXXH","UE32F6002FKXXH LED TV  HUNGARY  UWB50/U32F",5,0,0],["Samsung","QE55Q6FAAUXXH","QE55Q6FAAUXXH QLED TV QWS51/Q55F  SAMSUNG",5,0,0],["Samsung","QE75Q6FAAUXXH","QE75Q6FAAUXXH QLED TV HUNGARY QWS51/Q75 SAMSUNG",5,0,0],["Samsung","QE65Q6FAAUXXH","QE65Q6FAAUXXH QLED TV HUNGARY QWS51/Q65 SAMSUNG",5,0,0],["Samsung","UE85M80HAUXXH","UE85M80HAUXXH Mini LED M80H 4K Samsung Vision AI Smart TV 20",5,20,0],["Samsung","UE75M80HAUXXH","UE75M80HAUXXH Mini LED M80H 4K Samsung Vision AI Smart TV 20",5,20,0],["Samsung","UE65M80HAUXXH","UE65M80HAUXXH Mini LED M80H 4K Samsung Vision AI Smart TV 20",5,20,0],["Samsung","UE55M80HAUXXH","UE55M80HAUXXH Mini LED M80H 4K Samsung Vision AI Smart TV 20",5,20,0],["Samsung","UE85M70HAUXXH","UE85M70HAUXXH Mini LED M70H 4K Samsung Vision AI Smart TV 20",5,20,0],["Samsung","UE75M70HAUXXH","UE75M70HAUXXH Mini LED M70H 4K Samsung Vision AI Smart TV 20",5,20,0],["Samsung","UE65M70HAUXXH","UE65M70HAUXXH Mini LED M70H 4K Samsung Vision AI Smart TV 20",5,20,0],["Samsung","UE55M70HAUXXH","UE55M70HAUXXH Mini LED M70H 4K Samsung Vision AI Smart TV 20",5,20,0],["Samsung","UE50M70HAUXXH","UE50M70HAUXXH Mini LED M70H 4K Samsung Vision AI Smart TV 20",5,15,0],["Samsung","UE43M70HAUXXH","UE43M70HAUXXH Mini LED M70H 4K Samsung Vision AI Smart TV 20",5,15,0],["Samsung","QE85QN70HAUXXH","QE85QN70HAUXXH 85\" Neo QLED QN70H 4K Samsung Vision AI Smart",5,0,0],["Samsung","QE75QN70HAUXXH","QE75QN70HAUXXH 75\" Neo QLED QN70H 4K Samsung Vision AI Smart",5,6,0],["Samsung","QE65QN70HAUXXH","QE65QN70HAUXXH 65\" Neo QLED QN70H 4K Samsung Vision AI Smart",5,6,0],["Samsung","QE55QN70HAUXXH","QE55QN70HAUXXH 55\" Neo QLED QN70H 4K Samsung Vision AI Smart",5,6,0],["Samsung","QE50QN70HAUXXH","QE50QN70HAUXXH 50\" Neo QLED QN70H 4K Samsung Vision AI Smart",5,6,0],["Samsung","QE43QN70HAUXXH","QE43QN70HAUXXH 43\" Neo QLED QN70H 4K Samsung Vision AI Smart",5,6,0],["Samsung","UE85U8072HUXXH","UE85U8072HUXXH 85\" Crystal UHD U8000H 4K Samsung Vision AI S",5,20,0],["Samsung","UE75U8072HUXXH","UE75U8072HUXXH 75\" Crystal UHD U8000H 4K Samsung Vision AI S",5,20,0],["Samsung","UE65U8072HUXXH","UE65U8072HUXXH 65\" Crystal UHD U8000H 4K Samsung Vision AI S",5,20,0],["Samsung","UE55U8072HUXXH","UE55U8072HUXXH 55\" Crystal UHD U8000H 4K Samsung Vision AI S",5,20,0],["Samsung","UE50U8072HUXXH","UE50U8072HUXXH 50\" Crystal UHD U8000H 4K Samsung Vision AI S",5,15,0],["Samsung","UE43U8072HUXXH","UE43U8072HUXXH 43\" Crystal UHD U8000H 4K Samsung Vision AI S",5,15,0],["Samsung","UE27F6002FKXXH","UE27F6002FKXXH 27\" Full HD F6000 Smart TV (2025) SAMSUNG",5,20,0],["Samsung","QE75Q7FAAUXXH","QE75Q7FAAUXXH QLED TV HUNGARY SAMSUNG",4,0,0],["Samsung","QE50Q7FAAUXXH","QE50Q7FAAUXXH QLED TV SAMSUNG",4,0,0],["Samsung","QE43Q7FAAUXXH","QE43Q7FAAUXXH QLED TV HUNGARY SAMSUNG",4,0,0],["Samsung","QE65Q7FAAUXXH","QE65Q7FAAUXXH QLED TV HUNGARY SAMSUNG",4,0,0],["Samsung","QE55Q7FAAUXXH","QE55Q7FAAUXXH QLED TV HUNGARY SAMSUNG",4,0,0],["Samsung","QE85Q7FAAUXXH","QE85Q7FAAUXXH QLED TV QE85Q7FAAU.85 HUNGARY QWD51/Q85F",4,0,0],["Samsung","QE85Q8FAAUXXH","QE85Q8FAAUXXH QLED TV QWD50/Q85F SAMSUNG",4,0,0],["Δημητριου","#120533","",16,0,0],["Δημητριου","734031","UTN-12CH TOYOTOMI UMI IN 12K",13,0,0],["Δημητριου","#136819","",13,0,0],["Δημητριου","675105","CTN-335BRM TOYOTOMI ERAI BLUE IN ΔΗΜΗΤΡΙΟΥ",13,4,0],["Δημητριου","#140020","",13,4,0],["Δημητριου","675037","CTN-328W TOYOTOMI ERAI WHITE IN ΔΗΜΗΤΡΙΟΥ",12,0,0],["Δημητριου","#125075","",12,0,0],["Δημητριου","734437","GTN-09CMB TOYOTOMI GOSAI BL. IN 09K",12,0,0],["Δημητριου","#141221","",12,0,0],["Δημητριου","675044","CTN-356W TOYOTOMI ERAI WHITE IN ΔΗΜΗΤΡΙΟΥ",10,0,0],["Δημητριου","#125077","",10,0,0],["Δημητριου","675109","CTN-371BRM TOYOTOMI ERAI BLUE IN ΔΗΜΗΤΡΙΟΥ",10,0,0],["Δημητριου","#133191","",10,0,0],["Δημητριου","675107","CTN-356BRM TOYOTOMI ERAI BLUE IN ΔΗΜΗΤΡΙΟΥ",10,0,0],["Δημητριου","#133899","",10,0,0],["Δημητριου","675103","CTN-328BRM TOYOTOMI ERAI BLUE IN ΔΗΜΗΤΡΙΟΥ",10,7,0],["Δημητριου","#137130","",10,7,0],["Δημητριου","745148","UTN-22CH TOYOTOMI UMI IN 22K",10,15,0],["Δημητριου","#144035","",10,15,0],["Δημητριου","790599","GTN-09CMWAI TOYOTOMI GOSAI W IN 09K AI ΔΗΜΗΤΡΙΟΥ",10,0,0],["Δημητριου","#152539","",10,0,0],["Δημητριου","734439","GTN-12CMB TOYOTOMI GOSAI BL. IN 12K",9,0,0],["Δημητριου","#141223","",9,0,0],["Δημητριου","675041","CTN-335W TOYOTOMI ERAI WHITE IN ΔΗΜΗΤΡΙΟΥ",8,0,0],["Δημητριου","#124793","",8,0,0],["Δημητριου","675048","CTN-371W TOYOTOMI ERAI WHITE IN ΔΗΜΗΤΡΙΟΥ",8,0,0],["Δημητριου","#133003","",8,0,0],["Δημητριου","756914","TAN-09IG (TOYOTOMI IKIGAI 09K IN) ΔΗΜΗΤΡΙΟΥ",8,0,0],["Δημητριου","#142220","",8,0,0],["Δημητριου","756918","TAN-18IG (TOYOTOMI IKIGAI 18K IN)",8,8,0],["Δημητριου","#143129","",8,8,0],["Δημητριου","734033","UTN-18CH TOYOTOMI UMI IN 18K ΔΗΜΗΤΡΙΟΥ",8,15,0],["Δημητριου","#143298","",8,15,0],["Δημητριου","734036","UTN-24CH TOYOTOMI UMI IN 24K ΔΗΜΗΤΡΙΟΥ",8,15,0],["Δημητριου","#144444","",8,15,0],["Δημητριου","790691","GTN-18CMBAI TOYOTOMI GOSAI B IN 18K AI",8,0,0],["Δημητριου","#156841","",8,0,0],["Δημητριου","675115","CTN-356BV TOYOTOMI ERAI BLACK IN",7,0,0],["Δημητριου","#128759","",7,0,0],["Δημητριου","756920","TAN-24IG (TOYOTOMI IKIGAI 24K IN)",7,9,0],["Δημητριου","#143131","",7,9,0],["Δημητριου","756916","TAN-12IG (TOYOTOMI IKIGAI 12K IN) ΔΗΜΗΤΡΙΟΥ",6,0,0],["Δημητριου","#142185","",6,0,0],["Δημητριου","790693","GTN-24CMBAI TOYOTOMI GOSAI B IN 24K AI",6,0,0],["Δημητριου","#150670","",6,0,0],["Δημητριου","729481","TOYOTOMI OTN-09QINV ORA IN ΔΗΜΗΤΡΙΟΥ",4,0,0],["Δημητριου","#136291","",4,0,0],["Δημητριου","765189","TOYOTOMI OTN-12Q25INV ORA IN ΔΗΜΗΤΡΙΟΥ",4,0,0],["Δημητριου","#145025","",4,0,0],["Δημητριου","675111","CTN-328BV TOYOTOMI ERAI BLACK IN ΔΗΜΗΤΡΙΟΥ",3,12,0],["Δημητριου","#125243","",3,12,0],["Δημητριου","675113","CTN-335BV TOYOTOMI ERAI BLACK IN ΔΗΜΗΤΡΙΟΥ",3,7,0],["Δημητριου","#125245","",3,7,0],["Δημητριου","675118","CTN-371BV TOYOTOMI ERAI BLACK IN",3,0,0],["Δημητριου","#131687","",3,0,0],["Δημητριου","790685","GTN-24CMWAI TOYOTOMI GOSAI W IN 24K AI ΔΗΜΗΤΡΙΟΥ",3,0,0],["Δημητριου","#150304","",3,0,0],["Δημητριου","790683","GTN-18CMWAI TOYOTOMI GOSAI W IN 18K AI ΔΗΜΗΤΡΙΟΥ",3,3,0],["Δημητριου","#150370","",3,3,0],["Βερσουνι","889003480300","PSG8130/80 ΣΥΣΤΗΜΑ ΣΙΔΕΡΩΜΑΤΟΣ 8,5 bar ΦΙΛΙΠΣ",6,17.5,0],["Βερσουνι","889021830270","PSG3000/30 STEAM GENERATOR HV PURPLE",6,0,0],["Βερσουνι","883824309010","FC8243/09 ΗΛ.ΣΚΟΥΠΑ, ΚΟΚΚΙΝΗ, ΗΛ ΦΙΛΙΠΣ",5,12.59,0],["Βερσουνι","889966030400","GC9660/30 Σ.ΣΙΔΕΡΩΜΑΤΟΣ 7,5Β,ΜΩΒ ΦΙΛΙΠΣ",5,10,0],["Βερσουνι","889968280400","GC9682/80 ΣΥΣΤ ΣΙΔΕΡΩΜ ELITE PLUS 8 ΦΙΛΙΠΣ",5,20,0],["Βερσουνι","889793330300","GC7933/30 ΣΥΣΤ.ΣΙΔΕΡ. PERF. CARE CO ΦΙΛΙΠΣ",5,12,0],["Βερσουνι","889793330010","GC7933/30 ΣΥΣΤ.ΣΙΔΕΡ PERF CARE",5,12,0],["Βερσουνι","889968280290","GC9682/80 ΣΥΤ ΣΙΔΕΡΩΜ ELITE PLUS 8BAR ΦΙΛΙΠΣ ΑΕ",5,20,0],["Βερσουνι","889966030380","GC9660/30 Σ.ΣΙΔΕΡΩΜΑΤΟΣ 7,5Β,ΜΩΒ ΛΕΥΚΟ",5,10,0],["Βερσουνι","889965080380","GC9650/80 ΣΥΣΤΗΜΑ ΣΙΔΕΡ. 7,5BAR ΦΙΛΙΠΣ",5,21,0],["Βερσουνι","882928070270","HD9280/70 Πολυμάγειρας Airfryer XL WB",5,20,0],["Βερσουνι","882920090270","HD9200/90 Πολυμάγειρας Airfryer 800γρ ΦΙΛΙΠΣ",5,5,0],["Βερσουνι","883933009010","FC9333/09 ΗΛ. ΣΚΟΥΠΑ POWERPRO COMPACT",5,3,0],["Βερσουνι","#119127","",5,4,0],["Βερσουνι","882925560010","HD9255/60 Πολυμάγειρας Airfryer WiFi 800 ΦΙΛΙΠΣ",5,4,0],["Βερσουνι","889006970270","DST7012/70 Ατμοσίδερο AZUR  2600W",5,8,0],["Βερσουνι","882928593010","HD9285/93 Πολυμάγειρας Airfryer XXL Wifi",5,39.38,0],["Βερσουνι","688001000075","CX5120/11 ΘΕΡΜΑΝΤΙΚΟ ΔΑΠΕΔΟΥ ΒΕΡΣΟΥΝΙ",5,10,0],["Βερσουνι","882927066010","HD9270/66 Πολυμαγειρας Airfryer 1200gr.",5,30.02,0],["Βερσουνι","883933309010","FC9333/09 ΗΛ.ΣΚΟΥΠΑ POWERPRO COMPACT ΒΕΡΣΟΥΝΙ",5,3,0],["Βερσουνι","68801001025","STH3010/30 ΣΥΣΚΕΥΗ ΑΤΜΟΥ  ΧΕΙΡΟΣ ΜΩΒ",5,12,0],["Βερσουνι","68801000835","NA231/00 ΠΟΛΥΜΑΓΕΙΡΑΣ AIRFRYER 8.2L",5,2,0],["Βερσουνι","688001001202","XD8122/10 ΣΚΟΥΠΑ ΜΕ ΣΑΚΟΥΛΑ LED ΜΑΥΡΗ ΒΕΡΣΟΥΝΙ",5,3,0],["Βερσουνι","688001000626","D9200/90 ΠΟΛΥΜΑΓΕΙΡΑΣ AIRFRYER 800γρ",5,5,0],["Βερσουνι","882884300010","EP0820/00 ΜΗΧΑΝΗ ΕΣΠΡΕΣΣΟ ΣΕΙΡΑ 800 ΒΕΡΣΟΥΝΙ",5,10,0],["Βερσουνι","688001000022","XC2011/01 ΣΚΟΥΠΑ ΧΕΙΡΟΣ ΣΤΙΚ 40 Λ",5,7,0],["Βερσουνι","688001000878","NA342/00 ΠΟΛΥΜΑΓΕΙΡΑΣ AIRFRYER 7.2lt ΒΕΡΣΟΥΝΙ",5,21.24,0],["Βερσουνι","688001002963","XB1111/10 ΣΚΟΥΠΑ ΧΩΡΙΣ ΣΑΚΟΥΛΑ 800 ΑΣΠΡΗ",5,10,0],["Βερσουνι","882884500010","EP0824/00 ΜΗΧΑΝΗ ΕΣΠΡΕΣΣΟ ΒΕΡΣΟΥΝΙ",5,20,0],["Βερσουνι","883660309010","XB2125/09 ΣΚΟΥΠΑ ΧΩΡ. ΣΑΚ.ΜΠΛΕ 1,3L ΒΕΡΣΟΥΝΙ",5,30,0],["Βερσουνι","#147780","",5,20,0],["Βερσουνι","688001006164","EP0820/00 ΜΗΧΑΝΗ ΕΣΠΡΕΣΣΟ ΣΕΙΡΑ 800 ΒΕΡΣΟΥΝΙ",5,10,0],["Βερσουνι","688001000701","FC9333/09 ΗΛ.ΣΚΟΥΠΑ POWERPRO COMPACT ΒΕΡΣΟΥΝΙ",5,3,0],["Βερσουνι","688001003628","PSG7200/20 ΣΥΣΤΗΜΑ ΣΙΔΕΡΩΜ. 8,5BAR ΓΑΛΑΖ ΒΕΡΣΟΥΝΙ",5,7,0],["Βερσουνι","688001004880","PSG8200/70 ΣΥΣΤΗΜΑ ΣΙΔΕΡΩΜ. 9 BAR ΠΡΑΣΙΝ ΒΕΡΣΟΥΝΙ",5,6,0],["Βερσουνι","688001003635","PSG7300/20 ΣΥΣΤΗΜΑ ΣΙΔΕΡΩΜ. 8.5 BAR M/XP ΒΕΡΣΟΥΝΙ",5,7,0],["Βερσουνι","889015180270","DST7510/80 ΑΤΜΟΣΙΔΕΡΟ 3200W ΜΑΥΡΟ-ΧΡΥΣΟ ΒΕΡΣΟΥΝΙ",5,10,0],["Βερσουνι","688001002633","NA231/00 ΠΟΛΥΜΑΓΕΙΡΑΣ AIRFRYER 6.2L",5,2,0],["Βερσουνι","688001007029","PSG4020/20 ΣΥΣΤΗΜΑ ΣΙΔΕΡΩΜΑΤΟΣ 6.5BAR",5,2,0],["Βερσουνι","688001006700","PSG6023/20 ΣΥΣΤΗΜΑ ΣΙΔΕΡΩΜΑΤΟΣ 6.5 ΒΑR MΠΛΕ",5,7,0],["Candy","39001482","BR71_BR30011 700W ΣΚΟΥΠΕΣ HOOVER",15,8,0],["Candy","33900666","PCT25CB CH64CCB ΦΟΥΡΝΟI ΚΑΤΩ ΠΑΓΚΟΥ CANDY",15,10,0],["Candy","31010538","CSWS 4852DWE/1-S ΠΛΥΝΤΗΡΙΟ ΡΟΥΧΩΝ CANDY",15,20,0],["Candy","31010520","CS04 1075TE/1-S ΠΛΥΝΤΗΡΙΟ ΡΟΥΧΩΝ CANDY",15,7,0],["Candy","33802992","CI633C/E1 ΕΣΤΙΑ CANDY",15,7,0],["Candy","38000974","CMGA25TNDB ΦΟΥΡΝΟΙ ΜΙΚΡΟΚΥΜΑΤΩΝ CANDY",15,5,0],["Candy","38000975","CMGA23TNDB ΦΟΥΡΝΟΙ ΜΙΚΡΟΚΥΜΑΤΩΝ CANDY",15,5,0],["Candy","39400986","HF322TP 011 Σκούπα Stick HOOVER",15,25.48,0],["Candy","38290207","HHP50CA011 ΚΑΘΑΡΙΣΤΗΣ ΑΕΡΑ ΗΟΟVER",15,8,0],["Candy","39401007","HF 110P 011 ΣΚΟΥΠΕΣ CANDY HOOVER",15,15,0],["Candy","31018675","CSOW61066TWMB6-S ΠΛ ΡΟΥΧΩΝ CANDY",15,20,0],["Candy","39401006","HF103X 011 ΣΚΟΥΠΑ CANDY HOOVER",15,14.44,0],["Candy","31019280","CSOW4966TWM/1-S  ΠΛΥΝΤΗΡΙΟ-ΣΤΕΓΩΝΗΤΡΙΟ 9+6  CANDY",15,20,0],["Candy","31018677","CSO 496TWMB6/1-S ΠΛ ΡΟΥΧΩΝ CANDY",15,7,0],["Candy","31020177","BR 410B8-S ΠΛΥΝΤΗΡΙΟ 10 kg PROWASH 500 CANDY",15,7,0],["Candy","31020089","HES14114TWM5/1-S ΠΛΥΝΤΗΡΙΟ ΡΟΥΧΩΝ CANDY",15,11.65,0],["Candy","31020188","TCA283D2-S στενο ΤΟΡ 8κιλο NEW CANDY  D ENERGY",15,20,0],["Candy","39002254","HE330ALG 011",15,20,0],["Candy","39002328","HE105HM 011 ΣΚ. HOOVER",15,20,0],["Candy","33704370","F IDCP N615 L ΦΟΥΡΝΟΙ ΕΝΤΟΙΧΙΖΟΜΕΝΟΙ CANDY",15,20,0],["Candy","31102854","CSE H8ELE-S ΣΤΕΓΝΩΤΗΡΙΑ CANDY",15,20,0],["Candy","38383017","HG250HP 011",15,20,0],["Candy","31020648","GD 48SB6-S ΠΛΥΝΤΗΡΙΟ ΡΟΥΧΩΝ CANDY",15,20,12],["Candy","39002348","ΗΕ210Η 011 ΣΚ. HOOVER",15,20,0],["Candy","39401098","HF210HXP 011 ΣΚ. HOOVER",15,15,0],["Candy","36800018","HW600 011",15,20,0],["Candy","31020966","GD 48SB6G-S  ΠΛΥΝΤ. ΡΟΥΧΩΝ 8ΚGR GREY  CANDY",15,20,0],["Candy","31103033","BP 9N2BCX-S ΣΤΕΓΝΩΤΗΡΙΟ 9KG  CANDY",15,20,0],["Candy","31020958","EY 27SB7G-S ΠΛΥΝΤΗΡΙΟ ΡΟΥΧΩΝ 7ΚGR CANDY",15,20,16],["Candy","31020940","GWD 485SB6-S ΠΛ. ΡΟΥΧ. CANDY",15,20,0],["Seb Groupe","SV6120","TEFAL ΣΥΣΤ ΣΙΔ SV6120 ΒΥΣΣΙΝΙ",45,0,0],["Seb Groupe","FV8066E0","TEFAL ΣΙΔΕΡΟ ΑΤΜΟΥ FV8066",45,0,0],["Seb Groupe","RO7B11EA","ROWENTA ΗΛ.ΣΚΟΥ.ΧΩ. ΣΑΚ RO7B11",40,20,0],["Seb Groupe","RO3945EA","ROWENTA ΗΛ. ΣΚ. ΜΕ ΣΑΚ. RO3945",40,0,0],["Seb Groupe","RH2038WO","ROWENTA ΕΠΑΝ.ΦΟΡΤ ΣΚ ΣΤ RH2038",40,22,0],["Seb Groupe","RH98A9WO","ROWENTA ΕΠΑΝ.ΦΟΡΤ ΣΚ RH98A9",40,15,0],["Seb Groupe","SV8110E0","TEFAL ΣΥΣΤ. ΣΙΔ. EXPR. POW SV8110",40,21,0],["Seb Groupe","DW9412D1","ROWENTA ΣΙΔΕΡΟ ΑΤΜΟΥ DW9412",36,0,0],["Seb Groupe","RH99G3WO","ROWENTA ΕΠΑΝΑΦ ΣΚ.ΣΤΙΚ RH99G3",36,0,0],["Seb Groupe","RH9BC1WO","ROWENTA ΕΠΑΝΑΦ.ΣΚ.ΣΤΙΚ RH9BC1",35,0,0],["Seb Groupe","FW201815","TEFAL EASYFRY GR&STEAM FW2018 SEB",29,0,0],["Seb Groupe","RH9A73WO","ROWENTA EΠΑΝΑΦ ΣΚ. ΣΤ RH9A73",21,0,0],["Seb Groupe","RH6A83WO","ROWENTA ΕΠΑΝ. ΦΟΡΤ ΣΚ ΣΤ RH6A83",17,0,0],["Seb Groupe","RH99F1WO","ROWENTA ΕΠΑΝΑΦ. ΣΚ. ΣΤΙΚ. RH99F1",16,0,0],["Seb Groupe","FW501815","TEFAL EASYFRY OVEN&GRILL FW5018 SEB",16,0,0],["Seb Groupe","XN110BV1","KRUPS NES. ES MIN ΓΚ ΚΠ XN110ΒV1 SEB",15,0,0],["Seb Groupe","XN1101V1","KRUPS NES.ES MIN.Λ ΚΠ XN1101V1 SEB",15,0,0],["Seb Groupe","EY905D10","TEFAL DUAL EASYFRY+GRILL EY905D",14,0,0],["Seb Groupe","FV6844","TEFAL ULTRAGLISS PLUS Σίδερο ατμού FV6844",10,0,0],["Seb Groupe","DW8205","Rowenta Pro Master σίδερο ατμού DW8205",10,3,0],["Seb Groupe","GV9711","TEFAL Σύστημα σιδερώματος PRO EXPRESS ULTIMATE II GV9711",10,0,0],["Seb Groupe","EY5018","TEFAL EASY FRY&GRILL EY5018",8,0,0],["Seb Groupe","VR8315","ROWENTA ΣΥΣΤ. ΣΙΔΕΡΩΜ. VR8315 China",6,0,0],["Seb Groupe","DG9621","Rowenta Eco Steam Pro σύστημα σιδερώματος DG9621",6,0,0],["Seb Groupe","DG7505","DG7505 ΓΕΝΝΗΤΡΙΑ ΑΤΜΟΥ DG7505 R",5,0,0],["European","859991705390","IO 278PS X OVEN ID",27,0,0],["European","869991042810","AAR 160 C HOB ID WHIRLPOOL",22,0,0],["European","859991643210","FFB 8469 BV EE WASHING MACHINE WP",20,0,0],["European","869991702390","WH6FC11BS7A0X DISHWASHER WP",20,0,0],["European","869991702370","WH6PC11BS7A0 DISHWASHER WP",20,0,0],["European","859991697040","FFB 9479 BV EE WASHING MACHINE WP",20,0,0],["European","869991728910","IN2IE13CNO8 DISHWASHER ID",20,0,0],["European","869990964270","AKT8090 LX HOB WP WHIRLPOOL",18,0,0],["European","869991663340","W2F HD624 X DISHWASHER WP",15,0,0],["European","869991614670","WBC 3C34 PF X DISHWASHER WP",12,0,0],["European","859991637870","FFB 9458 WV EE WASHING MACHINE WP",12,0,0],["European","859991636990","FFB 8258 WV EE WASHING MACHINE WP",12,0,0],["European","869991633940","FFT M11 8X3BY EE DRYER WP",12,0,0],["European","859991653610","BTW L60400 EE/N WASHING MACHINE ID INDESIT",12,0,0],["European","859991660240","OMSK58HU1SX OVEN WP",12,0,0],["European","859991658780","W7F HP43 X DISHWASHER WP",12,0,0],["European","869991672750","WSFC 3M27 X DISHWASHER WP",12,0,0],["European","869991683790","BDE 107436 WKV EE WASHER DRYER ID",12,0,0],["European","859991643080","FFB 9469 WV EE WASHING MACHINE WP",12,0,0],["European","869991631130","WB70I 952 X FRIDGE/FREEZER COMBINATION",6,0,0],["Westnet","00171600","Sharp SJ-BA20DMXWF Refrigerator",14.62,0,0],["Westnet","0173811","OMNYS WNCF-200E καταψύκτης Μπαούλο WESTNET",13.6,0,0],["Westnet","170440","AC WNS-2422SL i/o IDU INVERTER WINSTAR",13,0,0],["Westnet","#110718","",13,0,0],["Westnet","00165292","Sharp SJ-BA31DHXIE-EU Ψυγειοκαταψύκτης WESTNET",12.7,0,0],["Westnet","00171695","Sharp ES-NFH014CWB-GR Washing Machine WESTNET",12.7,0,0],["Westnet","00175480","WINSTAR AC Split WNX-1823ASW indoor WESTNET",10,0,0],["Westnet","#122874","",10,0,0],["Westnet","00175482","WINSTAR AC Split WNX-2423ASW Indoor WESTNET",10,0,0],["Westnet","#122958","",10,0,0],["Westnet","00175478","WINSTAR AC Split WNX-1223ASW indoor",5,0,0],["Westnet","#122849","",5,0,0],["Westnet","#110710","",4,0,0],["Ετυτ Α.Ε.","HISE.00.04.12.31.0001","HISENSE ΕΝΤΟΙΧΙΖΟΜΕΝH ΚΕΡΑΜΙΚΗ ΕΣΤΙΑ Ε6432C ETYT",15,0,0],["Ετυτ Α.Ε.","HISE.00.04.12.31.0005","HISENSE ΕΝΤΟΙΧΙΖΟΜΕΝΗ ΚΕΡΑΜΙΚΗ ΕΣΤΙΑ Ε6432Χ",15,0,0],["Ετυτ Α.Ε.","HISE.00.04.12.29.0010","HISENSE ΕΝΤΟΙΧΙΖΟΜΕΝΟΣ ΦΟΥΡΝΟΣ ΒΙ62216ΑΧ",15,0,0],["Ετυτ Α.Ε.","HISE.00.04.34.64.0003","HISENSE ΠΛΥΝΤ.ΡΟΥΧΩΝ 12kg WF3S1243BW3 ETYT",15,0,0],["Ετυτ Α.Ε.","WINS.00.06.35.48.0000","WINSTAR A/C WNSHI1823 18K btu  -Indoor - by Hisense",10,0,0],["Ετυτ Α.Ε.","#122381","",10,0,0],["Ετυτ Α.Ε.","NEW0000707","RB645N4BCE HISENSE ΨΥΓ/ΚΤΗΣ",5,0,0],["Ετυτ Α.Ε.","20011861","REFRIG BCD-469W RB645N4BCE HSN",5,0,0],["Sun A.E.","221-0022","LIFE WK-001 Ανοξείδωτος βραστήρας 1.8L,2200w",20,0,0],["Sun A.E.","180-0015","ΕΣΤΙΑ KALKO K6655",20,0,0],["Sun A.E.","221-0046","LIFE Ellinikos,Ηλεκτρικό μπρίκι για ελληνικό καφέ και ζεστό ",20,0,0],["Sun A.E.","221-0074","LIFE KSC-001 kitchen scale ζυγαρια κουζίνας",20,0,0],["Sun A.E.","221-0053","LIFE JEWEL HD-001 Hairdryer with DC",20,0,0],["Sun A.E.","221-0174","LIFE MILKY WAY 500W MILK FROTHER",20,0,0],["Sun A.E.","058-0331","CL DR 3653 Ατμοκαθαριστής χειρός 3.5 Βar 1050W",20,0,0],["Midea","40436840","ΑΠΟΡ ΣΥΡΟΜΕΝΟΣ CNL 6815 PLUS INOX ECO TEKA",15,22,0],["Midea","40436810","ΑΠΟΡ ΣΥΡΟΜΕΝΟΣ CNL 6415 INOX ECO ΤΕΚΑ",15,21,0],["Midea","40460509","ΑΠΟΡ ΤΟΙΧΟΥ DBP 60 PRO INOX ΤΕΚΑ",15,23,0],["Midea","40474250","ΑΠΟΡ ΣΥΡΟΜΕΝΟΣ TL 6310 INOX TEKA",15,19,0],["Midea","40436830","ΑΠΟΡ ΣΥΡΟΜΕΝΟΣ CNL 6610 INOX ΤΕΚΑ",15,18,0],["Philips","884741050030","QP410/50 HYBRID BLISTER BLADE 1 PACK PHILIPS (HU)",5,0,0],["Philips","880334413010","S3344/13 SHAVER P-CAP POUCH STAND",5,7.99,0],["Philips","885372015050","MG3720/15 MULTI PURPOSE GROOMING",5,10,0],["Philips","884892000300","HPS920/00 PRO DRYER GENERAL",5,10,0],["Upcon","10-0010-001-0013","Winstar  WSR-12WFi - ΚΛΙΜΑΤΙΣΤΙΚΟ ΤΟΙΧΟΥ WIFI 12.000 BTU",8,0,0],["Upcon","#141124","",8,0,0],["Upcon","10-0010-001-0078","WINSTAR WST-09WFi  ΚΛΙΜΑΤΙΣΤΙΚΟ ΤΟΙΧΟΥ WIFI 9.000BTU ΕΣΩΤ.",5,0,0],["Upcon","#151366","",5,0,0],["Ελεκτρολουξ","949597485","AEG IAE84881FB ΕΣΤΙΑ ΗΛ.ΕΠΑΓΩΓΙΚΗ ΑΥΤΟΝΟΜΗ ΕΛΕΚΤΡΟΛΟΥΞ",50,0,0],["Ελεκτρολουξ","949597895","AEG CCE84543FB ΕΠΑΓΩΓΙΚΗ ΕΣΤΙΑ-ΑΠΟΡΡΟΦΗΤΗΡΑΣ ΕΛΕΚΤΡΟΛΟΥΞ",50,0,0],["Ελεκτρολουξ","949598296","NIR86T08FB ΕΣΤΙΑ ΗΛ. ΕΠΑΓΩΓΙΚΗ ΑΥΤΟΝ.",50,0,0],["Hisense","738590","OVEN BO3PS5I02-2-BSA66334PX HSN",40,0,0],["Hisense","20011729","REFRIG BCD-300WY RB390N4WCE HSN",20,0,0],["Info Quest","469838","FAN HEATER INV.LC-56 KEROSUN INFO QUEST",16,0,0],["Info Quest","534974","ΑΝΕΜΙΣΤΗΡΑΣ ΕΠΙΤΡ. KEROSUN KBEL-16S INFO QUEST",15,0,0],["Scandomestic","MRF217BL","MRF217BL WINSTAR Freestanding Combi Fridje Freezer",10,0,0],["Scandomestic","01033830009SKF481X","SKF 481 X WINSTAR ΝΤΟΥΛΑΠΑ NO FROST FRENCH DOOR",5,0,0],["Visda","TV55SV5.23","TV55SV5.23 LED TV 55\" WINSTAR",10,0,0],["Visda","TV50SV5.23","TV50SV5.23 LED TV 50\" WINSTAR",10,0,0],["Μηλε Ελλας","12377820","SQLL0 33/EU2/DuoflexHX1/Cat&Dog/ ΣΚΟΥΠΑ ΜΗΛΕ",12,0,0],["Μηλε Ελλας","12377800","SQLL0 31/EU2 DuoflexHX1/P/BWSGNB ΣΚΟΥΠΑ",12,0,0],["Delonghi","0128809000","ΣΥΣΤ.ΣΙΔΕΡΩΜ.IS5245BL BR DELONGHI",12,0,0],["Καρυδα","04.500.16244.00","ΑΝΕΜ.ΔΑΠ.DC 16\" MORRIS MFS-16244 ΜΑΥΡΟ",10,0,0],["Μπενρουμπη","224191","ΗΛ.ΣΚΟΥΠΑΚΙ ΣΤΙΚ ΑΣΥΡΜΑΤΟ 29,6V IZ-4008 IZZY ΜΠΕΝΡΟΥΜΠΗ",33,27,0],["Φιλιπς","885563015050","HC5630/15 ΚΟΥΡΕΥΤΙΚΗ HC5000 ΦΟΡΤ/ΡΕΥ",5,8.92,0]],"r4000":[["Lg Electronics","ΕΙΔΗ ΜΑΥΡΑ",5],["Lg Electronics","ΕΙΔΗ ΛΕΥΚΑ",12.45],["Candy","ΕΙΔΗ ΛΕΥΚΑ",15],["Candy","ΜΙΚΡΟΣΥΣΚΕΥΕΣ",15],["Φιλιπς","ΜΙΚΡΟΣΥΣΚΕΥΕΣ",5],["Samsung","ΕΙΔΗ ΛΕΥΚΑ",13.37],["Βερσουνι","ΜΙΚΡΟΣΥΣΚΕΥΕΣ",5],["Philips","ΜΙΚΡΟΣΥΣΚΕΥΕΣ",5]]};</script>
+
+<!-- ===================== B: SVG ===================== -->
+<script>
+(() => {
+  const { r4020, r4000 } = window.VIZ;
+  const RAMP = ["#98b6e4","#7099d6","#4e7cc4","#3567b3","#1d428a","#122a58"];
+  const BINS = [[0,5,"έως 5 %"],[5,9,"6–9 %"],[9,12.45,"10–12,45 %"],[12.45,13.5,"13–13,5 %"],[13.5,20,"14–20 %"],[20,100,"πάνω από 20 %"]];
+  const col = (v) => RAMP[Math.max(0, BINS.findIndex(([a,b], i) => i === 0 ? v <= b : v > a && v <= b))];
+  const fmt = (n) => n.toLocaleString("el-GR", { maximumFractionDigits: 2 });
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("ring");
+  const el = (n, a, p = svg) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+  const C = 360, P = (r, a) => [C + r * Math.sin(a), C - r * Math.cos(a)];
+  const arc = (r0, r1, a0, a1) => {
+    const L = a1 - a0 > Math.PI ? 1 : 0, [x0,y0] = P(r1,a0), [x1,y1] = P(r1,a1), [x2,y2] = P(r0,a1), [x3,y3] = P(r0,a0);
+    return `M${x0},${y0}A${r1},${r1} 0 ${L} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${L} 0 ${x3},${y3}Z`;
+  };
+
+  // ομαδοποίηση ανά προμηθευτή, μεγαλύτερος πρώτος, είδη με φθίνουσα έκπτωση
+  const groups = new Map();
+  for (const r of r4020) (groups.get(r[0]) ?? groups.set(r[0], []).get(r[0])).push(r);
+  const sups = [...groups].sort((a, b) => b[1].length - a[1].length).map(([name, items]) => ({ name, items: items.sort((a, b) => b[3] - a[3]) }));
+  const total = r4020.length, GAP = 0.012, unit = (2 * Math.PI - GAP * sups.length) / total;
+
+  const g = el("g", {});
+  const center = el("g", { "text-anchor": "middle", class: "center-t" });
+  const t1 = el("text", { x: C, y: C - 18, "font-size": 15, fill: "#4a5570" }, center);
+  const t2 = el("text", { x: C, y: C + 14, "font-size": 30, "font-weight": 600, fill: "#14213d" }, center);
+  const t3 = el("text", { x: C, y: C + 40, "font-size": 13, fill: "#4a5570" }, center);
+  const t4 = el("text", { x: C, y: C + 60, "font-size": 13, fill: "#7a849b" }, center);
+  const idle = () => { t1.textContent = "Κανόνας 4020 · Περιφέρεια"; t2.textContent = `${total} είδη`; t3.textContent = `${sups.length} προμηθευτές`; t4.textContent = "πέρνα από ένα τόξο"; };
+  idle();
+
+  let a = 0;
+  for (const s of sups) {
+    const a0 = a, span = s.items.length * unit;
+    const sp = el("path", { d: arc(150, 196, a0, a0 + span), fill: sups.indexOf(s) % 2 ? "#c9d0db" : "#dde2ea", stroke: "#fff", "stroke-width": 1.5, class: "sup" }, g);
+    const its = s.items.map((it, i) => {
+      const b0 = a0 + i * unit, b1 = b0 + unit;
+      const p = el("path", { d: arc(202, 276, b0, b1), fill: col(it[3]), stroke: "#fff", "stroke-width": 0.6, class: "itm" }, g);
+      const extra = it[4] > 0 ? el("path", { d: arc(282, 294, b0, b1), fill: col(it[4]), stroke: "#fff", "stroke-width": 0.6, class: "itm d2" }, g) : null;
+      const show = () => {
+        svg.classList.add("dim"); p.classList.add("hl"); extra?.classList.add("hl"); sp.classList.add("hl");
+        const cascade = 100 * (1 - (1 - it[3] / 100) * (1 - it[4] / 100) * (1 - it[5] / 100));
+        t1.textContent = `${it[1]} · ${s.name}`;
+        t2.textContent = `${fmt(it[3])} %` + (it[4] ? ` + ${fmt(it[4])} %` : "");
+        t3.textContent = it[2].slice(0, 44);
+        t4.textContent = it[4] ? `συνολικά ${fmt(cascade)} % σε καταρράκτη` : "μία έκπτωση";
+      };
+      const hide = () => { svg.classList.remove("dim"); for (const e of svg.querySelectorAll(".hl")) e.classList.remove("hl"); idle(); };
+      p.addEventListener("mouseenter", show); p.addEventListener("mouseleave", hide);
+      extra?.addEventListener("mouseenter", show); extra?.addEventListener("mouseleave", hide);
+      return [p, extra];
+    });
+    sp.addEventListener("mouseenter", () => {
+      svg.classList.add("dim"); sp.classList.add("hl"); for (const [p, e] of its) { p.classList.add("hl"); e?.classList.add("hl"); }
+      const avg = s.items.reduce((t, r) => t + r[3], 0) / s.items.length, mx = Math.max(...s.items.map((r) => r[3]));
+      t1.textContent = s.name; t2.textContent = `${s.items.length} είδη`; t3.textContent = `μέση έκπτωση ${fmt(avg)} %`; t4.textContent = `μέγιστη ${fmt(mx)} %`;
+    });
+    sp.addEventListener("mouseleave", () => { svg.classList.remove("dim"); for (const e of svg.querySelectorAll(".hl")) e.classList.remove("hl"); idle(); });
+    if (s.items.length >= 7) { // ετικέτα έξω από το δαχτυλίδι
+      const mid = a0 + span / 2, [x, y] = P(306, mid), deg = (mid * 180) / Math.PI, flip = deg > 180;
+      el("text", { x, y, "font-size": 12.5, fill: "#14213d", "dominant-baseline": "middle", "text-anchor": flip ? "end" : "start",
+        transform: `rotate(${flip ? deg + 90 : deg - 90} ${x} ${y})` }, g).textContent = `${s.name} · ${s.items.length}`;
+    }
+    a += span + GAP;
+  }
+
+  // υπόμνημα = ιστόγραμμα
+  const counts = RAMP.map(() => 0); for (const r of r4020) counts[RAMP.indexOf(col(r[3]))]++;
+  const mx = Math.max(...counts);
+  document.getElementById("bins").innerHTML = BINS.map(([, , l], i) =>
+    `<div class="bin"><span class="sw" style="background:${RAMP[i]}"></span><span>${l}</span><span class="hb" style="width:${(100 * counts[i]) / mx}%"></span><span class="num">${counts[i]}</span></div>`).join("");
+  document.getElementById("r4000").innerHTML = r4000.slice().sort((a, b) => b[2] - a[2]).map((r) =>
+    `<div><span>${r[0]} · ${r[1].toLowerCase().replace(/^ειδη/, "είδη")}</span><span class="num" style="text-align:right">${fmt(r[2])} %</span></div>`).join("");
+})();
+</script>
+
+<!-- ===================== A: three.js ===================== -->
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+const { policy } = window.VIZ;
+// τι κάνει ο κάθε κανόνας για το MG23F301TAS/GC (από τον υπολογισμό της σελίδας, επαληθευμένο με το SoftOne)
+const OUTCOME = {
+  "0:1001": { win: "110,35 €", say: "Ο 1001 έχει ειδική τιμή αποθήκης για το είδος: 110,35 €. Σταματά εδώ." },
+  "1:4030": { miss: "Ο 4030 ψάχνει ειδική έκπτωση για τον πελάτη Μ0006 σε αυτό το είδος. Δεν βρίσκει." },
+  "1:4020": { miss: "Ο 4020 ψάχνει την τιμολογιακή κατηγορία του πελάτη και το είδος. Δεν βρίσκει." },
+  "1:4000": { win: "13,37 %", say: "Ο 4000 βρίσκει Samsung, Είδη λευκά: έκπτωση 13,37 %. Σταματά εδώ." },
+  "2:4040": { win: "−20 €", say: "Ο 4040 δίνει αξιακή έκπτωση 20 € για το είδος. Σταματά εδώ." },
+};
+const fmtN = (n) => n.toLocaleString("el-GR");
+
+const host = document.getElementById("scene");
+const W = () => host.clientWidth, H = () => host.clientHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W(), H());
+host.prepend(renderer.domElement);
+const labels = new CSS2DRenderer(); labels.setSize(W(), H()); labels.domElement.className = "css2d"; host.insertBefore(labels.domElement, host.querySelector(".hint"));
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, W() / H(), 0.1, 200);
+camera.position.set(2, 6.4, 23);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 4.4, 0); controls.enableZoom = false; controls.enablePan = false; controls.enableDamping = true;
+controls.minPolarAngle = 0.9; controls.maxPolarAngle = 1.75; controls.minAzimuthAngle = -0.7; controls.maxAzimuthAngle = 0.7;
+
+scene.add(new THREE.AmbientLight(0xbfd0ff, 0.9));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(6, 14, 10); scene.add(key);
+const floor = new THREE.GridHelper(40, 40, 0x2a4a8a, 0x1a3160); floor.position.y = -0.6; floor.material.transparent = true; floor.material.opacity = 0.45; scene.add(floor);
+
+const GAP = 1.62, TOP = 9.6, X = [-8.1, -2.7, 2.7, 8.1], PW = 3.2;
+const towers = policy.lines.map((line, li) => {
+  const x = X[li], n = line.rules.length;
+  const colH = n * GAP + 0.6;
+  const shell = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(PW + 0.5, colH, PW + 0.5)),
+    new THREE.LineBasicMaterial({ color: 0x5f86d6, transparent: true, opacity: 0.35 }));
+  shell.position.set(x, TOP - colH / 2 + 0.6, 0); scene.add(shell);
+  const tt = document.createElement("div"); tt.className = "tower-title";
+  tt.innerHTML = `Σειρά ${li + 1}<small>${line.label}</small>`;
+  const tl = new CSS2DObject(tt); tl.position.set(x, TOP + 1.5, 0); scene.add(tl);
+
+  const plates = line.rules.map((r, ri) => {
+    const y = TOP - ri * GAP, empty = r.rows === 0;
+    const h = empty ? 0.08 : 0.14 + 0.13 * Math.log10(r.rows + 1);
+    const geo = new THREE.BoxGeometry(PW, h, PW);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x8fb0ff, transparent: true, opacity: empty ? 0.06 : 0.42, roughness: 0.25, metalness: 0.1, emissive: 0x000000 });
+    const mesh = new THREE.Mesh(geo, mat); mesh.position.set(x, y, 0); scene.add(mesh);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: empty ? 0x6f8fcf : 0xcfe0ff, transparent: true, opacity: empty ? 0.45 : 0.9 }));
+    edge.position.copy(mesh.position); scene.add(edge);
+    const d = document.createElement("div"); d.className = "plate" + (empty ? " ghost" : "");
+    d.innerHTML = `<b>${r.id}</b>${r.name.length > 27 ? r.name.slice(0, 26) + "…" : r.name}<br><span class="n">${empty ? "χωρίς εγγραφές" : fmtN(r.rows) + " εγγρ."}</span><div class="st"></div>`;
+    const lab = new CSS2DObject(d); lab.position.set(x, y - 0.12, PW / 2); lab.center.set(0.5, 0); scene.add(lab);
+    return { r, y, mesh, mat, edge, d, empty, key: `${li}:${r.id}` };
+  });
+  return { x, line, plates, bottom: TOP - (n - 1) * GAP - 1.2 };
+});
+
+const orbMat = new THREE.MeshStandardMaterial({ color: 0xffd38a, emissive: 0xffb347, emissiveIntensity: 1.6 });
+const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 32, 16), orbMat);
+const glow = new THREE.PointLight(0xffc266, 18, 7); orb.add(glow); orb.visible = false; scene.add(orb);
+
+const resize = () => { renderer.setSize(W(), H()); labels.setSize(W(), H()); camera.aspect = W() / H(); camera.updateProjectionMatrix(); };
+addEventListener("resize", resize);
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); });
+
+// ---------- σενάριο ----------
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let run = 0;
+const cap = document.getElementById("cap"), btn = document.getElementById("play");
+const bar = document.getElementById("bar"), net = document.getElementById("net"), ok = document.getElementById("ok");
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+const tween = (ms, f, id) => new Promise((res, rej) => {
+  if (reduce) ms = Math.min(ms, 60);
+  const t0 = performance.now();
+  const step = (now) => { if (id !== run) return rej("stop"); const t = Math.min(1, (now - t0) / ms); f(ease(t)); t < 1 ? requestAnimationFrame(step) : res(); };
+  requestAnimationFrame(step);
+});
+const wait = (ms, id) => tween(ms, () => {}, id);
+const say = (t) => { cap.textContent = t; };
+const flash = (p, color, id) => tween(500, (t) => { p.mat.emissive.setHex(color); p.mat.emissiveIntensity = 1.2 * (1 - t); }, id);
+const money = (v) => v.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+
+function reset() {
+  for (const t of towers) for (const p of t.plates) { p.d.classList.remove("pass", "miss", "win"); p.mat.emissive.setHex(0); p.mat.color.setHex(0x8fb0ff); p.edge.material.color.setHex(p.empty ? 0x6f8fcf : 0xcfe0ff); }
+  for (const r of document.querySelectorAll(".row")) r.classList.remove("on");
+  bar.style.width = "0"; net.textContent = "—"; ok.classList.remove("on"); orb.visible = false;
+}
+
+async function play() {
+  const id = ++run; reset(); btn.textContent = "↺ Ξανά";
+  try {
+    say("Η συμφωνία 4000 έχει 4 σειρές. Σε κάθε σειρά μετρά μόνο ο πρώτος κανόνας που βρίσκει εγγραφή. Μετά οι σειρές αθροίζονται.");
+    await wait(2400, id);
+    for (const [li, t] of towers.entries()) {
+      say(`Σειρά ${li + 1}: ${t.line.label}. Το είδος ξεκινά από τον πρώτο κανόνα.`);
+      orb.visible = true; orb.position.set(t.x, TOP + 2.4, 0);
+      let won = null;
+      for (const p of t.plates) {
+        const from = orb.position.y;
+        await tween(520, (k) => { orb.position.y = from + (p.y + 0.55 - from) * k; }, id);
+        const o = OUTCOME[p.key];
+        if (o?.win) {
+          await tween(380, (k) => { orb.position.y = p.y + 0.55 - 0.2 * k; }, id);
+          p.d.querySelector(".st").textContent = "✓ " + o.win; p.d.classList.add("win");
+          p.mat.color.setHex(0x3fbf6b); p.mat.emissive.setHex(0x1e7b3c); p.mat.emissiveIntensity = 0.9; p.edge.material.color.setHex(0x9ef0b8);
+          say(o.say); won = p; break;
+        }
+        if (o?.miss) { p.d.querySelector(".st").textContent = "δεν ταιριάζει"; p.d.classList.add("miss"); say(o.miss); await flash(p, 0xde3220, id); }
+        else { p.d.querySelector(".st").textContent = "κενός, περνά"; p.d.classList.add("pass"); say(`Ο ${p.r.id} δεν έχει εγγραφές σήμερα. Το είδος περνά από μέσα.`); await flash(p, 0x5f86d6, id); }
+      }
+      if (!won) {
+        const from = orb.position.y;
+        await tween(600, (k) => { orb.position.y = from + (t.bottom - from) * k; orbMat.opacity = 1; }, id);
+        say(`Σειρά ${li + 1}: κανένας κανόνας δεν ταίριαξε, άρα εδώ δεν μπαίνει τίποτα.`);
+        document.querySelector('.row[data-k="301"]').classList.add("on");
+      } else {
+        const row = document.querySelector(`.row[data-k="${won.r.id}"]`); row.classList.add("on");
+        const target = won.r.id === 1001 ? 110.35 : won.r.id === 4000 ? 95.6 : 75.6;
+        bar.style.width = `${(100 * target) / 110.35}%`; net.textContent = money(target);
+      }
+      await wait(1500, id);
+    }
+    orb.visible = false;
+    say("Όλες οι σειρές μαζί: 110,35 € − 14,75 € − 20,00 € = 75,60 €. Ίδιο ποσό με τον υπολογισμό του SoftOne.");
+    ok.classList.add("on");
+  } catch (e) { if (e !== "stop") throw e; }
+}
+btn.addEventListener("click", play);
+</script>
+</body>
+</html>

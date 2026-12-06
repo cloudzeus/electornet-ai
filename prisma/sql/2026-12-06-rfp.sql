@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS "Rfp" (
   "budget"       DECIMAL(12,2),
   "installation" TEXT,
   "note"         TEXT,
+  "answers"      JSONB,
   "spaces"       JSONB NOT NULL,
   "status"       TEXT NOT NULL DEFAULT 'draft',
   "files"        JSONB,

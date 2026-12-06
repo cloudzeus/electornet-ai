@@ -44,7 +44,7 @@ export async function ask(id: string, input: AskInput) {
 
 export async function reply(id: string, askId: string, text: string, status: "replied" | "declined" | "expired") {
   await requirePermission("rfp.write");
-  const r = await recordSupplierReply(askId, text, status);
+  const r = await recordSupplierReply(id, askId, text, status);
   touch(id);
   return r;
 }

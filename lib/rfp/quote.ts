@@ -6,6 +6,7 @@ import { rid } from "./types";
  */
 
 export const VAT_PERCENT = 24;
+export const MAX_OPTIONS = 3;
 export const TIERS = ["value", "best", "premium"] as const;
 export const TIER_LABEL: Record<string, string> = { value: "Οικονομική", best: "Η πρότασή μας", premium: "Κορυφαία" };
 
@@ -35,7 +36,7 @@ export function parseLines(v: unknown): QuoteLineDoc[] {
   return v.map((l): QuoteLineDoc => {
     const r = (l ?? {}) as Record<string, unknown>;
     const chosen = r.chosen == null || r.chosen === "" ? null : Math.trunc(num(r.chosen, -1));
-    return { id: str(r.id) || rid(), label: str(r.label) || "Γραμμή", qty: Math.min(9999, Math.max(1, Math.round(num(r.qty, 1)) || 1)), chosen: chosen != null && chosen >= 0 ? chosen : null, options: parseOptions(r.options) };
+    return { id: str(r.id) || rid(), label: str(r.label) || "Γραμμή", qty: Math.min(9999, Math.max(1, Math.round(num(r.qty, 1)) || 1)), chosen: chosen != null && chosen >= 0 ? chosen : null, options: parseOptions(r.options).slice(0, MAX_OPTIONS) };
   });
 }
 
@@ -55,4 +56,16 @@ export function quoteTotals(lines: QuoteLineDoc[], vatPercent = VAT_PERCENT) {
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const vat = r2((net * vatPercent) / 100);
   return { net: r2(net), list: r2(list), vat, gross: r2(net + vat), pending };
+}
+
+/** Γιατί ΔΕΝ μπορεί να φύγει η προσφορά· null = μπορεί. Μία προσφορά με 0,00 € είναι λάθος, όχι έκπτωση. */
+export function quoteBlocker(lines: QuoteLineDoc[]): string | null {
+  if (!lines.length) return "Η προσφορά δεν έχει καμία γραμμή.";
+  for (const l of lines) {
+    const o = activeOption(l);
+    if (!o) return `Η γραμμή «${l.label}» δεν έχει καμία επιλογή.`;
+    if (!(o.offerPrice > 0)) return `Η γραμμή «${l.label}» δεν έχει τιμή.`;
+    if (!o.title.trim()) return `Η γραμμή «${l.label}» δεν έχει περιγραφή προϊόντος.`;
+  }
+  return null;
 }

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "timestamp": "2026-11-30T10:18:00.430Z",
+  "timestamp": "2026-12-06T15:50:59.006Z",
   "source": "auto-postool",
   "partial": false,
   "phase": null,
@@ -22,43 +22,27 @@
     },
     {
       "status": "M",
-      "path": "app/admin/(shell)/cms/home/actions.ts"
+      "path": "app/(shop)/epaggelmaties/prosfores/[number]/page.tsx"
     },
     {
       "status": "M",
-      "path": "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+      "path": "app/(shop)/epaggelmaties/prosfores/page.tsx"
     },
     {
       "status": "M",
-      "path": "app/admin/(shell)/cms/slides/actions.ts"
+      "path": "app/admin/(shell)/rfp/[id]/page.tsx"
     },
     {
       "status": "M",
-      "path": "app/globals.css"
+      "path": "app/admin/(shell)/rfp/actions.ts"
     },
     {
       "status": "M",
-      "path": "app/layout.tsx"
+      "path": "app/api/rfp/start/route.ts"
     },
     {
       "status": "M",
-      "path": "components/admin/cms/ProductCutout.tsx"
-    },
-    {
-      "status": "M",
-      "path": "components/widgets/CinematicHero.tsx"
-    },
-    {
-      "status": "M",
-      "path": "lib/cms/hero-slides-model.ts"
-    },
-    {
-      "status": "M",
-      "path": "lib/cms/hero-slides.ts"
-    },
-    {
-      "status": "M",
-      "path": "lib/data/types.ts"
+      "path": "components/rfp/RfpBuilder.tsx"
     },
     {
       "status": "M",
@@ -70,11 +54,55 @@
     },
     {
       "status": "M",
-      "path": "lib/promo/banner-cutouts.ts"
+      "path": "lib/rfp/core.test.ts"
     },
     {
       "status": "M",
-      "path": "lib/promo/banner-design.ts"
+      "path": "lib/rfp/core.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/rfp/questions.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/rfp/questions.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/rfp/quote.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/rfp/quote.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/rfp/sizing.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/rfp/sizing.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/rfp/store.ts"
+    },
+    {
+      "status": "M",
+      "path": "lib/rfp/types.ts"
+    },
+    {
+      "status": "M",
+      "path": "prisma/roles.ts"
+    },
+    {
+      "status": "M",
+      "path": "prisma/schema.prisma"
+    },
+    {
+      "status": "M",
+      "path": "prisma/sql/2026-12-06-rfp.sql"
     },
     {
       "status": "??",
@@ -82,7 +110,7 @@
     },
     {
       "status": "??",
-      "path": "components/admin/cms/HeroCanvasEditor.tsx"
+      "path": "components/admin/rfp/StatusMove.tsx"
     },
     {
       "status": "??",
@@ -106,6 +134,14 @@
     },
     {
       "status": "??",
+      "path": "docs/apantiseis-pms-2026-11-30.md"
+    },
+    {
+      "status": "??",
+      "path": "docs/apantiseis-pms-2026-11-30/"
+    },
+    {
+      "status": "??",
       "path": "docs/apostoles-elegxos-2026-11-25.html"
     },
     {
@@ -122,7 +158,15 @@
     },
     {
       "status": "??",
+      "path": "docs/dashboard-mockup/"
+    },
+    {
+      "status": "??",
       "path": "docs/elegxos-katalogou/"
+    },
+    {
+      "status": "??",
+      "path": "docs/hero-timi-mockup/"
     },
     {
       "status": "??",
@@ -130,7 +174,59 @@
     },
     {
       "status": "??",
+      "path": "docs/mockups/b2b/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/banner-design/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/blog/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/kampania-katastasi/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/katalogos-flipbook/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/kentro-eisagogis/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/timologiakes-viz/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/wellness-admin/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/wellness/"
+    },
+    {
+      "status": "??",
+      "path": "docs/mockups/xmass-sheet/"
+    },
+    {
+      "status": "??",
       "path": "docs/odigos-metaptosis-euronics-gr.pdf"
+    },
+    {
+      "status": "??",
+      "path": "docs/plano-katalogos-flipbook.html"
+    },
+    {
+      "status": "??",
+      "path": "docs/plano-katalogos-flipbook.pdf"
+    },
+    {
+      "status": "??",
+      "path": "docs/plano-katalogos-flipbook/"
     },
     {
       "status": "??",
@@ -142,15 +238,27 @@
     },
     {
       "status": "??",
-      "path": "lib/cms/hero-slides-model.test.ts"
+      "path": "lib/rfp/types.test.ts"
     },
     {
       "status": "??",
-      "path": "lib/promo/cutout-fill.test.ts"
+      "path": "scripts/tmp-admin-guide-shots.ts"
     },
     {
       "status": "??",
-      "path": "lib/promo/cutout-fill.ts"
+      "path": "scripts/tmp-b2b-4030.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-b2b-pricing.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-b2b-rules.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-b2b-setting.ts"
     },
     {
       "status": "??",
@@ -170,7 +278,19 @@
     },
     {
       "status": "??",
+      "path": "scripts/tmp-jobs.ts"
+    },
+    {
+      "status": "??",
       "path": "scripts/tmp-kotsovolos.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-kw.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-media-list.ts"
     },
     {
       "status": "??",
@@ -202,6 +322,10 @@
     },
     {
       "status": "??",
+      "path": "scripts/tmp-shot-katalogos.ts"
+    },
+    {
+      "status": "??",
       "path": "scripts/tmp-stores-addr.ts"
     },
     {
@@ -218,9 +342,29 @@
     },
     {
       "status": "??",
+      "path": "scripts/tmp-up.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-wellness-fill.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-wellness-mock-data.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-wellness-seed.ts"
+    },
+    {
+      "status": "??",
+      "path": "scripts/tmp-xmas-demo.ts"
+    },
+    {
+      "status": "??",
       "path": "voice-samples/"
     }
   ],
   "next_action": null,
-  "context_notes": "Recent commits:\n8907042 Αφαίρεση φόντου: λίστα με όλα τα προϊόντα που συμμετέχουν· hero χωρίς εσωτερική κύλιση\nac9c10d Banners: μεγέθυνση εικόνας φόντου, επαναφορά φωτογραφίας προϊόντος, βοήθεια\n96e2bff Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων\na4d548c Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα\n215b796 Παραγγελίες: αλλαγή διεύθυνσης courier με επανυπολογισμό και Modal επιβεβαίωσης"
+  "context_notes": "Recent commits:\n9b8f3707 Προσφορές: οδηγοί βοήθειας για την ουρά και την καρτέλα\n1a52dedb Προσφορές: η καρτέλα της διαχείρισης, επιλογές και προμηθευτές\n05b555ea Προσφορές: η ουρά της διαχείρισης\nb3bc72cd Προσφορές: η λίστα του πελάτη και η σελίδα της προσφοράς\n6eb929c5 Προσφορές: η οθόνη του πελάτη, μία λίστα με τον Ερμή δίπλα"
 }

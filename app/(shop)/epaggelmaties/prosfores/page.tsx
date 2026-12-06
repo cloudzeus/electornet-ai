@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { isOpenRfp, STATUS_LABEL } from "@/lib/rfp/core";
+import { CUSTOMER_STATUS_LABEL, isOpenRfp } from "@/lib/rfp/core";
 import { NOT_B2B, requireB2b, SHOWN_TO_CUSTOMER } from "@/lib/rfp/store";
 import { parseSpaces, totalUnits } from "@/lib/rfp/types";
 
@@ -57,7 +57,7 @@ export default async function ProsforesPage() {
                     </p>
                   </div>
                   <span className={`ml-auto font-bold text-[length:var(--fs-14)] ${ready ? "text-eu-green" : isOpenRfp(r.status) ? "text-eu-amber" : "text-eu-muted"}`}>
-                    {STATUS_LABEL[r.status] ?? r.status}
+                    {CUSTOMER_STATUS_LABEL[r.status] ?? r.status}
                   </span>
                   {r.status === "draft" ? (
                     <Link href="/epaggelmaties/prosfora" className="inline-flex min-h-11 items-center font-bold text-eu-blue text-[length:var(--fs-15)] underline">Συνεχίστε</Link>

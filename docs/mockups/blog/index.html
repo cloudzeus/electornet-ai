@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog Euronics · διαχείριση και site · σχέδιο για έγκριση</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap&subset=greek" rel="stylesheet">
+<style>
+/* Χρώματα και μεγέθη από app/globals.css (eu-*, --fs-*) */
+:root{
+  --eu-navy:#122a58;--eu-blue:#1d428a;--eu-blue-light:#3663b4;--eu-yellow:#f1c400;--eu-red:#de3220;--eu-green:#1e7b3c;--eu-amber:#b5761a;
+  --eu-ink:#1a1a1a;--eu-ink-2:#2b2b2b;--eu-ink-3:#4d4d4d;--eu-muted:#6d6d6d;--eu-surface:#f7f7f7;--eu-chip:#eef2f9;
+  --eu-line:#e2e2e2;--eu-line-2:#ebebeb;--eu-on-dark:#dce4f2;
+  --fs-12:clamp(0.75rem,0.837rem - 0.1087vw,0.8125rem);--fs-13:clamp(0.8125rem,0.8995rem - 0.1087vw,0.875rem);
+  --fs-14:clamp(0.875rem,0.962rem - 0.1087vw,0.9375rem);--fs-15:clamp(0.9375rem,1.0245rem - 0.1087vw,1rem);
+  --fs-16:1rem;--fs-17:1.0625rem;--fs-18:1.125rem;--fs-20:1.25rem;
+  --fs-22:clamp(1.0725rem,0.9541rem + 0.5261vw,1.375rem);--fs-24:clamp(1.17rem,1.0409rem + 0.5739vw,1.5rem);
+  --fs-28:clamp(1.375rem,1.2283rem + 0.6522vw,1.75rem);--fs-36:clamp(1.755rem,1.5613rem + 0.8609vw,2.25rem);
+  --fs-44:clamp(2.145rem,1.9083rem + 1.0522vw,2.75rem);
+  --ok:#1d5a33;--ok-bg:#e6f2ea;--warn:#73480a;--warn-bg:#fbf0db;--warn-line:#e9cf9b;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--eu-surface);color:var(--eu-ink);font-family:Manrope,"Century Gothic",Arial,sans-serif;font-size:var(--fs-14);line-height:1.5;font-variant-numeric:tabular-nums}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0} ul,ol{padding:0;list-style:none}
+button,input,select,textarea{font:inherit;color:inherit} button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.i.s{width:16px;height:16px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mut{color:var(--eu-muted)} .sm{font-size:var(--fs-13)} .xs{font-size:var(--fs-12)}
+:focus-visible{outline:3px solid var(--eu-blue-light);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* ---------- ο χάρτης του mockup ---------- */
+.flow{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--eu-line);padding:8px 24px;display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end}
+.flow .ph{display:grid;gap:4px}
+.flow .ph>span{font-size:var(--fs-12);font-weight:600;color:var(--eu-muted)}
+.flow .ph>div{display:flex;gap:4px;flex-wrap:wrap}
+.flow button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 4px;border-radius:16px;border:1px solid var(--eu-line);background:#fff;font-size:var(--fs-13);font-weight:500;white-space:nowrap}
+.flow button b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--eu-chip);color:var(--eu-navy);font-weight:600;font-size:var(--fs-12)}
+.flow button[aria-current=step]{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff;font-weight:600}
+.flow button[aria-current=step] b{background:#fff}
+
+/* ---------- κέλυφος διαχείρισης ---------- */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100dvh - 57px)}
+.side{background:var(--eu-navy);color:#fff;padding:20px 12px;display:grid;gap:4px;align-content:start}
+.side .logo{font-weight:600;font-size:var(--fs-20);padding:0 12px 16px}
+.side .grp{min-height:36px;padding:0 12px;display:flex;align-items:center;font-size:var(--fs-12);font-weight:600;color:var(--eu-yellow)}
+.side li{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 12px;border-radius:8px;color:var(--eu-on-dark)}
+.side li.on{background:#fff;color:var(--eu-navy);font-weight:600}
+.side li.new::after{content:"νέο";margin-left:auto;font-size:var(--fs-12);font-weight:600;background:var(--eu-yellow);color:var(--eu-navy);border-radius:10px;padding:0 8px}
+.side li.on.new::after{display:none}
+.page{padding:20px 24px 48px;display:grid;gap:16px;align-content:start;max-width:1400px;min-width:0}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 16px;border-radius:10px;border:1px solid var(--eu-line);background:#fff;font-size:var(--fs-13);font-weight:600;color:var(--eu-ink-2);white-space:nowrap;transition:border-color .15s var(--ease),color .15s var(--ease),background-color .15s var(--ease)}
+.btn:hover{border-color:var(--eu-blue-light);color:var(--eu-blue)}
+.btn.pri{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff}
+.btn.pri:hover{background:var(--eu-blue);color:#fff}
+.btn.ghost{border-color:transparent;background:none;color:var(--eu-blue)}
+.btn.ico{width:36px;padding:0}
+.card{background:#fff;border:1px solid var(--eu-line);border-radius:14px}
+.pad{padding:16px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.head .crumb{font-size:var(--fs-13);color:var(--eu-muted)}
+.head h2{font-size:var(--fs-28);font-weight:600;line-height:1.2}
+.head p{color:var(--eu-ink-3);max-width:78ch;margin-top:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.info{background:var(--eu-chip);color:var(--eu-navy);border-radius:12px;padding:10px 16px;display:flex;gap:10px;align-items:flex-start}
+.info b{font-weight:600}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--eu-line)}
+.tabs a{padding:8px 14px;font-weight:500;color:var(--eu-ink-3);border-bottom:2px solid transparent;margin-bottom:-1px;display:inline-flex;gap:8px;align-items:center}
+.tabs a.on{color:var(--eu-navy);font-weight:600;border-color:var(--eu-navy)}
+.tabs a span{font-size:var(--fs-12);color:var(--eu-muted)}
+
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden}
+.stats>div{padding:12px 16px;border-right:1px solid var(--eu-line-2)}
+.stats>div:last-child{border-right:0}
+.stats dt{font-size:var(--fs-12);color:var(--eu-muted)}
+.stats dd{margin:0;font-size:var(--fs-22);font-weight:600;line-height:1.2}
+.stats small{display:block;font-size:var(--fs-12);color:var(--eu-ink-3);font-weight:400}
+
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 10px;border-radius:12px;font-size:var(--fs-12);font-weight:600;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.live{background:var(--ok-bg);color:var(--ok)}
+.pill.sched{background:var(--eu-chip);color:var(--eu-blue)}
+.pill.draft{background:#f0f0f0;color:var(--eu-ink-3)}
+
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.field{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--eu-line);border-radius:10px;background:#fff;color:var(--eu-ink-3);font-size:var(--fs-13)}
+.field input{border:0;outline:0;background:none;min-width:22ch}
+.seg{display:inline-flex;border:1px solid var(--eu-line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;min-height:34px;padding:0 12px;font-size:var(--fs-13);font-weight:500;color:var(--eu-ink-3)}
+.seg button.on{background:var(--eu-navy);color:#fff;font-weight:600}
+
+/* λίστα άρθρων με σύρσιμο */
+.rows{overflow:hidden}
+.rhead,.row{display:grid;grid-template-columns:28px 36px 64px minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) 150px 110px 84px;gap:12px;align-items:center;padding:0 12px}
+.rhead{min-height:36px;background:#fafafa;border-bottom:1px solid var(--eu-line);font-size:var(--fs-12);font-weight:600;color:var(--eu-ink-3)}
+.row{min-height:64px;border-bottom:1px solid var(--eu-line-2);background:#fff;transition:background-color .15s var(--ease)}
+.row:last-child{border-bottom:0}
+.row:hover{background:#fbfcfe}
+.row.drag{opacity:.35}
+.row.over{box-shadow:inset 0 2px 0 var(--eu-blue)}
+.grip{width:28px;height:36px;display:grid;place-items:center;color:#a9a9a9;cursor:grab;border-radius:6px}
+.grip:hover{background:var(--eu-chip);color:var(--eu-blue)}
+.no{font-weight:600;color:var(--eu-ink-3);text-align:right}
+.th{width:64px;height:44px;border-radius:8px;object-fit:cover;background:var(--eu-chip)}
+.ttl{display:grid;min-width:0}
+.ttl b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl span{font-size:var(--fs-12);color:var(--eu-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{display:flex;align-items:center;gap:8px;min-width:0}
+.av{width:28px;height:28px;border-radius:50%;background:var(--eu-chip);color:var(--eu-navy);display:grid;place-items:center;font-size:var(--fs-12);font-weight:600;flex:none}
+.av.l{width:56px;height:56px;font-size:var(--fs-18)}
+.tpl{display:inline-flex;border:1px solid var(--eu-line);border-radius:8px;overflow:hidden}
+.tpl button{border:0;background:#fff;width:34px;height:28px;display:grid;place-items:center;color:#9a9a9a}
+.tpl button.on{background:var(--eu-chip);color:var(--eu-navy)}
+
+/* δέντρο κατηγοριών */
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:16px;align-items:start}
+.tree{padding:8px}
+.node{display:grid;grid-template-columns:28px 24px minmax(0,1fr) auto auto;gap:8px;align-items:center;min-height:40px;border-radius:8px;padding-right:8px}
+.node:hover{background:#fafbfd}
+.node.sel{background:var(--eu-chip)}
+.node.drop{outline:2px solid var(--eu-blue);outline-offset:-2px;background:var(--eu-chip)}
+.node.moving{opacity:.35}
+.node .tw{width:24px;height:24px;display:grid;place-items:center;color:var(--eu-ink-3)}
+.node b{font-weight:600}
+.node .cnt{font-size:var(--fs-12);color:var(--eu-muted)}
+.node .off{font-size:var(--fs-12);color:var(--eu-amber);display:inline-flex;gap:4px;align-items:center}
+.lv1{padding-left:28px}.lv2{padding-left:56px}
+.line{height:2px;background:var(--eu-blue);border-radius:2px;margin:0 8px 0 64px;position:relative}
+.line::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--eu-blue)}
+.dragghost{position:absolute;left:230px;top:196px;display:inline-flex;gap:8px;align-items:center;min-height:40px;padding:0 14px 0 8px;border-radius:10px;background:#fff;border:1px solid var(--eu-blue);box-shadow:0 8px 20px rgba(18,42,88,.16);font-weight:600;cursor:grabbing}
+.hintbar{display:inline-flex;gap:8px;align-items:center;background:var(--eu-navy);color:#fff;border-radius:10px;padding:6px 12px;font-size:var(--fs-13)}
+.form{display:grid;gap:12px}
+.lbl{display:grid;gap:4px}
+.lbl>span{font-size:var(--fs-13);font-weight:600;color:var(--eu-ink-2)}
+.lbl>small{font-size:var(--fs-12);color:var(--eu-muted)}
+.inp{min-height:38px;border:1px solid var(--eu-line);border-radius:10px;padding:8px 12px;background:#fff;display:flex;align-items:center;gap:8px}
+.inp.area{align-items:flex-start;min-height:72px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* σύνταξη άρθρου */
+.edit{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.bar{display:flex;gap:2px;flex-wrap:wrap;padding:6px;border-bottom:1px solid var(--eu-line);background:#fafafa;border-radius:14px 14px 0 0}
+.bar button{border:0;background:none;min-width:34px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--eu-ink-3);font-weight:600;font-size:var(--fs-13);padding:0 8px}
+.bar button:hover{background:var(--eu-chip);color:var(--eu-navy)}
+.bar i{width:1px;background:var(--eu-line);margin:4px 6px}
+.doc{padding:24px 32px 32px;display:grid;gap:14px;font-size:var(--fs-16);line-height:1.7;color:var(--eu-ink-2)}
+.doc h3{font-size:var(--fs-22);font-weight:600;line-height:1.25;color:var(--eu-ink)}
+.doc .ins{display:flex;gap:10px;align-items:center;border:1px dashed #b9c6e0;border-radius:10px;padding:10px 12px;background:#f8faff;font-size:var(--fs-13);color:var(--eu-navy)}
+.tpick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tpick button{border:1px solid var(--eu-line);border-radius:12px;background:#fff;padding:10px;display:grid;gap:8px;text-align:left}
+.tpick button[aria-checked=true]{border-color:var(--eu-navy);box-shadow:inset 0 0 0 1px var(--eu-navy)}
+.tpick b{font-weight:600;font-size:var(--fs-13)}
+.tpick small{font-size:var(--fs-12);color:var(--eu-muted);line-height:1.35}
+.wf{display:grid;gap:3px;background:var(--eu-surface);border-radius:6px;padding:6px;height:74px}
+.wf span{background:#cfd6e4;border-radius:2px}
+.wf .im{background:#9fb0d3}
+.wf.a{grid-template-rows:6px 22px 1fr;justify-items:center}
+.wf.a span:nth-child(1){width:60%}.wf.a span:nth-child(2){width:100%}.wf.a span:nth-child(3){width:62%}
+.wf.b{grid-template-columns:2fr 1fr;grid-template-rows:6px 1fr}
+.wf.b span:nth-child(1){grid-column:1/3;width:70%}
+.wf.b .sd{display:grid;gap:3px;background:none}
+.cover{aspect-ratio:16/9;border-radius:10px;object-fit:cover;width:100%}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:var(--fs-13)}
+.chk svg{color:var(--eu-green);margin-top:2px}
+.chk.no svg{color:var(--eu-amber)}
+
+/* συγγραφείς */
+.authors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.auth{padding:16px;display:grid;gap:12px}
+.auth .top{display:flex;gap:12px;align-items:center}
+.auth p{font-size:var(--fs-13);color:var(--eu-ink-3)}
+.auth .ft{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--eu-line-2);padding-top:12px}
+
+/* ---------- site ---------- */
+.site{background:#fff}
+.shead{background:var(--eu-navy);color:#fff}
+.shead .in{max-width:1360px;margin:0 auto;padding:12px 26px;display:flex;gap:24px;align-items:center}
+.shead .lg{font-weight:700;font-size:var(--fs-22);color:var(--eu-yellow)}
+.shead .q{flex:1;max-width:520px;min-height:40px;border-radius:20px;background:#fff;color:var(--eu-muted);display:flex;align-items:center;gap:8px;padding:0 16px;font-size:var(--fs-14)}
+.shead nav{display:flex;gap:20px;margin-left:auto;font-size:var(--fs-14);color:var(--eu-on-dark)}
+.shead nav .on{color:#fff;font-weight:600;border-bottom:2px solid var(--eu-yellow)}
+.wrap{max-width:1360px;margin:0 auto;padding:0 26px}
+.crumbs{padding:16px 0 0;font-size:var(--fs-13);color:var(--eu-muted)}
+.intro{padding:16px 0 20px;display:grid;gap:8px}
+.intro h1{font-size:var(--fs-44);font-weight:600;line-height:1.1;letter-spacing:-0.02em}
+.intro p{font-size:var(--fs-17);color:var(--eu-ink-3);max-width:62ch}
+.cats{display:flex;gap:8px;flex-wrap:wrap}
+.cats a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--eu-line);font-size:var(--fs-15);font-weight:500;color:var(--eu-ink-2);background:#fff}
+.cats a.on{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff;font-weight:600}
+.cats.sub a{min-height:36px;border-radius:18px;font-size:var(--fs-14);border-color:transparent;background:var(--eu-surface)}
+.cats.sub a.on{background:var(--eu-chip);color:var(--eu-navy)}
+.zone{position:relative;border:2px dashed #9fb0d3;border-radius:14px;padding:6px}
+.zone>em{position:absolute;top:-11px;left:14px;background:#fff;padding:0 8px;font-style:normal;font-size:var(--fs-12);font-weight:600;color:var(--eu-blue)}
+.bn{border-radius:10px;min-height:120px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 28px;background:var(--eu-navy);color:#fff}
+.bn b{font-size:var(--fs-24);font-weight:600;line-height:1.2;display:block}
+.bn span{color:var(--eu-on-dark);font-size:var(--fs-15)}
+.bn .cta{background:var(--eu-yellow);color:var(--eu-navy);font-weight:600;border-radius:22px;min-height:44px;padding:0 20px;display:inline-flex;align-items:center;white-space:nowrap}
+.bn.y{background:var(--eu-yellow);color:var(--eu-navy)}.bn.y span{color:var(--eu-navy)}.bn.y .cta{background:var(--eu-navy);color:#fff}
+.bn.col{flex-direction:column;align-items:flex-start;min-height:260px;justify-content:flex-end}
+.feat{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:center}
+.feat img{aspect-ratio:16/9;object-fit:cover;border-radius:16px;width:100%}
+.feat h2{font-size:var(--fs-36);font-weight:600;line-height:1.12;letter-spacing:-0.02em}
+.feat p{font-size:var(--fs-17);color:var(--eu-ink-3);margin-top:10px}
+.tag{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:13px;background:var(--eu-yellow);color:var(--eu-navy);font-size:var(--fs-13);font-weight:600}
+.meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:var(--fs-14);color:var(--eu-muted)}
+.meta .av{width:32px;height:32px}
+.meta b{color:var(--eu-ink-2);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+.post{display:grid;gap:10px;align-content:start}
+.post img{aspect-ratio:3/2;object-fit:cover;border-radius:12px;width:100%}
+.post h3{font-size:var(--fs-20);font-weight:600;line-height:1.25}
+.post p{font-size:var(--fs-15);color:var(--eu-ink-3)}
+.sec{padding:20px 0}
+.pager{display:flex;justify-content:center;gap:6px;padding:8px 0 40px}
+.pager a{min-width:44px;height:44px;border-radius:22px;border:1px solid var(--eu-line);display:grid;place-items:center;font-weight:500}
+.pager a.on{background:var(--eu-navy);color:#fff;border-color:var(--eu-navy)}
+
+/* άρθρο */
+.art-a header{max-width:820px;margin:0 auto;text-align:center;display:grid;gap:14px;justify-items:center;padding:24px 0}
+.art h1{font-size:var(--fs-44);font-weight:600;line-height:1.1;letter-spacing:-0.02em}
+.art .lead{font-size:var(--fs-18);color:var(--eu-ink-3);line-height:1.6}
+.art-a .hero{aspect-ratio:21/9;object-fit:cover;border-radius:18px;width:100%;max-width:1160px;margin:0 auto}
+.prose{display:grid;gap:18px;font-size:var(--fs-17);line-height:1.75;color:var(--eu-ink-2)}
+.prose h2{font-size:var(--fs-28);font-weight:600;line-height:1.2;color:var(--eu-ink);margin-top:10px}
+.prose ul{list-style:disc;padding-left:22px;display:grid;gap:6px}
+.prose blockquote{margin:0;border-left:3px solid var(--eu-yellow);padding:4px 0 4px 18px;font-size:var(--fs-20);line-height:1.5;color:var(--eu-ink)}
+.prose a{color:var(--eu-blue);text-decoration:underline}
+.art-a .col{max-width:1000px;margin:28px auto 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,720px) minmax(0,1fr);gap:28px 0}
+.art-a .col>*{grid-column:2}
+.art-a .col>.wide{grid-column:1/-1}
+/* φωτογραφίες και video μέσα στη στοιχειοθέτηση */
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.figs img{aspect-ratio:4/3;object-fit:cover;border-radius:14px;width:100%}
+figcaption{font-size:var(--fs-14);color:var(--eu-muted);margin-top:8px}
+.poster{position:relative;border-radius:14px;overflow:hidden}
+.poster img{aspect-ratio:16/9;object-fit:cover;width:100%}
+.play{position:absolute;inset:0;margin:auto;width:72px;height:72px;border-radius:50%;background:rgba(18,42,88,.88);color:#fff;display:grid;place-items:center}
+.play svg{width:28px;height:28px;fill:currentColor;stroke:none}
+.dur{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.7);color:#fff;border-radius:6px;padding:0 8px;font-size:var(--fs-13)}
+.mosaic{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:8px;aspect-ratio:16/9;border-radius:16px;overflow:hidden}
+.mosaic img{width:100%;height:100%;object-fit:cover;min-height:0}
+.mosaic>img:first-child{grid-row:1/3}
+.mosaic .more{position:relative;min-height:0}
+.mosaic .more span{position:absolute;inset:0;display:grid;place-items:center;background:rgba(18,42,88,.62);color:#fff;font-weight:600;font-size:var(--fs-16)}
+.txtimg{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:20px;align-items:start}
+.txtimg img{aspect-ratio:4/5;object-fit:cover;border-radius:12px;width:100%}
+/* ενότητες στη σύνταξη */
+.blocks{display:grid;gap:12px}
+.blk{background:#fff;border:1px solid var(--eu-line);border-radius:14px}
+.blk.on{border-color:var(--eu-blue-light);box-shadow:0 0 0 1px var(--eu-blue-light)}
+.bh{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 8px;border-bottom:1px solid var(--eu-line-2);flex-wrap:wrap}
+.bh>b{font-weight:600;font-size:var(--fs-13)}
+.bh .sp{margin-left:auto;display:flex;gap:4px;align-items:center}
+.bh .bar{border:0;background:none;padding:0;border-radius:0}
+.blk .doc{padding:16px 24px 20px}
+.mrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px}
+.mrow figure{display:grid;gap:6px}
+.mrow img{aspect-ratio:4/3;object-fit:cover;border-radius:8px;width:100%}
+.cap{font-size:var(--fs-12);border:1px solid var(--eu-line);border-radius:8px;padding:6px 8px;color:var(--eu-ink-3)}
+.addm{border:1px dashed #b9c6e0;border-radius:8px;background:#f8faff;color:var(--eu-navy);display:grid;place-content:center;justify-items:center;gap:4px;font-size:var(--fs-13);font-weight:600;aspect-ratio:4/3;align-self:start}
+.vrow{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+.vrow .poster{border-radius:8px}.vrow .play{width:44px;height:44px}.vrow .play svg{width:18px;height:18px}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px dashed #b9c6e0;border-radius:14px;padding:12px 16px;background:#f8faff}
+.cv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cv img{aspect-ratio:1;object-fit:cover;border-radius:6px;width:100%}
+.cv .addm{aspect-ratio:1}
+.art-b .top{display:grid;gap:14px;padding:24px 0;max-width:900px}
+.art-b .lay{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:48px;align-items:start}
+.art-b .hero{aspect-ratio:16/9;object-fit:cover;border-radius:16px;width:100%}
+.art-b .main{display:grid;gap:28px;max-width:760px}
+.aside{position:sticky;top:76px;display:grid;gap:16px}
+.toc{border:1px solid var(--eu-line);border-radius:14px;padding:16px;display:grid;gap:8px}
+.toc b{font-weight:600}
+.toc a{font-size:var(--fs-15);color:var(--eu-ink-3);padding-left:12px;border-left:2px solid var(--eu-line)}
+.toc a.on{color:var(--eu-navy);font-weight:600;border-color:var(--eu-navy)}
+.abox{border:1px solid var(--eu-line);border-radius:14px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.abox p{font-size:var(--fs-14);color:var(--eu-ink-3)}
+.abox a{color:var(--eu-blue);font-weight:600;font-size:var(--fs-14)}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.prod{border:1px solid var(--eu-line);border-radius:12px;padding:14px;display:grid;gap:6px}
+.prod .ph{aspect-ratio:4/3;border-radius:8px;background:var(--eu-chip)}
+.prod b{font-weight:600;font-size:var(--fs-15);line-height:1.3}
+.prod span{font-size:var(--fs-20);font-weight:600;color:var(--eu-navy)}
+.h2s{font-size:var(--fs-24);font-weight:600;margin-bottom:14px}
+.note{max-width:1360px;margin:0 auto;padding:12px 26px;font-size:var(--fs-13);color:var(--eu-ink-3);background:var(--warn-bg);border-bottom:1px solid var(--warn-line)}
+@media (max-width:900px){
+  .feat,.art-b .lay,.figs,.txtimg{grid-template-columns:1fr}
+  .aside{position:static}
+  .shead nav,.shead .q{display:none}
+  .bn{flex-direction:column;align-items:flex-start}
+  .wrap{padding:0 16px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.5 10.5 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.8 9.8 0 0 0 4.2-.9"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20ZM12 10v4M12 17v.5"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></symbol>
+  <symbol id="tplA" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 8h8M7 12h10M9 16h6"/></symbol>
+  <symbol id="tplB" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M6 9h6M6 13h6"/></symbol>
+  <symbol id="img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5L5 20"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/></symbol>
+  <symbol id="quote" viewBox="0 0 24 24"><path d="M5 17V9a3 3 0 0 1 3-3M14 17V9a3 3 0 0 1 3-3M5 13h4v4H5ZM14 13h4v4h-4Z"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="M3 8 12 3l9 5v8l-9 5-9-5ZM3 8l9 5 9-5M12 13v8"/></symbol>
+  <symbol id="ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4 10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3Z"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="type" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
+  <symbol id="layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></symbol>
+</svg>
+
+<div class="flow" role="navigation" aria-label="Οθόνες του σχεδίου">
+  <div class="ph"><span>Διαχείριση</span><div>
+    <button data-go="s1" aria-current="step"><b>1</b>Άρθρα</button>
+    <button data-go="s2"><b>2</b>Σύνταξη άρθρου</button>
+    <button data-go="s3"><b>3</b>Κατηγορίες</button>
+    <button data-go="s4"><b>4</b>Συγγραφείς</button>
+  </div></div>
+  <div class="ph"><span>Site</span><div>
+    <button data-go="s5"><b>5</b>Λίστα blog</button>
+    <button data-go="s6"><b>6</b>Άρθρο · πρότυπο «Περιοδικό»</button>
+    <button data-go="s7"><b>7</b>Άρθρο · πρότυπο «Με στήλη»</button>
+  </div></div>
+</div>
+
+<!-- ======================= ΔΙΑΧΕΙΡΙΣΗ ======================= -->
+<div class="shell" id="admin">
+  <aside class="side">
+    <div class="logo">euronics</div>
+    <div class="grp">Περιεχόμενο</div>
+    <ul>
+      <li><svg class="i s"><use href="#layout"/></svg>Ζώνες αρχικής</li>
+      <li><svg class="i s"><use href="#layout"/></svg>Ζώνες σελίδων</li>
+      <li><svg class="i s"><use href="#layout"/></svg>Σελίδες μαρκών</li>
+    </ul>
+    <div class="grp">Blog</div>
+    <ul id="snav">
+      <li class="on new" data-s="s1 s2"><svg class="i s"><use href="#pen"/></svg>Άρθρα</li>
+      <li class="new" data-s="s3"><svg class="i s"><use href="#folder"/></svg>Κατηγορίες</li>
+      <li class="new" data-s="s4"><svg class="i s"><use href="#eye"/></svg>Συγγραφείς</li>
+    </ul>
+  </aside>
+
+  <main>
+  <!-- 1 · Άρθρα -->
+  <section class="page" id="s1">
+    <div class="head">
+      <div><div class="crumb">Blog</div><h2>Άρθρα</h2><p>Η σειρά εδώ είναι η σειρά στο site. Σύρε μια γραμμή από τη λαβή για να αλλάξεις θέση. Ένα άρθρο φαίνεται στο site μόνο όταν είναι δημοσιευμένο και έχει φτάσει η ημερομηνία προβολής του.</p></div>
+      <div class="acts"><a class="btn" href="#"><svg class="i s"><use href="#layout"/></svg>Ζώνες banners</a><button class="btn pri" data-go="s2"><svg class="i s"><use href="#plus"/></svg>Νέο άρθρο</button></div>
+    </div>
+    <dl class="card stats">
+      <div><dt>Στο site τώρα</dt><dd>24 <small>άρθρα που βλέπει ο επισκέπτης</small></dd></div>
+      <div><dt>Προγραμματισμένα</dt><dd style="color:var(--eu-blue)">2 <small>επόμενο: 12 Δεκ, 09:00</small></dd></div>
+      <div><dt>Πρόχειρα</dt><dd>3 <small>1 χωρίς εικόνα εξωφύλλου</small></dd></div>
+      <div><dt>Χωρίς κατηγορία</dt><dd style="color:var(--eu-amber)">1 <small>δεν φαίνεται στα φίλτρα του site</small></dd></div>
+    </dl>
+    <div class="filters">
+      <label class="field"><svg class="i s"><use href="#search"/></svg><input placeholder="Τίτλος άρθρου" aria-label="Αναζήτηση άρθρου"></label>
+      <span class="field">Κατηγορία: όλες <svg class="i s"><use href="#down"/></svg></span>
+      <span class="field">Συγγραφέας: όλοι <svg class="i s"><use href="#down"/></svg></span>
+      <div class="seg" role="group" aria-label="Κατάσταση"><button class="on">Όλα 29</button><button>Στο site 24</button><button>Προγραμματισμένα 2</button><button>Πρόχειρα 3</button></div>
+    </div>
+    <div class="card rows">
+      <div class="rhead"><span></span><span style="text-align:right">Σειρά</span><span></span><span>Άρθρο</span><span>Κατηγορία</span><span>Συγγραφέας</span><span>Κατάσταση</span><span>Προβολή από</span><span>Πρότυπο</span></div>
+      <ul id="posts">
+        <li class="row" draggable="true"><span class="grip" title="Σύρε για αλλαγή σειράς"><svg class="i s"><use href="#grip"/></svg></span><span class="no">1</span><img class="th" src="img/guide-ac.jpg" alt=""><span class="ttl"><b>Πώς διαλέγω κλιματιστικό για 25 τ.μ.</b><span class="mono">/blog/pos-dialego-klimatistiko-25-tm</span></span><span>Οδηγοί αγοράς › Κλιματισμός</span><span class="who"><span class="av">ΜΠ</span>Μαρία Παππά</span><span><span class="pill live">Στο site</span></span><span>3 Δεκ 2026</span><span class="tpl"><button class="on" title="Περιοδικό"><svg class="i s"><use href="#tplA"/></svg></button><button title="Με στήλη"><svg class="i s"><use href="#tplB"/></svg></button></span></li>
+        <li class="row" draggable="true"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="no">2</span><img class="th" src="img/guide-tv.jpg" alt=""><span class="ttl"><b>OLED ή Mini LED: τι αλλάζει στην εικόνα</b><span class="mono">/blog/oled-i-mini-led</span></span><span>Οδηγοί αγοράς › Τηλεοράσεις</span><span class="who"><span class="av">ΝΔ</span>Νίκος Δήμου</span><span><span class="pill live">Στο site</span></span><span>28 Νοε 2026</span><span class="tpl"><button title="Περιοδικό"><svg class="i s"><use href="#tplA"/></svg></button><button class="on" title="Με στήλη"><svg class="i s"><use href="#tplB"/></svg></button></span></li>
+        <li class="row" draggable="true"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="no">3</span><img class="th" src="img/guide-energy.jpg" alt=""><span class="ttl"><b>Η ενεργειακή ετικέτα με απλά λόγια</b><span class="mono">/blog/energeiaki-etiketa-apla</span></span><span>Συμβουλές › Εξοικονόμηση</span><span class="who"><span class="av">ΕΡ</span>Ελένη Ράπτη</span><span><span class="pill sched">Προγραμματισμένο</span></span><span style="color:var(--eu-blue);font-weight:600">12 Δεκ, 09:00</span><span class="tpl"><button class="on"><svg class="i s"><use href="#tplA"/></svg></button><button><svg class="i s"><use href="#tplB"/></svg></button></span></li>
+        <li class="row" draggable="true"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="no">4</span><img class="th" src="img/guide-student.jpg" alt=""><span class="ttl"><b>Laptop για φοιτητές: τι χρειάζεται πραγματικά</b><span class="mono">/blog/laptop-gia-foitites</span></span><span>Οδηγοί αγοράς › Υπολογιστές</span><span class="who"><span class="av">ΝΔ</span>Νίκος Δήμου</span><span><span class="pill live">Στο site</span></span><span>19 Νοε 2026</span><span class="tpl"><button><svg class="i s"><use href="#tplA"/></svg></button><button class="on"><svg class="i s"><use href="#tplB"/></svg></button></span></li>
+        <li class="row" draggable="true"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="no">5</span><img class="th" src="img/hero-clima.jpg" alt=""><span class="ttl"><b>Καθαρισμός φίλτρων κλιματιστικού σε 10 λεπτά</b><span class="mono">/blog/katharismos-filtron</span></span><span>Συμβουλές › Συντήρηση</span><span class="who"><span class="av">ΜΠ</span>Μαρία Παππά</span><span><span class="pill draft">Πρόχειρο</span></span><span class="mut">δεν έχει οριστεί</span><span class="tpl"><button class="on"><svg class="i s"><use href="#tplA"/></svg></button><button><svg class="i s"><use href="#tplB"/></svg></button></span></li>
+      </ul>
+    </div>
+    <div class="info"><svg class="i"><use href="#info"/></svg><span><b>Δοκίμασέ το:</b> σύρε μια γραμμή από τη λαβή αριστερά. Με πληκτρολόγιο: Tab στη λαβή, Space, βελάκια, Space. Κάθε νέο άρθρο μπαίνει πρώτο και η αλλαγή σειράς αποθηκεύεται αμέσως, με «Αναίρεση».</span></div>
+  </section>
+
+  <!-- 2 · Σύνταξη -->
+  <section class="page" id="s2" hidden>
+    <div class="head">
+      <div><div class="crumb">Blog › Άρθρα</div><h2>Πώς διαλέγω κλιματιστικό για 25 τ.μ.</h2><p><span class="pill live">Στο site</span> &nbsp;Αποθηκεύτηκε αυτόματα πριν από 12″</p></div>
+      <div class="acts"><button class="btn" data-go="s6"><svg class="i s"><use href="#eye"/></svg>Προεπισκόπηση</button><button class="btn">Αποθήκευση πρόχειρου</button><button class="btn pri">Δημοσίευση αλλαγών</button></div>
+    </div>
+    <div class="edit">
+      <div style="display:grid;gap:16px;min-width:0">
+        <div class="card pad form">
+          <label class="lbl"><span>Τίτλος</span><div class="inp" style="font-size:var(--fs-18);font-weight:600">Πώς διαλέγω κλιματιστικό για 25 τ.μ.</div></label>
+          <label class="lbl"><span>Περίληψη</span><div class="inp area">Τα BTU, η ενεργειακή κλάση και ο θόρυβος: τρία νούμερα που αρκούν για να μη μετανιώσεις την αγορά.</div><small>Φαίνεται στη λίστα του blog και στη Google. 112 από 160 χαρακτήρες.</small></label>
+        </div>
+        <div class="blocks">
+          <div class="blk on">
+            <div class="bh"><span class="grip" title="Σύρε για αλλαγή θέσης"><svg class="i s"><use href="#grip"/></svg></span><b>Κείμενο</b>
+              <div class="bar" role="toolbar" aria-label="Μορφοποίηση"><button title="Επικεφαλίδα">Τίτλος</button><button title="Υπότιτλος">Υπότιτλος</button><i></i><button title="Έντονα"><b>B</b></button><button title="Πλάγια" style="font-style:italic">I</button><button title="Σύνδεσμος"><svg class="i s"><use href="#link"/></svg></button><i></i><button title="Λίστα"><svg class="i s"><use href="#list"/></svg></button><button title="Παράθεμα"><svg class="i s"><use href="#quote"/></svg></button></div>
+              <span class="sp"><button class="btn ghost ico" title="Διαγραφή ενότητας"><svg class="i s"><use href="#x"/></svg></button></span></div>
+            <div class="doc">
+              <p>Ένα δωμάτιο 25 τετραγωνικών θέλει συνήθως κλιματιστικό <b>12.000 BTU</b>. Αν έχει μεγάλη τζαμαρία στον νότο ή βρίσκεται σε τελευταίο όροφο, πήγαινε στα 18.000.</p>
+              <h3>Τι σημαίνουν τα BTU</h3>
+              <p>Τα BTU δείχνουν πόση θερμότητα μετακινεί το μηχάνημα σε μία ώρα. Μικρότερο από όσο χρειάζεται ο χώρος δουλεύει συνέχεια στο τέρμα και καίει περισσότερο ρεύμα.</p>
+            </div>
+          </div>
+          <div class="blk">
+            <div class="bh"><span class="grip" title="Σύρε για αλλαγή θέσης"><svg class="i s"><use href="#grip"/></svg></span><svg class="i s"><use href="#img"/></svg><b>Φωτογραφίες</b><span class="mut xs">2 φωτογραφίες</span>
+              <span class="sp"><span class="xs mut">Διάταξη</span><div class="seg" role="group" aria-label="Διάταξη φωτογραφιών"><button>Μία μεγάλη</button><button class="on">Δίπλα δίπλα</button><button>Πλέγμα</button><button>Μωσαϊκό</button><button>Δίπλα στο κείμενο</button></div><button class="btn ghost ico" title="Διαγραφή ενότητας"><svg class="i s"><use href="#x"/></svg></button></span></div>
+            <div class="mrow">
+              <figure><img src="img/hero-clima.jpg" alt=""><div class="cap">Η εσωτερική μονάδα πάνω από την πόρτα, μακριά από το κρεβάτι</div></figure>
+              <figure><img src="img/guide-energy.jpg" alt=""><div class="cap">Η ετικέτα δείχνει κλάση για ψύξη και για θέρμανση</div></figure>
+              <button class="addm"><svg class="i"><use href="#plus"/></svg>Φωτογραφία</button>
+            </div>
+          </div>
+          <div class="blk">
+            <div class="bh"><span class="grip" title="Σύρε για αλλαγή θέσης"><svg class="i s"><use href="#grip"/></svg></span><svg class="i s"><use href="#film"/></svg><b>Video</b><span class="mut xs">από τη βιβλιοθήκη μέσων · 1:42</span><span class="sp"><button class="btn ghost ico" title="Διαγραφή ενότητας"><svg class="i s"><use href="#x"/></svg></button></span></div>
+            <div class="vrow">
+              <div class="poster"><img src="img/guide-ac.jpg" alt=""><span class="play"><svg><use href="#play"/></svg></span><span class="dur">1:42</span></div>
+              <div class="form">
+                <div class="seg" role="group" aria-label="Πηγή video"><button class="on">Βιβλιοθήκη μέσων</button><button>YouTube</button></div>
+                <label class="lbl"><span>Λεζάντα</span><div class="inp">Πώς μετράς το δωμάτιο σε ένα λεπτό</div></label>
+                <div class="chk"><svg class="i s"><use href="#check"/></svg>Ξεκινά όταν πατήσει ο επισκέπτης, με ήχο</div>
+              </div>
+            </div>
+          </div>
+          <div class="blk">
+            <div class="bh"><span class="grip" title="Σύρε για αλλαγή θέσης"><svg class="i s"><use href="#grip"/></svg></span><svg class="i s"><use href="#box"/></svg><b>Προϊόντα</b><span class="mut xs">4 κλιματιστικά 12.000 BTU · τιμή και διαθεσιμότητα από τον κατάλογο</span><span class="sp"><button class="btn ghost ico" title="Διαγραφή ενότητας"><svg class="i s"><use href="#x"/></svg></button></span></div>
+          </div>
+          <div class="addrow"><b style="font-weight:600;font-size:var(--fs-13)">Πρόσθεσε ενότητα</b><button class="btn"><svg class="i s"><use href="#type"/></svg>Κείμενο</button><button class="btn"><svg class="i s"><use href="#img"/></svg>Φωτογραφίες</button><button class="btn"><svg class="i s"><use href="#film"/></svg>Video</button><button class="btn"><svg class="i s"><use href="#box"/></svg>Προϊόντα</button><button class="btn"><svg class="i s"><use href="#quote"/></svg>Παράθεμα</button></div>
+        </div>
+      </div>
+      <div style="display:grid;gap:16px">
+        <div class="card pad form">
+          <div class="lbl"><span>Πρότυπο σελίδας</span><small>Διάλεξε πώς θα στηθεί το άρθρο. Αλλάζει όποτε θέλεις, χωρίς να πειραχτεί το κείμενο.</small></div>
+          <div class="tpick" role="radiogroup" aria-label="Πρότυπο σελίδας">
+            <button role="radio" aria-checked="true"><div class="wf a"><span></span><span class="im"></span><span></span></div><b>Περιοδικό</b><small>Μεγάλη εικόνα, κείμενο στο κέντρο. Για ιστορίες και νέα.</small></button>
+            <button role="radio" aria-checked="false"><div class="wf b"><span></span><span class="im"></span><div class="sd"><span></span><span></span><span></span></div></div><b>Με στήλη</b><small>Περιεχόμενα, συγγραφέας και banner στο πλάι. Για οδηγούς.</small></button>
+          </div>
+          <button class="btn" data-go="s6" id="pv"><svg class="i s"><use href="#eye"/></svg>Δες το με αυτό το πρότυπο</button>
+        </div>
+        <div class="card pad form">
+          <div class="lbl"><span>Προβολή</span></div>
+          <div class="g2">
+            <label class="lbl"><span>Προβολή από</span><div class="inp"><svg class="i s"><use href="#cal"/></svg>3 Δεκ 2026, 09:00</div></label>
+            <label class="lbl"><span>Σειρά εμφάνισης</span><div class="inp">1<span class="mut sm" style="margin-left:auto">από 29</span></div></label>
+          </div>
+          <small class="mut xs">Πριν από αυτή την ημερομηνία το άρθρο μένει κρυφό, ακόμη κι αν είναι δημοσιευμένο. Η σειρά αλλάζει και με σύρσιμο στη λίστα.</small>
+          <label class="lbl"><span>Κατηγορία</span><div class="inp">Οδηγοί αγοράς › Κλιματισμός<svg class="i s" style="margin-left:auto"><use href="#down"/></svg></div></label>
+          <label class="lbl"><span>Συγγραφέας</span><div class="inp"><span class="av">ΜΠ</span>Μαρία Παππά<svg class="i s" style="margin-left:auto"><use href="#down"/></svg></div></label>
+        </div>
+        <div class="card pad form">
+          <div class="lbl"><span>Κεφαλίδα άρθρου</span><small>Τι μπαίνει πάνω από το κείμενο. Η πρώτη φωτογραφία είναι και η εικόνα του άρθρου στη λίστα.</small></div>
+          <div class="seg" role="group" aria-label="Είδος κεφαλίδας"><button>Μία φωτογραφία</button><button class="on">Gallery</button><button>Video</button></div>
+          <div class="cv"><img src="img/guide-ac.jpg" alt=""><img src="img/hero-clima.jpg" alt=""><img src="img/guide-energy.jpg" alt=""><button class="addm" title="Προσθήκη"><svg class="i"><use href="#plus"/></svg></button></div>
+          <small class="mut xs">Σύρε για αλλαγή σειράς. Από τη βιβλιοθήκη μέσων ή από φωτογραφίες προϊόντος.</small>
+        </div>
+        <div class="card pad form">
+          <div class="lbl"><span>Έτοιμο για δημοσίευση;</span></div>
+          <div class="chk"><svg class="i s"><use href="#check"/></svg>Τίτλος, περίληψη και φωτογραφία κεφαλίδας</div>
+          <div class="chk"><svg class="i s"><use href="#check"/></svg>Κατηγορία και συγγραφέας</div>
+          <div class="chk"><svg class="i s"><use href="#check"/></svg>Όλες οι φωτογραφίες έχουν περιγραφή για αναγνώστες οθόνης</div>
+          <div class="chk no"><svg class="i s"><use href="#warn"/></svg><span>Η περιγραφή για τη Google λείπει, θα χρησιμοποιηθεί η περίληψη</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · Κατηγορίες -->
+  <section class="page" id="s3" hidden>
+    <div class="head">
+      <div><div class="crumb">Blog</div><h2>Κατηγορίες</h2><p>Σύρε μια κατηγορία πάνω σε άλλη για να μπει μέσα της, ή ανάμεσα σε δύο για να αλλάξει σειρά. Έως τρία επίπεδα. Η ίδια δομή φαίνεται στα φίλτρα του blog.</p></div>
+      <div class="acts"><button class="btn pri"><svg class="i s"><use href="#plus"/></svg>Νέα κατηγορία</button></div>
+    </div>
+    <div class="two">
+      <div class="card tree" style="position:relative">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px 8px"><label class="field"><svg class="i s"><use href="#search"/></svg><input placeholder="Κατηγορία" aria-label="Αναζήτηση κατηγορίας"></label><span class="hintbar"><svg class="i s"><use href="#info"/></svg>Αφήνεις: «Πλυντήρια» μπαίνει μέσα στο «Κλιματισμός»</span></div>
+        <ul>
+          <li class="node"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"><svg class="i s"><use href="#down"/></svg></span><b>Οδηγοί αγοράς</b><span class="cnt">14 άρθρα</span><button class="btn ghost ico" title="Νέα υποκατηγορία"><svg class="i s"><use href="#plus"/></svg></button></li>
+          <li class="node lv1"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"></span><span>Τηλεοράσεις</span><span class="cnt">5 άρθρα</span><span></span></li>
+          <li class="node lv1 drop"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"></span><span>Κλιματισμός</span><span class="cnt">4 άρθρα</span><span></span></li>
+          <li class="node lv1 sel"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"><svg class="i s"><use href="#down"/></svg></span><span>Λευκές συσκευές</span><span class="cnt">5 άρθρα</span><button class="btn ghost ico" title="Νέα υποκατηγορία"><svg class="i s"><use href="#plus"/></svg></button></li>
+          <li class="node lv2 moving"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"></span><span>Πλυντήρια</span><span class="cnt">3 άρθρα</span><span></span></li>
+          <li class="node lv2"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"></span><span>Ψυγεία</span><span class="cnt">2 άρθρα</span><span></span></li>
+          <li class="node"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"><svg class="i s"><use href="#down"/></svg></span><b>Συμβουλές χρήσης</b><span class="cnt">8 άρθρα</span><button class="btn ghost ico"><svg class="i s"><use href="#plus"/></svg></button></li>
+          <li class="node lv1"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"></span><span>Εξοικονόμηση ενέργειας</span><span class="cnt">5 άρθρα</span><span></span></li>
+          <li class="node lv1"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"></span><span>Συντήρηση</span><span class="cnt">3 άρθρα</span><span></span></li>
+          <li class="node"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"><svg class="i s"><use href="#chev"/></svg></span><b>Νέα της Euronics</b><span class="cnt">6 άρθρα</span><button class="btn ghost ico"><svg class="i s"><use href="#plus"/></svg></button></li>
+          <li class="node"><span class="grip"><svg class="i s"><use href="#grip"/></svg></span><span class="tw"></span><b>Gaming</b><span class="off"><svg class="i s"><use href="#eyeoff"/></svg>κρυφή, 0 άρθρα</span><span></span></li>
+        </ul>
+        <span class="dragghost"><svg class="i s"><use href="#grip"/></svg>Πλυντήρια <span class="cnt mut xs">3 άρθρα</span></span>
+      </div>
+      <div class="card pad form">
+        <div class="lbl"><span style="font-size:var(--fs-16)">Λευκές συσκευές</span><small>Οδηγοί αγοράς › Λευκές συσκευές · 2 υποκατηγορίες · 5 άρθρα</small></div>
+        <label class="lbl"><span>Όνομα</span><div class="inp">Λευκές συσκευές</div></label>
+        <label class="lbl"><span>Διεύθυνση</span><div class="inp mono sm">/blog/k/lefkes-syskeves</div><small>Αν την αλλάξεις, η παλιά διεύθυνση οδηγεί αυτόματα στη νέα.</small></label>
+        <label class="lbl"><span>Περιγραφή</span><div class="inp area">Πλυντήρια, ψυγεία, κουζίνες: πώς διαλέγεις και πώς τα κρατάς σε καλή κατάσταση.</div><small>Φαίνεται κάτω από τον τίτλο της κατηγορίας στο site και στη Google.</small></label>
+        <div class="chk"><svg class="i s"><use href="#check"/></svg>Φαίνεται στο site</div>
+        <div class="acts" style="justify-content:space-between"><button class="btn" style="color:var(--eu-red)">Διαγραφή</button><button class="btn pri">Αποθήκευση</button></div>
+        <small class="mut xs">Διαγραφή μόνο όταν δεν έχει άρθρα ή υποκατηγορίες. Αλλιώς τα μεταφέρεις πρώτα αλλού.</small>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · Συγγραφείς -->
+  <section class="page" id="s4" hidden>
+    <div class="head">
+      <div><div class="crumb">Blog</div><h2>Συγγραφείς</h2><p>Όνομα, ιδιότητα, φωτογραφία και σύντομο βιογραφικό. Εμφανίζονται σε κάθε άρθρο τους και έχουν δική τους σελίδα με όλα τα άρθρα.</p></div>
+      <div class="acts"><button class="btn pri"><svg class="i s"><use href="#plus"/></svg>Νέος συγγραφέας</button></div>
+    </div>
+    <div class="authors">
+      <div class="card auth"><div class="top"><span class="av l">ΜΠ</span><div><b style="font-weight:600;font-size:var(--fs-16)">Μαρία Παππά</b><div class="mut sm">Σύμβουλος κλιματισμού</div></div></div><p>Δώδεκα χρόνια στα καταστήματα Euronics, ειδικεύεται σε κλιματισμό και θέρμανση.</p><div class="ft"><span><b style="font-weight:600">11</b> άρθρα · τελευταίο 3 Δεκ</span><span class="acts"><a class="btn ghost ico" title="Σελίδα στο site"><svg class="i s"><use href="#ext"/></svg></a><button class="btn">Επεξεργασία</button></span></div></div>
+      <div class="card auth"><div class="top"><span class="av l">ΝΔ</span><div><b style="font-weight:600;font-size:var(--fs-16)">Νίκος Δήμου</b><div class="mut sm">Ειδικός εικόνας και ήχου</div></div></div><p>Δοκιμάζει τηλεοράσεις, ηχοσυστήματα και laptop πριν μπουν στο ράφι.</p><div class="ft"><span><b style="font-weight:600">9</b> άρθρα · τελευταίο 28 Νοε</span><span class="acts"><a class="btn ghost ico"><svg class="i s"><use href="#ext"/></svg></a><button class="btn">Επεξεργασία</button></span></div></div>
+      <div class="card auth"><div class="top"><span class="av l">ΕΡ</span><div><b style="font-weight:600;font-size:var(--fs-16)">Ελένη Ράπτη</b><div class="mut sm">Συντακτική ομάδα Euronics</div></div></div><p>Γράφει για ενέργεια, εξοικονόμηση και τα νέα της αλυσίδας.</p><div class="ft"><span><b style="font-weight:600">9</b> άρθρα · 1 προγραμματισμένο</span><span class="acts"><a class="btn ghost ico"><svg class="i s"><use href="#ext"/></svg></a><button class="btn">Επεξεργασία</button></span></div></div>
+    </div>
+    <div class="info"><svg class="i"><use href="#info"/></svg><span>Συγγραφέας με άρθρα δεν διαγράφεται. Γίνεται ανενεργός: τα άρθρα του μένουν, αλλά δεν εμφανίζεται στις νέες επιλογές.</span></div>
+  </section>
+  </main>
+</div>
+
+<!-- ======================= SITE ======================= -->
+<div class="site" id="site" hidden>
+  <div class="note">Τα πλαίσια με διακεκομμένη γραμμή είναι οι <b>ζώνες banners</b>. Ο επισκέπτης βλέπει μόνο το περιεχόμενό τους. Κενή ζώνη δεν πιάνει χώρο. Τις γεμίζεις από «Ζώνες σελίδων», με τα ίδια components που έχουν οι υπόλοιπες σελίδες.</div>
+  <div class="shead"><div class="in"><span class="lg">euronics</span><span class="q"><svg class="i s"><use href="#search"/></svg>Τι ψάχνεις;</span><nav><span>Προϊόντα</span><span>Προσφορές</span><span>Καταστήματα</span><span class="on">Blog</span></nav></div></div>
+
+  <!-- 5 · Λίστα -->
+  <section id="s5" hidden>
+    <div class="wrap">
+      <div class="crumbs">Αρχική › Blog › Οδηγοί αγοράς</div>
+      <div class="intro"><h1>Οδηγοί αγοράς</h1><p>Τι να προσέξεις πριν αγοράσεις, γραμμένο από τους ανθρώπους των καταστημάτων μας.</p></div>
+      <div class="cats" aria-label="Κατηγορίες"><a>Όλα</a><a class="on">Οδηγοί αγοράς</a><a>Συμβουλές χρήσης</a><a>Νέα της Euronics</a></div>
+      <div class="cats sub" style="margin-top:8px" aria-label="Υποκατηγορίες"><a class="on">Όλοι οι οδηγοί</a><a>Τηλεοράσεις</a><a>Κλιματισμός</a><a>Λευκές συσκευές</a><a>Υπολογιστές</a></div>
+      <div class="sec"><div class="zone"><em>Ζώνη «Πάνω από τα άρθρα»</em><div class="bn"><div><b>Κλιματιστικά με εγκατάσταση</b><span>Έως 24 άτοκες δόσεις, μέχρι τις 20 Δεκεμβρίου</span></div><span class="cta">Δες τις προσφορές</span></div></div></div>
+      <div class="sec feat">
+        <img src="img/guide-ac.jpg" alt="">
+        <div style="display:grid;gap:12px;justify-items:start"><span class="tag">Κλιματισμός</span><h2>Πώς διαλέγω κλιματιστικό για 25 τ.μ.</h2><p>Τα BTU, η ενεργειακή κλάση και ο θόρυβος: τρία νούμερα που αρκούν για να μη μετανιώσεις την αγορά.</p><div class="meta"><span class="av">ΜΠ</span><b>Μαρία Παππά</b><span>3 Δεκ 2026</span><span>6′ ανάγνωση</span></div></div>
+      </div>
+      <div class="sec grid">
+        <a class="post"><img src="img/guide-tv.jpg" alt=""><span><span class="tag">Τηλεοράσεις</span></span><h3>OLED ή Mini LED: τι αλλάζει στην εικόνα</h3><p>Πότε αξίζει το απόλυτο μαύρο και πότε η φωτεινότητα.</p><div class="meta"><b>Νίκος Δήμου</b><span>28 Νοε</span><span>8′</span></div></a>
+        <a class="post"><img src="img/guide-student.jpg" alt=""><span><span class="tag">Υπολογιστές</span></span><h3>Laptop για φοιτητές: τι χρειάζεται πραγματικά</h3><p>Μνήμη, βάρος και μπαταρία πριν από τον επεξεργαστή.</p><div class="meta"><b>Νίκος Δήμου</b><span>19 Νοε</span><span>7′</span></div></a>
+        <a class="post"><img src="img/hero-laptop.jpg" alt=""><span><span class="tag">Λευκές συσκευές</span></span><h3>Πλυντήριο 8 ή 10 κιλών για τετραμελή οικογένεια</h3><p>Πόσες πλύσεις την εβδομάδα γλιτώνεις με τα δύο κιλά.</p><div class="meta"><b>Ελένη Ράπτη</b><span>11 Νοε</span><span>5′</span></div></a>
+      </div>
+      <div class="sec"><div class="zone"><em>Ζώνη «Ανάμεσα στα άρθρα»</em><div class="bn y"><div><b>Δεν ξέρεις τι να διαλέξεις;</b><span>Ρώτα τον Ερμή, τον ψηφιακό πωλητή μας</span></div><span class="cta">Ξεκίνα συνομιλία</span></div></div></div>
+      <div class="sec grid">
+        <a class="post"><img src="img/guide-energy.jpg" alt=""><span><span class="tag">Λευκές συσκευές</span></span><h3>Ψυγείο No Frost: πόσα λίτρα για το σπίτι σου</h3><p>Ένας απλός κανόνας ανά άτομο και τι αλλάζει με την κατάψυξη.</p><div class="meta"><b>Μαρία Παππά</b><span>4 Νοε</span><span>6′</span></div></a>
+        <a class="post"><img src="img/hero-clima.jpg" alt=""><span><span class="tag">Κλιματισμός</span></span><h3>Inverter: πόσο ρεύμα γλιτώνεις στην πράξη</h3><p>Μετρήσαμε έναν μήνα λειτουργίας σε διαμέρισμα 80 τ.μ.</p><div class="meta"><b>Μαρία Παππά</b><span>27 Οκτ</span><span>9′</span></div></a>
+        <a class="post"><img src="img/guide-tv.jpg" alt=""><span><span class="tag">Τηλεοράσεις</span></span><h3>Πόσες ίντσες για το σαλόνι σου</h3><p>Η απόσταση του καναπέ αποφασίζει, όχι ο τοίχος.</p><div class="meta"><b>Νίκος Δήμου</b><span>20 Οκτ</span><span>4′</span></div></a>
+      </div>
+      <div class="pager"><a class="on">1</a><a>2</a><a>3</a><a><svg class="i s"><use href="#chev"/></svg></a></div>
+      <div class="sec"><div class="zone"><em>Ζώνη «Τέλος σελίδας»</em><div class="bn"><div><b>Μάθε πρώτος τις προσφορές</b><span>Ένα email την εβδομάδα, μόνο με πραγματικές προσφορές</span></div><span class="cta">Εγγραφή στο newsletter</span></div></div></div>
+    </div>
+  </section>
+
+  <!-- 6 · Πρότυπο Α -->
+  <section id="s6" class="art art-a" hidden>
+    <div class="wrap">
+      <div class="crumbs">Αρχική › Blog › Οδηγοί αγοράς › Κλιματισμός</div>
+      <header><span class="tag">Κλιματισμός</span><h1>Πώς διαλέγω κλιματιστικό για 25 τ.μ.</h1><p class="lead">Τα BTU, η ενεργειακή κλάση και ο θόρυβος: τρία νούμερα που αρκούν για να μη μετανιώσεις την αγορά.</p><div class="meta"><span class="av">ΜΠ</span><b>Μαρία Παππά</b><span>3 Δεκ 2026</span><span>6′ ανάγνωση</span></div></header>
+      <img class="hero" src="img/guide-ac.jpg" alt="">
+      <div class="col">
+        <div class="zone"><em>Ζώνη «Κάτω από την εικόνα»</em><div class="bn y" style="min-height:76px"><div><b style="font-size:var(--fs-18)">Εγκατάσταση κλιματιστικού από 89 €</b></div><span class="cta">Κλείσε ραντεβού</span></div></div>
+        <div class="prose">
+          <p>Ένα δωμάτιο 25 τετραγωνικών θέλει συνήθως κλιματιστικό <b>12.000 BTU</b>. Αν έχει μεγάλη τζαμαρία στον νότο ή βρίσκεται σε τελευταίο όροφο, πήγαινε στα 18.000.</p>
+          <h2>Τι σημαίνουν τα BTU</h2>
+          <p>Τα BTU δείχνουν πόση θερμότητα μετακινεί το μηχάνημα σε μία ώρα. Μικρότερο από όσο χρειάζεται ο χώρος δουλεύει συνέχεια στο τέρμα και καίει περισσότερο ρεύμα.</p>
+        </div>
+        <figure class="wide"><div class="figs"><img src="img/hero-clima.jpg" alt="Εσωτερική μονάδα κλιματιστικού σε σαλόνι"><img src="img/guide-energy.jpg" alt="Ενεργειακή ετικέτα σε συσκευή"></div><figcaption>Αριστερά η σωστή θέση της εσωτερικής μονάδας, δεξιά η ετικέτα με την κλάση για ψύξη και θέρμανση</figcaption></figure>
+        <div class="prose">
+          <blockquote>Το σωστό μέγεθος μετράει περισσότερο από τη μάρκα.</blockquote>
+          <h2>Ενεργειακή κλάση και θόρυβος</h2>
+          <ul><li>Κλάση A+++ στην ψύξη σημαίνει περίπου 30% λιγότερο ρεύμα από A++</li><li>Κάτω από 21 dB στην εσωτερική μονάδα δεν το ακούς το βράδυ</li></ul>
+        </div>
+        <figure class="wide"><div class="poster"><img src="img/guide-ac.jpg" alt=""><span class="play"><svg><use href="#play"/></svg></span><span class="dur">1:42</span></div><figcaption>Video: πώς μετράς το δωμάτιο σε ένα λεπτό</figcaption></figure>
+        <div><h2 class="h2s">Τα κλιματιστικά του άρθρου</h2><div class="prods"><div class="prod"><div class="ph"></div><b>Inverter 12.000 BTU A+++</b><span>549 €</span></div><div class="prod"><div class="ph"></div><b>Inverter 12.000 BTU Wi-Fi</b><span>619 €</span></div><div class="prod"><div class="ph"></div><b>Inverter 18.000 BTU A++</b><span>799 €</span></div></div></div>
+        <div class="zone"><em>Ζώνη «Μετά το κείμενο»</em><div class="bn" style="min-height:90px"><div><b style="font-size:var(--fs-20)">Απόσυρση παλιού κλιματιστικού</b><span>Το παίρνουμε εμείς την ώρα της παράδοσης</span></div><span class="cta">Μάθε πώς</span></div></div>
+        <div class="abox"><span class="av l">ΜΠ</span><div><b style="font-weight:600">Μαρία Παππά</b><div class="mut sm">Σύμβουλος κλιματισμού</div><p style="margin-top:6px">Δώδεκα χρόνια στα καταστήματα Euronics, ειδικεύεται σε κλιματισμό και θέρμανση.</p><a>Όλα τα άρθρα της</a></div></div>
+      </div>
+      <div class="sec" style="margin-top:24px"><h2 class="h2s">Διάβασε ακόμη</h2><div class="grid">
+        <a class="post"><img src="img/hero-clima.jpg" alt=""><h3>Inverter: πόσο ρεύμα γλιτώνεις στην πράξη</h3><div class="meta"><b>Μαρία Παππά</b><span>9′</span></div></a>
+        <a class="post"><img src="img/guide-energy.jpg" alt=""><h3>Η ενεργειακή ετικέτα με απλά λόγια</h3><div class="meta"><b>Ελένη Ράπτη</b><span>5′</span></div></a>
+        <a class="post"><img src="img/guide-tv.jpg" alt=""><h3>Πόσες ίντσες για το σαλόνι σου</h3><div class="meta"><b>Νίκος Δήμου</b><span>4′</span></div></a>
+      </div></div>
+      <div class="sec"><div class="zone"><em>Ζώνη «Τέλος σελίδας»</em><div class="bn"><div><b>Βρες το κοντινότερο κατάστημα</b><span>201 καταστήματα σε όλη την Ελλάδα</span></div><span class="cta">Καταστήματα</span></div></div></div>
+    </div>
+  </section>
+
+  <!-- 7 · Πρότυπο Β -->
+  <section id="s7" class="art art-b" hidden>
+    <div class="wrap">
+      <div class="crumbs">Αρχική › Blog › Οδηγοί αγοράς › Κλιματισμός</div>
+      <div class="top"><span><span class="tag">Κλιματισμός</span></span><h1>Πώς διαλέγω κλιματιστικό για 25 τ.μ.</h1><p class="lead">Τα BTU, η ενεργειακή κλάση και ο θόρυβος: τρία νούμερα που αρκούν για να μη μετανιώσεις την αγορά.</p><div class="meta"><span class="av">ΜΠ</span><b>Μαρία Παππά</b><span>3 Δεκ 2026</span><span>6′ ανάγνωση</span></div></div>
+      <div class="lay">
+        <div class="main">
+          <div class="mosaic"><img src="img/guide-ac.jpg" alt="Τεχνικός τοποθετεί κλιματιστικό"><img src="img/hero-clima.jpg" alt=""><div class="more"><img src="img/guide-energy.jpg" alt=""><span>+3 φωτογραφίες</span></div></div>
+          <div class="zone"><em>Ζώνη «Κάτω από την εικόνα»</em><div class="bn y" style="min-height:76px"><div><b style="font-size:var(--fs-18)">Εγκατάσταση κλιματιστικού από 89 €</b></div><span class="cta">Κλείσε ραντεβού</span></div></div>
+          <div class="prose">
+            <p>Ένα δωμάτιο 25 τετραγωνικών θέλει συνήθως κλιματιστικό <b>12.000 BTU</b>. Αν έχει μεγάλη τζαμαρία στον νότο ή βρίσκεται σε τελευταίο όροφο, πήγαινε στα 18.000.</p>
+            <h2>Τι σημαίνουν τα BTU</h2>
+            <p>Τα BTU δείχνουν πόση θερμότητα μετακινεί το μηχάνημα σε μία ώρα. Μικρότερο από όσο χρειάζεται ο χώρος δουλεύει συνέχεια στο τέρμα και καίει περισσότερο ρεύμα.</p>
+            <h2>Ενεργειακή κλάση και θόρυβος</h2>
+            <ul><li>Κλάση A+++ στην ψύξη σημαίνει περίπου 30% λιγότερο ρεύμα από A++</li><li>Κάτω από 21 dB στην εσωτερική μονάδα δεν το ακούς το βράδυ</li></ul>
+          </div>
+          <figure><div class="poster"><img src="img/hero-clima.jpg" alt=""><span class="play"><svg><use href="#play"/></svg></span><span class="dur">1:42</span></div><figcaption>Video: πώς μετράς το δωμάτιο σε ένα λεπτό</figcaption></figure>
+          <div class="prose">
+            <h2>Τι να ρωτήσεις στο κατάστημα</h2>
+            <div class="txtimg"><p>Ζήτα να δεις την ετικέτα και ρώτα αν η τιμή περιλαμβάνει εγκατάσταση έως 3 μέτρα σωλήνα. Αν το μπαλκόνι είναι μακριά από το δωμάτιο, ζήτα να σου πουν από πριν το κόστος ανά επιπλέον μέτρο.</p><figure><img src="img/guide-energy.jpg" alt="Ενεργειακή ετικέτα"><figcaption>Η ετικέτα στο κατάστημα</figcaption></figure></div>
+          </div>
+          <div><h2 class="h2s">Τα κλιματιστικά του άρθρου</h2><div class="prods"><div class="prod"><div class="ph"></div><b>Inverter 12.000 BTU A+++</b><span>549 €</span></div><div class="prod"><div class="ph"></div><b>Inverter 12.000 BTU Wi-Fi</b><span>619 €</span></div><div class="prod"><div class="ph"></div><b>Inverter 18.000 BTU A++</b><span>799 €</span></div></div></div>
+          <div class="zone"><em>Ζώνη «Μετά το κείμενο»</em><div class="bn" style="min-height:90px"><div><b style="font-size:var(--fs-20)">Απόσυρση παλιού κλιματιστικού</b><span>Το παίρνουμε εμείς την ώρα της παράδοσης</span></div><span class="cta">Μάθε πώς</span></div></div>
+        </div>
+        <aside class="aside">
+          <nav class="toc" aria-label="Περιεχόμενα"><b>Σε αυτό το άρθρο</b><a class="on">Τι σημαίνουν τα BTU</a><a>Ενεργειακή κλάση και θόρυβος</a><a>Τι να ρωτήσεις στο κατάστημα</a></nav>
+          <div class="abox"><span class="av l">ΜΠ</span><div><b style="font-weight:600">Μαρία Παππά</b><div class="mut sm">Σύμβουλος κλιματισμού</div><a>Όλα τα άρθρα της</a></div></div>
+          <div class="zone"><em>Ζώνη «Πλευρική στήλη»</em><div class="bn col"><div><b>Κλιματιστικά με εγκατάσταση</b><span>Έως 24 άτοκες δόσεις</span></div><span class="cta">Δες τις προσφορές</span></div></div>
+        </aside>
+      </div>
+      <div class="sec" style="margin-top:24px"><h2 class="h2s">Διάβασε ακόμη</h2><div class="grid">
+        <a class="post"><img src="img/hero-clima.jpg" alt=""><h3>Inverter: πόσο ρεύμα γλιτώνεις στην πράξη</h3><div class="meta"><b>Μαρία Παππά</b><span>9′</span></div></a>
+        <a class="post"><img src="img/guide-energy.jpg" alt=""><h3>Η ενεργειακή ετικέτα με απλά λόγια</h3><div class="meta"><b>Ελένη Ράπτη</b><span>5′</span></div></a>
+        <a class="post"><img src="img/guide-tv.jpg" alt=""><h3>Πόσες ίντσες για το σαλόνι σου</h3><div class="meta"><b>Νίκος Δήμου</b><span>4′</span></div></a>
+      </div></div>
+      <div class="sec"><div class="zone"><em>Ζώνη «Τέλος σελίδας»</em><div class="bn"><div><b>Βρες το κοντινότερο κατάστημα</b><span>201 καταστήματα σε όλη την Ελλάδα</span></div><span class="cta">Καταστήματα</span></div></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// εναλλαγή οθονών
+const admin = ["s1", "s2", "s3", "s4"];
+function go(id) {
+  const isAdmin = admin.includes(id);
+  document.getElementById("admin").hidden = !isAdmin;
+  document.getElementById("site").hidden = isAdmin;
+  for (const s of document.querySelectorAll("main > section, #site > section")) s.hidden = s.id !== id;
+  for (const b of document.querySelectorAll(".flow button")) b.toggleAttribute("aria-current", false), b.dataset.go === id && b.setAttribute("aria-current", "step");
+  for (const li of document.querySelectorAll("#snav li")) li.classList.toggle("on", li.dataset.s.split(" ").includes(id));
+  scrollTo(0, 0);
+  history.replaceState(null, "", "#" + id);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+if (location.hash) go(location.hash.slice(1));
+addEventListener("hashchange", () => go(location.hash.slice(1)));
+
+// επιλογή προτύπου
+const picks = [...document.querySelectorAll(".tpick button")];
+picks.forEach((b, i) => b.addEventListener("click", () => { picks.forEach((x) => x.setAttribute("aria-checked", String(x === b))); document.getElementById("pv").dataset.go = i ? "s7" : "s6"; }));
+for (const t of document.querySelectorAll(".tpl")) t.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) for (const x of t.children) x.classList.toggle("on", x === b); });
+
+// σύρσιμο γραμμών (σειρά εμφάνισης)
+const list = document.getElementById("posts"); let drag = null;
+const renum = () => [...list.children].forEach((li, i) => (li.querySelector(".no").textContent = i + 1));
+list.addEventListener("dragstart", (e) => { drag = e.target.closest(".row"); drag.classList.add("drag"); });
+list.addEventListener("dragover", (e) => { e.preventDefault(); const over = e.target.closest(".row"); for (const r of list.children) r.classList.toggle("over", r === over && r !== drag); });
+list.addEventListener("drop", (e) => { e.preventDefault(); const over = e.target.closest(".row"); if (over && over !== drag) list.insertBefore(drag, over); });
+list.addEventListener("dragend", () => { for (const r of list.children) r.classList.remove("over", "drag"); renum(); });
+</script>
+</body>
+</html>

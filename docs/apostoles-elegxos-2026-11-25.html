@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<title>Αποστολές και χρεώσεις · έλεγχος στο ζωντανό site · 25/11/2026</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 14mm; }
+  :root{
+    --red:#E31E2A; --red-soft:#FFF1F2; --ink:#16181D; --ink2:#43474F; --muted:#767B85;
+    --line:#E4E6EA; --surface:#F4F3F2; --row:#FBFAFA; --green:#0F7B4F; --green-soft:#EAF6F0;
+    --amber:#8A5A00; --amber-soft:#FFF6E3; --blue:#123A6B; --blue-soft:#EEF3FA;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-print-color-adjust:exact; print-color-adjust:exact}
+  body{font-family:Inter,"Helvetica Neue",Arial,sans-serif; color:var(--ink); font-size:9.6pt; line-height:1.5; margin:0}
+  h1{font-size:30pt; line-height:1.05; letter-spacing:-.02em; margin:0 0 10px; font-weight:800}
+  h2{font-size:14pt; margin:26px 0 8px; font-weight:800; letter-spacing:-.01em}
+  h2:first-of-type{margin-top:18px}
+  h3{font-size:10.6pt; margin:16px 0 5px; font-weight:800}
+  p{margin:0 0 8px}
+  .lead{font-size:11pt; color:var(--ink2); line-height:1.55}
+  .muted{color:var(--muted)}
+  .brand{display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid var(--red); padding-bottom:10px}
+  .brand .who{font-weight:800; font-size:12pt}
+  .brand .who span{display:block; font-weight:500; font-size:8.4pt; color:var(--muted)}
+  .kicker{color:var(--red); font-weight:800; font-size:8.4pt; letter-spacing:.14em; margin:30px 0 8px}
+  .meta{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:10px 0; margin:22px 0 4px}
+  .meta div b{display:block; font-size:7.6pt; letter-spacing:.1em; color:var(--muted); font-weight:700; margin-bottom:2px}
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:14px 0 4px}
+  .stat{border:1px solid var(--line); border-radius:8px; padding:11px 12px}
+  .stat b{display:block; font-size:21pt; font-weight:800; line-height:1; letter-spacing:-.02em}
+  .stat span{display:block; font-size:8.2pt; color:var(--ink2); margin-top:5px; line-height:1.35}
+  .stat.on b{color:var(--green)} .stat.wait b{color:var(--amber)} .stat.ask b{color:var(--red)}
+  table{width:100%; border-collapse:collapse; margin:8px 0 4px; font-size:8.8pt}
+  th{background:var(--surface); text-align:left; font-weight:800; padding:6px 8px; border-bottom:1px solid var(--line); font-size:8.2pt}
+  td{padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top}
+  tr:nth-child(even) td{background:var(--row)}
+  td.num,th.num{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .tag{display:inline-block; border-radius:99px; padding:1px 7px; font-size:7.6pt; font-weight:800; white-space:nowrap}
+  .tag.on{background:var(--green-soft); color:var(--green)}
+  .tag.wait{background:var(--amber-soft); color:var(--amber)}
+  .tag.ask{background:var(--red-soft); color:var(--red)}
+  .quote{border-left:3px solid var(--red); background:var(--red-soft); padding:8px 11px; margin:8px 0; border-radius:0 6px 6px 0}
+  .quote .src{display:block; font-size:7.6pt; color:var(--muted); font-weight:700; margin-bottom:3px; letter-spacing:.04em}
+  .quote em{font-style:normal; font-weight:700}
+  .note{background:var(--blue-soft); border-radius:8px; padding:10px 12px; margin:10px 0; font-size:9pt; color:var(--ink2)}
+  .note b{color:var(--ink)}
+  code{font-family:"SF Mono",Menlo,monospace; font-size:8.2pt; background:var(--surface); padding:1px 4px; border-radius:3px}
+  tr{page-break-inside:avoid}
+  .page{page-break-before:always}
+  .keep{page-break-inside:avoid}
+  footer{border-top:1px solid var(--line); margin-top:22px; padding-top:6px; font-size:7.6pt; color:var(--muted); display:flex; justify-content:space-between}
+  ol,ul{margin:4px 0 8px; padding-left:17px} li{margin:2px 0}
+
+  .kicker{margin:16px 0 6px} h1{font-size:25pt} .meta{margin:12px 0 4px} .stats{margin:10px 0 0} h2:first-of-type{margin-top:14px}
+  h2,h3{page-break-after:avoid} .two,.box,.note{page-break-inside:avoid}
+  td.c{text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums}
+  td.c b{display:block; font-size:9.6pt}
+  td.c span{display:block; font-size:7.2pt; color:var(--muted); white-space:normal}
+  td.ok{background:var(--green-soft)!important} td.ok b{color:var(--green)}
+  td.diff{background:var(--amber-soft)!important} td.diff b{color:var(--amber)}
+  td.bad{background:var(--red-soft)!important} td.bad b{color:var(--red)}
+  th.c{text-align:center}
+  .legend{font-size:8pt; color:var(--ink2); margin:4px 0 0}
+  .legend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin:0 4px 0 10px; vertical-align:-1px}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .box{border:1px solid var(--line); border-radius:8px; padding:10px 12px}
+  .box h3{margin-top:0}
+</style>
+</head>
+<body>
+
+<header class="brand">
+  <div class="who">DGsoft<span>Λογισμικό &amp; ηλεκτρονικό εμπόριο</span></div>
+  <div class="muted" style="text-align:right; font-size:8.4pt">Euronics · νέο eshop<br>Έλεγχος αποστολών και χρεώσεων</div>
+</header>
+
+<div class="kicker">ΕΣΩΤΕΡΙΚΟ — ΕΛΕΓΧΟΣ ΣΤΟ ΖΩΝΤΑΝΟ SITE</div>
+<h1>Αποστολές και χρεώσεις: τι ισχύει σήμερα</h1>
+<p class="lead">Δοκιμάσαμε το ταμείο του euronics.gr με πέντε πραγματικά προϊόντα σε δεκαπέντε Τ.Κ. και βάλαμε κάθε αποτέλεσμα δίπλα σε ό,τι γράφει το έγγραφο 3.0. Τρεις κανόνες δουλεύουν όπως γράφτηκαν. Έξι σημεία του 3.0 δεν ισχύουν σήμερα στο ταμείο.</p>
+
+<div class="meta">
+  <div><b>ΓΙΑ</b>DGsoft, πριν απαντήσουμε στην Euronics</div>
+  <div><b>ΕΛΕΓΧΟΣ</b>25 Νοεμβρίου 2026</div>
+  <div><b>ΠΟΥ</b>euronics.gr, όπως το βλέπει ο πελάτης</div>
+  <div><b>ΣΥΓΚΡΙΣΗ ΜΕ</b>Κανόνες αποστολών 3.0 (20/11)</div>
+</div>
+
+<div class="stats">
+  <div class="stat on"><b>3</b><span>κανόνες του 3.0 δουλεύουν: δωρεάν όπου υπάρχει κατάστημα, 17 περιοχές κατόπιν συνεννόησης, χρέωση στις 32 περιοχές του πίνακα ακόμη κι αν έχουν κατάστημα</span></div>
+  <div class="stat ask"><b>6</b><span>σημεία του 3.0 δεν ισχύουν στο ταμείο (§3)</span></div>
+  <div class="stat wait"><b>1</b><span>παραγγελία πληρωμένη με μηδέν μεταφορικά ενώ έπρεπε να χρεωθεί (Λουτράκι)</span></div>
+</div>
+
+<div class="note"><b>Τι άλλαξε μετά τον έλεγχο, την ίδια μέρα (14:25):</b> ανέβηκε στο site το κλείσιμο της δωρεάν «Παράδοση από συνεργαζόμενο κατάστημα» εκτός περιοχής καταστήματος, και γύρισαν οι διακόπτες: courier σε όλη τη χώρα η ASAP, η ΕΛΤΑ κλειστή. Τα ποσά παρακάτω είναι η εικόνα <b>πριν</b> από αυτές τις αλλαγές. Η εικόνα μετά είναι στο έγγραφο 4.0 προς την Euronics.</div>
+
+<h2>1. Πώς βγάζει σήμερα το ταμείο τα μεταφορικά</h2>
+<p>Κρίνει μόνο από τον <b>Τ.Κ.</b> και από το αν το προϊόν χωράει σε courier (έως 30 κιλά και 150 εκ. η μεγάλη πλευρά). Η αξία του καλαθιού δεν παίζει ρόλο. Με αυτή τη σειρά:</p>
+<table>
+  <tr><th style="width:26px">#</th><th>Περίπτωση</th><th>Τι πληρώνει ο πελάτης σήμερα</th></tr>
+  <tr><td>1</td><td><b>Παραλαβή από κατάστημα</b></td><td><b style="color:var(--green)">Δωρεάν</b>, πάντα.</td></tr>
+  <tr><td>2</td><td><b>Μία από τις 17 περιοχές χωρίς τιμή</b> (μικρά νησιά)</td><td>Παραγγελία <b>χωρίς πληρωμή</b>. Στα μεταφορικά γράφει «κατόπιν συνεννόησης».</td></tr>
+  <tr><td>3</td><td><b>Περιοχή με κατάστημα</b> (ίδιος Τ.Κ. ή ίδια τρία πρώτα ψηφία· σε νησιά και Κρήτη μόνο ο ίδιος Τ.Κ.), αν δεν είναι στον πίνακα των 32 περιοχών</td><td><b style="color:var(--green)">Δωρεάν</b>, για κάθε συσκευή, μικρή ή μεγάλη.</td></tr>
+  <tr><td>4</td><td><b>Οπουδήποτε αλλού, προϊόν που πάει με courier</b></td><td>Η τιμή που δίνει η <b>ASAP</b> για αυτόν τον Τ.Κ. και αυτό το βάρος. Από 2,42 € έως 27,16 € στις δοκιμές. Στο ταμείο η επιλογή γράφει ακόμη «ΕΛΤΑ Courier».</td></tr>
+  <tr><td>5</td><td><b>Οπουδήποτε αλλού, μεγάλη συσκευή</b></td><td>Τη φέρνει συνεργαζόμενο κατάστημα έως 40 χλμ οδικώς: δωρεάν έως 15 χλμ, <b>25 € ανά συσκευή</b> πιο μακριά. Χωρίς κατάστημα σε 40 χλμ: μεταφορική από το κεντρικό, 25 € ανά συσκευή.</td></tr>
+  <tr><td>6</td><td><b>«Παράδοση από συνεργαζόμενο κατάστημα»</b></td><td><b style="color:var(--red)">Δωρεάν παντού</b> για ό,τι πάει με courier, ακόμη και όπου δεν υπάρχει κατάστημα. Δεν προβλέπεται στο 3.0 (βλ. §3).</td></tr>
+</table>
+<div class="note">Στη διαχείριση είναι ενεργοί δύο courier: <b>ΕΛΤΑ</b> (η σύνδεσή της δουλεύει ακόμη με δοκιμαστικά στοιχεία) και <b>ASAP</b> (μόνο για Αττική). ACS, Γενική Ταχυδρομική και BOX NOW είναι κλειστοί. Δημοσιευμένος τιμοκατάλογος δεν υπάρχει κανένας. Καταστήματα στο μητρώο: 200 ενεργά, σε 169 Τ.Κ.</div>
+
+<h2 class="page">2. Παραδείγματα: τι πληρώνει ο πελάτης σήμερα</h2>
+<p>Ζωντανός υπολογισμός του ταμείου, 25/11/2026, ένα τεμάχιο, παράδοση στο σπίτι. Με μεγάλα γράμματα <b>το ποσό σήμερα</b>, από κάτω <b>τι γράφει ο πίνακας του 3.0</b> για την ίδια περιοχή και κλάση.</p>
+<table>
+  <tr>
+    <th style="width:27%">Περιοχή</th>
+    <th class="c">Α<br><span style="font-weight:500">ακουστικά<br>0,3 κιλά</span></th>
+    <th class="c">Β<br><span style="font-weight:500">φούρνος μικροκ.<br>12 κιλά</span></th>
+    <th class="c">Γ<br><span style="font-weight:500">τηλεόραση 55″<br>16,5 κιλά</span></th>
+    <th class="c">Δ<br><span style="font-weight:500">πλυντήριο<br>59 κιλά</span></th>
+    <th class="c">Ε<br><span style="font-weight:500">τηλεόραση 85″<br>53 κιλά</span></th>
+  </tr>
+  <tr><td><b>Αθήνα 11527, Θεσσαλονίκη 54629, Ξάνθη 67100, Ρόδος 85100, Κέρκυρα 49100</b><br><span class="muted">περιοχή με κατάστημα</span></td><td class="c ok"><b>Δωρεάν</b><span>συμφωνία: δωρεάν</span></td><td class="c ok"><b>Δωρεάν</b><span>συμφωνία: δωρεάν</span></td><td class="c ok"><b>Δωρεάν</b><span>συμφωνία: δωρεάν</span></td><td class="c ok"><b>Δωρεάν</b><span>συμφωνία: δωρεάν</span></td><td class="c ok"><b>Δωρεάν</b><span>συμφωνία: δωρεάν</span></td></tr><tr><td><b>Κιάτο 20200</b><br><span class="muted">χωρίς κατάστημα</span></td><td class="c diff"><b>4,22 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>19,10 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>26,54 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 100 €</span></td></tr><tr><td><b>Νέα Πεντέλη 15239</b><br><span class="muted">Αττική, χωρίς κατάστημα στο 152</span></td><td class="c diff"><b>2,42 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>6,94 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>9,80 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>Δωρεάν</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>Δωρεάν</b><span>συμφωνία: 100 €</span></td></tr><tr><td><b>Ιωάννινα 45221</b><br><span class="muted">πίνακας των 32 περιοχών</span></td><td class="c diff"><b>4,22 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>19,10 €</b><span>συμφωνία: 9 €</span></td><td class="c diff"><b>26,54 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td></tr><tr><td><b>Χαλκιδική 63074</b><br><span class="muted">πίνακας των 32 περιοχών</span></td><td class="c diff"><b>4,22 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>19,10 €</b><span>συμφωνία: 9 €</span></td><td class="c diff"><b>26,54 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td></tr><tr><td><b>Σύρος 84100</b><br><span class="muted">πίνακας των 32 περιοχών</span></td><td class="c diff"><b>4,84 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>19,72 €</b><span>συμφωνία: 9 €</span></td><td class="c diff"><b>27,16 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 100 €</span></td></tr><tr><td><b>Πάτμος 85500</b><br><span class="muted">πίνακας των 32 περιοχών</span></td><td class="c diff"><b>4,84 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>19,72 €</b><span>συμφωνία: 30 €</span></td><td class="c diff"><b>27,16 €</b><span>συμφωνία: 100 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 100 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 100 €</span></td></tr><tr><td><b>Αίγινα 18010</b><br><span class="muted">πίνακας των 32 περιοχών</span></td><td class="c diff"><b>4,22 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>19,10 €</b><span>συμφωνία: 30 €</span></td><td class="c diff"><b>26,54 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 100 €</span></td></tr><tr><td><b>Ιεράπετρα 72200</b><br><span class="muted">πίνακας των 32 περιοχών</span></td><td class="c diff"><b>4,84 €</b><span>συμφωνία: 3,90 €</span></td><td class="c diff"><b>19,72 €</b><span>συμφωνία: 9 €</span></td><td class="c diff"><b>27,16 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td><td class="c diff"><b>25 €</b><span>συμφωνία: 50 €</span></td></tr><tr><td><b>Καστελόριζο 85111</b><br><span class="muted">μία από τις 17 χωρίς τιμή</span></td><td class="c ok"><b>Χωρίς ποσό</b><span>συμφωνία: κατόπιν συνεννόησης</span></td><td class="c ok"><b>Χωρίς ποσό</b><span>συμφωνία: κατόπιν συνεννόησης</span></td><td class="c ok"><b>Χωρίς ποσό</b><span>συμφωνία: κατόπιν συνεννόησης</span></td><td class="c ok"><b>Χωρίς ποσό</b><span>συμφωνία: κατόπιν συνεννόησης</span></td><td class="c ok"><b>Χωρίς ποσό</b><span>συμφωνία: κατόπιν συνεννόησης</span></td></tr>
+</table>
+<p class="legend"><i style="background:var(--green-soft); margin-left:0"></i>ίδιο με τη συμφωνία <i style="background:var(--amber-soft)"></i>διαφορετικό από τη συμφωνία · «συμφωνία 3,90 €» = «τιμή courier» στον πίνακα του 3.0</p>
+
+<div class="keep"><h3>Τρία παραδείγματα με λόγια</h3>
+<table>
+  <tr><th>Ο πελάτης</th><th>Σήμερα</th><th>Με το 3.0</th></tr>
+  <tr><td>Αγοράζει φούρνο μικροκυμάτων 49 € και μένει στα <b>Ιωάννινα</b>.</td><td>Πληρώνει 19,10 € μεταφορικά (τιμή ASAP για 12 κιλά). Σύνολο 68,10 €.</td><td>9 € (κλάση Β στα Ιωάννινα). Σύνολο 58 €.</td></tr>
+  <tr><td>Αγοράζει πλυντήριο 259 € και μένει στην <b>Ξάνθη</b>.</td><td>Δωρεάν. Του το φέρνει το κατάστημα της Ξάνθης.</td><td>Δωρεάν. Ίδιο.</td></tr>
+  <tr><td>Αγοράζει πλυντήριο 259 € και μένει στην <b>Πάτμο</b>.</td><td>25 € με μεταφορική από το κεντρικό. Σύνολο 284 €.</td><td>100 € (κλάση Δ στην Πάτμο). Σύνολο 359 €.</td></tr>
+</table></div>
+<div class="note"><b>Δύο περιπτώσεις όπου το ταμείο βρίσκει «κοντινό κατάστημα» πέρα από τη θάλασσα:</b> για τη Σύρο προτείνει το κατάστημα της Τήνου (26 χλμ) και για την Αίγινα του Πειραιά (35 χλμ), γιατί η οδική απόσταση μετρά και το πλοίο. Η χρέωση βγαίνει 25 € έτσι κι αλλιώς, αλλά το κατάστημα που αναλαμβάνει την παράδοση είναι λάθος.</div>
+
+<h2>3. Το έγγραφο 3.0, σημείο προς σημείο</h2>
+<table>
+  <tr><th style="width:31%">Τι γράφει το 3.0</th><th style="width:13%">Ισχύει;</th><th>Τι βρήκαμε</th></tr>
+  <tr><td>Δωρεάν όπου υπάρχει κατάστημα, χωρίς κατώτατο ποσό</td><td><span class="tag on">ΝΑΙ</span></td><td>0 € σε Αθήνα, Θεσσαλονίκη, Ξάνθη, Ρόδο, Κέρκυρα, και στις πέντε κλάσεις. Από τις 28 παραγγελίες, 15 παραδόσεις σε τέτοιες περιοχές χρεώθηκαν σωστά 0 €.</td></tr>
+  <tr><td>17 περιοχές: παραγγελία χωρίς πληρωμή, «κατόπιν συνεννόησης»</td><td><span class="tag on">ΝΑΙ</span></td><td>Καστελόριζο: κανένα ποσό, courier και μεταφορική κλειστά. Ο κώδικας δέχεται μόνο πληρωμή «κατόπιν συνεννόησης» και δεν στέλνει παραστατικό στο ERP. Πραγματική παραγγελία από τέτοια περιοχή δεν έχει γίνει ακόμη, άρα το email επιβεβαίωσης δεν έχει δοκιμαστεί με αληθινό πελάτη.</td></tr>
+  <tr><td>Οι 32 περιοχές του πίνακα χρεώνονται ακόμη κι αν έχουν κατάστημα</td><td><span class="tag on">ΝΑΙ</span></td><td>Χαλκιδική 63074: χρεώνεται, παρότι υπάρχει κατάστημα στο 63077.</td></tr>
+  <tr><td>ΕΛΤΑ 3,90 €</td><td><span class="tag ask">ΟΧΙ</span></td><td>Ίσχυε έως 24/11 το βράδυ. Τότε αλλάξαμε τη χρέωση στην τιμή της ASAP ανά βάρος. Το έγγραφο δεν ενημερώθηκε. Από εδώ βγαίνουν οι «αποκλίσεις» που είδε ο πελάτης: παραγγελίες με 3,90 € και ταμείο με 19,10 € για το ίδιο προϊόν.</td></tr>
+  <tr><td>ACS / Γενική 4,90 €, BOX NOW 2,90 €</td><td><span class="tag ask">ΟΧΙ</span></td><td>Δεν προσφέρονται στο ταμείο. Είναι κλειστοί στη διαχείριση, χωρίς στοιχεία σύνδεσης.</td></tr>
+  <tr><td>Πίνακας 32 περιοχών, 9 € έως 100 € ανά συσκευή, κατά κλάση Α–Ε</td><td><span class="tag ask">ΟΧΙ</span></td><td>Το ταμείο δεν ξέρει κλάσεις. Το 3.0 το γράφει ως «καταγράφηκε» και το δένει με τα ποσά των 17 περιοχών, αλλά στην πρώτη σελίδα το παρουσιάζει σαν να χρεώνεται ήδη.</td></tr>
+  <tr><td>«Όλες οι υπόλοιπες περιοχές»: μεγάλη συσκευή 50 € ή 100 €</td><td><span class="tag ask">ΟΧΙ</span></td><td>Χρεώνεται 25 € ανά συσκευή (η προεπιλογή της μεταφορικής). Η τηλεόραση 55″ φεύγει με courier στα 26,54 €.</td></tr>
+  <tr><td>Κατάστημα πιο μακριά από 15 χλμ: Β 9 €, Γ 30 €, Δ 40 €, Ε 50 €· 20 χλμ στην Αττική</td><td><span class="tag ask">ΟΧΙ</span></td><td>Το δωρεάν έως 15 χλμ ισχύει (Ξάνθη, 14,5 χλμ: 0 €). Πιο μακριά χρεώνονται 25 € για κάθε κλάση (Κιάτο, 18,6 χλμ). Όριο 20 χλμ για την Αττική δεν υπάρχει.</td></tr>
+  <tr><td>«Τιμή courier» σε κάθε περιοχή χωρίς κατάστημα</td><td><span class="tag ask">ΟΧΙ</span></td><td>Ο πελάτης μπορεί να διαλέξει «Παράδοση από συνεργαζόμενο κατάστημα — Δωρεάν» και εκεί που δεν έχουμε κατάστημα. Το ίδιο συμβαίνει με μεγάλη συσκευή όταν ο χάρτης δεν βρίσκει τη διεύθυνση (Νέα Καλλικράτεια 63080: πλυντήριο με 0 €).</td></tr>
+  <tr><td>1.223 αυτόματοι έλεγχοι, όλοι επιτυχείς</td><td><span class="tag on">ΝΑΙ</span></td><td>Σήμερα 1.280, όλοι επιτυχείς. Ελέγχουν τους κανόνες της περιοχής, όχι ποσά κατά κλάση.</td></tr>
+</table>
+
+<h2>4. Οι παραγγελίες που έχουν καταχωριστεί</h2>
+<p>Από το άνοιγμα στις 23/11 έως σήμερα το μεσημέρι: <b>28 παραγγελίες</b>. Καμία δεν χρεώθηκε παραπάνω από όσο έπρεπε.</p>
+<table>
+  <tr><th class="num">Πόσες</th><th>Τι ήταν</th><th>Μεταφορικά</th><th>Σωστό;</th></tr>
+  <tr><td class="num">7</td><td>Παραλαβή από κατάστημα</td><td>0 €</td><td><span class="tag on">ΣΩΣΤΟ</span></td></tr>
+  <tr><td class="num">15</td><td>Παράδοση σε περιοχή με κατάστημα (Αττική, Θεσσαλονίκη, Κάρυστος)</td><td>0 €</td><td><span class="tag on">ΣΩΣΤΟ</span></td></tr>
+  <tr><td class="num">3</td><td>Φούρνος μικροκυμάτων με ΕΛΤΑ: Κιάτο (1), Νέα Καλλικράτεια Χαλκιδικής (2), όλες στις 24/11 πριν από την αλλαγή</td><td>3,90 €</td><td><span class="tag wait">ΟΠΩΣ ΤΟ 3.0 ΤΟΤΕ</span> Με τον πίνακα η Χαλκιδική θα ήταν 9 €.</td></tr>
+  <tr><td class="num">3</td><td>«Παράδοση από συνεργαζόμενο κατάστημα» χωρίς κατάστημα στην περιοχή: Κιάτο (ακυρωμένη), Νέα Πεντέλη (τηλεόραση 55″, σε αναμονή πληρωμής), <b>Λουτράκι (πληρωμένη, EUR-20261125-6490)</b></td><td>0 €</td><td><span class="tag ask">ΛΑΘΟΣ</span> Έπρεπε να χρεωθούν μεταφορικά.</td></tr>
+</table>
+<p class="muted">Voucher courier δεν έχει εκδοθεί κανένα από το σύστημα, για κανέναν courier.</p>
+
+<h2>5. Απαντήσεις στα έξι σημεία του πελάτη</h2>
+<table>
+  <tr><th style="width:24%">Σημείο</th><th>Τι ισχύει</th></tr>
+  <tr><td><b>1.</b> Το 3.0 γράφει «τελικό, όλα κλειστά»</td><td>Σωστά το διαβάζει. Μετά το 3.0 αλλάξαμε ένα πράγμα χωρίς να ενημερώσουμε το έγγραφο: τη χρέωση courier, από σταθερά 3,90 € σε τιμή ASAP ανά βάρος (24/11).</td></tr>
+  <tr><td><b>2.</b> Ποιος στήνει τον τιμοκατάλογο και τις κλάσεις</td><td>Εμείς. Το γράψαμε στην έκδοση 1 (§10) και στην έκδοση 2 (§7) και δεν έχει γίνει. Η Euronics ορίζει ποσά, περιοχές, εξαιρέσεις, και αργότερα αλλάζει τιμές από τη διαχείριση.</td></tr>
+  <tr><td><b>3.</b> Με τι ρυθμίσεις βγήκε το 3,90 € στις δοκιμές· «σύνδεση τιμοκαταλόγων ΕΛΤΑ»</td><td>Με τη σταθερή τιμή πελάτη που είχε ορίσει η Euronics («ΕΛΤΑ 3,90»), όχι με τιμοκατάλογο σύμβασης. Η «σύνδεση ΕΛΤΑ» δεν υπήρχε ως εκκρεμότητα σε κανένα από τα τρία έγγραφα· εμφανίστηκε πρώτη φορά στο email παραγγελίας προς το προσωπικό στις 24/11. Αφορά την έκδοση voucher (η σύνδεση ΕΛΤΑ είναι ακόμη δοκιμαστική), όχι το ποσό που βλέπει ο πελάτης. Με αποστολές μέσω ASAP δεν χρειάζεται καθόλου.</td></tr>
+  <tr><td><b>4.</b> Οι δοκιμές σε 10 πραγματικά καλάθια</td><td>Δεν έγιναν από κοινού. Οι δοκιμές του 3.0 ήταν δικές μας, με τις προσωρινές ρυθμίσεις (σταθερή τιμή courier, πίνακας Α–Ε ανενεργός). Γίνονται μόλις στηθεί ο πίνακας.</td></tr>
+  <tr><td><b>5.</b> Υπάρχει τεχνικό εμπόδιο για τον πίνακα, με τις 17 περιοχές «κατόπιν συνεννόησης»;</td><td>Όχι. Οι 17 περιοχές είναι ξεχωριστή λίστα και μένουν όπως είναι. Ο πίνακας των 32 περιοχών δεν χρειάζεται τα ποσά τους.</td></tr>
+  <tr><td><b>6.</b> Σειρά προτεραιότητας· Τ.Κ. ή χιλιόμετρα</td><td>Σειρά: περιοχή χωρίς τιμή → πίνακας 32 περιοχών → περιοχή με κατάστημα (δωρεάν) → τιμή courier. Το δωρεάν κρίνεται <b>μόνο από τον Τ.Κ.</b> Τα χιλιόμετρα μετρούν μόνο για μεγάλη συσκευή εκτός περιοχής καταστήματος, όταν τη φέρνει κοντινό κατάστημα (δωρεάν έως 15 χλμ).</td></tr>
+</table>
+
+<h2>6. Τι εκκρεμεί και από ποιον</h2>
+<div class="two">
+  <div class="box">
+    <h3>Από εμάς</h3>
+    <ol>
+      <li>Χρέωση μεγάλων συσκευών (ό,τι δεν πάει με courier) με τα ποσά του πίνακα των 32 περιοχών και της γραμμής «όλες οι υπόλοιπες», αντί για 25 €.</li>
+      <li>Να κλείσει το δωρεάν «Παράδοση από συνεργαζόμενο κατάστημα» όπου δεν υπάρχει κατάστημα. <b>Έτοιμο και δοκιμασμένο τοπικά, δεν ανέβηκε.</b></li>
+      <li>Αποστολές courier με ASAP σε όλη τη χώρα (§7).</li>
+      <li>«Κοντινό κατάστημα» μόνο στο ίδιο νησί.</li>
+      <li>Νέο έγγραφο προς την Euronics που να γράφει ό,τι πράγματι ισχύει, και οι δοκιμές σε 10 καλάθια μαζί τους.</li>
+    </ol>
+  </div>
+  <div class="box">
+    <h3>Από την Euronics</h3>
+    <ol>
+      <li>Έγκριση της αντιστοίχισης κατηγοριών σε κλάσεις Α–Ε (τη στέλνουμε εμείς έτοιμη).</li>
+      <li>Τα ποσά των 17 περιοχών, όποτε τα έχουν. Δεν μπλοκάρουν τίποτα.</li>
+      <li>Τι κάνουμε με την πληρωμένη παραγγελία στο Λουτράκι (0 € μεταφορικά).</li>
+    </ol>
+    <h3>Απόφαση 25/11</h3>
+    <p style="margin:0">Για ό,τι φεύγει με courier ο πελάτης πληρώνει <b>ό,τι χρεώνει η ASAP</b> για τον Τ.Κ. και το βάρος. Άρα οι στήλες Α και Β του πίνακα (3,90 €, 9 €, 30 €) δεν ισχύουν πια και η Euronics πρέπει να το μάθει από εμάς.</p>
+  </div>
+</div>
+
+<h2>7. Αποστολές με ASAP όπου γίνεται</h2>
+<table>
+  <tr><th style="width:30%">Τι</th><th>Κατάσταση</th></tr>
+  <tr><td>Κλειδιά σύνδεσης ASAP</td><td><span class="tag on">ΔΟΥΛΕΥΟΥΝ</span> Στο παραγωγικό, όχι δοκιμαστικά.</td></tr>
+  <tr><td>Τιμή ASAP για όλη τη χώρα</td><td><span class="tag on">ΔΟΥΛΕΥΕΙ</span> Έδωσε τιμή και στους 9 Τ.Κ. εκτός περιοχής καταστήματος που ρωτήθηκαν, στεριά και νησιά (Σύρος, Πάτμος, Αίγινα, Ιεράπετρα). Είναι ήδη το ποσό που χρεώνει το ταμείο.</td></tr>
+  <tr><td>Το ταμείο να γράφει «ASAP Couriers» σε όλη τη χώρα</td><td><span class="tag wait">ΕΤΟΙΜΟ, ΔΕΝ ΑΝΕΒΗΚΕ</span> Θέλει ανέβασμα και δύο διακόπτες στη διαχείριση: ASAP «Μόνο για Αττική» → Όχι, ΕΛΤΑ → κλειστό. Τα ποσά δεν αλλάζουν.</td></tr>
+  <tr><td>Έκδοση voucher ASAP από τη διαχείριση</td><td><span class="tag ask">ΑΔΟΚΙΜΑΣΤΟ</span> Δεν έχει βγει ποτέ πραγματική αποστολή από το σύστημα. Η πρώτη θέλει παρακολούθηση· η ASAP ακυρώνει μόνο τηλεφωνικά.</td></tr>
+  <tr><td>Μεγάλες συσκευές (πάνω από 30 κιλά)</td><td>Δεν πάνε με courier. Μένουν σε κατάστημα ή μεταφορική.</td></tr>
+</table>
+
+<footer><span>DGsoft · Έλεγχος αποστολών και χρεώσεων για την Euronics</span><span>25 Νοεμβρίου 2026 · εσωτερικό</span></footer>
+</body>
+</html>

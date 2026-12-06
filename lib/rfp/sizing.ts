@@ -24,3 +24,15 @@ export function sizingNote(sqm: number, opts: SizingOpts = {}): string {
   const more = needsSecondUnit(sqm, opts) ? " — τόσος χώρος συνήθως θέλει δεύτερη μονάδα" : "";
   return `${m} τ.μ.${why} → ${btu} BTU${more}`;
 }
+
+/**
+ * Τετραγωνικά από την απάντηση του πελάτη. Τα κουμπιά δίνουν εύρος («15–25»), το ελεύθερο πεδίο αριθμό
+ * («18,5 τ.μ.»). Παίρνουμε το ΑΝΩ άκρο του εύρους — σε κλιματιστικό η μικρότερη μονάδα καίγεται, η μεγαλύτερη όχι.
+ * null = δεν μας είπε τίποτα χρήσιμο («Δεν ξέρω»), άρα δεν υπολογίζουμε.
+ */
+export function sqmFrom(v: unknown): number | null {
+  const s = typeof v === "number" ? String(v) : typeof v === "string" ? v : "";
+  const nums = s.match(/\d+(?:[.,]\d+)?/g);
+  if (!nums?.length) return null;
+  return Math.max(...nums.map((n) => Number(n.replace(",", "."))));
+}

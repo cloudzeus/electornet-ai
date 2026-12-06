@@ -68,3 +68,12 @@ test("τα πρότυπα χώρων καλύπτουν κάθε τύπο έργ
   assert.equal(s!.qty, 1);
   assert.equal(spaceFromTemplate("hotel", "Ανύπαρκτος"), null);
 });
+
+test("«Προτιμώ να μην πω» μετράει ως απάντηση και δεν ξαναρωτιέται", async () => {
+  const base = rfp([space(FULL, [])], { wantedBy: new Date(), installation: "Ναι" });
+  assert.equal((await nextQuestion(base, clarify))?.key, "budget");
+  const refused = { ...base, answers: { budget: "Προτιμώ να μην πω" } };
+  assert.equal(await nextQuestion(refused, clarify), null);
+  const p = await progress(refused, clarify);
+  assert.equal(p.answered, p.total);
+});

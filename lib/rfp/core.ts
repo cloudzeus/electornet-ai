@@ -20,6 +20,22 @@ export const STATUS_LABEL: Record<string, string> = {
   cancelled: "Ακυρώθηκε",
 };
 
+/**
+ * Ό,τι βλέπει ο πελάτης: τι συμβαίνει τώρα με το αίτημά του, όχι η εσωτερική μας κατάσταση — αν περιμένουμε
+ * προμηθευτή είναι δική μας δουλειά, για εκείνον «ετοιμάζουμε την προσφορά».
+ */
+export const CUSTOMER_STATUS_LABEL: Record<string, string> = {
+  draft: "Πρόχειρο — δεν στάλθηκε",
+  submitted: "Το λάβαμε",
+  "needs-info": "Περιμένουμε στοιχεία από εσάς",
+  pricing: "Ετοιμάζουμε την προσφορά σας",
+  "waiting-suppliers": "Ετοιμάζουμε την προσφορά σας",
+  quoted: "Η προσφορά σας είναι έτοιμη",
+  won: "Προχωρήσαμε σε παραγγελία",
+  lost: "Έκλεισε",
+  cancelled: "Ακυρώθηκε",
+};
+
 /** Για το χρώμα της ένδειξης — δύο τόνοι μόνο, ό,τι θέλει προσοχή και ό,τι τελείωσε καλά. */
 export const STATUS_TONE: Record<string, "warn" | "ok" | "mute"> = {
   draft: "mute", submitted: "warn", "needs-info": "warn", pricing: "mute",
@@ -40,6 +56,9 @@ const NEXT: Record<string, string[]> = {
 };
 
 export const canMoveRfp = (from: string, to: string) => (NEXT[from] ?? []).includes(to);
+
+/** Οι νόμιμες επόμενες καταστάσεις — η καρτέλα δείχνει κουμπί μόνο για αυτές. */
+export const nextRfpStatuses = (from: string): string[] => NEXT[from] ?? [];
 
 /** ΠΡ-YYYY-NNN, ανά έτος· ο μεγαλύτερος του έτους + 1 (όχι το πλήθος — τα κενά δεν ξαναγεμίζουν). */
 export function nextRfpNumber(existing: (string | null | undefined)[], year = new Date().getFullYear()): string {

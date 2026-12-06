@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Dashboard διαχείρισης euronics.gr</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ---------- tokens: ίδια με app/globals.css (eu-*) ---------- */
+:root{
+  --navy:#122a58; --blue:#1d428a; --blue-2:#2f5fb3; --yellow:#f1c400; --yellow-ink:#7a5c00;
+  --red:#c4321f; --red-bg:#fbeeec; --amber:#9a640f; --amber-bg:#fbf3e4; --green:#1e7b3c; --green-bg:#eaf4ee;
+  --ink:#1a1a1a; --ink-2:#3a3d44; --muted:#6b6f78; --line:#e4e6eb; --line-2:#eef0f3;
+  --surface:#f6f7f9; --card:#fff; --chip:#eef2f9;
+  --c1:#2f5fb3; --c2:#2e8b57; --c3:#c98a00; --c4:#8a6fc9; --prev:#aab1be;
+  --r-card:14px; --r-ctl:10px;
+  --ease:cubic-bezier(.16,1,.3,1);
+  /* ρευστή τυπογραφία: 360px → 1280px (κανόνας του project) */
+  --fs-12:clamp(.75rem,.8369rem - .1087vw,.8125rem);
+  --fs-13:clamp(.8125rem,.8994rem - .1087vw,.875rem);
+  --fs-14:clamp(.875rem,.9619rem - .1087vw,.9375rem);
+  --fs-16:1rem; --fs-18:1.125rem; --fs-20:1.25rem;
+  --fs-24:clamp(1.17rem,1.0409rem + .5739vw,1.5rem);
+  --fs-28:clamp(1.365rem,1.2144rem + .6696vw,1.75rem);
+  --fs-32:clamp(1.56rem,1.3878rem + .7652vw,2rem);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Manrope,"Century Gothic",Arial,sans-serif;font-size:var(--fs-14);color:var(--ink);background:var(--surface);line-height:1.5;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- κέλυφος (όπως AdminShell) ---------- */
+.app{container-type:inline-size}
+.shell{min-height:100dvh;display:grid;grid-template-columns:1fr}
+.side{background:var(--navy);color:#dce4f2;display:none}
+.topbar{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px;min-height:56px}
+.logo{font-weight:600;letter-spacing:-.01em;font-size:var(--fs-18);color:#fff}
+.logo b{color:var(--yellow);font-weight:600}
+.pill-admin{background:var(--yellow);color:var(--navy);font-weight:600;font-size:var(--fs-12);border-radius:999px;padding:1px 8px}
+@container (min-width:1000px){
+  .shell{grid-template-columns:248px minmax(0,1fr)}
+  .side{display:flex;flex-direction:column;position:sticky;top:0;height:100dvh}
+  .topbar{display:none}
+}
+.side .brand{display:flex;align-items:center;gap:10px;padding:20px 20px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.nav{padding:12px 12px;display:grid;gap:2px;overflow:auto}
+.nav .grp{font-size:var(--fs-12);color:#a5b5d7;padding:16px 8px 6px}
+.nav a{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:8px;color:#dce4f2;font-size:var(--fs-14)}
+.nav a:hover{background:rgba(255,255,255,.06)}
+.nav a.on{background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 2px 0 0 var(--yellow)}
+.bar{background:#fff;border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:12px;min-height:60px}
+.bar h1{margin:0;font-size:var(--fs-18);font-weight:600}
+.bar .crumb{color:var(--muted);font-size:var(--fs-13)}
+.main{padding:24px;display:grid;gap:24px;align-content:start;max-width:1520px;width:100%;container-type:inline-size}
+@media (max-width:767px){.main{padding:16px;gap:20px}.bar{padding:12px 16px}}
+
+/* ---------- κεφαλίδα dashboard ---------- */
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px}
+.head h2{margin:0;font-size:var(--fs-28);font-weight:600;letter-spacing:-.015em;line-height:1.15}
+.head p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-14)}
+.live{display:inline-flex;align-items:center;gap:8px;color:var(--ink-2);font-size:var(--fs-13)}
+.now{width:8px;height:8px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 3px rgba(241,196,0,.25)}
+.head .act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:var(--r-ctl);border:1px solid var(--line);background:#fff;font-size:var(--fs-14);font-weight:500;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.btn:hover{border-color:#c8cdd6;background:#fbfbfc}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:var(--navy)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:#eceef2}
+@media (max-width:767px){.btn{min-height:44px}}
+
+/* ---------- καρτέλες ---------- */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:5;padding-top:4px}
+.tab{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;background:none;color:var(--muted);font-size:var(--fs-14);font-weight:500;white-space:nowrap;transition:color .15s var(--ease)}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{color:var(--ink)}
+.tab[aria-selected=true]::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;border-radius:2px;background:var(--blue)}
+.tab .cnt{font-size:var(--fs-12);color:var(--muted)}
+.tab .alert{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--red);color:#fff;font-size:var(--fs-12);display:inline-grid;place-items:center;font-weight:600}
+.tabsel{display:none}
+@media (max-width:899px){
+  .tabs .tab{display:none}
+  .tabsel{display:block;width:100%;min-height:44px;border:1px solid var(--line);border-radius:var(--r-ctl);background:#fff;padding:0 12px;font:inherit;font-size:max(1rem,1em);margin-bottom:8px}
+  .tabs{border:0}
+}
+
+/* ---------- κάρτες & ενότητες ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);min-width:0}
+.card > .hd{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:20px 20px 0}
+@media (max-width:599px){.card > .hd{padding:16px 16px 0}.card > .bd{padding:12px 16px 16px}.card > .ft{padding:0 16px}}
+.card > .hd h3{margin:0;font-size:var(--fs-16);font-weight:600;line-height:1.3}
+.card > .hd p{margin:2px 0 0;color:var(--muted);font-size:var(--fs-13)}
+.card > .hd .r{margin-left:auto;display:flex;gap:8px;align-items:center;flex:none}
+.card > .bd{padding:16px 20px 20px}
+.card > .ft{border-top:1px solid var(--line-2);padding:0 20px;min-height:44px;display:flex;align-items:center;gap:8px;color:var(--blue);font-weight:500;font-size:var(--fs-13)}
+.card > .ft:hover{background:#fafbfc}
+.card > .ft svg{margin-left:auto}
+.link{color:var(--blue);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.link:hover{text-decoration:underline}
+.sec-t{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 -8px}
+.sec-t h3{margin:0;font-size:var(--fs-18);font-weight:600}
+.sec-t p{margin:0;color:var(--muted);font-size:var(--fs-13)}
+
+.grid{display:grid;gap:16px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.grid > *{grid-column:span 12}
+@container (min-width:900px){
+  .s8{grid-column:span 8!important}.s7{grid-column:span 7!important}.s6{grid-column:span 6!important}
+  .s5{grid-column:span 5!important}.s4{grid-column:span 4!important}
+}
+
+/* ---------- KPI ---------- */
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@container (min-width:700px){.kpis.k6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (min-width:1000px){.kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (min-width:1400px){.kpis.k6{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (max-width:420px){.kpis{grid-template-columns:1fr}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r-card);padding:16px;display:grid;gap:4px;align-content:start;min-width:0}
+.kpi .l{color:var(--ink-2);font-size:var(--fs-13);font-weight:500}
+.kpi .v{font-size:var(--fs-28);font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.kpi .d{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;font-size:var(--fs-13);font-weight:500}
+.kpi .d.up{color:var(--green)} .kpi .d.down{color:var(--red)} .kpi .d.flat{color:var(--muted)}
+.kpi .vs{color:var(--muted);font-weight:400}
+.kpi .dv{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.kpi .why{margin-top:6px;padding-top:8px;border-top:1px solid var(--line-2);color:var(--ink-2);font-size:var(--fs-13);line-height:1.45}
+.kpi.bad{border-color:#f0c6bf}
+.kpi.bad .why{color:var(--red)}
+.kpi a.why:hover{text-decoration:underline}
+
+/* ---------- «χρειάζονται εσένα» ---------- */
+.todo{list-style:none;margin:0;padding:0;display:grid}
+.todo li + li{border-top:1px solid var(--line-2)}
+.todo a{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 20px;min-height:60px;transition:background-color .15s var(--ease)}
+.todo a:hover{background:#fafbfc}
+.sev{width:32px;height:32px;border-radius:8px;display:grid;place-items:center}
+.sev.bad{background:var(--red-bg);color:var(--red)} .sev.warn{background:var(--amber-bg);color:var(--amber)} .sev.info{background:var(--chip);color:var(--blue)}
+.todo .t{font-weight:500;line-height:1.35}
+.todo .s{color:var(--muted);font-size:var(--fs-13)}
+.todo .go{display:inline-flex;align-items:center;gap:6px;color:var(--blue);font-weight:500;font-size:var(--fs-13);white-space:nowrap}
+@media (max-width:599px){.todo .go span{display:none}.todo a{padding:12px 16px}}
+.okline{display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px 20px;border-top:1px solid var(--line-2);color:var(--ink-2);font-size:var(--fs-13)}
+.okline span{display:inline-flex;align-items:center;gap:6px}
+.okline svg{color:var(--green)}
+
+/* ---------- ροή παραγγελιών ---------- */
+.flow{display:grid;gap:0;list-style:none;margin:0;padding:0}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line-2);position:relative}
+.st:last-child{border:0}
+.st .n{font-size:var(--fs-20);font-weight:600;line-height:1.1;text-align:right}
+.st .l{font-weight:500;line-height:1.3}
+.st .a{font-size:var(--fs-12);color:var(--muted);text-align:right}
+.st.warn .a{color:var(--amber);font-weight:500}
+.st .b{grid-column:2/4;height:4px;border-radius:2px;background:var(--line-2);overflow:hidden;margin-top:-4px}
+.st .b i{display:block;height:100%;background:#9fb3d9;border-radius:2px}
+.st.warn .b i{background:#d6a44a}
+/* ---------- εργαλειοθήκη περιόδου ---------- */
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.seg{display:inline-flex;background:#eceef2;border-radius:var(--r-ctl);padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;min-height:34px;padding:0 12px;border-radius:7px;font-size:var(--fs-13);font-weight:500;color:var(--ink-2);transition:background-color .15s var(--ease)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(18,42,88,.12)}
+.toolbar .cmp{color:var(--muted);font-size:var(--fs-13)}
+.toolbar .r{margin-left:auto;display:flex;gap:8px}
+@media (max-width:767px){.seg button{min-height:40px}.toolbar .r{margin-left:0}}
+
+/* ---------- «τι λένε τα νούμερα» ---------- */
+.insights{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.insights li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 0;align-items:start}
+.insights li + li{border-top:1px solid var(--line-2)}
+.insights .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center}
+.insights p{margin:0;line-height:1.5}
+.insights p a{margin-left:4px}
+
+/* ---------- γραφήματα ---------- */
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:var(--fs-13);color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:3px;border-radius:2px;display:inline-block}
+.sw.dash{background:repeating-linear-gradient(90deg,var(--prev) 0 4px,transparent 4px 7px)!important}
+.sq{width:10px;height:10px;border-radius:3px;display:inline-block}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(18,42,88,.14);padding:10px 12px;font-size:var(--fs-13);min-width:180px;opacity:0;transform:translateY(4px);transition:opacity .12s var(--ease),transform .12s var(--ease);z-index:4}
+.tip.on{opacity:1;transform:none}
+.tip b{font-weight:600}
+.tip .row{display:flex;justify-content:space-between;gap:16px}
+.tip .m{color:var(--muted)}
+
+/* λίστα με λεπτές μπάρες */
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.rank li{display:grid;gap:6px}
+.rank .top{display:flex;align-items:baseline;gap:8px}
+.rank .nm{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .vl{margin-left:auto;font-weight:500;white-space:nowrap}
+.rank .sh{color:var(--muted);font-size:var(--fs-12);width:40px;text-align:right}
+.rank .dl{font-size:var(--fs-12);width:48px;text-align:right}
+.rank .dl.up{color:var(--green)}.rank .dl.down{color:var(--red)}.rank .dl.flat{color:var(--muted)}
+.track{height:6px;border-radius:3px;background:var(--line-2);overflow:hidden}
+.track i{display:block;height:100%;border-radius:3px;background:#9fb3d9}
+.rank li:first-child .track i{background:var(--blue)}
+.rank li.other .track i{background:#cfd4dc}
+.rank li.other .nm{color:var(--muted)}
+
+/* στοιβαγμένη ράβδος μεριδίων */
+.stack{display:flex;height:12px;gap:2px;border-radius:4px;overflow:hidden}
+.stack i{display:block;height:100%}
+.parts{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.parts li{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.parts .p{color:var(--muted);font-size:var(--fs-12);width:40px;text-align:right}
+
+/* πίνακας */
+table{width:100%;border-collapse:collapse;font-size:var(--fs-13)}
+th{text-align:left;font-weight:500;color:var(--muted);padding:0 8px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+th:first-child,td:first-child{padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+td.n,th.n{text-align:right;white-space:nowrap}
+td .pn{font-weight:500;color:var(--ink);display:block;line-height:1.35}
+td .pc{color:var(--muted);font-size:var(--fs-12)}
+.thumb{width:36px;height:36px;border-radius:8px;background:var(--surface);border:1px solid var(--line-2);display:grid;place-items:center;color:#9aa3b2;flex:none}
+.prod{display:flex;gap:10px;align-items:center;min-width:0}
+@media (max-width:599px){.hide-sm{display:none}}
+
+/* heatmap */
+.heat{display:grid;grid-template-columns:36px repeat(8,minmax(0,1fr));gap:3px;font-size:var(--fs-12)}
+.heat .h{color:var(--muted);text-align:center;padding-bottom:4px}
+.heat .d{color:var(--ink-2);display:flex;align-items:center}
+.heat .c{height:30px;border-radius:5px;position:relative}
+.heat .c:hover{outline:2px solid var(--ink);outline-offset:-1px}
+.scale{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--muted);font-size:var(--fs-12)}
+.scale i{width:20px;height:10px;border-radius:3px;display:inline-block}
+
+/* μικρά στατιστικά */
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mini div{display:grid;gap:2px}
+.mini b{font-size:var(--fs-20);font-weight:600}
+.mini span{color:var(--muted);font-size:var(--fs-12);line-height:1.35}
+
+.note{background:#fff9e0;border:1px solid #f1e3a6;color:#5c4a00;border-radius:10px;padding:10px 14px;font-size:var(--fs-13)}
+.view{display:none;gap:24px}
+.view.on{display:grid}
+.pinned-hd{display:flex;align-items:center;gap:8px}
+.badge{font-size:var(--fs-12);font-weight:500;border-radius:6px;padding:1px 7px}
+.badge.warn{background:var(--amber-bg);color:var(--amber)} .badge.bad{background:var(--red-bg);color:var(--red)} .badge.ok{background:var(--green-bg);color:var(--green)}
+.kv{list-style:none;margin:0;padding:0;display:grid}
+.kv li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-2)}
+.kv li:last-child{border:0}
+.kv .k{color:var(--ink-2)}
+.mock-banner{background:var(--navy);color:#dce4f2;font-size:var(--fs-13);padding:8px 16px;text-align:center}
+.mock-banner b{color:#fff;font-weight:600}
+</style>
+</head>
+<body>
+<div class="mock-banner"><b>Mockup για έγκριση</b> · ενδεικτικά νούμερα με μεγέθη από τις πραγματικές παραγγελίες· δεν είναι συνδεδεμένο με τη βάση</div>
+<div class="app"><div class="shell">
+  <aside class="side" aria-label="Μενού διαχείρισης">
+    <div class="brand"><span class="logo">euronics</span><span class="pill-admin">Admin</span></div>
+    <nav class="nav">
+      <a class="on" href="#">Dashboard</a>
+      <div class="grp">Πωλήσεις</div>
+      <a href="#">Παραγγελίες</a><a href="#">Αποστολές</a><a href="#">Προσφορές</a><a href="#">Πελάτες</a>
+      <div class="grp">Κατάλογος</div>
+      <a href="#">Προϊόντα</a><a href="#">Κατηγορίες</a><a href="#">Αρχική & σελίδες</a>
+      <div class="grp">Σύστημα</div>
+      <a href="#">SoftOne</a><a href="#">Αναφορές</a><a href="#">Ρυθμίσεις</a>
+    </nav>
+  </aside>
+  <div style="min-width:0">
+    <div class="topbar"><span class="logo">euronics</span><span class="pill-admin">Admin</span><button class="btn ghost" style="margin-left:auto;color:#fff">Μενού</button></div>
+    <div class="bar"><div><div class="crumb">Διαχείριση</div><h1>Dashboard</h1></div></div>
+
+    <main class="main">
+      <div class="head">
+        <div>
+          <h2>Τρίτη 2 Δεκεμβρίου</h2>
+          <p class="live"><span class="now" aria-hidden="true"></span>Ενημερώθηκε 14:32 · ανανεώνεται κάθε λεπτό</p>
+        </div>
+        <div class="act">
+          <button class="btn ghost" aria-label="Ανανέωση τώρα" data-i="refresh"></button>
+          <button class="btn" data-i="plus"> Κάρτες</button>
+        </div>
+      </div>
+
+      <div>
+        <select class="tabsel" aria-label="Περιοχή" id="tabsel">
+          <option value="overview">Επισκόπηση</option><option value="sales">Πωλήσεις</option>
+          <option>Λειτουργία</option><option>Αποστολές</option><option>Κατάλογος</option><option>Πελάτες</option><option>Σύστημα</option>
+        </select>
+        <div class="tabs" role="tablist" aria-label="Περιοχές">
+          <button class="tab" role="tab" aria-selected="true" data-v="overview">Επισκόπηση</button>
+          <button class="tab" role="tab" aria-selected="false" data-v="sales">Πωλήσεις</button>
+          <button class="tab" role="tab" aria-selected="false">Λειτουργία <span class="alert">2</span></button>
+          <button class="tab" role="tab" aria-selected="false">Αποστολές <span class="cnt">3</span></button>
+          <button class="tab" role="tab" aria-selected="false">Κατάλογος <span class="cnt">4</span></button>
+          <button class="tab" role="tab" aria-selected="false">Πελάτες <span class="cnt">4</span></button>
+          <button class="tab" role="tab" aria-selected="false">Σύστημα <span class="cnt">7</span></button>
+        </div>
+      </div>
+
+      <!-- =================== ΕΠΙΣΚΟΠΗΣΗ =================== -->
+      <section class="view on" id="v-overview" aria-label="Επισκόπηση">
+        <div class="sec-t"><h3>Σήμερα στο eshop</h3><p>Σύγκριση με χθες την ίδια ώρα</p></div>
+        <div class="kpis k4" id="kpi-today"></div>
+
+        <div class="grid">
+          <div class="card s7">
+            <div class="hd"><div><h3>Χρειάζονται εσένα</h3><p>Ό,τι περιμένει ενέργεια, με τα πιο επείγοντα πρώτα</p></div><div class="r"><span class="badge bad num">6</span></div></div>
+            <ul class="todo" style="margin-top:12px" id="todo"></ul>
+            <div class="okline"><span data-i="ccheck">Πληρωμές</span><span data-i="ccheck">Emails</span><span data-i="ccheck">Couriers</span><span data-i="ccheck">Backup 02:30</span><span data-i="ccheck">Αιτήματα GDPR</span></div>
+          </div>
+          <div class="card s5">
+            <div class="hd"><div><h3>Πού βρίσκονται οι παραγγελίες</h3><p>Ανοιχτές παραγγελίες ανά βήμα και η πιο παλιά σε κάθε βήμα</p></div></div>
+            <div class="bd" style="padding-top:8px"><ul class="flow" id="flow"></ul>
+              <p style="margin:16px 0 0;color:var(--ink-2);font-size:var(--fs-13)">Στόχος: καμία πληρωμένη παραγγελία πάνω από 24 ώρες χωρίς επεξεργασία.</p>
+            </div>
+            <a class="ft" href="#">Όλες οι παραγγελίες<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><div><h3>Τζίρος 14 ημερών</h3><p>Ανά ημέρα· η διακεκομμένη γραμμή είναι οι 14 ημέρες πριν</p></div><div class="r"><a class="link" href="#" data-go="sales">Ανάλυση πωλήσεων<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div></div>
+          <div class="bd"><div class="legend" style="margin-bottom:8px"><span><i class="sw" style="background:var(--blue)"></i>Τελευταίες 14 ημέρες</span><span><i class="sw dash"></i>14 ημέρες πριν</span><span><i class="now" style="width:8px;height:8px"></i>Σήμερα (μέχρι τώρα)</span></div>
+            <div class="chart" id="ch-14"></div></div>
+        </div>
+
+        <div class="sec-t"><h3>Οι κάρτες σου</h3><p>Σύρε από τη λαβή για αλλαγή σειράς· από το ⋯ για μέγεθος και καρτέλα</p></div>
+        <div class="grid">
+          <div class="card s4">
+            <div class="hd"><div><h3>Προσφορές τώρα</h3><p>Ενεργές, όσες λήγουν σε 48 ώρες και τα budget</p></div><div class="r"><button class="btn ghost" aria-label="Ρυθμίσεις κάρτας" style="min-height:32px;padding:0 6px" data-i="more"></button></div></div>
+            <div class="bd"><div class="mini"><div><b class="num">12</b><span>ενεργές</span></div><div><b class="num" style="color:var(--amber)">1</b><span>λήγει σε 48 ώρες</span></div><div><b class="num">3</b><span>ξεκινούν σε 7 ημέρες</span></div></div>
+              <ul class="kv" style="margin-top:12px"><li><span class="k">Cyber Week 2026</span><span class="badge warn">λήγει αύριο 09:00</span></li><li><span class="k">Χριστούγεννα · κλιματιστικά</span><span class="mono" style="color:var(--muted)">από 5/12</span></li></ul></div>
+            <a class="ft" href="#">Ημερολόγιο προσφορών<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          </div>
+          <div class="card s4">
+            <div class="hd"><div><h3>Αποστολές</h3><p>Χωρίς voucher και με πρόβλημα</p></div><div class="r"><button class="btn ghost" aria-label="Ρυθμίσεις κάρτας" style="min-height:32px;padding:0 6px" data-i="more"></button></div></div>
+            <div class="bd"><div class="mini"><div><b class="num">4</b><span>χωρίς voucher</span></div><div><b class="num">0</b><span>με πρόβλημα</span></div><div><b class="num">6</b><span>στάλθηκαν σήμερα</span></div></div>
+              <div style="margin-top:16px"><div class="stack"><i style="flex:7;background:var(--c1)"></i><i style="flex:5;background:var(--c2)"></i><i style="flex:2;background:var(--c3)"></i></div>
+              <div class="legend" style="margin-top:8px"><span><i class="sq" style="background:var(--c1)"></i>ASAP 7</span><span><i class="sq" style="background:var(--c2)"></i>Μεταφορική 5</span><span><i class="sq" style="background:var(--c3)"></i>ΕΛΤΑ 2</span></div></div></div>
+            <a class="ft" href="#">Αποστολές<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          </div>
+          <div class="card s4">
+            <div class="hd"><div><h3>Ποιότητα καταλόγου</h3><p>Ενεργά προϊόντα που λείπει κάτι</p></div><div class="r"><button class="btn ghost" aria-label="Ρυθμίσεις κάρτας" style="min-height:32px;padding:0 6px" data-i="more"></button></div></div>
+            <div class="bd"><ul class="rank" id="rk-catalog"></ul></div>
+            <a class="ft" href="#">Κατάλογος<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================== ΠΩΛΗΣΕΙΣ =================== -->
+      <section class="view" id="v-sales" aria-label="Ανάλυση πωλήσεων">
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="Περίοδος">
+            <button aria-pressed="false">Σήμερα</button><button aria-pressed="true">7 ημέρες</button><button aria-pressed="false">30 ημέρες</button><button aria-pressed="false">Αυτός ο μήνας</button><button aria-pressed="false" data-i="cal"> Από–έως</button>
+          </div>
+          <span class="cmp">26/11 – 2/12 · σύγκριση με 19/11 – 25/11</span>
+          <div class="r"><button class="btn" data-i="dl"> Excel</button></div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><div><h3>Τι λένε τα νούμερα</h3><p>Τα σημαντικά της περιόδου, με την επόμενη κίνηση</p></div></div>
+          <div class="bd" style="padding-top:4px"><ul class="insights" id="insights"></ul></div>
+        </div>
+
+        <div class="kpis k6" id="kpi-sales"></div>
+
+        <div class="card">
+          <div class="hd"><div><h3 id="main-t">Τζίρος ανά ημέρα</h3><p>Πληρωμένες, σε εξέλιξη και παραδομένες παραγγελίες, με ΦΠΑ</p></div>
+            <div class="r"><div class="seg" role="group" aria-label="Μέτρο"><button aria-pressed="true" data-m="rev">Τζίρος</button><button aria-pressed="false" data-m="ord">Παραγγελίες</button></div></div></div>
+          <div class="bd"><div class="legend" style="margin-bottom:8px"><span><i class="sw" style="background:var(--blue)"></i>26/11 – 2/12</span><span><i class="sw dash"></i>19/11 – 25/11</span><span><i class="now"></i>Σήμερα (μέχρι 14:32)</span></div>
+            <div class="chart" id="ch-main"></div></div>
+        </div>
+
+        <div class="grid">
+          <div class="card s6">
+            <div class="hd"><div><h3>Κατηγορίες</h3><p>Τζίρος, μερίδιο και αλλαγή από την προηγούμενη εβδομάδα</p></div></div>
+            <div class="bd"><ul class="rank" id="rk-cat"></ul></div>
+            <a class="ft" href="#">Όλες οι κατηγορίες<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          </div>
+          <div class="card s6">
+            <div class="hd"><div><h3>Προϊόντα που πούλησαν</h3><p>Ταξινόμηση με τζίρο</p></div></div>
+            <div class="bd"><table><thead><tr><th>Προϊόν</th><th class="n">Τεμ.</th><th class="n">Τζίρος</th><th class="n hide-sm">Απόθεμα</th></tr></thead><tbody id="tb-prod"></tbody></table></div>
+            <a class="ft" href="#">Όλα τα προϊόντα (34)<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="card s5">
+            <div class="hd"><div><h3>Ακυρώσεις</h3><p>Από τις 74 παραγγελίες που ξεκίνησαν, οι 34 ακυρώθηκαν</p></div><div class="r"><span class="badge bad">46%</span></div></div>
+            <div class="bd"><ul class="rank" id="rk-cancel"></ul>
+              <p style="margin:16px 0 0;font-size:var(--fs-13);color:var(--ink-2)">Η αιτία βγαίνει από την πληρωμή της παραγγελίας. Οι πληρωμές που δεν ολοκληρώθηκαν είναι πελάτες που έφτασαν μέχρι το τέλος και δεν αγόρασαν.</p></div>
+            <a class="ft" href="#">Ακυρωμένες παραγγελίες<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          </div>
+          <div class="card s7">
+            <div class="hd"><div><h3>Πότε αγοράζουν</h3><p>Παραγγελίες ανά ημέρα και ώρα, τελευταίες 4 εβδομάδες</p></div></div>
+            <div class="bd"><div class="heat" id="heat"></div>
+              <div class="scale"><span>λιγότερες</span><i style="background:#eef2f9"></i><i style="background:#c9d6ee"></i><i style="background:#8fa9dc"></i><i style="background:#4c74c2"></i><i style="background:#1d428a"></i><span>περισσότερες</span></div></div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="card s4">
+            <div class="hd"><div><h3>Τρόπος παράδοσης</h3><p>Παραγγελίες της περιόδου</p></div></div>
+            <div class="bd" id="pt-ful"></div>
+          </div>
+          <div class="card s4">
+            <div class="hd"><div><h3>Τρόπος πληρωμής</h3><p>Παραγγελίες της περιόδου</p></div></div>
+            <div class="bd"><ul class="rank" id="rk-pay"></ul></div>
+          </div>
+          <div class="card s4">
+            <div class="hd"><div><h3>Πελάτες</h3><p>Ποιοι αγόρασαν αυτή την περίοδο</p></div></div>
+            <div class="bd" id="pt-cust"></div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="card s4">
+            <div class="hd"><div><h3>Περιοχές</h3><p>Τζίρος ανά περιφέρεια αποστολής</p></div></div>
+            <div class="bd"><ul class="rank" id="rk-geo"></ul></div>
+          </div>
+          <div class="card s4">
+            <div class="hd"><div><h3>Προσφορές & κουπόνια</h3><p>Τι έδωσαν σε έκπτωση και τι έφεραν</p></div></div>
+            <div class="bd"><div class="mini"><div><b class="num">22</b><span>παραγγελίες με προσφορά</span></div><div><b class="num">1.240 €</b><span>έκπτωση που δόθηκε</span></div><div><b class="num">11%</b><span>του τζίρου</span></div></div>
+              <table style="margin-top:16px"><thead><tr><th>Προσφορά</th><th class="n">Παρ.</th><th class="n">Έκπτωση</th></tr></thead><tbody>
+                <tr><td><span class="pn">Cyber Week 2026</span></td><td class="n num">14</td><td class="n num">860 €</td></tr>
+                <tr><td><span class="pn">Δώρο εγκατάσταση κλιματιστικού</span></td><td class="n num">5</td><td class="n num">250 €</td></tr>
+                <tr><td><span class="pn mono">WELCOME10</span></td><td class="n num">3</td><td class="n num">130 €</td></tr>
+              </tbody></table></div>
+          </div>
+          <div class="card s4">
+            <div class="hd"><div><h3>Καλάθια που έμειναν</h3><p>Καλάθια με προϊόντα χωρίς παραγγελία</p></div></div>
+            <div class="bd"><div class="mini"><div><b class="num">214</b><span>καλάθια</span></div><div><b class="num">31</b><span>με email πελάτη</span></div><div><b class="num">9.480 €</b><span>αξία με email</span></div></div>
+              <ul class="kv" style="margin-top:12px"><li><span class="k">Πήραν υπενθύμιση</span><span class="num">22</span></li><li><span class="k">Γύρισαν και αγόρασαν</span><span class="num" style="color:var(--green);font-weight:500">3 · 1.120 €</span></li><li><span class="k">Χωρίς υπενθύμιση ακόμη</span><span class="num" style="color:var(--amber);font-weight:500">9</span></li></ul></div>
+            <a class="ft" href="#">Καλάθια<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="card s6">
+            <div class="hd"><div><h3>Μάρκες</h3><p>Τζίρος ανά μάρκα</p></div></div>
+            <div class="bd"><ul class="rank" id="rk-brand"></ul></div>
+          </div>
+          <div class="card s6">
+            <div class="hd"><div><h3>Παραλαβή από κατάστημα</h3><p>Πού παραλαμβάνουν οι πελάτες</p></div></div>
+            <div class="bd"><ul class="rank" id="rk-store"></ul></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</div><div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------- εικονίδια (lucide) ---------- */
+const P={
+  refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>', more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  ccheck:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>', cal:'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  arrow:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>', up:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>', down:'<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',
+  bad:'<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+  warn:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>', box:'<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+};
+const ic=(n)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',ic(e.dataset.i)));
+const eur=(n)=>n.toLocaleString('el-GR',{maximumFractionDigits:0})+' €';
+const $=(id)=>document.getElementById(id);
+
+/* ---------- δεδομένα (ενδεικτικά) ---------- */
+const D={
+  today:[
+    {l:'Τζίρος σήμερα',v:'1.842 €',d:+18,vs:'από χθες ίδια ώρα',why:'Καλή μέρα: πάνω από τον μέσο όρο της εβδομάδας (1.580 €)'},
+    {l:'Παραγγελίες',v:'7',d:+40,vs:'από χθες ίδια ώρα',why:'2 περιμένουν ακόμη πληρωμή'},
+    {l:'Μέση παραγγελία',v:'263 €',d:-6,good:'none',vs:'από τον μέσο όρο 7 ημερών',why:'Μέσα στα συνηθισμένα (240–300 €)'},
+    {l:'Ακυρώσεις 7 ημερών',v:'46%',d:-5,good:'down',vs:'μονάδες από την προηγούμενη εβδομάδα',why:'Πολύ υψηλό: 24 πληρωμές κάρτας δεν ολοκληρώθηκαν. Δες τις',bad:true,href:'#'},
+  ],
+  todo:[
+    {sev:'bad',t:'2 παραγγελίες δεν πέρασαν στο SoftOne',s:'Η πιο παλιά πριν 3 ώρες · σφάλμα: πελάτης χωρίς καρτέλα',go:'Διόρθωση'},
+    {sev:'warn',t:'5 πληρωμένες παραγγελίες περιμένουν πάνω από 24 ώρες',s:'Η πιο παλιά από Σάββατο 20:14 · 3 είναι παραλαβή από κατάστημα',go:'Παραγγελίες'},
+    {sev:'warn',t:'Η «Cyber Week 2026» λήγει αύριο 09:00',s:'Έφερε 14 παραγγελίες αυτή την εβδομάδα· δεν υπάρχει επόμενη προσφορά για τις ίδιες κατηγορίες',go:'Προσφορά'},
+    {sev:'info',t:'1 αλλαγή σε προσφορά περιμένει την έγκρισή σου',s:'«Χριστούγεννα · κλιματιστικά» από τη Μαρία Κ.',go:'Έγκριση'},
+    {sev:'info',t:'4 παραγγελίες είναι έτοιμες στο κατάστημα, ο πελάτης δεν ήρθε',s:'Πάνω από 3 ημέρες · Αχαρνές 2, Πειραιάς 1, Λάρισα 1',go:'Παραλαβές'},
+    {sev:'info',t:'38 ενεργά προϊόντα δεν έχουν φωτογραφία',s:'Τα 12 είναι σε κατηγορίες με προσφορά',go:'Κατάλογος'},
+  ],
+  flow:[
+    {n:3,l:'Περιμένουν πληρωμή',a:'η πιο παλιά 40 λεπτά'},
+    {n:6,l:'Πληρωμένες',a:'η πιο παλιά 3 ημέρες',warn:true},
+    {n:9,l:'Σε επεξεργασία',a:'η πιο παλιά 2 ημέρες'},
+    {n:4,l:'Στάλθηκαν ή έτοιμες',a:'η πιο παλιά 4 ημέρες',warn:true},
+    {n:2,l:'Παραδόθηκαν σήμερα',a:'—'},
+  ],
+  // 14 ημέρες: 19/11 → 2/12 (σήμερα μέχρι τώρα)· προηγούμενες 14: 5/11 → 18/11 (πριν το go-live, λίγες)
+  d14:['19/11','20/11','21/11','22/11','23/11','24/11','25/11','26/11','27/11','28/11','29/11','30/11','1/12','2/12'],
+  r14:[890,1240,1560,1010,1380,1190,1470,1380,1720,1150,1640,2050,1290,1842],
+  p14:[0,0,120,0,240,0,310,180,420,260,690,540,720,610],
+  days:['Τετ 26/11','Πέμ 27/11','Παρ 28/11','Σάβ 29/11','Κυρ 30/11','Δευ 1/12','Τρί 2/12'],
+  rev:[1380,1720,1150,1640,2050,1290,1842], prev:[890,1240,1560,1010,1380,1190,1470],
+  ord:[5,6,4,6,7,5,7], prevOrd:[3,5,6,4,5,4,5],
+  sales:[
+    {l:'Τζίρος',v:'11.072 €',d:+27,vs:'από 8.740 €',why:'Καλή εβδομάδα: η καλύτερη από το άνοιγμα'},
+    {l:'Παραγγελίες',v:'40',d:+25,vs:'από 32',why:'Κυρίως από κλιματιστικά και τηλεοράσεις'},
+    {l:'Μέση παραγγελία',v:'277 €',d:+1,vs:'από 273 €',why:'Σταθερή'},
+    {l:'Τεμάχια ανά παραγγελία',v:'1,4',d:+8,vs:'από 1,3',why:'Λίγα συνοδευτικά: δοκίμασε «αγοράζονται μαζί»'},
+    {l:'Ακυρώσεις',v:'46%',d:-5,good:'down',vs:'από 51%',why:'Πολύ υψηλό, αν και βελτιώνεται',bad:true},
+    {l:'Έκπτωση που δόθηκε',v:'1.240 €',d:+64,good:'none',vs:'από 756 €',why:'11% του τζίρου, κυρίως Cyber Week'},
+  ],
+  insights:[
+    {k:'up',c:'var(--green)',bg:'var(--green-bg)',t:'Ο τζίρος ανέβηκε <b>27%</b> από την προηγούμενη εβδομάδα. Τη διαφορά την έκαναν τα <b>κλιματιστικά (+1.240 €)</b> και οι τηλεοράσεις (+620 €).'},
+    {k:'bad',c:'var(--red)',bg:'var(--red-bg)',t:'Σχεδόν <b>1 στις 2</b> παραγγελίες ακυρώνεται. Οι 24 από τις 34 είναι πληρωμές κάρτας που δεν ολοκληρώθηκαν, οι περισσότερες στο βήμα 3D Secure.',a:'Δες τις ακυρωμένες'},
+    {k:'info',c:'var(--blue)',bg:'var(--chip)',t:'Οι περισσότερες παραγγελίες έρχονται <b>Κυριακή και Δευτέρα 21:00–24:00</b>. Οι προσφορές αποδίδουν περισσότερο όταν ξεκινούν πριν τις 20:00.'},
+    {k:'warn',c:'var(--amber)',bg:'var(--amber-bg)',t:'<b>9 καλάθια</b> με email πελάτη, αξίας 2.870 €, δεν έχουν πάρει υπενθύμιση.',a:'Καλάθια'},
+  ],
+  cat:[['Κλιματιστικά',3180,+64],['Τηλεοράσεις',2410,+35],['Πλυντήρια ρούχων',1520,+4],['Ψυγεία',1260,-12],['Κινητά τηλέφωνα',980,+20],['Μικροσυσκευές κουζίνας',640,-18],['Laptop',520,0],['Άλλες 14 κατηγορίες',562,-9]],
+  prod:[['LG Κλιματιστικό Dualcool 12000 BTU','Κλιματιστικά',4,2316,'12'],['Samsung TV 55″ Crystal UHD','Τηλεοράσεις',3,1497,'5'],['Bosch Πλυντήριο ρούχων 9 kg Serie 6','Πλυντήρια ρούχων',2,1098,'2'],['Apple iPhone 16 128GB','Κινητά τηλέφωνα',1,899,'8'],['Inventor Κλιματιστικό 9000 BTU','Κλιματιστικά',2,864,'0'],['Philips Airfryer XXL','Μικροσυσκευές κουζίνας',3,447,'21']],
+  cancel:[['Πληρωμή κάρτας δεν ολοκληρώθηκε',24],['Ακύρωση από τον πελάτη',5],['Δεν υπήρχε απόθεμα',3],['Διπλή παραγγελία',2]],
+  ful:[['Παραλαβή από κατάστημα',16],['Μεταφορική',9],['Ραντεβού εγκατάστασης',8],['Courier',7]],
+  pay:[['Κάρτα',26],['Apple Pay',4],['Google Pay',3],['IRIS',3],['PayPal',2],['Τράπεζα',1],['Αντικαταβολή',1]],
+  cust:[['Νέοι πελάτες',27],['Αγόρασαν ξανά',4],['Χωρίς λογαριασμό',9]],
+  geo:[['Αττική',5910],['Κεντρική Μακεδονία',1720],['Θεσσαλία',980],['Πελοπόννησος',820],['Δυτική Ελλάδα',610],['Κρήτη',540],['Άλλες περιφέρειες',492]],
+  brand:[['LG',3420],['Samsung',2680],['Bosch',1410],['Apple',899],['Inventor',864],['Philips',612],['Άλλες 11 μάρκες',1187]],
+  store:[['Αχαρνές',5],['Πειραιάς',3],['Θεσσαλονίκη · Τσιμισκή',2],['Λάρισα',2],['Πάτρα',2],['Άλλα 2 καταστήματα',2]],
+  catalog:[['Χωρίς φωτογραφία',38],['Χωρίς ενεργειακή ετικέτα',21],['Χωρίς διαστάσεις',14],['Χωρίς τιμή',3]],
+};
+
+/* ---------- KPI ---------- */
+function kpis(el,list){
+  $(el).innerHTML=list.map(k=>{
+    const good=k.good==='down'?k.d<0:k.good==='none'?null:k.d>0;
+    const cls=k.d===0?'flat':good===null?'flat':good?'up':'down';
+    const arrow=k.d>0?ic('up'):k.d<0?ic('down'):'';
+    const sign=k.d>0?'+':'';
+    const unit=k.l.startsWith('Ακυρώσεις')?' μον.':'%';
+    const why=k.href?`<a class="why" href="${k.href}">${k.why}</a>`:`<div class="why">${k.why}</div>`;
+    return `<div class="kpi${k.bad?' bad':''}"><span class="l">${k.l}</span><span class="v num">${k.v}</span><span class="d ${cls} num"><span class="dv">${arrow}${sign}${k.d}${unit}</span> <span class="vs">${k.vs}</span></span>${why}</div>`;
+  }).join('');
+}
+kpis('kpi-today',D.today); kpis('kpi-sales',D.sales);
+
+$('todo').innerHTML=D.todo.map(t=>`<li><a href="#"><span class="sev ${t.sev}">${ic(t.sev)}</span><span style="min-width:0"><span class="t" style="display:block">${t.t}</span><span class="s">${t.s}</span></span><span class="go"><span>${t.go}</span>${ic('arrow')}</span></a></li>`).join('');
+{const fm=Math.max(...D.flow.map(f=>f.n));$('flow').innerHTML=D.flow.map(f=>`<li class="st${f.warn?' warn':''}"><span class="n num">${f.n}</span><span class="l">${f.l}</span><span class="a">${f.a}</span><span class="b" aria-hidden="true"><i style="width:${f.n/fm*100}%"></i></span></li>`).join('');}
+$('insights').innerHTML=D.insights.map(i=>`<li><span class="ic" style="background:${i.bg};color:${i.c}">${ic(i.k)}</span><p>${i.t}${i.a?` <a class="link" href="#">${i.a}${ic('arrow')}</a>`:''}</p></li>`).join('');
+
+/* ---------- λίστες με μπάρες ---------- */
+function rank(el,rows,{money=false,delta=false,share=true}={}){
+  const max=Math.max(...rows.map(r=>r[1])), tot=rows.reduce((s,r)=>s+r[1],0);
+  $(el).innerHTML=rows.map(r=>{
+    const dl=delta?`<span class="dl num ${r[2]>0?'up':r[2]<0?'down':'flat'}">${r[2]>0?'+':''}${r[2]}%</span>`:'';
+    return `<li${/^Άλλ/.test(r[0])?' class="other"':''} title="${r[0]}: ${money?eur(r[1]):r[1]}"><div class="top"><span class="nm">${r[0]}</span><span class="vl num">${money?eur(r[1]):r[1].toLocaleString('el-GR')}</span>${share?`<span class="sh num">${Math.round(r[1]/tot*100)}%</span>`:''}${dl}</div><div class="track"><i style="width:${Math.max(2,r[1]/max*100)}%"></i></div></li>`;
+  }).join('');
+}
+rank('rk-cat',D.cat,{money:true,delta:true});
+rank('rk-cancel',D.cancel);
+rank('rk-pay',D.pay);
+rank('rk-geo',D.geo,{money:true});
+rank('rk-brand',D.brand,{money:true});
+rank('rk-store',D.store);
+rank('rk-catalog',D.catalog,{share:false});
+
+$('tb-prod').innerHTML=D.prod.map(p=>`<tr><td><div class="prod"><span class="thumb">${ic('box')}</span><span style="min-width:0"><span class="pn">${p[0]}</span><span class="pc">${p[1]}</span></span></div></td><td class="n num">${p[2]}</td><td class="n num">${eur(p[3])}</td><td class="n num hide-sm">${p[4]==='0'?'<span class="badge bad">εξαντλήθηκε</span>':p[4]}</td></tr>`).join('');
+
+/* ---------- μερίδια σε μία ράβδο ---------- */
+function parts(el,rows){
+  const tot=rows.reduce((s,r)=>s+r[1],0), C=['var(--c1)','var(--c2)','var(--c3)','var(--c4)'];
+  $(el).innerHTML=`<div class="stack" role="img" aria-label="${rows.map(r=>r[0]+' '+r[1]).join(', ')}">${rows.map((r,i)=>`<i style="flex:${r[1]};background:${C[i]}" title="${r[0]}: ${r[1]}"></i>`).join('')}</div>
+  <ul class="parts">${rows.map((r,i)=>`<li><i class="sq" style="background:${C[i]}"></i><span>${r[0]}</span><b class="num" style="font-weight:500">${r[1]}</b><span class="p num">${Math.round(r[1]/tot*100)}%</span></li>`).join('')}</ul>`;
+}
+parts('pt-ful',D.ful); parts('pt-cust',D.cust);
+
+/* ---------- heatmap ημέρα × ώρα ---------- */
+(function(){
+  const H=['00','03','06','09','12','15','18','21'], DY=['Δευ','Τρί','Τετ','Πέμ','Παρ','Σάβ','Κυρ'];
+  const v=[[0,0,0,2,4,3,5,9],[1,0,0,3,5,2,4,7],[0,0,0,2,3,3,4,6],[0,0,1,2,4,2,5,7],[1,0,0,1,3,3,3,5],[1,0,0,2,3,4,3,4],[2,0,0,1,4,3,6,11]];
+  const R=['#eef2f9','#c9d6ee','#8fa9dc','#4c74c2','#1d428a'], b=(n)=>n===0?0:n<=2?1:n<=4?2:n<=7?3:4;
+  let h='<span></span>'+H.map(x=>`<span class="h">${x}:00</span>`).join('');
+  DY.forEach((d,i)=>{h+=`<span class="d">${d}</span>`+v[i].map((n,j)=>`<span class="c" style="background:${R[b(n)]}" title="${d} ${H[j]}:00–${String((+H[j]+3)%24).padStart(2,'0')}:00 · ${n} παραγγελίες"></span>`).join('');});
+  $('heat').innerHTML=h;
+})();
+
+/* ---------- γράφημα γραμμής: τρέχουσα vs προηγούμενη περίοδος ---------- */
+const tip=$('tip');
+function line(el,labels,cur,prev,fmt,todayPartial){
+  const box=$(el), W=Math.max(300,box.clientWidth), Hh=W<600?200:260, pl=W<600?44:56, pr=12, pt=12, pb=28;
+  const max=Math.max(...cur,...prev), step=niceStep(max), top=Math.ceil(max/step)*step;
+  const x=i=>pl+i*(W-pl-pr)/(labels.length-1), y=v=>pt+(1-v/top)*(Hh-pt-pb);
+  const path=a=>a.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  let g='';
+  for(let v=0;v<=top;v+=step){g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f3"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#6b6f78" font-family="JetBrains Mono, ui-monospace, Menlo, monospace">${fmt(v,true)}</text>`;}
+  const every=W<600?Math.ceil(labels.length/5):labels.length>10?2:1;
+  labels.forEach((l,i)=>{if(i%every===0||i===labels.length-1)g+=`<text x="${x(i)}" y="${Hh-8}" text-anchor="middle" font-size="11" fill="#6b6f78" font-family="JetBrains Mono, ui-monospace, Menlo, monospace">${l.replace(/^\S+ /,'')}</text>`;});
+  const n=cur.length-1;
+  const area=`${path(cur)}L${x(n)},${y(0)}L${x(0)},${y(0)}Z`;
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" height="${Hh}" role="img" aria-label="Τζίρος ανά ημέρα: ${labels.map((l,i)=>l+' '+fmt(cur[i])).join(', ')}">
+    <defs><linearGradient id="ga-${el}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1d428a" stop-opacity=".12"/><stop offset="1" stop-color="#1d428a" stop-opacity="0"/></linearGradient></defs>
+    ${g}
+    <path d="${path(prev)}" fill="none" stroke="#aab1be" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>
+    <path d="${area}" fill="url(#ga-${el})"/>
+    <path d="${path(cur.slice(0,todayPartial?n:n+1))}" fill="none" stroke="#1d428a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${todayPartial?`<path d="M${x(n-1)},${y(cur[n-1])}L${x(n)},${y(cur[n])}" fill="none" stroke="#1d428a" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`:''}
+    <circle cx="${x(n)}" cy="${y(cur[n])}" r="5" fill="#f1c400" stroke="#fff" stroke-width="2"/>
+    <line id="xh-${el}" x1="0" x2="0" y1="${pt}" y2="${Hh-pb}" stroke="#1a1a1a" stroke-opacity=".25" visibility="hidden"/>
+    <circle id="dot-${el}" r="4" fill="#1d428a" stroke="#fff" stroke-width="2" visibility="hidden"/>
+    <rect x="${pl}" y="0" width="${W-pl-pr}" height="${Hh}" fill="transparent" id="hit-${el}"/>
+  </svg>`;
+  const hit=$('hit-'+el), xh=$('xh-'+el), dot=$('dot-'+el);
+  const show=(cx)=>{
+    const i=Math.max(0,Math.min(n,Math.round((cx-pl)/((W-pl-pr)/n))));
+    xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('visibility','visible');
+    dot.setAttribute('cx',x(i));dot.setAttribute('cy',y(cur[i]));dot.setAttribute('visibility','visible');
+    const d=prev[i]?Math.round((cur[i]-prev[i])/prev[i]*100):null;
+    tip.innerHTML=`<b>${labels[i]}${i===n&&todayPartial?' · μέχρι τώρα':''}</b><div class="row" style="margin-top:6px"><span>Αυτή η περίοδος</span><b class="num">${fmt(cur[i])}</b></div><div class="row"><span class="m">Προηγούμενη</span><span class="num m">${fmt(prev[i])}</span></div>${d!==null?`<div class="row"><span class="m">Αλλαγή</span><span class="num" style="color:${d>=0?'var(--green)':'var(--red)'}">${d>0?'+':''}${d}%</span></div>`:''}`;
+    const r=box.getBoundingClientRect(), tx=r.left+window.scrollX+x(i)*r.width/W, ty=r.top+window.scrollY+y(cur[i])*r.height/Hh;
+    tip.style.left=Math.min(document.documentElement.clientWidth-200,Math.max(8,tx+12))+'px'; tip.style.top=(ty-80)+'px'; tip.classList.add('on');
+  };
+  const svg=box.querySelector('svg');
+  hit.addEventListener('pointermove',e=>{const r=svg.getBoundingClientRect();show((e.clientX-r.left)*W/r.width);});
+  hit.addEventListener('pointerleave',()=>{tip.classList.remove('on');xh.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');});
+}
+function niceStep(max){const raw=max/4,p=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/p;return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p;}
+const money=(v,axis)=>axis&&v===0?'0':axis&&v>=1000?(v/1000).toLocaleString('el-GR')+'k':v.toLocaleString('el-GR')+' €';
+const count=(v)=>String(v);
+let metric='rev';
+function drawAll(){
+  if($('v-overview').classList.contains('on')) line('ch-14',D.d14,D.r14,D.p14,money,true);
+  if($('v-sales').classList.contains('on')) metric==='rev'?line('ch-main',D.days,D.rev,D.prev,money,true):line('ch-main',D.days,D.ord,D.prevOrd,count,true);
+}
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{metric=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('main-t').textContent=metric==='rev'?'Τζίρος ανά ημέρα':'Παραγγελίες ανά ημέρα';drawAll();}));
+document.querySelectorAll('.seg[aria-label=Περίοδος] button').forEach(b=>b.addEventListener('click',()=>document.querySelectorAll('.seg[aria-label=Περίοδος] button').forEach(x=>x.setAttribute('aria-pressed',x===b))));
+
+/* ---------- καρτέλες ---------- */
+function go(v){
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('.tab[data-v]').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));
+  $('tabsel').value=v; history.replaceState(null,'','#'+v); drawAll();
+}
+document.querySelectorAll('.tab[data-v]').forEach(t=>t.addEventListener('click',()=>go(t.dataset.v)));
+document.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();go(a.dataset.go);scrollTo(0,0);}));
+$('tabsel').addEventListener('change',e=>{if(e.target.value==='overview'||e.target.value==='sales')go(e.target.value);});
+go(location.hash==='#sales'?'sales':'overview');
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(drawAll,120);});
+</script>
+</body>
+</html>

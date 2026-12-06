@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createDraft, linkCategories, NOT_B2B, openDraft, requireB2b, saveDraft, suggestSpaces } from "@/lib/rfp/store";
+import { createDraft, linkCategories, NOT_B2B, openDraft, requireB2b, suggestSpaces } from "@/lib/rfp/store";
 import { SPACE_TEMPLATES, spaceFromTemplate } from "@/lib/rfp/questions";
 import { parseSpaces } from "@/lib/rfp/types";
 
@@ -15,8 +15,9 @@ export async function POST(req: Request) {
   // χωρίς AI: ξεκινάμε με τον πρώτο χώρο του προτύπου, ώστε κανείς να μη βλέπει λευκή σελίδα
   const first = (SPACE_TEMPLATES[kind] ?? SPACE_TEMPLATES.other)[0]?.name ?? "Γενικά";
   const spaces = guess?.spaces.length ? guess.spaces : await linkCategories(parseSpaces([spaceFromTemplate(kind, first)].filter(Boolean)));
+  // υπάρχει ανοιχτό αίτημα; το συνεχίζουμε όπως είναι — τα πρότυπα ΔΕΝ σβήνουν ό,τι έχει γράψει ο πελάτης
   const existing = await openDraft(me.id);
-  const draft = existing ?? (await createDraft(me.id, { projectKind: kind, title: guess?.title ?? undefined, place: guess?.place ?? undefined, spaces }));
-  if (existing) await saveDraft(existing.id, me.id, { projectKind: kind, title: guess?.title ?? null, place: guess?.place ?? null, spaces }, existing.updatedAt);
+  if (existing) return NextResponse.json({ ok: true, id: existing.id, resumed: true, fromAi: false });
+  const draft = await createDraft(me.id, { projectKind: kind, title: guess?.title ?? undefined, place: guess?.place ?? undefined, spaces });
   return NextResponse.json({ ok: true, id: draft.id, fromAi: Boolean(guess) });
 }

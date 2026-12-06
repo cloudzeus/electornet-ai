@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero αρχικής: πιο ευδιάκριτη τιμή (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#23242c; --navy2:#2c2e3a; --accent:#22e06b; --red:#e5322d; --ink:#14151a; --img:url("ac.webp"); }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Manrope, Arial, sans-serif; background:#eef0f4; color:var(--ink); padding:32px; }
+  h1.page { font-size:26px; margin:0 0 4px; } p.lead { margin:0 0 28px; color:#4a4d57; max-width:70ch; line-height:1.5; }
+  .opt { background:#fff; border-radius:16px; padding:24px; margin-bottom:28px; }
+  .opt h2 { margin:0 0 4px; font-size:20px; } .opt .why { margin:0 0 18px; color:#4a4d57; font-size:15px; line-height:1.5; max-width:80ch; }
+  .row { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  .lbl { font-size:13px; font-weight:700; color:#6b6f7b; margin:0 0 8px; }
+
+  /* ---- hero shell (σημερινό) ---- */
+  .hero { position:relative; overflow:hidden; border-radius:12px; color:#fff; background:radial-gradient(60% 70% at 72% 45%, #3a3d4d 0%, var(--navy) 60%, #191a20 100%); }
+  .hero.d { width:880px; height:500px; } .hero.m { width:360px; height:640px; }
+  .kick { display:inline-block; background:var(--accent); color:var(--navy); font-weight:800; font-size:13px; padding:6px 10px; border-radius:3px; }
+  .title { font-weight:800; letter-spacing:-0.035em; line-height:0.98; margin:0; }
+  .body { color:#d6d8e0; line-height:1.5; margin:0; }
+  .cta { display:inline-flex; align-items:center; gap:8px; background:var(--accent); color:var(--navy); font-weight:800; font-size:15px; padding:11px 20px; border-radius:999px; }
+  .prod { position:absolute; background:var(--img) center/contain no-repeat; filter:drop-shadow(0 18px 28px rgba(0,0,0,.45)); }
+  .dots { position:absolute; display:flex; gap:8px; } .dots i { width:32px; height:6px; border-radius:3px; background:rgba(255,255,255,.3); } .dots i:first-child { background:var(--accent); }
+  .num { font-variant-numeric:tabular-nums; }
+
+  /* desktop layout */
+  .d .txt { position:absolute; left:44px; top:50%; transform:translateY(-50%); width:440px; }
+  .d .prod { right:24px; top:40px; bottom:70px; width:410px; }
+  .d .dots { left:44px; bottom:24px; }
+  /* mobile layout */
+  .m .prod { left:16px; right:16px; top:16px; height:200px; }
+  .m .txt { position:absolute; left:16px; right:16px; top:236px; }
+  .m .dots { left:16px; bottom:16px; }
+
+  /* ΠΡΙΝ: το σημερινό πορτοκαλί-πράσινο χάπι */
+  .pill { position:absolute; left:50%; transform:translateX(-50%); background:var(--accent); color:var(--navy); font-weight:800; font-size:16px; padding:6px 14px; border-radius:999px; white-space:nowrap; display:inline-flex; gap:8px; align-items:baseline; box-shadow:0 6px 16px rgba(0,0,0,.3); }
+  .pill s { font-size:13px; font-weight:600; opacity:.7; }
+
+  /* ---- Α: τιμή μέσα στη στήλη του κειμένου ---- */
+  .pA { display:flex; align-items:center; gap:16px; margin:0 0 6px; }
+  .pA .now { font-weight:800; letter-spacing:-0.03em; line-height:1; }
+  .pA .now sup { font-size:.45em; vertical-align:.95em; margin-left:2px; letter-spacing:0; }
+  .pA .side { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+  .was { color:#c9ccd6; font-weight:700; text-decoration:line-through; text-decoration-color:var(--red); text-decoration-thickness:3px; }
+  .save { background:var(--red); color:#fff; font-weight:800; border-radius:6px; padding:4px 8px; white-space:nowrap; }
+  .inst { color:#d6d8e0; font-weight:600; margin:0 0 18px; }
+  .inst b { color:#fff; }
+
+  /* ---- Β: μεγάλη ετικέτα τιμής πάνω στο προϊόν ---- */
+  .tag { position:absolute; background:#fff; color:var(--ink); border-radius:12px; overflow:hidden; box-shadow:0 14px 32px rgba(0,0,0,.4); }
+  .tag .top { background:var(--red); color:#fff; font-weight:800; padding:7px 14px; display:flex; justify-content:space-between; gap:12px; white-space:nowrap; }
+  .tag .mid { padding:10px 14px 12px; }
+  .tag .was2 { color:#5b5f6b; font-weight:700; text-decoration:line-through; text-decoration-color:var(--red); text-decoration-thickness:2px; }
+  .tag .now2 { font-weight:800; letter-spacing:-0.03em; line-height:1; }
+  .tag .now2 sup { font-size:.45em; vertical-align:.95em; margin-left:2px; letter-spacing:0; }
+  .tag .inst2 { color:#4a4d57; font-weight:600; margin-top:6px; }
+
+  table.cmp { border-collapse:collapse; font-size:14px; margin-top:16px; }
+  table.cmp td, table.cmp th { border-bottom:1px solid #e3e5ea; padding:6px 14px 6px 0; text-align:left; }
+  table.cmp th { color:#6b6f7b; font-weight:700; }
+  .good { color:#127a3a; font-weight:800; } .bad { color:#b3261e; font-weight:800; }
+</style>
+</head>
+<body>
+<h1 class="page">Hero αρχικής: πιο ευδιάκριτη τιμή και αρχική τιμή</h1>
+<p class="lead">Αίτημα: «δεν είναι ευδιάκριτες οι τιμές στα πάνω μπάνερ», σε υπολογιστή και κινητό. Σήμερα η τιμή είναι ένα μικρό χάπι κάτω από τη φωτογραφία (16px) και η διαγραμμένη τιμή 13px με διαφάνεια 70%. Παρακάτω δύο προτάσεις με το πραγματικό slide του κλιματιστικού. Η έκπτωση (−26%, −100 €) και οι δόσεις (6 × 46,50 €) βγαίνουν αυτόματα από τις τιμές, όπως στην «Προσφορά ημέρας».</p>
+
+<!-- ΠΡΙΝ -->
+<section class="opt">
+  <h2>Σήμερα</h2>
+  <p class="why">Η τιμή χάνεται κάτω από το προϊόν, έχει το ίδιο χρώμα με το κουμπί και την ετικέτα, και η αρχική τιμή σχεδόν δεν διαβάζεται.</p>
+  <div class="row">
+    <div><p class="lbl">Υπολογιστής</p>
+      <div class="hero d">
+        <div class="prod"></div><span class="pill num" style="right:auto;left:68%;bottom:64px">279,00 € <s>379,00 €</s></span>
+        <div class="txt"><span class="kick">Cyber Week</span>
+          <h3 class="title" style="font-size:54px;margin:18px 0 16px">Winstar Κλιματιστικό WST-09WFi/WFo</h3>
+          <p class="body" style="font-size:16px;margin-bottom:20px">9.000 BTU Ενεργειακή Κλάση Ψύξης A++ Ενεργειακή Κλάση Θέρμανσης A+++</p>
+          <span class="cta">Δες εδώ →</span></div>
+        <div class="dots"><i></i><i></i></div>
+      </div></div>
+    <div><p class="lbl">Κινητό (360px)</p>
+      <div class="hero m">
+        <div class="prod"></div><span class="pill num" style="top:200px">279,00 € <s>379,00 €</s></span>
+        <div class="txt" style="top:262px"><span class="kick">Cyber Week</span>
+          <h3 class="title" style="font-size:34px;margin:14px 0 12px">Winstar Κλιματιστικό WST-09WFi/WFo</h3>
+          <p class="body" style="font-size:15px;margin-bottom:16px">9.000 BTU Ενεργειακή Κλάση Ψύξης A++ Ενεργειακή Κλάση Θέρμανσης A+++</p>
+          <span class="cta">Δες εδώ →</span></div>
+        <div class="dots"><i></i><i></i></div>
+      </div></div>
+  </div>
+</section>
+
+<!-- Α -->
+<section class="opt">
+  <h2>Πρόταση Α · Η τιμή γίνεται μέρος του μηνύματος (προτείνεται)</h2>
+  <p class="why">Η τιμή μπαίνει κάτω από τον τίτλο, στο ίδιο λευκό με αυτόν, σε μέγεθος σχεδόν τίτλου (60px υπολογιστής, 44px κινητό). Δίπλα της η αρχική τιμή, λευκή με κόκκινη γραμμή, και ένα κόκκινο σήμα «−26% · −100 €» ώστε η έκπτωση να διαβάζεται και χωρίς να κάνει κανείς αφαίρεση. Από κάτω οι άτοκες δόσεις. Ο τίτλος μικραίνει λίγο και η περιγραφή κρύβεται όταν το slide έχει τιμή, για να μείνει χώρος. Στα slides χωρίς τιμή δεν αλλάζει τίποτα.</p>
+  <div class="row">
+    <div><p class="lbl">Υπολογιστής</p>
+      <div class="hero d">
+        <div class="prod"></div>
+        <div class="txt"><span class="kick">Cyber Week</span>
+          <h3 class="title" style="font-size:44px;margin:16px 0 20px">Winstar Κλιματιστικό WST-09WFi/WFo</h3>
+          <div class="pA"><span class="now num" style="font-size:64px">279<sup>,00 €</sup></span>
+            <span class="side"><span class="was num" style="font-size:22px">379,00 €</span><span class="save num" style="font-size:15px">−26% · −100 €</span></span></div>
+          <p class="inst num" style="font-size:15px">ή <b>6 άτοκες δόσεις × 46,50 €</b></p>
+          <span class="cta">Δες εδώ →</span></div>
+        <div class="dots"><i></i><i></i></div>
+      </div></div>
+    <div><p class="lbl">Κινητό (360px)</p>
+      <div class="hero m">
+        <div class="prod" style="height:180px"></div>
+        <div class="txt" style="top:212px"><span class="kick">Cyber Week</span>
+          <h3 class="title" style="font-size:30px;margin:12px 0 14px">Winstar Κλιματιστικό WST-09WFi/WFo</h3>
+          <div class="pA" style="gap:12px"><span class="now num" style="font-size:48px">279<sup>,00 €</sup></span>
+            <span class="side"><span class="was num" style="font-size:19px">379,00 €</span><span class="save num" style="font-size:14px">−26% · −100 €</span></span></div>
+          <p class="inst num" style="font-size:15px;margin-bottom:16px">ή <b>6 άτοκες δόσεις × 46,50 €</b></p>
+          <span class="cta">Δες εδώ →</span></div>
+        <div class="dots" style="left:auto;right:16px"><i></i><i></i></div>
+      </div></div>
+  </div>
+</section>
+
+<!-- Β -->
+<section class="opt">
+  <h2>Πρόταση Β · Μεγάλη ετικέτα τιμής πάνω στο προϊόν</h2>
+  <p class="why">Η σύνθεση μένει όπως είναι. Το χάπι γίνεται λευκή ετικέτα ραφιού: κόκκινη λωρίδα με την έκπτωση, από κάτω η αρχική τιμή διαγραμμένη και η τελική τιμή μεγάλη σε σκούρο (48px υπολογιστής, 36px κινητό). Λευκό πάνω σε σκούρο φόντο ξεχωρίζει περισσότερο από οτιδήποτε άλλο στη σελίδα. Μειονέκτημα: καλύπτει λίγο τη φωτογραφία του προϊόντος.</p>
+  <div class="row">
+    <div><p class="lbl">Υπολογιστής</p>
+      <div class="hero d">
+        <div class="prod"></div>
+        <div class="tag num" style="right:44px;bottom:56px">
+          <div class="top" style="font-size:15px"><span>−26%</span><span>Κερδίζεις 100 €</span></div>
+          <div class="mid"><div class="was2" style="font-size:17px">379,00 €</div><div class="now2" style="font-size:52px">279<sup>,00 €</sup></div><div class="inst2" style="font-size:14px">ή 6 άτοκες δόσεις × 46,50 €</div></div>
+        </div>
+        <div class="txt"><span class="kick">Cyber Week</span>
+          <h3 class="title" style="font-size:54px;margin:18px 0 16px">Winstar Κλιματιστικό WST-09WFi/WFo</h3>
+          <p class="body" style="font-size:16px;margin-bottom:20px">9.000 BTU Ενεργειακή Κλάση Ψύξης A++ Ενεργειακή Κλάση Θέρμανσης A+++</p>
+          <span class="cta">Δες εδώ →</span></div>
+        <div class="dots"><i></i><i></i></div>
+      </div></div>
+    <div><p class="lbl">Κινητό (360px)</p>
+      <div class="hero m">
+        <div class="prod" style="right:120px;height:190px"></div>
+        <div class="tag num" style="right:14px;top:96px">
+          <div class="top" style="font-size:13px;padding:6px 10px"><span>−26%</span><span>−100 €</span></div>
+          <div class="mid" style="padding:8px 10px 10px"><div class="was2" style="font-size:15px">379,00 €</div><div class="now2" style="font-size:38px">279<sup>,00 €</sup></div></div>
+        </div>
+        <div class="txt" style="top:250px"><span class="kick">Cyber Week</span>
+          <h3 class="title" style="font-size:34px;margin:14px 0 12px">Winstar Κλιματιστικό WST-09WFi/WFo</h3>
+          <p class="body" style="font-size:15px;margin-bottom:16px">9.000 BTU Ενεργειακή Κλάση Ψύξης A++ Ενεργειακή Κλάση Θέρμανσης A+++</p>
+          <span class="cta">Δες εδώ →</span></div>
+        <div class="dots" style="left:auto;right:16px"><i></i><i></i></div>
+      </div></div>
+  </div>
+</section>
+
+<section class="opt">
+  <h2>Σύγκριση</h2>
+  <table class="cmp num">
+    <tr><th></th><th>Σήμερα</th><th>Α</th><th>Β</th></tr>
+    <tr><td>Τελική τιμή, υπολογιστής</td><td class="bad">16px</td><td class="good">64px</td><td class="good">52px</td></tr>
+    <tr><td>Τελική τιμή, κινητό</td><td class="bad">16px</td><td class="good">48px</td><td class="good">38px</td></tr>
+    <tr><td>Αρχική τιμή</td><td class="bad">13px, 70% διαφάνεια</td><td class="good">22 / 19px, κόκκινη γραμμή</td><td class="good">17 / 15px, κόκκινη γραμμή</td></tr>
+    <tr><td>Έκπτωση σε % και €</td><td class="bad">όχι</td><td class="good">ναι</td><td class="good">ναι</td></tr>
+    <tr><td>Άτοκες δόσεις</td><td class="bad">όχι</td><td class="good">ναι</td><td>μόνο υπολογιστής</td></tr>
+    <tr><td>Καλύπτει το προϊόν</td><td>λίγο</td><td class="good">όχι</td><td class="bad">ναι</td></tr>
+  </table>
+</section>
+</body>
+</html>

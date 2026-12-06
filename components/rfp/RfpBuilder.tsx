@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import type { RfpQuestion } from "@/lib/rfp/questions";
-import { SPACE_TEMPLATES } from "@/lib/rfp/questions";
-import { btuFor, sizingNote } from "@/lib/rfp/sizing";
+import { SPACE_QUESTIONS, SPACE_TEMPLATES } from "@/lib/rfp/questions";
+import { btuFor, sizingNote, sqmFrom } from "@/lib/rfp/sizing";
 import { MAX_QTY, rid, totalUnits, type RfpSpaceDoc } from "@/lib/rfp/types";
 import { NextQuestion } from "./NextQuestion";
 
@@ -25,16 +25,16 @@ const AC = /κλιματ/i;
 /** Ό,τι μπορούμε να υπολογίσουμε αντί να το ρωτήσουμε — φαίνεται πάντα με την αιτία του και αλλάζει με το χέρι. */
 function withDerived(spaces: RfpSpaceDoc[]): RfpSpaceDoc[] {
   for (const s of spaces) {
-    const sqm = Number(String(s.facts["τετραγωνικά"] ?? "").replace(/[^\d.,]/g, "").replace(",", "."));
+    const sqm = sqmFrom(s.facts["τετραγωνικά"]);
     const hot = /ναι|πολ/i.test(s.facts["προσανατολισμός"] ?? "");
-    for (const it of s.items) if (AC.test(it.title)) it.derived = Number.isFinite(sqm) && sqm > 0 ? `${btuFor(sqm, { hot }).toLocaleString("el-GR")} BTU` : null;
+    for (const it of s.items) if (AC.test(it.title)) it.derived = sqm ? `${btuFor(sqm, { hot }).toLocaleString("el-GR")} BTU` : null;
   }
   return spaces;
 }
 
 const sizingWhy = (s: RfpSpaceDoc) => {
-  const sqm = Number(String(s.facts["τετραγωνικά"] ?? "").replace(/[^\d.,]/g, "").replace(",", "."));
-  return Number.isFinite(sqm) && sqm > 0 ? sizingNote(sqm, { hot: /ναι|πολ/i.test(s.facts["προσανατολισμός"] ?? "") }) : null;
+  const sqm = sqmFrom(s.facts["τετραγωνικά"]);
+  return sqm ? sizingNote(sqm, { hot: /ναι|πολ/i.test(s.facts["προσανατολισμός"] ?? "") }) : null;
 };
 
 export function RfpBuilder({ initial }: { initial: Data }) {
@@ -45,6 +45,10 @@ export function RfpBuilder({ initial }: { initial: Data }) {
   const [sentence, setSentence] = useState("");
   const [adding, setAdding] = useState(false);
   const rfp = data.rfp;
+  // η σειρά των αποθηκεύσεων και η τελευταία γνωστή εικόνα: τα κρατάμε σε ref, γιατί το state ενημερώνεται αργότερα
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const stamp = useRef(initial.rfp?.updatedAt ?? null);
+  const local = useRef<RfpSpaceDoc[]>(initial.rfp?.spaces ?? []);
 
   const call = async (url: string, body: object, method = "PATCH") => {
     setBusy(true); setError(null);
@@ -52,18 +56,26 @@ export function RfpBuilder({ initial }: { initial: Data }) {
       const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const j = await r.json();
       if (!j.ok) { setError(j.error ?? "Κάτι πήγε στραβά."); return null; }
-      if (j.rfp !== undefined) setData(j);
+      if (j.rfp !== undefined) { setData(j); if (j.rfp) { stamp.current = j.rfp.updatedAt; local.current = j.rfp.spaces; } }
       return j;
     } catch { setError("Δεν υπάρχει σύνδεση. Δοκιμάστε ξανά."); return null; } finally { setBusy(false); }
   };
 
-  const save = (patch: object, spaces?: RfpSpaceDoc[]) =>
-    rfp && call("/api/rfp", { id: rfp.id, updatedAt: rfp.updatedAt, ...patch, ...(spaces ? { spaces: withDerived(spaces) } : {}) });
+  const save = (patch: object, spaces?: RfpSpaceDoc[]) => {
+    if (!rfp) return;
+    const id = rfp.id;
+    const body = () => ({ id, updatedAt: stamp.current, ...patch, ...(spaces ? { spaces: withDerived(spaces) } : {}) });
+    const run = () => call("/api/rfp", body());
+    queue.current = queue.current.then(run, run);
+    return queue.current;
+  };
 
+  /** Αλλαγή στη λίστα: πατά πάνω στην ΤΕΛΕΥΤΑΙΑ εικόνα, όχι σε αυτήν που είχε η οθόνη πριν δύο κλικ. */
   const edit = (fn: (spaces: RfpSpaceDoc[]) => void) => {
     if (!rfp) return;
-    const next = structuredClone(rfp.spaces);
+    const next = structuredClone(local.current);
     fn(next);
+    local.current = next;
     void save({}, next);
   };
 
@@ -73,7 +85,7 @@ export function RfpBuilder({ initial }: { initial: Data }) {
   };
 
   const answer = (q: RfpQuestion, value: string) => {
-    if (q.scope === "project") return void save({ [q.key]: q.key === "wantedBy" ? isoFor(value) : value });
+    if (q.scope === "project") return void save({ answers: { [q.key]: value }, [q.key]: q.key === "wantedBy" ? isoFor(value) : value });
     edit((spaces) => {
       const s = spaces.find((x) => x.id === q.spaceId);
       if (!s) return;
@@ -120,7 +132,9 @@ export function RfpBuilder({ initial }: { initial: Data }) {
 
   const units = totalUnits(rfp.spaces);
   const templates = SPACE_TEMPLATES[rfp.projectKind] ?? SPACE_TEMPLATES.other;
-  const missingIn = (s: RfpSpaceDoc) => (data.question?.spaceId === s.id ? 1 : 0);
+  /** Πόσες ερωτήσεις του χώρου μένουν αναπάντητες — «έτοιμο» σημαίνει απαντημένο, όχι «δεν ρωτάω τώρα». */
+  const missingIn = (s: RfpSpaceDoc) =>
+    (SPACE_QUESTIONS[rfp?.projectKind ?? "other"] ?? SPACE_QUESTIONS.other).filter((q) => !s.facts[q.key]).length;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_21rem] lg:items-start lg:gap-6">
@@ -142,7 +156,7 @@ export function RfpBuilder({ initial }: { initial: Data }) {
                   </p>
                 </div>
                 <div className="ml-auto flex items-center gap-3">
-                  {missingIn(s) ? <span className="font-bold text-eu-amber text-[length:var(--fs-14)]">θέλει απάντηση</span>
+                  {missingIn(s) ? <span className="font-bold text-eu-amber text-[length:var(--fs-14)]">{data.question?.spaceId === s.id ? "θέλει απάντηση" : `μένουν ${missingIn(s)}`}</span>
                     : <span className="inline-flex items-center gap-1 font-bold text-eu-green text-[length:var(--fs-14)]"><Check className="size-4" aria-hidden />έτοιμο</span>}
                   <Stepper value={s.qty} onChange={(v) => edit((sp) => { const x = sp.find((y) => y.id === s.id); if (x) x.qty = v; })} label={`Πλήθος για ${s.name}`} />
                   <button type="button" aria-label={`Αφαίρεση: ${s.name}`} onClick={() => edit((sp) => { const i = sp.findIndex((y) => y.id === s.id); if (i >= 0) sp.splice(i, 1); })}
@@ -202,10 +216,12 @@ export function RfpBuilder({ initial }: { initial: Data }) {
   );
 }
 
+/** «Μέσα στον μήνα» → πραγματική ημερομηνία. Ό,τι δεν είναι ημερομηνία μένει μόνο στις answers, δεν γίνεται Date. */
 const isoFor = (v: string) => {
   const m = { "Μέσα στον μήνα": 30, "Σε 2–3 μήνες": 75, "Αργότερα": 180 }[v];
-  if (!m) return v;
-  const d = new Date(); d.setDate(d.getDate() + m); return d.toISOString();
+  if (m) { const d = new Date(); d.setDate(d.getDate() + m); return d.toISOString(); }
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
 function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {

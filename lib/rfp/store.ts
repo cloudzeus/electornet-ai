@@ -8,8 +8,8 @@ import { renderTemplate } from "@/lib/email/templates";
 import { getCustomerSession } from "@/lib/account/session";
 import { canMoveRfp, guardSubmit, isStale, nextRfpNumber } from "./core";
 import { nextQuestion, progress, SPACE_TEMPLATES, spaceFromTemplate } from "./questions";
-import { parseLines, quoteTotals, VAT_PERCENT, type QuoteOption } from "./quote";
-import { parseSpaces, rid, totalUnits, type RfpSpaceDoc } from "./types";
+import { parseLines, quoteBlocker, quoteTotals, VAT_PERCENT, type QuoteOption } from "./quote";
+import { parseMoney, parseSpaces, rid, totalUnits, type RfpSpaceDoc } from "./types";
 
 /**
  * Ένα σημείο για όλες τις γραφές του αιτήματος προσφοράς: πρόχειρο, αυτόματη αποθήκευση, υποβολή. Ίδιο μοτίβο
@@ -34,9 +34,12 @@ export async function requireB2b() {
 
 export const NOT_B2B = "Η προσφορά για επαγγελματίες είναι διαθέσιμη σε εγκεκριμένους επαγγελματικούς λογαριασμούς.";
 
-/** Το ανοιχτό πρόχειρο του πελάτη, ή null. Ένα τη φορά — δεύτερο αίτημα ξεκινά αφού σταλεί το πρώτο. */
+/**
+ * Το ανοιχτό αίτημα του πελάτη, ή null. Ένα τη φορά. Μαζί με το πρόχειρο μετράει και το «needs-info»:
+ * του ζητήσαμε στοιχεία, άρα η οθόνη πρέπει να το ανοίγει για συμπλήρωση και όχι να ξεκινά καινούργιο.
+ */
 export const openDraft = (customerId: string) =>
-  db.rfp.findFirst({ where: { customerId, status: "draft" }, orderBy: { createdAt: "desc" } });
+  db.rfp.findFirst({ where: { customerId, status: { in: ["draft", "needs-info"] } }, orderBy: { createdAt: "desc" } });
 
 export async function createDraft(customerId: string, patch: { projectKind?: string; title?: string; place?: string; spaces?: RfpSpaceDoc[] } = {}) {
   const existing = await openDraft(customerId);
@@ -52,7 +55,15 @@ export async function createDraft(customerId: string, patch: { projectKind?: str
 export interface DraftPatch {
   projectKind?: string; title?: string | null; place?: string | null; note?: string | null;
   wantedBy?: string | null; installation?: string | null; budget?: string | null; spaces?: unknown;
+  /** οι απαντήσεις του έργου όπως τις είπε ο πελάτης — μπαίνουν ΠΑΝΩ στις προηγούμενες, δεν τις σβήνουν */
+  answers?: Record<string, string>;
 }
+
+/** Ημερομηνία ή null — «Δεν έχω ακόμη ημερομηνία» δεν είναι ημερομηνία και δεν ρίχνει τη σελίδα. */
+const dateOrNull = (v: unknown) => {
+  const d = v ? new Date(String(v)) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+};
 
 /**
  * Αυτόματη αποθήκευση. Ο browser στέλνει το `updatedAt` που κρατά· αν η εγγραφή στη βάση είναι νεότερη, κάποιος
@@ -63,7 +74,8 @@ export async function saveDraft(id: string, customerId: string, patch: DraftPatc
   if (!cur) return { ok: false as const, error: "Το αίτημα δεν βρέθηκε." };
   if (cur.status !== "draft" && cur.status !== "needs-info") return { ok: false as const, error: "Το αίτημα έχει ήδη σταλεί." };
   if (isStale(cur.updatedAt, clientUpdatedAt)) return { ok: false as const, error: "Το αίτημα άλλαξε σε άλλη καρτέλα. Ανανεώστε τη σελίδα." };
-  const budget = patch.budget != null && patch.budget !== "" ? Number(String(patch.budget).replace(/[^\d.,]/g, "").replace(",", ".")) : null;
+  const budget = patch.budget != null && patch.budget !== "" ? parseMoney(patch.budget) : null;
+  const answers = patch.answers ? { ...(cur.answers as Record<string, string> | null), ...patch.answers } : null;
   const row = await db.rfp.update({
     where: { id },
     data: {
@@ -71,9 +83,10 @@ export async function saveDraft(id: string, customerId: string, patch: DraftPatc
       ...(patch.title !== undefined ? { title: patch.title?.slice(0, 120) || null } : {}),
       ...(patch.place !== undefined ? { place: patch.place?.slice(0, 120) || null } : {}),
       ...(patch.note !== undefined ? { note: patch.note?.slice(0, 2000) || null } : {}),
-      ...(patch.wantedBy !== undefined ? { wantedBy: patch.wantedBy ? new Date(patch.wantedBy) : null } : {}),
+      ...(patch.wantedBy !== undefined ? { wantedBy: dateOrNull(patch.wantedBy) } : {}),
       ...(patch.installation !== undefined ? { installation: patch.installation || null } : {}),
-      ...(patch.budget !== undefined ? { budget: Number.isFinite(budget) && budget! > 0 ? new Prisma.Decimal(budget!) : null } : {}),
+      ...(patch.budget !== undefined ? { budget: budget != null && budget > 0 ? new Prisma.Decimal(budget) : null } : {}),
+      ...(answers ? { answers: json(answers) } : {}),
       ...(patch.spaces !== undefined ? { spaces: json(parseSpaces(patch.spaces)) } : {}),
     },
   });
@@ -131,8 +144,8 @@ async function notify(id: string) {
 }
 
 /** Η επόμενη ερώτηση και η πρόοδος για ένα αίτημα. */
-export async function askNext(r: { projectKind: string; spaces: unknown; wantedBy: unknown; installation: unknown; budget: unknown }) {
-  const like = { projectKind: r.projectKind, spaces: parseSpaces(r.spaces), wantedBy: r.wantedBy, installation: r.installation, budget: r.budget };
+export async function askNext(r: { projectKind: string; spaces: unknown; wantedBy: unknown; installation: unknown; budget: unknown; answers?: unknown }) {
+  const like = { projectKind: r.projectKind, spaces: parseSpaces(r.spaces), wantedBy: r.wantedBy, installation: r.installation, budget: r.budget, answers: r.answers };
   return { question: await nextQuestion(like, clarifyFor), ...(await progress(like, clarifyFor)) };
 }
 
@@ -200,6 +213,8 @@ export async function customerQuote(number: string, customerId: string) {
     include: { lines: { orderBy: { sort: "asc" } } },
   });
   if (!r || !SHOWN_TO_CUSTOMER.includes(r.status)) return null;
+  // «ο πελάτης την είδε»: γράφεται ΕΔΩ, όταν ανοίγει τη σελίδα της προσφοράς — όχι όταν ανοίγει ο χειριστής την καρτέλα
+  if (!r.seenAt && r.status === "quoted") await db.rfp.update({ where: { id: r.id }, data: { seenAt: new Date() } }).catch(() => null);
   const lines = r.lines.map((l) => ({ ...parseLines([{ id: l.id, label: l.label, qty: l.qty, chosen: l.chosen, options: l.options }])[0], dbId: l.id }));
   return { rfp: r, lines, totals: quoteTotals(lines) };
 }
@@ -260,21 +275,19 @@ export async function loadRfpCard(id: string) {
   return { rfp: r, spaces: parseSpaces(r.spaces), lines, totals: quoteTotals(lines), suppliers, owner: r.ownerId ? await db.staff.findUnique({ where: { id: r.ownerId }, select: { name: true } }) : null };
 }
 
-/** Το αίτημα «διαβάστηκε» από τη διαχείριση — η ουρά παύει να το δείχνει αδιάβαστο. */
-export const markSeen = (id: string) => db.rfp.update({ where: { id }, data: { seenAt: new Date() } }).catch(() => null);
-
 /** Υποψήφια προϊόντα μιας κατηγορίας: φθηνό, μεσαίο, ακριβό. Τιμές ΧΩΡΙΣ ΦΠΑ (η λιανική τις έχει μέσα). */
 async function candidates(categoryId: string | null): Promise<QuoteOption[]> {
   if (!categoryId) return [];
   const rows = await db.product.findMany({
     where: { categoryId, active: true, price: { gt: 0 } }, orderBy: { price: "asc" }, take: 120,
-    select: { id: true, title: true, price: true, brand: { select: { name: true } } },
+    select: { id: true, title: true, price: true, vatRate: true, brand: { select: { name: true } } },
   }).catch(() => []);
   if (!rows.length) return [];
   const pick = [rows[0], rows[Math.floor(rows.length / 2)], rows[rows.length - 1]].filter((p, i, a) => p && a.findIndex((x) => x?.id === p.id) === i);
   const tiers = ["value", "best", "premium"];
   return pick.map((p, i) => {
-    const net = Math.round(((p!.price ?? 0) / (1 + VAT_PERCENT / 100)) * 100) / 100;
+    const vat = Number(p!.vatRate ?? VAT_PERCENT) || VAT_PERCENT;
+    const net = Math.round(((p!.price ?? 0) / (1 + vat / 100)) * 100) / 100;
     return { tier: tiers[i] ?? "best", variantId: p!.id, title: `${p!.brand?.name ? `${p!.brand.name} ` : ""}${p!.title}`.trim(), listPrice: net, offerPrice: net, note: null };
   });
 }
@@ -308,10 +321,14 @@ export interface LinePatch { label?: string; qty?: number; options?: unknown; ch
 
 /** Μία γραμμή: δημιουργία (χωρίς lineId), ενημέρωση ή διαγραφή. */
 export async function saveQuoteLine(rfpId: string, lineId: string | null, patch: LinePatch | null) {
-  if (lineId && !patch) { await db.rfpQuoteLine.delete({ where: { id: lineId } }).catch(() => null); return { ok: true as const }; }
+  // πάντα με rfpId: id από άλλη καρτέλα δεν αγγίζει ξένη προσφορά
+  if (lineId && !patch) { await db.rfpQuoteLine.deleteMany({ where: { id: lineId, rfpId } }); return { ok: true as const }; }
   const [clean] = parseLines([{ id: lineId ?? "", label: patch?.label, qty: patch?.qty, options: patch?.options, chosen: patch?.chosen }]);
   const data = { label: clean.label, qty: clean.qty, options: json(clean.options), chosen: clean.chosen };
-  if (lineId) await db.rfpQuoteLine.update({ where: { id: lineId }, data });
+  if (lineId) {
+    const n = await db.rfpQuoteLine.updateMany({ where: { id: lineId, rfpId }, data });
+    if (!n.count) return { ok: false as const, error: "Η γραμμή δεν βρέθηκε σε αυτό το αίτημα." };
+  }
   else { const n = await db.rfpQuoteLine.count({ where: { rfpId } }); await db.rfpQuoteLine.create({ data: { ...data, rfpId, sort: n } }); }
   return { ok: true as const };
 }
@@ -353,13 +370,17 @@ export async function askSupplier(rfpId: string, input: AskInput, by: string) {
   const sent = await sendMail({ to: email, template: "rfp-supplier-ask", ...m }).then(() => true).catch(() => false);
   if (!sent) return { ok: false as const, error: "Το email δεν στάλθηκε — δοκιμάστε ξανά." };
   await db.rfpSupplierRequest.create({ data: { rfpId, supplierId: sup.id, toName: sup.name, toEmail: email, lines: json(items), status: "sent" } });
-  await db.rfp.update({ where: { id: rfpId }, data: { status: "waiting-suppliers", timeline: push(r.timeline, { status: "waiting-suppliers", note: `Ζητήθηκε τιμή από ${sup.name}`, by }) } });
+  // η κατάσταση αλλάζει μόνο αν ο κανόνας το επιτρέπει — αλλιώς μένει όπου είναι (π.χ. σταλμένη προσφορά δεν γυρίζει πίσω)
+  const note = `Ζητήθηκε τιμή από ${sup.name}`;
+  if (canMoveRfp(r.status, "waiting-suppliers")) await setRfpStatus(rfpId, "waiting-suppliers", by, note);
+  else await db.rfp.update({ where: { id: rfpId }, data: { timeline: push(r.timeline, { status: r.status, note, by }) } });
   return { ok: true as const };
 }
 
 /** Η απάντηση του προμηθευτή, όπως την αντιγράφει ο χειριστής. */
-export async function recordSupplierReply(askId: string, reply: string, status: "replied" | "declined" | "expired") {
-  await db.rfpSupplierRequest.update({ where: { id: askId }, data: { reply: reply.trim().slice(0, 4000) || null, status, repliedAt: new Date() } });
+export async function recordSupplierReply(rfpId: string, askId: string, reply: string, status: "replied" | "declined" | "expired") {
+  const n = await db.rfpSupplierRequest.updateMany({ where: { id: askId, rfpId }, data: { reply: reply.trim().slice(0, 4000) || null, status, repliedAt: new Date() } });
+  if (!n.count) return { ok: false as const, error: "Το αίτημα στον προμηθευτή δεν βρέθηκε." };
   return { ok: true as const };
 }
 
@@ -368,7 +389,9 @@ export async function sendQuote(rfpId: string, opts: { validDays?: number; terms
   const r = await db.rfp.findUnique({ where: { id: rfpId }, include: { lines: true, customer: { select: { email: true, firstName: true, lastName: true } } } });
   if (!r) return { ok: false as const, error: "Το αίτημα δεν βρέθηκε." };
   const lines = parseLines(r.lines.map((l) => ({ id: l.id, label: l.label, qty: l.qty, chosen: l.chosen, options: l.options })));
-  if (!lines.length || lines.some((l) => !l.options.length)) return { ok: false as const, error: "Κάθε γραμμή χρειάζεται τουλάχιστον μία επιλογή με τιμή." };
+  const blocker = quoteBlocker(lines);
+  if (blocker) return { ok: false as const, error: blocker };
+  if (!canMoveRfp(r.status, "quoted")) return { ok: false as const, error: `Από «${r.status}» δεν φεύγει προσφορά.` };
   const days = Math.min(365, Math.max(1, Math.round(opts.validDays ?? 30)));
   const validUntil = new Date(Date.now() + days * 86400000);
   const totals = quoteTotals(lines);
