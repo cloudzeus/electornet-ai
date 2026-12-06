@@ -4,6 +4,6 @@
     "postgres": "16"
   },
   "deploy": {
-    "aptPackages": ["ffmpeg", "curl", "wget", "openssl"]
+    "aptPackages": ["ffmpeg", "curl", "wget", "openssl", "chromium"]
   }
 }

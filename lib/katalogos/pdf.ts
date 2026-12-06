@@ -18,8 +18,12 @@ export const printTokenOk = (key: string, token: string | null | undefined) => !
 export async function generateIssuePdf(origin: string, key: string, size: CatalogSize): Promise<{ url: string }> {
   const S = CATALOG_SIZES[size];
   const { chromium } = await import("playwright-core");
+  const { existsSync } = await import("node:fs");
+  const exe = process.env.CHROME_PATH
+    ?? ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome-stable"].find((p) => existsSync(p));
   const browser = await chromium.launch(
-    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, headless: true } : { channel: "chrome", headless: true },
+    // Σε container τρέχουμε ως root με μικρό /dev/shm — τυπώνουμε μόνο δική μας σελίδα, οπότε το no-sandbox είναι αποδεκτό.
+    exe ? { executablePath: exe, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome", headless: true },
   );
   try {
     const page = await browser.newPage({ viewport: { width: S.w, height: S.h }, deviceScaleFactor: 2 });
