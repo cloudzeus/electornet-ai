@@ -1273,6 +1273,9 @@ model Customer {
   erpTrdr            String?                @unique
   erpCode            String?
   erpSyncStatus      String? // linked | queued | sent | failed | conflict
+  /// Επαγγελματίας (B2B): null = όχι B2B · pending · approved · rejected
+  b2bStatus          String?
+  b2bAppliedAt       DateTime?
   erpSyncedAt        DateTime?
   erpLastError       String?                @db.Text
   notes              String?                @db.Text // internal
@@ -1304,6 +1307,7 @@ model Customer {
   @@index([erpSyncStatus])
   @@index([phoneKey])
   @@index([lastPurchaseAt])
+  @@index([b2bStatus])
 }
 
 /// Social login identities (Google / Microsoft / Facebook / Apple).
