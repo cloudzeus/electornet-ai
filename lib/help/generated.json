@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T06:20:03.026Z",
+ "generatedAt": "2026-12-06T07:45:21.108Z",
  "routes": [
   {
    "route": "/admin",
@@ -5791,6 +5791,11 @@
    ],
    "changes": [
     {
+     "hash": "3bc64879",
+     "date": "2026-12-06T08:20:32+02:00",
+     "text": "Wellness: τίτλος & περιγραφή για τη Google από τη διαχείριση"
+    },
+    {
      "hash": "24154dd2",
      "date": "2026-12-06T08:03:25+02:00",
      "text": "Wellness: διαλέγεις άρθρο πάνω στη μικρογραφία της βιτρίνας"
@@ -5811,7 +5816,7 @@
      "text": "Euronics Wellness: δημόσια ενότητα /wellness, My Wellness στον λογαριασμό και διαχείριση"
     }
    ],
-   "updatedAt": "2026-12-06T08:03:25+02:00",
+   "updatedAt": "2026-12-06T08:20:32+02:00",
    "shots": {
     "desktop": "/api/help-shot/wellness-d.jpg",
     "mobile": "/api/help-shot/wellness-m.jpg"
@@ -5839,6 +5844,12 @@
   }
  ],
  "recent": [
+  {
+   "hash": "3bc64879",
+   "date": "2026-12-06T08:20:32+02:00",
+   "text": "Wellness: τίτλος & περιγραφή για τη Google από τη διαχείριση",
+   "routes": []
+  },
   {
    "hash": "24154dd2",
    "date": "2026-12-06T08:03:25+02:00",
@@ -6145,19 +6156,6 @@
    "hash": "cc3a831b",
    "date": "2026-12-03T09:21:23+02:00",
    "text": "Κέντρο εισαγωγής: ιστορικό εκτελέσεων και «Επαναφορά» (Task 16)",
-   "routes": [
-    "/admin",
-    "/admin/catalog",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/apenergopoiisi",
-    "/admin/catalog/templates/import",
-    "/admin/catalog/templates/kentro"
-   ]
-  },
-  {
-   "hash": "1cd477a7",
-   "date": "2026-12-03T09:13:25+02:00",
-   "text": "Επαναφορά παραγωγής στην έκδοση 80eec789 (πριν το Κέντρο εισαγωγής): ο server κόλλησε μετά το deploy",
    "routes": [
     "/admin",
     "/admin/catalog",

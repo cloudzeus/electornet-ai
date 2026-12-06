@@ -190,7 +190,7 @@ async function main() {
       // η εγγραφή ξεκινά με το άνοιγμα του browser: κόβονται τα πρώτα δευτερόλεπτα της φόρτωσης
       const src = webm.sort((a, b) => b.length - a.length)[0];
       execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", "2.5", "-i", src, "-an", "-vf", `crop=${SIZE.width}:${SIZE.height - CUT}:0:0`, "-c:v", "libx264", "-preset", "slow", "-crf", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-r", "20", join(OUT, `${t.name}.mp4`)]);
-      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", "5", "-i", join(OUT, `${t.name}.mp4`), "-frames:v", "1", "-q:v", "5", join(OUT, `${t.name}.jpg`)]);
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-strict", "unofficial", "-ss", "5", "-i", join(OUT, `${t.name}.mp4`), "-frames:v", "1", "-q:v", "5", join(OUT, `${t.name}.jpg`)]);
       console.log(`✓ ${t.name}`);
     }
     rmSync(tmp, { recursive: true, force: true });
