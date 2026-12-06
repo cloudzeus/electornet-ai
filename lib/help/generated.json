@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T10:00:18.178Z",
+ "generatedAt": "2026-12-06T15:26:53.090Z",
  "routes": [
   {
    "route": "/admin",
@@ -54,11 +54,6 @@
      "hash": "df24c5dc",
      "date": "2026-10-30T16:53:46+02:00",
      "text": "Αποστολές: μεταφορική (εσωτερική διαδικασία) για επιλεγμένες κατηγορίες"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-12-05T08:23:20+02:00",
@@ -448,11 +443,6 @@
      "hash": "eb26f7aa",
      "date": "2026-11-03T16:41:45+02:00",
      "text": "ASAP: σωστή διαδρομή αναζήτησης διεύθυνσης (/address-lookup)"
-    },
-    {
-     "hash": "49ddf308",
-     "date": "2026-10-19T19:12:03+03:00",
-     "text": "Αποστολές: ASAP Couriers μέσω LastMily"
     }
    ],
    "updatedAt": "2026-11-27T12:15:14+02:00",
@@ -517,11 +507,6 @@
      "hash": "74899387",
      "date": "2026-10-20T10:40:33+03:00",
      "text": "Ασφάλεια: διορθώσεις αναθεώρησης"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-11-23T18:09:45+02:00",
@@ -1018,14 +1003,8 @@
    },
    "dynamic": false,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    }
-   ],
-   "updatedAt": "2026-10-19T19:26:53+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {
     "desktop": "/api/help-shot/catalog.banners-d.jpg",
     "mobile": "/api/help-shot/catalog.banners-m.jpg"
@@ -1474,11 +1453,6 @@
      "hash": "d767cebc",
      "date": "2026-10-30T16:03:47+02:00",
      "text": "Κατάλογος: στη βιτρίνα μόνο τα είδη χωρίς «Εξαίρεση Web»"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-11-23T17:10:34+02:00",
@@ -1769,11 +1743,6 @@
      "hash": "26c65040",
      "date": "2026-10-20T06:30:05+03:00",
      "text": "Εισαγωγή από ξένο Excel: διαχείριση και βοήθεια"
-    },
-    {
-     "hash": "43cb9754",
-     "date": "2026-10-20T05:19:50+03:00",
-     "text": "Τιμές με markup: parseMoney, pickRule (μάρκα+κατηγορία > κατηγορία > μάρκα > γενικός), priceFrom με στρογγυλοποίηση (int/90/99), πλαφόν ΤΛΤ και περιθώριο"
     }
    ],
    "updatedAt": "2026-10-20T07:03:06+03:00",
@@ -2279,11 +2248,6 @@
      "hash": "95678c5d",
      "date": "2026-11-18T14:08:22+02:00",
      "text": "Ζώνες: προσφορά σε τρία βήματα, banner-εικόνα ανά συσκευή, σταθερή προεπισκόπηση"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-11-24T20:25:20+02:00",
@@ -2592,11 +2556,6 @@
      "hash": "42f20d2a",
      "date": "2026-11-13T11:21:07+02:00",
      "text": "Ζώνες σελίδων (ui-ux-pro-max + unslop): ο editor γίνεται χάρτης της σελίδας"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-12-05T12:45:46+02:00",
@@ -2761,11 +2720,6 @@
      "hash": "aaed9983",
      "date": "2026-11-02T10:17:01+02:00",
      "text": "Service & εγγυήσεις: ουρά service στη διαχείριση, καρτέλα αιτήματος, εγγυήσεις συσκευών, αιτήματα πελάτη με πορεία, προφίλ με επαγγελματικά στοιχεία και αλλαγή email"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-12-06T11:42:35+02:00",
@@ -2795,6 +2749,16 @@
     "orders.softone.all-details"
    ],
    "changes": [
+    {
+     "hash": "d20993b0",
+     "date": "2026-12-06T12:02:41+02:00",
+     "text": "Συσκευές: η περιγραφή χωρίς τη μάρκα και το μοντέλο"
+    },
+    {
+     "hash": "84c60ab7",
+     "date": "2026-12-06T12:01:37+02:00",
+     "text": "Καρτέλα πελάτη: μάζεμα της διάταξης"
+    },
     {
      "hash": "a37952be",
      "date": "2026-12-06T11:30:12+02:00",
@@ -2834,19 +2798,9 @@
      "hash": "f56c7271",
      "date": "2026-11-06T11:12:42+02:00",
      "text": "Πελάτης → Αγορές: «Πορεία στο SoftOne» και στις παλιές αγορές του eshop (ίδιο διάγραμμα με την παραγγελία, FINDOC από τη βάση, μόνο ανάγνωση)"
-    },
-    {
-     "hash": "9fcea861",
-     "date": "2026-11-06T10:21:17+02:00",
-     "text": "Πορεία στο SoftOne: μόνο οι γραμμές της παραγγελίας"
-    },
-    {
-     "hash": "59b755b0",
-     "date": "2026-11-06T10:12:55+02:00",
-     "text": "Παραγγελίες: καρτέλα «Πορεία στο SoftOne» (React Flow) + τύποι παραστατικών πώλησης"
     }
    ],
-   "updatedAt": "2026-12-06T11:30:12+02:00",
+   "updatedAt": "2026-12-06T12:02:41+02:00",
    "shots": {}
   },
   {
@@ -2859,14 +2813,8 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    }
-   ],
-   "updatedAt": "2026-10-19T19:26:53+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {}
   },
   {
@@ -2933,19 +2881,8 @@
    },
    "dynamic": false,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    },
-    {
-     "hash": "f495de2d",
-     "date": "2026-10-19T18:08:50+03:00",
-     "text": "Ασφάλεια: αυστηρότερο CSP"
-    }
-   ],
-   "updatedAt": "2026-10-19T19:26:53+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {
     "desktop": "/api/help-shot/emails-d.jpg",
     "mobile": "/api/help-shot/emails-m.jpg"
@@ -2961,14 +2898,8 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "f495de2d",
-     "date": "2026-10-19T18:08:50+03:00",
-     "text": "Ασφάλεια: αυστηρότερο CSP"
-    }
-   ],
-   "updatedAt": "2026-10-19T18:08:50+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {}
   },
   {
@@ -3025,11 +2956,6 @@
      "hash": "f5fa409d",
      "date": "2026-10-20T10:24:43+03:00",
      "text": "Ασφάλεια: JSON-LD και inline scripts χωρίς escaping"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-10-20T10:24:43+03:00",
@@ -3969,14 +3895,8 @@
     "promo.calendar.day",
     "promo.calendar.inspector"
    ],
-   "changes": [
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    }
-   ],
-   "updatedAt": "2026-10-19T19:26:53+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {
     "desktop": "/api/help-shot/prosfores.imerologio-d.jpg",
     "mobile": "/api/help-shot/prosfores.imerologio-m.jpg"
@@ -4016,11 +3936,6 @@
      "hash": "1bd6f643",
      "date": "2026-11-13T19:56:29+02:00",
      "text": "Καμπάνιες: «έναρξη αγορών»"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-12-05T08:23:20+02:00",
@@ -4126,14 +4041,8 @@
     "promo.segments.templates",
     "promo.segments.list"
    ],
-   "changes": [
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    }
-   ],
-   "updatedAt": "2026-10-19T19:26:53+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {
     "desktop": "/api/help-shot/prosfores.koina-d.jpg",
     "mobile": "/api/help-shot/prosfores.koina-m.jpg"
@@ -4317,16 +4226,6 @@
      "hash": "34bfc787",
      "date": "2026-11-13T15:24:24+02:00",
      "text": "Newsletter: λίστα email από Excel / CSV / επικόλληση (έως 10.000) στο «Κοινό»"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    },
-    {
-     "hash": "f495de2d",
-     "date": "2026-10-19T18:08:50+03:00",
-     "text": "Ασφάλεια: αυστηρότερο CSP"
     }
    ],
    "updatedAt": "2026-12-05T11:09:46+02:00",
@@ -4503,11 +4402,6 @@
      "hash": "2208fe34",
      "date": "2026-11-13T11:45:06+02:00",
      "text": "Banners: δικός τους editor (όπως τα hero slides) με «Σχεδιασμένο εδώ»"
-    },
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
     }
    ],
    "updatedAt": "2026-12-04T18:36:43+02:00",
@@ -4693,14 +4587,8 @@
    },
    "dynamic": false,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "97a8fe07",
-     "date": "2026-10-19T19:26:53+03:00",
-     "text": "Ασφάλεια: CSP χωρίς 'unsafe-inline'"
-    }
-   ],
-   "updatedAt": "2026-10-19T19:26:53+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {
     "desktop": "/api/help-shot/radar-d.jpg",
     "mobile": "/api/help-shot/radar-m.jpg"
@@ -4790,6 +4678,62 @@
    "shots": {}
   },
   {
+   "route": "/admin/rfp",
+   "slug": "rfp",
+   "file": "app/admin/(shell)/rfp/page.tsx",
+   "title": "Αιτήματα προσφοράς",
+   "doc": "Η ουρά των αιτημάτων προσφοράς: ένας πίνακας με σειρά προτεραιότητας (νεότερο πρώτα), χωρίς πλακέτες μετρητών. Κάθε γραμμή ανοίγει την καρτέλα, όπου φτιάχνεται η προσφορά και ζητιούνται τιμές προμηθευτών.",
+   "perm": "rfp.read",
+   "nav": {
+    "group": "Πωλήσεις & πελάτες",
+    "label": "Αιτήματα προσφοράς"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "views",
+    "filters",
+    "list"
+   ],
+   "changes": [
+    {
+     "hash": "1a52dedb",
+     "date": "2026-12-06T17:26:02+02:00",
+     "text": "Προσφορές: η καρτέλα της διαχείρισης, επιλογές και προμηθευτές"
+    },
+    {
+     "hash": "05b555ea",
+     "date": "2026-12-06T17:18:13+02:00",
+     "text": "Προσφορές: η ουρά της διαχείρισης"
+    }
+   ],
+   "updatedAt": "2026-12-06T17:26:02+02:00",
+   "shots": {}
+  },
+  {
+   "route": "/admin/rfp/[id]",
+   "slug": "rfp.id",
+   "file": "app/admin/(shell)/rfp/[id]/page.tsx",
+   "title": "Αίτημα προσφοράς",
+   "doc": "Η καρτέλα ενός αιτήματος: αριστερά η ανάγκη όπως τη δήλωσε ο πελάτης, δεξιά η δουλειά — προσφορά με επιλογές και αιτήματα τιμής σε προμηθευτές.",
+   "perm": "rfp.read",
+   "nav": null,
+   "dynamic": true,
+   "helpKeys": [
+    "need",
+    "customer",
+    "timeline"
+   ],
+   "changes": [
+    {
+     "hash": "1a52dedb",
+     "date": "2026-12-06T17:26:02+02:00",
+     "text": "Προσφορές: η καρτέλα της διαχείρισης, επιλογές και προμηθευτές"
+    }
+   ],
+   "updatedAt": "2026-12-06T17:26:02+02:00",
+   "shots": {}
+  },
+  {
    "route": "/admin/roles",
    "slug": "roles",
    "file": "app/admin/(shell)/roles/page.tsx",
@@ -4822,10 +4766,10 @@
    },
    "dynamic": false,
    "helpKeys": [
-    "kpis",
     "views",
     "filters",
-    "list"
+    "list",
+    "kpis"
    ],
    "changes": [
     {
@@ -4847,11 +4791,11 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [
+    "customer",
+    "timeline",
     "request",
     "description",
     "attachments",
-    "timeline",
-    "customer",
     "device"
    ],
    "changes": [
@@ -5834,6 +5778,79 @@
  ],
  "recent": [
   {
+   "hash": "1a52dedb",
+   "date": "2026-12-06T17:26:02+02:00",
+   "text": "Προσφορές: η καρτέλα της διαχείρισης, επιλογές και προμηθευτές",
+   "routes": [
+    "/admin",
+    "/admin/rfp",
+    "/admin/rfp/[id]"
+   ]
+  },
+  {
+   "hash": "05b555ea",
+   "date": "2026-12-06T17:18:13+02:00",
+   "text": "Προσφορές: η ουρά της διαχείρισης",
+   "routes": [
+    "/admin",
+    "/admin/rfp"
+   ]
+  },
+  {
+   "hash": "b3bc72cd",
+   "date": "2026-12-06T17:14:42+02:00",
+   "text": "Προσφορές: η λίστα του πελάτη και η σελίδα της προσφοράς",
+   "routes": []
+  },
+  {
+   "hash": "6eb929c5",
+   "date": "2026-12-06T17:07:38+02:00",
+   "text": "Προσφορές: η οθόνη του πελάτη, μία λίστα με τον Ερμή δίπλα",
+   "routes": []
+  },
+  {
+   "hash": "103bb5f1",
+   "date": "2026-12-06T16:58:27+02:00",
+   "text": "Προσφορές: αποθήκευση, υποβολή, API πελάτη και email",
+   "routes": []
+  },
+  {
+   "hash": "702b6766",
+   "date": "2026-12-06T16:53:35+02:00",
+   "text": "Προσφορές: οι ερωτήσεις ανά χώρο, είδος και έργο",
+   "routes": []
+  },
+  {
+   "hash": "93a18ef0",
+   "date": "2026-12-06T16:51:50+02:00",
+   "text": "Προσφορές: μοντέλα, αριθμοδότηση, δικαιώματα",
+   "routes": []
+  },
+  {
+   "hash": "489d01eb",
+   "date": "2026-12-06T16:49:37+02:00",
+   "text": "Προσφορές: τύποι αιτήματος και διαστασιολόγηση",
+   "routes": []
+  },
+  {
+   "hash": "40e8c676",
+   "date": "2026-12-06T12:11:43+02:00",
+   "text": "Επαγγελματίες: η σελίδα μένει κρυφή μέχρι την ανακοίνωση",
+   "routes": []
+  },
+  {
+   "hash": "d20993b0",
+   "date": "2026-12-06T12:02:41+02:00",
+   "text": "Συσκευές: η περιγραφή χωρίς τη μάρκα και το μοντέλο",
+   "routes": []
+  },
+  {
+   "hash": "84c60ab7",
+   "date": "2026-12-06T12:01:37+02:00",
+   "text": "Καρτέλα πελάτη: μάζεμα της διάταξης",
+   "routes": []
+  },
+  {
    "hash": "5ce6cc57",
    "date": "2026-12-06T11:42:35+02:00",
    "text": "B2B: ένδειξη και στον πίνακα πελατών του desktop",
@@ -6061,98 +6078,6 @@
     "/admin/prosfores/newsletter",
     "/admin/prosfores/newsletter/[id]"
    ]
-  },
-  {
-   "hash": "4663f009",
-   "date": "2026-12-04T18:43:47+02:00",
-   "text": "Banner Design: προεπισκόπηση στο πραγματικό πλάτος κάθε ζώνης",
-   "routes": []
-  },
-  {
-   "hash": "ca474d8a",
-   "date": "2026-12-04T18:36:43+02:00",
-   "text": "Banner Design: κοινά σχέδια banners με props ανά καμπάνια και ανά ζώνη",
-   "routes": [
-    "/admin",
-    "/admin/prosfores",
-    "/admin/prosfores/banner-design",
-    "/admin/prosfores/banner-design/[key]",
-    "/admin/prosfores/kampanies",
-    "/admin/prosfores/kampanies/[id]",
-    "/admin/prosfores/kampanies/[id]/emfanisi",
-    "/admin/prosfores/theseis",
-    "/admin/prosfores/theseis/[id]"
-   ]
-  },
-  {
-   "hash": "21242b1d",
-   "date": "2026-12-04T15:59:49+02:00",
-   "text": "Καμπάνια: διαγραφή banner από τον πίνακα, με προειδοποίηση όταν είναι δημοσιευμένο και «Αναίρεση»",
-   "routes": [
-    "/admin",
-    "/admin/prosfores"
-   ]
-  },
-  {
-   "hash": "8f6775eb",
-   "date": "2026-12-04T15:33:10+02:00",
-   "text": "Συγχώνευση master στο v2 (βοήθεια ξαναγεννήθηκε με help:gen)",
-   "routes": []
-  },
-  {
-   "hash": "3ce00f70",
-   "date": "2026-12-04T13:00:15+02:00",
-   "text": "Καμπάνιες: οθόνη κατάστασης με hero, κυλιόμενη λωρίδα και γρήγορη επεξεργασία banners μέσα στο παράθυρο ζώνης",
-   "routes": [
-    "/admin",
-    "/admin/cms/home",
-    "/admin/cms/slides",
-    "/admin/prosfores",
-    "/admin/prosfores/kampanies",
-    "/admin/prosfores/kampanies/[id]"
-   ]
-  },
-  {
-   "hash": "71f93ec7",
-   "date": "2026-12-04T08:34:55+02:00",
-   "text": "Κενές τιμές: «-» / N/A = καμία τιμή (όχι «Όχι»), απόφαση χρήστη",
-   "routes": []
-  },
-  {
-   "hash": "ef73558b",
-   "date": "2026-12-04T07:55:52+02:00",
-   "text": "Κανονικές τιμές: ελληνική σειρά ετικέτας ΕΕ σε λατινικά («Α έως Ζ» = «A έως G»), απόφαση χρήστη",
-   "routes": []
-  },
-  {
-   "hash": "8f43435f",
-   "date": "2026-12-04T06:56:49+02:00",
-   "text": "Κανονικές τιμές: «Συμβατικός» = «Στατικός» (ψύξη) και «Ανοξείδωτο» = «Inox» (χρώμα), απόφαση χρήστη",
-   "routes": []
-  },
-  {
-   "hash": "e32556ed",
-   "date": "2026-12-04T05:46:35+02:00",
-   "text": "Merge kentro-eisagogis: πρόχειρο εισαγωγής, μνήμη αποφάσεων RAG, έλεγχος νοήματος και λέξεις ονόματος στα χαρακτηριστικά",
-   "routes": []
-  },
-  {
-   "hash": "a5982b7f",
-   "date": "2026-12-04T05:43:59+02:00",
-   "text": "Εισαγωγή από άλλο Excel: πρόχειρο με αυτόματη αποθήκευση, μνήμη αποφάσεων (RAG), έλεγχος νοήματος χαρακτηριστικών και λέξεις από το όνομα",
-   "routes": [
-    "/admin",
-    "/admin/catalog",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/import",
-    "/admin/catalog/templates/kentro"
-   ]
-  },
-  {
-   "hash": "c3bfecd9",
-   "date": "2026-12-03T15:59:22+02:00",
-   "text": "Εισαγωγή: barcode σε κάθε μορφή του Excel με όλα τα ψηφία, και ανάκτηση από το Icecat για νέα είδη όταν ταιριάζει με τα ψηφία που έμειναν",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -6751,6 +6676,29 @@
   "ai.features": [
    "app/admin/(shell)/reports/ai/page.tsx"
   ],
+  "need": [
+   "app/admin/(shell)/rfp/[id]/page.tsx"
+  ],
+  "customer": [
+   "app/admin/(shell)/rfp/[id]/page.tsx",
+   "app/admin/(shell)/service/[id]/page.tsx"
+  ],
+  "timeline": [
+   "app/admin/(shell)/rfp/[id]/page.tsx",
+   "app/admin/(shell)/service/[id]/page.tsx"
+  ],
+  "views": [
+   "app/admin/(shell)/rfp/page.tsx",
+   "app/admin/(shell)/service/page.tsx"
+  ],
+  "filters": [
+   "app/admin/(shell)/rfp/page.tsx",
+   "app/admin/(shell)/service/page.tsx"
+  ],
+  "list": [
+   "app/admin/(shell)/rfp/page.tsx",
+   "app/admin/(shell)/service/page.tsx"
+  ],
   "request": [
    "app/admin/(shell)/service/[id]/page.tsx"
   ],
@@ -6760,25 +6708,10 @@
   "attachments": [
    "app/admin/(shell)/service/[id]/page.tsx"
   ],
-  "timeline": [
-   "app/admin/(shell)/service/[id]/page.tsx"
-  ],
-  "customer": [
-   "app/admin/(shell)/service/[id]/page.tsx"
-  ],
   "device": [
    "app/admin/(shell)/service/[id]/page.tsx"
   ],
   "kpis": [
-   "app/admin/(shell)/service/page.tsx"
-  ],
-  "views": [
-   "app/admin/(shell)/service/page.tsx"
-  ],
-  "filters": [
-   "app/admin/(shell)/service/page.tsx"
-  ],
-  "list": [
    "app/admin/(shell)/service/page.tsx"
   ],
   "softone.chain.search": [
@@ -8347,6 +8280,12 @@
   ],
   "bd.loose": [
    "components/admin/promos/design/UnlinkedBanners.tsx"
+  ],
+  "quote": [
+   "components/admin/rfp/QuotePanel.tsx"
+  ],
+  "suppliers": [
+   "components/admin/rfp/SupplierAsk.tsx"
   ],
   "editor": [
    "components/admin/service-tickets/TicketEditor.tsx"
