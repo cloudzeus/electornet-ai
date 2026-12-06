@@ -5,14 +5,14 @@ import Link from "next/link";
 import { CheckCircle2, ExternalLink, Eye, EyeOff, Loader2, Save, Send, Undo2 } from "lucide-react";
 import { ProductList } from "@/components/admin/cms/brand/ProductPicker";
 import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
-import { SectionOrder } from "./SectionOrder";
+import { Miniature, type SelKey, type WlArt } from "./Miniature";
 import { ImageUrlField } from "@/components/admin/promos/ImageUrlField";
 import type { PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import type { WellnessDoc } from "@/lib/wellness/model";
 import { publishWellnessAction, saveWellnessAction, unpublishWellnessAction } from "@/app/admin/(shell)/wellness/actions";
 
 type Issue = { key: string; title: string; live: boolean };
-type BlogCat = { slug: string; name: string };
+type BlogCat = { slug: string; name: string; count: number };
 
 function Section({ title, help, children, "data-help": dataHelp }: { title: string; help?: string; children: ReactNode; "data-help": string }) {
   return (
@@ -29,17 +29,19 @@ function Section({ title, help, children, "data-help": dataHelp }: { title: stri
 const input = "w-full rounded-xl border-2 border-eu-line px-3 min-h-11 text-[length:var(--fs-15)] bg-white";
 const lbl = "grid gap-1 text-[length:var(--fs-14)] font-bold text-eu-ink-2";
 
-/** Διαχείριση Euronics Wellness: ένα έγγραφο με πρόχειρο/δημοσίευση, όπως οι Ψηφιακοί κατάλογοι. */
-export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, status, canPublish }: {
+/** Διαχείριση Euronics Wellness: αριστερά η σελίδα σε μικρογραφία (κλικ = επιλογή, σύρσιμο = σειρά), δεξιά οι ρυθμίσεις της επιλεγμένης ενότητας. */
+export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, arts, status, canPublish }: {
   initial: WellnessDoc;
   info: Record<string, PickProduct>;
   issues: Issue[];
   blogCats: BlogCat[];
+  arts: WlArt[];
   status: { published: boolean; publishedAt: string | null; changed: boolean };
   canPublish: boolean;
 }) {
   const [doc, setDoc] = useState<WellnessDoc>(initial);
   const [info, setInfo] = useState(initialInfo);
+  const [sel, setSel] = useState<SelKey>("hero");
   const [msg, setMsg] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, start] = useTransition();
@@ -51,6 +53,7 @@ export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, s
   });
 
   const listProps = { brandId: null as string | null, brandName: "Euronics", info, onInfo: addInfo };
+  const issue = issues.find((i) => i.key === doc.magazineKey) ?? null;
 
   return (
     <div className="grid gap-4">
@@ -58,8 +61,8 @@ export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, s
         <div>
           <h1 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-24)]">Euronics Wellness</h1>
           <p className="m-0 mt-0.5 text-eu-muted text-[length:var(--fs-14)]">
-            Η ενότητα /wellness: hero, θεματικές, βιτρίνα με προϊόντα και άρθρα, υπολογιστές, περιοδικό.{" "}
-            <Link href="/wellness" target="_blank" className="inline-flex items-center gap-1 font-bold text-eu-blue hover:underline">Δες τη σελίδα <ExternalLink className="size-3.5" aria-hidden /></Link>
+            Πάτα ένα κομμάτι της σελίδας για να το αλλάξεις· ό,τι αλλάζεις φαίνεται αμέσως στη μικρογραφία.{" "}
+            <Link href="/wellness?preview=1" target="_blank" className="inline-flex items-center gap-1 font-bold text-eu-blue hover:underline">Προεπισκόπηση πρόχειρου <ExternalLink className="size-3.5" aria-hidden /></Link>
           </p>
         </div>
         <div data-help="katastasi" className="flex flex-wrap items-center gap-2">
@@ -86,79 +89,86 @@ export function WellnessEditor({ initial, info: initialInfo, issues, blogCats, s
       </header>
       {msg && <p role="status" className="m-0 rounded-xl bg-eu-chip px-4 py-2.5 font-bold text-eu-navy text-[length:var(--fs-14)]">{msg}</p>}
 
-      <div className="grid @5xl:grid-cols-2 gap-4 items-start">
-        <Section data-help="hero" title="Hero" help="Η μεγάλη εικόνα με τον τίτλο στην κορυφή του /wellness.">
-          <label className="inline-flex items-center gap-2 font-bold text-eu-ink-2 text-[length:var(--fs-14)]">
-            <input type="checkbox" checked={doc.visible} onChange={(e) => up({ visible: e.target.checked })} className="size-5 accent-eu-navy" />
-            {doc.visible ? <Eye className="size-4" aria-hidden /> : <EyeOff className="size-4" aria-hidden />} Η ενότητα φαίνεται δημόσια (μετά από δημοσίευση)
-          </label>
-          <ImageUrlField label="Εικόνα hero" value={doc.hero.image} onChange={(v) => up({ hero: { ...doc.hero, image: v } })} help="Οριζόντια φωτογραφία· σκουραίνει αυτόματα αριστερά για να διαβάζεται ο τίτλος." />
-          <label className={lbl}>Τίτλος<input className={input} value={doc.hero.title} onChange={(e) => up({ hero: { ...doc.hero, title: e.target.value } })} /></label>
-          <label className={lbl}>Υπότιτλος<textarea rows={2} className={`${input} py-2`} value={doc.hero.sub} onChange={(e) => up({ hero: { ...doc.hero, sub: e.target.value } })} /></label>
-        </Section>
-
-        <Section data-help="periodiko" title="Περιοδικό Wellness" help="Τεύχος από τους Ψηφιακούς καταλόγους — φαίνεται με «Ξεφύλλισέ το» και PDF.">
-          <label className={lbl}>Τεύχος
-            <select className={input} value={doc.magazineKey ?? ""} onChange={(e) => up({ magazineKey: e.target.value || null })}>
-              <option value="">— Χωρίς περιοδικό —</option>
-              {issues.map((i) => <option key={i.key} value={i.key}>{i.title}{i.live ? "" : " (μη δημοσιευμένο — δεν θα φανεί)"}</option>)}
-            </select>
-          </label>
-          <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Στη σελίδα φαίνεται μόνο αν το τεύχος είναι δημοσιευμένο στους <Link href="/admin/katalogoi" className="font-bold text-eu-blue hover:underline">Ψηφιακούς καταλόγους</Link>.</p>
-        </Section>
-      </div>
-
-      <Section data-help="diataxi" title="Διάταξη σελίδας" help="Σύρε από τη λαβή (ή με τα βέλη) για να αλλάξεις τη σειρά των ενοτήτων στη σελίδα. Το hero μένει πάντα πρώτο· οι ζώνες banners ακολουθούν την ενότητά τους.">
-        <SectionOrder order={doc.sections} onChange={(sections) => up({ sections })} />
-      </Section>
-
-      <Section data-help="thematikes" title="Θεματικές — «Τέσσερις δρόμοι»" help="Οι 4 κάρτες κάτω από το hero. Ο σύνδεσμος μπορεί να είναι κατηγορία (π.χ. /katigoria/…), σελίδα μάρκας ή άρθρο.">
-        <div className="grid @3xl:grid-cols-2 gap-3">
-          {doc.themes.map((t, i) => (
-            <div key={i} className="grid gap-2 rounded-xl bg-eu-surface p-3">
-              <div className="grid @xl:grid-cols-2 gap-2 items-start">
-                <label className={lbl}>Τίτλος<input className={input} value={t.title} onChange={(e) => up({ themes: doc.themes.with(i, { ...t, title: e.target.value }) })} /></label>
-                <SiteLinkInput label="Σύνδεσμος" inputClass={input} value={t.href} onChange={(v) => up({ themes: doc.themes.with(i, { ...t, href: v }) })} />
-              </div>
-              <label className={lbl}>Κείμενο<input className={input} value={t.text} onChange={(e) => up({ themes: doc.themes.with(i, { ...t, text: e.target.value }) })} /></label>
-              <ImageUrlField label="Φωτογραφία" value={t.image} onChange={(v) => up({ themes: doc.themes.with(i, { ...t, image: v }) })} />
-            </div>
-          ))}
+      <div className="grid gap-5 @5xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start">
+        <div data-help="diataxi" className="grid gap-2">
+          <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Η σελίδα όπως θα τη δει ο πελάτης. Οι διακεκομμένες λωρίδες είναι οι ζώνες banners, εκεί που μπαίνουν στ&apos; αλήθεια.</p>
+          <Miniature doc={doc} info={info} arts={arts} magazine={issue ? { title: issue.title, live: issue.live } : null}
+            sel={sel} onSel={setSel} onSections={(sections) => up({ sections })} />
         </div>
-      </Section>
 
-      <Section data-help="vitrina" title="Βιτρίνα — «Προϊόντα και ιδέες, μαζί»" help="Τα προϊόντα μπαίνουν με τη σειρά τους· ανάμεσά τους μπαίνουν αυτόματα κάρτες από τα πιο πρόσφατα άρθρα των κατηγοριών Blog που θα τσεκάρεις (με chips των προϊόντων που αναφέρει κάθε άρθρο).">
-        <div className="grid @3xl:grid-cols-2 gap-4 items-start">
-          <ProductList {...listProps} label="Προϊόντα της βιτρίνας" ids={doc.showcaseIds} max={12} onChange={(ids) => up({ showcaseIds: ids })} />
-          <div className="grid gap-2">
-            <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Κατηγορίες Blog για τις κάρτες περιεχομένου</span>
-            {blogCats.length === 0 && <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Δεν υπάρχουν ορατές κατηγορίες Blog.</p>}
-            <div className="grid gap-1">
-              {blogCats.map((c) => (
-                <label key={c.slug} className="inline-flex items-center gap-2 rounded-lg px-2 min-h-10 font-semibold text-eu-ink-2 text-[length:var(--fs-14)] hover:bg-eu-surface">
-                  <input type="checkbox" className="size-5 accent-eu-navy" checked={doc.blogCategories.includes(c.slug)}
-                    onChange={(e) => up({ blogCategories: e.target.checked ? [...doc.blogCategories, c.slug] : doc.blogCategories.filter((s) => s !== c.slug) })} />
-                  {c.name}
-                </label>
+        <div className="grid gap-4 @5xl:sticky @5xl:top-4">
+          {sel === "hero" && (
+            <Section data-help="hero" title="Hero" help="Η μεγάλη εικόνα με τον τίτλο στην κορυφή του /wellness.">
+              <label className="inline-flex items-center gap-2 font-bold text-eu-ink-2 text-[length:var(--fs-14)]">
+                <input type="checkbox" checked={doc.visible} onChange={(e) => up({ visible: e.target.checked })} className="size-5 accent-eu-navy" />
+                {doc.visible ? <Eye className="size-4" aria-hidden /> : <EyeOff className="size-4" aria-hidden />} Η ενότητα φαίνεται δημόσια (μετά από δημοσίευση)
+              </label>
+              <ImageUrlField label="Εικόνα hero" value={doc.hero.image} onChange={(v) => up({ hero: { ...doc.hero, image: v } })} help="Οριζόντια φωτογραφία· σκουραίνει αυτόματα αριστερά για να διαβάζεται ο τίτλος." />
+              <label className={lbl}>Τίτλος<input className={input} value={doc.hero.title} onChange={(e) => up({ hero: { ...doc.hero, title: e.target.value } })} /></label>
+              <label className={lbl}>Υπότιτλος<textarea rows={2} className={`${input} py-2`} value={doc.hero.sub} onChange={(e) => up({ hero: { ...doc.hero, sub: e.target.value } })} /></label>
+            </Section>
+          )}
+
+          {sel === "themes" && (
+            <Section data-help="thematikes" title="Θεματικές — «Τέσσερις δρόμοι»" help="Οι 4 κάρτες κάτω από το hero. Στον σύνδεσμο γράψε / και διάλεξε σελίδα (κατηγορία, μάρκα, άρθρο).">
+              {doc.themes.map((t, i) => (
+                <div key={i} className="grid gap-2 rounded-xl bg-eu-surface p-3">
+                  <div className="grid @xl:grid-cols-2 gap-2 items-start">
+                    <label className={lbl}>Τίτλος<input className={input} value={t.title} onChange={(e) => up({ themes: doc.themes.with(i, { ...t, title: e.target.value }) })} /></label>
+                    <SiteLinkInput label="Σύνδεσμος" inputClass={input} value={t.href} onChange={(v) => up({ themes: doc.themes.with(i, { ...t, href: v }) })} />
+                  </div>
+                  <label className={lbl}>Κείμενο<input className={input} value={t.text} onChange={(e) => up({ themes: doc.themes.with(i, { ...t, text: e.target.value }) })} /></label>
+                  <ImageUrlField label="Φωτογραφία" value={t.image} onChange={(v) => up({ themes: doc.themes.with(i, { ...t, image: v }) })} />
+                </div>
               ))}
-            </div>
-          </div>
-        </div>
-      </Section>
+            </Section>
+          )}
 
-      <Section data-help="ypologistes" title="Υπολογιστές" help="Το κείμενο της μπλε κάρτας στην αρχική και οι προτάσεις προϊόντων κάτω από κάθε υπολογιστή (έως 4 η καθεμία).">
-        <div className="grid @3xl:grid-cols-2 gap-2">
-          <label className={lbl}>Τίτλος κάρτας<input className={input} value={doc.calc.title} onChange={(e) => up({ calc: { ...doc.calc, title: e.target.value } })} /></label>
-          <label className={lbl}>Κείμενο κάρτας<input className={input} value={doc.calc.text} onChange={(e) => up({ calc: { ...doc.calc, text: e.target.value } })} /></label>
-        </div>
-        <div className="grid @3xl:grid-cols-3 gap-4">
-          <ProductList {...listProps} label="Δίπλα στο BMI" help="π.χ. έξυπνες ζυγαριές" ids={doc.calc.recos.bmi} max={4} onChange={(ids) => up({ calc: { ...doc.calc, recos: { ...doc.calc.recos, bmi: ids } } })} />
-          <ProductList {...listProps} label="Δίπλα στις θερμίδες" help="π.χ. smartwatches, trackers" ids={doc.calc.recos.tdee} max={4} onChange={(ids) => up({ calc: { ...doc.calc, recos: { ...doc.calc.recos, tdee: ids } } })} />
-          <ProductList {...listProps} label="Δίπλα στη μέση/ύψος" help="π.χ. πιεσόμετρα, ζυγαριές" ids={doc.calc.recos.whtr} max={4} onChange={(ids) => up({ calc: { ...doc.calc, recos: { ...doc.calc.recos, whtr: ids } } })} />
-        </div>
-      </Section>
+          {sel === "showcase" && (
+            <Section data-help="vitrina" title="Βιτρίνα — «Προϊόντα και ιδέες, μαζί»" help="Βάζεις προϊόντα με τη σειρά σου· ανάμεσά τους μπαίνουν μόνα τους τα νεότερα άρθρα των κατηγοριών Blog που τσεκάρεις. Ό,τι αλλάζεις, το βλέπεις αμέσως αριστερά.">
+              <ProductList {...listProps} label="Προϊόντα της βιτρίνας" ids={doc.showcaseIds} max={12} onChange={(ids) => up({ showcaseIds: ids })} />
+              <div className="grid gap-2">
+                <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Κατηγορίες Blog για τις κάρτες άρθρων</span>
+                {blogCats.length === 0 && <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Δεν υπάρχουν ορατές κατηγορίες Blog.</p>}
+                <div className="grid gap-1">
+                  {blogCats.map((c) => (
+                    <label key={c.slug} className="inline-flex items-center gap-2 rounded-lg px-2 min-h-10 font-semibold text-eu-ink-2 text-[length:var(--fs-14)] hover:bg-eu-surface">
+                      <input type="checkbox" className="size-5 accent-eu-navy" checked={doc.blogCategories.includes(c.slug)}
+                        onChange={(e) => up({ blogCategories: e.target.checked ? [...doc.blogCategories, c.slug] : doc.blogCategories.filter((s) => s !== c.slug) })} />
+                      {c.name} <span className="font-normal text-eu-muted text-[length:var(--fs-13)]">· {c.count >= 4 ? "4+" : c.count} άρθρα</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </Section>
+          )}
 
-      <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Το My Wellness (μετρήσεις πελατών) δεν έχει ρυθμίσεις: τα δεδομένα μένουν μόνο στη συσκευή του πελάτη και δεν φαίνονται πουθενά στη διαχείριση.</p>
+          {sel === "calc" && (
+            <>
+              <Section data-help="ypologistes" title="Υπολογιστές" help="Το κείμενο της σκούρας κάρτας και οι προτάσεις προϊόντων κάτω από κάθε υπολογιστή (έως 4 η καθεμία).">
+                <label className={lbl}>Τίτλος κάρτας<input className={input} value={doc.calc.title} onChange={(e) => up({ calc: { ...doc.calc, title: e.target.value } })} /></label>
+                <label className={lbl}>Κείμενο κάρτας<input className={input} value={doc.calc.text} onChange={(e) => up({ calc: { ...doc.calc, text: e.target.value } })} /></label>
+                <div className="grid @3xl:grid-cols-3 gap-4">
+                  <ProductList {...listProps} label="Δίπλα στο BMI" help="π.χ. έξυπνες ζυγαριές" ids={doc.calc.recos.bmi} max={4} onChange={(ids) => up({ calc: { ...doc.calc, recos: { ...doc.calc.recos, bmi: ids } } })} />
+                  <ProductList {...listProps} label="Δίπλα στις θερμίδες" help="π.χ. smartwatches, trackers" ids={doc.calc.recos.tdee} max={4} onChange={(ids) => up({ calc: { ...doc.calc, recos: { ...doc.calc.recos, tdee: ids } } })} />
+                  <ProductList {...listProps} label="Δίπλα στη μέση/ύψος" help="π.χ. πιεσόμετρα, ζυγαριές" ids={doc.calc.recos.whtr} max={4} onChange={(ids) => up({ calc: { ...doc.calc, recos: { ...doc.calc.recos, whtr: ids } } })} />
+                </div>
+              </Section>
+              <Section data-help="periodiko" title="Περιοδικό Wellness" help="Τεύχος από τους Ψηφιακούς καταλόγους — φαίνεται με «Ξεφύλλισέ το» και PDF, μόνο αν είναι δημοσιευμένο.">
+                <label className={lbl}>Τεύχος
+                  <select className={input} value={doc.magazineKey ?? ""} onChange={(e) => up({ magazineKey: e.target.value || null })}>
+                    <option value="">— Χωρίς περιοδικό —</option>
+                    {issues.map((i) => <option key={i.key} value={i.key}>{i.title}{i.live ? "" : " (μη δημοσιευμένο — δεν θα φανεί)"}</option>)}
+                  </select>
+                </label>
+                <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Τα τεύχη φτιάχνονται στους <Link href="/admin/katalogoi" className="font-bold text-eu-blue hover:underline">Ψηφιακούς καταλόγους</Link>.</p>
+              </Section>
+            </>
+          )}
+
+          <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Το My Wellness (μετρήσεις πελατών) δεν έχει ρυθμίσεις: τα δεδομένα μένουν μόνο στη συσκευή του πελάτη και δεν φαίνονται πουθενά στη διαχείριση.</p>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T05:36:00.222Z",
+ "generatedAt": "2026-12-06T05:52:27.277Z",
  "routes": [
   {
    "route": "/admin",
@@ -689,6 +689,11 @@
    ],
    "changes": [
     {
+     "hash": "e0acb592",
+     "date": "2026-12-06T07:40:57+02:00",
+     "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα"
+    },
+    {
      "hash": "13b13c77",
      "date": "2026-12-05T12:45:46+02:00",
      "text": "Ζώνες αρχικής: λίστα πάντα ορατή με τις ρυθμίσεις δίπλα, προεπισκόπηση σε παράθυρο όλης της οθόνης που δείχνει και κρυφή ζώνη"
@@ -704,7 +709,7 @@
      "text": "Blog: κατηγορίες, συγγραφείς, άρθρα με δύο πρότυπα και ζώνες"
     }
    ],
-   "updatedAt": "2026-12-05T12:45:46+02:00",
+   "updatedAt": "2026-12-06T07:40:57+02:00",
    "shots": {}
   },
   {
@@ -2516,6 +2521,11 @@
    ],
    "changes": [
     {
+     "hash": "e0acb592",
+     "date": "2026-12-06T07:40:57+02:00",
+     "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα"
+    },
+    {
      "hash": "42767a5b",
      "date": "2026-12-05T11:09:46+02:00",
      "text": "Blog: κατηγορίες, συγγραφείς, άρθρα με δύο πρότυπα και ζώνες"
@@ -2526,7 +2536,7 @@
      "text": "Ζώνες σελίδων (ui-ux-pro-max + unslop): ο editor γίνεται χάρτης της σελίδας"
     }
    ],
-   "updatedAt": "2026-12-05T11:09:46+02:00",
+   "updatedAt": "2026-12-06T07:40:57+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.pages-d.jpg",
     "mobile": "/api/help-shot/cms.pages-m.jpg"
@@ -2617,6 +2627,11 @@
    ],
    "changes": [
     {
+     "hash": "e0acb592",
+     "date": "2026-12-06T07:40:57+02:00",
+     "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα"
+    },
+    {
      "hash": "42767a5b",
      "date": "2026-12-05T11:09:46+02:00",
      "text": "Blog: κατηγορίες, συγγραφείς, άρθρα με δύο πρότυπα και ζώνες"
@@ -2660,14 +2675,9 @@
      "hash": "96b89e7b",
      "date": "2026-11-18T16:23:48+02:00",
      "text": "Παράθυρα επιλογής πάνω από τις ιδιότητες ζώνης"
-    },
-    {
-     "hash": "5e2dac5f",
-     "date": "2026-11-18T16:07:13+02:00",
-     "text": "Προσφορές: η διαγραμμένη τιμή φαίνεται παντού δίπλα στην τιμή προσφοράς"
     }
    ],
-   "updatedAt": "2026-12-05T11:09:46+02:00",
+   "updatedAt": "2026-12-06T07:40:57+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.slides-d.jpg",
     "mobile": "/api/help-shot/cms.slides-m.jpg"
@@ -3206,6 +3216,11 @@
    ],
    "changes": [
     {
+     "hash": "e0acb592",
+     "date": "2026-12-06T07:40:57+02:00",
+     "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα"
+    },
+    {
      "hash": "63dd27a4",
      "date": "2026-12-06T06:49:12+02:00",
      "text": "Κατάλογοι: Chromium στον server για το PDF της δημοσίευσης"
@@ -3221,7 +3236,7 @@
      "text": "Ψηφιακοί κατάλογοι (flipbook): διαχείριση τευχών με οπτικό editor, δημόσιο /katalogos και PDF στη δημοσίευση"
     }
    ],
-   "updatedAt": "2026-12-06T06:49:12+02:00",
+   "updatedAt": "2026-12-06T07:40:57+02:00",
    "shots": {}
   },
   {
@@ -4533,6 +4548,11 @@
    ],
    "changes": [
     {
+     "hash": "e0acb592",
+     "date": "2026-12-06T07:40:57+02:00",
+     "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα"
+    },
+    {
      "hash": "4663f009",
      "date": "2026-12-04T18:43:47+02:00",
      "text": "Banner Design: προεπισκόπηση στο πραγματικό πλάτος κάθε ζώνης"
@@ -4576,14 +4596,9 @@
      "hash": "5e2dac5f",
      "date": "2026-11-18T16:07:13+02:00",
      "text": "Προσφορές: η διαγραμμένη τιμή φαίνεται παντού δίπλα στην τιμή προσφοράς"
-    },
-    {
-     "hash": "39e2740f",
-     "date": "2026-11-18T15:07:41+02:00",
-     "text": "Ζώνες: μία φόρμα (banner προσφοράς / εικόνα / μόνο κείμενα), λίστα προϊόντων ανά ζώνη, banner στη λωρίδα με παράθυρο"
     }
    ],
-   "updatedAt": "2026-12-04T18:43:47+02:00",
+   "updatedAt": "2026-12-06T07:40:57+02:00",
    "shots": {}
   },
   {
@@ -5761,21 +5776,26 @@
    "dynamic": false,
    "helpKeys": [
     "katastasi",
-    "hero",
-    "periodiko",
     "diataxi",
+    "hero",
     "thematikes",
     "vitrina",
-    "ypologistes"
+    "ypologistes",
+    "periodiko"
    ],
    "changes": [
+    {
+     "hash": "e0acb592",
+     "date": "2026-12-06T07:40:57+02:00",
+     "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα"
+    },
     {
      "hash": "52a054a3",
      "date": "2026-12-06T06:25:37+02:00",
      "text": "Euronics Wellness: δημόσια ενότητα /wellness, My Wellness στον λογαριασμό και διαχείριση"
     }
    ],
-   "updatedAt": "2026-12-06T06:25:37+02:00",
+   "updatedAt": "2026-12-06T07:40:57+02:00",
    "shots": {
     "desktop": "/api/help-shot/wellness-d.jpg",
     "mobile": "/api/help-shot/wellness-m.jpg"
@@ -5803,6 +5823,12 @@
   }
  ],
  "recent": [
+  {
+   "hash": "e0acb592",
+   "date": "2026-12-06T07:40:57+02:00",
+   "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα",
+   "routes": []
+  },
   {
    "hash": "63dd27a4",
    "date": "2026-12-06T06:49:12+02:00",
@@ -6123,12 +6149,6 @@
     "/admin/catalog/templates",
     "/admin/catalog/templates/import"
    ]
-  },
-  {
-   "hash": "81b97d99",
-   "date": "2026-12-03T08:14:13+02:00",
-   "text": "Κέντρο εισαγωγής 14f, διορθώσεις 2: ρυθμός ανανέωσης από όνομα + ίδια μονάδα, WiFi με ελεύθερες τιμές ξανά πρόταση, ένα labelNorm",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -8378,13 +8398,10 @@
   "katastasi": [
    "components/admin/wellness/WellnessEditor.tsx"
   ],
-  "hero": [
-   "components/admin/wellness/WellnessEditor.tsx"
-  ],
-  "periodiko": [
-   "components/admin/wellness/WellnessEditor.tsx"
-  ],
   "diataxi": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "hero": [
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "thematikes": [
@@ -8394,6 +8411,9 @@
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "ypologistes": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "periodiko": [
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "foreign.pathcats.coverage": [
