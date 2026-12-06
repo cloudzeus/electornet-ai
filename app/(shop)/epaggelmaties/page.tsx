@@ -6,6 +6,8 @@ import { RegistryCard } from "@/components/epaggelmaties/RegistryCard";
 export const metadata: Metadata = {
   title: "Λογαριασμός χονδρικής για επαγγελματίες",
   description: "Ξενοδοχεία, εστίαση και γραφεία που παραγγέλνουν συσκευές σε ποσότητα. Εγγραφή με το ΑΦΜ της επιχείρησης.",
+  // Δεν ανακοινώθηκε ακόμη: καμία σύνδεση από το site, εκτός sitemap, εκτός μηχανών αναζήτησης.
+  robots: { index: false, follow: false },
 };
 
 const STEPS = [

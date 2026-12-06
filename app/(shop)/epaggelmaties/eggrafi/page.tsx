@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { B2bApplyForm } from "@/components/epaggelmaties/B2bApplyForm";
 
-export const metadata: Metadata = { title: "Αίτηση επαγγελματικού λογαριασμού" };
+export const metadata: Metadata = { title: "Αίτηση επαγγελματικού λογαριασμού", robots: { index: false, follow: false } };
 
 const MSG: Record<string, { tone: "ok" | "bad"; text: string }> = {
   ok: { tone: "ok", text: "Το email επιβεβαιώθηκε. Η αίτηση πήγε στο τμήμα χονδρικής — θα σου απαντήσουμε με email." },
