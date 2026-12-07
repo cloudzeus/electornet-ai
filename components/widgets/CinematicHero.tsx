@@ -70,6 +70,7 @@ function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCa
     if (!edit) return;
     e.stopPropagation();
     edit.onSelect(base.id);
+    if (base.locked) return;
     const n = ref.current, parent = n?.parentElement;
     if (!n || !parent) return;
     const rect = parent.getBoundingClientRect();
@@ -137,13 +138,15 @@ function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCa
 }
 
 /** Λαβές επιλεγμένου στοιχείου (αλλαγή μεγέθους/πλαισίου + περιστροφή), μόνο σε edit mode. */
-function EditHandles({ selected, label, onResize, onRotate }: { selected: boolean; /** τι είναι το στοιχείο («Κείμενο», «Εικόνα»…), για να ξέρεις τι έχεις πιάσει */ label: string; onResize: (e: React.PointerEvent) => void; onRotate: (e: React.PointerEvent) => void }) {
+function EditHandles({ selected, locked, label, onResize, onRotate }: { selected: boolean; locked?: boolean; /** τι είναι το στοιχείο («Κείμενο», «Εικόνα»…), για να ξέρεις τι έχεις πιάσει */ label: string; onResize: (e: React.PointerEvent) => void; onRotate: (e: React.PointerEvent) => void }) {
   if (!selected) return null;
   return (
     <>
-      <span className="pointer-events-none absolute left-0 -top-7 rounded-md bg-eu-blue px-1.5 py-0.5 font-sans font-bold not-italic leading-none whitespace-nowrap text-white text-[length:var(--fs-12)]">{label}</span>
+      <span className="pointer-events-none absolute left-0 -top-7 rounded-md bg-eu-blue px-1.5 py-0.5 font-sans font-bold not-italic leading-none whitespace-nowrap text-white text-[length:var(--fs-12)]">{label}{locked ? " · κλειδωμένο" : ""}</span>
+      {!locked && <>
       <span onPointerDown={onResize} className="absolute -right-2 -bottom-2 size-5 rounded-[5px] bg-white border-2 border-eu-blue cursor-nwse-resize" />
       <span onPointerDown={onRotate} className="absolute left-1/2 -top-7 -translate-x-1/2 size-4 rounded-full bg-eu-blue cursor-grab before:absolute before:left-1/2 before:top-full before:w-px before:h-3 before:bg-eu-blue before:-translate-x-1/2" />
+      </>}
     </>
   );
 }
@@ -163,14 +166,16 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
   // στοιχείου. Γι' αυτό η κίνηση μπαίνει σε ξεχωριστό εσωτερικό wrapper, όχι στο ίδιο στοιχείο με τη θέση.
   const anim = !!el.anim && !reducedMotion && el.anim in ELEMENT_ANIMS;
   const animSx = anim ? sx({ animation: ELEMENT_ANIMS[el.anim!].css }) : null;
-  const pos = sx({ left: `${el.x}%`, top: `${el.y}%`, zIndex: 15 + el.z, transform: `translate(-50%,-50%) rotate(${el.rot}deg) scale(${el.s})`, opacity: el.opacity, filter: el.shadow ? CANVAS_SHADOWS[el.shadow] : undefined });
+  const pos = sx({ left: `${el.x}%`, top: `${el.y}%`, zIndex: 15 + el.z, transform: `translate(-50%,-50%) rotate(${el.rot}deg) scale(${el.s})`, opacity: el.opacity, filter: el.shadow ? CANVAS_SHADOWS[el.shadow] : undefined, boxShadow: el.borderColor ? `0 0 0 ${el.borderW ?? 2}px ${el.borderColor}` : undefined });
+  // οι γωνίες μπαίνουν τελευταίες στο className ώστε να νικούν τη δική τους προεπιλογή κάθε είδους
+  const rad = el.radius !== undefined ? sx({ borderRadius: el.radius }) : null;
   const unopt = el.content.startsWith("http");
-  const editCls = edit ? `cursor-grab active:cursor-grabbing select-none ${selected ? "outline outline-2 outline-eu-blue outline-offset-4" : "outline outline-1 outline-transparent hover:outline-white/60"}` : "";
+  const editCls = edit ? `cursor-grab active:cursor-grabbing select-none ${el.locked ? "!cursor-default" : ""} ${selected ? "outline outline-2 outline-eu-blue outline-offset-4" : "outline outline-1 outline-transparent hover:outline-white/60"}` : "";
   const onDown = edit ? dragFrom : undefined;
   // σε πραγματικό ποντίκι/trackpad (όχι στον αυτοματισμό δοκιμών) το native «σύρε το επιλεγμένο κείμενο» του browser
   // (dragstart) μπορεί να «κλέψει» το gesture πριν προλάβει το δικό μας pointer-drag· το μπλοκάρουμε ρητά.
   const noNativeDrag = edit ? { draggable: false as const, onDragStart: (e: React.DragEvent) => e.preventDefault() } : {};
-  const handles = <EditHandles selected={selected} label={el.productId ? "Προϊόν" : { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί" }[el.kind]} onResize={resizeFrom} onRotate={rotateFrom} />;
+  const handles = <>{rad?.node}<EditHandles selected={selected} locked={el.locked} label={el.productId ? "Προϊόν" : { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί" }[el.kind]} onResize={resizeFrom} onRotate={rotateFrom} /></>;
   if (el.kind === "text") {
     const font = CANVAS_FONTS.find((f) => f.key === el.font)?.css ?? CANVAS_FONTS[0].css;
     // edit mode: αόρατο «περιθώριο» γύρω από το κείμενο μεγαλώνει την περιοχή σύρσιμου (δύσκολο να «πιάσεις» λεπτό
@@ -181,24 +186,24 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
       const tw = sx({ "--eu-tw-chars": `${chars}ch`, "--eu-tw-steps": chars });
       return <span className={`eu-typewriter ${tw.className}`}>{tw.node}{el.content}</span>;
     })() : el.content;
-    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${txt.className} ${editCls}`}>{pos.node}{txt.node}{animSx ? <span className={animSx.className}>{animSx.node}{inner}</span> : inner}{handles}</div>;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${txt.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{txt.node}{animSx ? <span className={animSx.className}>{animSx.node}{inner}</span> : inner}{handles}</div>;
   }
   if (el.kind === "button") {
     const font = CANVAS_FONTS.find((f) => f.key === el.font)?.css ?? CANVAS_FONTS[0].css;
     const btn = sx({ fontFamily: font, fontSize: el.size ?? 15, fontWeight: el.weight ?? 800, color: el.color || undefined });
     const link = <Link href={el.href || "#"} className={`inline-flex items-center gap-2 rounded-full bg-eu-yellow text-eu-navy px-5 py-2.5 min-h-11 whitespace-nowrap ${btn.className}`}>{btn.node}{el.content}<ArrowRight className="size-4" aria-hidden /></Link>;
-    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${editCls}`}>{pos.node}{animSx ? <span className={animSx.className}>{animSx.node}{link}</span> : link}{handles}</div>;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{animSx ? <span className={animSx.className}>{animSx.node}{link}</span> : link}{handles}</div>;
   }
   if (el.kind === "sticker") {
     if (!el.stickerParams) return null;
     const sticker = <StickerSvg p={{ ...el.stickerParams, rotate: 0, animation: "none" }} id={`hc-${el.id}`} />;
-    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${editCls}`}>{pos.node}{animSx ? <span className={animSx.className}>{animSx.node}{sticker}</span> : sticker}{handles}</div>;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{animSx ? <span className={animSx.className}>{animSx.node}{sticker}</span> : sticker}{handles}</div>;
   }
   if (el.kind === "video") {
     const box = sx({ width: "32cqi", aspectRatio: "16/9", borderRadius: "0.75rem" });
     const video = !reducedMotion && !saveData ? <video src={el.content} autoPlay muted loop playsInline className="size-full object-cover" /> : null;
     return (
-      <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute overflow-hidden ${pos.className} ${box.className} ${editCls}`}>
+      <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute overflow-hidden ${pos.className} ${box.className} ${editCls} ${rad?.className ?? ""}`}>
         {pos.node}{box.node}
         {animSx ? <div className={`size-full ${animSx.className}`}>{animSx.node}{video}</div> : video}
         {handles}
@@ -207,9 +212,9 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
   }
   // image
   const box = sx({ width: "22cqi", aspectRatio: "3/4" });
-  const image = <Image src={el.content} alt="" fill sizes="(max-width: 1024px) 40vw, 22vw" className={`object-contain ${el.cutout ? "eu-cutout-shadow-dark" : ""} ${el.flip ? "-scale-x-100" : ""}`} unoptimized={unopt} />;
+  const image = <Image src={el.content} alt="" fill sizes="(max-width: 1024px) 40vw, 22vw" className={`object-contain rounded-[inherit] ${el.cutout ? "eu-cutout-shadow-dark" : ""} ${el.flip ? "-scale-x-100" : ""}`} unoptimized={unopt} />;
   return (
-    <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${box.className} ${canvasFramed(el) ? "rounded-xl bg-white p-[6%]" : ""} ${editCls}`}>
+    <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${box.className} ${canvasFramed(el) ? "rounded-xl bg-white p-[6%]" : ""} ${editCls} ${rad?.className ?? ""}`}>
       {pos.node}{box.node}
       {animSx ? <div className={`relative size-full ${animSx.className}`}>{animSx.node}{image}</div> : image}
       {handles}

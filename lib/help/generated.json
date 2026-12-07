@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-07T10:38:33.358Z",
+ "generatedAt": "2026-12-07T11:18:05.997Z",
  "routes": [
   {
    "route": "/admin",
@@ -2592,11 +2592,17 @@
     "slides.preview",
     "slides.preview-big",
     "slides.form",
+    "slides.canvas-lock",
     "slides.canvas-look",
     "slides.canvas-bg",
     "slides.canvas-list"
    ],
    "changes": [
+    {
+     "hash": "7def7eb3",
+     "date": "2026-12-07T12:39:53+02:00",
+     "text": "Hero «Σχεδίαση»: διαφάνεια εικόνων, φόντο slide, Delete, λίστα στοιχείων, προεπισκόπηση σε παράθυρο"
+    },
     {
      "hash": "7281b458",
      "date": "2026-12-07T08:59:18+02:00",
@@ -2641,14 +2647,9 @@
      "hash": "96e2bffe",
      "date": "2026-11-30T07:29:50+02:00",
      "text": "Banners: quick actions στη λίστα, live προεπισκόπηση ζωνών, διόρθωση hero/κειμένων"
-    },
-    {
-     "hash": "d2c940e8",
-     "date": "2026-11-23T17:51:57+02:00",
-     "text": "Δόσεις: μόνο άτοκες με κάρτα, ο πελάτης διαλέγει πόσες στο ταμείο"
     }
    ],
-   "updatedAt": "2026-12-07T08:59:18+02:00",
+   "updatedAt": "2026-12-07T12:39:53+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.slides-d.jpg",
     "mobile": "/api/help-shot/cms.slides-m.jpg"
@@ -4433,6 +4434,7 @@
     "banner.naming",
     "banner.form",
     "banner.templates",
+    "banner.bg-pos",
     "banner.bg-zoom",
     "banner.tiles",
     "banner.preview",
@@ -5801,6 +5803,15 @@
  ],
  "recent": [
   {
+   "hash": "7def7eb3",
+   "date": "2026-12-07T12:39:53+02:00",
+   "text": "Hero «Σχεδίαση»: διαφάνεια εικόνων, φόντο slide, Delete, λίστα στοιχείων, προεπισκόπηση σε παράθυρο",
+   "routes": [
+    "/admin",
+    "/admin/cms/slides"
+   ]
+  },
+  {
    "hash": "29c2a6cd",
    "date": "2026-12-07T09:26:40+02:00",
    "text": "Build: αφαίρεση πρόχειρου script που έσπαγε το deploy (tmp-report-slugs)",
@@ -6085,12 +6096,6 @@
     "/admin",
     "/admin/cms/brand-stores"
    ]
-  },
-  {
-   "hash": "57e3e31d",
-   "date": "2026-12-05T11:47:20+02:00",
-   "text": "Blog: χωρίς περιεχόμενα και banner η δεξιά στήλη δεν εμφανίζεται, το άρθρο παίρνει όλο το πλάτος",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -7501,6 +7506,9 @@
   "home-facts": [
    "components/admin/cms/FactsField.tsx"
   ],
+  "slides.canvas-lock": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
   "slides.canvas-look": [
    "components/admin/cms/HeroCanvasEditor.tsx"
   ],
@@ -7877,6 +7885,9 @@
    "components/admin/promos/BannerEditor.tsx"
   ],
   "banner.templates": [
+   "components/admin/promos/BannerEditor.tsx"
+  ],
+  "banner.bg-pos": [
    "components/admin/promos/BannerEditor.tsx"
   ],
   "banner.bg-zoom": [

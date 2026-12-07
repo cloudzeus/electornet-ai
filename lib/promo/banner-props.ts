@@ -1,4 +1,4 @@
-import { BANNER_ANIMS, BG_ZOOMS, DEFAULT_BANNER_DESIGN, MAX_BANNER_PRODUCTS, PER_ROW, POST_STYLES, PRICE_SHAPES, STICKER_POSITIONS, TILE_ANIMS, normalizeBannerDesign, type BannerDesign } from "./banner-design";
+import { BANNER_ANIMS, BG_POSITIONS, BG_ZOOMS, DEFAULT_BANNER_DESIGN, MAX_BANNER_PRODUCTS, PER_ROW, POST_STYLES, PRICE_SHAPES, STICKER_POSITIONS, TILE_ANIMS, normalizeBannerDesign, type BannerDesign } from "./banner-design";
 
 /**
  * Τα props ενός banner: κάθε ρύθμιση της εμφάνισής του με ένα όνομα («bg.color», «products.perRow»…), ώστε να
@@ -31,6 +31,7 @@ const grid = (d: BannerDesign) => d.layout === "posts" && !d.slider;
 export const BANNER_PROPS: PropSpec[] = [
   { path: "bg.color", label: "Χρώμα φόντου", group: "look", kind: "color", campaign: true },
   { path: "bg.image", label: "Εικόνα φόντου", group: "look", kind: "image", campaign: true, help: "Το εικαστικό της καμπάνιας. Καλύπτει όλο το banner." },
+  { path: "bg.pos", label: "Θέση εικόνας φόντου", group: "look", kind: "choice", options: BG_POSITIONS.map((p) => ({ key: p.key === "center" ? null : p.key, label: p.label })), when: (d) => !!d.bg.image, campaign: true },
   { path: "bg.zoom", label: "Μεγέθυνση εικόνας φόντου", group: "look", kind: "choice", options: BG_ZOOMS.map((z) => ({ key: z === 100 ? null : z, label: `${z} %` })), when: (d) => !!d.bg.image, campaign: true },
   { path: "bg.anim", label: "Κίνηση φόντου", group: "look", kind: "choice", options: BANNER_ANIMS, campaign: true },
   { path: "ink", label: "Χρώμα γραμμάτων", group: "look", kind: "choice", options: [{ key: "light", label: "Ανοιχτά", help: "Για σκούρο φόντο." }, { key: "dark", label: "Σκούρα", help: "Για φωτεινό φόντο." }], campaign: true },

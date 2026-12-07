@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Italic, ImagePlus, Link2, Loader2, Package, PaintBucket, Scissors, Sticker, Trash2, Type, Video, X } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Italic, ImagePlus, Link2, Loader2, Lock, LockOpen, Package, PaintBucket, Scissors, Sticker, Trash2, Type, Video, X } from "lucide-react";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
 import { removeBackgroundAction } from "@/app/admin/(shell)/media/actions";
 import { ProductSearch } from "@/app/admin/(shell)/cms/slides/HeroSlidesEditor";
@@ -58,6 +58,7 @@ function Panel({ el, device, onCommit, onDelete, onCutout, cutting, onPickSticke
     <div className="grid gap-3 rounded-xl border border-eu-line bg-white p-3 min-w-0">
       <div className="flex items-center justify-between">
         <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">{kindOf(el)}</span>
+        <button data-help="slides.canvas-lock" type="button" aria-pressed={!!el.locked} onClick={() => onCommit({ ...el, locked: el.locked ? undefined : true })} title={el.locked ? "Κλειδωμένο: δεν σέρνεται και δεν σβήνει με Delete. Πάτα για ξεκλείδωμα" : "Κλείδωσέ το για να μη μετακινηθεί κατά λάθος"} className={`${chip} cursor-pointer ${el.locked ? "!border-eu-navy bg-eu-chip text-eu-navy" : ""}`}>{el.locked ? <Lock className="size-4" aria-hidden /> : <LockOpen className="size-4" aria-hidden />} {el.locked ? "Κλειδωμένο" : "Κλείδωμα"}</button>
         <button type="button" onClick={onDelete} title="Διαγραφή (πλήκτρο Delete ή Backspace)" className={`${chip} !border-eu-red/40 text-eu-red hover:!border-eu-red hover:bg-eu-red/10 cursor-pointer`}><Trash2 className="size-4" aria-hidden /> Διαγραφή</button>
       </div>
 
@@ -162,6 +163,13 @@ function Panel({ el, device, onCommit, onDelete, onCutout, cutting, onPickSticke
             ))}
           </div>
         </div>
+        <label className="grid gap-1"><span className={lbl}>Γωνίες · {el.radius === undefined ? "όπως είναι" : `${el.radius}px`}</span><input type="range" min={0} max={120} value={el.radius ?? 0} onChange={(e) => onCommit({ ...el, radius: Number(e.target.value) })} className="w-full accent-eu-navy" /></label>
+        <div className="grid gap-1"><span className={lbl}>Περίγραμμα{el.borderColor ? ` · ${el.borderW ?? 2}px` : " · χωρίς"}</span>
+          <div className="flex items-center gap-2">
+            <input type="color" aria-label="Χρώμα περιγράμματος" value={el.borderColor ?? "#ffffff"} onChange={(e) => onCommit({ ...el, borderColor: e.target.value, borderW: el.borderW ?? 2 })} className="size-8 shrink-0 rounded border border-eu-line cursor-pointer" />
+            <input type="range" aria-label="Πάχος περιγράμματος" min={0} max={20} value={el.borderColor ? el.borderW ?? 2 : 0} onChange={(e) => { const w = Number(e.target.value); onCommit(w ? { ...el, borderColor: el.borderColor ?? "#ffffff", borderW: w } : { ...el, borderColor: undefined, borderW: undefined }); }} className="flex-1 accent-eu-navy" />
+          </div>
+        </div>
         {el.kind === "image" && <label className="flex items-center gap-2 text-[length:var(--fs-13)]"><input type="checkbox" checked={!!el.flip} onChange={(e) => onCommit({ ...el, flip: e.target.checked || undefined })} className="size-4 accent-eu-navy" /><b>Καθρέφτισμα αριστερά-δεξιά</b></label>}
       </div>
       <label className="grid gap-1"><span className={lbl}>Περιστροφή{device === "mobile" ? " (κινητό)" : ""} · {eff.rot}°</span><input type="range" min={-180} max={180} value={eff.rot} onChange={(e) => patch({ rot: Number(e.target.value) })} className="w-full accent-eu-navy" /></label>
@@ -224,7 +232,7 @@ export function HeroCanvasEditor({ elements, onChange, canUpload, stickers, selI
     setPickingProduct(false);
   };
   const remove = (id: string) => { onChange(elements.filter((e) => e.id !== id)); if (selId === id) onSelectId(null); };
-  const del = () => { if (sel) remove(sel.id); };
+  const del = () => { if (sel && !sel.locked) remove(sel.id); }; // κλειδωμένο: το Delete δεν το σβήνει (μόνο το κουμπί)
   // Delete / Backspace σβήνει το επιλεγμένο στοιχείο — όχι όσο γράφεις σε πεδίο ή είναι ανοιχτό παράθυρο επιλογής
   const delRef = useRef(del);
   useEffect(() => { delRef.current = del; });
@@ -296,6 +304,7 @@ export function HeroCanvasEditor({ elements, onChange, canUpload, stickers, selI
                   {e.kind === "image" ? <img src={e.content} alt="" className="size-7 shrink-0 rounded object-contain bg-[repeating-conic-gradient(#cfd5df_0_25%,#fff_0_50%)] bg-[length:8px_8px]" /> : <Icon className="size-4 shrink-0 text-eu-ink-3 mx-1.5" aria-hidden />}
                   <span className="shrink-0 font-bold text-eu-ink text-[length:var(--fs-13)]">{kindOf(e)}</span>
                   <span className="min-w-0 truncate text-eu-ink-3 text-[length:var(--fs-13)]">{nameOf(e)}</span>
+                  {e.locked && <Lock className="size-3.5 shrink-0 text-eu-ink-3 ml-auto" aria-label="Κλειδωμένο" />}
                 </button>
                 <button type="button" onClick={() => remove(e.id)} aria-label={`Διαγραφή: ${kindOf(e)} ${nameOf(e)}`} title="Διαγραφή" className={`${iconBtn} hover:!bg-eu-red/10 hover:!text-eu-red cursor-pointer`}><Trash2 className="size-4" aria-hidden /></button>
               </li>

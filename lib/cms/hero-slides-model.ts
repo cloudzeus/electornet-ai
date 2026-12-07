@@ -113,6 +113,13 @@ export interface HeroCanvasElement {
   opacity?: number;
   /** σκιά που ακολουθεί το σχήμα του στοιχείου: 1 απαλή, 2 μέτρια, 3 έντονη */
   shadow?: 1 | 2 | 3;
+  /** στρογγυλεμένες γωνίες σε px (0…120)· χωρίς τιμή = ό,τι έχει από μόνο του το είδος */
+  radius?: number;
+  /** περίγραμμα: χρώμα και πάχος σε px (1…20)· χωρίς χρώμα = χωρίς περίγραμμα */
+  borderColor?: string;
+  borderW?: number;
+  /** κλειδωμένο: δεν σέρνεται, δεν αλλάζει μέγεθος/περιστροφή με το ποντίκι και δεν σβήνει με Delete */
+  locked?: boolean;
   /** image: καθρέφτισμα αριστερά-δεξιά */
   flip?: boolean;
   /** image: η φωτογραφία είναι ήδη χωρίς φόντο (διαφάνεια) */
@@ -336,6 +343,9 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
       ...(o.kind === "text" && typeof o.bg === "string" && CANVAS_HEX.test(o.bg) ? { bg: o.bg.toLowerCase() } : {}),
       ...(Number.isFinite(Number(o.opacity)) && clamp(o.opacity, 0.05, 1, 1) < 1 ? { opacity: Math.round(clamp(o.opacity, 0.05, 1, 1) * 100) / 100 } : {}),
       ...(o.shadow === 1 || o.shadow === 2 || o.shadow === 3 ? { shadow: o.shadow } : {}),
+      ...(Number.isFinite(Number(o.radius)) ? { radius: Math.round(clamp(o.radius, 0, 120, 0)) } : {}),
+      ...(typeof o.borderColor === "string" && CANVAS_HEX.test(o.borderColor) ? { borderColor: o.borderColor.toLowerCase(), borderW: Math.round(clamp(o.borderW, 1, 20, 2)) } : {}),
+      ...(o.locked === true ? { locked: true } : {}),
       ...(o.kind === "image" && o.flip === true ? { flip: true } : {}),
       ...(o.kind === "image" && o.cutout === true ? { cutout: true } : {}),
       ...(o.kind === "image" && typeof o.frame === "boolean" ? { frame: o.frame } : {}),

@@ -68,7 +68,13 @@ type TileProps = { d: BannerDesign; p: BannerProduct; tall: boolean; /** μόν�
 // όριο 11px στα γράμματα. Κάτω από 11rem πλάτος ο τίτλος κρύβεται και μένουν μάρκα, προϊόν και τιμή.
 // κλάσεις γραμμένες ολόκληρες, για να τις βρίσκει το Tailwind· το `scale` δεν πειράζει το transform των κινήσεων φόντου
 const BG_ZOOM: Record<number, string> = { 103: "scale-[1.03]", 105: "scale-[1.05]", 108: "scale-[1.08]", 110: "scale-110", 115: "scale-[1.15]", 120: "scale-[1.2]" };
-const bgZoom = (d: BannerDesign) => BG_ZOOM[d.bg.zoom ?? 100] ?? "";
+// θέση + ίδιο σημείο αναφοράς για τη μεγέθυνση, ώστε το zoom να μη σπρώχνει έξω την άκρη που διάλεξε ο διαχειριστής
+const BG_POS: Record<string, string> = {
+  "left-top": "object-left-top origin-top-left", top: "object-top origin-top", "right-top": "object-right-top origin-top-right",
+  left: "object-left origin-left", right: "object-right origin-right",
+  "left-bottom": "object-left-bottom origin-bottom-left", bottom: "object-bottom origin-bottom", "right-bottom": "object-right-bottom origin-bottom-right",
+};
+const bgZoom = (d: BannerDesign) => `${BG_ZOOM[d.bg.zoom ?? 100] ?? ""} ${d.bg.pos ? BG_POS[d.bg.pos] ?? "" : ""}`;
 
 const frame = (tall: boolean, solo?: boolean) => `eu-tile @container relative isolate block overflow-hidden rounded-2xl ${tall ? "aspect-[4/5]" : solo ? "aspect-square @2xl:aspect-[2/1] @5xl:aspect-[5/2]" : "aspect-square"} focus-visible:outline-2 focus-visible:outline-eu-blue`;
 
@@ -216,7 +222,7 @@ function PostTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
   return (
     <a href={p.href} className={`${frame(tall, solo)} ${light ? "text-white" : "text-eu-navy"} ${bg.className} focus-visible:outline-2 focus-visible:outline-eu-blue`}>
       {bg.node}{accent.node}
-      {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)} ${solo ? "object-left-top @2xl:object-contain @2xl:object-left" : ""}`} />}
+      {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)} ${solo && !d.bg.pos ? "object-left-top @2xl:object-contain @2xl:object-left" : ""}`} />}
       {/* πλατύ: το εικαστικό πιάνει μόνο το αριστερό μέρος — σβήνει ομαλά μέσα στο χρώμα φόντου, χωρίς να φαίνεται ραφή */}
       {solo && d.bg.image && <div aria-hidden className="hidden @2xl:block absolute inset-0 -z-10 bg-[linear-gradient(90deg,transparent_22%,var(--tb)_40%)]" />}
       {d.bg.anim === "spotlight" && <div aria-hidden className="eu-spot -z-10" />}

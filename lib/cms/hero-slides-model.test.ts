@@ -71,4 +71,8 @@ test("καμβάς: λευκή κάρτα μόνο σε φωτογραφία π�
   assert.deepEqual([look[0].opacity, look[0].shadow, look[0].flip], [0.4, 2, true]);
   assert.deepEqual([look[1].opacity, look[1].shadow, look[1].flip], [undefined, undefined, undefined]);
   assert.deepEqual([look[2].opacity, look[2].flip], [0.05, undefined]);
+  // γωνίες / περίγραμμα / κλείδωμα
+  const fx = normalizeCanvas([{ ...base, radius: 500, borderColor: "#FFFFFF", borderW: 99, locked: true }, { ...base, id: "b", borderColor: "red", borderW: 4, locked: "yes" }]);
+  assert.deepEqual([fx[0].radius, fx[0].borderColor, fx[0].borderW, fx[0].locked], [120, "#ffffff", 20, true]);
+  assert.deepEqual([fx[1].radius, fx[1].borderColor, fx[1].borderW, fx[1].locked], [undefined, undefined, undefined, undefined]);
 });

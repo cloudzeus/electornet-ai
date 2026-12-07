@@ -49,3 +49,11 @@ test("ελεύθερη θέση και μέγεθος: μόνο γνωστά σ�
   assert.deepEqual(bannerFree({ title: { x: 33.333, y: 400, s: 9 }, nope: { x: 1, y: 1, s: 1 }, price: { x: "a", y: 1 }, logo: { x: 10, y: 20 } }), { title: { x: 33.3, y: 250, s: 3 }, logo: { x: 10, y: 20, s: 1 } });
   assert.deepEqual(bannerFree(null), {});
 });
+
+test("θέση εικόνας φόντου: μόνο γνωστές θέσεις, το κέντρο δεν αποθηκεύεται", () => {
+  const pos = (p: unknown) => normalizeBannerDesign({ bg: { pos: p } })!.bg.pos;
+  assert.equal(pos("top"), "top");
+  assert.equal(pos("right-bottom"), "right-bottom");
+  assert.equal(pos("center"), undefined);
+  assert.equal(pos("50% 10%"), undefined);
+});
