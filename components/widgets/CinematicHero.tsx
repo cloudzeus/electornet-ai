@@ -8,8 +8,8 @@ import Link from "next/link";
 import { Pause, Play, ArrowRight } from "lucide-react";
 import gsap from "gsap";
 import type { HeroSlide } from "@/lib/data/types";
-import type { HeroCanvasElement } from "@/lib/cms/hero-slides-model";
-import { CANVAS_FONTS, CANVAS_SHADOWS, canvasElFor, canvasFramed, patchCanvasEl } from "@/lib/cms/hero-slides-model";
+import type { CanvasDevice, HeroCanvasElement, HeroTileDesign } from "@/lib/cms/hero-slides-model";
+import { AREA_CSS, TILE_W, CANVAS_FONTS, CANVAS_SHADOWS, canvasElFor, canvasFramed, canvasImageW, patchCanvasEl } from "@/lib/cms/hero-slides-model";
 import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
 import { StickerSvg } from "@/components/stickers/StickerSvg";
 import { useDevice } from "@/components/fluid/DeviceProvider";
@@ -59,12 +59,12 @@ function HeroBackdrop({ s, first }: { s: HeroSlide; first: boolean }) {
 
 /** Σύνδεση με τον editor (καρτέλα «Σχεδίαση»): ίδιο CinematicHero γίνεται ο ίδιος ο καμβάς — καμία ξεχωριστή
  * προσομοίωση, ώστε η προεπισκόπηση να ταιριάζει πάντα 1-προς-1 με ό,τι θα δει ο πελάτης. */
-export interface HeroEditCanvas { selectedId: string | null; onSelect: (id: string | null) => void; onCommit: (next: HeroCanvasElement) => void; /** ποια συσκευή επεξεργάζεται τώρα ο διαχειριστής — αλλάζει x/y/s/rot/w ή το αντίστοιχο el.mobile.* */ device: "desktop" | "mobile" }
+export interface HeroEditCanvas { selectedId: string | null; onSelect: (id: string | null) => void; onCommit: (next: HeroCanvasElement) => void; /** ποια συσκευή επεξεργάζεται τώρα ο διαχειριστής — αλλάζει x/y/s/rot/w ή το αντίστοιχο el.mobile.* */ device: CanvasDevice }
 
 /** Λαβές σύρσιμου/αλλαγής μεγέθους/περιστροφής πάνω σε ένα στοιχείο — ίδια μαθηματικά ανεξάρτητα από την κλίμακα του
  * γονέα (ScaledPreview): οι υπολογισμοί % διαβάζουν ζωντανά bounding rects, όχι σταθερές τιμές. `base` είναι το
  * αρχικό στοιχείο (με το δικό του el.mobile, πριν τη συγχώνευση) — ώστε η αποθήκευση να ξέρει πού να γράψει. */
-function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCanvasElement, device: "desktop" | "mobile", edit: HeroEditCanvas | undefined) {
+function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCanvasElement, device: CanvasDevice, edit: HeroEditCanvas | undefined) {
   const el = canvasElFor(base, device);
   const dragFrom = (e: React.PointerEvent) => {
     if (!edit) return;
@@ -86,7 +86,7 @@ function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCa
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
-  const resizeFrom = (e: React.PointerEvent) => {
+  const resizeFrom = (e: React.PointerEvent, axis?: "x" | "y") => {
     if (!edit) return;
     e.stopPropagation();
     const n = ref.current, parent = n?.parentElement;
@@ -104,12 +104,26 @@ function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCa
       window.addEventListener("pointerup", up);
       return;
     }
+    if (el.kind === "area") {
+      // περιοχή φόντου: οι γωνίες αλλάζουν πλάτος και ύψος χωριστά (άρα και την αναλογία), γύρω από το κέντρο της
+      const rect = parent.getBoundingClientRect(), r0 = n.getBoundingClientRect(), ax = r0.left + r0.width / 2, ay = r0.top + r0.height / 2, k = el.s || 1;
+      let nw = el.w ?? 100, nh = el.h ?? 100;
+      const move = (ev: PointerEvent) => {
+        if (axis !== "y") nw = Math.round(Math.min(300, Math.max(2, ((Math.abs(ev.clientX - ax) * 2) / k / rect.width) * 100)));
+        if (axis !== "x") nh = Math.round(Math.min(300, Math.max(2, ((Math.abs(ev.clientY - ay) * 2) / k / rect.height) * 100)));
+        n.style.width = `${nw}%`; n.style.height = `${nh}%`;
+      };
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); n.style.width = ""; n.style.height = ""; edit.onCommit({ ...base, w: nw, h: nh }); /* shortcut: ίδιο μέγεθος σε υπολογιστή και κινητό, χωριστό θέλει h στο mobile override */ };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      return;
+    }
     const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const startDist = Math.max(1, Math.hypot(e.clientX - cx, e.clientY - cy));
     const baseS = el.s;
     let ns = baseS;
     const move = (ev: PointerEvent) => {
-      ns = Math.round(Math.min(3, Math.max(0.3, baseS * (Math.hypot(ev.clientX - cx, ev.clientY - cy) / startDist))) * 100) / 100;
+      ns = Math.round(Math.min(12, Math.max(0.05, baseS * (Math.hypot(ev.clientX - cx, ev.clientY - cy) / startDist))) * 100) / 100;
       n.style.transform = `translate(-50%,-50%) rotate(${el.rot}deg) scale(${ns})`;
     };
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); edit.onCommit(patchCanvasEl(base, device, { s: ns })); };
@@ -138,14 +152,26 @@ function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCa
 }
 
 /** Λαβές επιλεγμένου στοιχείου (αλλαγή μεγέθους/πλαισίου + περιστροφή), μόνο σε edit mode. */
-function EditHandles({ selected, locked, label, onResize, onRotate }: { selected: boolean; locked?: boolean; /** τι είναι το στοιχείο («Κείμενο», «Εικόνα»…), για να ξέρεις τι έχεις πιάσει */ label: string; onResize: (e: React.PointerEvent) => void; onRotate: (e: React.PointerEvent) => void }) {
+function EditHandles({ selected, locked, label, s, onResize, onRotate, sides }: { /** περιοχή φόντου: λαβές και στο κέντρο κάθε πλευράς (μόνο πλάτος ή μόνο ύψος) */ sides?: boolean; /** κλίμακα του στοιχείου: οι λαβές αντισταθμίζονται (zoom 1/s) ώστε να μένουν ίδιο μέγεθος στην οθόνη */ s: number; selected: boolean; locked?: boolean; /** τι είναι το στοιχείο («Κείμενο», «Εικόνα»…), για να ξέρεις τι έχεις πιάσει */ label: string; onResize: (e: React.PointerEvent, axis?: "x" | "y") => void; onRotate: (e: React.PointerEvent) => void }) {
   if (!selected) return null;
+  const k = sx({ zoom: 1 / s });
+  const dot = `${k.className} absolute size-3.5 rounded-[4px] bg-white border-2 border-eu-blue shadow-sm`;
   return (
     <>
-      <span className="pointer-events-none absolute left-0 -top-7 rounded-md bg-eu-blue px-1.5 py-0.5 font-sans font-bold not-italic leading-none whitespace-nowrap text-white text-[length:var(--fs-12)]">{label}{locked ? " · κλειδωμένο" : ""}</span>
+      {k.node}
+      <span className={`${k.className} pointer-events-none absolute left-0 -top-7 rounded-md bg-eu-blue px-1.5 py-0.5 font-sans font-bold not-italic leading-none whitespace-nowrap text-white text-[length:var(--fs-12)]`}>{label}{locked ? " · κλειδωμένο" : ""}</span>
       {!locked && <>
-      <span onPointerDown={onResize} className="absolute -right-2 -bottom-2 size-5 rounded-[5px] bg-white border-2 border-eu-blue cursor-nwse-resize" />
-      <span onPointerDown={onRotate} className="absolute left-1/2 -top-7 -translate-x-1/2 size-4 rounded-full bg-eu-blue cursor-grab before:absolute before:left-1/2 before:top-full before:w-px before:h-3 before:bg-eu-blue before:-translate-x-1/2" />
+        {/* τέσσερις γωνίες, πάνω στο ίδιο το πλαίσιο της εικόνας: όποια κι αν πιάσεις, αλλάζει το μέγεθος γύρω από το κέντρο */}
+        <span onPointerDown={onResize} className={`${dot} -left-2 -top-2 cursor-nwse-resize`} />
+        <span onPointerDown={onResize} className={`${dot} -right-2 -top-2 cursor-nesw-resize`} />
+        <span onPointerDown={onResize} className={`${dot} -left-2 -bottom-2 cursor-nesw-resize`} />
+        <span onPointerDown={onResize} className={`${dot} -right-2 -bottom-2 cursor-nwse-resize`} />
+        {sides && <>
+          <span onPointerDown={(e) => onResize(e, "x")} title="Πλάτος" className={`${dot} -left-2 top-1/2 -translate-y-1/2 cursor-ew-resize`} />
+          <span onPointerDown={(e) => onResize(e, "x")} title="Πλάτος" className={`${dot} -right-2 top-1/2 -translate-y-1/2 cursor-ew-resize`} />
+          <span onPointerDown={(e) => onResize(e, "y")} title="Ύψος" className={`${dot} left-1/2 -translate-x-1/2 -bottom-2 cursor-ns-resize`} />
+        </>}
+        <span onPointerDown={onRotate} title="Περιστροφή" className={`${k.className} absolute left-1/2 -top-8 -translate-x-1/2 size-4 rounded-full bg-eu-blue cursor-grab before:absolute before:left-1/2 before:top-full before:w-px before:h-3 before:bg-eu-blue before:-translate-x-1/2`} />
       </>}
     </>
   );
@@ -156,10 +182,23 @@ function EditHandles({ selected, locked, label, onResize, onRotate }: { selected
  * στοιχείο πάνω στο σημείο του, η περιστροφή/κλίμακα μπαίνουν μετά ώστε να γίνονται γύρω από αυτό το κέντρο.
  * `edit`: όταν δοθεί, το ίδιο στοιχείο γίνεται σύρσιμο/επιλέξιμο — η καρτέλα «Σχεδίαση» δεν ζωγραφίζει δικό της
  * καμβά, χρησιμοποιεί ακριβώς αυτό το rendering ώστε η προεπισκόπηση να ταιριάζει πάντα με το site. */
-function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: { base: HeroCanvasElement; device: "desktop" | "mobile"; reducedMotion: boolean; saveData: boolean; edit?: HeroEditCanvas }) {
+function CanvasElementVariant({ base, device, reducedMotion, saveData, edit, unit }: { /** πλακίδιο: πλάτος σχεδίασης σε px· τα γράμματα γίνονται ποσοστό του πλάτους (cqi) αντί για σταθερά px */ unit?: number; base: HeroCanvasElement; device: CanvasDevice; reducedMotion: boolean; saveData: boolean; edit?: HeroEditCanvas }) {
   const el = canvasElFor(base, device);
   const ref = useRef<HTMLDivElement>(null);
   const selected = edit?.selectedId === base.id;
+  // ποτέ κάτω από 11px: σε κινητό το ποσοστό θα έβγαζε γράμματα που δεν διαβάζονται
+  const fs = (px: number) => (unit ? `max(0.6875rem, ${Math.round((px / unit) * 10000) / 100}cqi)` : px);
+  // αναλογίες της ίδιας της φωτογραφίας (πλάτος/ύψος), μόλις φορτώσει: το πλαίσιο αγκαλιάζει την εικόνα αντί για σταθερό 3:4
+  const [nat, setNat] = useState<number>();
+  useEffect(() => {
+    const i = el.kind === "image" ? ref.current?.querySelector("img") : null;
+    if (!i) return;
+    const read = () => { if (i.naturalWidth && i.naturalHeight) setNat(i.naturalWidth / i.naturalHeight); };
+    // ήδη φορτωμένη (cache): το load δεν θα ξαναέρθει
+    const raf = i.complete ? requestAnimationFrame(read) : 0;
+    i.addEventListener("load", read);
+    return () => { cancelAnimationFrame(raf); i.removeEventListener("load", read); };
+  }, [el.kind, el.content]);
   const { dragFrom, resizeFrom, rotateFrom } = useCanvasDrag(ref, base, device, edit);
   // Η θέση/περιστροφή/κλίμακα ΔΕΝ μπορούν να μοιράζονται το ίδιο `transform` με την κίνηση σε βρόχο (eu-sticker-*):
   // τα keyframes του ELEMENT_ANIMS γράφουν δικό τους `transform` και θα έσβηναν το translate/rotate/scale του
@@ -170,17 +209,19 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
   // οι γωνίες μπαίνουν τελευταίες στο className ώστε να νικούν τη δική τους προεπιλογή κάθε είδους
   const rad = el.radius !== undefined ? sx({ borderRadius: el.radius }) : null;
   const unopt = el.content.startsWith("http");
-  const editCls = edit ? `cursor-grab active:cursor-grabbing select-none ${el.locked ? "!cursor-default" : ""} ${selected ? "outline outline-2 outline-eu-blue outline-offset-4" : "outline outline-1 outline-transparent hover:outline-white/60"}` : "";
+  // το περίγραμμα επιλογής μένει λεπτό όσο κι αν μεγεθυνθεί το στοιχείο
+  const ol = edit && selected ? sx({ outlineWidth: `${2 / el.s}px`, outlineOffset: `${2 / el.s}px` }) : null;
+  const editCls = edit ? `cursor-grab active:cursor-grabbing select-none ${el.locked ? "!cursor-default" : ""} ${selected ? `outline outline-eu-blue ${ol?.className ?? ""}` : "outline outline-1 outline-transparent hover:outline-white/60"}` : "";
   const onDown = edit ? dragFrom : undefined;
   // σε πραγματικό ποντίκι/trackpad (όχι στον αυτοματισμό δοκιμών) το native «σύρε το επιλεγμένο κείμενο» του browser
   // (dragstart) μπορεί να «κλέψει» το gesture πριν προλάβει το δικό μας pointer-drag· το μπλοκάρουμε ρητά.
-  const noNativeDrag = edit ? { draggable: false as const, onDragStart: (e: React.DragEvent) => e.preventDefault() } : {};
-  const handles = <>{rad?.node}<EditHandles selected={selected} locked={el.locked} label={el.productId ? "Προϊόν" : { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί" }[el.kind]} onResize={resizeFrom} onRotate={rotateFrom} /></>;
+  const noNativeDrag = edit ? { "data-cel": "", draggable: false as const, onDragStart: (e: React.DragEvent) => e.preventDefault() } : {};
+  const handles = <>{rad?.node}{ol?.node}<EditHandles s={el.s} selected={selected} locked={el.locked} label={el.productId ? "Προϊόν" : { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί", area: "Περιοχή φόντου" }[el.kind]} onResize={resizeFrom} onRotate={rotateFrom} sides={el.kind === "area"} /></>;
   if (el.kind === "text") {
     const font = CANVAS_FONTS.find((f) => f.key === el.font)?.css ?? CANVAS_FONTS[0].css;
     // edit mode: αόρατο «περιθώριο» γύρω από το κείμενο μεγαλώνει την περιοχή σύρσιμου (δύσκολο να «πιάσεις» λεπτό
     // κείμενο ακριβώς πάνω στα γράμματα) — content-box ώστε να ΜΗΝ τρώει το πλάτος που όρισε ο διαχειριστής (el.w)
-    const txt = sx({ fontFamily: font, fontSize: el.size ?? 16, fontWeight: el.weight ?? 800, fontStyle: el.italic ? "italic" : undefined, textAlign: el.align ?? "left", color: el.color ?? "#ffffff", width: el.w ? `${el.w}%` : undefined, maxWidth: el.w ? undefined : "80cqi", whiteSpace: el.reveal === "typewriter" ? undefined : "pre-wrap", lineHeight: 1.15, ...(el.bg ? { background: el.bg, borderRadius: "0.25em" } : {}), ...(edit ? { padding: "0.5em 0.6em", boxSizing: "content-box" } : el.bg ? { padding: "0.3em 0.5em", boxSizing: "content-box" } : {}) });
+    const txt = sx({ fontFamily: font, fontSize: fs(el.size ?? 16), fontWeight: el.weight ?? 800, fontStyle: el.italic ? "italic" : undefined, textAlign: el.align ?? "left", color: el.color ?? "#ffffff", width: el.w ? `${el.w}%` : undefined, maxWidth: el.w ? undefined : "80cqi", whiteSpace: el.reveal === "typewriter" ? undefined : "pre-wrap", lineHeight: el.lh ?? 1.15, letterSpacing: el.ls ? `${el.ls}em` : undefined, textTransform: el.upper ? "uppercase" : undefined, ...(el.bg ? { background: el.bg, borderRadius: "0.25em" } : {}), ...(edit ? { padding: "0.5em 0.6em", boxSizing: "content-box" } : el.bg ? { padding: "0.3em 0.5em", boxSizing: "content-box" } : {}) });
     const inner = el.reveal === "typewriter" ? (() => {
       const chars = Math.max(1, el.content.length);
       const tw = sx({ "--eu-tw-chars": `${chars}ch`, "--eu-tw-steps": chars });
@@ -190,9 +231,25 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
   }
   if (el.kind === "button") {
     const font = CANVAS_FONTS.find((f) => f.key === el.font)?.css ?? CANVAS_FONTS[0].css;
-    const btn = sx({ fontFamily: font, fontSize: el.size ?? 15, fontWeight: el.weight ?? 800, color: el.color || undefined });
-    const link = <Link href={el.href || "#"} className={`inline-flex items-center gap-2 rounded-full bg-eu-yellow text-eu-navy px-5 py-2.5 min-h-11 whitespace-nowrap ${btn.className}`}>{btn.node}{el.content}<ArrowRight className="size-4" aria-hidden /></Link>;
+    const btn = sx({ fontFamily: font, fontSize: fs(el.size ?? 15), fontWeight: el.weight ?? 800, color: el.color || undefined, background: el.bg || undefined });
+    const link = <Link href={el.href || "#"} className={`inline-flex items-center gap-2 rounded-full bg-eu-yellow text-eu-navy whitespace-nowrap ${unit ? "px-[1.3em] py-[0.6em]" : "px-5 py-2.5 min-h-11"} ${btn.className}`}>{btn.node}{el.content}<ArrowRight className={unit ? "size-[1em]" : "size-4"} aria-hidden /></Link>;
     return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{animSx ? <span className={animSx.className}>{animSx.node}{link}</span> : link}{handles}</div>;
+  }
+  if (el.kind === "area") {
+    // περιοχή φόντου: κουτί σε % του καμβά με χρώμα ή/και εικόνα (μία φορά ή σε επανάληψη) και σχήμα. Το φόντο μπαίνει σε
+    // εσωτερικό κουτί, ώστε το κόψιμο του σχήματος να μην κόβει τις λαβές του editor.
+    const rep = el.repeat, t = el.tile ?? 25;
+    const size = sx({ width: `${el.w ?? 100}%`, height: `${el.h ?? 100}%` });
+    const fill = sx({ backgroundColor: el.bg ?? (el.content ? undefined : "#f1c400"), ...(el.content ? { backgroundImage: `url("${el.content.replace(/["\\\n]/g, "")}")`, backgroundRepeat: rep === "x" ? "repeat-x" : rep === "y" ? "repeat-y" : rep === "xy" ? "repeat" : "no-repeat", backgroundSize: rep === "y" ? `auto ${t}%` : rep ? `${t}% auto` : "cover", backgroundPosition: "center" } : {}), ...AREA_CSS[el.shape ?? "rect"] });
+    // επανάληψη σε μία κατεύθυνση με κομμένο το διάφανο περιθώριο του αρχείου: το CSS background δεν κόβει το πλακίδιο, άρα
+    // μπαίνουν αληθινά πλακίδια κολλητά το ένα στο άλλο (αλλιώς κάθε αντίγραφο αφήνει κενό όσο το περιθώριο).
+    const c = el.crop, tiles = c && el.content && (rep === "x" || rep === "y") ? (() => {
+      const tile = sx(rep === "x" ? { flex: `0 0 ${t}%`, aspectRatio: String(c.ar) } : { flex: `0 0 ${t}%`, aspectRatio: String(c.ar), height: `${t}%` });
+      const cs = sx({ objectPosition: `${c.x}% ${c.y}%`, transformOrigin: `${c.x}% ${c.y}%`, transform: `scale(${c.zoom})` });
+      const bgc = sx({ backgroundColor: el.bg, ...AREA_CSS[el.shape ?? "rect"] });
+      return <span aria-hidden className={`absolute inset-0 rounded-[inherit] overflow-hidden flex ${rep === "y" ? "flex-col" : ""} items-center justify-center ${bgc.className} ${animSx?.className ?? ""}`}>{bgc.node}{tile.node}{cs.node}{Array.from({ length: Math.ceil(100 / t) + 2 }, (_, i) => <span key={i} className={`relative overflow-hidden ${tile.className}`}><Image src={el.content} alt="" fill sizes="50vw" className={`object-cover ${cs.className}`} unoptimized={unopt} /></span>)}</span>;
+    })() : null;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${size.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{size.node}{fill.node}{animSx?.node}{tiles ?? <span aria-hidden className={`absolute inset-0 rounded-[inherit] ${fill.className} ${animSx?.className ?? ""}`} />}{handles}</div>;
   }
   if (el.kind === "sticker") {
     if (!el.stickerParams) return null;
@@ -210,9 +267,14 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
       </div>
     );
   }
-  // image
-  const box = sx({ width: "22cqi", aspectRatio: "3/4" });
-  const image = <Image src={el.content} alt="" fill sizes="(max-width: 1024px) 40vw, 22vw" className={`object-contain rounded-[inherit] ${el.cutout ? "eu-cutout-shadow-dark" : ""} ${el.flip ? "-scale-x-100" : ""}`} unoptimized={unopt} />;
+  // image: το πλαίσιο έχει τις αναλογίες της περικοπής ή της ίδιας της φωτογραφίας. Το πλάτος κρατά το ορατό μέγεθος που
+  // είχε η εικόνα στο παλιό σταθερό κουτί 22cqi × 3:4, ώστε τα υπάρχοντα slides να μην αλλάξουν μέγεθος.
+  const ar = el.crop?.ar ?? nat ?? 0.75;
+  const box = sx({ width: `${canvasImageW(ar)}cqi`, aspectRatio: String(ar) });
+  const c = el.crop, cropSx = c ? sx({ objectPosition: `${c.x}% ${c.y}%`, transformOrigin: `${c.x}% ${c.y}%`, transform: `scale(${el.flip ? -c.zoom : c.zoom}, ${c.zoom})` }) : null;
+  const img = <Image src={el.content} alt="" fill sizes="(max-width: 1024px) 40vw, 22vw" className={`rounded-[inherit] ${cropSx ? `object-cover ${cropSx.className}` : `object-contain ${el.flip ? "-scale-x-100" : ""}`} ${el.cutout ? "eu-cutout-shadow-dark" : ""}`} unoptimized={unopt} />;
+  // η περικοπή κόβει μέσα σε δικό της κουτί, ώστε οι λαβές του editor (έξω από το πλαίσιο) να μένουν ορατές
+  const image = cropSx ? <div className="relative size-full overflow-hidden rounded-[inherit]">{cropSx.node}{img}</div> : img;
   return (
     <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${box.className} ${canvasFramed(el) ? "rounded-xl bg-white p-[6%]" : ""} ${editCls} ${rad?.className ?? ""}`}>
       {pos.node}{box.node}
@@ -225,14 +287,44 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
 /** Στον επεξεργαστή: μόνο η συσκευή που βλέπει τώρα ο διαχειριστής (edit.device). Στη βιτρίνα, χωρίς παράκαμψη
  * κινητού: ένα rendering (ίδιο παντού). Με παράκαμψη: ΔΥΟ, εναλλάξ ανά πλάτος container — ίδιο breakpoint @md με τα
  * υπόλοιπα container queries του hero — ώστε να αλλάζει αυτόματα με το πραγματικό πλάτος, όχι με toggle. */
-function CanvasElement({ el, reducedMotion, saveData, edit }: { el: HeroCanvasElement; reducedMotion: boolean; saveData: boolean; edit?: HeroEditCanvas }) {
-  if (edit) return <CanvasElementVariant base={el} device={edit.device} reducedMotion={reducedMotion} saveData={saveData} edit={edit} />;
-  if (!el.mobile) return <CanvasElementVariant base={el} device="desktop" reducedMotion={reducedMotion} saveData={saveData} />;
+function CanvasElement({ el, reducedMotion, saveData, edit, unit }: { el: HeroCanvasElement; reducedMotion: boolean; saveData: boolean; edit?: HeroEditCanvas; unit?: number }) {
+  if (edit) return <CanvasElementVariant base={el} device={edit.device} reducedMotion={reducedMotion} saveData={saveData} edit={edit} unit={unit} />;
+  if (!el.mobile && !el.tablet) return <CanvasElementVariant base={el} device="desktop" reducedMotion={reducedMotion} saveData={saveData} unit={unit} />;
+  // tablet = πλάτος banner από @md έως @3xl (448–768px)· κάτω από @md το κινητό, πάνω ο υπολογιστής. Όποια συσκευή δεν έχει δική της θέση, παίρνει του υπολογιστή.
   return (
     <>
-      <div className="contents @md:hidden"><CanvasElementVariant base={el} device="mobile" reducedMotion={reducedMotion} saveData={saveData} /></div>
-      <div className="hidden @md:contents"><CanvasElementVariant base={el} device="desktop" reducedMotion={reducedMotion} saveData={saveData} /></div>
+      {el.mobile && <div className="contents @md:hidden"><CanvasElementVariant base={el} device="mobile" reducedMotion={reducedMotion} saveData={saveData} unit={unit} /></div>}
+      {el.tablet && <div className="hidden @md:contents @3xl:hidden"><CanvasElementVariant base={el} device="tablet" reducedMotion={reducedMotion} saveData={saveData} unit={unit} /></div>}
+      <div className={el.mobile && el.tablet ? "hidden @3xl:contents" : el.tablet ? "contents @md:hidden @3xl:contents" : "hidden @md:contents"}><CanvasElementVariant base={el} device="desktop" reducedMotion={reducedMotion} saveData={saveData} unit={unit} /></div>
     </>
+  );
+}
+
+/** Τα ελεύθερα στοιχεία ενός banner πάνω στο ίδιο το banner: ο γονιός πρέπει να είναι `relative` και `@container`. */
+export function CanvasLayer({ canvas, edit, unit }: { canvas?: HeroCanvasElement[]; edit?: HeroEditCanvas; unit: number }) {
+  const { reducedMotion, saveData } = useDevice();
+  if (!canvas?.length) return null;
+  return <>{canvas.slice().sort((a, b) => a.z - b.z).map((el) => <CanvasElement key={el.id} el={el} reducedMotion={reducedMotion} saveData={saveData} edit={edit} unit={unit} />)}</>;
+}
+
+/**
+ * Πλακίδιο δεξιά του hero (πάνω ή κάτω) σχεδιασμένο στον καμβά: ίδια στοιχεία και ίδιος κώδικας με τη «Σχεδίαση» των
+ * slides. Σταθερές αναλογίες (5:4, ή 5:2 το φαρδύ κάτω) και μεγέθη σε ποσοστό πλάτους → ό,τι στήνεται στη διαχείριση
+ * φαίνεται ίδιο σε κάθε οθόνη. Αν η θέση είναι ψηλότερη, το σχέδιο κεντράρεται πάνω στο χρώμα φόντου του.
+ */
+export function HeroTileCanvas({ design, wide, edit }: { design: HeroTileDesign; /** κάτω δεξιά: φαρδύ 5:2 */ wide?: boolean; /** διαχείριση: το πλακίδιο γίνεται ο καμβάς */ edit?: HeroEditCanvas }) {
+  const { reducedMotion, saveData } = useDevice();
+  const bg = design.bgColor ? sx({ background: design.bgColor }) : null;
+  const label = design.canvas.find((e) => e.kind === "text" || e.kind === "button")?.content || "Δες περισσότερα";
+  return (
+    <div className={`relative h-full grid content-center overflow-hidden rounded-lg shadow-[var(--shadow-card)] ${bg?.className ?? "bg-eu-navy-2"}`}>
+      {bg?.node}
+      <div data-canvas-stage onPointerDown={edit ? () => edit.onSelect(null) : undefined} onClickCapture={edit ? (e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); } : undefined} className={`[container-type:inline-size] relative isolate w-full ${edit ? "" : "overflow-clip"} ${wide ? "aspect-[5/2]" : "aspect-[5/4]"}`}>
+        {design.canvas.slice().sort((a, b) => a.z - b.z).map((el) => <CanvasElement key={el.id} el={el} reducedMotion={reducedMotion} saveData={saveData} edit={edit} unit={TILE_W} />)}
+      </div>
+      {/* όλο το πλακίδιο σύνδεσμος: πάνω από τα στοιχεία, άρα τα δικά τους κουμπιά γίνονται διακοσμητικά */}
+      {!edit && design.href && <Link href={design.href} aria-label={label} className="absolute inset-0 z-[300] rounded-lg focus-visible:outline-2 focus-visible:outline-eu-yellow" />}
+    </div>
   );
 }
 
@@ -252,6 +344,7 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
   const anim = changed && !reducedMotion;
   // αρχική απόκρυψη ως κλάση (όχι style attribute — CSP)· το GSAP μετά γράφει opacity στο element.style, που υπερισχύει
   const hidden = anim ? "opacity-0" : "";
+  const hid = (k: NonNullable<HeroSlide["hide"]>[number]) => !!s?.hide?.includes(k);
   const chars = sx({ "--chars": Math.max(6, ...s.title.map((l) => l.length)) });
   // απόχρωση kicker/κύριο κουμπί — χωρίς τιμή, το σταθερό κίτρινο branding (κλάση bg-eu-yellow)
   const accentSx = s.accentColor ? sx({ background: s.accentColor }) : null;
@@ -357,9 +450,9 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
         {/* text */}
         <div className="relative z-10 px-4 pt-4 @md:p-7 @lg:px-[5cqi] @lg:pt-[6cqh] @lg:pb-0 text-white max-w-[40rem] self-start">
           {accentSx?.node}
-          <div data-copy className={`${hidden} inline-flex items-center gap-2 self-start ${accentSx ? accentSx.className : "bg-eu-yellow"} text-eu-navy font-extrabold text-[length:var(--fs-13)] tracking-wide px-2.5 py-1.5 rounded-sm mb-[3cqh]`}>{s.kicker}</div>
+          {!hid("kicker") && <div data-copy className={`${hidden} inline-flex items-center gap-2 self-start ${accentSx ? accentSx.className : "bg-eu-yellow"} text-eu-navy font-extrabold text-[length:var(--fs-13)] tracking-wide px-2.5 py-1.5 rounded-sm mb-[3cqh]`}>{s.kicker}</div>}
           {chars.node}
-          <h1 className={`m-0 font-heading font-extrabold text-[color:var(--hero-title,inherit)] [--col:150] @lg:[--col:82] ${s.price ? "text-[length:clamp(1.625rem,min(8cqi,8cqh,calc(var(--col)*0.72cqi/var(--chars))),3rem)]" : "text-[length:clamp(1.75rem,min(11cqi,12.5cqh,calc(var(--col)*1cqi/var(--chars))),5rem)]"} leading-[0.98] tracking-[-0.035em] mb-[3cqh] ${chars.className}`}>
+          <h1 className={`${hid("title") ? "sr-only " : ""}m-0 font-heading font-extrabold text-[color:var(--hero-title,inherit)] [--col:150] @lg:[--col:82] ${s.price ? "text-[length:clamp(1.625rem,min(8cqi,8cqh,calc(var(--col)*0.72cqi/var(--chars))),3rem)]" : "text-[length:clamp(1.75rem,min(11cqi,12.5cqh,calc(var(--col)*1cqi/var(--chars))),5rem)]"} leading-[0.98] tracking-[-0.035em] mb-[3cqh] ${chars.className}`}>
             {s.title.map((line, k) => (
               <span key={k} className="block">
                 {line.split(" ").map((w, j) => (
@@ -370,7 +463,7 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
               </span>
             ))}
           </h1>
-          {s.price ? (
+          {hid("body") ? null : s.price ? (
             // τιμή μέσα στο μήνυμα (αίτημα 1/12: δυσδιάκριτη ως χάπι κάτω από το προϊόν)· η περιγραφή δίνει τη θέση της
             <div data-copy className={`mb-[3cqh] ${hidden}`}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 @lg:gap-x-4">
@@ -389,7 +482,7 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
               {s.body}
             </p>
           )}
-          <div data-copy className={`flex flex-wrap gap-2 mb-[3cqh] ${hidden}`}>
+          {!hid("buttons") && <div data-copy className={`flex flex-wrap gap-2 mb-[3cqh] ${hidden}`}>
             <Link href={s.primary.href} className={`group inline-flex items-center gap-2 rounded-full ${accentSx ? accentSx.className : "bg-eu-yellow hover:bg-eu-yellow-dark"} text-eu-navy font-extrabold text-[length:var(--fs-15)] px-5 py-2.5 min-h-11 whitespace-nowrap transition-colors`}>
               {s.primary.label} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
             </Link>
@@ -398,8 +491,8 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
                 {s.secondary.label}
               </Link>
             )}
-          </div>
-          <ul data-copy className={`hidden @6xl:flex flex-wrap gap-x-5 gap-y-1 m-0 p-0 list-none font-semibold text-[length:var(--fs-14)] text-eu-on-dark border-t border-white/15 pt-4 ${hidden}`}>
+          </div>}
+          {!hid("bullets") && <ul data-copy className={`hidden @6xl:flex flex-wrap gap-x-5 gap-y-1 m-0 p-0 list-none font-semibold text-[length:var(--fs-14)] text-eu-on-dark border-t border-white/15 pt-4 ${hidden}`}>
             {s.bullets.map((b, k) => (
               <li key={b} className="flex items-center gap-5">
                 {k > 0 && (
@@ -410,7 +503,7 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
                 {b}
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
 
         {/* slide «άρθρο του blog»: η κάρτα του άρθρου στη θέση του προϊόντος, μέσα στο ίδιο πλαίσιο */}

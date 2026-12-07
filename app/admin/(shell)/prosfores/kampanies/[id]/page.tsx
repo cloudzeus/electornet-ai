@@ -8,7 +8,7 @@ import { getCampaign } from "@/lib/promo/campaigns";
 import { loadCampaignStatus } from "@/lib/promo/campaign-status";
 import { CampaignStatus } from "@/components/admin/promos/CampaignStatus";
 import Link from "next/link";
-import { ChevronLeft, Palette } from "lucide-react";
+import { ChevronLeft, Palette, ImagePlus } from "lucide-react";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { MECHANISM_LABEL, describePromo } from "@/lib/promo/catalog";
 import { ruleScopes } from "@/lib/promo/campaign-core";
@@ -45,6 +45,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           actions={(
             <span className="flex flex-wrap gap-2">
               <Link data-help="campaign.look" href={`/admin/prosfores/kampanies/${data.id}/emfanisi`} className="inline-flex items-center gap-1.5 rounded-full border border-eu-line bg-white px-3.5 min-h-10 font-bold text-eu-ink-2 text-[length:var(--fs-13)] hover:border-eu-navy hover:text-eu-navy"><Palette className="size-4" aria-hidden />Εμφάνιση καμπάνιας</Link>
+              {!["ended", "archived"].includes(data.status) && <Link data-help="campaign.banner" href={`/admin/prosfores/theseis/topothetisi?campaign=${data.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy px-4 min-h-10 font-bold text-white text-[length:var(--fs-13)] hover:bg-eu-blue"><ImagePlus className="size-4" aria-hidden />Νέο banner</Link>}
               {!["ended", "archived"].includes(data.status) && <BannerWizardButton target={{ kind: "campaign", id: data.id, title: data.title, code: data.code, ads: data.banners.length }} defaultOpen={sp.wizard === "1"} />}
               {hasPermission(user, "marketing.newsletter.write") && <NewsletterCreateButton data-help="campaign.newsletter" kind="campaign" sourceId={data.id} />}
             </span>
@@ -77,6 +78,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
       <PromoTabs active="campaigns" title={campaign ? campaign.title : "Νέα καμπάνια"} lead={campaign ? `${campaign.code} · φάκελος προσφορών, landing pages και banners` : "Ο οδηγός σε 5 βήματα: στόχος, budget, περιεχόμενα, προβολή, έλεγχος."}
         actions={campaign ? (
           <span className="flex flex-wrap gap-2">
+            {!["ended", "archived"].includes(campaign.status) && <Link data-help="campaign.banner" href={`/admin/prosfores/theseis/topothetisi?campaign=${campaign.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy px-4 min-h-10 font-bold text-white text-[length:var(--fs-13)] hover:bg-eu-blue"><ImagePlus className="size-4" aria-hidden />Νέο banner</Link>}
             {!["ended", "archived"].includes(campaign.status) && <BannerWizardButton target={{ kind: "campaign", id: campaign.id, title: campaign.title, code: campaign.code, ads: campaign.ads.length }} defaultOpen={sp.wizard === "1"} />}
             {hasPermission(user, "marketing.newsletter.write") && <NewsletterCreateButton data-help="campaign.newsletter" kind="campaign" sourceId={campaign.id} />}
           </span>

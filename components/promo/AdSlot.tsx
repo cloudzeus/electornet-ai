@@ -6,13 +6,22 @@ import { bannerProducts, bannerProductsRotating, bannerSticker, type BannerScope
 import { zonePreviewActive } from "@/lib/promo/zone-preview";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { DesignedBanner } from "./DesignedBanner";
+import { getDesign } from "@/lib/promo/design-library";
+
+/** Σωσμένο σχέδιο του Banner Design κατευθείαν σε ζώνη σελίδας: όπως είναι, χωρίς τοποθέτηση (άρα χωρίς ημερομηνίες, προσφορά και μέτρηση κλικ). */
+export async function DesignSlot({ designKey, bleed = false, perRow, perRowMobile }: { designKey?: string; bleed?: boolean; perRow?: number; perRowMobile?: 1 | 2 }) {
+  const base = (await getDesign(designKey).catch(() => null))?.design;
+  if (!base) return null;
+  const d = perRow || perRowMobile ? { ...base, products: { ...base.products, perRow: perRow ? Math.max(2, Math.min(6, perRow)) : base.products.perRow, perRowMobile: perRowMobile ?? base.products.perRowMobile } } : base;
+  return <aside aria-label="Προωθητική ενέργεια"><DesignedBanner d={d} products={await bannerProducts(d, null).catch(() => [])} shape="wide" sticker={await bannerSticker(d.stickerKey)} bleed={bleed} href={null} /></aside>;
+}
 
 /** Μόνο στην προεπισκόπηση ζωνών της διαχείρισης: σήμα πάνω σε άδεια θέση, με σύνδεσμο για νέο banner. */
 function EmptyZonePreview({ slot }: { slot: string }) {
   const meta = SLOTS.find((s) => s.key === slot);
   return (
     <aside aria-label="Κενή διαφημιστική θέση (προεπισκόπηση)" className="relative">
-      <a href={`/admin/prosfores/theseis/new?slot=${slot}`} target="_blank" rel="noopener" className="flex flex-col items-center justify-center gap-1 text-center min-h-24 rounded-2xl border-2 border-dashed border-eu-blue/50 bg-eu-blue/5 p-4 hover:bg-eu-blue/10">
+      <a href={`/admin/prosfores/theseis/topothetisi?slot=${slot}`} target="_blank" rel="noopener" className="flex flex-col items-center justify-center gap-1 text-center min-h-24 rounded-2xl border-2 border-dashed border-eu-blue/50 bg-eu-blue/5 p-4 hover:bg-eu-blue/10">
         <span className="inline-flex items-center gap-1 font-bold text-eu-blue text-[length:var(--fs-14)]"><Plus className="size-4" aria-hidden />Κενή ζώνη: {meta?.label ?? slot}</span>
         <span className="text-eu-blue/70 text-[length:var(--fs-12)]">{meta?.size} · πάτα για νέο banner</span>
       </a>

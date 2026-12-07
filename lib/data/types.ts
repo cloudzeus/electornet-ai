@@ -209,6 +209,8 @@ export interface HeroSlide {
   primary: { label: string; href: string };
   secondary?: { label: string; href: string };
   bullets: string[];
+  /** σταθερά μέρη του slide που ο διαχειριστής έκρυψε: ετικέτα, τίτλος, κείμενο/τιμή, κουμπιά, σημεία */
+  hide?: ("kicker" | "title" | "body" | "buttons" | "bullets")[];
   image: string;
   alt: string;
   /** transparent product cutout that floats in the cinematic hero (v4) */

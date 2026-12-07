@@ -11,7 +11,7 @@ import type { HeroSlide, Product } from "@/lib/data/types";
 import { getServiceList } from "@/lib/services/catalog";
 import { bannerSticker } from "@/lib/promo/banner-products";
 import type { StickerParams } from "@/lib/stickers/model";
-import { DEFAULT_FALLBACK_CATEGORY, DEFAULT_HERO_DOC, athensDay, dealFor, emptySlide, endOfAthensDay, ownSlides, patchSlideText, pickSlides, toHeroSlide, validateSlide, withArticle, type ArticleInfo, type HeroDealMedia, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideText } from "./hero-slides-model";
+import { DEFAULT_FALLBACK_CATEGORY, DEFAULT_HERO_DOC, athensDay, dealFor, emptySlide, endOfAthensDay, ownSlides, patchSlideText, pickSlides, toHeroSlide, validateSlide, withArticle, type ArticleInfo, type HeroDealMedia, type HeroTileDesign, tileWithStickers, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideText } from "./hero-slides-model";
 import { categoryPosts, postsBySlugs, type BlogCard } from "@/lib/blog/store";
 
 /**
@@ -149,7 +149,13 @@ export const getHeroGuide = cache(async (exclude?: string | null): Promise<Artic
 });
 
 /** Τι παίζει σήμερα στο πάνω δεξιά πλακίδιο: προσφορά (προϊόν + λήξη), άρθρο του blog ή εικόνα/βίντεο. */
-export type HeroDayContent = { kind: "deal"; product: Product; endsAt: string } | { kind: "article"; article: ArticleInfo } | { kind: "media"; media: HeroDealMedia };
+export type HeroDayContent = { kind: "deal"; product: Product; endsAt: string } | { kind: "article"; article: ArticleInfo } | { kind: "media"; media: HeroDealMedia } | { kind: "design"; design: HeroTileDesign };
+/** σχεδιασμένο πλακίδιο με τα stickers του λυμένα (σχέδιο ανά κλειδί) */
+async function resolveTile(d: HeroTileDesign): Promise<HeroTileDesign> {
+  const keys = [...new Set(d.canvas.map((el) => el.stickerKey).filter((k): k is string => !!k))];
+  const list = await Promise.all(keys.map(async (k) => [k, await bannerSticker(k).catch(() => null)] as const));
+  return tileWithStickers(d, Object.fromEntries(list.filter(([, v]) => v !== null)) as Record<string, StickerParams>);
+}
 
 /**
  * «Προσφορά ημέρας»: ό,τι διάλεξε ο διαχειριστής για σήμερα (προϊόν, άρθρο ή μέσο)· χωρίς επιλογή — ή με άρθρο που
@@ -161,6 +167,7 @@ async function computeHeroDay(): Promise<HeroDayContent | null> {
   const now = new Date();
   const manual = dealFor(await getPublishedHeroDoc(), now);
   if (manual?.media?.url) return { kind: "media", media: manual.media };
+  if (manual?.design) return { kind: "design", design: await resolveTile(manual.design) };
   if (manual?.postSlug) {
     const art = (await articleInfos([manual.postSlug]))[manual.postSlug];
     if (art) return { kind: "article", article: art };
@@ -208,6 +215,12 @@ export const getHeroServices = cache(async (): Promise<{ title: string; blurb: s
   const ALL_SERVICES = await getServiceList();
   const list = chosen.length ? chosen.map((slug) => ALL_SERVICES.find((x) => x.slug === slug)).filter((x): x is (typeof ALL_SERVICES)[number] => !!x) : ALL_SERVICES.slice(0, 4);
   return list.map((x) => ({ title: x.title, blurb: x.blurb }));
+});
+
+/** Κάτω δεξιά: το σχεδιασμένο πλακίδιο που παίρνει τη θέση της λίστας υπηρεσιών, αν υπάρχει. */
+export const getHeroServicesDesign = cache(async (): Promise<HeroTileDesign | null> => {
+  const d = (await getPublishedHeroDoc())?.servicesDesign;
+  return d ? resolveTile(d) : null;
 });
 
 /** Όλες οι υπηρεσίες (για τον επεξεργαστή). */

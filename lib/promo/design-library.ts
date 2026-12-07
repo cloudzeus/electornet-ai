@@ -48,6 +48,9 @@ export async function designedPlacements(where: { campaignId?: string } = {}): P
  * Μόνο στη διαχείριση — το site δεν τα δείχνει.
  */
 export async function sampleBannerProducts(d: BannerDesign): Promise<BannerProduct[]> {
-  const rows = await db.productOffer.findMany({ where: { promotionId: { not: null } }, orderBy: { price: "desc" }, take: Math.max(4, Math.min(9, d.products.max)), select: { productId: true } });
-  return rows.length ? bannerProductsFresh({ ...d, products: { ...d.products, source: "manual", ids: rows.map((r) => r.productId) } }, null) : [];
+  const take = Math.max(4, Math.min(9, d.products.max));
+  let rows = await db.productOffer.findMany({ where: { promotionId: { not: null } }, orderBy: { price: "desc" }, take, select: { productId: true } });
+  // καμία προσφορά τώρα: δείγμα από τον κατάλογο, για να φαίνεται πώς θα δείχνει το banner (τα προϊόντα είναι μόνο ενδεικτικά)
+  if (!rows.length) rows = (await db.product.findMany({ where: { active: true, price: { gte: 150, lte: 900 } }, orderBy: { price: "desc" }, take: take * 3, select: { id: true } })).map((p) => ({ productId: p.id }));
+  return rows.length ? (await bannerProductsFresh({ ...d, products: { ...d.products, max: 12, source: "manual", ids: rows.map((r) => r.productId) } }, null)).filter((p) => p.image).slice(0, take) : [];
 }

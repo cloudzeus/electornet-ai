@@ -24,7 +24,7 @@ export default async function DesignPage({ params, searchParams }: { params: Pro
   const zones = lib ? all.filter((z) => z.design.designKey === lib.key) : [];
   return (
     <div className="@container grid gap-4 min-w-0">
-      <PromoTabs active="design" title={lib ? lib.name : "Νέο σχέδιο banner"} lead={lib ? "Ρύθμισε τα props αριστερά και δες το αποτέλεσμα δεξιά, όπως στο site." : "Ρύθμισε τα props, δες το αποτέλεσμα σε κάθε συσκευή και αποθήκευσε με ένα όνομα."} />
+      <PromoTabs active="design" title={lib ? lib.name : "Νέο σχέδιο banner"} lead={lib ? "Διάλεξε διαστάσεις, σχεδίασε πάνω στο banner και αποθήκευσε." : "Διάλεξε διαστάσεις, σχεδίασε πάνω στο banner και αποθήκευσε."} />
       <DesignStudio key={lib?.key ?? `new-${from ?? ""}`} designKey={lib?.key ?? null} builtIn={!!lib?.builtIn}
         initial={{ name: lib && !lib.builtIn ? lib.name : "", help: lib && !lib.builtIn ? lib.help : "", design }}
         zones={zones.map((z) => ({ id: z.id, title: z.title, slot: SLOTS.find((s) => s.key === z.slot)?.label ?? z.slot, status: z.status, campaign: z.campaign ? `${z.campaign.code ?? ""} ${z.campaign.title}`.trim() : null }))}

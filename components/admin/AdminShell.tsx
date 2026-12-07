@@ -10,6 +10,7 @@ import { can } from "@/lib/rbac/permissions";
 import { signOut } from "@/lib/auth";
 import { AdminNavLinks } from "./AdminNavLinks";
 import { AdminTitle } from "./AdminTitle";
+import { ConfirmFallback } from "./ConfirmFallback";
 import { DensityToggle } from "./DensityToggle";
 import { PresencePing } from "./PresencePing";
 
@@ -71,6 +72,7 @@ export async function AdminShell({ user, children, title }: { user: { name?: str
           </div>
         </header>
         <main className="eu-container min-w-0 p-4 @md:p-6 grid gap-6 content-start">{children}</main>
+        <ConfirmFallback />
         {/* «Δείξε μου» / σημεία βοήθειας / ?help=… πάνω σε κάθε σελίδα */}
         <Suspense fallback={null}><HelpSpotlight /></Suspense>
         <PresencePing />

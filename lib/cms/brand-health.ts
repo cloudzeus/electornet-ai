@@ -28,6 +28,7 @@ export async function brandHealth(s: BrandStore): Promise<HomeHealth> {
       case "deal-hero": if (!d.deal[b.id] || !d.products[d.deal[b.id]!.productId]) empty[k] = "Δεν υπάρχει ενεργό προϊόν για την «Προσφορά ημέρας»."; break;
       case "promo-grid": if (!d.landings[b.id]?.length) empty[k] = "Δεν υπάρχουν ενεργές σελίδες προσφορών."; break;
       case "ad": {
+        if (b.mode === "design") { if (!b.designKey) empty[k] = "Δεν έχει επιλεγεί σχέδιο."; break; }
         const ad = b.mode === "placement" ? (b.placementId ? await pickAdById(b.placementId, { count: false }).catch(() => null) : null) : await pickAd(b.slot ?? "info-top", { count: false }).catch(() => null);
         if (!ad?.image && !ad?.design) empty[k] = b.mode === "placement" && !b.placementId ? "Δεν έχει επιλεγεί διαφήμιση." : "Δεν υπάρχει ενεργό banner αυτή τη στιγμή.";
         break;

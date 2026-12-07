@@ -1,4 +1,6 @@
 import type { EnergyClass } from "@/lib/data/types";
+// κύκλος εισαγωγών με το μοντέλο του hero (εκείνο διαβάζει ELEMENT_ANIMS από εδώ): και τα δύο τα χρησιμοποιούν μόνο μέσα σε συναρτήσεις
+import { normalizeCanvas, type HeroCanvasElement } from "@/lib/cms/hero-slides-model";
 
 /**
  * Σχεδιασμένο banner (AdPlacement.design): αντί για έτοιμη εικόνα, το banner στήνεται από φόντο (χρώμα / εικόνα /
@@ -121,6 +123,10 @@ export interface BannerDesign {
   free?: Record<string, BannerFree>;
   /** το πλαίσιο της φωτογραφίας προϊόντος στα τετράγωνα post: πλάτος / ύψος σε % του τετραγώνου, λευκό φόντο, περιθώριο, γέμισμα· κενό = του στυλ */
   holder?: BannerHolder;
+  /** ελεύθερα στοιχεία πάνω στο banner (εικόνες, κείμενα, κουμπιά, βίντεο), ίδια με τη «Σχεδίαση» των slides. Θέσεις σε % του banner· χωρίς stickers (το banner έχει δικό του sticker) */
+  canvas?: HeroCanvasElement[];
+  /** λωρίδα χωρίς τα προϊόντα της προσφοράς: μένει μόνο ό,τι σχεδίασες (φόντο, τίτλος, ελεύθερα στοιχεία) */
+  noProducts?: boolean;
   /** σήμα καμπάνιας πάνω αριστερά (π.χ. το «Black Friday»), προαιρετικό */
   logo: string | null;
   /** χρώμα κειμένων: ανοιχτά (για σκούρο φόντο) ή σκούρα */
@@ -159,6 +165,8 @@ export interface BannerProduct { id: string; brand: string; title: string; href:
 export const MAX_BANNER_PRODUCTS = 12;
 const HEX = /^#[0-9a-f]{6}$/i;
 const URL_OK = /^(\/(?!\/)|https:\/\/)/;
+/** πλάτος σχεδίασης (px) για τα γράμματα των ελεύθερων στοιχείων: γίνονται ποσοστό του πλάτους του banner */
+export const BANNER_CANVAS_W = 1000;
 export const DESIGN_KEY = /^[dt]:[a-z0-9α-ω-]{1,60}$/;
 
 export const BANNER_PRESETS: { key: string; label: string; apply: Pick<BannerDesign, "ink" | "accent"> & { bg: Pick<BannerDesign["bg"], "color" | "anim"> } }[] = [
@@ -197,6 +205,8 @@ export function normalizeBannerDesign(x: unknown): BannerDesign | null {
     stickerKey: typeof d.stickerKey === "string" && /^[a-z0-9-]{1,80}$/.test(d.stickerKey) ? d.stickerKey : null,
     stickerPos: STICKER_POSITIONS.some((x) => x.key === d.stickerPos) ? d.stickerPos! : "auto",
     free: bannerFree(d.free), holder: bannerHolder(d.holder),
+    ...(d.noProducts === true ? { noProducts: true } : {}),
+    ...(() => { const canvas = normalizeCanvas(d.canvas).filter((e) => e.kind !== "sticker"); return canvas.length ? { canvas } : {}; })(),
     logo: url(d.logo), ink: d.ink === "dark" ? "dark" : "light", accent: hex(d.accent, D.accent),
     kicker: str(d.kicker, 40), title: str(d.title, 80), body: str(d.body, 160), cta: str(d.cta, 30),
     products: {

@@ -340,7 +340,7 @@ export function CampaignStatus({ data }: { data: StatusData }) {
           </div>
         </>}
       </ConfirmDialog>
-      <ZoneDialog zone={zone} setZone={setZone} home={data.home} promos={data.promotions} rows={rows} check={check} pending={pending} over={over} onToggle={toggle} onSaved={() => router.refresh()} />
+      <ZoneDialog campaignId={data.id} zone={zone} setZone={setZone} home={data.home} promos={data.promotions} rows={rows} check={check} pending={pending} over={over} onToggle={toggle} onSaved={() => router.refresh()} />
     </div>
   );
 }
@@ -370,7 +370,7 @@ function PerfRow({ name, bars, max }: { name: string; bars: Bar[]; max: number }
  * Παράθυρο ζώνης: το περιεχόμενο ΜΙΑΣ θέσης μιας σελίδας, με τα banners της καμπάνιας όπως τα σχεδιάζει το site (ίδιο
  * component, σημερινές τιμές προϊόντων). Οι καρτέλες αλλάζουν θέση. Όταν είναι ανοιχτό, η σελίδα πίσω δεν κυλά.
  */
-function ZoneDialog({ zone, setZone, home, promos, rows, check, pending, over, onToggle, onSaved }: { zone: { slot: string; pick?: string; edit?: boolean } | null; setZone: (z: { slot: string; pick?: string; edit?: boolean } | null) => void; home: StatusData["home"]; promos: StatusData["promotions"]; rows: Row[]; check: TextCheck; pending: boolean; over: boolean; onToggle: (r: Row) => void; onSaved: () => void }) {
+function ZoneDialog({ campaignId, zone, setZone, home, promos, rows, check, pending, over, onToggle, onSaved }: { campaignId: string; zone: { slot: string; pick?: string; edit?: boolean } | null; setZone: (z: { slot: string; pick?: string; edit?: boolean } | null) => void; home: StatusData["home"]; promos: StatusData["promotions"]; rows: Row[]; check: TextCheck; pending: boolean; over: boolean; onToggle: (r: Row) => void; onSaved: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const open = !!zone;
@@ -436,7 +436,7 @@ function ZoneDialog({ zone, setZone, home, promos, rows, check, pending, over, o
               <p className="m-0 flex flex-wrap items-center gap-3 rounded-xl border border-eu-amber/40 bg-eu-amber/10 px-4 py-3 text-eu-ink-2 font-semibold text-[length:var(--fs-14)]">
                 <TriangleAlert className="size-5 shrink-0 text-eu-amber" aria-hidden />
                 <span className="flex-1 basis-80">Η θέση είναι κενή στο site: ο πελάτης δεν βλέπει τίποτα της καμπάνιας εδώ.{mine.length > 0 && " Από κάτω είναι ό,τι έχει ετοιμαστεί."}</span>
-                {!mine.length && <Link href={`/admin/prosfores/theseis/new?slot=${zone.slot}`} className={btn}><Plus className="size-4" aria-hidden />Νέο banner για αυτή τη θέση</Link>}
+                {!mine.length && <Link href={`/admin/prosfores/theseis/topothetisi?slot=${zone.slot}&campaign=${campaignId}`} className={btn}><Plus className="size-4" aria-hidden />Νέο banner για αυτή τη θέση</Link>}
               </p>
             )}
             {mine.map((r, k) => <ZoneBanner key={r.input.id} r={r} order={mine.length > 1 ? k + 1 : null} first={first?.input.id === r.input.id} many={onN > 1} picked={zone.pick === r.input.id} startEdit={zone.pick === r.input.id && !!zone.edit} promos={promos} check={check} pending={pending} over={over} onToggle={onToggle} onSaved={onSaved} onDirty={onDirty} />)}

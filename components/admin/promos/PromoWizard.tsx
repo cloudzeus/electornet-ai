@@ -339,7 +339,8 @@ export function PromoWizard({ initial, names: initialNames, status, code, canApp
           </div>
         )}
 
-        {step === 4 && (
+        {/* και στο πρώτο βήμα: στο τέλος μόνο, έμενε «Χωρίς καμπάνια» και η προσφορά δεν φαινόταν μέσα στην καμπάνια */}
+        {(step === 0 || step === 4) && (
           <label data-help="promo.campaign" className="grid gap-1 rounded-xl border border-eu-line p-3 text-[length:var(--fs-14)] font-bold text-eu-ink">Καμπάνια
             <select value={d.campaignId ?? ""} onChange={(e) => set({ campaignId: e.target.value || null })} className="w-full min-w-0 rounded-lg border border-eu-line bg-white px-3 min-h-11 md:min-h-10 text-[length:var(--fs-14)] font-normal outline-none focus:border-eu-blue">
               <option value="">Χωρίς καμπάνια</option>

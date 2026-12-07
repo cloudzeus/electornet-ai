@@ -7,7 +7,7 @@ import { BANNER_ANIMS, BG_POSITIONS, BG_ZOOMS, DEFAULT_BANNER_DESIGN, MAX_BANNER
  * άρα το site δεν ξέρει τίποτα για επίπεδα. Ποιο prop «ανήκει» πού βγαίνει από σύγκριση, δεν αποθηκεύεται:
  * τιμή ίδια με τη βάση (σχέδιο + καμπάνια) = κληρονομείται· διαφορετική = «Εδώ». Καθαρό αρχείο (χωρίς βάση).
  */
-export type PropValue = string | number | boolean | null | Record<string, unknown>;
+export type PropValue = string | number | boolean | null | Record<string, unknown> | unknown[];
 export type BannerProps = Record<string, PropValue>;
 export type PropGroup = "look" | "text" | "layout";
 export const PROP_GROUPS: { key: PropGroup; label: string; help: string }[] = [
@@ -58,6 +58,8 @@ export const BANNER_PROPS: PropSpec[] = [
   { path: "products.cutout", label: "Φωτογραφία χωρίς φόντο", group: "layout", kind: "toggle" },
   { path: "free", label: "Θέσεις στοιχείων (σύρσιμο)", group: "layout", kind: "hidden" },
   { path: "holder", label: "Πλαίσιο φωτογραφίας", group: "layout", kind: "hidden" },
+  { path: "canvas", label: "Ελεύθερα στοιχεία", group: "layout", kind: "hidden" },
+  { path: "noProducts", label: "Χωρίς προϊόντα (μόνο το σχέδιο)", group: "layout", kind: "toggle" },
 ];
 const SPEC = new Map(BANNER_PROPS.map((s) => [s.path, s]));
 export const propSpec = (path: string) => SPEC.get(path);

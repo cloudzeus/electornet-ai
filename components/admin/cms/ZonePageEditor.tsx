@@ -20,7 +20,7 @@ const stable = (v: unknown): string => (Array.isArray(v) ? `[${v.map(stable).joi
 const zoneOf = (b: BrandBlock) => (b.zone ?? "top") as InfoZone;
 /** Όνομα γραμμής: το είδος και ΤΙ δείχνει (τίτλος, banner, προσφορά, κωδικός κουπονιού). */
 export const blockName = (b: BrandBlock) => {
-  const what = b.title || ("placementTitle" in b && b.placementTitle) || ("promotionName" in b && b.promotionName) || (b.type === "coupon" && b.code) || "";
+  const what = b.title || ("designTitle" in b && b.mode === "design" && b.designTitle) || ("placementTitle" in b && b.placementTitle) || ("promotionName" in b && b.promotionName) || (b.type === "coupon" && b.code) || "";
   return `${BLOCK_INFO[b.type].label}${what ? ` · ${what}` : ""}`;
 };
 const iconBtn = "size-11 md:size-9 shrink-0 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30";

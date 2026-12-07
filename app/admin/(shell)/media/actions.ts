@@ -119,6 +119,14 @@ export async function removeBackgroundAction(id: string): Promise<{ ok: true; as
   }
 }
 
+/** Το ίδιο, για πεδία που κρατούν μόνο τη διεύθυνση της εικόνας (banners): η εικόνα βρίσκεται στη βιβλιοθήκη από το URL της. */
+export async function removeBackgroundByUrlAction(url: string): Promise<{ ok: true; asset: MediaAssetDTO } | { ok: false; error: string }> {
+  await requirePermission("cms.media.write");
+  const src = await db.mediaAsset.findFirst({ where: { url }, select: { id: true } });
+  if (!src) return { ok: false, error: "Η εικόνα δεν είναι από τη βιβλιοθήκη. Διάλεξέ την από το «Βιβλιοθήκη» και ξαναπάτα." };
+  return removeBackgroundAction(src.id);
+}
+
 /** Video: regenerate poster at a given second. */
 export async function setVideoPoster(id: string, at: number) {
   const user = await requirePermission("cms.media.write");

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-07T11:46:37.176Z",
+ "generatedAt": "2026-12-07T14:47:36.761Z",
  "routes": [
   {
    "route": "/admin",
@@ -1738,11 +1738,6 @@
      "hash": "512288bd",
      "date": "2026-10-20T06:37:41+03:00",
      "text": "Εισαγωγή από ξένο Excel: διορθώσεις αναθεώρησης διαχείρισης (τίτλοι ενοτήτων → πρόβλημα, όριο μεγέθους πριν τη μνήμη, μόνο δικά μας μηνύματα σφάλματος, διακόπτης SoftOne κλειδωμένος στην προεπισκόπηση, βήματα, εστίαση…"
-    },
-    {
-     "hash": "26c65040",
-     "date": "2026-10-20T06:30:05+03:00",
-     "text": "Εισαγωγή από ξένο Excel: διαχείριση και βοήθεια"
     }
    ],
    "updatedAt": "2026-10-20T07:03:06+03:00",
@@ -2225,6 +2220,11 @@
    ],
    "changes": [
     {
+     "hash": "024d312e",
+     "date": "2026-12-07T14:01:30+02:00",
+     "text": "Διαχείριση: μάζεμα φορμών σε προσφορές, banners και ζώνες"
+    },
+    {
      "hash": "d1d96dd8",
      "date": "2026-11-24T20:25:20+02:00",
      "text": "Εμφάνιση ζώνης: αντιγραφή και επικόλληση από ζώνη σε ζώνη"
@@ -2250,7 +2250,7 @@
      "text": "Ζώνες: προσφορά σε τρία βήματα, banner-εικόνα ανά συσκευή, σταθερή προεπισκόπηση"
     }
    ],
-   "updatedAt": "2026-11-24T20:25:20+02:00",
+   "updatedAt": "2026-12-07T14:01:30+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.brand-stores.slug-d.jpg",
     "mobile": "/api/help-shot/cms.brand-stores.slug-m.jpg"
@@ -2417,6 +2417,11 @@
    ],
    "changes": [
     {
+     "hash": "024d312e",
+     "date": "2026-12-07T14:01:30+02:00",
+     "text": "Διαχείριση: μάζεμα φορμών σε προσφορές, banners και ζώνες"
+    },
+    {
      "hash": "aa30f12a",
      "date": "2026-12-05T12:53:01+02:00",
      "text": "Ζώνες αρχικής: κουμπί «Γράψ’ την με AI» στην προειδοποίηση για καμπάνια χωρίς περιγραφή εικόνας"
@@ -2460,14 +2465,9 @@
      "hash": "770e9bfe",
      "date": "2026-11-26T10:20:24+02:00",
      "text": "Αρχική: η διαφημιστική λωρίδα παίρνει τον πίνακα «Εμφάνιση» (φόντο, χρώματα τίτλων, περιθώρια, κενά μέσα στη ζώνη)"
-    },
-    {
-     "hash": "d1d96dd8",
-     "date": "2026-11-24T20:25:20+02:00",
-     "text": "Εμφάνιση ζώνης: αντιγραφή και επικόλληση από ζώνη σε ζώνη"
     }
    ],
-   "updatedAt": "2026-12-05T12:53:01+02:00",
+   "updatedAt": "2026-12-07T14:01:30+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.home-d.jpg",
     "mobile": "/api/help-shot/cms.home-m.jpg"
@@ -2578,24 +2578,41 @@
    "dynamic": false,
    "helpKeys": [
     "slides.cutout",
+    "tile.canvas",
+    "tile.tools",
+    "tile.href",
     "deals.list",
     "deals.editor",
+    "tile.copy-days",
     "deals.preview",
     "slides.fallback",
+    "services.mode",
     "services.list",
     "slides.canvas",
+    "slides.canvas-template",
+    "slides.campaign",
     "slides.header",
     "slides.check",
     "slides.publish",
     "slides.sections",
     "slides.strip",
+    "slides.campaign-filter",
+    "slides.old",
     "slides.preview",
     "slides.preview-big",
     "slides.form",
+    "slides.canvas-props",
+    "bd.behind",
     "slides.canvas-lock",
+    "slides.canvas-cutout",
+    "slides.canvas-area",
+    "slides.canvas-crop",
+    "slides.canvas-fit",
     "slides.canvas-look",
-    "slides.canvas-bg",
-    "slides.canvas-list"
+    "slides.canvas-area-add",
+    "slides.canvas-fixed",
+    "slides.canvas-list",
+    "slides.canvas-bg"
    ],
    "changes": [
     {
@@ -3684,6 +3701,11 @@
    ],
    "changes": [
     {
+     "hash": "024d312e",
+     "date": "2026-12-07T14:01:30+02:00",
+     "text": "Διαχείριση: μάζεμα φορμών σε προσφορές, banners και ζώνες"
+    },
+    {
      "hash": "27db72dc",
      "date": "2026-12-07T13:30:09+02:00",
      "text": "Προσφορές: νέος τύπος «Προβολή χωρίς έκπτωση»"
@@ -3727,14 +3749,9 @@
      "hash": "0d33c479",
      "date": "2026-11-13T15:17:05+02:00",
      "text": "Διαχείριση: σύνδεσμος «Banners» στο μενού (Προσφορές & υπηρεσίες)"
-    },
-    {
-     "hash": "4d7428e7",
-     "date": "2026-11-13T13:44:01+02:00",
-     "text": "Προσφορές: προϊόντα από Excel / CSV / επικόλληση κωδικών (SKU, EAN ή κωδικός SoftOne, έως 2.000) στο βήμα «Προϊόντα», με λίστα όσων δεν βρέθηκαν"
     }
    ],
-   "updatedAt": "2026-12-07T13:30:09+02:00",
+   "updatedAt": "2026-12-07T14:01:30+02:00",
    "shots": {}
   },
   {
@@ -3810,17 +3827,27 @@
    "dynamic": true,
    "helpKeys": [
     "bd.head",
-    "bd.save-as",
-    "bd.save",
-    "bd.props",
-    "bd.preview",
     "bd.zone",
+    "bd.repeat",
+    "bd.save",
+    "bd.place",
+    "bd.preview",
+    "bd.where",
+    "bd.parts",
+    "bd.canvas",
+    "bd.props",
+    "bd.save-as",
     "bd.zones",
     "bd.delete",
     "bd.copy",
     "bd.paste"
    ],
    "changes": [
+    {
+     "hash": "024d312e",
+     "date": "2026-12-07T14:01:30+02:00",
+     "text": "Διαχείριση: μάζεμα φορμών σε προσφορές, banners και ζώνες"
+    },
     {
      "hash": "ce32a115",
      "date": "2026-12-07T13:20:30+02:00",
@@ -3837,7 +3864,7 @@
      "text": "Banner Design: κοινά σχέδια banners με props ανά καμπάνια και ανά ζώνη"
     }
    ],
-   "updatedAt": "2026-12-07T13:20:30+02:00",
+   "updatedAt": "2026-12-07T14:01:30+02:00",
    "shots": {}
   },
   {
@@ -3965,6 +3992,7 @@
    "dynamic": true,
    "helpKeys": [
     "campaign.look",
+    "campaign.banner",
     "campaign.newsletter",
     "campaign.back"
    ],
@@ -4101,6 +4129,11 @@
    ],
    "changes": [
     {
+     "hash": "024d312e",
+     "date": "2026-12-07T14:01:30+02:00",
+     "text": "Διαχείριση: μάζεμα φορμών σε προσφορές, banners και ζώνες"
+    },
+    {
      "hash": "27db72dc",
      "date": "2026-12-07T13:30:09+02:00",
      "text": "Προσφορές: νέος τύπος «Προβολή χωρίς έκπτωση»"
@@ -4144,14 +4177,9 @@
      "hash": "0d33c479",
      "date": "2026-11-13T15:17:05+02:00",
      "text": "Διαχείριση: σύνδεσμος «Banners» στο μενού (Προσφορές & υπηρεσίες)"
-    },
-    {
-     "hash": "4d7428e7",
-     "date": "2026-11-13T13:44:01+02:00",
-     "text": "Προσφορές: προϊόντα από Excel / CSV / επικόλληση κωδικών (SKU, EAN ή κωδικός SoftOne, έως 2.000) στο βήμα «Προϊόντα», με λίστα όσων δεν βρέθηκαν"
     }
    ],
-   "updatedAt": "2026-12-07T13:30:09+02:00",
+   "updatedAt": "2026-12-07T14:01:30+02:00",
    "shots": {
     "desktop": "/api/help-shot/prosfores.new-d.jpg",
     "mobile": "/api/help-shot/prosfores.new-m.jpg"
@@ -4308,6 +4336,11 @@
    ],
    "changes": [
     {
+     "hash": "024d312e",
+     "date": "2026-12-07T14:01:30+02:00",
+     "text": "Διαχείριση: μάζεμα φορμών σε προσφορές, banners και ζώνες"
+    },
+    {
      "hash": "d1d96dd8",
      "date": "2026-11-24T20:25:20+02:00",
      "text": "Εμφάνιση ζώνης: αντιγραφή και επικόλληση από ζώνη σε ζώνη"
@@ -4323,7 +4356,7 @@
      "text": "Ζώνες: μία φόρμα (banner προσφοράς / εικόνα / μόνο κείμενα), λίστα προϊόντων ανά ζώνη, banner στη λωρίδα με παράθυρο"
     }
    ],
-   "updatedAt": "2026-11-24T20:25:20+02:00",
+   "updatedAt": "2026-12-07T14:01:30+02:00",
    "shots": {
     "desktop": "/api/help-shot/prosfores.selides-d.jpg",
     "mobile": "/api/help-shot/prosfores.selides-m.jpg"
@@ -4367,8 +4400,10 @@
    "helpKeys": [
     "ads.campaigns",
     "ads.toolbar",
+    "ads.new",
     "promo.slots",
-    "ads.thumb"
+    "ads.thumb",
+    "ads.reuse"
    ],
    "changes": [
     {
@@ -4437,6 +4472,7 @@
     "banner.save-as",
     "banner.save",
     "banner.naming",
+    "banner.more",
     "banner.form",
     "banner.templates",
     "banner.bg-pos",
@@ -4446,9 +4482,15 @@
     "banner.view",
     "banner.cutout",
     "banner.resize",
-    "banner.holder"
+    "banner.holder",
+    "banner.canvas"
    ],
    "changes": [
+    {
+     "hash": "024d312e",
+     "date": "2026-12-07T14:01:30+02:00",
+     "text": "Διαχείριση: μάζεμα φορμών σε προσφορές, banners και ζώνες"
+    },
     {
      "hash": "ce32a115",
      "date": "2026-12-07T13:20:30+02:00",
@@ -4493,14 +4535,9 @@
      "hash": "a4d548ce",
      "date": "2026-11-29T12:17:31+02:00",
      "text": "Ενεργειακή ετικέτα χωρίς EPREL, Banner Wizard Cyber Week, πλήθος προϊόντων καμπάνιας, email επισκέπτη σε καρτέλα"
-    },
-    {
-     "hash": "d5e64654",
-     "date": "2026-11-26T10:54:25+02:00",
-     "text": "Banners: «Αφαίρεση φόντου» ανά προϊόν με προεπισκόπηση πριν/μετά και επιβεβαίωση"
     }
    ],
-   "updatedAt": "2026-12-07T13:20:30+02:00",
+   "updatedAt": "2026-12-07T14:01:30+02:00",
    "shots": {}
   },
   {
@@ -4569,6 +4606,27 @@
     }
    ],
    "updatedAt": "2026-11-30T07:47:57+02:00",
+   "shots": {}
+  },
+  {
+   "route": "/admin/prosfores/theseis/topothetisi",
+   "slug": "prosfores.theseis.topothetisi",
+   "file": "app/admin/(shell)/prosfores/theseis/topothetisi/page.tsx",
+   "title": "Τοποθέτηση banner",
+   "doc": "Ο απλός δρόμος: διαλέγεις ένα σωσμένο banner (Banner Design) και τις θέσεις του. Με ?campaign=<id> παίρνει προσφορά, ημερομηνίες και εμφάνιση από την καμπάνια.",
+   "perm": "catalog.promos.write",
+   "nav": null,
+   "dynamic": false,
+   "helpKeys": [
+    "place.campaign",
+    "place.banner",
+    "place.preview",
+    "place.old",
+    "place.zones",
+    "place.props"
+   ],
+   "changes": [],
+   "updatedAt": null,
    "shots": {}
   },
   {
@@ -5808,6 +5866,18 @@
  ],
  "recent": [
   {
+   "hash": "f4e3d091",
+   "date": "2026-12-07T16:11:28+02:00",
+   "text": "SoftOne specs: το «\"» (ίντσες) έριχνε τον parser του iSite",
+   "routes": []
+  },
+  {
+   "hash": "024d312e",
+   "date": "2026-12-07T14:01:30+02:00",
+   "text": "Διαχείριση: μάζεμα φορμών σε προσφορές, banners και ζώνες",
+   "routes": []
+  },
+  {
    "hash": "27db72dc",
    "date": "2026-12-07T13:30:09+02:00",
    "text": "Προσφορές: νέος τύπος «Προβολή χωρίς έκπτωση»",
@@ -6083,18 +6153,6 @@
     "/admin/katalogoi",
     "/admin/katalogoi/[key]"
    ]
-  },
-  {
-   "hash": "4ca8d603",
-   "date": "2026-12-05T13:23:13+02:00",
-   "text": "Βοήθεια: νέα screenshots και νέο video για τις Ζώνες αρχικής (λίστα, ρυθμίσεις δίπλα, προεπισκόπηση σε όλη την οθόνη, Άρθρα Blog, AI περιγραφή)",
-   "routes": []
-  },
-  {
-   "hash": "302cb158",
-   "date": "2026-12-05T13:03:58+02:00",
-   "text": "Καμπάνιες κατασκευαστών: κουμπί «Γράψ’ την με AI» και μέσα σε κάθε καμπάνια, κάτω από την περιγραφή εικόνας",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -6381,10 +6439,22 @@
   "slides.cutout": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
+  "tile.canvas": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "tile.tools": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "tile.href": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
   "deals.list": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "deals.editor": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "tile.copy-days": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "deals.preview": [
@@ -6393,10 +6463,19 @@
   "slides.fallback": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
+  "services.mode": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
   "services.list": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.canvas": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "slides.canvas-template": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "slides.campaign": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.header": [
@@ -6412,6 +6491,12 @@
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.strip": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "slides.campaign-filter": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "slides.old": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.preview": [
@@ -6639,6 +6724,9 @@
   "campaign.look": [
    "app/admin/(shell)/prosfores/kampanies/[id]/page.tsx"
   ],
+  "campaign.banner": [
+   "app/admin/(shell)/prosfores/kampanies/[id]/page.tsx"
+  ],
   "campaign.newsletter": [
    "app/admin/(shell)/prosfores/kampanies/[id]/page.tsx"
   ],
@@ -6698,6 +6786,9 @@
   ],
   "ads.campaigns": [
    "app/admin/(shell)/prosfores/theseis/page.tsx"
+  ],
+  "place.campaign": [
+   "app/admin/(shell)/prosfores/theseis/topothetisi/page.tsx"
   ],
   "ai.services": [
    "app/admin/(shell)/reports/ai/page.tsx"
@@ -7505,16 +7596,40 @@
   "home-facts": [
    "components/admin/cms/FactsField.tsx"
   ],
+  "slides.canvas-props": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "bd.behind": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
   "slides.canvas-lock": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.canvas-cutout": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.canvas-area": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.canvas-crop": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.canvas-fit": [
    "components/admin/cms/HeroCanvasEditor.tsx"
   ],
   "slides.canvas-look": [
    "components/admin/cms/HeroCanvasEditor.tsx"
   ],
-  "slides.canvas-bg": [
+  "slides.canvas-area-add": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.canvas-fixed": [
    "components/admin/cms/HeroCanvasEditor.tsx"
   ],
   "slides.canvas-list": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.canvas-bg": [
    "components/admin/cms/HeroCanvasEditor.tsx"
   ],
   "home.deals-cutout": [
@@ -7880,6 +7995,9 @@
   "banner.naming": [
    "components/admin/promos/BannerEditor.tsx"
   ],
+  "banner.more": [
+   "components/admin/promos/BannerEditor.tsx"
+  ],
   "banner.form": [
    "components/admin/promos/BannerEditor.tsx"
   ],
@@ -7910,8 +8028,26 @@
   "banner.holder": [
    "components/admin/promos/BannerEditor.tsx"
   ],
+  "banner.canvas": [
+   "components/admin/promos/BannerEditor.tsx"
+  ],
   "promo.banner-pick": [
    "components/admin/promos/BannerPicker.tsx"
+  ],
+  "place.banner": [
+   "components/admin/promos/BannerPlace.tsx"
+  ],
+  "place.preview": [
+   "components/admin/promos/BannerPlace.tsx"
+  ],
+  "place.old": [
+   "components/admin/promos/BannerPlace.tsx"
+  ],
+  "place.zones": [
+   "components/admin/promos/BannerPlace.tsx"
+  ],
+  "place.props": [
+   "components/admin/promos/BannerPlace.tsx"
   ],
   "status.zone-products": [
    "components/admin/promos/BannerQuick.tsx"
@@ -8187,10 +8323,16 @@
   "ads.toolbar": [
    "components/admin/promos/PlacementsEditor.tsx"
   ],
+  "ads.new": [
+   "components/admin/promos/PlacementsEditor.tsx"
+  ],
   "promo.slots": [
    "components/admin/promos/PlacementsEditor.tsx"
   ],
   "ads.thumb": [
+   "components/admin/promos/PlacementsEditor.tsx"
+  ],
+  "ads.reuse": [
    "components/admin/promos/PlacementsEditor.tsx"
   ],
   "promo.calendar": [
@@ -8274,6 +8416,9 @@
   "zones.frame": [
    "components/admin/promos/ZonePreviewTool.tsx"
   ],
+  "bd.bg": [
+   "components/admin/promos/design/BgBar.tsx"
+  ],
   "look.head": [
    "components/admin/promos/design/CampaignLook.tsx"
   ],
@@ -8286,6 +8431,9 @@
   "look.banners": [
    "components/admin/promos/design/CampaignLook.tsx"
   ],
+  "bd.card-delete": [
+   "components/admin/promos/design/DeleteDesign.tsx"
+  ],
   "banner.design": [
    "components/admin/promos/design/DesignLink.tsx"
   ],
@@ -8295,19 +8443,34 @@
   "bd.head": [
    "components/admin/promos/design/DesignStudio.tsx"
   ],
-  "bd.save-as": [
+  "bd.zone": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.repeat": [
    "components/admin/promos/design/DesignStudio.tsx"
   ],
   "bd.save": [
    "components/admin/promos/design/DesignStudio.tsx"
   ],
-  "bd.props": [
+  "bd.place": [
    "components/admin/promos/design/DesignStudio.tsx"
   ],
   "bd.preview": [
    "components/admin/promos/design/DesignStudio.tsx"
   ],
-  "bd.zone": [
+  "bd.where": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.parts": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.canvas": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.props": [
+   "components/admin/promos/design/DesignStudio.tsx"
+  ],
+  "bd.save-as": [
    "components/admin/promos/design/DesignStudio.tsx"
   ],
   "bd.zones": [

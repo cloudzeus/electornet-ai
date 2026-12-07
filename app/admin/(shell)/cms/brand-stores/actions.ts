@@ -275,8 +275,10 @@ export async function blockOptionsAction() {
   // guides = όλα τα ορατά άρθρα του Blog (για το «Επιλογή» του component «Άρθρα Blog»), με την κατηγορία τους δίπλα
   const [regions, guides, services, cats]: [string[], { slug: string; title: string; cat?: string }[], { slug: string; title: string }[], Awaited<ReturnType<typeof getCategories>>] = await Promise.all([getRegions().catch(() => []), blogBlockPosts(BLOG_ALL).then((r) => r.posts.map((x) => ({ slug: x.slug, title: x.title, cat: x.kicker }))).catch(() => []), getServicesFull().then((g) => g.map((x) => ({ slug: x.slug, title: x.title }))), getCategories().catch(() => [])]);
   const iso = (d: Date | null) => d?.toISOString() ?? null;
+  const designs = await import("@/lib/promo/design-library").then((m) => m.loadDesigns()).catch(() => []);
   return {
     slots: SLOTS,
+    designs: designs.map((d) => ({ key: d.key, name: d.name, own: !d.builtIn })),
     ads: ads.map((a) => ({ id: a.id, slot: a.slot, title: a.title, image: a.image, designed: !!a.design, status: a.status, startsAt: iso(a.startsAt), endsAt: iso(a.endsAt) })),
     promos: promos.map((p) => ({ id: p.id, name: p.name, code: p.code, status: p.status, endsAt: iso(p.endsAt) })),
     landings: landings.map((l) => ({ id: l.id, title: l.title, slug: l.slug, endsAt: iso(l.endsAt) })),

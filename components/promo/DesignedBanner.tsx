@@ -1,4 +1,5 @@
-import { ELEMENT_ANIMS, type BannerDesign, type BannerProduct } from "@/lib/promo/banner-design";
+import { BANNER_CANVAS_W, ELEMENT_ANIMS, type BannerDesign, type BannerProduct } from "@/lib/promo/banner-design";
+import { CanvasLayer, type HeroEditCanvas } from "@/components/widgets/CinematicHero";
 import { EnergyChip } from "@/components/commerce/EnergyChip";
 import { Check } from "lucide-react";
 import { sx } from "@/components/ui/sx";
@@ -256,16 +257,19 @@ const DESK_COLS: Record<number, string> = { 2: "@5xl:grid-cols-2", 3: "@5xl:grid
 const deviceCols = (p: BannerDesign["products"]) => `${p.perRowMobile === 1 ? ONE_COL : "grid-cols-2"} ${TAB_COLS[p.perRowTablet ?? 2] ?? TAB_COLS[2]} ${DESK_COLS[p.perRow] ?? DESK_COLS[4]}`;
 const TILES: Record<BannerDesign["postStyle"], (props: TileProps) => React.ReactNode> = { visual: PostTile, podium: PodiumTile, clean: CleanTile, band: BandTile };
 
-export function DesignedBanner({ d, products, shape = "wide", href, sticker, bleed = false }: { /** σε όλο το πλάτος της οθόνης: χωρίς στρογγυλές γωνίες, πιο ψηλό, με το περιεχόμενο στο πλάτος της σελίδας */ bleed?: boolean; d: BannerDesign; products: BannerProduct[]; shape?: "wide" | "square"; /** τα στοιχεία του sticker που διάλεξε ο διαχειριστής (d.stickerKey) */ sticker?: StickerParams | null; /** διάταξη «posts»: ο σύνδεσμος του «δες όλα» (κάθε post πάει στο προϊόν του) */ href?: string | null }) {
+/** Στη σχεδίαση (editCanvas) το έτοιμο περιεχόμενο δεν πιάνει κλικ, ώστε να διαλέγεται και ό,τι κάθεται πίσω του. */
+export function DesignedBanner({ d, products, shape = "wide", href, sticker, bleed = false, editCanvas }: { /** Banner Design: τα ελεύθερα στοιχεία σύρονται πάνω στο ίδιο το banner */ editCanvas?: HeroEditCanvas; /** σε όλο το πλάτος της οθόνης: χωρίς στρογγυλές γωνίες, πιο ψηλό, με το περιεχόμενο στο πλάτος της σελίδας */ bleed?: boolean; d: BannerDesign; products: BannerProduct[]; shape?: "wide" | "square"; /** τα στοιχεία του sticker που διάλεξε ο διαχειριστής (d.stickerKey) */ sticker?: StickerParams | null; /** διάταξη «posts»: ο σύνδεσμος του «δες όλα» (κάθε post πάει στο προϊόν του) */ href?: string | null }) {
   const light = d.ink === "light";
+  if (d.noProducts && d.layout !== "posts") products = [];
   if (d.layout === "posts") {
     const tiles = products.slice(0, d.products.max);
     if (!tiles.length) return null;
     const free = freeRules(d);
     return (
       // τίτλος, υπέρτιτλος και σύνδεσμος ακολουθούν τα χρώματα του component της ζώνης (--bs-*), όταν έχουν οριστεί
-      <div className={`@container grid gap-[var(--bs-head-gap,0.75rem)] ${free.className}`}>
+      <div data-canvas-stage={editCanvas ? "" : undefined} className={`${editCanvas ? "[&>*]:pointer-events-none [&>[data-cel]]:pointer-events-auto" : ""} @container relative isolate grid gap-[var(--bs-head-gap,0.75rem)] ${free.className}`}>
         {free.node}
+        <CanvasLayer canvas={d.canvas} edit={editCanvas} unit={BANNER_CANVAS_W} />
         {(d.title || (d.cta && href)) && (
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
             <span className="grid">{d.kicker && <span className="font-extrabold text-[color:var(--bs-kicker,var(--bs-accent,var(--eu-blue)))] text-[length:var(--fs-13)]">{d.kicker}</span>}{d.title && <strong className="font-heading font-extrabold text-[color:var(--bs-title,var(--bs-ink,var(--eu-ink)))] leading-tight text-[length:var(--fs-24)] @3xl:text-[length:var(--fs-30)]">{d.title}</strong>}</span>
@@ -293,9 +297,12 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
   const sub = light ? "text-white/80" : "text-eu-ink-2";
   const free = freeRules(d);
   return (
-    <div className={`@container relative isolate overflow-hidden ${bleed ? "" : "rounded-2xl"} ${light ? "text-white" : "text-eu-navy"} ${bg.className} ${free.className}`}>
+    <div data-canvas-stage={editCanvas ? "" : undefined} className={`${editCanvas ? "[&>*]:pointer-events-none [&>[data-cel]]:pointer-events-auto" : ""} @container relative isolate ${editCanvas ? "" : "overflow-hidden"} ${bleed ? "" : "rounded-2xl"} ${light ? "text-white" : "text-eu-navy"} ${bg.className} ${free.className}`}>
       {free.node}
+      <CanvasLayer canvas={d.canvas} edit={editCanvas} unit={BANNER_CANVAS_W} />
       {bg.node}{accent.node}{btn.node}
+      {/* το background κόβεται στο δικό του κουτί: στον σχεδιαστή το banner δεν έχει overflow-hidden (για τις λαβές) και το φως ξεχείλιζε */}
+      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
       {d.bg.image && <img src={d.bg.image} alt="" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)} ${d.bg.anim === "zoom" ? "eu-kenburns" : ""}`} />}
       {d.bg.video && <video src={d.bg.video} autoPlay muted loop playsInline aria-hidden className={`absolute inset-0 -z-10 size-full object-cover motion-reduce:hidden ${bgZoom(d)}`} />}
       {/* πάνω σε εικόνα/video τα ανοιχτά κείμενα θέλουν σκούρο πέπλο για να διαβάζονται (αντίθεση ≥ 4,5:1) */}
@@ -304,6 +311,7 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
       {d.bg.anim === "ambient" && <div aria-hidden className="eu-ambient -z-10" />}
       {d.bg.anim === "rays" && <div aria-hidden className="eu-rays -z-10 w-[70%] right-[-10%] top-1/2 -mt-[35%] @max-xl:w-[140%] @max-xl:right-[-20%] @max-xl:-mt-[70%]" />}
       {d.bg.anim === "sweep" && <div aria-hidden className="eu-sweep -z-10" />}
+      </div>
       {sticker && <BannerSticker sticker={sticker} id="bns-strip" className={`${STICKER_POS[d.stickerPos] ?? "right-3 top-3"} w-16 @xl:w-24`} />}
 
       <div className={`grid items-center gap-4 @xl:gap-6 ${bleed ? "eu-canvas eu-gutter py-6 @xl:py-10" : "p-4 @xl:px-8 @xl:py-6"} ${shape === "wide" && list.length ? "@xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]" : ""} ${shape === "wide" ? (bleed ? "min-h-56 @xl:min-h-80" : "min-h-40 @xl:min-h-52") : "min-h-72"}`}>

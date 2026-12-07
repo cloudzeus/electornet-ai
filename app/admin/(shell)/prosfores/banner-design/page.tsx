@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DeleteDesign } from "@/components/admin/promos/design/DeleteDesign";
 import { ArrowRight, FolderKanban, LayoutTemplate, MapPin, Plus } from "lucide-react";
 import { requirePermission } from "@/lib/rbac/guard";
 import { PromoTabs } from "@/components/admin/promos/PromoTabs";
@@ -48,7 +49,8 @@ export default async function BannerDesignPage() {
         <span className="flex flex-wrap items-center gap-1.5 px-1 pb-1 mt-auto">
           <span className={`rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-12)] ${n ? "bg-eu-green/10 text-eu-green" : "bg-eu-surface-2 text-eu-muted"}`}>{n ? `Το ακολουθούν ${n} ${n === 1 ? "banner" : "banners"}` : "Δεν χρησιμοποιείται ακόμη"}</span>
           {d.builtIn && <span className="rounded-full bg-eu-chip px-2 py-0.5 font-bold text-eu-navy text-[length:var(--fs-12)]">Έτοιμο</span>}
-          <span className="ml-auto inline-flex items-center gap-0.5 font-bold text-eu-blue text-[length:var(--fs-13)]">Άνοιγμα<ArrowRight className="size-4" aria-hidden /></span>
+          {!d.builtIn && <span className="ml-auto"><DeleteDesign designKey={d.key} name={d.name} used={n} /></span>}
+          <span className={`${d.builtIn ? "ml-auto " : ""}inline-flex items-center gap-0.5 font-bold text-eu-blue text-[length:var(--fs-13)]`}>Άνοιγμα<ArrowRight className="size-4" aria-hidden /></span>
         </span>
       </div>
     </li>

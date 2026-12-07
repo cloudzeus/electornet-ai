@@ -19,6 +19,8 @@ import type { StickerParams } from "@/lib/stickers/model";
 import { ProductBrowser, type BrowseProduct } from "./ProductBrowser";
 import { CutoutList } from "@/components/admin/cms/CutoutList";
 import { DesignLink, type LinkDesign } from "./design/DesignLink";
+import { HeroCanvasEditor } from "@/components/admin/cms/HeroCanvasEditor";
+import { BgBar } from "./design/BgBar";
 import { Scaled } from "./design/ui";
 import type { BannerProps } from "@/lib/promo/banner-props";
 
@@ -92,6 +94,9 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
   // επιλέγεται με ένα πάτημα και σύρεται μέσα στο κουτί του. Όσο σύρεται κινείται το ίδιο το στοιχείο (element.style)· στο άφημα
   // η θέση γράφεται στο σχέδιο (design.free) σε % και ισχύει και στο site.
   const [sel, setSel] = useState<string | null>(null);
+  // ελεύθερα στοιχεία πάνω στο banner (ίδιος καμβάς με το Banner Design και τα hero slides)· ισχύουν μόνο σε αυτό το banner
+  const [canvasSel, setCanvasSel] = useState<string | null>(null);
+  const setCanvas = (canvas: NonNullable<BannerDesign["canvas"]>) => setG({ canvas: canvas.length ? canvas : undefined });
   const free = g?.free ?? {};
   const setFree = (k: string, f: { x: number; y: number; s: number; a?: string } | null) => { const next = { ...free }; if (f) next[k] = f; else delete next[k]; setG({ free: next }); };
   const centerOf = (el: HTMLElement) => { const box = (el.offsetParent as HTMLElement).getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: ((r.left + r.width / 2 - box.left) / box.width) * 100, y: ((r.top + r.height / 2 - box.top) / box.height) * 100 }; };
@@ -99,6 +104,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-drag]");
     const box = (el?.offsetParent as HTMLElement | null)?.getBoundingClientRect();
     const key = el?.dataset.drag;
+    setCanvasSel(null);
     if (!el || !box || !key || !g) { setSel(null); return; }
     e.preventDefault();
     setSel(key);
@@ -217,9 +223,12 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
         {msg && <p role={msg.ok ? "status" : "alert"} className={`m-0 rounded-xl px-3 py-2 font-semibold text-[length:var(--fs-13)] ${msg.ok ? "bg-eu-green/10 text-eu-green" : "bg-eu-red/10 text-eu-red"}`}>{msg.t}</p>}
       </div>
 
-      {g && <DesignLink d={g} bannerId={d.id ?? null} designs={designs} look={look} campaign={campaign} onChange={(design) => set({ design })} onSticker={setSticker} />}
-      <div className="grid grid-cols-1 @4xl:grid-cols-[minmax(21rem,27rem)_minmax(0,1fr)] gap-4 items-start">
-        <div data-help="banner.form" className="grid gap-3 min-w-0 rounded-xl bg-white border border-eu-line p-3">
+      <div className="grid grid-cols-1 gap-4 items-start">
+        {/* ο καμβάς πρώτα· οι ρυθμίσεις μαζεμένες από κάτω. Banner με έτοιμη εικόνα: ανοιχτές, γιατί εκεί διαλέγεται η εικόνα */}
+        <details data-help="banner.more" open={!g || undefined} className="grid gap-3 min-w-0 rounded-2xl border border-eu-line bg-white p-3 [&[open]>summary]:mb-3">
+          <summary className="cursor-pointer min-h-10 inline-flex items-center font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Περισσότερες ρυθμίσεις <span className="ml-2 font-normal text-eu-muted text-[length:var(--fs-13)]">κείμενα, φόντο, προϊόντα, πού και πότε φαίνεται</span></summary>
+          {g && <DesignLink d={g} bannerId={d.id ?? null} designs={designs} look={look} campaign={campaign} onChange={(design) => set({ design })} onSticker={setSticker} />}
+        <div data-help="banner.form" className="grid gap-3 min-w-0 mt-3">
           <Choice label="Τι είναι το banner" value={g ? "design" : "image"} options={[{ key: "design", label: "Σχεδιασμένο εδώ", help: "Φόντο με κίνηση, κείμενα και προϊόντα με την τωρινή τιμή τους. Προσαρμόζεται μόνο του σε κινητό." }, { key: "image", label: "Έτοιμη εικόνα", help: "Ανεβάζεις την εικόνα του γραφίστα. Θέλει και δεύτερη εικόνα για κινητό." }]}
             onChange={(v) => { if (v === "design" && !g) { set({ design: DEFAULT_BANNER_DESIGN }); setTab("text"); } if (v === "image" && g && window.confirm("Το σχέδιο (κείμενα, φόντο, προϊόντα) θα χαθεί με την αποθήκευση. Συνέχεια;")) { set({ design: null }); setTab("image"); } }} />
           {g && (
@@ -343,6 +352,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
             </div>
           )}
         </div>
+        </details>
 
         {/* ο κατάλογος θέλει πλάτος (κατηγορία → μάρκα → προϊόν): ανοίγει σε όλο το πλάτος, πάνω από τις δύο στήλες */}
         {g && browse && cur === "products" && g.products.source === "manual" && (
@@ -351,7 +361,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
             <ProductBrowser mode="products" selected={new Set(g.products.ids)} onProduct={onProduct} />
           </section>
         )}
-        <div data-help="banner.preview" className="grid gap-2 min-w-0 @4xl:sticky @4xl:top-16">
+        <div data-help="banner.preview" className="grid gap-2 min-w-0 order-first">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold text-eu-ink-2 text-[length:var(--fs-14)] inline-flex items-center gap-2"><LayoutTemplate className="size-4" aria-hidden />{slot.label}<span className="font-normal text-eu-muted">· {slot.size}</span></span>
             <div className="flex gap-1 rounded-full bg-white border border-eu-line p-1" role="radiogroup" aria-label="Συσκευή προεπισκόπησης">
@@ -378,7 +388,7 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
           {g && (
             <div className="grid gap-2 rounded-xl bg-eu-chip px-3 py-2.5 text-eu-navy text-[length:var(--fs-14)]">
               <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="flex-1 basis-64"><b>Πιάσε και σύρε ό,τι έχει διακεκομμένο πλαίσιο</b>{g.layout === "posts" ? ": μάρκα, τίτλο, φωτογραφία, τιμή, sticker, σήμα, ενεργειακή κλάση." : ": στη λωρίδα σύρεται το sticker."} Πάτα ένα στοιχείο για να αλλάξεις και το μέγεθός του. Ισχύει και στο site.</span>
+                <span className="flex-1 basis-64"><b>Σύρε ό,τι έχει διακεκομμένο πλαίσιο.</b> Πάτα το για να αλλάξεις μέγεθος.</span>
                 {moved && <button type="button" onClick={() => { setG({ free: {}, holder: {} }); setSel(null); }} className="rounded-full border border-eu-line bg-white px-3 min-h-11 md:min-h-9 font-bold text-eu-ink-2 text-[length:var(--fs-13)] hover:border-eu-navy cursor-pointer">Επαναφορά όλων</button>}
               </p>
               {sel && (
@@ -417,12 +427,20 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
           )}
           <div className="rounded-2xl border border-eu-line bg-eu-line-2 p-3 @md:p-5">
             <div className={`mx-auto ${one ? "max-w-[26rem]" : square ? "max-w-80" : device === "mobile" ? "max-w-[22.5rem]" : ""}`}>
-              {g ? <div data-help="banner.drag" onPointerDown={dragStart} onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }} className="[&_[data-drag]]:pointer-events-auto [&_[data-drag]]:cursor-grab [&_[data-drag]]:touch-none [&_[data-drag]]:outline-dashed [&_[data-drag]]:outline-2 [&_[data-drag]]:outline-offset-2 [&_[data-drag]]:outline-white/70 [&_[data-drag]]:[outline-color:color-mix(in_srgb,currentColor_55%,transparent)]">{sel && <SelMark k={sel} />}{(() => { const banner = <DesignedBanner d={one ? { ...g, slider: false } : g} products={one ? products.slice(0, 1) : products} shape={square ? "square" : "wide"} href={d.href ?? (d.landingId ? "#" : null)} sticker={g.stickerKey ? sticker : null} />; /* όλο το banner σε υπολογιστή: στο πλάτος που έχει η ζώνη στο site, μικρυμένο — αλλιώς ο στενός πίνακας έδειχνε διάταξη tablet */ return !one && !square && device === "desktop" ? <Scaled width={slotWidth(d.slot, "desktop")}>{banner}</Scaled> : banner; })()}</div>
+              {g ? <div data-help="banner.drag" onPointerDown={dragStart} onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }} className="[&_[data-drag]]:pointer-events-auto [&_[data-drag]]:cursor-grab [&_[data-drag]]:touch-none [&_[data-drag]]:outline-dashed [&_[data-drag]]:outline-2 [&_[data-drag]]:outline-offset-2 [&_[data-drag]]:outline-white/70 [&_[data-drag]]:[outline-color:color-mix(in_srgb,currentColor_55%,transparent)]">{sel && <SelMark k={sel} />}{(() => { const banner = <DesignedBanner d={one ? { ...g, slider: false } : g} products={one ? products.slice(0, 1) : products} shape={square ? "square" : "wide"} href={d.href ?? (d.landingId ? "#" : null)} sticker={g.stickerKey ? sticker : null} editCanvas={{ selectedId: canvasSel, onSelect: (id) => { setCanvasSel(id); if (id) setSel(null); }, device, onCommit: (next) => setCanvas((g.canvas ?? []).map((e) => (e.id === next.id ? next : e))) }} />; /* όλο το banner σε υπολογιστή: στο πλάτος που έχει η ζώνη στο site, μικρυμένο — αλλιώς ο στενός πίνακας έδειχνε διάταξη tablet */ return !one && !square && device === "desktop" ? <Scaled width={slotWidth(d.slot, "desktop")}>{banner}</Scaled> : banner; })()}</div>
                 : d.image ? <img src={device === "mobile" && d.imageMobile ? d.imageMobile : d.image} alt={d.alt ?? ""} className="block w-full h-auto rounded-2xl" />
                 : <div className="grid place-items-center rounded-2xl border-2 border-dashed border-eu-line bg-white min-h-40 text-eu-muted text-[length:var(--fs-14)]">Διάλεξε εικόνα για να τη δεις εδώ</div>}
             </div>
           </div>
           <p className={`m-0 text-[length:var(--fs-13)] ${issue ? "text-eu-amber font-bold" : "text-eu-muted"}`}>{issue ? `Για να ενεργοποιηθεί: ${issue}` : g ? "Έτσι θα το δει ο πελάτης. Οι τιμές είναι οι τωρινές του καταλόγου." : "Έτσι θα το δει ο πελάτης."}</p>
+          {g && <div className="@container"><BgBar bg={g.bg} onChange={setBg} /></div>}
+          {g && (
+            <section data-help="banner.canvas" aria-label="Ελεύθερα στοιχεία" className="@container grid gap-2 rounded-2xl border border-eu-line bg-white p-3">
+              <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Πρόσθεσε στοιχεία <span className="font-normal text-eu-muted text-[length:var(--fs-13)]">μόνο σε αυτό το banner</span></h3>
+              
+              <HeroCanvasEditor noSticker elements={g.canvas ?? []} onChange={setCanvas} canUpload stickers={{}} selId={canvasSel} onSelectId={setCanvasSel} device={device} />
+            </section>
+          )}
         </div>
       </div>
     </div>

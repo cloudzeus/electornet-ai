@@ -34,19 +34,31 @@ export interface HeroSlideDoc {
   productHref?: string | null;
   /** ελεύθερα στοιχεία πάνω στο slide (βλ. HeroCanvasElement) */
   canvas?: HeroCanvasElement[];
+  /** η καμπάνια (Campaign.id) στην οποία ανήκει το slide: φίλτρο στη λίστα και ημερομηνίες από εκείνη· χωρίς τιμή = κανενός */
+  campaignId?: string | null;
+  /** σταθερά μέρη που κρύφτηκαν από τη «Σχεδίαση»: το slide στήνεται τότε μόνο με ελεύθερα στοιχεία */
+  hide?: HeroFixed[];
   /** χρώμα φόντου όλου του slide (#rrggbb)· χωρίς τιμή = το σκούρο μπλε με το πέπλο του hero */
   bgColor?: string | null;
 }
 /** Εικόνα ή βίντεο για μια ημέρα του πάνω δεξιά πλακιδίου — με προαιρετικό τίτλο και σύνδεσμο. */
 export interface HeroDealMedia { url: string; kind: "image" | "video"; title?: string | null; href?: string | null }
 /** Πάνω δεξιά πλακίδιο ανά ημέρα (ώρα Ελλάδας): προϊόν «Προσφορά ημέρας», άρθρο του blog ή εικόνα/βίντεο — ένα από τα τρία. */
-export interface HeroDeal { day: string; productId?: string | null; postSlug?: string | null; media?: HeroDealMedia | null }
+export interface HeroDeal { day: string; productId?: string | null; postSlug?: string | null; media?: HeroDealMedia | null; /** πλακίδιο που σχεδιάστηκε ελεύθερα, όπως η «Σχεδίαση» ενός slide */ design?: HeroTileDesign | null }
+/** Πλακίδιο δεξιά του hero σχεδιασμένο στον καμβά (ίδια στοιχεία με τα slides). `href`: όλο το πλακίδιο γίνεται σύνδεσμος. */
+export interface HeroTileDesign { canvas: HeroCanvasElement[]; bgColor?: string | null; href?: string | null }
+/** πλάτος σχεδίασης πλακιδίου (px): τα μεγέθη γραμμάτων γίνονται ποσοστό του, ώστε το πλακίδιο να δείχνει ίδιο σε κάθε πλάτος */
+export const TILE_W = 420;
 export interface HeroDoc {
   slides: HeroSlideDoc[];
+  /** id του slide-προτύπου: κάθε νέο slide ξεκινά με τα δικά του στοιχεία «Σχεδίασης» στην ίδια θέση, και τα υπόλοιπα μπορούν να τα πάρουν με ένα κουμπί */
+  templateId?: string;
   /** επιλογές «Προσφορά ημέρας»· χωρίς επιλογή για σήμερα → αυτόματα η μεγαλύτερη πραγματική έκπτωση */
   deals?: HeroDeal[];
   /** slugs των υπηρεσιών του πλακιδίου, με τη σειρά τους· κενό = οι πρώτες 4 */
   services?: string[];
+  /** κάτω δεξιά: σχεδιασμένο πλακίδιο στη θέση της λίστας υπηρεσιών· χωρίς τιμή = η λίστα */
+  servicesDesign?: HeroTileDesign;
   /** Προεπιλεγμένη ζώνη: τι δείχνει το hero όταν δεν τρέχει καμπάνια — ένα άρθρο του blog. Πρώτα το `postSlug` που
    *  διάλεξε ο διαχειριστής· αν λείπει ή αποσυρθεί, το νεότερο άρθρο της κατηγορίας `categorySlug`. */
   fallback?: { postSlug?: string | null; categorySlug?: string | null };
@@ -65,7 +77,13 @@ export interface ProductInfo { title: string; slug: string; cutout: string | nul
  * ακολουθούν το ίδιο % σύστημα με το `BannerFree` (lib/promo/banner-design.ts) και η κίνηση το ίδιο `ELEMENT_ANIMS` —
  * ίδιος μηχανισμός, γενικευμένος να δουλεύει και στις 3 ζώνες του hero.
  */
-export type CanvasKind = "text" | "image" | "video" | "sticker" | "button";
+export const HERO_FIXED = [["kicker", "Ετικέτα"], ["title", "Μεγάλος τίτλος"], ["body", "Κείμενο ή τιμή"], ["buttons", "Κουμπιά"], ["bullets", "Σημεία κάτω"]] as const;
+export type HeroFixed = (typeof HERO_FIXED)[number][0];
+export type CanvasKind = "text" | "image" | "video" | "sticker" | "button" | "area";
+/** Σχήματα της «Περιοχής φόντου» και το CSS τους (γωνίες ή κόψιμο). */
+export const AREA_SHAPES = [["rect", "Ορθογώνιο"], ["circle", "Κύκλος / οβάλ"], ["arch", "Αψίδα"], ["slant-r", "Λοξό δεξιά"], ["slant-l", "Λοξό αριστερά"]] as const;
+export type AreaShape = (typeof AREA_SHAPES)[number][0];
+export const AREA_CSS: Record<AreaShape, Record<string, string>> = { rect: {}, circle: { borderRadius: "50%" }, arch: { borderRadius: "999px 999px 0 0" }, "slant-r": { clipPath: "polygon(0 0, 100% 0, 78% 100%, 0 100%)" }, "slant-l": { clipPath: "polygon(22% 0, 100% 0, 100% 100%, 0 100%)" } };
 export const CANVAS_FONTS = [
   { key: "sans", label: "Manrope (προεπιλογή)", css: "var(--font-manrope), Arial, sans-serif" },
   { key: "serif", label: "Georgia", css: "Georgia, 'Times New Roman', serif" },
@@ -88,7 +106,7 @@ export interface HeroCanvasElement {
   /** κέντρο του στοιχείου, % του σταδίου· −150…250 ώστε να βγαίνει κι από το κουτί του (όπως BannerFree) */
   x: number;
   y: number;
-  /** κλίμακα μεγέθους, 0,3…3 (1 = κανονικό) */
+  /** κλίμακα μεγέθους, 0,05…12 (1 = κανονικό· μια εικόνα σε όλο το πλάτος θέλει περίπου 4,5) */
   s: number;
   /** περιστροφή σε μοίρες, −180…180 */
   rot: number;
@@ -107,14 +125,25 @@ export interface HeroCanvasElement {
   reveal?: "typewriter";
   /** μόνο text: πλάτος του πλαισίου μέσα στο οποίο «ζει» και τυλίγεται το κείμενο, % του σταδίου· χωρίς τιμή = αυτόματο */
   w?: number;
-  /** μόνο text: χρώμα φόντου πίσω από το κείμενο (σαν ετικέτα)· χωρίς τιμή = χωρίς φόντο */
+  /** text: χρώμα φόντου πίσω από το κείμενο (σαν ετικέτα)· button: χρώμα του κουμπιού. Χωρίς τιμή = χωρίς φόντο / κίτρινο */
   bg?: string;
+  /** μόνο text: απόσταση γραμμάτων σε em (−0,05…0,4), ύψος γραμμής (0,8…2), όλα κεφαλαία */
+  ls?: number;
+  lh?: number;
+  upper?: boolean;
+  /** image: περικοπή. `ar` = πλάτος/ύψος του πλαισίου, x/y = ποιο σημείο της φωτογραφίας μένει στο κέντρο (0…100 %), zoom 1…12. Χωρίς τιμή = ολόκληρη, στις αναλογίες της */
+  crop?: { ar: number; x: number; y: number; zoom: number };
   /** διαφάνεια όλου του στοιχείου, 0,05…1· χωρίς τιμή = αδιαφανές (όπως στο περιοδικό) */
   opacity?: number;
   /** σκιά που ακολουθεί το σχήμα του στοιχείου: 1 απαλή, 2 μέτρια, 3 έντονη */
   shadow?: 1 | 2 | 3;
   /** στρογγυλεμένες γωνίες σε px (0…120)· χωρίς τιμή = ό,τι έχει από μόνο του το είδος */
   radius?: number;
+  /** area μόνο: ύψος σε % του καμβά (το πλάτος είναι το `w`), επανάληψη της εικόνας (χωρίς τιμή = μία φορά, γεμίζει την περιοχή), μέγεθος ενός αντιγράφου σε % της περιοχής, σχήμα */
+  h?: number;
+  repeat?: "x" | "y" | "xy";
+  tile?: number;
+  shape?: AreaShape;
   /** περίγραμμα: χρώμα και πάχος σε px (1…20)· χωρίς χρώμα = χωρίς περίγραμμα */
   borderColor?: string;
   borderW?: number;
@@ -136,24 +165,36 @@ export interface HeroCanvasElement {
   stickerParams?: StickerParams;
   /** παράκαμψη για το κινητό (κάτω από το breakpoint @md) — ό,τι δεν δίνεται κληρονομεί την τιμή του desktop από πάνω */
   mobile?: { x?: number; y?: number; s?: number; rot?: number; w?: number };
+  /** δική του θέση σε tablet (banners): όπως το mobile, πάνω στη βάση του υπολογιστή. Κενό = ακολουθεί τον υπολογιστή. */
+  tablet?: { x?: number; y?: number; s?: number; rot?: number; w?: number };
 }
-const CANVAS_KINDS: CanvasKind[] = ["text", "image", "video", "sticker", "button"];
+const CANVAS_KINDS: CanvasKind[] = ["text", "image", "video", "sticker", "button", "area"];
 
 /** Μπαίνει λευκή κάρτα πίσω από την εικόνα; Εικόνες της βιβλιοθήκης (PNG/SVG με διαφάνεια) μένουν όπως είναι. */
 /** drop-shadow και όχι box-shadow: ακολουθεί το περίγραμμα μιας διαφανούς εικόνας, όχι το κουτί της */
 export const CANVAS_SHADOWS = { 1: "drop-shadow(0 4px 8px rgba(0,0,0,.25))", 2: "drop-shadow(0 10px 18px rgba(0,0,0,.35))", 3: "drop-shadow(0 18px 30px rgba(0,0,0,.5))" } as const;
+/** Η περικοπή που αφήνει μέσα στο πλαίσιο ακριβώς το ορθογώνιο (bx,by,bw,bh) μιας εικόνας W×H — π.χ. το σχέδιο χωρίς το διάφανο κενό γύρω του.
+ * Ταιριάζει με το rendering: object-fit cover, object-position και transform-origin στο ίδιο x/y, scale = zoom. */
+export function cropToRect(W: number, H: number, bx: number, by: number, bw: number, bh: number): NonNullable<HeroCanvasElement["crop"]> {
+  const ar = bw / bh;
+  return { ar, zoom: Math.min(W, ar * H) / bw, x: W > bw ? (bx / (W - bw)) * 100 : 50, y: H > bh ? (by / (H - bh)) * 100 : 50 };
+}
+/** Πλάτος του πλαισίου μιας εικόνας σε cqi (= % του πλάτους του σταδίου) για αναλογία ar, πριν την κλίμακα s. Κοινό με το rendering. */
+export const canvasImageW = (ar: number) => Math.round(Math.min(22, 29.33 * ar) * 100) / 100;
 export const canvasFramed = (el: HeroCanvasElement) => el.kind === "image" && (el.frame ?? (!!el.productId && !el.cutout));
 
 /** Το στοιχείο με τις τιμές του κινητού (όπου δόθηκαν) πάνω στη desktop βάση — ίδιο αντικείμενο αν device==="desktop" ή χωρίς mobile. */
-export function canvasElFor(el: HeroCanvasElement, device: "desktop" | "mobile"): HeroCanvasElement {
-  if (device !== "mobile" || !el.mobile) return el;
-  const { x, y, s, rot, w } = el.mobile;
+export type CanvasDevice = "desktop" | "tablet" | "mobile";
+export function canvasElFor(el: HeroCanvasElement, device: CanvasDevice): HeroCanvasElement {
+  const o = device === "desktop" ? undefined : el[device];
+  if (!o) return el;
+  const { x, y, s, rot, w } = o;
   return { ...el, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}), ...(s !== undefined ? { s } : {}), ...(rot !== undefined ? { rot } : {}), ...(w !== undefined ? { w } : {}) };
 }
 
 /** Πώς αποθηκεύεται μια αλλαγή x/y/s/rot/w: desktop → στα βασικά πεδία, mobile → μέσα στο el.mobile (χωρίς να αγγίξει τα desktop). */
-export const patchCanvasEl = (base: HeroCanvasElement, device: "desktop" | "mobile", patch: Partial<Pick<HeroCanvasElement, "x" | "y" | "s" | "rot" | "w">>): HeroCanvasElement =>
-  device === "mobile" ? { ...base, mobile: { ...base.mobile, ...patch } } : { ...base, ...patch };
+export const patchCanvasEl = (base: HeroCanvasElement, device: CanvasDevice, patch: Partial<Pick<HeroCanvasElement, "x" | "y" | "s" | "rot" | "w">>): HeroCanvasElement =>
+  device === "desktop" ? { ...base, ...patch } : { ...base, [device]: { ...base[device], ...patch } };
 
 export const MAX_SLIDES = 12;
 
@@ -266,12 +307,14 @@ export function validateSlide(s: HeroSlideDoc): SlideIssue[] {
   const out: SlideIssue[] = [];
   // slide άρθρου: τίτλο, περίληψη, φωτογραφία και σύνδεσμο τα δίνει το ίδιο το άρθρο — μόνο οι ημερομηνίες ελέγχονται
   if (s.postSlug) return s.from && s.to && s.to < s.from ? [{ field: "dates", message: "Η τελευταία ημέρα είναι πριν από την πρώτη." }] : [];
-  if (!s.title.some((t) => t.trim())) out.push({ field: "title", message: "Γράψε τουλάχιστον μία γραμμή στον μεγάλο τίτλο." });
+  const hid = (k: HeroFixed) => !!s.hide?.includes(k);
+  if (!hid("title") && !s.title.some((t) => t.trim())) out.push({ field: "title", message: "Γράψε τουλάχιστον μία γραμμή στον μεγάλο τίτλο." });
   if (!s.image.url) out.push({ field: "image", message: "Διάλεξε φωτογραφία από τη βιβλιοθήκη." });
   else if (!s.image.alt.trim()) out.push({ field: "image", message: "Γράψε τι δείχνει η φωτογραφία (για χρήστες με αναγνώστη οθόνης και για τη Google)." });
-  if (!s.primary.label.trim() || !s.primary.href.trim()) out.push({ field: "primary", message: "Το κύριο κουμπί θέλει κείμενο και σύνδεσμο." });
+  if (hid("buttons")) { /* κρυμμένα κουμπιά: δεν ζητάμε κείμενο και σύνδεσμο */ }
+  else if (!s.primary.label.trim() || !s.primary.href.trim()) out.push({ field: "primary", message: "Το κύριο κουμπί θέλει κείμενο και σύνδεσμο." });
   else if (!HREF.test(s.primary.href.trim())) out.push({ field: "primary", message: "Ο σύνδεσμος ξεκινά με / (σελίδα του site) ή https://." });
-  if (s.secondary && (!s.secondary.label.trim() || !HREF.test(s.secondary.href.trim()))) out.push({ field: "secondary", message: "Το δεύτερο κουμπί θέλει κείμενο και σύνδεσμο που ξεκινά με / ή https:// — ή άφησε και τα δύο κενά." });
+  if (!hid("buttons") && s.secondary && (!s.secondary.label.trim() || !HREF.test(s.secondary.href.trim()))) out.push({ field: "secondary", message: "Το δεύτερο κουμπί θέλει κείμενο και σύνδεσμο που ξεκινά με / ή https:// — ή άφησε και τα δύο κενά." });
   if (s.from && s.to && s.to < s.from) out.push({ field: "dates", message: "Η τελευταία ημέρα είναι πριν από την πρώτη." });
   return out;
 }
@@ -290,6 +333,13 @@ export function validateDoc(d: HeroDoc): Record<string, SlideIssue[]> {
   for (const s of d.slides) { if (!s.active) continue; const v = validateSlide(s); if (v.length) out[s.id] = v; }
   return out;
 }
+
+/** Το στήσιμο ενός slide-προτύπου για άλλο slide: ίδια ελεύθερα στοιχεία στην ίδια θέση (με δικά τους id), ίδια σβησμένα σταθερά μέρη, ίδιο φόντο. Κείμενα, φωτογραφία και ημερομηνίες του slide δεν αγγίζονται. */
+export const templateLayout = (t: HeroSlideDoc): Pick<HeroSlideDoc, "canvas" | "hide" | "bgColor"> => ({
+  canvas: (t.canvas ?? []).map((e) => ({ ...structuredClone(e), id: `c-${Math.random().toString(36).slice(2, 10)}` })),
+  hide: t.hide?.length ? [...t.hide] : undefined,
+  bgColor: t.bgColor ?? undefined,
+});
 
 export const newSlideId = () => `s-${Math.random().toString(36).slice(2, 10)}`;
 export const emptySlide = (): HeroSlideDoc => ({
@@ -316,8 +366,9 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
     const stickerKey = o.kind === "sticker" ? str(o.stickerKey, 80) : "";
     if (o.kind === "sticker" && (!stickerKey || !/^[a-z0-9-]+$/.test(stickerKey))) continue;
     const content = o.kind === "sticker" ? stickerKey : str(o.content, o.kind === "text" || o.kind === "button" ? 120 : 500);
-    if (!content) continue;
-    if ((o.kind === "image" || o.kind === "video") && !HREF.test(content)) continue;
+    // περιοχή φόντου: στέκει και μόνο με χρώμα, χωρίς εικόνα
+    if (!content && o.kind !== "area") continue;
+    if ((o.kind === "image" || o.kind === "video" || (o.kind === "area" && content)) && !HREF.test(content)) continue;
     const href = o.kind === "button" ? str(o.href, 300) : "";
     if (o.kind === "button" && (!href || !HREF.test(href))) continue;
     out.push({
@@ -328,7 +379,7 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
       ...(o.kind === "button" ? { href } : {}),
       x: Math.round(clamp(o.x, -150, 250, 50) * 10) / 10,
       y: Math.round(clamp(o.y, -150, 250, 50) * 10) / 10,
-      s: Math.round(clamp(o.s, 0.3, 3, 1) * 100) / 100,
+      s: Math.round(clamp(o.s, 0.05, 12, 1) * 100) / 100,
       rot: Math.round(clamp(o.rot, -180, 180, 0)),
       z: Math.round(clamp(o.z, -50, 999, 0)),
       ...(CANVAS_FONTS.some((f) => f.key === o.font) ? { font: o.font } : {}),
@@ -340,7 +391,17 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
       ...(typeof o.anim === "string" && o.anim in ELEMENT_ANIMS ? { anim: o.anim } : {}),
       ...(o.kind === "text" && o.reveal === "typewriter" ? { reveal: "typewriter" as const } : {}),
       ...(o.kind === "text" && Number.isFinite(Number(o.w)) ? { w: Math.round(clamp(o.w, 10, 100, 40)) } : {}),
-      ...(o.kind === "text" && typeof o.bg === "string" && CANVAS_HEX.test(o.bg) ? { bg: o.bg.toLowerCase() } : {}),
+      ...(o.kind === "area" ? { w: Math.round(clamp(o.w, 2, 300, 100)), h: Math.round(clamp(o.h, 2, 300, 100)) } : {}),
+      ...(o.kind === "area" && (o.repeat === "x" || o.repeat === "y" || o.repeat === "xy") ? { repeat: o.repeat, tile: Math.round(clamp(o.tile, 2, 100, 25)) } : {}),
+      ...(o.kind === "area" && AREA_SHAPES.some(([k]) => k === o.shape && k !== "rect") ? { shape: o.shape } : {}),
+      ...((o.kind === "text" || o.kind === "button" || o.kind === "area") && typeof o.bg === "string" && CANVAS_HEX.test(o.bg) ? { bg: o.bg.toLowerCase() } : {}),
+      ...(o.kind === "text" && Number.isFinite(Number(o.ls)) && Number(o.ls) !== 0 ? { ls: Math.round(clamp(o.ls, -0.05, 0.4, 0) * 100) / 100 } : {}),
+      ...(o.kind === "text" && Number.isFinite(Number(o.lh)) ? { lh: Math.round(clamp(o.lh, 0.8, 2, 1.15) * 100) / 100 } : {}),
+      ...(o.kind === "text" && o.upper === true ? { upper: true } : {}),
+      ...(() => {
+        const c = obj(o.crop) as Record<string, unknown>;
+        return (o.kind === "image" || o.kind === "area") && Number.isFinite(Number(c.ar)) ? { crop: { ar: Math.round(clamp(c.ar, 0.1, 10, 1) * 1000) / 1000, x: Math.round(clamp(c.x, 0, 100, 50) * 10) / 10, y: Math.round(clamp(c.y, 0, 100, 50) * 10) / 10, zoom: Math.round(clamp(c.zoom, 1, 12, 1) * 100) / 100 } } : {};
+      })(),
       ...(Number.isFinite(Number(o.opacity)) && clamp(o.opacity, 0.05, 1, 1) < 1 ? { opacity: Math.round(clamp(o.opacity, 0.05, 1, 1) * 100) / 100 } : {}),
       ...(o.shadow === 1 || o.shadow === 2 || o.shadow === 3 ? { shadow: o.shadow } : {}),
       ...(Number.isFinite(Number(o.radius)) ? { radius: Math.round(clamp(o.radius, 0, 120, 0)) } : {}),
@@ -351,22 +412,32 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
       ...(o.kind === "image" && typeof o.frame === "boolean" ? { frame: o.frame } : {}),
       ...(o.kind === "image" && typeof o.assetId === "string" && o.assetId ? { assetId: str(o.assetId, 40) } : {}),
       ...(o.kind === "image" && typeof o.productId === "string" && o.productId ? { productId: str(o.productId, 60) } : {}),
-      ...(() => {
-        const m = obj(o.mobile) as Partial<Record<"x" | "y" | "s" | "rot" | "w", unknown>>;
+      ...(["mobile", "tablet"] as const).reduce<Pick<HeroCanvasElement, "mobile" | "tablet">>((acc, dev) => {
+        const m = obj(o[dev]) as Partial<Record<"x" | "y" | "s" | "rot" | "w", unknown>>;
         const mobile: NonNullable<HeroCanvasElement["mobile"]> = {};
         if (Number.isFinite(Number(m.x))) mobile.x = Math.round(clamp(m.x, -150, 250, 50) * 10) / 10;
         if (Number.isFinite(Number(m.y))) mobile.y = Math.round(clamp(m.y, -150, 250, 50) * 10) / 10;
-        if (Number.isFinite(Number(m.s))) mobile.s = Math.round(clamp(m.s, 0.3, 3, 1) * 100) / 100;
+        if (Number.isFinite(Number(m.s))) mobile.s = Math.round(clamp(m.s, 0.05, 12, 1) * 100) / 100;
         if (Number.isFinite(Number(m.rot))) mobile.rot = Math.round(clamp(m.rot, -180, 180, 0));
         if (o.kind === "text" && Number.isFinite(Number(m.w))) mobile.w = Math.round(clamp(m.w, 10, 100, 40));
-        return Object.keys(mobile).length ? { mobile } : {};
-      })(),
+        return Object.keys(mobile).length ? { ...acc, [dev]: mobile } : acc;
+      }, {}),
     });
   }
   return out;
 }
 
 /** Καθαρισμός εισόδου από τον browser πριν μπει στη βάση: σχήμα, μήκη, όρια. */
+/** Σχεδιασμένο πλακίδιο· χωρίς κανένα στοιχείο δεν υπάρχει (null). */
+export function normalizeTile(v: unknown): HeroTileDesign | null {
+  const o = (v ?? {}) as Record<string, unknown>, canvas = normalizeCanvas(o.canvas);
+  if (!canvas.length) return null;
+  const href = typeof o.href === "string" ? o.href.trim().slice(0, 300) : "";
+  return { canvas, ...(typeof o.bgColor === "string" && CANVAS_HEX.test(o.bgColor) ? { bgColor: o.bgColor.toLowerCase() } : {}), ...(href && HREF.test(href) ? { href } : {}) };
+}
+/** τα stickers ενός πλακιδίου με το σχέδιό τους (όπως το `toHeroSlide` για τα slides) */
+export const tileWithStickers = (d: HeroTileDesign, stickers?: Record<string, StickerParams>): HeroTileDesign => ({ ...d, canvas: d.canvas.map((el) => (el.kind === "sticker" && el.stickerKey ? { ...el, stickerParams: stickers?.[el.stickerKey] ?? el.stickerParams } : el)) });
+
 export function normalizeDoc(input: unknown): HeroDoc {
   const raw = obj(input).slides;
   const slides = (Array.isArray(raw) ? raw : []).slice(0, MAX_SLIDES).map((x): HeroSlideDoc => {
@@ -392,6 +463,8 @@ export function normalizeDoc(input: unknown): HeroDoc {
       cutout: str(s.cutout, 500) || null,
       productHref: str(s.productHref, 300) || null,
       canvas: normalizeCanvas(s.canvas),
+      ...(str(s.campaignId, 40) ? { campaignId: str(s.campaignId, 40) } : {}),
+      ...(() => { const h = HERO_FIXED.map(([k]) => k).filter((k) => Array.isArray(s.hide) && (s.hide as unknown[]).includes(k)); return h.length ? { hide: h } : {}; })(),
       ...(typeof s.bgColor === "string" && CANVAS_HEX.test(s.bgColor) ? { bgColor: s.bgColor.toLowerCase() } : {}),
     };
   });
@@ -407,13 +480,15 @@ export function normalizeDoc(input: unknown): HeroDoc {
     else if (mUrl && mKind && HREF.test(mUrl)) {
       const title = str(m.title, 60), href = str(m.href, 300);
       deals.set(dd, { day: dd, media: { url: mUrl, kind: mKind, ...(title ? { title } : {}), ...(href && HREF.test(href) ? { href } : {}) } });
-    }
+    } else { const design = normalizeTile(o.design); if (design) deals.set(dd, { day: dd, design }); }
   }
   const rawServices = obj(input).services;
   const services = [...new Set((Array.isArray(rawServices) ? rawServices : []).map((x) => str(x, 80)).filter(Boolean))].slice(0, 13);
   const fb = obj(obj(input).fallback);
   const fallback = { postSlug: str(fb.postSlug, 200) || null, categorySlug: str(fb.categorySlug, 120) || null };
-  const base = { slides, deals: [...deals.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-120), services };
+  const templateId = slides.find((x) => x.id === str(obj(input).templateId, 60))?.id;
+  const servicesDesign = normalizeTile(obj(input).servicesDesign);
+  const base = { slides, ...(templateId ? { templateId } : {}), ...(servicesDesign ? { servicesDesign } : {}), deals: [...deals.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-120), services };
   // άδεια προεπιλογή δεν αποθηκεύεται: το έγγραφο μένει όπως ήταν πριν υπάρξει η ενότητα
   return fallback.postSlug || fallback.categorySlug ? { ...base, fallback } : base;
 }
@@ -427,7 +502,7 @@ export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null, stickers?: R
   return {
     article: a ? { href: `/blog/${a.slug}`, cover: a.cover, minutes: a.minutes, category: a.category, title: a.title, excerpt: a.excerpt } : undefined,
     id: s.id, kicker: s.kicker, accentColor: s.accentColor ?? undefined, bgColor: s.bgColor ?? undefined, title: s.title.filter((t) => t.trim()), body: s.body,
-    primary: s.primary, secondary: s.secondary ?? undefined, bullets: s.bullets.filter((b) => b.trim()),
+    primary: s.primary, secondary: s.secondary ?? undefined, bullets: s.bullets.filter((b) => b.trim()), hide: s.hide?.length ? s.hide : undefined,
     image: s.image.url, alt: s.image.alt, imageMobile: s.imageMobile?.url, video: s.video?.url,
     cutout: p?.cutout ?? s.cutout ?? undefined, productHref: p ? `/proion/${p.slug}` : s.productHref ?? undefined, price: p?.price ?? undefined, wasPrice: p?.wasPrice ?? undefined,
     canvas: s.canvas?.length ? s.canvas.map((el) => (el.kind === "sticker" && el.stickerKey ? { ...el, stickerParams: stickers?.[el.stickerKey] ?? el.stickerParams } : el)) : undefined,

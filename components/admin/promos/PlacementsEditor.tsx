@@ -29,7 +29,7 @@ const SLOT_GLYPH: Record<string, string> = {
   "info-top": "M2 4h44v5H2zM2 21h44v2H2zM2 27h38v2H2zM2 33h44v2H2zM2 39h28v2H2z|M2 12h44v6H2z",
   "info-aside": "M2 4h44v5H2zM2 11h28v34H2z|M33 11h13v34H33z",
 };
-function SlotGlyph({ slotKey, label }: { slotKey: string; label: string }) {
+export function SlotGlyph({ slotKey, label }: { slotKey: string; label: string }) {
   const spec = SLOT_GLYPH[slotKey];
   if (!spec) return null;
   const [chrome, banner] = spec.split("|");
@@ -70,6 +70,7 @@ export function PlacementsEditor({ rows }: { rows: Row[] }) {
   return (
     <div className="grid gap-4">
       <div data-help="ads.toolbar" className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-eu-line p-3">
+        <Link data-help="ads.new" href="/admin/prosfores/theseis/topothetisi" className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white px-4 min-h-10 font-extrabold text-[length:var(--fs-14)] hover:bg-eu-blue"><Plus className="size-4" aria-hidden />Νέο banner</Link>
         <span className="rounded-full bg-eu-green/10 text-eu-green font-bold px-3 py-1.5 text-[length:var(--fs-13)]">{counts.active} ενεργά</span>
         <span className="rounded-full bg-eu-amber/10 text-eu-amber font-bold px-3 py-1.5 text-[length:var(--fs-13)]">{counts.paused} σε παύση</span>
         <span className="rounded-full bg-eu-surface-2 text-eu-muted font-bold px-3 py-1.5 text-[length:var(--fs-13)]">{counts.draft} πρόχειρα</span>
@@ -92,7 +93,7 @@ export function PlacementsEditor({ rows }: { rows: Row[] }) {
                   <SlotGlyph slotKey={s.key} label={s.label} />
                   <div className="min-w-0"><h3 className="m-0 font-bold text-eu-ink text-[length:var(--fs-15)] leading-snug">{s.label}</h3><div className="text-eu-muted text-[length:var(--fs-12)]">{s.size}</div></div>
                 </div>
-                <Link href={`/admin/prosfores/theseis/new?slot=${s.key}`} aria-label={`Νέο banner: ${s.label}`} className="shrink-0 inline-flex items-center gap-1 rounded-full border border-eu-line px-3 min-h-10 font-bold text-[length:var(--fs-13)] hover:border-eu-navy"><Plus className="size-4" aria-hidden /> Banner</Link>
+                <Link href={`/admin/prosfores/theseis/topothetisi?slot=${s.key}`} aria-label={`Νέο banner: ${s.label}`} className="shrink-0 inline-flex items-center gap-1 rounded-full border border-eu-line px-3 min-h-10 font-bold text-[length:var(--fs-13)] hover:border-eu-navy"><Plus className="size-4" aria-hidden /> Banner</Link>
               </div>
               <p className={`m-0 rounded-lg px-2.5 py-1.5 text-[length:var(--fs-13)] font-bold ${showing ? "bg-eu-green/10 text-eu-green" : "bg-eu-surface text-eu-muted"}`}>{showing ? `Τώρα φαίνεται: ${showing.title}` : "Κενή — δεν φαίνεται τίποτα"}</p>
               {list.length > 0 && (
@@ -135,6 +136,7 @@ export function PlacementsEditor({ rows }: { rows: Row[] }) {
                         </span>
                       </Link>
                       <Link href={`/admin/prosfores/theseis/${r.id}`} aria-label="Αλλαγή" className="shrink-0 grid place-items-center size-9 rounded-lg text-eu-muted hover:bg-eu-surface"><Pencil className="size-4" aria-hidden /></Link>
+                      {r.thumb && <Link data-help="ads.reuse" href={`/admin/prosfores/theseis/topothetisi?design=ad:${r.id}`} className="shrink-0 inline-flex items-center rounded-full border border-eu-line px-3 min-h-9 font-bold text-eu-navy text-[length:var(--fs-13)] hover:border-eu-navy">Βάλ’ το ξανά</Link>}
                       <button type="button" disabled={rowBusy} aria-label="Αντιγραφή" title="Αντιγραφή" onClick={() => duplicate(r)} className="shrink-0 grid place-items-center size-9 rounded-lg text-eu-muted hover:bg-eu-surface disabled:opacity-50"><Copy className="size-4" aria-hidden /></button>
                       {r.status === "paused"
                         ? <button type="button" disabled={rowBusy} aria-label="Επανενεργοποίηση" title="Επανενεργοποίηση" onClick={() => setStatus(r, "active")} className="shrink-0 grid place-items-center size-9 rounded-lg text-eu-green hover:bg-eu-green/10 disabled:opacity-50"><Play className="size-4" aria-hidden /></button>

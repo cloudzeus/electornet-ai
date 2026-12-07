@@ -171,6 +171,7 @@ export function checkBlocks(blocks: BrandBlock[], now = new Date()): { errors: I
       case "ad":
         if (b.mode === "slot" && !b.slot) E(w, "Διάλεξε θέση διαφήμισης.", a);
         if (b.mode === "placement" && !b.placementId) E(w, "Διάλεξε banner από τις Διαφημιστικές θέσεις.", a);
+        if (b.mode === "design" && !b.designKey) E(w, "Διάλεξε σχέδιο από το Banner Design.", a);
         break;
       case "promo-products":
         if (b.content === "image") { if (!b.image) E(w, "Βάλε την εικόνα του banner (υπολογιστής).", a); }
