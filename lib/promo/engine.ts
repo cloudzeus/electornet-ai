@@ -10,7 +10,7 @@
  * Κάθε προσφορά που εξετάστηκε μπαίνει στο ίχνος με «εφαρμόστηκε» ή τον λόγο που δεν εφαρμόστηκε — σε απλά ελληνικά.
  */
 
-export type Mechanism = "price-percent" | "price-amount" | "special-price" | "erp-price" | "n-plus-m" | "nth-discount" | "qty-tiers" | "together" | "bundle" | "gift" | "service" | "shipping" | "coupon-percent" | "coupon-amount" | "payment-percent" | "payment-amount";
+export type Mechanism = "price-percent" | "price-amount" | "special-price" | "erp-price" | "showcase" | "n-plus-m" | "nth-discount" | "qty-tiers" | "together" | "bundle" | "gift" | "service" | "shipping" | "coupon-percent" | "coupon-amount" | "payment-percent" | "payment-amount";
 /** Εκπτώσεις τιμής σε μία γραμμή */
 export const PRICE_MECHANISMS: Mechanism[] = ["price-percent", "price-amount", "special-price"];
 /** Εκπτώσεις τιμής που εξαρτώνται από πολλά τεμάχια (ανήκουν κι αυτές στην «τιμή»: μία ανά γραμμή) */

@@ -14,7 +14,7 @@ import { getPromoPolicy } from "./policy";
  * στη βάση γράφονται μόνο όσα προϊόντα άλλαξαν.
  */
 
-export interface OfferTag { kind: "price" | "qty" | "gift" | "service" | "shipping" | "members"; label: string; promotionId: string; giftTitle?: string }
+export interface OfferTag { kind: "price" | "qty" | "gift" | "service" | "shipping" | "members" | "showcase"; label: string; promotionId: string; giftTitle?: string }
 
 const eur = (c: number) => `${(c / 100).toLocaleString("el-GR", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })} €`;
 export { autoLabel };
@@ -125,6 +125,8 @@ async function computeOnce(): Promise<RecomputeResult> {
         else if (x.mechanism === "gift") tags.push({ kind: "gift", label: autoLabel(x), promotionId: x.id, giftTitle: giftTitles.get(x.reward.giftProductId ?? "") });
         else if (x.mechanism === "service") tags.push({ kind: "service", label: autoLabel(x, svcTitle.get(x.reward.serviceSlug ?? "")), promotionId: x.id });
         else if (x.mechanism === "shipping") tags.push({ kind: "shipping", label: autoLabel(x), promotionId: x.id });
+        // «Προβολή χωρίς έκπτωση»: αόρατο tag ώστε το προϊόν να μπαίνει σε landing / ζώνες / banners / sticker της καμπάνιας — η κάρτα δεν δείχνει τίποτα
+        else if (x.mechanism === "showcase") tags.push({ kind: "showcase", label: autoLabel(x), promotionId: x.id });
       }
       if (!tags.length) continue;
       tags.splice(policy.maxTagsPerCard);

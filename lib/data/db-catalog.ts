@@ -181,7 +181,7 @@ function offerFields(r: Row): Partial<Product> {
   for (const t of tags) {
     if (t.kind === "qty" && /^\d\+\d$/.test(t.label) && !out.promo) out.promo = { kind: "bogo", label: t.label };
     else if (t.kind === "gift" && !out.promo) out.promo = { kind: "bundle", with: t.giftTitle ?? "δώρο", label: t.label };
-    else if (t.kind !== "price") extraTags.push(t.label);
+    else if (t.kind !== "price" && t.kind !== "showcase") extraTags.push(t.label);
   }
   if (extraTags.length) out.promoTags = extraTags;
   return out;

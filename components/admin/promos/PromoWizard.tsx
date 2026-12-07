@@ -33,6 +33,7 @@ const MAIN_TYPES = [
   { key: "percent", Icon: Percent, title: "Ποσοστό έκπτωσης", desc: "Γράφεις ένα ποσοστό. Το eshop βγάζει μόνο του την τιμή κάθε προϊόντος.", when: ["Όλα τα προϊόντα παίρνουν την ίδια έκπτωση", "Θέλεις ολόκληρη κατηγορία ή μάρκα"], demo: ["764", 15], erp: "Αν αλλάξει η τιμή ενός προϊόντος στο SoftOne, η τιμή προσφοράς αλλάζει μαζί της (αλλάζει στο βήμα «Καλάθι»)." },
   { key: "special", Icon: FileSpreadsheet, title: "Τιμές από Excel", desc: "Ανεβάζεις αρχείο με κωδικό και τιμή προσφοράς για κάθε προϊόν. Ή τις γράφεις με το χέρι.", when: ["Έχεις λίστα με έτοιμες τιμές (προμηθευτής, φυλλάδιο)", "Κάθε προϊόν έχει διαφορετική έκπτωση"], demo: ["819", 9], erp: "Η τιμή προσφοράς μένει αυτή του αρχείου, ό,τι κι αν αλλάξει στο SoftOne (αλλάζει στο βήμα «Καλάθι»)." },
   { key: "erp", Icon: DatabaseZap, title: "Διαγραμμένες τιμές SoftOne", desc: "Οι τιμές είναι ήδη στο SoftOne. Εδώ μόνο μαζεύεις τα προϊόντα σε ένα καλάθι.", when: ["Έχετε βάλει «Αρχική Τιμή Web» και «Τιμή Web» στο SoftOne", "Θέλεις να τα δείξεις μαζί, με banner και ζώνη"], demo: ["829", 8], erp: "Οι τιμές αλλάζουν μόνο από το SoftOne. Το eshop τις παίρνει μέσα σε 10 λεπτά." },
+  { key: "showcase", Icon: Sparkles, title: "Προβολή χωρίς έκπτωση", desc: "Ανεβάζεις λίστα κωδικών (Excel). Τα προϊόντα μπαίνουν στην καμπάνια με την κανονική τους τιμή.", when: ["Θες μόνο οπτική προβολή (φυλλάδιο, βιτρίνα, θεματική)", "Καμία διαγραμμένη τιμή, κανένα −%"], demo: ["899", 0], erp: "Οι τιμές δεν αγγίζονται καθόλου — φαίνονται όπως παντού στο site. Το προϊόν μπαίνει σε σελίδα, ζώνες και banners της καμπάνιας." },
 ] as const;
 const toEur = (c?: number | null) => (c == null ? "" : String(c / 100));
 const toCents = (s: string) => { const v = Number(s.replace(",", ".")); return Number.isFinite(v) && s.trim() !== "" ? Math.round(v * 100) : undefined; };
@@ -195,7 +196,7 @@ export function PromoWizard({ initial, names: initialNames, status, code, canApp
         {step === 1 && (
           <div className="grid gap-4">
             <div data-help="promo.type" className="grid gap-3">
-              <div className="grid grid-cols-1 @3xl:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 @3xl:grid-cols-2 @6xl:grid-cols-4 gap-3">
                 {MAIN_TYPES.map(({ key, Icon, title, desc, when, demo }) => {
                   const on = picked && d.template === key;
                   return (
@@ -204,7 +205,7 @@ export function PromoWizard({ initial, names: initialNames, status, code, canApp
                       <span className="font-extrabold text-eu-ink text-[length:var(--fs-17)] leading-tight">{title}</span>
                       <span className="text-eu-ink-2 text-[length:var(--fs-14)] leading-snug">{desc}</span>
                       <span className="grid gap-0.5 text-[length:var(--fs-13)]"><span className="text-eu-muted">Το διαλέγεις όταν:</span>{when.map((w) => <span key={w} className="flex gap-1.5 text-eu-ink-2"><Check className="size-4 shrink-0 mt-0.5 text-eu-green" aria-hidden />{w}</span>)}</span>
-                      <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-xl border border-dashed border-eu-line bg-white px-3 py-2 text-[length:var(--fs-13)]"><span className="text-eu-muted">Ο πελάτης βλέπει:</span><s className="text-eu-muted tabular-nums">899 €</s><b className="text-eu-ink text-[length:var(--fs-16)] tabular-nums">{demo[0]} €</b><span className="rounded-full bg-eu-red text-white font-bold px-2 text-[length:var(--fs-12)]">−{demo[1]} %</span></span>
+                      <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-xl border border-dashed border-eu-line bg-white px-3 py-2 text-[length:var(--fs-13)]"><span className="text-eu-muted">Ο πελάτης βλέπει:</span>{demo[1] > 0 && <s className="text-eu-muted tabular-nums">899 €</s>}<b className="text-eu-ink text-[length:var(--fs-16)] tabular-nums">{demo[0]} €</b>{demo[1] > 0 ? <span className="rounded-full bg-eu-red text-white font-bold px-2 text-[length:var(--fs-12)]">−{demo[1]} %</span> : <span className="text-eu-muted">— καμία αλλαγή τιμής</span>}</span>
                     </button>
                   );
                 })}
@@ -240,7 +241,7 @@ export function PromoWizard({ initial, names: initialNames, status, code, canApp
 
         {step === 3 && (
           <div className="grid gap-3">
-            {d.mechanism !== "erp-price" && d.mechanism !== "special-price" && (
+            {d.mechanism !== "erp-price" && d.mechanism !== "special-price" && d.mechanism !== "showcase" && (
               <Group title="Η έκπτωση" desc="Πόσο κερδίζει ο πελάτης.">
                 <RewardFields d={d} setReward={setReward} setRules={setRules} />
               </Group>

@@ -226,3 +226,14 @@ test("αλλαγή τιμής ERP: ποσοστό ακολουθεί ή μένε
   assert.equal(total(110000, promo({ mechanism: "special-price", reward: { price: { "p-x": 80000 } } })), 80000);
   assert.equal(total(110000, promo({ mechanism: "special-price", reward: { price: { "p-x": 80000 }, erp: "follow", base } })), 88000);
 });
+
+test("«προβολή χωρίς έκπτωση»: καμία αλλαγή τιμής, κανένα adjustment — μόνο συμμετοχή", () => {
+  const show = promo({ mechanism: "showcase", reward: {}, stacking: "combine", targets: [{ kind: "product", refId: "p-x", exclude: false }] });
+  const r = evaluate([line("x", 89900)], [show], ctx());
+  assert.equal(r.total, 89900);
+  assert.equal(r.discPrice, 0);
+  assert.deepEqual(r.lines[0].adjustments, []);
+  // δεν μπλοκάρει κανονική έκπτωση άλλης προσφοράς στο ίδιο προϊόν
+  const pct = promo({ reward: { percent: 10 }, targets: [{ kind: "product", refId: "p-x", exclude: false }] });
+  assert.equal(evaluate([line("x", 89900)], [show, pct], ctx()).discPrice, 8990);
+});
