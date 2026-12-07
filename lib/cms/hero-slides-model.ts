@@ -34,6 +34,8 @@ export interface HeroSlideDoc {
   productHref?: string | null;
   /** ελεύθερα στοιχεία πάνω στο slide (βλ. HeroCanvasElement) */
   canvas?: HeroCanvasElement[];
+  /** χρώμα φόντου όλου του slide (#rrggbb)· χωρίς τιμή = το σκούρο μπλε με το πέπλο του hero */
+  bgColor?: string | null;
 }
 /** Εικόνα ή βίντεο για μια ημέρα του πάνω δεξιά πλακιδίου — με προαιρετικό τίτλο και σύνδεσμο. */
 export interface HeroDealMedia { url: string; kind: "image" | "video"; title?: string | null; href?: string | null }
@@ -107,8 +109,16 @@ export interface HeroCanvasElement {
   w?: number;
   /** μόνο text: χρώμα φόντου πίσω από το κείμενο (σαν ετικέτα)· χωρίς τιμή = χωρίς φόντο */
   bg?: string;
+  /** διαφάνεια όλου του στοιχείου, 0,05…1· χωρίς τιμή = αδιαφανές (όπως στο περιοδικό) */
+  opacity?: number;
+  /** σκιά που ακολουθεί το σχήμα του στοιχείου: 1 απαλή, 2 μέτρια, 3 έντονη */
+  shadow?: 1 | 2 | 3;
+  /** image: καθρέφτισμα αριστερά-δεξιά */
+  flip?: boolean;
   /** image: η φωτογραφία είναι ήδη χωρίς φόντο (διαφάνεια) */
   cutout?: boolean;
+  /** image: λευκή κάρτα πίσω από την εικόνα· χωρίς τιμή = μόνο σε φωτογραφία προϊόντος που έχει ακόμη το φόντο της */
+  frame?: boolean;
   /** image από προϊόν καταλόγου (για το κουμπί «Αφαίρεση φόντου» ειδικά για προϊόντα) */
   productId?: string;
   /** image: id του αρχείου στη βιβλιοθήκη μέσων (για το κουμπί «Αφαίρεση φόντου») */
@@ -121,6 +131,11 @@ export interface HeroCanvasElement {
   mobile?: { x?: number; y?: number; s?: number; rot?: number; w?: number };
 }
 const CANVAS_KINDS: CanvasKind[] = ["text", "image", "video", "sticker", "button"];
+
+/** Μπαίνει λευκή κάρτα πίσω από την εικόνα; Εικόνες της βιβλιοθήκης (PNG/SVG με διαφάνεια) μένουν όπως είναι. */
+/** drop-shadow και όχι box-shadow: ακολουθεί το περίγραμμα μιας διαφανούς εικόνας, όχι το κουτί της */
+export const CANVAS_SHADOWS = { 1: "drop-shadow(0 4px 8px rgba(0,0,0,.25))", 2: "drop-shadow(0 10px 18px rgba(0,0,0,.35))", 3: "drop-shadow(0 18px 30px rgba(0,0,0,.5))" } as const;
+export const canvasFramed = (el: HeroCanvasElement) => el.kind === "image" && (el.frame ?? (!!el.productId && !el.cutout));
 
 /** Το στοιχείο με τις τιμές του κινητού (όπου δόθηκαν) πάνω στη desktop βάση — ίδιο αντικείμενο αν device==="desktop" ή χωρίς mobile. */
 export function canvasElFor(el: HeroCanvasElement, device: "desktop" | "mobile"): HeroCanvasElement {
@@ -319,7 +334,11 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
       ...(o.kind === "text" && o.reveal === "typewriter" ? { reveal: "typewriter" as const } : {}),
       ...(o.kind === "text" && Number.isFinite(Number(o.w)) ? { w: Math.round(clamp(o.w, 10, 100, 40)) } : {}),
       ...(o.kind === "text" && typeof o.bg === "string" && CANVAS_HEX.test(o.bg) ? { bg: o.bg.toLowerCase() } : {}),
+      ...(Number.isFinite(Number(o.opacity)) && clamp(o.opacity, 0.05, 1, 1) < 1 ? { opacity: Math.round(clamp(o.opacity, 0.05, 1, 1) * 100) / 100 } : {}),
+      ...(o.shadow === 1 || o.shadow === 2 || o.shadow === 3 ? { shadow: o.shadow } : {}),
+      ...(o.kind === "image" && o.flip === true ? { flip: true } : {}),
       ...(o.kind === "image" && o.cutout === true ? { cutout: true } : {}),
+      ...(o.kind === "image" && typeof o.frame === "boolean" ? { frame: o.frame } : {}),
       ...(o.kind === "image" && typeof o.assetId === "string" && o.assetId ? { assetId: str(o.assetId, 40) } : {}),
       ...(o.kind === "image" && typeof o.productId === "string" && o.productId ? { productId: str(o.productId, 60) } : {}),
       ...(() => {
@@ -363,6 +382,7 @@ export function normalizeDoc(input: unknown): HeroDoc {
       cutout: str(s.cutout, 500) || null,
       productHref: str(s.productHref, 300) || null,
       canvas: normalizeCanvas(s.canvas),
+      ...(typeof s.bgColor === "string" && CANVAS_HEX.test(s.bgColor) ? { bgColor: s.bgColor.toLowerCase() } : {}),
     };
   });
   const deals = new Map<string, HeroDeal>();
@@ -396,7 +416,7 @@ export function normalizeDoc(input: unknown): HeroDoc {
 export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null, stickers?: Record<string, StickerParams>, a?: ArticleInfo | null): HeroSlide {
   return {
     article: a ? { href: `/blog/${a.slug}`, cover: a.cover, minutes: a.minutes, category: a.category, title: a.title, excerpt: a.excerpt } : undefined,
-    id: s.id, kicker: s.kicker, accentColor: s.accentColor ?? undefined, title: s.title.filter((t) => t.trim()), body: s.body,
+    id: s.id, kicker: s.kicker, accentColor: s.accentColor ?? undefined, bgColor: s.bgColor ?? undefined, title: s.title.filter((t) => t.trim()), body: s.body,
     primary: s.primary, secondary: s.secondary ?? undefined, bullets: s.bullets.filter((b) => b.trim()),
     image: s.image.url, alt: s.image.alt, imageMobile: s.imageMobile?.url, video: s.video?.url,
     cutout: p?.cutout ?? s.cutout ?? undefined, productHref: p ? `/proion/${p.slug}` : s.productHref ?? undefined, price: p?.price ?? undefined, wasPrice: p?.wasPrice ?? undefined,

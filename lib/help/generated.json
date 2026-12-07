@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-07T06:50:29.824Z",
+ "generatedAt": "2026-12-07T10:38:33.358Z",
  "routes": [
   {
    "route": "/admin",
@@ -2590,9 +2590,18 @@
     "slides.sections",
     "slides.strip",
     "slides.preview",
-    "slides.form"
+    "slides.preview-big",
+    "slides.form",
+    "slides.canvas-look",
+    "slides.canvas-bg",
+    "slides.canvas-list"
    ],
    "changes": [
+    {
+     "hash": "7281b458",
+     "date": "2026-12-07T08:59:18+02:00",
+     "text": "Hero: η ζώνη «Πάνω δεξιά» ανά ημέρα"
+    },
     {
      "hash": "6dd792e8",
      "date": "2026-12-07T06:52:55+02:00",
@@ -2637,14 +2646,9 @@
      "hash": "d2c940e8",
      "date": "2026-11-23T17:51:57+02:00",
      "text": "Δόσεις: μόνο άτοκες με κάρτα, ο πελάτης διαλέγει πόσες στο ταμείο"
-    },
-    {
-     "hash": "70b17aa9",
-     "date": "2026-11-21T11:17:50+02:00",
-     "text": "Μεταφορικά 3.0: δωρεάν όπου υπάρχει κατάστημα, χωρίς ελάχιστο ποσό"
     }
    ],
-   "updatedAt": "2026-12-07T06:52:55+02:00",
+   "updatedAt": "2026-12-07T08:59:18+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.slides-d.jpg",
     "mobile": "/api/help-shot/cms.slides-m.jpg"
@@ -5797,6 +5801,21 @@
  ],
  "recent": [
   {
+   "hash": "29c2a6cd",
+   "date": "2026-12-07T09:26:40+02:00",
+   "text": "Build: αφαίρεση πρόχειρου script που έσπαγε το deploy (tmp-report-slugs)",
+   "routes": []
+  },
+  {
+   "hash": "7281b458",
+   "date": "2026-12-07T08:59:18+02:00",
+   "text": "Hero: η ζώνη «Πάνω δεξιά» ανά ημέρα",
+   "routes": [
+    "/admin",
+    "/admin/cms/slides"
+   ]
+  },
+  {
    "hash": "6dd792e8",
    "date": "2026-12-07T06:52:55+02:00",
    "text": "Hero: προεπιλεγμένη ζώνη με άρθρο του blog, κρυφές προσφορές χωρίς προσφορές",
@@ -6071,18 +6090,6 @@
    "hash": "57e3e31d",
    "date": "2026-12-05T11:47:20+02:00",
    "text": "Blog: χωρίς περιεχόμενα και banner η δεξιά στήλη δεν εμφανίζεται, το άρθρο παίρνει όλο το πλάτος",
-   "routes": []
-  },
-  {
-   "hash": "091f716c",
-   "date": "2026-12-05T11:34:17+02:00",
-   "text": "Παλιές διευθύνσεις: το /news πάει κατευθείαν στην κατηγορία «Νέα» του Blog",
-   "routes": []
-  },
-  {
-   "hash": "a7497030",
-   "date": "2026-12-05T11:17:38+02:00",
-   "text": "three 0.183: ίδια έκδοση με αυτήν που ζητά το @google/model-viewer",
    "routes": []
   }
  ],
@@ -6404,6 +6411,9 @@
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.preview": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "slides.preview-big": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.form": [
@@ -7490,6 +7500,15 @@
   ],
   "home-facts": [
    "components/admin/cms/FactsField.tsx"
+  ],
+  "slides.canvas-look": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.canvas-bg": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.canvas-list": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
   ],
   "home.deals-cutout": [
    "components/admin/cms/HomeInfoFields.tsx"

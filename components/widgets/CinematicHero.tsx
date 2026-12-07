@@ -9,7 +9,7 @@ import { Pause, Play, ArrowRight } from "lucide-react";
 import gsap from "gsap";
 import type { HeroSlide } from "@/lib/data/types";
 import type { HeroCanvasElement } from "@/lib/cms/hero-slides-model";
-import { CANVAS_FONTS, canvasElFor, patchCanvasEl } from "@/lib/cms/hero-slides-model";
+import { CANVAS_FONTS, CANVAS_SHADOWS, canvasElFor, canvasFramed, patchCanvasEl } from "@/lib/cms/hero-slides-model";
 import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
 import { StickerSvg } from "@/components/stickers/StickerSvg";
 import { useDevice } from "@/components/fluid/DeviceProvider";
@@ -137,10 +137,11 @@ function useCanvasDrag(ref: React.RefObject<HTMLDivElement | null>, base: HeroCa
 }
 
 /** Λαβές επιλεγμένου στοιχείου (αλλαγή μεγέθους/πλαισίου + περιστροφή), μόνο σε edit mode. */
-function EditHandles({ selected, onResize, onRotate }: { selected: boolean; onResize: (e: React.PointerEvent) => void; onRotate: (e: React.PointerEvent) => void }) {
+function EditHandles({ selected, label, onResize, onRotate }: { selected: boolean; /** τι είναι το στοιχείο («Κείμενο», «Εικόνα»…), για να ξέρεις τι έχεις πιάσει */ label: string; onResize: (e: React.PointerEvent) => void; onRotate: (e: React.PointerEvent) => void }) {
   if (!selected) return null;
   return (
     <>
+      <span className="pointer-events-none absolute left-0 -top-7 rounded-md bg-eu-blue px-1.5 py-0.5 font-sans font-bold not-italic leading-none whitespace-nowrap text-white text-[length:var(--fs-12)]">{label}</span>
       <span onPointerDown={onResize} className="absolute -right-2 -bottom-2 size-5 rounded-[5px] bg-white border-2 border-eu-blue cursor-nwse-resize" />
       <span onPointerDown={onRotate} className="absolute left-1/2 -top-7 -translate-x-1/2 size-4 rounded-full bg-eu-blue cursor-grab before:absolute before:left-1/2 before:top-full before:w-px before:h-3 before:bg-eu-blue before:-translate-x-1/2" />
     </>
@@ -162,14 +163,14 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
   // στοιχείου. Γι' αυτό η κίνηση μπαίνει σε ξεχωριστό εσωτερικό wrapper, όχι στο ίδιο στοιχείο με τη θέση.
   const anim = !!el.anim && !reducedMotion && el.anim in ELEMENT_ANIMS;
   const animSx = anim ? sx({ animation: ELEMENT_ANIMS[el.anim!].css }) : null;
-  const pos = sx({ left: `${el.x}%`, top: `${el.y}%`, zIndex: 15 + el.z, transform: `translate(-50%,-50%) rotate(${el.rot}deg) scale(${el.s})` });
+  const pos = sx({ left: `${el.x}%`, top: `${el.y}%`, zIndex: 15 + el.z, transform: `translate(-50%,-50%) rotate(${el.rot}deg) scale(${el.s})`, opacity: el.opacity, filter: el.shadow ? CANVAS_SHADOWS[el.shadow] : undefined });
   const unopt = el.content.startsWith("http");
   const editCls = edit ? `cursor-grab active:cursor-grabbing select-none ${selected ? "outline outline-2 outline-eu-blue outline-offset-4" : "outline outline-1 outline-transparent hover:outline-white/60"}` : "";
   const onDown = edit ? dragFrom : undefined;
   // σε πραγματικό ποντίκι/trackpad (όχι στον αυτοματισμό δοκιμών) το native «σύρε το επιλεγμένο κείμενο» του browser
   // (dragstart) μπορεί να «κλέψει» το gesture πριν προλάβει το δικό μας pointer-drag· το μπλοκάρουμε ρητά.
   const noNativeDrag = edit ? { draggable: false as const, onDragStart: (e: React.DragEvent) => e.preventDefault() } : {};
-  const handles = <EditHandles selected={selected} onResize={resizeFrom} onRotate={rotateFrom} />;
+  const handles = <EditHandles selected={selected} label={el.productId ? "Προϊόν" : { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί" }[el.kind]} onResize={resizeFrom} onRotate={rotateFrom} />;
   if (el.kind === "text") {
     const font = CANVAS_FONTS.find((f) => f.key === el.font)?.css ?? CANVAS_FONTS[0].css;
     // edit mode: αόρατο «περιθώριο» γύρω από το κείμενο μεγαλώνει την περιοχή σύρσιμου (δύσκολο να «πιάσεις» λεπτό
@@ -206,9 +207,9 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit }: {
   }
   // image
   const box = sx({ width: "22cqi", aspectRatio: "3/4" });
-  const image = <Image src={el.content} alt="" fill sizes="(max-width: 1024px) 40vw, 22vw" className={el.cutout ? "object-contain eu-cutout-shadow-dark" : "object-contain"} unoptimized={unopt} />;
+  const image = <Image src={el.content} alt="" fill sizes="(max-width: 1024px) 40vw, 22vw" className={`object-contain ${el.cutout ? "eu-cutout-shadow-dark" : ""} ${el.flip ? "-scale-x-100" : ""}`} unoptimized={unopt} />;
   return (
-    <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${box.className} ${el.cutout ? "" : "rounded-xl bg-white p-[6%]"} ${editCls}`}>
+    <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${box.className} ${canvasFramed(el) ? "rounded-xl bg-white p-[6%]" : ""} ${editCls}`}>
       {pos.node}{box.node}
       {animSx ? <div className={`relative size-full ${animSx.className}`}>{animSx.node}{image}</div> : image}
       {handles}
@@ -325,16 +326,18 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
     <div ref={stage} onPointerDown={editCanvas ? () => editCanvas.onSelect(null) : undefined} onClickCapture={editCanvas ? (e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); } : undefined} className="[container-type:size] relative overflow-clip rounded-lg bg-eu-navy-2 h-[640px] @md:h-[480px] @lg:h-[500px] @xl:h-[540px] isolate" aria-roledescription="carousel" aria-label={c.kampanies}>
       {/* backdrop photos of ALL slides, stacked: each loads once and slides crossfade by opacity. (One keyed layer per
           slide used to unmount on every change and reload its photo — a navy flash between slides.) */}
-      {slides.map((sl, k) => (
-        <div key={`bd-${sl.id}`} data-backdrop={k === i ? "" : undefined} aria-hidden className={`absolute inset-0 transition-opacity duration-700 ease-out ${k === i ? "opacity-100" : "opacity-0"}`}>
+      {slides.map((sl, k) => { const bg = sl.bgColor ? sx({ backgroundColor: sl.bgColor }) : null; return (
+        <div key={`bd-${sl.id}`} data-backdrop={k === i ? "" : undefined} aria-hidden className={`absolute inset-0 transition-opacity duration-700 ease-out ${k === i ? "opacity-100" : "opacity-0"} ${bg?.className ?? ""}`}>
+          {bg?.node}
           <HeroBackdrop s={sl} first={k === 0} />
           {k === i && sl.video && motion.hero.video && !reducedMotion && !saveData && (
             // Ambient loop, muted and decorative; the photo underneath is the poster and the fallback.
             <video src={sl.video} poster={sl.image} autoPlay muted loop playsInline preload="metadata" aria-hidden className="absolute inset-0 size-full object-cover opacity-35" />
           )}
         </div>
-      ))}
-      <div className="absolute inset-0 eu-hero-veil" aria-hidden />
+      ); })}
+      {/* δικό του χρώμα φόντου: χωρίς το μπλε πέπλο, αλλιώς το χρώμα δεν θα φαινόταν */}
+      {!slides[i]?.bgColor && <div className="absolute inset-0 eu-hero-veil" aria-hidden />}
       {/* the products of the other slides load ahead, with the same sizes, so the next slide finds them in the cache */}
       <div aria-hidden className="absolute size-px overflow-hidden opacity-0 pointer-events-none">
         {slides.map((sl, k) => (k !== i && sl.cutout ? <Image key={`pre-${sl.id}`} src={sl.cutout} alt="" fill sizes="(max-width: 1024px) 90vw, 640px" loading="eager" fetchPriority="low" unoptimized={sl.cutout.startsWith("http")} /> : null))}

@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Italic, ImagePlus, Link2, Loader2, Package, Scissors, Sticker, Trash2, Type, Video, X } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Italic, ImagePlus, Link2, Loader2, Package, PaintBucket, Scissors, Sticker, Trash2, Type, Video, X } from "lucide-react";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
 import { removeBackgroundAction } from "@/app/admin/(shell)/media/actions";
 import { ProductSearch } from "@/app/admin/(shell)/cms/slides/HeroSlidesEditor";
 import { ProductCutoutDialog } from "@/components/admin/cms/ProductCutout";
 import { StickerPicker } from "@/components/admin/stickers/StickerPicker";
 import { StickerSvg } from "@/components/stickers/StickerSvg";
-import { CANVAS_FONTS, canvasElFor, patchCanvasEl, type CanvasKind, type HeroCanvasElement, type ProductInfo } from "@/lib/cms/hero-slides-model";
+import { CANVAS_FONTS, canvasElFor, canvasFramed, patchCanvasEl, type CanvasKind, type HeroCanvasElement, type ProductInfo } from "@/lib/cms/hero-slides-model";
 import type { StickerParams } from "@/lib/stickers/model";
 import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
 import { sx } from "@/components/ui/sx";
@@ -26,6 +26,10 @@ const lbl = "font-bold text-eu-ink-2 text-[length:var(--fs-12)]";
 const newId = () => `c-${Math.random().toString(36).slice(2, 10)}`;
 
 const KIND_LABEL: Record<CanvasKind, string> = { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί" };
+const KIND_ICON: Record<CanvasKind, typeof Type> = { text: Type, image: ImagePlus, video: Video, sticker: Sticker, button: Link2 };
+const kindOf = (el: HeroCanvasElement) => (el.productId ? "Προϊόν" : KIND_LABEL[el.kind]);
+/** Τι ξεχωρίζει ένα στοιχείο στη λίστα: το κείμενό του ή το sticker του· οι εικόνες φαίνονται από τη μικρογραφία τους. */
+const nameOf = (el: HeroCanvasElement) => (el.kind === "text" || el.kind === "button" ? el.content : el.kind === "sticker" ? el.stickerKey ?? "" : el.cutout ? "χωρίς φόντο" : "");
 
 function nextZ(els: HeroCanvasElement[]) { return (els.length ? Math.max(...els.map((e) => e.z)) : 0) + 1; }
 
@@ -53,8 +57,8 @@ function Panel({ el, device, onCommit, onDelete, onCutout, cutting, onPickSticke
   return (
     <div className="grid gap-3 rounded-xl border border-eu-line bg-white p-3 min-w-0">
       <div className="flex items-center justify-between">
-        <span className="font-bold text-eu-ink text-[length:var(--fs-13)]">{el.productId ? "Προϊόν" : KIND_LABEL[el.kind]}</span>
-        <button type="button" onClick={onDelete} aria-label="Διαγραφή στοιχείου" title="Διαγραφή" className={`${iconBtn} hover:!bg-eu-red/10 hover:!text-eu-red`}><Trash2 className="size-4" aria-hidden /></button>
+        <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">{kindOf(el)}</span>
+        <button type="button" onClick={onDelete} title="Διαγραφή (πλήκτρο Delete ή Backspace)" className={`${chip} !border-eu-red/40 text-eu-red hover:!border-eu-red hover:bg-eu-red/10 cursor-pointer`}><Trash2 className="size-4" aria-hidden /> Διαγραφή</button>
       </div>
 
       {isText && (
@@ -141,8 +145,25 @@ function Panel({ el, device, onCommit, onDelete, onCutout, cutting, onPickSticke
           {cutting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Scissors className="size-4" aria-hidden />} {el.cutout ? "Χωρίς φόντο" : "Αφαίρεση φόντου"}
         </button>
       )}
+      {el.kind === "image" && !el.cutout && (
+        <label className="flex items-start gap-2 min-h-11 md:min-h-9 cursor-pointer text-eu-ink-2 text-[length:var(--fs-13)]">
+          <input type="checkbox" className="size-5 mt-0.5 accent-eu-navy" checked={canvasFramed(el)} onChange={(e) => onCommit({ ...el, frame: e.target.checked })} />
+          <span><b>Λευκή κάρτα πίσω από την εικόνα</b><span className="block text-eu-ink-3 text-[length:var(--fs-12)]">Κλειστό: η εικόνα μπαίνει όπως είναι και τα διαφανή σημεία της δείχνουν το φόντο του slide.</span></span>
+        </label>
+      )}
       {el.kind === "image" && !el.assetId && !el.productId && <p className="m-0 text-eu-ink-3 text-[length:var(--fs-12)]">Η «Αφαίρεση φόντου» ισχύει για εικόνες από τη βιβλιοθήκη ή προϊόντα.</p>}
 
+      <div data-help="slides.canvas-look" className="grid gap-2">
+        <label className="grid gap-1"><span className={lbl}>Διαφάνεια · {Math.round((el.opacity ?? 1) * 100)}%{(el.opacity ?? 1) < 1 ? "" : " (αδιαφανές)"}</span><input type="range" min={5} max={100} step={5} value={Math.round((el.opacity ?? 1) * 100)} onChange={(e) => onCommit({ ...el, opacity: Number(e.target.value) >= 100 ? undefined : Number(e.target.value) / 100 })} className="w-full accent-eu-navy" /></label>
+        <div className="grid gap-1"><span className={lbl}>Σκιά</span>
+          <div role="radiogroup" aria-label="Σκιά" className="flex gap-0.5 rounded-lg bg-eu-surface p-0.5">
+            {([[0, "Όχι"], [1, "Απαλή"], [2, "Μέτρια"], [3, "Έντονη"]] as const).map(([v, t]) => (
+              <button key={v} type="button" role="radio" aria-checked={(el.shadow ?? 0) === v} onClick={() => onCommit({ ...el, shadow: v || undefined })} className={`flex-1 rounded-md px-2 min-h-8 font-bold text-[length:var(--fs-12)] ${(el.shadow ?? 0) === v ? "bg-white text-eu-navy shadow-sm" : "text-eu-ink-3 hover:text-eu-navy"}`}>{t}</button>
+            ))}
+          </div>
+        </div>
+        {el.kind === "image" && <label className="flex items-center gap-2 text-[length:var(--fs-13)]"><input type="checkbox" checked={!!el.flip} onChange={(e) => onCommit({ ...el, flip: e.target.checked || undefined })} className="size-4 accent-eu-navy" /><b>Καθρέφτισμα αριστερά-δεξιά</b></label>}
+      </div>
       <label className="grid gap-1"><span className={lbl}>Περιστροφή{device === "mobile" ? " (κινητό)" : ""} · {eff.rot}°</span><input type="range" min={-180} max={180} value={eff.rot} onChange={(e) => patch({ rot: Number(e.target.value) })} className="w-full accent-eu-navy" /></label>
       <label className="grid gap-1"><span className={lbl}>Κλίμακα{device === "mobile" ? " (κινητό)" : ""} · {Math.round(eff.s * 100)}%</span><input type="range" min={30} max={300} value={Math.round(eff.s * 100)} onChange={(e) => patch({ s: Number(e.target.value) / 100 })} className="w-full accent-eu-navy" /></label>
       {device === "mobile" && (el.mobile?.x !== undefined || el.mobile?.y !== undefined || el.mobile?.s !== undefined || el.mobile?.rot !== undefined || el.mobile?.w !== undefined) && (
@@ -164,7 +185,7 @@ function Panel({ el, device, onCommit, onDelete, onCutout, cutting, onPickSticke
   );
 }
 
-export function HeroCanvasEditor({ elements, onChange, canUpload, stickers, selId, onSelectId, device }: { elements: HeroCanvasElement[]; onChange: (next: HeroCanvasElement[]) => void; canUpload: boolean; /** η συλλογή stickers (/admin/stickers), φορτωμένη μία φορά στον γονιό */ stickers: Record<string, StickerParams>; /** κοινή επιλογή με την προεπισκόπηση δεξιά (το ίδιο CinematicHero είναι πλέον ο καμβάς) */ selId: string | null; onSelectId: (id: string | null) => void; /** ποια συσκευή δείχνει τώρα η προεπισκόπηση — θέση/περιστροφή/κλίμακα/πλάτος μπορούν να διαφέρουν στο κινητό */ device: "desktop" | "mobile" }) {
+export function HeroCanvasEditor({ elements, onChange, canUpload, stickers, selId, onSelectId, device, bgColor, onBgColor }: { /** χρώμα φόντου όλου του slide· null = το σκούρο μπλε του hero */ bgColor: string | null; onBgColor: (c: string | null) => void; elements: HeroCanvasElement[]; onChange: (next: HeroCanvasElement[]) => void; canUpload: boolean; /** η συλλογή stickers (/admin/stickers), φορτωμένη μία φορά στον γονιό */ stickers: Record<string, StickerParams>; /** κοινή επιλογή με την προεπισκόπηση δεξιά (το ίδιο CinematicHero είναι πλέον ο καμβάς) */ selId: string | null; onSelectId: (id: string | null) => void; /** ποια συσκευή δείχνει τώρα η προεπισκόπηση — θέση/περιστροφή/κλίμακα/πλάτος μπορούν να διαφέρουν στο κινητό */ device: "desktop" | "mobile" }) {
   const [picker, setPicker] = useState<"image" | "video" | null>(null);
   const [pickingProduct, setPickingProduct] = useState(false);
   const [pickingSticker, setPickingSticker] = useState<"new" | string | null>(null);
@@ -202,7 +223,23 @@ export function HeroCanvasEditor({ elements, onChange, canUpload, stickers, selI
     onSelectId(e.id);
     setPickingProduct(false);
   };
-  const del = () => { if (!sel) return; onChange(elements.filter((e) => e.id !== sel.id)); onSelectId(null); };
+  const remove = (id: string) => { onChange(elements.filter((e) => e.id !== id)); if (selId === id) onSelectId(null); };
+  const del = () => { if (sel) remove(sel.id); };
+  // Delete / Backspace σβήνει το επιλεγμένο στοιχείο — όχι όσο γράφεις σε πεδίο ή είναι ανοιχτό παράθυρο επιλογής
+  const delRef = useRef(del);
+  useEffect(() => { delRef.current = del; });
+  const modal = !!picker || pickingProduct || !!pickingSticker || cuttingProduct;
+  useEffect(() => {
+    if (!selId || modal) return;
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      e.preventDefault();
+      delRef.current();
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [selId, modal]);
   /** Μπροστά/Πίσω: αλλάζει θέση με τον διπλανό στη ΤΡΕΧΟΥΣΑ σειρά στρώσης — όχι απλό z±1, που σε ίσα z δεν άλλαζε τίποτα ορατά.
    * Όταν είναι ήδη πρώτο/τελευταίο μεταξύ των στοιχείων του καμβά, προχωρά ένα βήμα μόνο του (z±1) αντί να μην κάνει
    * τίποτα — αλλιώς δεν μπορούσε ποτέ να περάσει πίσω από τον σταθερό τίτλο/κείμενο του slide (z-10 στο CinematicHero). */
@@ -240,11 +277,35 @@ export function HeroCanvasEditor({ elements, onChange, canUpload, stickers, selI
         <button type="button" onClick={() => add("video")} className={chip}><Video className="size-4" aria-hidden /> Βίντεο</button>
         <button type="button" onClick={() => add("sticker")} className={chip}><Sticker className="size-4" aria-hidden /> Sticker</button>
         <button type="button" onClick={() => add("button")} className={chip}><Link2 className="size-4" aria-hidden /> Κουμπί</button>
-        <span className="text-eu-muted text-[length:var(--fs-12)] self-center ml-1">{elements.length} στοιχεία — χωρίς όριο</span>
       </div>
+      <div data-help="slides.canvas-bg" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-eu-line bg-white px-3 py-2">
+        <PaintBucket className="size-4 text-eu-ink-3" aria-hidden />
+        <span className="font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Φόντο όλου του slide</span>
+        <button type="button" aria-pressed={!bgColor} onClick={() => onBgColor(null)} className={`${chip} cursor-pointer ${!bgColor ? "!border-eu-navy bg-eu-chip text-eu-navy" : ""}`}>Μπλε του hero</button>
+        {["#05060f", "#122a58", "#f1c400", "#de3220", "#ffffff"].map((c) => { const b = sx({ background: c }); return <button key={c} type="button" aria-label={`Χρώμα φόντου ${c}`} aria-pressed={bgColor === c} onClick={() => onBgColor(c)} className={`size-9 rounded-lg border-2 cursor-pointer ${b.className} ${bgColor === c ? "border-eu-blue ring-2 ring-eu-blue/40" : "border-eu-line"}`}>{b.node}</button>; })}
+        <label className="inline-flex items-center gap-1.5 text-eu-ink-2 text-[length:var(--fs-13)] cursor-pointer"><input type="color" value={bgColor ?? "#122a58"} onChange={(e) => onBgColor(e.target.value)} className="size-9 rounded-lg border border-eu-line p-0.5 bg-white cursor-pointer" />Άλλο χρώμα</label>
+        <span className="basis-full text-eu-ink-3 text-[length:var(--fs-12)]">Με δικό σου χρώμα φεύγει το μπλε πέπλο και η φωτογραφία φόντου μένει αχνή από πάνω του. Ο τίτλος του slide είναι λευκός: σε ανοιχτό χρώμα δεν διαβάζεται.</span>
+      </div>
+      {elements.length > 0 && (
+        <div data-help="slides.canvas-list" className="grid gap-1 rounded-xl border border-eu-line bg-white p-2">
+          <span className="px-1 font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Στοιχεία του slide <span className="font-normal text-eu-ink-3">· {elements.length} · πρώτο το πιο μπροστά · πάτα ένα για να το επιλέξεις, Delete για να το σβήσεις</span></span>
+          <ul className="m-0 p-0 list-none grid gap-1">
+            {[...elements].sort((a, b) => b.z - a.z).map((e) => { const Icon = e.productId ? Package : KIND_ICON[e.kind], on = e.id === selId; return (
+              <li key={e.id} className={`flex items-center gap-1 rounded-lg border ${on ? "border-eu-blue bg-eu-chip" : "border-transparent hover:bg-eu-surface"}`}>
+                <button type="button" aria-pressed={on} onClick={() => onSelectId(e.id)} className="flex flex-1 min-w-0 items-center gap-2 px-2 min-h-11 md:min-h-9 text-left cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-eu-blue">
+                  {e.kind === "image" ? <img src={e.content} alt="" className="size-7 shrink-0 rounded object-contain bg-[repeating-conic-gradient(#cfd5df_0_25%,#fff_0_50%)] bg-[length:8px_8px]" /> : <Icon className="size-4 shrink-0 text-eu-ink-3 mx-1.5" aria-hidden />}
+                  <span className="shrink-0 font-bold text-eu-ink text-[length:var(--fs-13)]">{kindOf(e)}</span>
+                  <span className="min-w-0 truncate text-eu-ink-3 text-[length:var(--fs-13)]">{nameOf(e)}</span>
+                </button>
+                <button type="button" onClick={() => remove(e.id)} aria-label={`Διαγραφή: ${kindOf(e)} ${nameOf(e)}`} title="Διαγραφή" className={`${iconBtn} hover:!bg-eu-red/10 hover:!text-eu-red cursor-pointer`}><Trash2 className="size-4" aria-hidden /></button>
+              </li>
+            ); })}
+          </ul>
+        </div>
+      )}
       {msg && <p role="alert" className="m-0 text-eu-red text-[length:var(--fs-13)] font-bold">{msg}</p>}
 
-      {sel ? <Panel el={sel} device={device} onCommit={commit} onDelete={del} onCutout={cutout} cutting={pending} onPickSticker={() => setPickingSticker(sel.id)} onMoveLayer={moveLayer} stickers={stickers} /> : <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)] rounded-xl border border-dashed border-eu-line p-3">Κλίκαρε ένα στοιχείο πάνω στην προεπισκόπηση, ή πάτα «+» για νέο.</p>}
+      {sel ? <Panel el={sel} device={device} onCommit={commit} onDelete={del} onCutout={cutout} cutting={pending} onPickSticker={() => setPickingSticker(sel.id)} onMoveLayer={moveLayer} stickers={stickers} /> : <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)] rounded-xl border border-dashed border-eu-line p-3">Δεν έχεις επιλέξει στοιχείο. Κλίκαρε ένα πάνω στην προεπισκόπηση ή στη λίστα «Στοιχεία του slide», ή πρόσθεσε νέο από τα κουμπιά πάνω.</p>}
 
       {picker && (
         <MediaPickerDialog accept={[picker]} canWrite={canUpload} onClose={() => setPicker(null)} onSelect={(a) => { const x = a[0]; if (x) { const e = newElement(picker, elements, { url: x.url, id: x.id }); onChange([...elements, e]); onSelectId(e.id); } setPicker(null); }} />

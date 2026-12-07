@@ -11,7 +11,6 @@ import { AssetCard } from "./AssetCard";
 import { AssetDrawer } from "./AssetDrawer";
 import { ImageEditor } from "./ImageEditor";
 import { fmtBytes } from "./format";
-import { sx } from "@/components/ui/sx";
 
 /**
  * @dynamic Media library — the one component behind /admin/media and every
@@ -108,7 +107,10 @@ export function MediaLibrary({ mode = "manage", accept, multiple = true, canWrit
   const chip = (active: boolean) => `rounded-full px-3 min-h-9 font-bold text-[length:var(--fs-13)] transition-colors ${active ? "bg-eu-navy text-white" : "bg-white border border-eu-line text-eu-ink hover:border-eu-navy"}`;
   const uploadsActive = uploader.items.filter((u) => u.status !== "done");
   // στήλες με κλάση grid-cols-* (όχι μόνο sx): αλλιώς ο γενικός κανόνας .eu-admin .grid του globals.css τις κάνει μία
-  const sGrid = sx({ "--tile": `${tile}px` });
+  // το μέγεθος γράφεται πάνω στο στοιχείο (element.style): κλάση που αλλάζει σε κάθε βήμα θέλει νέο <style>, και όπου αυτό
+  // δεν περνούσε (CSP) το --tile έμενε κενό και όλη η λίστα γινόταν μία τεράστια κάρτα ανά σειρά
+  const gridRef = useRef<HTMLUListElement>(null);
+  useEffect(() => { gridRef.current?.style.setProperty("--tile", `${tile}px`); });
 
   return (
     <div className={`eu-container ${mode === "picker" ? "h-full min-h-0" : ""}`}>
@@ -202,8 +204,7 @@ export function MediaLibrary({ mode = "manage", accept, multiple = true, canWrit
               </div>
             </div>
           ) : view === "grid" ? (
-            <ul className={`m-0 p-0 list-none grid grid-cols-[repeat(auto-fill,minmax(min(var(--tile),100%),1fr))] gap-3 ${sGrid.className}`}>
-              {sGrid.node}
+            <ul ref={gridRef} className="m-0 p-0 list-none grid grid-cols-[repeat(auto-fill,minmax(min(var(--tile,180px),100%),1fr))] gap-3">
               {data.items.map((a) => (
                 <li key={a.id} className={selectable(a) ? "" : "opacity-40 pointer-events-none"}>
                   <AssetCard a={a} selected={selected.has(a.id)} onToggle={() => toggle(a.id)} onOpen={() => openAsset(a)} draggableIds={selected.has(a.id) ? ids : []} />

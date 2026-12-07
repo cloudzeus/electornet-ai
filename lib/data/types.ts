@@ -202,6 +202,8 @@ export interface HeroSlide {
   kicker: string;
   /** χρώμα απόχρωσης για το kicker και το κύριο κουμπί· χωρίς τιμή = το κίτρινο branding */
   accentColor?: string;
+  /** χρώμα φόντου όλου του slide· χωρίς τιμή = το σκούρο μπλε με το πέπλο */
+  bgColor?: string;
   title: string[];
   body: string;
   primary: { label: string; href: string };

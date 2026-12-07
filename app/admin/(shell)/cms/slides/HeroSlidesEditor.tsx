@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import NextLink from "next/link";
 import Image from "@/components/ui/Image";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, CircleAlert, Copy, ExternalLink, Film, GalleryHorizontal, GripVertical, ImagePlus, Info, Loader2, Monitor, Package, Plus, RotateCcw, Save, Scissors, Search, Send, Smartphone, BookOpen, Trash2, TriangleAlert, Type, Wand2, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, CircleAlert, Copy, ExternalLink, Film, GalleryHorizontal, GripVertical, ImagePlus, Info, Loader2, Maximize2, Monitor, Package, Plus, RotateCcw, Save, Scissors, Search, Send, Smartphone, BookOpen, Trash2, TriangleAlert, Type, Wand2, X, Zap } from "lucide-react";
 import { CinematicHero } from "@/components/widgets/CinematicHero";
 import { SettingsProvider } from "@/components/site/SettingsProvider";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
 import { ProductCutoutDialog } from "@/components/admin/cms/ProductCutout";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { HeroCanvasEditor } from "@/components/admin/cms/HeroCanvasEditor";
 import { ResultBanner, StatusPill } from "@/components/admin/settings/ui";
 import type { Settings } from "@/lib/cms/settings";
@@ -668,7 +669,7 @@ function SlideForm({ s, k, total, issues, showErrors, info, art, tab, onTab, onC
       {tab === "canvas" && (
         <div data-help="slides.canvas" role="tabpanel" className="grid gap-2">
           <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)] max-w-[80ch]"><Info className="size-3.5 mt-px shrink-0 text-eu-blue" aria-hidden /><span>Πρόσθεσε κείμενο, εικόνα, βίντεο, προϊόν ή sticker — εμφανίζονται πάνω στην ίδια την προεπισκόπηση από πάνω· κλίκαρε, σύρε, άλλαξε μέγεθος/πλαίσιο και περιστροφή απευθείας εκεί.</span></p>
-          <HeroCanvasEditor elements={s.canvas ?? []} onChange={(canvas) => onChange({ canvas })} canUpload={canUpload} stickers={stickers} selId={canvasSelId} onSelectId={onCanvasSelectId} device={device} />
+          <HeroCanvasEditor bgColor={s.bgColor ?? null} onBgColor={(bgColor) => onChange({ bgColor })} elements={s.canvas ?? []} onChange={(canvas) => onChange({ canvas })} canUpload={canUpload} stickers={stickers} selId={canvasSelId} onSelectId={onCanvasSelectId} device={device} />
         </div>
       )}
 
@@ -718,6 +719,7 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [picker, setPicker] = useState<{ id: string; field: Media } | null>(null);
   const [device, setDevice] = useState<Device>("desktop");
+  const [big, setBig] = useState(false);
   const [drag, setDrag] = useState<{ id: string; over: number | null } | null>(null);
   const [pending, start] = useTransition();
   const now = useMemo(() => new Date(), []);
@@ -893,9 +895,10 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
                     <button key={id} type="button" role="radio" aria-checked={device === id} onClick={() => setDevice(id)} className={`inline-flex items-center gap-1 rounded-md px-2 min-h-11 md:min-h-8 font-bold text-[length:var(--fs-12)] ${device === id ? "bg-white text-eu-navy shadow-sm" : "text-eu-ink-3 hover:text-eu-navy"}`}><Icon className="size-4" aria-hidden />{label}</button>
                   ))}
                 </div>
+                <button data-help="slides.preview-big" type="button" onClick={() => setBig(true)} title="Το slide μόνο του, σε παράθυρο, στο μέγεθος που έχει στο site" className="inline-flex items-center gap-1.5 rounded-lg border border-eu-line px-2.5 min-h-8 font-bold text-[length:var(--fs-12)] text-eu-navy hover:bg-eu-chip"><Maximize2 className="size-4" aria-hidden />Σε παράθυρο</button>
               </div>
               {device === "mobile" && !sel.imageMobile && <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)]"><Info className="size-3.5 mt-px shrink-0 text-eu-amber" aria-hidden /><span>Χωρίς φωτογραφία κινητού κόβεται η οριζόντια. <button type="button" onClick={() => setPicker({ id: sel.id, field: "imageMobile" })} className="font-bold text-eu-blue underline">Διάλεξε κάθετη φωτογραφία</button></span></p>}
-              {tab === "canvas" && <p className="m-0 text-[length:var(--fs-12)] text-eu-blue font-bold">Κλικ σε στοιχείο για να το επιλέξεις, σύρε για να το μετακινήσεις.{device === "mobile" && " Η θέση εδώ αλλάζει μόνο το κινητό — ο υπολογιστής δεν επηρεάζεται."}</p>}
+              {tab === "canvas" && <p className="m-0 text-[length:var(--fs-12)] text-eu-blue font-bold">Κλικ σε στοιχείο για να το επιλέξεις, σύρε για να το μετακινήσεις, Delete ή Backspace για να το σβήσεις.{device === "mobile" && " Η θέση εδώ αλλάζει μόνο το κινητό — ο υπολογιστής δεν επηρεάζεται."}</p>}
               <div className={`rounded-lg ${device === "mobile" ? "bg-eu-surface py-2" : ""}`}>
                 <ScaledPreview width={device === "mobile" ? 390 : 880}>
                   <SettingsProvider settings={settings}><CinematicHero key={`${device}:${JSON.stringify(shown)}`} slides={[shown!]} editCanvas={tab === "canvas" ? { selectedId: canvasSelId, onSelect: setCanvasSelId, device, onCommit: (next) => patch(sel.id, { canvas: (sel.canvas ?? []).map((e) => (e.id === next.id ? next : e)) }) } : undefined} /></SettingsProvider>
@@ -920,6 +923,16 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
         )}
       </>}
 
+      {big && shown && (
+        <Dialog open onOpenChange={(o) => !o && setBig(false)}>
+          <DialogContent className="sm:max-w-[min(960px,calc(100vw-2rem))] gap-2">
+            <DialogTitle className="text-[length:var(--fs-15)] font-extrabold text-eu-navy pr-8">Προεπισκόπηση · {device === "mobile" ? "Κινητό" : "Υπολογιστής"}</DialogTitle>
+            <ScaledPreview width={device === "mobile" ? 390 : 880}>
+              <SettingsProvider settings={settings}><CinematicHero key={`big:${device}`} slides={[shown]} /></SettingsProvider>
+            </ScaledPreview>
+          </DialogContent>
+        </Dialog>
+      )}
       {picker && (
         <MediaPickerDialog accept={[picker.field === "video" ? "video" : "image"]} canWrite={canUpload} onClose={() => setPicker(null)}
           onSelect={(a) => {

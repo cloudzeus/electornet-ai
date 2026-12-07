@@ -65,7 +65,7 @@ export function AssetDrawer({ a, folders, canWrite, onClose, onChange, onDelete,
         <button type="button" onClick={onClose} aria-label="Κλείσιμο" className="size-11 rounded-full bg-eu-surface inline-flex items-center justify-center hover:bg-eu-surface-3 shrink-0"><X className="size-5" aria-hidden /></button>
       </div>
 
-      <div className="relative rounded-xl overflow-hidden bg-[repeating-conic-gradient(#eef0f4_0_25%,#fff_0_50%)] bg-[length:16px_16px] border border-eu-line">
+      <div className="relative rounded-xl overflow-hidden bg-[repeating-conic-gradient(#cfd5df_0_25%,#fff_0_50%)] bg-[length:16px_16px] border border-eu-line">
         {a.kind === "image" && (
           <div onClick={setFocal} className={`relative ${canWrite ? "cursor-crosshair" : ""}`} title={canWrite ? "Κλικ για focal point" : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element */}

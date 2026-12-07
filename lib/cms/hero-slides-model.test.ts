@@ -54,3 +54,21 @@ test("κείμενα ενός slide: αλλάζουν μόνο σε αυτό, μ
   assert.deepEqual([s.image, s.active, s.permanent, s.bullets], [was.image, was.active, was.permanent, was.bullets]);
   assert.deepEqual(out.slides.filter((x) => x.id !== "renew"), DEFAULT_HERO_DOC.slides.filter((x) => x.id !== "renew"));
 });
+
+test("καμβάς: λευκή κάρτα μόνο σε φωτογραφία προϊόντος με φόντο· χρώμα φόντου slide", async () => {
+  const { canvasFramed, normalizeCanvas, normalizeDoc } = await import("./hero-slides-model");
+  const base = { id: "a", kind: "image" as const, content: "https://x/y.webp", x: 50, y: 50, s: 1, rot: 0, z: 1 };
+  assert.equal(canvasFramed(base), false); // εικόνα βιβλιοθήκης: η διαφάνειά της φαίνεται
+  assert.equal(canvasFramed({ ...base, productId: "p" }), true);
+  assert.equal(canvasFramed({ ...base, productId: "p", cutout: true }), false);
+  assert.equal(canvasFramed({ ...base, frame: true }), true);
+  assert.equal(normalizeCanvas([{ ...base, frame: false }])[0].frame, false);
+  assert.equal(normalizeCanvas([{ ...base, frame: "yes" }])[0].frame, undefined);
+  assert.equal(normalizeDoc({ slides: [{ bgColor: "#FFD400" }] }).slides[0].bgColor, "#ffd400");
+  assert.equal(normalizeDoc({ slides: [{ bgColor: "red" }] }).slides[0].bgColor, undefined);
+  // διαφάνεια / σκιά / καθρέφτισμα: όρια, και τίποτα περιττό στο αποθηκευμένο
+  const look = normalizeCanvas([{ ...base, opacity: 0.4, shadow: 2, flip: true }, { ...base, id: "b", opacity: 1, shadow: 9, flip: "x" }, { ...base, id: "c", opacity: 0, kind: "text", flip: true }]);
+  assert.deepEqual([look[0].opacity, look[0].shadow, look[0].flip], [0.4, 2, true]);
+  assert.deepEqual([look[1].opacity, look[1].shadow, look[1].flip], [undefined, undefined, undefined]);
+  assert.deepEqual([look[2].opacity, look[2].flip], [0.05, undefined]);
+});
