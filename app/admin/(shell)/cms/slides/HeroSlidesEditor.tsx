@@ -12,7 +12,7 @@ import { HeroCanvasEditor } from "@/components/admin/cms/HeroCanvasEditor";
 import { ResultBanner, StatusPill } from "@/components/admin/settings/ui";
 import type { Settings } from "@/lib/cms/settings";
 import { priceLong } from "@/lib/format";
-import { DEFAULT_FALLBACK_CATEGORY, MAX_SLIDES, athensDay, emptySlide, normalizeDoc, slideStatus, toHeroSlide, validateDoc, withArticle, type ArticleInfo, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideTone } from "@/lib/cms/hero-slides-model";
+import { DEFAULT_FALLBACK_CATEGORY, MAX_SLIDES, athensDay, emptySlide, normalizeDoc, slideStatus, toHeroSlide, validateDoc, withArticle, readTime, type ArticleInfo, type HeroDeal, type HeroDealMedia, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideTone } from "@/lib/cms/hero-slides-model";
 import type { StickerParams } from "@/lib/stickers/model";
 import { stickerOptions } from "@/app/admin/(shell)/stickers/actions";
 import { sx } from "@/components/ui/sx";
@@ -232,54 +232,229 @@ function HeroZoneGlyph({ zone, active }: { zone: "slides" | "deal" | "services" 
   );
 }
 
-/** «Προσφορά ημέρας»: πυκνός πίνακας 14 ημερών· κενή ημέρα = αυτόματα η μεγαλύτερη πραγματική έκπτωση. */
-function DealsPanel({ deals, products, onSet, autoToday }: { deals: { day: string; productId: string }[]; products: Record<string, ProductInfo>; onSet: (day: string, id: string | null, p?: ProductInfo) => void; autoToday?: { title: string; image: string | null; manual: boolean; price: number | null; wasPrice: number | null } | null }) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const days = useMemo(() => nextDays(14), []);
-  const set = days.filter((d) => deals.some((x) => x.day === d)).length;
+/** «Πάνω δεξιά» ζώνη: λίστα 14 ημερών + πάνελ ημέρας. Κάθε μέρα παίζει αυτόματη προσφορά, προϊόν, άρθρο ή εικόνα/βίντεο. */
+type DealKind = "auto" | "product" | "article" | "media";
+type AutoToday = { title: string; image: string | null; manual: boolean; price: number | null; wasPrice: number | null };
+const dealKind = (d: HeroDeal | null | undefined): DealKind => (d?.productId ? "product" : d?.postSlug ? "article" : d?.media ? "media" : "auto");
+const KIND_META: Record<DealKind, { label: string; chip: string; Icon: typeof Zap }> = {
+  auto: { label: "Αυτόματα", chip: "bg-eu-surface-2 text-eu-ink-3", Icon: Zap },
+  product: { label: "Προϊόν", chip: "bg-eu-red/10 text-eu-red", Icon: Package },
+  article: { label: "Άρθρο", chip: "bg-eu-green/12 text-eu-green", Icon: BookOpen },
+  media: { label: "Εικόνα/Βίντεο", chip: "bg-eu-chip text-eu-blue", Icon: Film },
+};
+const seg = (on: boolean) => `inline-flex items-center justify-center gap-1 rounded-md min-h-11 md:min-h-9 px-1 font-bold text-[length:var(--fs-12)] min-w-0 ${on ? "bg-white text-eu-navy shadow-sm" : "text-eu-ink-3 hover:text-eu-navy"}`;
+
+/** Μικρή ζωντανή εικόνα του πλακιδίου της επιλεγμένης ημέρας — ίδια λογική με τα πραγματικά πλακίδια του site. */
+function DayTilePreview({ kind, prod, art, media, auto, isToday }: { kind: DealKind; prod: ProductInfo | null; art: ArticleInfo | null; media: HeroDealMedia | null; auto?: AutoToday | null; isToday: boolean }) {
+  const p = kind === "product" ? prod : kind === "auto" && isToday && auto && !auto.manual ? { title: auto.title, cutout: auto.image, price: auto.price, wasPrice: auto.wasPrice } : null;
+  if (kind === "media" && media) {
+    return (
+      <div className="relative aspect-[4/3.2] rounded-lg overflow-hidden bg-eu-navy shadow-[var(--shadow-card)]">
+        {media.kind === "video" ? <video src={media.url} muted loop playsInline autoPlay preload="metadata" className="absolute inset-0 size-full object-cover" />
+          : <Image src={media.url} alt="" fill sizes="400px" className="object-cover" unoptimized={unopt(media.url)} />}
+        {media.title && <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-eu-navy/75 via-eu-navy/10 to-transparent" />}
+        <span className="absolute left-3 right-3 bottom-2.5 grid gap-1.5 justify-items-start text-white">
+          {media.title && <span className="font-bold text-[length:var(--fs-15)] leading-tight [text-shadow:0_1px_8px_rgba(0,0,0,.35)]">{media.title}</span>}
+          {media.href && <span className="inline-flex items-center gap-1 rounded-full bg-white text-eu-navy font-bold text-[length:var(--fs-12)] px-2.5 py-1">Δες περισσότερα <ArrowRight className="size-3" aria-hidden /></span>}
+        </span>
+      </div>
+    );
+  }
+  if (kind === "article" || (kind === "auto" && !p)) {
+    const a = kind === "article" ? art : null;
+    if (!a) return (
+      <div className="aspect-[4/3.2] rounded-lg border border-dashed border-eu-line bg-eu-surface grid place-items-center p-4 text-center">
+        <span className="text-eu-muted text-[length:var(--fs-12)]">{kind === "article" ? "Διάλεξε άρθρο για να δεις την προεπισκόπηση." : isToday ? "Καμία πραγματική προσφορά τώρα — το πλακίδιο δίνει τη θέση του στον «οδηγό της εβδομάδας»." : "Θα διαλεχτεί αυτόματα εκείνη τη μέρα η μεγαλύτερη πραγματική έκπτωση με απόθεμα."}</span>
+      </div>
+    );
+    return (
+      <div className="aspect-[4/3.2] rounded-lg bg-white border border-eu-line shadow-[var(--shadow-card)] grid grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
+          <span className="inline-flex items-center gap-1 font-extrabold text-eu-blue text-[length:var(--fs-12)] tracking-wide uppercase"><BookOpen className="size-3" aria-hidden />{a.category ?? "Από το blog"}</span>
+          {a.minutes ? <span className="rounded-full bg-eu-surface-2 px-2 py-0.5 font-bold text-eu-ink-2 text-[length:var(--fs-12)]">{readTime(a.minutes)}</span> : null}
+        </div>
+        <div className="relative mx-3 mt-2 min-h-10 rounded-lg overflow-hidden bg-eu-surface-2">{a.cover && <Image src={a.cover} alt="" fill sizes="400px" className="object-cover" unoptimized={unopt(a.cover)} />}</div>
+        <p className="m-0 px-3 pt-2 font-bold text-eu-ink text-[length:var(--fs-13-5)] leading-[1.3] line-clamp-2">{a.title}</p>
+        <div className="px-3 pt-2 pb-2.5"><span className="flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-eu-navy font-bold text-white text-[length:var(--fs-13)]">Διάβασέ τον <ArrowRight className="size-3.5" aria-hidden /></span></div>
+      </div>
+    );
+  }
+  if (!p) return (
+    <div className="aspect-[4/3.2] rounded-lg border border-dashed border-eu-line bg-eu-surface grid place-items-center p-4 text-center">
+      <span className="text-eu-muted text-[length:var(--fs-12)]">Διάλεξε προϊόν για να δεις την προεπισκόπηση.</span>
+    </div>
+  );
   return (
-    <div className="grid gap-2 min-w-0 max-w-4xl">
-      <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)] max-w-[80ch]"><Info className="size-3.5 mt-px shrink-0 text-eu-blue" aria-hidden /><span>Ένα προϊόν ανά ημέρα· τίτλος, τιμή, παλιά τιμή και έκπτωση έρχονται ζωντανά από το ίδιο το προϊόν — δεν αλλάζουν εδώ. Το countdown λήγει τα μεσάνυχτα. Ημέρα χωρίς επιλογή = <b>αυτόματα η μεγαλύτερη πραγματική έκπτωση</b> με απόθεμα (αν δεν υπάρχει, το πλακίδιο κρύβεται). Η ετικέτα «ΠΡΟΣΦΟΡΑ ΗΜΕΡΑΣ» και τα κείμενα των κουμπιών αλλάζουν στα <NextLink href="/admin/cms/copy?g=dealTile" className="text-eu-blue font-bold underline">Κείμενα UI</NextLink>, ομάδα «Προσφορά ημέρας».</span></p>
+    <div className="aspect-[4/3.2] rounded-lg bg-white border border-eu-line shadow-[var(--shadow-card)] grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
+        <span className="inline-flex items-center gap-1 font-extrabold text-eu-red text-[length:var(--fs-12)] tracking-wide uppercase"><Zap className="size-3" aria-hidden />Προσφορά ημέρας</span>
+        <span className="rounded-full bg-eu-surface-2 px-2 py-0.5 font-bold text-eu-ink-2 text-[length:var(--fs-12)] tabular-nums">έως 00:00</span>
+      </div>
+      <div className="relative mx-3 my-2 rounded-lg overflow-hidden bg-eu-surface grid place-items-center">{p.cutout && <Image src={p.cutout} alt="" fill sizes="400px" className="object-contain p-2" unoptimized={unopt(p.cutout)} />}</div>
+      <div className="px-3 pb-2.5 grid gap-0.5">
+        <span className="font-bold text-eu-ink text-[length:var(--fs-13-5)] leading-tight line-clamp-2">{p.title}</span>
+        {p.price != null && <span className="flex items-baseline gap-1.5"><b className="font-heading text-eu-ink text-[length:var(--fs-18)] tabular-nums">{priceLong(p.price)}</b>{p.wasPrice ? <s className="text-eu-muted-2 text-[length:var(--fs-12)] tabular-nums">{priceLong(p.wasPrice)}</s> : null}</span>}
+      </div>
+    </div>
+  );
+}
+
+function DealsPanel({ deals, products, posts, onSet, autoToday, canUpload }: { deals: HeroDeal[]; products: Record<string, ProductInfo>; posts: Record<string, ArticleInfo>; onSet: (day: string, e: Omit<HeroDeal, "day"> | null, extra?: { product?: ProductInfo & { id: string }; post?: ArticleInfo }) => void; autoToday?: AutoToday | null; canUpload: boolean }) {
+  const days = useMemo(() => nextDays(14), []);
+  const [selDay, setSelDay] = useState(days[0]);
+  const [mode, setMode] = useState<DealKind | null>(null); // επιλογή είδους πριν διαλεχτεί περιεχόμενο· null = ό,τι έχει η μέρα
+  const [picker, setPicker] = useState(false);
+  const entry = deals.find((d) => d.day === selDay) ?? null;
+  const kind: DealKind = mode ?? dealKind(entry);
+  const k0 = days.indexOf(selDay);
+  const dl0 = dayLabel(selDay, k0);
+  const setCount = days.filter((d) => deals.some((x) => x.day === d)).length;
+  const prod = entry?.productId ? products[entry.productId] ?? null : null;
+  const art = entry?.postSlug ? posts[entry.postSlug] ?? null : null;
+  const media = entry?.media ?? null;
+  const badHref = !!media?.href && !/^(\/(?!\/)|https:\/\/)/.test(media.href);
+  const pickDay = (d: string) => { setSelDay(d); setMode(null); };
+
+  return (
+    <div className="grid gap-3 items-start min-w-0 @4xl:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]">
+      {/* λίστα 14 ημερών: τι παίζει κάθε μέρα, με μια ματιά */}
       <div data-help="deals.list" className="rounded-xl border border-eu-line bg-white overflow-hidden">
         <div className="flex items-center gap-2 px-3 py-1.5 bg-eu-surface/70 border-b border-eu-line text-[length:var(--fs-12)]">
           <span className="font-bold text-eu-ink-3 mr-auto">Επόμενες 14 ημέρες</span>
-          <span className="text-eu-ink-3 tabular-nums"><b className="text-eu-ink">{set}</b> με επιλογή · {14 - set} αυτόματα</span>
+          <span className="text-eu-ink-3 tabular-nums"><b className="text-eu-ink">{setCount}</b> με επιλογή · {14 - setCount} αυτόματα</span>
         </div>
         <ol className="m-0 p-0 list-none divide-y divide-eu-line-2">
           {days.map((day, k) => {
-            const id = deals.find((d) => d.day === day)?.productId ?? null, info = id ? products[id] : null, dl = dayLabel(day, k), open = editing === day;
+            const d = deals.find((x) => x.day === day) ?? null;
+            const dk = dealKind(d);
+            const dl = dayLabel(day, k);
+            const { label, chip: chipCls, Icon } = KIND_META[dk];
+            const p = d?.productId ? products[d.productId] ?? null : null;
+            const a = d?.postSlug ? posts[d.postSlug] ?? null : null;
+            const on = day === selDay;
+            // μικρογραφία + τίτλος + δεύτερη γραμμή ανά είδος
+            const thumb = dk === "product" ? p?.cutout ?? null : dk === "article" ? a?.cover ?? null : dk === "media" && d?.media?.kind === "image" ? d.media.url : null;
+            const auto0 = dk === "auto" && k === 0 && autoToday && !autoToday.manual ? autoToday : null;
+            const title = dk === "product" ? p?.title ?? "Επιλεγμένο προϊόν"
+              : dk === "article" ? a?.title ?? d?.postSlug
+              : dk === "media" ? d?.media?.title || (d?.media?.kind === "video" ? "Βίντεο" : "Εικόνα")
+              : auto0 ? `Αυτόματα τώρα: ${auto0.title}` : k === 0 && !autoToday ? "Αυτόματα — καμία προσφορά τώρα, φαίνεται ο οδηγός της εβδομάδας" : "Αυτόματα";
+            const meta = dk === "product" ? (p?.price != null ? priceLong(p.price) : null)
+              : dk === "article" ? (a ? [a.category, readTime(a.minutes)].filter(Boolean).join(" · ") : "Το άρθρο δεν βρέθηκε — θα παίξει η αυτόματη προσφορά")
+              : dk === "media" ? [d?.media?.kind === "video" ? "Βίντεο" : "Εικόνα", d?.media?.href ? "με σύνδεσμο" : "χωρίς σύνδεσμο"].join(" · ")
+              : auto0?.price != null ? `${priceLong(auto0.price)}${auto0.wasPrice ? ` (ήταν ${priceLong(auto0.wasPrice)})` : ""}` : null;
             return (
-              <li key={day} className={`grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 px-3 py-1 ${k === 0 ? "bg-eu-chip/40" : ""}`}>
-                <span className="grid leading-tight"><span className={`font-bold text-[length:var(--fs-13)] ${k === 0 ? "text-eu-navy" : "text-eu-ink-2"}`}>{dl.name}</span><span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums">{dl.date}</span></span>
-                <span className="min-w-0 flex items-center gap-2">
-                  {id ? (
-                    <>
-                      <span className="relative size-8 shrink-0 rounded bg-eu-surface overflow-hidden">{info?.cutout && <Image src={info.cutout} alt="" fill sizes="32px" className="object-contain" unoptimized={unopt(info.cutout)} />}</span>
-                      <span className="min-w-0 grid leading-tight"><span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{info?.title ?? "Επιλεγμένο προϊόν"}</span>{info?.price ? <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums">{priceLong(info.price)}</span> : null}</span>
-                    </>
-                  ) : k === 0 && autoToday ? (
-                    <>
-                      <span className="relative size-8 shrink-0 rounded bg-eu-surface overflow-hidden">{autoToday.image && <Image src={autoToday.image} alt="" fill sizes="32px" className="object-contain" unoptimized={unopt(autoToday.image)} />}</span>
-                      <span className="min-w-0 grid leading-tight">
-                        <span className="inline-flex items-center gap-1 text-eu-muted text-[length:var(--fs-11)]"><Zap className="size-3 shrink-0" aria-hidden />αυτόματα τώρα</span>
-                        <span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{autoToday.title}</span>
-                        {autoToday.price != null && <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums">{priceLong(autoToday.price)}{autoToday.wasPrice ? ` (ήταν ${priceLong(autoToday.wasPrice)})` : ""}</span>}
-                      </span>
-                    </>
-                  ) : k === 0 ? (
-                    <span className="inline-flex items-center gap-1 text-eu-muted text-[length:var(--fs-13)]"><Zap className="size-3.5 shrink-0" aria-hidden />Αυτόματα — καμία προσφορά τώρα, το πλακίδιο κρύβεται</span>
-                  ) : <span className="inline-flex items-center gap-1 text-eu-muted text-[length:var(--fs-13)]"><Zap className="size-3.5 shrink-0" aria-hidden />Αυτόματα</span>}
-                </span>
-                <span className="flex items-center gap-0.5">
-                  <button type="button" onClick={() => setEditing(open ? null : day)} aria-expanded={open} className={`${chip} md:min-h-8`}>{open ? "Κλείσιμο" : id ? "Αλλαγή" : "Επιλογή"}</button>
-                  {id && <button type="button" onClick={() => onSet(day, null)} className={iconBtn} title="Αυτόματα" aria-label={`${dl.name} ${dl.date}: αφαίρεση προϊόντος (αυτόματα)`}><X className="size-4" aria-hidden /></button>}
-                </span>
-                {open && <div className="col-span-3 pb-1.5"><ProductSearch autoFocus label={`Προϊόν για ${dl.name} ${dl.date}`} onPick={(pid, p) => { onSet(day, pid, p); setEditing(null); }} /></div>}
+              <li key={day}>
+                <button type="button" onClick={() => pickDay(day)} aria-current={on}
+                  className={`w-full text-left grid grid-cols-[4.2rem_2.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-1.5 min-h-12 ${on ? "bg-eu-chip shadow-[inset_3px_0_0_var(--eu-blue)]" : k === 0 ? "bg-eu-chip/40 hover:bg-eu-chip/60" : "hover:bg-eu-surface/60"}`}>
+                  <span className="grid leading-tight"><span className={`font-bold text-[length:var(--fs-13)] ${k === 0 ? "text-eu-navy" : "text-eu-ink-2"}`}>{dl.name}</span><span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums">{dl.date}</span></span>
+                  <span className="relative size-9 rounded-md bg-eu-surface overflow-hidden grid place-items-center text-eu-muted-2">
+                    {thumb || auto0?.image ? <Image src={(thumb ?? auto0!.image)!} alt="" fill sizes="36px" className={dk === "product" || auto0 ? "object-contain p-0.5" : "object-cover"} unoptimized={unopt((thumb ?? auto0!.image)!)} />
+                      : dk === "media" ? <Film className="size-4" aria-hidden /> : null}
+                  </span>
+                  <span className="min-w-0 grid leading-tight">
+                    <span className={`text-[length:var(--fs-13)] truncate ${dk === "auto" && !auto0 ? "text-eu-muted" : "font-bold text-eu-ink"}`}>{title}</span>
+                    {meta && <span className="text-eu-muted text-[length:var(--fs-12)] truncate tabular-nums">{meta}</span>}
+                  </span>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-12)] whitespace-nowrap ${chipCls}`}><Icon className="size-3" aria-hidden />{label}</span>
+                </button>
               </li>
             );
           })}
         </ol>
       </div>
+
+      {/* πάνελ της επιλεγμένης ημέρας: είδος, περιεχόμενο, προεπισκόπηση */}
+      <div className="grid gap-3 min-w-0 @4xl:sticky @4xl:top-28">
+        <section data-help="deals.editor" aria-label={`Ρυθμίσεις για ${dl0.name} ${dl0.date}`} className="rounded-xl border border-eu-line bg-white p-3 grid gap-2.5">
+          <h3 className="m-0 text-eu-ink text-[length:var(--fs-14)] font-bold">{dl0.name} {dl0.date} <span className="font-normal text-eu-muted text-[length:var(--fs-12)]">· τι παίζει στο πλακίδιο</span></h3>
+          <div role="tablist" aria-label="Είδος περιεχομένου" className="grid grid-cols-4 gap-0.5 rounded-lg bg-eu-surface p-0.5">
+            {(["auto", "product", "article", "media"] as const).map((id) => {
+              const { label, Icon } = KIND_META[id];
+              return <button key={id} type="button" role="tab" aria-selected={kind === id} onClick={() => { if (id === "auto") { onSet(selDay, null); setMode(null); } else setMode(id); }} className={seg(kind === id)}><Icon className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{id === "media" ? "Μέσο" : label}</span></button>;
+            })}
+          </div>
+
+          {kind === "auto" && (
+            <p className={`m-0 ${hint}`}>Αυτόματα: η μεγαλύτερη <b>πραγματική</b> έκπτωση με απόθεμα, με countdown ως τα μεσάνυχτα. Αν δεν υπάρχει καμία, το πλακίδιο δίνει τη θέση του στον «οδηγό της εβδομάδας». Η ετικέτα και τα κουμπιά αλλάζουν στα <NextLink href="/admin/cms/copy?g=dealTile" className="text-eu-blue font-bold underline">Κείμενα UI</NextLink>.</p>
+          )}
+
+          {kind === "product" && (
+            <div className="grid gap-2">
+              {prod ? (
+                <div className="flex items-center gap-2 rounded-lg border border-eu-line px-2.5 py-1.5">
+                  <span className="relative size-9 shrink-0 rounded bg-eu-surface overflow-hidden">{prod.cutout && <Image src={prod.cutout} alt="" fill sizes="36px" className="object-contain" unoptimized={unopt(prod.cutout)} />}</span>
+                  <span className="min-w-0 grid leading-tight"><span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{prod.title}</span>{prod.price != null && <span className="text-eu-muted text-[length:var(--fs-12)] tabular-nums">{priceLong(prod.price)}</span>}</span>
+                  <button type="button" onClick={() => { onSet(selDay, null); setMode("product"); }} aria-label="Αφαίρεση προϊόντος" title="Αφαίρεση" className={`${iconBtn} ml-auto`}><X className="size-4" aria-hidden /></button>
+                </div>
+              ) : (
+                <ProductSearch autoFocus label={`Προϊόν για ${dl0.name} ${dl0.date}`} onPick={(pid, p) => { onSet(selDay, { productId: pid }, { product: { ...p, id: pid } }); setMode(null); }} />
+              )}
+              <p className={`m-0 ${hint}`}>Τίτλος, τιμή, παλιά τιμή και έκπτωση έρχονται ζωντανά από το ίδιο το προϊόν — δεν αλλάζουν εδώ.</p>
+            </div>
+          )}
+
+          {kind === "article" && (
+            <div className="grid gap-2">
+              {entry?.postSlug ? (
+                <div className="flex items-center gap-2 rounded-lg border border-eu-line px-2.5 py-1.5">
+                  <span className="relative size-9 shrink-0 rounded bg-eu-surface overflow-hidden">{art?.cover && <Image src={art.cover} alt="" fill sizes="36px" className="object-cover" unoptimized={unopt(art.cover)} />}</span>
+                  <span className="min-w-0 grid leading-tight">
+                    <span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{art?.title ?? entry.postSlug}</span>
+                    <span className="text-eu-muted text-[length:var(--fs-12)] truncate">{art ? [art.category, readTime(art.minutes)].filter(Boolean).join(" · ") : "Το άρθρο δεν βρέθηκε — θα παίξει η αυτόματη προσφορά."}</span>
+                  </span>
+                  <NextLink href={`/blog/${entry.postSlug}`} target="_blank" rel="noopener" className={`${iconBtn} ml-auto`} title="Άνοιγμα άρθρου" aria-label="Άνοιγμα άρθρου"><ExternalLink className="size-4" aria-hidden /></NextLink>
+                  <button type="button" onClick={() => { onSet(selDay, null); setMode("article"); }} aria-label="Αφαίρεση άρθρου" title="Αφαίρεση" className={iconBtn}><X className="size-4" aria-hidden /></button>
+                </div>
+              ) : (
+                <PostSearch label={`Άρθρο για ${dl0.name} ${dl0.date}`} onPick={(a) => { onSet(selDay, { postSlug: a.slug }, { post: a }); setMode(null); }} />
+              )}
+              <p className={`m-0 ${hint}`}>Το πλακίδιο δείχνει κατηγορία, φωτογραφία, τίτλο και λεπτά ανάγνωσης από το ίδιο το άρθρο. Αν την ίδια μέρα το ίδιο άρθρο παίζει και στην κεντρική ζώνη, το πλακίδιο δείχνει τον «οδηγό της εβδομάδας» για να μη διπλασιαστεί.</p>
+            </div>
+          )}
+
+          {kind === "media" && (
+            <div className="grid gap-2">
+              {media ? (
+                <div className="flex items-center gap-2 rounded-lg border border-eu-line px-2.5 py-1.5">
+                  <span className="relative size-9 shrink-0 rounded bg-eu-surface overflow-hidden grid place-items-center text-eu-navy">{media.kind === "image" ? <Image src={media.url} alt="" fill sizes="36px" className="object-cover" unoptimized={unopt(media.url)} /> : <Film className="size-4" aria-hidden />}</span>
+                  <span className="min-w-0 grid leading-tight">
+                    <span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{media.url.split("/").pop()}</span>
+                    <span className="text-eu-muted text-[length:var(--fs-12)]">{media.kind === "video" ? "Βίντεο" : "Εικόνα"}</span>
+                  </span>
+                  <button type="button" onClick={() => setPicker(true)} className={`${chip} ml-auto`}>Αλλαγή</button>
+                  <button type="button" onClick={() => { onSet(selDay, null); setMode("media"); }} aria-label="Αφαίρεση μέσου" title="Αφαίρεση" className={iconBtn}><X className="size-4" aria-hidden /></button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setPicker(true)} className={`${chip} justify-self-start`}><ImagePlus className="size-4" aria-hidden /> Από τη βιβλιοθήκη</button>
+              )}
+              <p className={`m-0 ${hint}`}>Εικόνα ή σύντομο βίντεο (προτείνεται έως 15″, χωρίς ήχο — παίζει σε βρόχο). Χωρίς σύνδεσμο το πλακίδιο δεν είναι κλικαμπλ.</p>
+              {media && <>
+                <Field label="Τίτλος πάνω στο μέσο (προαιρετικός)">
+                  <Counted aria-label="Τίτλος πάνω στο μέσο" value={media.title ?? ""} max={60} onChange={(v) => onSet(selDay, { media: { ...media, title: v || null } })} />
+                </Field>
+                <Field label="Σύνδεσμος (προαιρετικός)" help="Σελίδα του site (/…) ή https:// — κατηγορία, προσφορές, άρθρο." error={badHref ? "Ο σύνδεσμος ξεκινά με / ή https:// — αλλιώς δεν θα αποθηκευτεί." : undefined}>
+                  <input aria-label="Σύνδεσμος" className={input} value={media.href ?? ""} onChange={(e) => onSet(selDay, { media: { ...media, href: e.target.value || null } })} placeholder="/prosfores" />
+                </Field>
+              </>}
+            </div>
+          )}
+        </section>
+
+        <section data-help="deals.preview" aria-label="Προεπισκόπηση πλακιδίου" className="rounded-xl border border-eu-line bg-white p-3 grid gap-2">
+          <span className="text-[length:var(--fs-12)] text-eu-ink-3"><b className="text-eu-ink-2">Έτσι θα φαίνεται</b> {k0 === 0 ? "σήμερα" : `${dl0.name} ${dl0.date}`} πάνω δεξιά στην αρχική</span>
+          <DayTilePreview kind={kind} prod={prod} art={art} media={media} auto={autoToday} isToday={k0 === 0} />
+        </section>
+      </div>
+
+      {picker && (
+        <MediaPickerDialog accept={["image", "video"]} canWrite={canUpload} onClose={() => setPicker(false)}
+          onSelect={(a) => {
+            const x = a[0];
+            if (x && (x.kind === "image" || x.kind === "video")) { onSet(selDay, { media: { url: x.url, kind: x.kind, title: media?.title ?? null, href: media?.href ?? null } }); setMode(null); }
+            setPicker(false);
+          }} />
+      )}
     </div>
   );
 }
@@ -528,7 +703,7 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
   const [stickers, setStickers] = useState<Record<string, StickerParams>>({});
   useEffect(() => { let on = true; void stickerOptions().then((opts) => { if (on) setStickers(Object.fromEntries(opts.map((o) => [o.key, o.params]))); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => { let on = true; void heroBlogCategoriesAction().then((c) => { if (on) setBlogCats(c); }).catch(() => {}); return () => { on = false; }; }, []);
-  const wanted = [...new Set([...doc.slides.map((x) => x.postSlug), doc.fallback?.postSlug].filter((x): x is string => !!x))].filter((sl) => !(sl in posts));
+  const wanted = [...new Set([...doc.slides.map((x) => x.postSlug), doc.fallback?.postSlug, ...(doc.deals ?? []).map((d) => d.postSlug)].filter((x): x is string => !!x))].filter((sl) => !(sl in posts));
   useEffect(() => {
     if (!wanted.length) return;
     let on = true;
@@ -573,7 +748,11 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
   const selectSlide = (id: string | null) => { setSelId(id); setCanvasSelId(null); };
 
   const patch = (id: string, p: Partial<HeroSlideDoc>) => setDoc((d) => ({ ...d, slides: d.slides.map((s) => (s.id === id ? { ...s, ...p } : s)) }));
-  const setDeal = (day: string, id: string | null, info?: ProductInfo) => { if (id && info) setProducts((m) => ({ ...m, [id]: info })); setDoc((d) => ({ ...d, deals: [...(d.deals ?? []).filter((x) => x.day !== day), ...(id ? [{ day, productId: id }] : [])].sort((a, b) => a.day.localeCompare(b.day)) })); };
+  const setDeal = (day: string, e: Omit<HeroDeal, "day"> | null, extra?: { product?: ProductInfo & { id: string }; post?: ArticleInfo }) => {
+    if (extra?.product) setProducts((m) => ({ ...m, [extra.product!.id]: extra.product! }));
+    if (extra?.post) setPosts((m) => ({ ...m, [extra.post!.slug]: extra.post! }));
+    setDoc((d) => ({ ...d, deals: [...(d.deals ?? []).filter((x) => x.day !== day), ...(e ? [{ day, ...e }] : [])].sort((a, b) => a.day.localeCompare(b.day)) }));
+  };
   const moveTo = (id: string, to: number) => setDoc((d) => {
     const i = d.slides.findIndex((s) => s.id === id);
     if (i < 0 || to < 0 || to >= d.slides.length || to === i) return d;
@@ -659,7 +838,7 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
         </div>
       </div>
 
-      {section === "deal" && <DealsPanel deals={doc.deals ?? []} products={products} onSet={setDeal} autoToday={autoToday} />}
+      {section === "deal" && <DealsPanel deals={doc.deals ?? []} products={products} posts={posts} onSet={setDeal} autoToday={autoToday} canUpload={canUpload} />}
       {section === "services" && <ServicesPanel all={allServices} chosen={doc.services ?? []} onChange={(v) => setDoc((d) => ({ ...d, services: v }))} />}
       {section === "fallback" && <FallbackPanel fallback={doc.fallback} art={doc.fallback?.postSlug ? posts[doc.fallback.postSlug] ?? null : null} cats={blogCats} onChange={(f) => setDoc((d) => ({ ...d, fallback: f }))} />}
 

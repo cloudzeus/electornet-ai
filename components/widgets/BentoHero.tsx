@@ -1,9 +1,11 @@
 import { sx } from "@/components/ui/sx";
 import Image from "@/components/ui/Image";
-import type { HeroSlide, Product, Store } from "@/lib/data/types";
+import type { HeroSlide, Store } from "@/lib/data/types";
 import { CinematicHero } from "./CinematicHero";
 import { DealOfDayTile } from "./DealOfDayTile";
 import { GuideTile } from "./GuideTile";
+import { MediaDayTile } from "./MediaDayTile";
+import type { HeroDayContent } from "@/lib/cms/hero-slides";
 import type { ArticleInfo } from "@/lib/cms/hero-slides-model";
 import { StoreTile } from "./StoreTile";
 import { ServicesTile } from "./ServicesTile";
@@ -21,9 +23,9 @@ const c = copyOf("bento");
 
 interface Props {
   slides: HeroSlide[];
-  /** null: δεν υπάρχει πραγματική προσφορά σήμερα — το πλακίδιο δεν εμφανίζεται */
-  deal: { product: Product; endsAt: string } | null;
-  /** «Ο οδηγός της εβδομάδας»: μπαίνει στη θέση της προσφοράς ημέρας όταν δεν τρέχει προσφορά */
+  /** το περιεχόμενο της ημέρας στο πάνω δεξιά πλακίδιο (προσφορά/άρθρο/μέσο) · null: τίποτα για σήμερα */
+  day: HeroDayContent | null;
+  /** «Ο οδηγός της εβδομάδας»: μπαίνει στη θέση της προσφοράς ημέρας όταν δεν υπάρχει περιεχόμενο ημέρας */
   guide?: ArticleInfo | null;
   store: Store;
   geoCity?: string;
@@ -43,7 +45,7 @@ interface Props {
  * side by side under the campaign; on phones a single column in the
  * order campaign → deal → store → services.
  */
-export async function BentoHero({ slides, deal, guide, store, geoCity, geoSource = "fallback", services, intervalMs, zoneNo, theme, hideServices, bg, accent, emblem, titleColor, textColor }: Props & { /** χρώμα τίτλου και κειμένου των slides (ρυθμίσεις της αρχικής) */ titleColor?: string; textColor?: string; /** «night» = προβολέας πίσω από το hero */ theme?: string; hideServices?: boolean; /** χρώματα καμπάνιας αντί για μπλε / κίτρινο (ρυθμίσεις της αρχικής) */ bg?: string; accent?: string; /** σήμα καμπάνιας στα slides χωρίς προϊόν */ emblem?: string }) {
+export async function BentoHero({ slides, day, guide, store, geoCity, geoSource = "fallback", services, intervalMs, zoneNo, theme, hideServices, bg, accent, emblem, titleColor, textColor }: Props & { /** χρώμα τίτλου και κειμένου των slides (ρυθμίσεις της αρχικής) */ titleColor?: string; textColor?: string; /** «night» = προβολέας πίσω από το hero */ theme?: string; hideServices?: boolean; /** χρώματα καμπάνιας αντί για μπλε / κίτρινο (ρυθμίσεις της αρχικής) */ bg?: string; accent?: string; /** σήμα καμπάνιας στα slides χωρίς προϊόν */ emblem?: string }) {
   const zonePreview = await zonePreviewActive();
   // αλλάζουν μόνο οι μεταβλητές χρώματος μέσα στο hero: slides και πλακίδια ακολουθούν χωρίς δικό τους κώδικα
   const hex = (v?: string) => (v && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
@@ -54,15 +56,18 @@ export async function BentoHero({ slides, deal, guide, store, geoCity, geoSource
       {vars.node}
       {theme === "night" && <div aria-hidden className="eu-spot -z-10" />}
       <ZoneBadge no={zoneNo} />
-      <div className={`eu-full p-3 @lg:p-3.5 grid grid-cols-1 @md:grid-cols-2 @5xl:grid-cols-[2fr_1fr] ${deal || guide ? "@5xl:grid-rows-[auto_auto]" : "@5xl:grid-rows-[auto_minmax(0,1fr)]"} gap-3 @lg:gap-3.5`}>
+      <div className={`eu-full p-3 @lg:p-3.5 grid grid-cols-1 @md:grid-cols-2 @5xl:grid-cols-[2fr_1fr] ${day || guide ? "@5xl:grid-rows-[auto_auto]" : "@5xl:grid-rows-[auto_minmax(0,1fr)]"} gap-3 @lg:gap-3.5`}>
         <div className="relative @md:col-span-2 @5xl:col-span-1 @5xl:row-span-2">
           {zonePreview && <HeroZonePreviewBadge label="κεντρική ζώνη" href="/admin/cms/slides" />}
           <CinematicHero slides={slides} intervalMs={intervalMs} emblem={emblem} />
         </div>
 
-        {deal || guide ? (
+        {day || guide ? (
           <>
-            {deal ? <DealOfDayTile product={deal.product} endsAt={deal.endsAt} zonePreview={zonePreview} /> : <GuideTile article={guide!} />}
+            {day?.kind === "deal" ? <DealOfDayTile product={day.product} endsAt={day.endsAt} zonePreview={zonePreview} />
+              : day?.kind === "article" ? <GuideTile article={day.article} />
+              : day?.kind === "media" ? <MediaDayTile media={day.media} zonePreview={zonePreview} />
+              : <GuideTile article={guide!} />}
             <div className={`relative grid ${hideServices ? "" : "grid-rows-2"} gap-3 @lg:gap-3.5`}>
               {zonePreview && <HeroZonePreviewBadge label="κάτω δεξιά ζώνη" href="/admin/cms/slides?section=services" />}
               <StoreTile initial={{ id: store.id, slug: store.slug, name: store.name, city: store.city, distanceKm: store.distanceKm, openUntil: store.openUntil, lat: store.lat, lng: store.lng }} geoCity={geoCity} geoSource={geoSource} />

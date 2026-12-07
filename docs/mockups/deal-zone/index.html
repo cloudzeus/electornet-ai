@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Πάνω δεξιά ζώνη: προγραμματισμός 14 ημερών</title>
+<style>
+  :root{
+    --eu-navy:#122a58; --eu-blue:#1d428a; --eu-blue-dark:#17356e; --eu-blue-light:#3663b4;
+    --eu-red:#de3220;
+    --eu-ink:#1a1a1a; --eu-ink-2:#2b2b2b; --eu-ink-3:#4d4d4d; --eu-muted:#6f6f6f; --eu-muted-2:#8a8a8a;
+    --eu-surface:#f7f7f7; --eu-surface-2:#f0f0f0; --eu-chip:#eef2f9;
+    --eu-line:#e2e2e2; --eu-line-2:#ebebeb;
+    --shadow-card:0 1px 3px rgba(18,42,88,.08),0 1px 2px rgba(18,42,88,.06);
+  }
+  *{box-sizing:border-box} html,body{margin:0}
+  body{font:14px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--eu-ink);background:var(--eu-surface);padding:24px}
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:18px;margin:0 0 4px}
+  .sub{color:var(--eu-ink-3);font-size:12.5px;margin:0 0 16px;max-width:88ch}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+  .card{background:#fff;border:1px solid var(--eu-line);border-radius:12px;overflow:hidden}
+  .card-h{display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(247,247,247,.7);border-bottom:1px solid var(--eu-line);font-size:12px}
+  .card-h b{color:var(--eu-ink)}
+  .card-h .spread{margin-right:auto;font-weight:700;color:var(--eu-ink-3)}
+  ol{margin:0;padding:0;list-style:none}
+  li.day{display:grid;grid-template-columns:4.2rem 34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--eu-line-2);cursor:pointer}
+  li.day:last-child{border-bottom:0}
+  li.day:hover{background:#fafbfd}
+  li.day.today{background:rgba(238,242,249,.45)}
+  li.day.sel{background:var(--eu-chip);box-shadow:inset 3px 0 0 var(--eu-blue)}
+  .dl{display:grid;line-height:1.25}
+  .dl b{font-size:13px;color:var(--eu-ink-2)}
+  li.today .dl b{color:var(--eu-navy)}
+  .dl span{font-size:12px;color:var(--eu-muted);font-variant-numeric:tabular-nums}
+  .thumb{width:34px;height:34px;border-radius:6px;background:var(--eu-surface);display:grid;place-items:center;overflow:hidden;color:var(--eu-muted-2)}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .thumb.contain img{object-fit:contain;padding:2px}
+  .what{min-width:0;display:grid;line-height:1.3}
+  .what .t{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .what .m{font-size:12px;color:var(--eu-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .what .m .warn{color:#9a6b00}
+  .auto .t{font-weight:400;color:var(--eu-muted)}
+  .kind{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .kind svg{width:12px;height:12px}
+  .kind.auto{color:var(--eu-ink-3);background:var(--eu-surface-2)}
+  .kind.product{color:#9d2418;background:#fdeeec}
+  .kind.article{color:#0b5e43;background:#e7f5ef}
+  .kind.media{color:#6a3fa0;background:#f2ecfa}
+  /* right panel */
+  .panel{position:sticky;top:16px;display:grid;gap:12px}
+  .panel .card{padding:14px;overflow:visible}
+  .panel h2{margin:0;font-size:14px}
+  .panel h2 small{color:var(--eu-muted);font-weight:400;font-size:12px;margin-left:6px}
+  .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--eu-surface-2);border-radius:10px;padding:4px;margin:10px 0 12px}
+  .seg button{all:unset;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--eu-ink-3);padding:7px 4px;border-radius:7px;cursor:pointer;text-align:center}
+  .seg button svg{width:14px;height:14px}
+  .seg button.on{background:#fff;color:var(--eu-navy);box-shadow:var(--shadow-card)}
+  .hint{font-size:12px;color:var(--eu-ink-3);margin:0 0 10px}
+  .picked{display:flex;align-items:center;gap:10px;border:1px solid var(--eu-line);border-radius:10px;padding:8px 10px}
+  .picked .thumb{width:40px;height:40px}
+  .picked .what .t{white-space:normal}
+  .xbtn{all:unset;cursor:pointer;color:var(--eu-muted);margin-left:auto;padding:6px;border-radius:8px;line-height:0}
+  .xbtn:hover{background:var(--eu-surface-2);color:var(--eu-ink)}
+  .field{display:grid;gap:4px;margin-top:10px}
+  .field label{font-size:12px;font-weight:700;color:var(--eu-ink-3)}
+  .field input{font:inherit;font-size:13px;border:1px solid var(--eu-line);border-radius:8px;padding:7px 10px;color:var(--eu-ink)}
+  .field .help{font-size:11.5px;color:var(--eu-muted)}
+  /* preview tile */
+  .prev-label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--eu-ink-3);font-weight:700}
+  .tile{position:relative;border-radius:10px;overflow:hidden;box-shadow:var(--shadow-card);aspect-ratio:16/10.5;background:#fff;border:1px solid var(--eu-line)}
+  .tile img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .tile .shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,16,30,.72) 0%,rgba(10,16,30,.12) 55%,rgba(10,16,30,0) 75%)}
+  .tile .top{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center}
+  .tile .badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:rgba(18,42,88,.78);padding:3px 8px;border-radius:999px}
+  .tile .badge svg{width:11px;height:11px}
+  .tile .bottom{position:absolute;left:12px;right:12px;bottom:10px;color:#fff}
+  .tile .bottom .cat{font-size:11px;font-weight:700;opacity:.85;text-transform:uppercase;letter-spacing:.04em}
+  .tile .bottom h3{margin:2px 0 6px;font-size:16px;line-height:1.25}
+  .tile .bottom .cta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;background:#fff;color:var(--eu-navy);border-radius:999px;padding:5px 11px}
+  .tile .bottom .cta svg{width:12px;height:12px}
+  .note{font-size:11.5px;color:var(--eu-muted);margin:0}
+  svg{flex:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Πάνω δεξιά ζώνη — Επόμενες 14 ημέρες</h1>
+  <p class="sub">Κάθε μέρα το πλακίδιο δείχνει ένα από τα εξής: <b>Αυτόματα</b> (η μεγαλύτερη πραγματική έκπτωση με απόθεμα), συγκεκριμένο <b>προϊόν</b>, <b>άρθρο</b> του blog ή <b>εικόνα/βίντεο</b>. Διάλεξε μέρα αριστερά — δεξιά βλέπεις τι ακριβώς θα δει ο επισκέπτης.</p>
+
+  <div class="cols">
+    <!-- ΛΙΣΤΑ ΗΜΕΡΩΝ -->
+    <div class="card">
+      <div class="card-h"><span class="spread">Επόμενες 14 ημέρες</span><span style="color:var(--eu-ink-3)"><b style="color:var(--eu-ink)">3</b> με επιλογή · 11 αυτόματα</span></div>
+      <ol>
+        <li class="day today">
+          <span class="dl"><b>Σήμερα</b><span>7/12</span></span>
+          <span class="thumb contain"><img src="https://images.unsplash.com/photo-1583947215259-38e31be8751f?w=80&q=60" alt=""></span>
+          <span class="what auto"><span class="t">Αυτόματα τώρα: Philips Airfryer XXL</span><span class="m">299 € <s style="color:var(--eu-muted-2)">399 €</s> · −25%</span></span>
+          <span class="kind auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h7l-1 8 11-13h-7l1-7z"/></svg>Αυτόματα</span>
+        </li>
+        <li class="day">
+          <span class="dl"><b>Αύριο</b><span>8/12</span></span>
+          <span class="thumb contain"><img src="https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=80&q=60" alt=""></span>
+          <span class="what"><span class="t">LG OLED evo 55" C4</span><span class="m">1.099 € · απόθεμα 14 τεμ.</span></span>
+          <span class="kind product"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.6 13.4 12 22 2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor" stroke="none"/></svg>Προϊόν</span>
+        </li>
+        <li class="day">
+          <span class="dl"><b>Τετ</b><span>9/12</span></span>
+          <span class="thumb"></span>
+          <span class="what auto"><span class="t">Αυτόματα</span></span>
+          <span class="kind auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h7l-1 8 11-13h-7l1-7z"/></svg>Αυτόματα</span>
+        </li>
+        <li class="day">
+          <span class="dl"><b>Πέμ</b><span>10/12</span></span>
+          <span class="thumb"></span>
+          <span class="what auto"><span class="t">Αυτόματα</span></span>
+          <span class="kind auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h7l-1 8 11-13h-7l1-7z"/></svg>Αυτόματα</span>
+        </li>
+        <li class="day">
+          <span class="dl"><b>Παρ</b><span>11/12</span></span>
+          <span class="thumb"><img src="https://images.unsplash.com/photo-1556911220-bff31c812dba?w=80&q=60" alt=""></span>
+          <span class="what"><span class="t">Χριστουγεννιάτικο τραπέζι χωρίς άγχος</span><span class="m">Οδηγοί αγοράς · 6 λεπτά</span></span>
+          <span class="kind article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>Άρθρο</span>
+        </li>
+        <li class="day sel" aria-current="true">
+          <span class="dl"><b>Σάβ</b><span>12/12</span></span>
+          <span class="thumb"><img src="https://images.unsplash.com/photo-1512389142860-9c449e58a543?w=80&q=60" alt=""></span>
+          <span class="what"><span class="t">Λαμπερά Χριστούγεννα — βιτρίνα</span><span class="m">Βίντεο 12″ · με σύνδεσμο σε «Χριστουγεννιάτικα»</span></span>
+          <span class="kind media"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3V9z" fill="currentColor" stroke="none"/></svg>Βίντεο</span>
+        </li>
+        <li class="day">
+          <span class="dl"><b>Κυρ</b><span>13/12</span></span>
+          <span class="thumb"></span>
+          <span class="what auto"><span class="t">Αυτόματα</span></span>
+          <span class="kind auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h7l-1 8 11-13h-7l1-7z"/></svg>Αυτόματα</span>
+        </li>
+        <li class="day"><span class="dl"><b>Δευ</b><span>14/12</span></span><span class="thumb"></span><span class="what auto"><span class="t">Αυτόματα</span></span><span class="kind auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h7l-1 8 11-13h-7l1-7z"/></svg>Αυτόματα</span></li>
+        <li class="day"><span class="dl"><b>Τρί</b><span>15/12</span></span><span class="thumb"></span><span class="what auto"><span class="t">Αυτόματα</span></span><span class="kind auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h7l-1 8 11-13h-7l1-7z"/></svg>Αυτόματα</span></li>
+        <li class="day"><span class="dl"><b>Τετ</b><span>16/12</span></span><span class="thumb"></span><span class="what auto"><span class="t">Αυτόματα</span></span><span class="kind auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h7l-1 8 11-13h-7l1-7z"/></svg>Αυτόματα</span></li>
+      </ol>
+    </div>
+
+    <!-- ΠΑΝΕΛ ΗΜΕΡΑΣ -->
+    <div class="panel">
+      <div class="card">
+        <h2>Σάββατο 12/12 <small>τι παίζει στο πλακίδιο</small></h2>
+        <div class="seg" role="tablist">
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h7l-1 8 11-13h-7l1-7z"/></svg>Αυτόματα</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.6 13.4 12 22 2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/></svg>Προϊόν</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/></svg>Άρθρο</button>
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3V9z"/></svg>Εικόνα/Βίντεο</button>
+        </div>
+        <p class="hint">Ανέβασε εικόνα ή σύντομο βίντεο (έως 15″, χωρίς ήχο). Προαιρετικά τίτλος και σύνδεσμος — χωρίς σύνδεσμο το πλακίδιο δεν είναι κλικαμπλ.</p>
+        <div class="picked">
+          <span class="thumb"><img src="https://images.unsplash.com/photo-1512389142860-9c449e58a543?w=100&q=60" alt=""></span>
+          <span class="what"><span class="t">vitrina-xmas.mp4</span><span class="m">12″ · 1080×1350 · 2,1 MB</span></span>
+          <button class="xbtn" title="Αφαίρεση" aria-label="Αφαίρεση αρχείου"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="field">
+          <label for="t1">Τίτλος πάνω στο βίντεο (προαιρετικός)</label>
+          <input id="t1" value="Λαμπερά Χριστούγεννα">
+        </div>
+        <div class="field">
+          <label for="t2">Σύνδεσμος (προαιρετικός)</label>
+          <input id="t2" value="/katigoria/xristougenniatika">
+          <span class="help">Σελίδα του site — κατηγορία, προσφορές, άρθρο, ή εξωτερικό link.</span>
+        </div>
+      </div>
+
+      <div class="card" style="display:grid;gap:8px">
+        <span class="prev-label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>Έτσι θα φαίνεται το Σάββατο 12/12</span>
+        <div class="tile">
+          <img class="bg" src="https://images.unsplash.com/photo-1512389142860-9c449e58a543?w=800&q=70" alt="">
+          <span class="shade"></span>
+          <div class="top">
+            <span class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3V9z" fill="currentColor" stroke="none"/></svg>Βίντεο</span>
+          </div>
+          <div class="bottom">
+            <h3>Λαμπερά Χριστούγεννα</h3>
+            <span class="cta">Δες τα χριστουγεννιάτικα <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+          </div>
+        </div>
+        <p class="note">Η προεπισκόπηση δείχνει το πραγματικό πλακίδιο με τα σημερινά δεδομένα. Για προϊόν: τιμή, έκπτωση και countdown όπως στο site.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

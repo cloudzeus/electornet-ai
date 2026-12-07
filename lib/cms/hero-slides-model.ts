@@ -35,8 +35,10 @@ export interface HeroSlideDoc {
   /** ελεύθερα στοιχεία πάνω στο slide (βλ. HeroCanvasElement) */
   canvas?: HeroCanvasElement[];
 }
-/** Προσφορά ημέρας: προϊόν ανά ημέρα (ώρα Ελλάδας) */
-export interface HeroDeal { day: string; productId: string }
+/** Εικόνα ή βίντεο για μια ημέρα του πάνω δεξιά πλακιδίου — με προαιρετικό τίτλο και σύνδεσμο. */
+export interface HeroDealMedia { url: string; kind: "image" | "video"; title?: string | null; href?: string | null }
+/** Πάνω δεξιά πλακίδιο ανά ημέρα (ώρα Ελλάδας): προϊόν «Προσφορά ημέρας», άρθρο του blog ή εικόνα/βίντεο — ένα από τα τρία. */
+export interface HeroDeal { day: string; productId?: string | null; postSlug?: string | null; media?: HeroDealMedia | null }
 export interface HeroDoc {
   slides: HeroSlideDoc[];
   /** επιλογές «Προσφορά ημέρας»· χωρίς επιλογή για σήμερα → αυτόματα η μεγαλύτερη πραγματική έκπτωση */
@@ -211,10 +213,10 @@ export function withArticle(s: HeroSlideDoc, a: ArticleInfo): HeroSlideDoc {
   };
 }
 
-/** Το προϊόν που διάλεξε ο διαχειριστής για σήμερα (ή null → αυτόματη επιλογή). */
-export function dealFor(doc: HeroDoc | null, now: Date): string | null {
+/** Η επιλογή του διαχειριστή για σήμερα — προϊόν, άρθρο ή μέσο (ή null → αυτόματη επιλογή προσφοράς). */
+export function dealFor(doc: HeroDoc | null, now: Date): HeroDeal | null {
   const day = athensDay(now);
-  return doc?.deals?.find((d) => d.day === day)?.productId ?? null;
+  return doc?.deals?.find((d) => d.day === day) ?? null;
 }
 
 /** 23:59:59 ώρας Ελλάδας της ημέρας, ως ISO (UTC) — η πραγματική λήξη για το countdown. */
@@ -363,16 +365,25 @@ export function normalizeDoc(input: unknown): HeroDoc {
       canvas: normalizeCanvas(s.canvas),
     };
   });
-  const deals = new Map<string, string>();
+  const deals = new Map<string, HeroDeal>();
   for (const x of Array.isArray(obj(input).deals) ? (obj(input).deals as unknown[]) : []) {
-    const o = obj(x), dd = day(o.day), pid = str(o.productId, 60);
-    if (dd && pid) deals.set(dd, pid); // μία επιλογή ανά ημέρα — η τελευταία κερδίζει
+    const o = obj(x), dd = day(o.day);
+    if (!dd) continue;
+    // μία επιλογή ανά ημέρα, ένα είδος ανά επιλογή (προϊόν > άρθρο > μέσο) — η τελευταία κερδίζει
+    const pid = str(o.productId, 60), slug = str(o.postSlug, 200), m = obj(o.media);
+    const mUrl = str(m.url, 500), mKind = m.kind === "video" ? ("video" as const) : m.kind === "image" ? ("image" as const) : null;
+    if (pid) deals.set(dd, { day: dd, productId: pid });
+    else if (slug) deals.set(dd, { day: dd, postSlug: slug });
+    else if (mUrl && mKind && HREF.test(mUrl)) {
+      const title = str(m.title, 60), href = str(m.href, 300);
+      deals.set(dd, { day: dd, media: { url: mUrl, kind: mKind, ...(title ? { title } : {}), ...(href && HREF.test(href) ? { href } : {}) } });
+    }
   }
   const rawServices = obj(input).services;
   const services = [...new Set((Array.isArray(rawServices) ? rawServices : []).map((x) => str(x, 80)).filter(Boolean))].slice(0, 13);
   const fb = obj(obj(input).fallback);
   const fallback = { postSlug: str(fb.postSlug, 200) || null, categorySlug: str(fb.categorySlug, 120) || null };
-  const base = { slides, deals: [...deals].map(([d, productId]) => ({ day: d, productId })).sort((a, b) => a.day.localeCompare(b.day)).slice(-120), services };
+  const base = { slides, deals: [...deals.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-120), services };
   // άδεια προεπιλογή δεν αποθηκεύεται: το έγγραφο μένει όπως ήταν πριν υπάρξει η ενότητα
   return fallback.postSlug || fallback.categorySlug ? { ...base, fallback } : base;
 }

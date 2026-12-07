@@ -74,8 +74,8 @@ test("normalizeDoc: καθαρίζει είσοδο και αδειάζει ημ
 
 test("dealFor: η επιλογή της ημέρας (ώρα Ελλάδας)", () => {
   const d: HeroDoc = { slides: [], deals: [{ day: "2026-10-09", productId: "p1" }, { day: "2026-10-10", productId: "p2" }] };
-  assert.equal(dealFor(d, at("2026-10-09T20:59:00Z")), "p1"); // 23:59 Ελλάδας
-  assert.equal(dealFor(d, at("2026-10-09T21:01:00Z")), "p2"); // 00:01 της 10/10
+  assert.equal(dealFor(d, at("2026-10-09T20:59:00Z"))?.productId, "p1"); // 23:59 Ελλάδας
+  assert.equal(dealFor(d, at("2026-10-09T21:01:00Z"))?.productId, "p2"); // 00:01 της 10/10
   assert.equal(dealFor(d, at("2026-10-11T10:00:00Z")), null);
   assert.equal(dealFor(null, at("2026-10-11T10:00:00Z")), null);
 });
@@ -89,6 +89,23 @@ test("normalizeDoc: προσφορές ημέρας και υπηρεσίες", 
   const n = normalizeDoc({ slides: [], deals: [{ day: "2026-10-09", productId: "a" }, { day: "2026-10-09", productId: "b" }, { day: "κακό", productId: "c" }, { day: "2026-10-10", productId: "" }], services: ["epektasi-eggyisis", "", "epektasi-eggyisis", "x"] });
   assert.deepEqual(n.deals, [{ day: "2026-10-09", productId: "b" }]);
   assert.deepEqual(n.services, ["epektasi-eggyisis", "x"]);
+});
+
+test("normalizeDoc: ημέρα με άρθρο ή εικόνα/βίντεο — ένα είδος ανά ημέρα, καθαρισμένο", () => {
+  const n = normalizeDoc({ slides: [], deals: [
+    { day: "2026-10-09", postSlug: " odigos-tv " },
+    { day: "2026-10-10", media: { url: "/media/spot.mp4", kind: "video", title: "  Λαμπερά  ", href: "/prosfores" } },
+    { day: "2026-10-11", media: { url: "javascript:alert(1)", kind: "image" } }, // κακό URL → πετιέται
+    { day: "2026-10-12", media: { url: "/media/a.jpg", kind: "gif" } }, // άγνωστο είδος → πετιέται
+    { day: "2026-10-13", productId: "p1", postSlug: "x", media: { url: "/m.jpg", kind: "image" } }, // προϊόν υπερισχύει
+    { day: "2026-10-14", media: { url: "/media/b.jpg", kind: "image", href: "ftp://x" } }, // κακός σύνδεσμος → φεύγει μόνο ο σύνδεσμος
+  ] });
+  assert.deepEqual(n.deals, [
+    { day: "2026-10-09", postSlug: "odigos-tv" },
+    { day: "2026-10-10", media: { url: "/media/spot.mp4", kind: "video", title: "Λαμπερά", href: "/prosfores" } },
+    { day: "2026-10-13", productId: "p1" },
+    { day: "2026-10-14", media: { url: "/media/b.jpg", kind: "image" } },
+  ]);
 });
 
 // ── slide «άρθρο του blog» και προεπιλεγμένη ζώνη ────────────────────────────

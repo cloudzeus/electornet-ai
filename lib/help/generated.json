@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-07T04:39:27.172Z",
+ "generatedAt": "2026-12-07T06:50:29.824Z",
  "routes": [
   {
    "route": "/admin",
@@ -2579,6 +2579,8 @@
    "helpKeys": [
     "slides.cutout",
     "deals.list",
+    "deals.editor",
+    "deals.preview",
     "slides.fallback",
     "services.list",
     "slides.canvas",
@@ -2591,6 +2593,11 @@
     "slides.form"
    ],
    "changes": [
+    {
+     "hash": "6dd792e8",
+     "date": "2026-12-07T06:52:55+02:00",
+     "text": "Hero: προεπιλεγμένη ζώνη με άρθρο του blog, κρυφές προσφορές χωρίς προσφορές"
+    },
     {
      "hash": "e0acb592",
      "date": "2026-12-06T07:40:57+02:00",
@@ -2635,14 +2642,9 @@
      "hash": "70b17aa9",
      "date": "2026-11-21T11:17:50+02:00",
      "text": "Μεταφορικά 3.0: δωρεάν όπου υπάρχει κατάστημα, χωρίς ελάχιστο ποσό"
-    },
-    {
-     "hash": "96b89e7b",
-     "date": "2026-11-18T16:23:48+02:00",
-     "text": "Παράθυρα επιλογής πάνω από τις ιδιότητες ζώνης"
     }
    ],
-   "updatedAt": "2026-12-06T07:40:57+02:00",
+   "updatedAt": "2026-12-07T06:52:55+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.slides-d.jpg",
     "mobile": "/api/help-shot/cms.slides-m.jpg"
@@ -5795,6 +5797,15 @@
  ],
  "recent": [
   {
+   "hash": "6dd792e8",
+   "date": "2026-12-07T06:52:55+02:00",
+   "text": "Hero: προεπιλεγμένη ζώνη με άρθρο του blog, κρυφές προσφορές χωρίς προσφορές",
+   "routes": [
+    "/admin",
+    "/admin/cms/slides"
+   ]
+  },
+  {
    "hash": "d78f397b",
    "date": "2026-12-06T17:51:40+02:00",
    "text": "Προσφορές: διορθώσεις από τον έλεγχο",
@@ -6073,16 +6084,6 @@
    "date": "2026-12-05T11:17:38+02:00",
    "text": "three 0.183: ίδια έκδοση με αυτήν που ζητά το @google/model-viewer",
    "routes": []
-  },
-  {
-   "hash": "cb495de5",
-   "date": "2026-12-05T11:11:09+02:00",
-   "text": "SoftOne: σελίδα «Τιμολογιακές πολιτικές» (μόνο Super Admin, μόνο ανάγνωση)",
-   "routes": [
-    "/admin",
-    "/admin/softone",
-    "/admin/softone/timologiakes"
-   ]
   }
  ],
  "helpKeys": {
@@ -6370,6 +6371,12 @@
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "deals.list": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "deals.editor": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "deals.preview": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.fallback": [

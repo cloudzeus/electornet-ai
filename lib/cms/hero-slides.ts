@@ -11,7 +11,7 @@ import type { HeroSlide, Product } from "@/lib/data/types";
 import { getServiceList } from "@/lib/services/catalog";
 import { bannerSticker } from "@/lib/promo/banner-products";
 import type { StickerParams } from "@/lib/stickers/model";
-import { DEFAULT_FALLBACK_CATEGORY, DEFAULT_HERO_DOC, athensDay, dealFor, emptySlide, endOfAthensDay, ownSlides, patchSlideText, pickSlides, toHeroSlide, validateSlide, withArticle, type ArticleInfo, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideText } from "./hero-slides-model";
+import { DEFAULT_FALLBACK_CATEGORY, DEFAULT_HERO_DOC, athensDay, dealFor, emptySlide, endOfAthensDay, ownSlides, patchSlideText, pickSlides, toHeroSlide, validateSlide, withArticle, type ArticleInfo, type HeroDealMedia, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideText } from "./hero-slides-model";
 import { categoryPosts, postsBySlugs, type BlogCard } from "@/lib/blog/store";
 
 /**
@@ -148,14 +148,25 @@ export const getHeroGuide = cache(async (exclude?: string | null): Promise<Artic
   return p ? asArticle(p) : null;
 });
 
+/** Τι παίζει σήμερα στο πάνω δεξιά πλακίδιο: προσφορά (προϊόν + λήξη), άρθρο του blog ή εικόνα/βίντεο. */
+export type HeroDayContent = { kind: "deal"; product: Product; endsAt: string } | { kind: "article"; article: ArticleInfo } | { kind: "media"; media: HeroDealMedia };
+
 /**
- * «Προσφορά ημέρας»: το προϊόν που διάλεξε ο διαχειριστής για σήμερα· αλλιώς η μεγαλύτερη ΠΡΑΓΜΑΤΙΚΗ έκπτωση
- * (ProductOffer, έναντι της χαμηλότερης τιμής 30 ημερών — Omnibus) σε προϊόν με απόθεμα. Χωρίς τίποτα → null και το
- * πλακίδιο δεν εμφανίζεται: ποτέ σταθερό ή επινοημένο προϊόν/τιμή. Λήξη: τα μεσάνυχτα, ή νωρίτερα αν λήγει η προσφορά.
+ * «Προσφορά ημέρας»: ό,τι διάλεξε ο διαχειριστής για σήμερα (προϊόν, άρθρο ή μέσο)· χωρίς επιλογή — ή με άρθρο που
+ * αποσύρθηκε — η μεγαλύτερη ΠΡΑΓΜΑΤΙΚΗ έκπτωση (ProductOffer, έναντι της χαμηλότερης τιμής 30 ημερών — Omnibus) σε
+ * προϊόν με απόθεμα. Χωρίς τίποτα → null και το πλακίδιο δεν εμφανίζεται: ποτέ σταθερό ή επινοημένο προϊόν/τιμή.
+ * Λήξη προσφοράς: τα μεσάνυχτα, ή νωρίτερα αν λήγει η προσφορά.
  */
-async function computeHeroDeal(): Promise<{ product: Product; endsAt: string } | null> {
+async function computeHeroDay(): Promise<HeroDayContent | null> {
   const now = new Date();
-  let id = dealFor(await getPublishedHeroDoc(), now);
+  const manual = dealFor(await getPublishedHeroDoc(), now);
+  if (manual?.media?.url) return { kind: "media", media: manual.media };
+  if (manual?.postSlug) {
+    const art = (await articleInfos([manual.postSlug]))[manual.postSlug];
+    if (art) return { kind: "article", article: art };
+    // το άρθρο αποσύρθηκε ή σβήστηκε → συνεχίζουμε στην αυτόματη προσφορά αντί για σπασμένο πλακίδιο
+  }
+  let id = manual?.productId ?? null;
   if (!id) {
     const offers = await db.productOffer.findMany({
       where: { OR: [{ endsAt: null }, { endsAt: { gt: now } }], product: { active: true, stock: { gt: 0 } } },
@@ -172,16 +183,21 @@ async function computeHeroDeal(): Promise<{ product: Product; endsAt: string } |
   const [p] = await getProductsByIds([id]).catch(() => []);
   if (!p || p.noPrice || !p.price) return null;
   const dayEnd = endOfAthensDay(athensDay(now));
-  return { product: p, endsAt: p.dealEndsAt && p.dealEndsAt < dayEnd ? p.dealEndsAt : dayEnd };
+  return { kind: "deal", product: p, endsAt: p.dealEndsAt && p.dealEndsAt < dayEnd ? p.dealEndsAt : dayEnd };
 }
 /** Ίδια για όλους τους επισκέπτες → κοινή μνήμη 1′ (έως 2′ με ανανέωση στο παρασκήνιο)· η δημοσίευση τη σημαδεύει «παλιά». */
-const heroDealShared = swr(computeHeroDeal, 60_000, { maxStaleMs: 120_000 });
+const heroDealShared = swr(computeHeroDay, 60_000, { maxStaleMs: 120_000 });
 export const invalidateHeroDeal = () => heroDealShared.invalidate();
-export const getHeroDeal = cache(() => heroDealShared());
+export const getHeroDay = cache(() => heroDealShared());
+/** Μόνο η προσφορά-προϊόν (π.χ. προτάσεις αναζήτησης, brand pages) — null όταν σήμερα παίζει άρθρο ή μέσο. */
+export const getHeroDeal = cache(async (): Promise<{ product: Product; endsAt: string } | null> => {
+  const d = await heroDealShared();
+  return d?.kind === "deal" ? { product: d.product, endsAt: d.endsAt } : null;
+});
 
 /** Για τη διαχείριση της αρχικής: ποια είναι σήμερα η «Προσφορά ημέρας» και αν ορίστηκε χειροκίνητα ή αυτόματα. */
 export async function heroDealInfo(): Promise<{ title: string; image: string | null; manual: boolean; price: number | null; wasPrice: number | null } | null> {
-  const manual = !!dealFor(await getPublishedHeroDoc(), new Date());
+  const manual = !!dealFor(await getPublishedHeroDoc(), new Date())?.productId;
   const d = await getHeroDeal();
   return d ? { title: `${d.product.brand} ${d.product.title}`, image: d.product.image ?? null, manual, price: d.product.noPrice ? null : d.product.price ?? null, wasPrice: d.product.wasPrice ?? null } : null;
 }

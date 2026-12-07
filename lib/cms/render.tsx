@@ -18,7 +18,7 @@ import { asGuide, categoryPosts } from "@/lib/blog/store";
 import { HOME_CATS } from "@/lib/blog/model";
 import { NewsletterBand } from "@/components/widgets/NewsletterBand";
 import { Reveal } from "@/components/motion/Reveal";
-import { getHeroDeal, getHeroGuide, getHeroServices, getLiveHeroSlides } from "@/lib/cms/hero-slides";
+import { getHeroDay, getHeroGuide, getHeroServices, getLiveHeroSlides } from "@/lib/cms/hero-slides";
 import { catalogTree, type CatNode } from "@/lib/data/db-catalog";
 import { cellsOf, gridCategories, gridTitle, type CatInfo } from "./category-cells";
 import { homeDeals, type DealsProps } from "./home-deals";
@@ -45,13 +45,16 @@ const registry: Record<string, Renderer> = {
     return <AnnouncementBar key={w.id} {...p} zoneNo={w.zoneNo} />;
   },
   "bento-hero": async (w, ctx) => {
-    const [slides, deal, geo, services] = await Promise.all([getLiveHeroSlides(), getHeroDeal(), getNearestStoreWithGeo(), getHeroServices()]);
-    // χωρίς προσφορά ημέρας το πλακίδιο δεν αδειάζει: παίρνει τη θέση του «Ο οδηγός της εβδομάδας» (ποτέ το άρθρο που παίζει ήδη στο hero)
-    const guide = deal ? null : await getHeroGuide(slides.find((s) => s.article)?.article?.href.replace("/blog/", "")).catch(() => null);
+    const [slides, day0, geo, services] = await Promise.all([getLiveHeroSlides(), getHeroDay(), getNearestStoreWithGeo(), getHeroServices()]);
+    const heroArticle = slides.find((s) => s.article)?.article?.href.replace("/blog/", "");
+    // χειροκίνητο άρθρο ημέρας ίδιο με του hero: το πλακίδιο δεν διπλασιάζει το άρθρο — πέφτει στον «οδηγό της εβδομάδας»
+    const day = day0?.kind === "article" && day0.article.slug === heroArticle ? null : day0;
+    // χωρίς περιεχόμενο ημέρας το πλακίδιο δεν αδειάζει: παίρνει τη θέση του «Ο οδηγός της εβδομάδας» (ποτέ το άρθρο που παίζει ήδη στο hero)
+    const guide = day ? null : await getHeroGuide(heroArticle).catch(() => null);
     const p = w.props as { intervalMs?: number; theme?: string; services?: string; bg?: string; accent?: string; emblem?: string; titleColor?: string; textColor?: string };
     // Save-Data: a single static slide, no slideshow.
     const shown = ctx.saveData ? slides.slice(0, 1) : slides;
-    return <BentoHero key={w.id} slides={shown} deal={deal} guide={guide} store={geo.store} geoCity={geo.city} geoSource={geo.source} services={services.map((s) => ({ title: s.title, blurb: s.blurb }))} intervalMs={p.intervalMs} zoneNo={w.zoneNo} theme={p.theme} hideServices={p.services === "hide"} bg={p.bg} accent={p.accent} emblem={p.emblem} titleColor={p.titleColor} textColor={p.textColor} />;
+    return <BentoHero key={w.id} slides={shown} day={day} guide={guide} store={geo.store} geoCity={geo.city} geoSource={geo.source} services={services.map((s) => ({ title: s.title, blurb: s.blurb }))} intervalMs={p.intervalMs} zoneNo={w.zoneNo} theme={p.theme} hideServices={p.services === "hide"} bg={p.bg} accent={p.accent} emblem={p.emblem} titleColor={p.titleColor} textColor={p.textColor} />;
   },
   ticker: async (w) => { const items = ((w.props as { items?: string[] }).items ?? []).filter(Boolean); return items.length ? <Ticker key={w.id} items={items} zoneNo={w.zoneNo} bg={(w.props as { bg?: string }).bg} color={(w.props as { color?: string }).color} /> : null; },
   "category-grid": async (w) => {
