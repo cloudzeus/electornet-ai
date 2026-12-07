@@ -18,6 +18,7 @@ import { Spotlight } from "@/components/motion/Spotlight";
 import { copyOf } from "@/lib/cms/copy";
 import { sx } from "@/components/ui/sx";
 import { Price } from "@/components/commerce/Price";
+import { HeroArticleCard } from "./HeroArticleCard";
 import { discountPct, instalmentLine, priceLong } from "@/lib/format";
 
 const c = copyOf("hero");
@@ -404,8 +405,15 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
           </ul>
         </div>
 
+        {/* slide «άρθρο του blog»: η κάρτα του άρθρου στη θέση του προϊόντος, μέσα στο ίδιο πλαίσιο */}
+        {s.article ? (
+          <div data-product className={`${hidden} relative order-first mx-4 mt-4 h-[26cqh] @md:h-[26cqh] @md:mx-7 @md:mt-7 @lg:order-none @lg:absolute @lg:mx-0 @lg:mt-0 @lg:right-[3cqi] @lg:top-[8%] @lg:bottom-[13%] @lg:h-auto @lg:w-[42%]`}>
+            <HeroArticleCard article={s.article} alt={s.alt} />
+          </div>
+        ) : null}
+
         {/* floating product */}
-        {s.cutout && (
+        {!s.article && s.cutout && (
           <div data-product className={`${hidden} relative order-first mx-4 mt-4 ${s.price ? "h-[30cqh] @md:h-[30cqh]" : "h-[42cqh] @md:h-[36cqh]"} @md:mx-7 @md:mt-7 flex items-center justify-center @lg:order-none @lg:absolute @lg:mx-0 @lg:mt-0 @lg:right-[2cqi] @lg:top-[4%] @lg:bottom-[11%] @lg:h-auto @lg:w-[47%]`}>
             <span className="eu-rays hidden @lg:block w-[140%] left-[-20%] top-[-20%]" aria-hidden />
             <Link href={s.productHref ?? s.primary.href} data-product-inner aria-label={s.alt} className="relative block w-full h-full eu-float">

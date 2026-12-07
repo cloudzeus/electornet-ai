@@ -18,14 +18,14 @@ import { getSettings } from "@/lib/cms/settings-server";
  * search box drops to a second full-width line (still visible, never
  * hidden behind an icon).
  */
-export async function SiteHeader() {
+export async function SiteHeader({ offers = true }: { offers?: boolean }) {
   const [{ site }, navCategories] = await Promise.all([getSettings(), getCategoryTree()]);
   return (
     <header className="relative bg-eu-navy text-white eu-container">
       <ZoneBadge no={2} />
       <div className="eu-full eu-gutter-wide py-2.5 @lg:py-[18px] grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 @md:gap-3 @lg:gap-6">
         <div className="flex items-center gap-2">
-          <MobileMenu categories={navCategories} />
+          <MobileMenu categories={navCategories} offers={offers} />
           <Link href="/" aria-label="euronics — αρχική σελίδα" className="block shrink-0">
             <Image src="/design/logo-on-blue.svg" alt="euronics" width={132} height={34} priority className="h-[22px] @sm:h-[26px] @lg:h-[34px] w-auto" />
           </Link>

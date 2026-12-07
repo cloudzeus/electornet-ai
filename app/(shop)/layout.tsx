@@ -2,6 +2,7 @@ import { homeDeals } from "@/lib/cms/home-deals";
 import { CartProvider } from "@/components/commerce/CartProvider";
 import { CartGateDialog } from "@/components/commerce/CartGateDialog";
 import { cartGates } from "@/lib/promo/cart-gate";
+import { hasActiveOffers } from "@/lib/promo/landing";
 import { MiniCart } from "@/components/commerce/MiniCart";
 import { QuickViewSheet } from "@/components/commerce/QuickViewSheet";
 import { getMegaMenuData, getCategoryTree } from "@/lib/data/repo";
@@ -25,12 +26,13 @@ import { ExitIntent } from "@/components/site/ExitIntent";
 
 /** Shop frame: terms rail, header, mega nav, page, footer + the three drawers (mini-cart, quick buy, compare). */
 export default async function ShopLayout({ children }: LayoutProps<"/">) {
-  const [suggestions, menu, settings, tree, gates] = await Promise.all([
+  const [suggestions, menu, settings, tree, gates, offers] = await Promise.all([
     homeDeals({ source: "auto", limit: 4 }).then((d) => d.products.slice(0, 4)).catch(() => []),
     getMegaMenuData(),
     getSettings(),
     getCategoryTree(),
     cartGates().catch(() => []),
+    hasActiveOffers().catch(() => true), // σφάλμα βάσης → το μενού μένει όπως ήταν
   ]);
   return (
     <SettingsProvider settings={settings}>
@@ -48,8 +50,8 @@ export default async function ShopLayout({ children }: LayoutProps<"/">) {
               accent={settings.site.announcement.accent}
             />
             <StickyHeader>
-              <SiteHeader />
-              <MegaNav data={menu} categories={tree} />
+              <SiteHeader offers={offers} />
+              <MegaNav data={menu} categories={tree} offers={offers} />
             </StickyHeader>
             <main id="main" className="flex-1 bg-white">
               {children}

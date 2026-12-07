@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import NextLink from "next/link";
 import Image from "@/components/ui/Image";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, CircleAlert, Copy, ExternalLink, Film, GalleryHorizontal, GripVertical, ImagePlus, Info, Loader2, Monitor, Package, Plus, RotateCcw, Save, Scissors, Search, Send, Smartphone, Trash2, TriangleAlert, Type, Wand2, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, CircleAlert, Copy, ExternalLink, Film, GalleryHorizontal, GripVertical, ImagePlus, Info, Loader2, Monitor, Package, Plus, RotateCcw, Save, Scissors, Search, Send, Smartphone, BookOpen, Trash2, TriangleAlert, Type, Wand2, X, Zap } from "lucide-react";
 import { CinematicHero } from "@/components/widgets/CinematicHero";
 import { SettingsProvider } from "@/components/site/SettingsProvider";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
@@ -12,11 +12,11 @@ import { HeroCanvasEditor } from "@/components/admin/cms/HeroCanvasEditor";
 import { ResultBanner, StatusPill } from "@/components/admin/settings/ui";
 import type { Settings } from "@/lib/cms/settings";
 import { priceLong } from "@/lib/format";
-import { MAX_SLIDES, athensDay, emptySlide, normalizeDoc, slideStatus, toHeroSlide, validateDoc, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideTone } from "@/lib/cms/hero-slides-model";
+import { DEFAULT_FALLBACK_CATEGORY, MAX_SLIDES, athensDay, emptySlide, normalizeDoc, slideStatus, toHeroSlide, validateDoc, withArticle, type ArticleInfo, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideTone } from "@/lib/cms/hero-slides-model";
 import type { StickerParams } from "@/lib/stickers/model";
 import { stickerOptions } from "@/app/admin/(shell)/stickers/actions";
 import { sx } from "@/components/ui/sx";
-import { publishHeroAction, revertHeroAction, saveHeroAction, searchHeroProductsAction } from "./actions";
+import { heroBlogCategoriesAction, heroPostsBySlugAction, publishHeroAction, revertHeroAction, saveHeroAction, searchHeroPostsAction, searchHeroProductsAction } from "./actions";
 
 /*
  * Hero slides (ui-ux-pro-max): λεπτή σταθερή κεφαλίδα με κατάσταση / έλεγχο / αποθήκευση / δημοσίευση, πυκνά πεδία
@@ -122,6 +122,63 @@ export function ProductSearch({ onPick, label = "Αναζήτηση προϊόν
   );
 }
 
+/** Αναζήτηση άρθρου του blog (τίτλος) — για slide «άρθρο» ή για την προεπιλεγμένη ζώνη. */
+function PostSearch({ onPick, label = "Αναζήτηση άρθρου" }: { onPick: (a: ArticleInfo) => void; label?: string }) {
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState<ArticleInfo[]>([]);
+  const [busy, setBusy] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const search = (v: string) => {
+    setQ(v);
+    if (timer.current) clearTimeout(timer.current);
+    if (v.trim().length < 2) { setRes([]); return; }
+    timer.current = setTimeout(async () => { setBusy(true); try { setRes(await searchHeroPostsAction(v)); } finally { setBusy(false); } }, 250);
+  };
+  return (
+    <div className="grid gap-1 min-w-0">
+      <div className="relative">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-eu-muted" aria-hidden />
+        <input aria-label={label} value={q} onChange={(e) => search(e.target.value)} placeholder="Τίτλος άρθρου…" className={`${input} pl-8`} />
+        {busy && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 size-4 animate-spin text-eu-muted" aria-hidden />}
+      </div>
+      {q.trim().length >= 2 && !busy && !res.length && <span className={hint}>Κανένα δημοσιευμένο άρθρο με «{q.trim()}».</span>}
+      {res.length > 0 && (
+        <ul className="m-0 p-0 list-none max-h-60 overflow-y-auto rounded-lg border border-eu-line divide-y divide-eu-line-2 bg-white">
+          {res.map((a) => (
+            <li key={a.slug}>
+              <button type="button" onClick={() => { onPick(a); setQ(""); setRes([]); }} className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 min-h-11 hover:bg-eu-chip">
+                <span className="relative size-8 shrink-0 rounded bg-eu-surface overflow-hidden">{a.cover && <Image src={a.cover} alt="" fill sizes="32px" className="object-cover" unoptimized={unopt(a.cover)} />}</span>
+                <span className="min-w-0"><span className="block font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{a.title}</span><span className="block text-eu-muted text-[length:var(--fs-12)] truncate">{[a.category, a.minutes ? `${a.minutes} λεπτά` : null].filter(Boolean).join(" · ")}</span></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Το slide γίνεται «άρθρο του blog»: τα κείμενα και η φωτογραφία έρχονται από το άρθρο. */
+function PostField({ s, art, onPick, onClear }: { s: HeroSlideDoc; art: ArticleInfo | null; onPick: (a: ArticleInfo) => void; onClear: () => void }) {
+  return (
+    <Field label="Άρθρο του blog" help="Διάλεξε άρθρο και το slide γίνεται προβολή άρθρου: τίτλος, περίληψη, φωτογραφία, κατηγορία και λεπτά ανάγνωσης έρχονται από το ίδιο το άρθρο — αν το αλλάξεις στο blog, αλλάζει και εδώ. Ό,τι γράψεις εσύ στα πεδία υπερισχύει.">
+      {s.postSlug ? (
+        <div className="flex items-center gap-2 rounded-lg border border-eu-line bg-white px-2.5 py-1.5">
+          <span className="relative size-9 shrink-0 rounded bg-eu-surface overflow-hidden">{art?.cover && <Image src={art.cover} alt="" fill sizes="36px" className="object-cover" unoptimized={unopt(art.cover)} />}</span>
+          <span className="min-w-0 grid leading-tight">
+            <span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{art?.title ?? s.postSlug}</span>
+            <span className="text-eu-muted text-[length:var(--fs-12)] truncate">{art ? [art.category, art.minutes ? `${art.minutes} λεπτά` : null].filter(Boolean).join(" · ") : "Το άρθρο δεν βρέθηκε — το slide δεν θα εμφανιστεί."}</span>
+          </span>
+          <NextLink href={`/blog/${s.postSlug}`} target="_blank" rel="noopener" className={`${iconBtn} ml-auto`} title="Άνοιγμα άρθρου" aria-label="Άνοιγμα άρθρου"><ExternalLink className="size-4" aria-hidden /></NextLink>
+          <button type="button" onClick={onClear} aria-label="Αφαίρεση άρθρου" title="Αφαίρεση" className={iconBtn}><X className="size-4" aria-hidden /></button>
+        </div>
+      ) : (
+        <PostSearch onPick={onPick} />
+      )}
+    </Field>
+  );
+}
+
 function ProductField({ s, info, onPick, onClear, onCutout }: { s: HeroSlideDoc; info: ProductInfo | null; onPick: (id: string, p: ProductInfo) => void; onClear: () => void; onCutout: (url: string | null) => void }) {
   const [cutting, setCutting] = useState(false);
   // η ίδια φωτογραφία με του καταλόγου = έχει ακόμη φόντο και στο slide μπαίνει σε λευκό κουτί
@@ -163,10 +220,11 @@ const dayLabel = (day: string, k: number) => {
 };
 
 /** Σχηματάκι του bento hero: κεντρική ζώνη (αριστερά, πλατιά) + πάνω/κάτω δεξιά — μπλε η ζώνη του κουμπιού, γκρι οι άλλες. */
-function HeroZoneGlyph({ zone, active }: { zone: "slides" | "deal" | "services"; active: boolean }) {
-  const cls = (z: typeof zone) => (zone === z ? (active ? "fill-white" : "fill-eu-blue") : active ? "fill-white/25" : "fill-eu-muted-3");
+function HeroZoneGlyph({ zone, active }: { zone: "slides" | "deal" | "services" | "fallback"; active: boolean }) {
+  // «Προεπιλογή»: αφορά όλη τη ζώνη, άρα φωτίζονται και τα τρία κουτιά
+  const cls = (z: "slides" | "deal" | "services") => (zone === z || zone === "fallback" ? (active ? "fill-white" : "fill-eu-blue") : active ? "fill-white/25" : "fill-eu-muted-3");
   return (
-    <svg viewBox="0 0 32 20" className="size-5 shrink-0" role="img" aria-label={zone === "slides" ? "Κεντρική ζώνη" : zone === "deal" ? "Πάνω δεξιά ζώνη" : "Κάτω δεξιά ζώνη"}>
+    <svg viewBox="0 0 32 20" className="size-5 shrink-0" role="img" aria-label={zone === "slides" ? "Κεντρική ζώνη" : zone === "deal" ? "Πάνω δεξιά ζώνη" : zone === "services" ? "Κάτω δεξιά ζώνη" : "Προεπιλεγμένη ζώνη"}>
       <rect x="1" y="1" width="20" height="18" rx="2" className={cls("slides")} />
       <rect x="23" y="1" width="8" height="8" rx="1.5" className={cls("deal")} />
       <rect x="23" y="11" width="8" height="8" rx="1.5" className={cls("services")} />
@@ -227,6 +285,42 @@ function DealsPanel({ deals, products, onSet, autoToday }: { deals: { day: strin
 }
 
 /** Υπηρεσίες του πλακιδίου: ποιες και με ποια σειρά (καμία επιλογή = οι πρώτες 4). */
+/**
+ * Προεπιλεγμένη ζώνη: τι δείχνει το hero όταν καμία καμπάνια δεν τρέχει. Χωρίς αυτήν η αρχική έπεφτε στα δοκιμαστικά
+ * slides του σχεδίου. Πρώτα το άρθρο που διαλέγει ο διαχειριστής· αν αποσυρθεί, το νεότερο της κατηγορίας.
+ */
+function FallbackPanel({ fallback, art, cats, onChange }: { fallback: HeroDoc["fallback"]; art: ArticleInfo | null; cats: { slug: string; name: string }[]; onChange: (f: NonNullable<HeroDoc["fallback"]>) => void }) {
+  const cat = fallback?.categorySlug || DEFAULT_FALLBACK_CATEGORY;
+  return (
+    <section data-help="slides.fallback" aria-label="Προεπιλεγμένη ζώνη" className="grid gap-2.5 rounded-xl border border-eu-line bg-white p-3">
+      <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)] max-w-[80ch]">
+        <Info className="size-3.5 mt-px shrink-0 text-eu-blue" aria-hidden />
+        <span>Όταν δεν τρέχει κανένα slide καμπάνιας, η κεντρική ζώνη δείχνει <b>ένα άρθρο του blog</b> αντί να μείνει άδεια. Το ίδιο άρθρο μπαίνει και στο πλακίδιο «Ο οδηγός της εβδομάδας», πάνω δεξιά, όταν δεν υπάρχει προσφορά ημέρας.</span>
+      </p>
+      <Field label="Σταθερό άρθρο (προαιρετικό)" help="Αν το ορίσεις, αυτό παίζει πάντα στην προεπιλογή. Αν το αποσύρεις από το blog, πέφτει μόνο του στο νεότερο της κατηγορίας.">
+        {fallback?.postSlug ? (
+          <div className="flex items-center gap-2 rounded-lg border border-eu-line bg-white px-2.5 py-1.5">
+            <span className="relative size-9 shrink-0 rounded bg-eu-surface overflow-hidden">{art?.cover && <Image src={art.cover} alt="" fill sizes="36px" className="object-cover" unoptimized={unopt(art.cover)} />}</span>
+            <span className="min-w-0 grid leading-tight">
+              <span className="font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{art?.title ?? fallback.postSlug}</span>
+              <span className="text-eu-muted text-[length:var(--fs-12)] truncate">{art ? [art.category, art.minutes ? `${art.minutes} λεπτά` : null].filter(Boolean).join(" · ") : "Δεν βρέθηκε — θα παίξει το νεότερο της κατηγορίας."}</span>
+            </span>
+            <button type="button" onClick={() => onChange({ ...fallback, postSlug: null })} aria-label="Αφαίρεση άρθρου" title="Αφαίρεση" className={`${iconBtn} ml-auto`}><X className="size-4" aria-hidden /></button>
+          </div>
+        ) : (
+          <PostSearch onPick={(a) => onChange({ ...fallback, postSlug: a.slug })} />
+        )}
+      </Field>
+      <Field label="Κατηγορία για το νεότερο άρθρο" help="Από εδώ τραβιέται το άρθρο όταν δεν έχεις ορίσει σταθερό — και πάντα το πλακίδιο «Ο οδηγός της εβδομάδας».">
+        <select aria-label="Κατηγορία άρθρων" value={cat} onChange={(e) => onChange({ ...fallback, categorySlug: e.target.value })} className={input}>
+          {!cats.some((c) => c.slug === cat) && <option value={cat}>{cat}</option>}
+          {cats.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+        </select>
+      </Field>
+    </section>
+  );
+}
+
 function ServicesPanel({ all, chosen, onChange }: { all: { slug: string; title: string; blurb: string }[]; chosen: string[]; onChange: (v: string[]) => void }) {
   const ordered = [...chosen.map((slug) => all.find((x) => x.slug === slug)).filter((x): x is (typeof all)[number] => !!x), ...all.filter((x) => !chosen.includes(x.slug))];
   const move = (slug: string, dir: -1 | 1) => { const i = chosen.indexOf(slug), j = i + dir; if (i < 0 || j < 0 || j >= chosen.length) return; const a = [...chosen]; [a[i], a[j]] = [a[j], a[i]]; onChange(a); };
@@ -307,7 +401,7 @@ const TABS: { id: Tab; label: string; icon: typeof Type; fields: SlideIssue["fie
 const tabOf = (issues: SlideIssue[]) => TABS.find((t) => issues.some((i) => t.fields.includes(i.field)))?.id ?? "text";
 
 /** Η φόρμα ενός slide: κεφαλίδα με σειρά / αντίγραφο / διαγραφή και τρεις σύντομες καρτέλες — ποτέ όλα τα πεδία μαζί. */
-function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange, onMedia, onProduct, onCutout, onMove, onDuplicate, onRemove, canAdd, canUpload, stickers, canvasSelId, onCanvasSelectId, device }: { s: HeroSlideDoc; k: number; total: number; issues: SlideIssue[]; showErrors: boolean; info: ProductInfo | null; tab: Tab; onTab: (t: Tab) => void; onChange: (p: Partial<HeroSlideDoc>) => void; onMedia: (m: Media) => void; onProduct: (id: string | null, p?: ProductInfo) => void; onCutout: (url: string | null) => void; onMove: (dir: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; canAdd: boolean; canUpload: boolean; stickers: Record<string, StickerParams>; canvasSelId: string | null; onCanvasSelectId: (id: string | null) => void; device: Device }) {
+function SlideForm({ s, k, total, issues, showErrors, info, art, tab, onTab, onChange, onMedia, onProduct, onPost, onCutout, onMove, onDuplicate, onRemove, canAdd, canUpload, stickers, canvasSelId, onCanvasSelectId, device }: { s: HeroSlideDoc; k: number; total: number; issues: SlideIssue[]; showErrors: boolean; info: ProductInfo | null; art: ArticleInfo | null; onPost: (a: ArticleInfo | null) => void; tab: Tab; onTab: (t: Tab) => void; onChange: (p: Partial<HeroSlideDoc>) => void; onMedia: (m: Media) => void; onProduct: (id: string | null, p?: ProductInfo) => void; onCutout: (url: string | null) => void; onMove: (dir: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; canAdd: boolean; canUpload: boolean; stickers: Record<string, StickerParams>; canvasSelId: string | null; onCanvasSelectId: (id: string | null) => void; device: Device }) {
   const err = (f: SlideIssue["field"]) => (showErrors ? issues.filter((i) => i.field === f).map((i) => i.message).join(" ") || undefined : undefined);
   const lines = [0, 1, 2].map((j) => s.title[j] ?? "");
   const bullets = [0, 1, 2].map((j) => s.bullets[j] ?? "");
@@ -384,7 +478,8 @@ function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange
           <MediaRow title="Φωτογραφία φόντου" help="Οριζόντια, ≥ 1600 px πλάτος." url={s.image.url || null} onPick={() => onMedia("image")} error={err("image")}>
             <Counted aria-label="Τι δείχνει η φωτογραφία" placeholder="Τι δείχνει η φωτογραφία (για αναγνώστες οθόνης και Google)" max={160} value={s.image.alt} onChange={(v) => onChange({ image: { ...s.image, alt: v } })} />
           </MediaRow>
-          <ProductField s={s} info={info} onPick={(id, p) => onProduct(id, p)} onClear={() => onProduct(null)} onCutout={onCutout} />
+          <PostField s={s} art={art} onPick={onPost} onClear={() => onPost(null)} />
+          {!s.postSlug && <ProductField s={s} info={info} onPick={(id, p) => onProduct(id, p)} onClear={() => onProduct(null)} onCutout={onCutout} />}
           <details className="group rounded-lg border border-eu-line" open={!!s.imageMobile || !!s.video}>
             <summary className="cursor-pointer list-none px-2.5 min-h-11 md:min-h-9 flex items-center gap-1.5 font-bold text-eu-ink-2 text-[length:var(--fs-13)]"><Plus className="size-3.5 group-open:rotate-45 transition-transform" aria-hidden /> Φωτογραφία κινητού, βίντεο</summary>
             <div className="grid gap-3 px-2.5 pb-2.5">
@@ -421,14 +516,25 @@ function SlideForm({ s, k, total, issues, showErrors, info, tab, onTab, onChange
 }
 
 export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt, products: p0, settings, canUpload, services: allServices, embedded = false, initialSection, autoToday }: { embedded?: boolean; initial: HeroDoc; published: HeroDoc | null; publishedAt: string | null; products: Record<string, ProductInfo>; settings: Settings; canUpload: boolean; services: { slug: string; title: string; blurb: string }[]; /** άνοιγμα απευθείας σε καρτέλα, π.χ. από τη live προεπισκόπηση ζωνών */ initialSection?: "deal" | "services"; /** τι δείχνει ΤΩΡΑ η σημερινή αυτόματη επιλογή — για να φαίνεται στον πίνακα αντί για σκέτο «Αυτόματα» */ autoToday?: { title: string; image: string | null; manual: boolean; price: number | null; wasPrice: number | null } | null }) {
-  const [section, setSection] = useState<"slides" | "deal" | "services">(initialSection ?? "slides");
+  const [section, setSection] = useState<"slides" | "deal" | "services" | "fallback">(initialSection ?? "slides");
   const [doc, setDoc] = useState<HeroDoc>(initial);
   const [savedJson, setSavedJson] = useState(() => stable(initial));
   const [pubJson, setPubJson] = useState(() => (pub0 ? stable(normalizeDoc(pub0)) : null));
   const [publishedAt, setPublishedAt] = useState(pubAt);
   const [products, setProducts] = useState(p0);
+  // τα άρθρα που αναφέρουν τα slides και η προεπιλογή — μία ανάγνωση, για τίτλο/φωτογραφία στην προεπισκόπηση
+  const [posts, setPosts] = useState<Record<string, ArticleInfo>>({});
+  const [blogCats, setBlogCats] = useState<{ slug: string; name: string }[]>([]);
   const [stickers, setStickers] = useState<Record<string, StickerParams>>({});
   useEffect(() => { let on = true; void stickerOptions().then((opts) => { if (on) setStickers(Object.fromEntries(opts.map((o) => [o.key, o.params]))); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; void heroBlogCategoriesAction().then((c) => { if (on) setBlogCats(c); }).catch(() => {}); return () => { on = false; }; }, []);
+  const wanted = [...new Set([...doc.slides.map((x) => x.postSlug), doc.fallback?.postSlug].filter((x): x is string => !!x))].filter((sl) => !(sl in posts));
+  useEffect(() => {
+    if (!wanted.length) return;
+    let on = true;
+    void heroPostsBySlugAction(wanted).then((rows) => { if (on) setPosts((m) => ({ ...m, ...Object.fromEntries(wanted.map((sl) => [sl, rows.find((r) => r.slug === sl)])) as Record<string, ArticleInfo> })); }).catch(() => {});
+    return () => { on = false; };
+  }, [wanted.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const [selId, setSelId] = useState<string | null>(initial.slides[0]?.id ?? null);
   const [canvasSelId, setCanvasSelId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("text");
@@ -508,7 +614,8 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
   const sel = doc.slides.find((s) => s.id === selId) ?? null;
   const selIdx = sel ? doc.slides.indexOf(sel) : -1;
   const info = sel?.productId ? products[sel.productId] ?? null : null;
-  const preview = sel ? toHeroSlide(sel, info, stickers) : null;
+  const art = sel?.postSlug ? posts[sel.postSlug] ?? null : null;
+  const preview = sel ? toHeroSlide(art ? withArticle(sel, art) : sel, info, stickers, art) : null;
   const shown = preview && device === "mobile" ? { ...preview, image: preview.imageMobile ?? preview.image, imageMobile: undefined } : preview;
   const when = publishedAt ? new Date(publishedAt).toLocaleString("el-GR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
   const status = dirty ? (["incomplete", "Μη αποθηκευμένες αλλαγές"] as const) : !published ? (["off", "Δεν έχει δημοσιευτεί"] as const) : draftDiffers ? (["incomplete", "Πρόχειρο με αλλαγές"] as const) : (["live", `Δημοσιευμένο${when ? ` · ${when}` : ""}`] as const);
@@ -544,7 +651,7 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
         )}
         {/* τρεις ζώνες του hero (κεντρική, πάνω δεξιά, κάτω δεξιά) — το σχηματάκι δείχνει ποια */}
         <div data-help="slides.sections" role="tablist" aria-label="Ζώνες του hero" className="grid grid-cols-[auto_minmax(0,1fr)_auto] @md:flex gap-0.5 rounded-lg bg-white/70 border border-eu-line p-0.5 @md:justify-self-start">
-          {([["slides", "Κεντρική ζώνη", `${doc.slides.length} slides`], ["deal", "Πάνω δεξιά", `${dealsSet}/14 μέρες`], ["services", "Κάτω δεξιά", `${(doc.services ?? []).length || 4} υπηρεσίες`]] as const).map(([id, label, n]) => (
+          {([["slides", "Κεντρική ζώνη", `${doc.slides.length} slides`], ["deal", "Πάνω δεξιά", `${dealsSet}/14 μέρες`], ["services", "Κάτω δεξιά", `${(doc.services ?? []).length || 4} υπηρεσίες`], ["fallback", "Προεπιλογή", doc.fallback?.postSlug ? "σταθερό άρθρο" : "νεότερο άρθρο"]] as const).map(([id, label, n]) => (
             <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => setSection(id)} className={`inline-flex items-center justify-center gap-1.5 rounded-md min-h-11 md:min-h-8 px-1.5 @md:px-2.5 font-bold text-[length:var(--fs-13)] min-w-0 ${section === id ? "bg-eu-navy text-white" : "text-eu-ink-3 hover:text-eu-navy hover:bg-white"}`}>
               <HeroZoneGlyph zone={id} active={section === id} /><span className="truncate">{label}</span><span className={`hidden @sm:inline tabular-nums text-[length:var(--fs-12)] ${section === id ? "text-white/75" : "text-eu-muted"}`}>{n}</span>
             </button>
@@ -554,6 +661,7 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
 
       {section === "deal" && <DealsPanel deals={doc.deals ?? []} products={products} onSet={setDeal} autoToday={autoToday} />}
       {section === "services" && <ServicesPanel all={allServices} chosen={doc.services ?? []} onChange={(v) => setDoc((d) => ({ ...d, services: v }))} />}
+      {section === "fallback" && <FallbackPanel fallback={doc.fallback} art={doc.fallback?.postSlug ? posts[doc.fallback.postSlug] ?? null : null} cats={blogCats} onChange={(f) => setDoc((d) => ({ ...d, fallback: f }))} />}
 
       {section === "slides" && <>
         {/* σειρά προβολής: όλα με μια ματιά, σύρσιμο για αλλαγή σειράς */}
@@ -616,10 +724,11 @@ export function HeroSlidesEditor({ initial, published: pub0, publishedAt: pubAt,
               </div>
             </div>
             <div data-help="slides.form" className="rounded-xl border border-eu-line bg-white p-2.5 min-w-0">
-              <SlideForm s={sel} k={selIdx} total={doc.slides.length} issues={issues[sel.id] ?? []} showErrors={tried} info={info} tab={tab} onTab={setTab} canAdd={canAdd} canUpload={canUpload} stickers={stickers} canvasSelId={canvasSelId} onCanvasSelectId={setCanvasSelId} device={device}
+              <SlideForm s={sel} k={selIdx} total={doc.slides.length} issues={issues[sel.id] ?? []} showErrors={tried} info={info} art={art} tab={tab} onTab={setTab} canAdd={canAdd} canUpload={canUpload} stickers={stickers} canvasSelId={canvasSelId} onCanvasSelectId={setCanvasSelId} device={device}
                 onChange={(p) => patch(sel.id, p)} onMedia={(field) => setPicker({ id: sel.id, field })} onRemove={() => remove(sel.id)}
                 onMove={(dir) => moveTo(sel.id, selIdx + dir)} onDuplicate={() => duplicate(sel)}
                 onProduct={(id, p) => { if (id && p) setProducts((m) => ({ ...m, [id]: p })); patch(sel.id, { productId: id, cutout: null, productHref: null }); }}
+                onPost={(a) => { if (a) setPosts((m) => ({ ...m, [a.slug]: a })); patch(sel.id, { postSlug: a?.slug ?? null }); }}
                 onCutout={(url) => { const id = sel.productId; if (id) setProducts((m) => (m[id] ? { ...m, [id]: { ...m[id], cutout: url ?? m[id].photo ?? null } } : m)); }} />
             </div>
           </div>

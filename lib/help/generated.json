@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T15:50:58.774Z",
+ "generatedAt": "2026-12-07T04:39:27.172Z",
  "routes": [
   {
    "route": "/admin",
@@ -2579,6 +2579,7 @@
    "helpKeys": [
     "slides.cutout",
     "deals.list",
+    "slides.fallback",
     "services.list",
     "slides.canvas",
     "slides.header",
@@ -4696,6 +4697,11 @@
    ],
    "changes": [
     {
+     "hash": "d78f397b",
+     "date": "2026-12-06T17:51:40+02:00",
+     "text": "Προσφορές: διορθώσεις από τον έλεγχο"
+    },
+    {
      "hash": "1a52dedb",
      "date": "2026-12-06T17:26:02+02:00",
      "text": "Προσφορές: η καρτέλα της διαχείρισης, επιλογές και προμηθευτές"
@@ -4706,7 +4712,7 @@
      "text": "Προσφορές: η ουρά της διαχείρισης"
     }
    ],
-   "updatedAt": "2026-12-06T17:26:02+02:00",
+   "updatedAt": "2026-12-06T17:51:40+02:00",
    "shots": {}
   },
   {
@@ -4725,12 +4731,17 @@
    ],
    "changes": [
     {
+     "hash": "d78f397b",
+     "date": "2026-12-06T17:51:40+02:00",
+     "text": "Προσφορές: διορθώσεις από τον έλεγχο"
+    },
+    {
      "hash": "1a52dedb",
      "date": "2026-12-06T17:26:02+02:00",
      "text": "Προσφορές: η καρτέλα της διαχείρισης, επιλογές και προμηθευτές"
     }
    ],
-   "updatedAt": "2026-12-06T17:26:02+02:00",
+   "updatedAt": "2026-12-06T17:51:40+02:00",
    "shots": {}
   },
   {
@@ -5696,8 +5707,14 @@
    "nav": null,
    "dynamic": false,
    "helpKeys": [],
-   "changes": [],
-   "updatedAt": null,
+   "changes": [
+    {
+     "hash": "d78f397b",
+     "date": "2026-12-06T17:51:40+02:00",
+     "text": "Προσφορές: διορθώσεις από τον έλεγχο"
+    }
+   ],
+   "updatedAt": "2026-12-06T17:51:40+02:00",
    "shots": {}
   },
   {
@@ -5777,6 +5794,17 @@
   }
  ],
  "recent": [
+  {
+   "hash": "d78f397b",
+   "date": "2026-12-06T17:51:40+02:00",
+   "text": "Προσφορές: διορθώσεις από τον έλεγχο",
+   "routes": [
+    "/admin",
+    "/admin/rfp",
+    "/admin/rfp/[id]",
+    "/admin/tmp-chain"
+   ]
+  },
   {
    "hash": "9b8f3707",
    "date": "2026-12-06T17:27:09+02:00",
@@ -6054,23 +6082,6 @@
     "/admin",
     "/admin/softone",
     "/admin/softone/timologiakes"
-   ]
-  },
-  {
-   "hash": "42767a5b",
-   "date": "2026-12-05T11:09:46+02:00",
-   "text": "Blog: κατηγορίες, συγγραφείς, άρθρα με δύο πρότυπα και ζώνες",
-   "routes": [
-    "/admin",
-    "/admin/blog",
-    "/admin/blog/[id]",
-    "/admin/blog/katigories",
-    "/admin/blog/syggrafeis",
-    "/admin/cms/brand-stores",
-    "/admin/cms/home",
-    "/admin/cms/pages",
-    "/admin/cms/pages/[key]",
-    "/admin/cms/slides"
    ]
   }
  ],
@@ -6359,6 +6370,9 @@
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "deals.list": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "slides.fallback": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "services.list": [

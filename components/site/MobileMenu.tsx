@@ -11,7 +11,9 @@ import { copyOf } from "@/lib/cms/copy";
 const c = copyOf("mobileMenu");
 
 /** Phones/tablets: the mega menu becomes an accordion drawer, one level open at a time, all keyboard reachable. */
-export function MobileMenu({ categories }: { categories: NavCategory[] }) {
+export function MobileMenu({ categories, offers = true }: { categories: NavCategory[]; offers?: boolean }) {
+  // ίδιος κανόνας με το MegaNav: χωρίς ενεργές προσφορές δεν δείχνουμε τον σύνδεσμο
+  const utility = offers ? navUtility : navUtility.filter((u) => u.slug !== "prosfores");
   const [open, setOpen] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
   return (
@@ -69,7 +71,7 @@ export function MobileMenu({ categories }: { categories: NavCategory[] }) {
                 </li>
               );
             })}
-            {navUtility.map((u) => (
+            {utility.map((u) => (
               <li key={u.slug} className="border-b border-eu-line-2">
                 <Link
                   href={`/${u.slug}`}

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hero: προεπιλεγμένη ζώνη + promo άρθρου</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --eu-navy:#122a58; --eu-navy-2:#17356e; --eu-navy-line:#2a4577;
+    --eu-blue:#1d428a; --eu-blue-light:#3663b4;
+    --eu-yellow:#f1c400; --eu-yellow-dark:#d9b000; --eu-red:#de3220;
+    --eu-ink:#1a1a1a; --eu-ink-2:#2b2b2b; --eu-ink-3:#4d4d4d;
+    --eu-muted:#5c5c5c; --eu-muted-2:#737373;
+    --eu-surface:#f7f7f7; --eu-surface-2:#f0f0f0; --eu-line:#e2e2e2; --eu-line-2:#ebebeb;
+    --eu-green:#1f7a3d;
+    --shadow-card:0 1px 2px rgba(18,42,88,.06),0 8px 24px rgba(18,42,88,.08);
+    font-family:Manrope,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--eu-surface);color:var(--eu-ink);-webkit-font-smoothing:antialiased}
+  .page{max-width:1320px;margin:0 auto;padding:24px 20px 72px}
+
+  /* ── σελίδα mockup ─────────────────────────────── */
+  .doc h1{font-size:26px;letter-spacing:-.03em;margin:0 0 6px}
+  .doc p.lead{margin:0 0 20px;color:var(--eu-ink-3);font-size:15px;line-height:1.55;max-width:70ch}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px}
+  .bar button{font:inherit;font-weight:700;font-size:14px;border-radius:999px;border:2px solid var(--eu-line);background:#fff;color:var(--eu-ink);padding:9px 16px;min-height:44px;cursor:pointer}
+  .bar button[aria-pressed="true"]{background:var(--eu-navy);border-color:var(--eu-navy);color:#fff}
+  .bar .spacer{flex:1}
+  .note{background:#fff;border:1px solid var(--eu-line);border-left:4px solid var(--eu-yellow);border-radius:12px;padding:14px 16px;margin:18px 0 0;font-size:14px;line-height:1.6;color:var(--eu-ink-2)}
+  .note b{color:var(--eu-ink)}
+  .note ul{margin:8px 0 0;padding-left:20px}
+  .note li{margin:3px 0}
+  h2.sec{font-size:17px;margin:34px 0 10px;letter-spacing:-.02em}
+  .cap{font-size:13px;color:var(--eu-muted);margin:8px 0 0}
+
+  /* ── ΖΩΝΗ 4: bento hero (ίδιο πλέγμα με το site) ── */
+  .hero{position:relative;overflow:hidden;background:var(--eu-navy);border-radius:14px;isolation:isolate}
+  .hero .zone{position:absolute;top:8px;left:8px;z-index:30;background:rgba(241,196,0,.92);color:var(--eu-navy);font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.02em}
+  /* σταθερές διαστάσεις: η ζώνη κρατά πάντα το ίδιο ύψος, ό,τι κι αν δείχνει μέσα */
+  .bento{display:grid;gap:14px;padding:14px;grid-template-columns:2fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));height:var(--zone-h)}
+  .bento > .stage{grid-row:span 2}
+  @media (max-width:1100px){.bento{grid-template-columns:1fr;grid-template-rows:var(--stage-h) repeat(2,minmax(0,220px));height:auto}.bento > .stage{grid-row:auto}}
+  :root{--stage-h:520px;--zone-h:548px}
+  @media (max-width:760px){:root{--stage-h:600px}}
+
+  /* ── κεντρικό banner ──────────────────────────── */
+  .stage{position:relative;border-radius:10px;background:var(--eu-navy-2);height:100%;min-height:0;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center}
+  @media (max-width:1100px){.stage{height:var(--stage-h)}}
+  @media (max-width:760px){.stage{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;align-items:start}}
+  .stage .backdrop{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.22;transform:scale(1.05)}
+  .stage .veil{position:absolute;inset:0;background:linear-gradient(100deg,rgba(18,42,88,.94) 0%,rgba(18,42,88,.78) 46%,rgba(18,42,88,.30) 100%)}
+  .copy{position:relative;z-index:3;padding:clamp(18px,3.2cqh,34px) 28px;color:#fff;max-width:40rem;align-self:center;min-width:0;max-height:100%;overflow:hidden}
+  @media (max-width:760px){.copy{padding:16px 18px 10px;align-self:start}}
+  .kick{display:inline-flex;align-items:center;gap:8px;background:var(--eu-yellow);color:var(--eu-navy);font-weight:800;font-size:13px;padding:6px 10px;border-radius:4px;margin:0 0 18px}
+  .kick.art{background:#fff;color:var(--eu-navy)}
+  .kick svg{width:14px;height:14px}
+  .copy h3{font-weight:800;letter-spacing:-.035em;line-height:.99;margin:0 0 clamp(10px,2.4vh,18px);font-size:clamp(26px,3.6vw,52px);overflow-wrap:anywhere}
+  .copy h3 .w{display:inline-block;margin-right:.22em}
+  .copy .body{margin:0 0 clamp(12px,2.4vh,20px);font-size:16px;line-height:1.5;color:#dbe4f3;max-width:30em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .ctas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 clamp(10px,2.2vh,18px)}
+  .btn-y{display:inline-flex;align-items:center;gap:8px;background:var(--eu-yellow);color:var(--eu-navy);font-weight:800;font-size:15px;border-radius:999px;padding:11px 20px;min-height:44px;text-decoration:none}
+  .btn-y:hover{background:var(--eu-yellow-dark)}
+  .btn-o{display:inline-flex;align-items:center;border:2px solid rgba(255,255,255,.4);color:#fff;font-weight:700;font-size:15px;border-radius:999px;padding:9px 16px;min-height:44px;text-decoration:none}
+  .btn-o:hover{border-color:#fff;background:rgba(255,255,255,.1)}
+  .bul{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0;padding:clamp(10px,2vh,16px) 0 0;list-style:none;border-top:1px solid rgba(255,255,255,.15);font-weight:600;font-size:14px;color:#dbe4f3}
+  .bul li{display:flex;align-items:center;gap:20px}
+  .bul li+li::before{content:"·";color:var(--eu-yellow)}
+
+  /* γραμμή χρόνου ανάγνωσης */
+  .read{display:flex;align-items:center;gap:10px;margin:0 0 clamp(10px,2.2vh,18px);font-size:14px;font-weight:600;color:#dbe4f3}
+  .read .track{position:relative;flex:1;max-width:190px;height:5px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden}
+  .read .track i{position:absolute;inset:0;background:var(--eu-yellow);transform-origin:left;transform:scaleX(0)}
+
+  /* ── το εικαστικό: «το άρθρο ανοίγει» ────────── */
+  /* ύψος πρώτα, πλάτος μετά: η κάρτα δεν βγαίνει ποτέ έξω από τη ζώνη */
+  .art-stack{position:relative;z-index:2;align-self:center;justify-self:center;height:min(78%,400px);aspect-ratio:4/5;max-width:86%;perspective:1400px}
+  @media (max-width:760px){.art-stack{height:auto;aspect-ratio:auto;width:calc(100% - 36px);max-width:none;margin:0 18px 14px;align-self:end;order:2}}
+  .sheet{position:absolute;inset:0;border-radius:14px;background:#fff;box-shadow:0 24px 60px rgba(0,0,0,.42);transform-origin:12% 50%}
+  .sheet.s3{background:#e9eef7}
+  .sheet.s2{background:#f4f7fc}
+  .card{position:absolute;inset:0;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 30px 70px rgba(0,0,0,.5);transform-origin:12% 50%;display:grid;grid-template-rows:minmax(0,1fr) auto;text-decoration:none;color:inherit}
+  .card .ph{position:relative;background-size:cover;background-position:center}
+  .card .ph .tag{position:absolute;left:12px;top:12px;background:var(--eu-navy);color:#fff;font-weight:800;font-size:12px;border-radius:999px;padding:5px 11px;display:inline-flex;align-items:center;gap:6px}
+  .card .ph .tag svg{width:13px;height:13px}
+  .card .meta{padding:14px 16px 16px}
+  .card .meta .t{font-weight:800;font-size:16px;line-height:1.3;letter-spacing:-.01em;margin:0 0 6px;color:var(--eu-ink)}
+  .card .meta .s{margin:0;font-size:13px;color:var(--eu-muted);line-height:1.45}
+  .card .meta .foot{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;font-weight:700;color:var(--eu-blue)}
+  @media (max-width:760px){
+    .art-stack .sheet{display:none}
+    .card{position:relative;grid-template-rows:none;grid-template-columns:104px minmax(0,1fr);transform:none!important;box-shadow:0 14px 34px rgba(0,0,0,.4)}
+    .card .ph{aspect-ratio:1}
+    .card .ph .tag{display:none}
+    .card .meta{padding:10px 12px}
+    .card .meta .t{font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .card .meta .s{display:none}
+  }
+  .art-stack:hover .card{transform:translateY(-5px) rotate(-1deg)}
+  .art-stack:hover .sheet.s2{transform:translateX(14px) rotate(3.4deg)}
+  .art-stack:hover .sheet.s3{transform:translateX(26px) rotate(6.6deg)}
+  .card,.sheet{transition:transform .28s cubic-bezier(.2,.7,.3,1)}
+
+  /* το προϊόν (για τη σύγκριση «με προσφορά») */
+  .product{position:relative;z-index:2;align-self:center;justify-self:center;height:min(76%,380px);aspect-ratio:1;max-width:84%;display:grid;place-items:center}
+  @media (max-width:760px){.product{height:160px;margin:0 0 12px;order:2}}
+  .product img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 26px 34px rgba(0,0,0,.5))}
+
+  /* ── τα 2 μικρότερα πλακίδια ─────────────────── */
+  .tile{position:relative;background:#fff;border-radius:10px;box-shadow:var(--shadow-card);overflow:hidden;min-height:0;min-width:0}
+  .tile .hd{display:flex;align-items:center;justify-content:space-between;padding:13px 16px 0}
+  .tile .hd .lbl{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+  .tile .hd .lbl svg{width:14px;height:14px}
+  .lbl.offer{color:var(--eu-red)} .lbl.guide{color:var(--eu-blue)}
+  .chip{background:var(--eu-surface-2);color:var(--eu-ink-2);font-weight:700;font-size:12px;border-radius:999px;padding:4px 9px;display:inline-flex;gap:5px;align-items:center}
+  .rows{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:14px;min-height:0;min-width:0}
+
+  /* πλακίδιο άρθρου (αντικαθιστά την προσφορά ημέρας) */
+  .gt{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;height:100%;min-height:0;text-decoration:none;color:inherit}
+  .gt .shot{position:relative;margin:12px 16px 0;border-radius:10px;overflow:hidden;background:var(--eu-surface-2);min-height:72px;background-size:cover;background-position:center}
+  .gt .txt{padding:10px 16px 0;min-height:0}
+  .gt .txt .t{font-weight:800;font-size:16px;line-height:1.3;margin:0 0 5px;color:var(--eu-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .gt .txt .s{margin:0;font-size:13.5px;color:var(--eu-muted);line-height:1.45;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .gt .act{padding:10px 16px 12px}
+  .gt .act span{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--eu-navy);color:#fff;font-weight:800;font-size:15px;border-radius:999px;min-height:44px}
+  .gt:hover .act span{background:var(--eu-blue)}
+  .gt:hover .shot{transform:scale(1.02)}
+  .gt .shot{transition:transform .3s ease-out}
+
+  /* πλακίδιο προσφοράς ημέρας (η κανονική περίπτωση) */
+  .deal{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+  .deal .mid{display:grid;grid-template-columns:minmax(0,1fr) 42%;gap:8px;align-items:center;padding:6px 16px}
+  .deal .brand{font-size:13px;color:var(--eu-muted-2);text-transform:uppercase}
+  .deal .nm{font-weight:700;font-size:15px;line-height:1.3;margin:2px 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .deal .pr{font-weight:800;font-size:28px;letter-spacing:-.03em}
+  .deal .was{color:var(--eu-muted-2);font-size:13.5px;margin-left:8px}
+  .deal .inst{font-size:13px;color:var(--eu-muted);margin-top:6px}
+  .deal .shot{position:relative;aspect-ratio:1;border-radius:12px;background:radial-gradient(circle at 50% 45%,#fff 0%,#eef2f9 70%);display:grid;place-items:center}
+  .deal .shot b{position:absolute;left:0;top:0;background:var(--eu-red);color:#fff;border-bottom-right-radius:12px;padding:5px 8px;font-size:15px;line-height:1.1;text-align:center}
+  .deal .shot b i{display:block;font-style:normal;font-size:13px;font-weight:700}
+  .deal .act{padding:10px 16px 14px;display:flex;gap:6px}
+  .deal .act button{flex:1;font:inherit;font-weight:800;font-size:15px;border:0;border-radius:999px;background:var(--eu-navy);color:#fff;min-height:44px;cursor:pointer}
+  .deal .act .plus{width:46px;flex:none;background:#fff;border:2px solid var(--eu-navy);color:var(--eu-navy)}
+
+  /* κατάστημα + υπηρεσίες */
+  .store{padding:11px 16px;min-height:0;overflow:hidden}
+  .store .t{font-weight:800;font-size:16px;margin:4px 0 2px}
+  .store .s{font-size:13.5px;color:var(--eu-muted)}
+  .store .open{color:var(--eu-green);font-weight:700;font-size:13.5px;margin-top:5px}
+  .srv{padding:11px 16px}
+  .srv{min-height:0;overflow:hidden}
+  .srv ul{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:7px}
+  .srv li{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.35}
+  .srv .lbl{display:block;margin-bottom:2px}
+  .srv li svg{width:15px;height:15px;color:var(--eu-blue);flex:none;margin-top:2px}
+  .srv li b{font-weight:700}
+
+  /* ── animation εισόδου ─────────────────────────── */
+  .anim .w,.anim .copy>.kick,.anim .copy>.body,.anim .copy>.ctas,.anim .copy>.bul,.anim .copy>.read{opacity:0}
+  .anim.run .copy>.kick{animation:up .3s .05s ease-out forwards}
+  .anim.run .w{animation:up .28s ease-out forwards;animation-delay:calc(.12s + var(--i)*.045s)}
+  .anim.run .copy>.read{animation:up .3s .34s ease-out forwards}
+  .anim.run .copy>.body{animation:up .3s .34s ease-out forwards}
+  .anim.run .copy>.ctas{animation:up .3s .40s ease-out forwards}
+  .anim.run .copy>.bul{animation:up .3s .46s ease-out forwards}
+  .anim.run .read .track i{animation:fill .9s .5s cubic-bezier(.2,.7,.3,1) forwards}
+  @keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+  /* «το άρθρο ανοίγει»: οι σελίδες ξεδιπλώνονται, η κάρτα προσγειώνεται */
+  .anim .sheet,.anim .card{opacity:0}
+  .anim.run .card{animation:land .42s .10s cubic-bezier(.2,.75,.25,1) forwards}
+  .anim.run .sheet.s2{animation:fan2 .42s .16s cubic-bezier(.2,.75,.25,1) forwards}
+  .anim.run .sheet.s3{animation:fan3 .42s .22s cubic-bezier(.2,.75,.25,1) forwards}
+  @keyframes land{from{opacity:0;transform:translateY(22px) rotate(-7deg) scale(.95)}to{opacity:1;transform:translateY(0) rotate(-1.8deg) scale(1)}}
+  @keyframes fan2{from{opacity:0;transform:none}to{opacity:1;transform:translateX(9px) rotate(2.4deg)}}
+  @keyframes fan3{from{opacity:0;transform:none}to{opacity:1;transform:translateX(18px) rotate(4.8deg)}}
+  .anim.run .product img{animation:land .45s .1s cubic-bezier(.2,.75,.25,1) forwards}
+  .anim .product img{opacity:0}
+
+  @media (prefers-reduced-motion:reduce){
+    .anim .w,.anim .copy>*,.anim .sheet,.anim .card,.anim .product img{opacity:1!important;animation:none!important;transform:none!important}
+    .anim .card{transform:rotate(-1.8deg)!important}
+    .anim .sheet.s2{transform:translateX(9px) rotate(2.4deg)!important}
+    .anim .sheet.s3{transform:translateX(18px) rotate(4.8deg)!important}
+    .anim .read .track i{transform:scaleX(1)!important}
+  }
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="doc">
+  <h1>Hero: τι τρέχει όταν δεν υπάρχει προσφορά — και promo άρθρου</h1>
+  <p class="lead">Δύο πράγματα μαζί: (1) η <b>προεπιλεγμένη ζώνη</b> που παίρνει τη θέση της καμπάνιας όταν δεν τρέχει προσφορά, ώστε η αρχική να μη δείχνει ποτέ ληγμένο ή δοκιμαστικό περιεχόμενο, και (2) ο νέος τύπος slide <b>«άρθρο του blog»</b> με δικό του animation. Τα δύο δένουν: η προεπιλογή είναι ένα άρθρο.</p>
+
+  <div class="bar">
+    <button id="b-def" aria-pressed="true">Χωρίς προσφορά (προεπιλογή)</button>
+    <button id="b-off" aria-pressed="false">Με προσφορά (όπως σήμερα)</button>
+    <span class="spacer"></span>
+    <button id="replay">↻ Δες το animation</button>
+  </div>
+</div>
+
+<div class="hero">
+  <span class="zone">ζώνη 4</span>
+  <div class="bento anim run" id="stageWrap">
+
+    <!-- ΚΕΝΤΡΙΚΟ BANNER -->
+    <div class="stage">
+      <div class="backdrop" id="bd" style="background-image:url(img/guide-ac.jpg)"></div>
+      <div class="veil"></div>
+
+      <div class="copy" id="copyDef">
+        <span class="kick art">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h11l3 3v13.5"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M8 7h7M8 11h7"/></svg>
+          Οδηγός αγοράς · 6 λεπτά
+        </span>
+        <h3><span class="w" style="--i:0">Πόσα</span><span class="w" style="--i:1">BTU</span><span class="w" style="--i:2">θέλει</span><br><span class="w" style="--i:3">ο</span><span class="w" style="--i:4">χώρος</span><span class="w" style="--i:5">σου</span></h3>
+        <div class="read">
+          <span>6 λεπτά ανάγνωση</span>
+          <span class="track"><i></i></span>
+        </div>
+        <p class="body">BTU, Inverter, ενεργειακή κλάση και μόνωση: τι μετράει πραγματικά όταν διαλέγεις κλιματιστικό — και ο πίνακας τετραγωνικών που τα λέει όλα.</p>
+        <div class="ctas">
+          <a class="btn-y" href="#">Διάβασε τον οδηγό
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="btn-o" href="#">Δες κλιματιστικά</a>
+        </div>
+        <ul class="bul">
+          <li>Χωρίς πουλήματα</li><li>Από τους τεχνικούς μας</li><li>Ενημερώθηκε τον Δεκέμβριο</li>
+        </ul>
+      </div>
+
+      <div class="copy hide" id="copyOff">
+        <span class="kick">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
+          Cyber Week · έως 6 Δεκεμβρίου
+        </span>
+        <h3><span class="w" style="--i:0">Τηλεοράσεις</span><br><span class="w" style="--i:1">έως</span><span class="w" style="--i:2">−40%</span></h3>
+        <p class="body">OLED και QLED σε τιμές εβδομάδας, με παράδοση και τοποθέτηση από το κατάστημα της γειτονιάς σου.</p>
+        <div class="ctas">
+          <a class="btn-y" href="#">Δες τις προσφορές
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="btn-o" href="#">Όλες οι τηλεοράσεις</a>
+        </div>
+        <ul class="bul"><li>Άτοκες δόσεις</li><li>Παραλαβή σε 2 ώρες</li><li>Εγγύηση αντιπροσωπείας</li></ul>
+      </div>
+
+      <!-- εικαστικό: άρθρο που ανοίγει -->
+      <div class="art-stack" id="artVisual">
+        <div class="sheet s3"></div>
+        <div class="sheet s2"></div>
+        <a class="card" href="#">
+          <div class="ph" style="background-image:url(img/guide-ac.jpg)">
+            <span class="tag">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h11l3 3v13.5"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg>
+              Οδηγοί αγοράς
+            </span>
+          </div>
+          <div class="meta">
+            <p class="t">Πώς να επιλέξεις το σωστό κλιματιστικό για κάθε χώρο</p>
+            <p class="s">BTU, Inverter, ενεργειακή απόδοση, μόνωση: τι μετράει πραγματικά.</p>
+            <span class="foot">Διάβασε →</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- εικαστικό: προϊόν (η κανονική περίπτωση) -->
+      <div class="product hide" id="prodVisual"><img src="img/hero-laptop.jpg" alt="" /></div>
+    </div>
+
+    <!-- ΠΛΑΚΙΔΙΟ 1 — προσφορά ημέρας / οδηγός -->
+    <div class="tile" id="tile1">
+      <!-- εκδοχή: οδηγός (χωρίς προσφορά) -->
+      <a class="gt" id="t1Guide" href="#">
+        <div class="hd"><span class="lbl guide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 7v13"/><path d="M12 7a5 5 0 0 0-5-4H3v13h4a5 5 0 0 1 5 4 5 5 0 0 1 5-4h4V3h-4a5 5 0 0 0-5 4z"/></svg>
+          Ο οδηγός της εβδομάδας</span>
+          <span class="chip">5 λεπτά</span>
+        </div>
+        <div class="shot" style="background-image:url(img/guide-student.jpg)"></div>
+        <div class="txt">
+          <p class="t">Οι βασικές μικροσυσκευές για φοιτητικό σπίτι</p>
+          <p class="s">Λίγος χώρος, απαιτητική καθημερινότητα: οι επιλογές που αξίζουν τα λεφτά τους.</p>
+        </div>
+        <div class="act"><span>Διάβασέ τον →</span></div>
+      </a>
+
+      <!-- εκδοχή: προσφορά ημέρας -->
+      <div class="deal hide" id="t1Deal">
+        <div class="hd"><span class="lbl offer">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
+          Προσφορά ημέρας</span>
+          <span class="chip">λήγει σε 07:12:40</span>
+        </div>
+        <div class="mid">
+          <div>
+            <div class="brand">PHILIPS</div>
+            <p class="nm">Αεροθερμαντήρας 2000W με θερμοστάτη</p>
+            <div><span class="pr">49<sup style="font-size:16px">,90&nbsp;€</sup></span><s class="was">79,90 €</s></div>
+            <div class="inst">ή 6 άτοκες δόσεις × 8,32 €</div>
+          </div>
+          <div class="shot">
+            <b>−38%<i>−30 €</i></b>
+          </div>
+        </div>
+        <div class="act"><button>Αγορά με 1 κλικ</button><button class="plus">＋</button></div>
+      </div>
+    </div>
+
+    <!-- ΠΛΑΚΙΔΙΟ 2 — κατάστημα + υπηρεσίες (δεν αλλάζει) -->
+    <div class="rows">
+      <div class="tile store">
+        <span class="lbl" style="color:var(--eu-blue);font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase">Το κατάστημά σου</span>
+        <p class="t">Euronics Αχαρνές</p>
+        <p class="s">2,4 χλμ · Λ. Αθηνών 112</p>
+        <p class="open">Ανοιχτά έως 21:00</p>
+      </div>
+      <div class="tile srv">
+        <span class="lbl" style="color:var(--eu-blue);font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase">Υπηρεσίες</span>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg><span><b>Εγκατάσταση κλιματιστικού</b> — από πιστοποιημένο τεχνικό</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg><span><b>Παράδοση με ραντεβού</b> — δωρεάν έως 15 χλμ</span></li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+</div>
+<p class="cap">Πέρνα τον δείκτη πάνω από το εικαστικό: οι σελίδες ξεφυλλίζουν. Το animation σέβεται το «λιγότερη κίνηση» του συστήματος.</p>
+
+<div class="note">
+  <b>Τι αλλάζει στον κώδικα</b>
+  <ul>
+    <li><b>Νέος τύπος slide «άρθρο».</b> Στα Hero slides διαλέγεις άρθρο του blog· τίτλος, περίληψη, φωτογραφία, κατηγορία και λεπτά ανάγνωσης έρχονται αυτόματα — δεν ξαναγράφεις τίποτα και δεν μένουν παλιά κείμενα.</li>
+    <li><b>Προεπιλεγμένη ζώνη.</b> Όταν δεν υπάρχει ενεργό slide καμπάνιας, το hero δείχνει αυτόματα το νεότερο άρθρο από την κατηγορία που ορίζεις (προεπιλογή: «Οδηγοί αγοράς»), αντί να πέφτει στο δοκιμαστικό περιεχόμενο.</li>
+    <li><b>Το πλακίδιο δεξιά.</b> Χωρίς «Προσφορά ημέρας» έπαιρνε τη θέση του το κατάστημα και η ζώνη έδειχνε μισή. Τώρα μπαίνει «Ο οδηγός της εβδομάδας» και το πλέγμα μένει ίδιο.</li>
+    <li><b>Πάντα εντός διαστάσεων.</b> Η ζώνη κρατά σταθερό ύψος σε κάθε περίπτωση (με ή χωρίς προσφορά, με προϊόν ή άρθρο): το εικαστικό διαστασιολογείται από το ύψος του πλαισίου, τα κείμενα κόβονται με line-clamp και τίποτα δεν ξεχειλίζει ούτε μετακινεί τη σελίδα.</li>
+    <li><b>Animation.</b> Μόνο transform/opacity, 280–420 ms, ease-out, με σειρά: ετικέτα → τίτλος λέξη-λέξη → κάρτα άρθρου → σελίδες που ξεδιπλώνονται → γραμμή ανάγνωσης.</li>
+  </ul>
+</div>
+
+<div class="note" style="border-left-color:var(--eu-blue)">
+  <b>Δύο αποφάσεις που θέλω από σένα</b>
+  <ul>
+    <li>Η προεπιλογή να τραβά αυτόματα το νεότερο άρθρο μιας κατηγορίας, ή να διαλέγεις ένα συγκεκριμένο άρθρο με το χέρι;</li>
+    <li>Το πλακίδιο «Ο οδηγός της εβδομάδας» να μπαίνει μόνο όταν λείπει η προσφορά ημέρας (όπως εδώ), ή να μπορείς να το βάζεις και μαζί με προσφορά;</li>
+  </ul>
+</div>
+</div>
+
+<script>
+  const wrap = document.getElementById("stageWrap");
+  const bDef = document.getElementById("b-def"), bOff = document.getElementById("b-off");
+  const show = (el, on) => el.classList.toggle("hide", !on);
+  function mode(def) {
+    bDef.setAttribute("aria-pressed", String(def));
+    bOff.setAttribute("aria-pressed", String(!def));
+    show(document.getElementById("copyDef"), def);
+    show(document.getElementById("copyOff"), !def);
+    show(document.getElementById("artVisual"), def);
+    show(document.getElementById("prodVisual"), !def);
+    show(document.getElementById("t1Guide"), def);
+    show(document.getElementById("t1Deal"), !def);
+    document.getElementById("bd").style.backgroundImage = def ? "url(img/guide-ac.jpg)" : "url(img/relax.jpg)";
+    replay();
+  }
+  function replay() {
+    wrap.classList.remove("run");
+    void wrap.offsetWidth;
+    wrap.classList.add("run");
+  }
+  bDef.onclick = () => mode(true);
+  bOff.onclick = () => mode(false);
+  document.getElementById("replay").onclick = replay;
+</script>
+</body>
+</html>

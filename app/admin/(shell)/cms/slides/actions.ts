@@ -5,7 +5,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { audit } from "@/lib/rbac/audit";
 import { db } from "@/lib/db";
 import { cutoutFor } from "@/lib/data/cutouts";
-import { normalizeDoc, validateDoc, type HeroDoc, type ProductInfo, type SlideIssue, type SlideText } from "@/lib/cms/hero-slides-model";
+import { normalizeDoc, validateDoc, type ArticleInfo, type HeroDoc, type ProductInfo, type SlideIssue, type SlideText } from "@/lib/cms/hero-slides-model";
 import { invalidateHeroDeal, patchHeroSlideLive, publishHero, revertHero, saveHeroDraft } from "@/lib/cms/hero-slides";
 
 const PERM = "cms.slides.write";
@@ -63,4 +63,32 @@ export async function searchHeroProductsAction(q: string): Promise<(ProductInfo 
   });
   const cuts = await (await import("@/lib/promo/banner-cutouts")).bannerCutouts(rows.map((r) => r.id)).catch(() => new Map<string, string>());
   return rows.map((r) => ({ id: r.id, sku: r.sku, title: r.title, slug: r.slug, price: r.price ?? null, photo: r.media[0]?.url ?? null, cutout: cuts.get(r.id) ?? cutoutFor(r.media[0]?.url) ?? r.media[0]?.url ?? null }));
+}
+
+/** Αναζήτηση άρθρου του blog για slide «άρθρο» ή για την προεπιλεγμένη ζώνη — μόνο δημοσιευμένα. */
+export async function searchHeroPostsAction(q: string): Promise<ArticleInfo[]> {
+  await requirePermission(PERM);
+  const t = q.trim();
+  if (t.length < 2) return [];
+  const rows = await db.blogPost.findMany({
+    where: { status: "published", OR: [{ publishAt: null }, { publishAt: { lte: new Date() } }], title: { contains: t, mode: "insensitive" } },
+    take: 12, orderBy: [{ sortNo: "asc" }, { publishAt: "desc" }],
+    select: { slug: true, title: true, excerpt: true, cover: true, minutes: true, category: { select: { name: true } } },
+  });
+  return rows.map((r) => ({ slug: r.slug, title: r.title, excerpt: r.excerpt ?? "", cover: r.cover, minutes: r.minutes, category: r.category?.name ?? null }));
+}
+
+/** Ένα άρθρο με το slug του — για να δείξει ο επεξεργαστής τι είναι ήδη επιλεγμένο. */
+export async function heroPostsBySlugAction(slugs: string[]): Promise<ArticleInfo[]> {
+  await requirePermission(PERM);
+  const list = slugs.filter(Boolean).slice(0, 20);
+  if (!list.length) return [];
+  const rows = await db.blogPost.findMany({ where: { slug: { in: list } }, select: { slug: true, title: true, excerpt: true, cover: true, minutes: true, category: { select: { name: true } } } });
+  return rows.map((r) => ({ slug: r.slug, title: r.title, excerpt: r.excerpt ?? "", cover: r.cover, minutes: r.minutes, category: r.category?.name ?? null }));
+}
+
+/** Οι κατηγορίες του blog, για την προεπιλεγμένη ζώνη. */
+export async function heroBlogCategoriesAction(): Promise<{ slug: string; name: string }[]> {
+  await requirePermission(PERM);
+  return db.blogCategory.findMany({ select: { slug: true, name: true }, orderBy: [{ sortNo: "asc" }, { name: "asc" }] });
 }

@@ -27,6 +27,8 @@ export interface HeroSlideDoc {
   imageMobile: { url: string } | null;
   video: { url: string } | null;
   productId: string | null;
+  /** slide «άρθρο του blog»: τίτλος, περίληψη, φωτογραφία, κατηγορία και λεπτά έρχονται από το άρθρο */
+  postSlug?: string | null;
   /** μόνο τα αρχικά slides: έτοιμο cutout / σύνδεσμος χωρίς προϊόν της βάσης */
   cutout?: string | null;
   productHref?: string | null;
@@ -41,7 +43,14 @@ export interface HeroDoc {
   deals?: HeroDeal[];
   /** slugs των υπηρεσιών του πλακιδίου, με τη σειρά τους· κενό = οι πρώτες 4 */
   services?: string[];
+  /** Προεπιλεγμένη ζώνη: τι δείχνει το hero όταν δεν τρέχει καμπάνια — ένα άρθρο του blog. Πρώτα το `postSlug` που
+   *  διάλεξε ο διαχειριστής· αν λείπει ή αποσυρθεί, το νεότερο άρθρο της κατηγορίας `categorySlug`. */
+  fallback?: { postSlug?: string | null; categorySlug?: string | null };
 }
+/** Η κατηγορία που τραβά η προεπιλεγμένη ζώνη όταν ο διαχειριστής δεν έχει ορίσει άλλη. */
+export const DEFAULT_FALLBACK_CATEGORY = "odigoi-agoras";
+/** Ό,τι χρειάζεται ο hero από ένα άρθρο του blog. */
+export interface ArticleInfo { slug: string; title: string; excerpt: string; cover: string | null; minutes: number | null; category: string | null }
 export interface SlideIssue { field: "title" | "image" | "primary" | "secondary" | "dates"; message: string }
 /** Ό,τι χρειάζεται ο hero από ένα προϊόν του καταλόγου — η τιμή διαβάζεται τη στιγμή της προβολής */
 export interface ProductInfo { title: string; slug: string; cutout: string | null; /** η φωτογραφία του καταλόγου· αν είναι ίδια με το `cutout`, το προϊόν δεν έχει φωτογραφία χωρίς φόντο */ photo?: string | null; price: number | null; /** αρχική τιμή, όταν το προϊόν είναι σε προσφορά (φαίνεται διαγραμμένη) */ wasPrice?: number | null }
@@ -162,14 +171,44 @@ export const athensDay = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZ
 const inDates = (s: HeroSlideDoc, day: string) => (!s.from || day >= s.from) && (!s.to || day <= s.to);
 
 /** Τα slides που βλέπει ο επισκέπτης τώρα: ενεργά εντός ημερομηνιών → αλλιώς τα μόνιμα → αλλιώς τα αρχικά. */
-export function pickSlides(doc: HeroDoc | null, now: Date): HeroSlideDoc[] {
+export function ownSlides(doc: HeroDoc | null, now: Date): HeroSlideDoc[] {
   const d = doc ?? DEFAULT_HERO_DOC;
   const day = athensDay(now);
   const live = d.slides.filter((s) => s.active && !s.permanent && inDates(s, day));
-  if (live.length) return live;
-  const fallback = d.slides.filter((s) => s.active && s.permanent);
-  if (fallback.length) return fallback;
+  return live.length ? live : d.slides.filter((s) => s.active && s.permanent);
+}
+export function pickSlides(doc: HeroDoc | null, now: Date): HeroSlideDoc[] {
+  const own = ownSlides(doc, now);
+  if (own.length) return own;
   return doc ? pickSlides(null, now) : [];
+}
+
+/** Ο τίτλος ενός άρθρου σε έως 3 ισορροπημένες γραμμές, για τον μεγάλο τίτλο του hero. */
+export function titleLines(title: string, lines = 3): string[] {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return words;
+  const n = Math.min(lines, words.length);
+  const per = Math.ceil(words.length / n);
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i += per) out.push(words.slice(i, i + per).join(" "));
+  return out.slice(0, lines);
+}
+
+/** Slide εγγράφου «άρθρο» → ό,τι λείπει το συμπληρώνει το άρθρο· ό,τι έγραψε ο διαχειριστής υπερισχύει. */
+/** «1 λεπτό» / «6 λεπτά» — ο χρόνος ανάγνωσης του άρθρου, όπως τον δείχνουν το hero και το πλακίδιο. */
+export const readTime = (m: number | null) => (m ? `${m} ${m === 1 ? "λεπτό" : "λεπτά"}` : null);
+
+export function withArticle(s: HeroSlideDoc, a: ArticleInfo): HeroSlideDoc {
+  const href = `/blog/${a.slug}`;
+  const read = readTime(a.minutes);
+  return {
+    ...s,
+    kicker: s.kicker || [a.category, read].filter(Boolean).join(" · ") || "Από το blog",
+    title: s.title.filter((t) => t.trim()).length ? s.title : titleLines(a.title),
+    body: s.body || a.excerpt,
+    primary: s.primary.label && s.primary.href ? s.primary : { label: "Διάβασε το άρθρο", href },
+    image: { url: s.image.url || a.cover || "", alt: s.image.alt || a.title },
+  };
 }
 
 /** Το προϊόν που διάλεξε ο διαχειριστής για σήμερα (ή null → αυτόματη επιλογή). */
@@ -201,6 +240,8 @@ export function slideStatus(s: HeroSlideDoc, now: Date): { tone: SlideTone; labe
 const HREF = /^(\/(?!\/)|https:\/\/)/;
 export function validateSlide(s: HeroSlideDoc): SlideIssue[] {
   const out: SlideIssue[] = [];
+  // slide άρθρου: τίτλο, περίληψη, φωτογραφία και σύνδεσμο τα δίνει το ίδιο το άρθρο — μόνο οι ημερομηνίες ελέγχονται
+  if (s.postSlug) return s.from && s.to && s.to < s.from ? [{ field: "dates", message: "Η τελευταία ημέρα είναι πριν από την πρώτη." }] : [];
   if (!s.title.some((t) => t.trim())) out.push({ field: "title", message: "Γράψε τουλάχιστον μία γραμμή στον μεγάλο τίτλο." });
   if (!s.image.url) out.push({ field: "image", message: "Διάλεξε φωτογραφία από τη βιβλιοθήκη." });
   else if (!s.image.alt.trim()) out.push({ field: "image", message: "Γράψε τι δείχνει η φωτογραφία (για χρήστες με αναγνώστη οθόνης και για τη Google)." });
@@ -230,7 +271,7 @@ export const newSlideId = () => `s-${Math.random().toString(36).slice(2, 10)}`;
 export const emptySlide = (): HeroSlideDoc => ({
   id: newSlideId(), active: true, from: null, to: null, permanent: false,
   kicker: "", title: [""], body: "", primary: { label: "", href: "" }, secondary: null, bullets: [],
-  image: { url: "", alt: "" }, imageMobile: null, video: null, productId: null,
+  image: { url: "", alt: "" }, imageMobile: null, video: null, productId: null, postSlug: null,
 });
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -316,6 +357,7 @@ export function normalizeDoc(input: unknown): HeroDoc {
       imageMobile: url(s.imageMobile),
       video: url(s.video),
       productId: str(s.productId, 60) || null,
+      postSlug: str(s.postSlug, 200) || null,
       cutout: str(s.cutout, 500) || null,
       productHref: str(s.productHref, 300) || null,
       canvas: normalizeCanvas(s.canvas),
@@ -328,7 +370,11 @@ export function normalizeDoc(input: unknown): HeroDoc {
   }
   const rawServices = obj(input).services;
   const services = [...new Set((Array.isArray(rawServices) ? rawServices : []).map((x) => str(x, 80)).filter(Boolean))].slice(0, 13);
-  return { slides, deals: [...deals].map(([d, productId]) => ({ day: d, productId })).sort((a, b) => a.day.localeCompare(b.day)).slice(-120), services };
+  const fb = obj(obj(input).fallback);
+  const fallback = { postSlug: str(fb.postSlug, 200) || null, categorySlug: str(fb.categorySlug, 120) || null };
+  const base = { slides, deals: [...deals].map(([d, productId]) => ({ day: d, productId })).sort((a, b) => a.day.localeCompare(b.day)).slice(-120), services };
+  // άδεια προεπιλογή δεν αποθηκεύεται: το έγγραφο μένει όπως ήταν πριν υπάρξει η ενότητα
+  return fallback.postSlug || fallback.categorySlug ? { ...base, fallback } : base;
 }
 
 /**
@@ -336,8 +382,9 @@ export function normalizeDoc(input: unknown): HeroDoc {
  * `stickers`: σχέδιο ανά κλειδί (/admin/stickers) για τα στοιχεία sticker του καμβά — λύνεται απ' έξω (server: ανά
  * κλειδί· browser: όλη η συλλογή μία φορά) γιατί το ίδιο το `toHeroSlide` μένει καθαρή συνάρτηση χωρίς βάση.
  */
-export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null, stickers?: Record<string, StickerParams>): HeroSlide {
+export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null, stickers?: Record<string, StickerParams>, a?: ArticleInfo | null): HeroSlide {
   return {
+    article: a ? { href: `/blog/${a.slug}`, cover: a.cover, minutes: a.minutes, category: a.category, title: a.title, excerpt: a.excerpt } : undefined,
     id: s.id, kicker: s.kicker, accentColor: s.accentColor ?? undefined, title: s.title.filter((t) => t.trim()), body: s.body,
     primary: s.primary, secondary: s.secondary ?? undefined, bullets: s.bullets.filter((b) => b.trim()),
     image: s.image.url, alt: s.image.alt, imageMobile: s.imageMobile?.url, video: s.video?.url,

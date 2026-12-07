@@ -11,7 +11,8 @@ import type { HeroSlide, Product } from "@/lib/data/types";
 import { getServiceList } from "@/lib/services/catalog";
 import { bannerSticker } from "@/lib/promo/banner-products";
 import type { StickerParams } from "@/lib/stickers/model";
-import { DEFAULT_HERO_DOC, athensDay, dealFor, endOfAthensDay, patchSlideText, pickSlides, toHeroSlide, validateSlide, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideText } from "./hero-slides-model";
+import { DEFAULT_FALLBACK_CATEGORY, DEFAULT_HERO_DOC, athensDay, dealFor, emptySlide, endOfAthensDay, ownSlides, patchSlideText, pickSlides, toHeroSlide, validateSlide, withArticle, type ArticleInfo, type HeroDoc, type HeroSlideDoc, type ProductInfo, type SlideIssue, type SlideText } from "./hero-slides-model";
+import { categoryPosts, postsBySlugs, type BlogCard } from "@/lib/blog/store";
 
 /**
  * Hero slides στη βάση: CmsDocument «hero.slides»/«home». `data` = πρόχειρο, `published` = ό,τι βλέπει ο πελάτης.
@@ -80,11 +81,26 @@ async function productInfosFresh(ids: string[]): Promise<Record<string, ProductI
 
 async function resolve(slides: HeroSlideDoc[]): Promise<HeroSlide[]> {
   const info = await productInfos([...new Set(slides.map((s) => s.productId).filter((x): x is string => !!x))]);
+  const arts = await articleInfos([...new Set(slides.map((s) => s.postSlug).filter((x): x is string => !!x))]);
   const keys = [...new Set(slides.flatMap((s) => (s.canvas ?? []).map((el) => el.stickerKey).filter((k): k is string => !!k)))];
   const stickerList = await Promise.all(keys.map(async (k) => [k, await bannerSticker(k)] as const));
   const stickers = Object.fromEntries(stickerList.filter(([, v]) => v !== null)) as Record<string, StickerParams>;
-  return slides.map((s) => toHeroSlide(s, s.productId ? info[s.productId] ?? null : null, stickers));
+  return slides.flatMap((s) => {
+    if (!s.postSlug) return [toHeroSlide(s, s.productId ? info[s.productId] ?? null : null, stickers)];
+    // το άρθρο αποσύρθηκε ή σβήστηκε: το slide φεύγει αντί να βγει χωρίς τίτλο και φωτογραφία
+    const a = arts[s.postSlug];
+    if (!a) return [];
+    const d = withArticle(s, a);
+    return [toHeroSlide(d, d.productId ? info[d.productId] ?? null : null, stickers, a)];
+  });
 }
+
+/** Το άρθρο όπως το χρειάζεται το hero. */
+const asArticle = (p: BlogCard): ArticleInfo => ({ slug: p.slug, title: p.title, excerpt: p.excerpt ?? "", cover: p.cover, minutes: p.minutes, category: p.category?.name ?? null });
+/** Τα άρθρα των slides «άρθρο» — μία ανάγνωση για όλα, κοινή μνήμη 2′ (το blog αλλάζει σπάνια). */
+const articleCache = swrMap<Record<string, ArticleInfo>>(120_000, { maxStaleMs: 10 * 60_000, max: 20 });
+const articleInfos = (slugs: string[]): Promise<Record<string, ArticleInfo>> =>
+  slugs.length ? articleCache(slugs.join(","), async () => Object.fromEntries((await postsBySlugs(slugs).catch(() => [])).map((p) => [p.slug, asArticle(p)]))) : Promise.resolve({});
 
 /** Το δημοσιευμένο έγγραφο (μία ανάγνωση ανά αίτημα). */
 /** Τα δημοσιευμένα slides — σε κάθε επίσκεψη της αρχικής· κοινή μνήμη 15″ (έως 1′), μηδενίζεται με τη δημοσίευση. */
@@ -94,8 +110,43 @@ const publishedHero = swr(async (): Promise<HeroDoc | null> => {
 }, 15_000, { maxStaleMs: 60_000 });
 const getPublishedHeroDoc = cache(() => publishedHero());
 
-/** Τα slides του hero για αυτό το αίτημα. */
-export const getLiveHeroSlides = cache(async (): Promise<HeroSlide[]> => resolve(pickSlides(await getPublishedHeroDoc(), new Date())));
+/**
+ * Προεπιλεγμένη ζώνη: το άρθρο που παίρνει τη θέση της καμπάνιας όταν δεν τρέχει καμία. Πρώτα το άρθρο που διάλεξε ο
+ * διαχειριστής· αν λείπει ή αποσύρθηκε, το νεότερο της κατηγορίας του (προεπιλογή «Οδηγοί αγοράς»).
+ */
+const fallbackShared = swrMap<ArticleInfo | null>(5 * 60_000, { maxStaleMs: 30 * 60_000, max: 10 });
+async function fallbackArticleFresh(fb: HeroDoc["fallback"]): Promise<ArticleInfo | null> {
+  if (fb?.postSlug) {
+    const [p] = await postsBySlugs([fb.postSlug]).catch(() => []);
+    if (p) return asArticle(p);
+  }
+  const { posts } = await categoryPosts(fb?.categorySlug || DEFAULT_FALLBACK_CATEGORY, 1).catch(() => ({ posts: [] as BlogCard[] }));
+  return posts[0] ? asArticle(posts[0]) : null;
+}
+export const fallbackArticle = (fb: HeroDoc["fallback"]) => fallbackShared(`${fb?.postSlug ?? ""}|${fb?.categorySlug ?? ""}`, () => fallbackArticleFresh(fb));
+
+/** Τα slides του hero για αυτό το αίτημα. Χωρίς ενεργή καμπάνια παίζει η προεπιλεγμένη ζώνη (άρθρο του blog). */
+export const getLiveHeroSlides = cache(async (): Promise<HeroSlide[]> => {
+  const doc = await getPublishedHeroDoc();
+  const now = new Date();
+  const own = await resolve(ownSlides(doc, now));
+  if (own.length) return own;
+  const a = await fallbackArticle(doc?.fallback).catch(() => null);
+  // τελευταία γραμμή άμυνας (κενό blog): τα αρχικά slides του σχεδίου, ώστε να μη μείνει άδειο το hero
+  if (!a) return resolve(pickSlides(doc, now));
+  return [toHeroSlide(withArticle({ ...emptySlide(), id: "default-article", postSlug: a.slug }, a), null, undefined, a)];
+});
+
+/**
+ * «Ο οδηγός της εβδομάδας» — το πλακίδιο που παίρνει τη θέση της «Προσφοράς ημέρας» όταν δεν τρέχει προσφορά, ώστε η
+ * ζώνη να μην αδειάζει. Ποτέ το ίδιο άρθρο με το hero.
+ */
+export const getHeroGuide = cache(async (exclude?: string | null): Promise<ArticleInfo | null> => {
+  const doc = await getPublishedHeroDoc();
+  const { posts } = await categoryPosts(doc?.fallback?.categorySlug || DEFAULT_FALLBACK_CATEGORY, 4).catch(() => ({ posts: [] as BlogCard[] }));
+  const p = posts.find((x) => x.slug !== exclude);
+  return p ? asArticle(p) : null;
+});
 
 /**
  * «Προσφορά ημέρας»: το προϊόν που διάλεξε ο διαχειριστής για σήμερα· αλλιώς η μεγαλύτερη ΠΡΑΓΜΑΤΙΚΗ έκπτωση

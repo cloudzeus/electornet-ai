@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_HERO_DOC, athensDay, dealFor, emptySlide, endOfAthensDay, normalizeDoc, pickSlides, slideStatus, validateDoc, validateSlide, type HeroDoc, type HeroSlideDoc } from "./hero-slides-model";
+import { DEFAULT_HERO_DOC, athensDay, dealFor, emptySlide, endOfAthensDay, normalizeDoc, ownSlides, pickSlides, slideStatus, titleLines, validateDoc, validateSlide, withArticle, type HeroDoc, type HeroSlideDoc } from "./hero-slides-model";
 
 const slide = (o: Partial<HeroSlideDoc> = {}): HeroSlideDoc => ({ ...emptySlide(), id: o.id ?? "s", title: ["Τίτλος"], primary: { label: "Δες", href: "/k" }, image: { url: "/img/a.jpg", alt: "Περιγραφή" }, ...o });
 const doc = (...slides: HeroSlideDoc[]): HeroDoc => ({ slides });
@@ -89,4 +89,33 @@ test("normalizeDoc: προσφορές ημέρας και υπηρεσίες", 
   const n = normalizeDoc({ slides: [], deals: [{ day: "2026-10-09", productId: "a" }, { day: "2026-10-09", productId: "b" }, { day: "κακό", productId: "c" }, { day: "2026-10-10", productId: "" }], services: ["epektasi-eggyisis", "", "epektasi-eggyisis", "x"] });
   assert.deepEqual(n.deals, [{ day: "2026-10-09", productId: "b" }]);
   assert.deepEqual(n.services, ["epektasi-eggyisis", "x"]);
+});
+
+// ── slide «άρθρο του blog» και προεπιλεγμένη ζώνη ────────────────────────────
+test("ownSlides: δεν πέφτει στα δοκιμαστικά slides του σχεδίου", () => {
+  const d = doc(slide({ id: "camp", to: "2026-10-15" }));
+  assert.deepEqual(ownSlides(d, new Date("2026-12-07T10:00:00Z")).map((s) => s.id), []);
+  assert.ok(pickSlides(d, new Date("2026-12-07T10:00:00Z")).length > 0, "το pickSlides κρατά το δίχτυ ασφαλείας");
+});
+
+test("titleLines: ο τίτλος του άρθρου σε έως 3 γραμμές", () => {
+  assert.deepEqual(titleLines("Πώς να επιλέξεις το σωστό κλιματιστικό"), ["Πώς να", "επιλέξεις το", "σωστό κλιματιστικό"]);
+  assert.deepEqual(titleLines("Ένα"), ["Ένα"]);
+});
+
+test("withArticle: γεμίζει μόνο ό,τι λείπει — τα δικά σου κείμενα μένουν", () => {
+  const a = { slug: "btu", title: "Πόσα BTU θέλει ο χώρος", excerpt: "Περίληψη", cover: "/c.jpg", minutes: 6, category: "Οδηγοί αγοράς" };
+  const auto = withArticle({ ...slide({ id: "x" }), kicker: "", title: [], body: "", primary: { label: "", href: "" }, image: { url: "", alt: "" }, postSlug: "btu" }, a);
+  assert.equal(auto.kicker, "Οδηγοί αγοράς · 6 λεπτά");
+  assert.equal(auto.body, "Περίληψη");
+  assert.deepEqual(auto.primary, { label: "Διάβασε το άρθρο", href: "/blog/btu" });
+  assert.deepEqual([auto.image.url, auto.image.alt], ["/c.jpg", "Πόσα BTU θέλει ο χώρος"]);
+  const mine = withArticle({ ...slide({ id: "y" }), kicker: "Δικό μου", postSlug: "btu" }, a);
+  assert.equal(mine.kicker, "Δικό μου");
+});
+
+test("validateSlide: το slide άρθρου δεν ζητά τίτλο, φωτογραφία ή κουμπί", () => {
+  const s = { ...slide({ id: "a" }), kicker: "", title: [], body: "", primary: { label: "", href: "" }, image: { url: "", alt: "" }, postSlug: "btu" };
+  assert.deepEqual(validateSlide(s), []);
+  assert.equal(validateSlide({ ...s, from: "2026-12-10", to: "2026-12-01", permanent: false }).length, 1);
 });

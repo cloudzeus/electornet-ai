@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { catalogTree, dbProductsByIds } from "@/lib/data/db-catalog";
 import { inCategory, offerCategories } from "./offer-categories";
 import type { Block } from "./landing-blocks";
+import { swr } from "@/lib/cache/swr";
 
 /** Landing pages και διαφημιστικές θέσεις για τη βιτρίνα. */
 
@@ -136,3 +137,17 @@ export async function offerProductsPage(sort: string | undefined, page: number, 
   const order = new Map(ids.map((id, i) => [id, i]));
   return { items: items.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)), total: rows.length, page: p, pages, categories };
 }
+
+/**
+ * Τρέχει τώρα έστω μία προσφορά τιμής; Το κεντρικό μενού κρύβει τον σύνδεσμο «Προσφορές» όταν δεν τρέχει καμία,
+ * για να μη στέλνει τον πελάτη σε άδεια σελίδα. Ίδιο κριτήριο με το `offerProductsPage`, αλλά μόνο μία γραμμή.
+ * shortcut: μνήμη 5′ — μια νέα προσφορά φαίνεται στο μενού μέχρι 5′ αργότερα· αν χρειαστεί αμέσως, κάλεσε invalidate() στην αποθήκευση.
+ */
+export const hasActiveOffers = swr(
+  async () =>
+    !!(await db.productOffer.findFirst({
+      where: { product: { active: true, soldAlone: true, price: { gt: 0 } }, listPrice: { gt: db.productOffer.fields.price } },
+      select: { productId: true },
+    })),
+  5 * 60_000,
+);

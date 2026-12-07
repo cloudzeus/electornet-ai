@@ -223,6 +223,8 @@ export interface HeroSlide {
   wasPrice?: number;
   /** ελεύθερα στοιχεία (κείμενο/εικόνα/βίντεο/sticker) πάνω στο slide */
   canvas?: HeroCanvasElement[];
+  /** slide «άρθρο του blog»: αντί για το προϊόν, το hero δείχνει την κάρτα του άρθρου */
+  article?: { href: string; cover: string | null; minutes: number | null; category: string | null; title: string; excerpt: string };
 }
 
 export interface Faq {

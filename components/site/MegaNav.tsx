@@ -26,7 +26,9 @@ const c = copyOf("megaNav");
  * Keyboard: Tab into a plaque, Enter/ArrowDown opens, Esc closes.
  * Hidden on phones — the MobileMenu drawer takes over.
  */
-export function MegaNav({ data = [], categories: navCategories = demoCategories }: { data?: MegaMenuEntry[]; categories?: NavCategory[] }) {
+export function MegaNav({ data = [], categories: navCategories = demoCategories, offers = true }: { data?: MegaMenuEntry[]; categories?: NavCategory[]; offers?: boolean }) {
+  // χωρίς ενεργές προσφορές ο σύνδεσμος «Προσφορές» φεύγει από το μενού — δεν στέλνουμε πελάτη σε άδεια σελίδα
+  const utility = offers ? navUtility : navUtility.filter((u) => u.slug !== "prosfores");
   const [open, setOpen] = useState<string | null>(null);
   const [visible, setVisible] = useState(navCategories.length);
   const { reducedMotion } = useDevice();
@@ -197,7 +199,7 @@ export function MegaNav({ data = [], categories: navCategories = demoCategories 
         {navCategories.map((c, i) => (
           <li key={c.slug}>{plaque(c, i, false)}</li>
         ))}
-        {navUtility.map((u) => (
+        {utility.map((u) => (
           <li key={u.slug}>{utilLink(u, false)}</li>
         ))}
         <li>{moreBtn(false)}</li>
@@ -211,7 +213,7 @@ export function MegaNav({ data = [], categories: navCategories = demoCategories 
         ))}
         {overflow.length > 0 && <li>{moreBtn(true)}</li>}
         <li className="flex-1" aria-hidden />
-        {navUtility.map((u) => (
+        {utility.map((u) => (
           <li key={u.slug}>{utilLink(u, true)}</li>
         ))}
       </ul>
