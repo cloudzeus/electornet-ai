@@ -24,3 +24,8 @@ test("matchSpecTable: διπλή ετικέτα → η πρώτη· πολύ μ�
   assert.deepEqual(r.rows, [{ ACODE: 8, STRVAL: "ΚΕΡΑΜΟΣΚΕΠΗ" }]);
   assert.deepEqual(r.tooLong, ["Εταιρεία"]);
 });
+
+test("matchSpecTable: το \" (ίντσες) γίνεται ” ώστε να μην σκάει ο parser του SoftOne", () => {
+  const r = matchSpecTable([{ key: "Εταιρεία", value: '55"' }], defs);
+  assert.deepEqual(r.rows, [{ ACODE: 1, STRVAL: "55”" }]);
+});
