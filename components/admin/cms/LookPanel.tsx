@@ -44,9 +44,9 @@ const GROUP_KEYS: Record<LookGroup, (keyof LookFields)[]> = { bg: ["bg", "bgImag
 const CLIP = "eu.look.clip";
 const onClip = (cb: () => void) => { window.addEventListener("storage", cb); window.addEventListener(CLIP, cb); return () => { window.removeEventListener("storage", cb); window.removeEventListener(CLIP, cb); }; };
 const readClip = () => { try { return localStorage.getItem(CLIP); } catch { return null; } };
-const tool = "inline-flex items-center gap-1.5 rounded-full border-2 border-eu-line px-3 min-h-11 font-bold text-eu-ink-2 text-[length:var(--fs-13)] hover:border-eu-navy";
+const tool = "inline-flex items-center gap-1.5 rounded-full border-2 border-eu-line px-3 min-h-11 md:min-h-9 font-bold text-eu-ink-2 text-[length:var(--fs-13)] hover:border-eu-navy";
 
-const chip = (on: boolean) => `rounded-xl border-2 px-3 min-h-11 font-bold text-[length:var(--fs-13)] ${on ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line text-eu-ink-2 hover:border-eu-navy/50"}`;
+const chip = (on: boolean) => `rounded-lg border-2 px-2.5 min-h-11 md:min-h-8 font-bold text-[length:var(--fs-12)] ${on ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line text-eu-ink-2 hover:border-eu-navy/50"}`;
 const sub = "text-eu-muted text-[length:var(--fs-13)] leading-snug";
 const legend = "font-bold text-eu-ink text-[length:var(--fs-14)]";
 
@@ -117,7 +117,7 @@ export function LookPanel({ value, onChange, groups = ["bg", "text", "space"], i
         <span className="grid min-w-0"><span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Εμφάνιση</span><span className={`text-[length:var(--fs-13)] ${total ? "text-eu-ink-2 font-bold" : "text-eu-muted"}`}>{total ? `${total} ${total === 1 ? "δική σου ρύθμιση" : "δικές σου ρυθμίσεις"}` : `${groups.map((g) => (g === "bg" ? "φόντο" : g === "text" ? "χρώματα κειμένων" : "περιθώρια")).join(", ").replace(/^./, (c) => c.toUpperCase())} · όπως το σχέδιο`}</span></span>
         <ChevronDown className="ml-auto size-5 shrink-0 transition-transform group-open/look:rotate-180" aria-hidden />
       </summary>
-      <div className="@container px-3 @md:px-4 pb-4 grid gap-5">
+      <div className="@container px-3 @md:px-4 pb-4 grid gap-3">
         <div data-help="look.devices" className="grid gap-2">
           <div role="radiogroup" aria-label="Συσκευή" className="grid grid-cols-3 gap-1 rounded-2xl bg-eu-surface p-1">
             {DEVICES.map((d) => { const n = d.key === "desktop" ? 0 : lookCount(value, d.key); return (

@@ -26,10 +26,10 @@ function Seg({ s, v, set, labelId }: { s: PropSpec; v: PropValue; set: (v: PropV
   const cur = opts.find((o) => o.key === (v ?? null));
   return (
     <div className="grid gap-1 min-w-0">
-      <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-1.5">
-        {opts.map((o) => <button key={String(o.key)} type="button" role="radio" aria-checked={o === cur} onClick={() => set(o.key)} className={`rounded-xl border-2 px-3 min-h-10 font-bold text-[length:var(--fs-13)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-eu-blue ${o === cur ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line bg-white text-eu-ink-2 hover:border-eu-navy/50"}`}>{o.label}</button>)}
+      <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-1">
+        {opts.map((o) => <button key={String(o.key)} type="button" role="radio" aria-checked={o === cur} onClick={() => set(o.key)} className={`rounded-lg border-2 px-2.5 min-h-8 font-bold text-[length:var(--fs-12)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-eu-blue ${o === cur ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line bg-white text-eu-ink-2 hover:border-eu-navy/50"}`}>{o.label}</button>)}
       </div>
-      {cur && "help" in cur && cur.help && <span className="text-eu-muted text-[length:var(--fs-13)] leading-snug">{cur.help}</span>}
+      {cur && "help" in cur && cur.help && <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">{cur.help}</span>}
     </div>
   );
 }
@@ -38,17 +38,17 @@ function Control({ s, v, set, labelId, onSticker }: { s: PropSpec; v: PropValue;
   if (s.kind === "choice" || s.kind === "toggle") return <Seg s={s} v={v} set={set} labelId={labelId} />;
   if (s.kind === "color") return (
     <span className="flex items-center gap-2">
-      <input type="color" aria-labelledby={labelId} value={String(v ?? "#000000")} onChange={(e) => set(e.target.value)} className="size-11 shrink-0 rounded-lg border-2 border-eu-line bg-white p-0.5 cursor-pointer" />
+      <input type="color" aria-labelledby={labelId} value={String(v ?? "#000000")} onChange={(e) => set(e.target.value)} className="size-9 shrink-0 rounded-lg border-2 border-eu-line bg-white p-0.5 cursor-pointer" />
       {/* ο κωδικός ελέγχεται όταν φύγεις από το πεδίο· άκυρος γυρίζει στον προηγούμενο */}
-      <input aria-labelledby={labelId} key={String(v)} defaultValue={String(v ?? "")} onBlur={(e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value.trim())) set(e.target.value.trim().toLowerCase()); else e.target.value = String(v ?? ""); }} spellCheck={false} maxLength={7} className={`${field} max-w-32 font-mono`} />
+      <input aria-labelledby={labelId} key={String(v)} defaultValue={String(v ?? "")} onBlur={(e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value.trim())) set(e.target.value.trim().toLowerCase()); else e.target.value = String(v ?? ""); }} spellCheck={false} maxLength={7} className={`${field} max-w-28 min-h-9 font-mono text-[length:var(--fs-13)]`} />
     </span>
   );
   if (s.kind === "text") { const t = String(v ?? ""); return <span className="grid gap-0.5"><input aria-labelledby={labelId} value={t} maxLength={s.max} onChange={(e) => set(e.target.value)} className={field} /><span className="justify-self-end tabular-nums text-eu-muted text-[length:var(--fs-12)]">{t.length} / {s.max}</span></span>; }
   if (s.kind === "number") { const n = Number(v) || s.min || 1, lo = s.min ?? 1, hi = s.max ?? 12; return (
     <span className="inline-flex items-center gap-2">
-      <button type="button" aria-label={`Λιγότερα: ${s.label}`} disabled={n <= lo} onClick={() => set(n - 1)} className="grid place-items-center size-10 rounded-full border-2 border-eu-line bg-white hover:border-eu-navy cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"><Minus className="size-4" aria-hidden /></button>
-      <output aria-labelledby={labelId} className="min-w-8 text-center font-heading font-bold tabular-nums text-eu-ink text-[length:var(--fs-18)]">{n}</output>
-      <button type="button" aria-label={`Περισσότερα: ${s.label}`} disabled={n >= hi} onClick={() => set(n + 1)} className="grid place-items-center size-10 rounded-full border-2 border-eu-line bg-white hover:border-eu-navy cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"><Plus className="size-4" aria-hidden /></button>
+      <button type="button" aria-label={`Λιγότερα: ${s.label}`} disabled={n <= lo} onClick={() => set(n - 1)} className="grid place-items-center size-8 rounded-full border-2 border-eu-line bg-white hover:border-eu-navy cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"><Minus className="size-4" aria-hidden /></button>
+      <output aria-labelledby={labelId} className="min-w-7 text-center font-heading font-bold tabular-nums text-eu-ink text-[length:var(--fs-16)]">{n}</output>
+      <button type="button" aria-label={`Περισσότερα: ${s.label}`} disabled={n >= hi} onClick={() => set(n + 1)} className="grid place-items-center size-8 rounded-full border-2 border-eu-line bg-white hover:border-eu-navy cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"><Plus className="size-4" aria-hidden /></button>
     </span>
   ); }
   if (s.kind === "image") return <ImageUrlField hideLabel label={s.label} value={String(v ?? "")} onChange={(x) => set(x || null)} />;
@@ -74,34 +74,41 @@ export function PropsPanel({ d, onChange, paths, origin, onReset, pick, onSticke
   const uid = useId();
   const row = (s: PropSpec): ReactNode => {
     const lid = `${uid}-${s.path}`, o = origin?.(s.path) ?? null, picked = !pick || pick.on(s.path);
+    // μικρά controls σε μία γραμμή με την ετικέτα (πυκνή φόρμα)· τα μεγάλα (κείμενο, εικόνα, επιλογές, sticker) από κάτω
+    const inline = picked && !pick && (s.kind === "color" || s.kind === "number" || s.kind === "toggle");
+    const control = picked ? <Control s={s} v={getProp(d, s.path)} set={(v) => onChange({ [s.path]: v })} labelId={lid} onSticker={onSticker} /> : <span className="text-eu-muted text-[length:var(--fs-13)]">Όπως το έχει το σχέδιο κάθε banner.</span>;
     return (
-      <div key={s.path} className={`grid gap-1.5 min-w-0 rounded-xl px-3 py-2.5 ${o === "here" ? "bg-eu-amber/[0.07] ring-1 ring-eu-amber/30" : "bg-eu-surface"}`}>
+      <div key={s.path} className={`grid gap-1 min-w-0 rounded-xl px-2.5 py-1.5 ${o === "here" ? "bg-eu-amber/[0.07] ring-1 ring-eu-amber/30" : "bg-eu-surface"}`}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-7">
-          <span id={lid} className="font-bold text-eu-ink-2 text-[length:var(--fs-14)]">{s.label}</span>
+          <span id={lid} className="font-bold text-eu-ink-2 text-[length:var(--fs-13)]">{s.label}</span>
           {o && <OriginTag origin={o} />}
-          {o === "here" && onReset && <button type="button" onClick={() => onReset(s.path)} className="ml-auto inline-flex items-center gap-1 rounded-full px-2 min-h-8 font-bold text-eu-blue text-[length:var(--fs-12)] hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-eu-blue"><RotateCcw className="size-3.5" aria-hidden />Επαναφορά</button>}
-          {pick && <label className="ml-auto inline-flex items-center gap-2 min-h-8 cursor-pointer text-eu-ink-2 text-[length:var(--fs-13)] font-bold"><input type="checkbox" checked={picked} onChange={(e) => pick.set(s.path, e.target.checked)} className="size-5 accent-eu-navy cursor-pointer" />Το ορίζει η καμπάνια</label>}
+          {o === "here" && onReset && <button type="button" onClick={() => onReset(s.path)} className={`${inline ? "" : "ml-auto "}inline-flex items-center gap-1 rounded-full px-2 min-h-7 font-bold text-eu-blue text-[length:var(--fs-12)] hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-eu-blue`}><RotateCcw className="size-3.5" aria-hidden />Επαναφορά</button>}
+          {pick && <label className="ml-auto inline-flex items-center gap-2 min-h-7 cursor-pointer text-eu-ink-2 text-[length:var(--fs-13)] font-bold"><input type="checkbox" checked={picked} onChange={(e) => pick.set(s.path, e.target.checked)} className="size-5 accent-eu-navy cursor-pointer" />Το ορίζει η καμπάνια</label>}
+          {inline && <span className="ml-auto">{control}</span>}
         </div>
-        {picked ? <Control s={s} v={getProp(d, s.path)} set={(v) => onChange({ [s.path]: v })} labelId={lid} onSticker={onSticker} /> : <span className="text-eu-muted text-[length:var(--fs-13)]">Όπως το έχει το σχέδιο κάθε banner.</span>}
-        {picked && s.help && <span className="text-eu-muted text-[length:var(--fs-13)] leading-snug">{s.help}</span>}
+        {!inline && control}
+        {picked && s.help && <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">{s.help}</span>}
       </div>
     );
   };
+  const show = (s: PropSpec) => s.kind !== "hidden" && (!paths || paths.includes(s.path)) && (pick || !s.when || s.when(d));
+  // μόνο η πρώτη ομάδα με περιεχόμενο ανοιχτή — οι άλλες ανοίγουν με ένα κλικ
+  const firstKey = PROP_GROUPS.find((g) => BANNER_PROPS.some((s) => s.group === g.key && show(s)))?.key;
   return (
-    <div className="grid gap-3 min-w-0">
+    <div className="grid gap-2 min-w-0">
       {PROP_GROUPS.map((g) => {
-        const list = BANNER_PROPS.filter((s) => s.group === g.key && s.kind !== "hidden" && (!paths || paths.includes(s.path)) && (pick || !s.when || s.when(d)));
+        const list = BANNER_PROPS.filter((s) => s.group === g.key && show(s));
         if (!list.length) return null;
         const here = origin ? list.filter((s) => origin(s.path) === "here").length : 0;
         return (
-          <details key={g.key} open className="group rounded-2xl border border-eu-line bg-white">
+          <details key={g.key} open={g.key === firstKey} className="group rounded-2xl border border-eu-line bg-white">
             <summary className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 min-h-12 cursor-pointer list-none [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-eu-blue rounded-2xl">
               <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">{g.label}</h3>
               <span className="text-eu-muted text-[length:var(--fs-13)]">{g.help}</span>
               {here > 0 && <span className="rounded-full bg-eu-amber/15 px-2 py-0.5 font-bold text-eu-ink text-[length:var(--fs-11)]">{here} εδώ</span>}
               <span aria-hidden className="ml-auto text-eu-muted text-[length:var(--fs-13)] group-open:rotate-180 transition-transform">▾</span>
             </summary>
-            <div className="grid gap-2 px-3 pb-3">{list.map(row)}</div>
+            <div className="grid gap-1.5 px-2 pb-2">{list.map(row)}</div>
           </details>
         );
       })}

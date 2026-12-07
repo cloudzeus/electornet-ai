@@ -25,28 +25,28 @@ import type { BannerProps } from "@/lib/promo/banner-props";
 type Opt = { id: string; label: string };
 type Doc = PlacementInput & { design: BannerDesign | null };
 type Tab = "text" | "bg" | "products" | "image" | "where";
-const input = "w-full rounded-xl border-2 border-eu-line px-3 min-h-11 text-[length:var(--fs-15)] bg-white focus-visible:border-eu-blue outline-none font-normal";
+const input = "w-full rounded-xl border-2 border-eu-line px-3 min-h-11 md:min-h-9 text-[length:var(--fs-14)] bg-white focus-visible:border-eu-blue outline-none font-normal";
 const ST: Record<string, string> = { draft: "Πρόχειρο — δεν φαίνεται", active: "Ενεργό", paused: "Σε παύση", archived: "Αρχείο" };
 const localDt = (iso: string | null) => { if (!iso) return ""; const d = new Date(iso); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
 export function F({ l, help, children }: { l: string; help?: string; children: ReactNode }) {
-  return <label className="grid gap-1 min-w-0 font-bold text-eu-ink-2 text-[length:var(--fs-14)]"><span>{l}</span>{children}{help && <span className="font-normal text-eu-muted text-[length:var(--fs-13)]">{help}</span>}</label>;
+  return <label className="grid gap-0.5 min-w-0 font-bold text-eu-ink-2 text-[length:var(--fs-13)]"><span>{l}</span>{children}{help && <span className="font-normal text-eu-muted text-[length:var(--fs-12)] leading-snug">{help}</span>}</label>;
 }
 /** Επιλογή ενός από λίγα: κουμπιά με εξήγηση στο title. */
 export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { key: T; label: string; help?: string }[]; onChange: (v: T) => void }) {
   return (
-    <fieldset className="m-0 p-0 border-0 grid gap-1 min-w-0">
-      <legend className="font-bold text-eu-ink-2 text-[length:var(--fs-14)] mb-1">{label}</legend>
-      <div className="flex flex-wrap gap-1.5">{options.map((o) => <button key={o.key} type="button" aria-pressed={value === o.key} onClick={() => onChange(o.key)} className={`rounded-xl border-2 px-3 min-h-11 font-bold text-[length:var(--fs-13)] ${value === o.key ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line text-eu-ink-2 hover:border-eu-navy/50"}`}>{o.label}</button>)}</div>
-      {options.find((o) => o.key === value)?.help && <span className="text-eu-muted text-[length:var(--fs-13)]">{options.find((o) => o.key === value)!.help}</span>}
+    <fieldset className="m-0 p-0 border-0 grid gap-0.5 min-w-0">
+      <legend className="font-bold text-eu-ink-2 text-[length:var(--fs-13)] mb-0.5">{label}</legend>
+      <div className="flex flex-wrap gap-1">{options.map((o) => <button key={o.key} type="button" aria-pressed={value === o.key} onClick={() => onChange(o.key)} className={`rounded-lg border-2 px-2.5 min-h-11 md:min-h-8 font-bold text-[length:var(--fs-12)] ${value === o.key ? "border-eu-navy bg-eu-chip text-eu-navy" : "border-eu-line text-eu-ink-2 hover:border-eu-navy/50"}`}>{o.label}</button>)}</div>
+      {options.find((o) => o.key === value)?.help && <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">{options.find((o) => o.key === value)!.help}</span>}
     </fieldset>
   );
 }
 export function Color({ l, value, onChange }: { l: string; value: string; onChange: (v: string) => void }) {
-  return <label className="flex items-center gap-2 font-bold text-eu-ink-2 text-[length:var(--fs-14)]"><input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="size-11 rounded-lg border-2 border-eu-line bg-white p-0.5 cursor-pointer" />{l}<span className="font-mono font-normal text-eu-muted text-[length:var(--fs-12)]">{value}</span></label>;
+  return <label className="flex items-center gap-2 font-bold text-eu-ink-2 text-[length:var(--fs-13)]"><input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="size-9 rounded-lg border-2 border-eu-line bg-white p-0.5 cursor-pointer" />{l}<span className="font-mono font-normal text-eu-muted text-[length:var(--fs-12)]">{value}</span></label>;
 }
 function Check2({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
-  return <label className="inline-flex items-center gap-2 min-h-11 text-eu-ink-2 text-[length:var(--fs-14)] cursor-pointer"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-eu-navy" />{children}</label>;
+  return <label className="inline-flex items-center gap-2 min-h-11 md:min-h-8 text-eu-ink-2 text-[length:var(--fs-13)] cursor-pointer"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-eu-navy" />{children}</label>;
 }
 
 /**
@@ -323,18 +323,18 @@ export function BannerEditor({ initial, stats, promos, landings, categories, sti
 
           {cur === "where" && (
             <div className="grid gap-3">
-              <F l="Θέση" help={`Μέγεθος θέσης: ${slot.size}`}><select className={input} value={d.slot} onChange={(e) => set({ slot: e.target.value })}>{SLOTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></F>
-              <F l="Κατάσταση" help="«Ενεργό» = φαίνεται, αν είναι μέσα στις ημερομηνίες και η προσφορά του τρέχει."><select className={input} value={d.status} onChange={(e) => set({ status: e.target.value as Doc["status"] })}>{Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></F>
-              <F l="Όνομα (εσωτερικό)" help="Για να το βρίσκεις στη λίστα· ο πελάτης δεν το βλέπει."><input className={input} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={g?.title || "Banner"} /></F>
-              <F l="Προσφορά" help="Το banner φαίνεται μόνο όσο η προσφορά είναι ενεργή· όταν λήξει κρύβεται μόνο του."><select className={input} value={d.promotionId ?? ""} onChange={(e) => set({ promotionId: e.target.value || null })}><option value="">— χωρίς —</option>{promos.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></F>
-              <F l="Πού πηγαίνει: landing page"><select className={input} value={d.landingId ?? ""} onChange={(e) => set({ landingId: e.target.value || null })}><option value="">— χωρίς —</option>{landings.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></F>
-              <SiteLinkInput label="ή σύνδεσμος" inputClass={input} value={d.href ?? ""} onChange={(v) => set({ href: v || null })} help="Γράψε / για τις σελίδες του site, ή εξωτερικό https://." />
-              <F l="Περιγραφή για αναγνώστες οθόνης" help="Τι δείχνει το banner, σε μία φράση."><input className={input} value={d.alt ?? ""} onChange={(e) => set({ alt: e.target.value || null })} /></F>
-              <div className="grid grid-cols-1 @xl:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 @xl:grid-cols-2 gap-x-3 gap-y-2.5">
+                <F l="Θέση" help={`Μέγεθος θέσης: ${slot.size}`}><select className={input} value={d.slot} onChange={(e) => set({ slot: e.target.value })}>{SLOTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></F>
+                <F l="Κατάσταση" help="«Ενεργό» = φαίνεται, αν είναι μέσα στις ημερομηνίες και η προσφορά του τρέχει."><select className={input} value={d.status} onChange={(e) => set({ status: e.target.value as Doc["status"] })}>{Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></F>
+                <F l="Όνομα (εσωτερικό)" help="Για να το βρίσκεις στη λίστα· ο πελάτης δεν το βλέπει."><input className={input} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={g?.title || "Banner"} /></F>
+                <F l="Προσφορά" help="Το banner φαίνεται μόνο όσο η προσφορά είναι ενεργή· όταν λήξει κρύβεται μόνο του."><select className={input} value={d.promotionId ?? ""} onChange={(e) => set({ promotionId: e.target.value || null })}><option value="">— χωρίς —</option>{promos.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></F>
+                <F l="Πού πηγαίνει: landing page"><select className={input} value={d.landingId ?? ""} onChange={(e) => set({ landingId: e.target.value || null })}><option value="">— χωρίς —</option>{landings.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></F>
+                <SiteLinkInput label="ή σύνδεσμος" inputClass={input} value={d.href ?? ""} onChange={(v) => set({ href: v || null })} help="Γράψε / για τις σελίδες του site, ή εξωτερικό https://." />
+                <F l="Περιγραφή για αναγνώστες οθόνης" help="Τι δείχνει το banner, σε μία φράση."><input className={input} value={d.alt ?? ""} onChange={(e) => set({ alt: e.target.value || null })} /></F>
+                <F l="Προτεραιότητα" help="Όταν δύο banners είναι ενεργά στην ίδια θέση, φαίνεται αυτό με τον μικρότερο αριθμό."><input inputMode="numeric" className={input} value={d.priority} onChange={(e) => set({ priority: Number(e.target.value) || 100 })} /></F>
                 <F l="Από" help="Κενό = από τώρα."><input type="datetime-local" className={input} value={localDt(d.startsAt)} onChange={(e) => set({ startsAt: e.target.value ? new Date(e.target.value).toISOString() : null })} /></F>
                 <F l="Έως" help="Κενό = μέχρι να το σταματήσεις."><input type="datetime-local" className={input} value={localDt(d.endsAt)} onChange={(e) => set({ endsAt: e.target.value ? new Date(e.target.value).toISOString() : null })} /></F>
               </div>
-              <F l="Προτεραιότητα" help="Όταν δύο banners είναι ενεργά στην ίδια θέση, φαίνεται αυτό με τον μικρότερο αριθμό."><input inputMode="numeric" className={input} value={d.priority} onChange={(e) => set({ priority: Number(e.target.value) || 100 })} /></F>
               {(d.slot === "listing-top" || d.slot === "pdp-below-buybox") && (
                 <fieldset className="m-0 p-0 border-0 grid gap-1.5"><legend className="font-bold text-eu-ink-2 text-[length:var(--fs-14)] mb-1">Μόνο στις κατηγορίες (κενό = σε όλες)</legend>
                   <div className="flex flex-wrap gap-1.5">{categories.map((c) => { const on = d.categories.includes(c.id); return <button key={c.id} type="button" aria-pressed={on} onClick={() => set({ categories: on ? d.categories.filter((x) => x !== c.id) : [...d.categories, c.id] })} className={`rounded-full px-3 min-h-11 md:min-h-9 text-[length:var(--fs-13)] font-semibold border ${on ? "bg-eu-navy text-white border-eu-navy" : "border-eu-line"}`}>{c.label}</button>; })}</div>

@@ -196,21 +196,19 @@ export function PromoWizard({ initial, names: initialNames, status, code, canApp
         {step === 1 && (
           <div className="grid gap-4">
             <div data-help="promo.type" className="grid gap-3">
-              <div className="grid grid-cols-1 @3xl:grid-cols-2 @6xl:grid-cols-4 gap-3">
-                {MAIN_TYPES.map(({ key, Icon, title, desc, when, demo }) => {
+              <div className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-4 gap-2">
+                {MAIN_TYPES.map(({ key, Icon, title, desc, demo }) => {
                   const on = picked && d.template === key;
                   return (
-                    <button key={key} type="button" onClick={() => pickTemplate(key)} aria-pressed={on} className={`text-left rounded-2xl border-2 p-4 grid gap-2 content-start cursor-pointer ${on ? "border-eu-navy bg-eu-chip" : "border-eu-line bg-white hover:border-eu-blue"}`}>
-                      <span className="flex items-center gap-2"><span className={`size-10 shrink-0 rounded-full grid place-items-center ${on ? "bg-eu-navy text-white" : "bg-eu-surface text-eu-navy"}`}><Icon className="size-5" aria-hidden /></span>{on && <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-eu-navy text-white font-bold px-2.5 py-0.5 text-[length:var(--fs-12)]"><Check className="size-3.5" aria-hidden /> Επιλεγμένο</span>}</span>
-                      <span className="font-extrabold text-eu-ink text-[length:var(--fs-17)] leading-tight">{title}</span>
-                      <span className="text-eu-ink-2 text-[length:var(--fs-14)] leading-snug">{desc}</span>
-                      <span className="grid gap-0.5 text-[length:var(--fs-13)]"><span className="text-eu-muted">Το διαλέγεις όταν:</span>{when.map((w) => <span key={w} className="flex gap-1.5 text-eu-ink-2"><Check className="size-4 shrink-0 mt-0.5 text-eu-green" aria-hidden />{w}</span>)}</span>
-                      <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-xl border border-dashed border-eu-line bg-white px-3 py-2 text-[length:var(--fs-13)]"><span className="text-eu-muted">Ο πελάτης βλέπει:</span>{demo[1] > 0 && <s className="text-eu-muted tabular-nums">899 €</s>}<b className="text-eu-ink text-[length:var(--fs-16)] tabular-nums">{demo[0]} €</b>{demo[1] > 0 ? <span className="rounded-full bg-eu-red text-white font-bold px-2 text-[length:var(--fs-12)]">−{demo[1]} %</span> : <span className="text-eu-muted">— καμία αλλαγή τιμής</span>}</span>
+                    <button key={key} type="button" onClick={() => pickTemplate(key)} aria-pressed={on} className={`text-left rounded-2xl border-2 p-3 grid gap-1.5 content-start cursor-pointer ${on ? "border-eu-navy bg-eu-chip" : "border-eu-line bg-white hover:border-eu-blue"}`}>
+                      <span className="flex items-center gap-2"><span className={`size-8 shrink-0 rounded-full grid place-items-center ${on ? "bg-eu-navy text-white" : "bg-eu-surface text-eu-navy"}`}><Icon className="size-4" aria-hidden /></span><span className="font-extrabold text-eu-ink text-[length:var(--fs-15)] leading-tight flex-1">{title}</span>{on && <Check className="size-5 shrink-0 text-eu-navy" aria-hidden />}</span>
+                      <span className="text-eu-ink-2 text-[length:var(--fs-13)] leading-snug">{desc}</span>
+                      <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 rounded-lg border border-dashed border-eu-line bg-white px-2 py-1 text-[length:var(--fs-12)]">{demo[1] > 0 && <s className="text-eu-muted tabular-nums">899 €</s>}<b className="text-eu-ink text-[length:var(--fs-14)] tabular-nums">{demo[0]} €</b>{demo[1] > 0 ? <span className="rounded-full bg-eu-red text-white font-bold px-1.5 text-[length:var(--fs-11)]">−{demo[1]} %</span> : <span className="text-eu-muted">καμία αλλαγή τιμής</span>}</span>
                     </button>
                   );
                 })}
               </div>
-              {(() => { const m = picked ? MAIN_TYPES.find((t) => t.key === d.template) : null; return m ? <p className="m-0 flex items-start gap-2 rounded-xl bg-eu-chip px-3 py-2.5 text-eu-navy text-[length:var(--fs-14)]"><CircleAlert className="size-4 mt-0.5 shrink-0" aria-hidden /><span><b>{m.title}.</b> {m.erp}</span></p> : null; })()}
+              {(() => { const m = picked ? MAIN_TYPES.find((t) => t.key === d.template) : null; return m ? <p className="m-0 flex items-start gap-2 rounded-xl bg-eu-chip px-3 py-2.5 text-eu-navy text-[length:var(--fs-14)]"><CircleAlert className="size-4 mt-0.5 shrink-0" aria-hidden /><span><b>{m.title}.</b> Το διαλέγεις όταν: {m.when.map((w) => w.charAt(0).toLocaleLowerCase("el-GR") + w.slice(1)).join(" · ")}. {m.erp}</span></p> : null; })()}
             </div>
             <details className="rounded-2xl border border-eu-line p-3 @md:p-4" open={picked && !MAIN_TYPES.some((t) => t.key === d.template)}>
               <summary className="cursor-pointer font-extrabold text-eu-ink text-[length:var(--fs-15)] min-h-11 md:min-h-8 inline-flex items-center">Άλλος τύπος: 1+1, δώρο, κουπόνι, τρόπος πληρωμής…</summary>
