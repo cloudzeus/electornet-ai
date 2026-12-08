@@ -1,14 +1,17 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { AlignCenter, AlignHorizontalJustifyCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, ArrowDown, ArrowUp, Bold, CaseUpper, ChevronRight, Copy, Crop, FlipHorizontal2, Italic, ImagePlus, Link2, Loader2, Lock, LockOpen, MoveHorizontal, MoveVertical, Package, PaintBucket, Scissors, Check, Square, Images, GripVertical, Sticker, Trash2, Type, Undo2, Video, X } from "lucide-react";
+import { AlignCenter, AlignHorizontalJustifyCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, ArrowDown, ArrowUp, Bold, CaseUpper, ChevronRight, Copy, Crop, FlipHorizontal2, Italic, ImagePlus, Link2, Loader2, Lock, LockOpen, MoveHorizontal, MoveVertical, Package, GalleryHorizontal, PaintBucket, Scissors, Check, Square, Images, GripVertical, Sticker, Trash2, Type, Undo2, Video, X } from "lucide-react";
 import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
 import { removeBackgroundAction } from "@/app/admin/(shell)/media/actions";
 import { ProductSearch } from "@/app/admin/(shell)/cms/slides/HeroSlidesEditor";
+import { heroProductFactsAction } from "@/app/admin/(shell)/cms/slides/actions";
+import { priceLong } from "@/lib/format";
 import { ProductCutoutDialog } from "@/components/admin/cms/ProductCutout";
 import { StickerPicker } from "@/components/admin/stickers/StickerPicker";
 import { StickerSvg } from "@/components/stickers/StickerSvg";
-import { AREA_SHAPES, CANVAS_FONTS, canvasElFor, canvasFramed, canvasImageW, cropToRect, HERO_FIXED, patchCanvasEl, type HeroFixed, type CanvasDevice, type CanvasKind, type HeroCanvasElement, type ProductInfo } from "@/lib/cms/hero-slides-model";
+import { AREA_SHAPES, CANVAS_FONTS, canvasElFor, canvasFramed, canvasImageW, cropToRect, HERO_FIXED, MAX_SLIDER_PRODUCTS, patchCanvasEl, type HeroFixed, type CanvasDevice, type CanvasKind, type HeroCanvasElement, type ProductInfo } from "@/lib/cms/hero-slides-model";
 import type { StickerParams } from "@/lib/stickers/model";
 import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
 import { sx } from "@/components/ui/sx";
@@ -25,11 +28,11 @@ const iconBtn = "size-11 md:size-8 shrink-0 grid place-items-center rounded-full
 const lbl = "font-bold text-eu-ink-2 text-[length:var(--fs-12)]";
 const newId = () => `c-${Math.random().toString(36).slice(2, 10)}`;
 
-const KIND_LABEL: Record<CanvasKind, string> = { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί", area: "Περιοχή φόντου" };
-const KIND_ICON: Record<CanvasKind, typeof Type> = { text: Type, image: ImagePlus, video: Video, sticker: Sticker, button: Link2, area: Square };
+const KIND_LABEL: Record<CanvasKind, string> = { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί", area: "Περιοχή φόντου", products: "Προϊόντα (slider)" };
+const KIND_ICON: Record<CanvasKind, typeof Type> = { text: Type, image: ImagePlus, video: Video, sticker: Sticker, button: Link2, area: Square, products: GalleryHorizontal };
 const kindOf = (el: HeroCanvasElement) => (el.productId ? "Προϊόν" : KIND_LABEL[el.kind]);
 /** Τι ξεχωρίζει ένα στοιχείο στη λίστα: το κείμενό του ή το sticker του· οι εικόνες φαίνονται από τη μικρογραφία τους. */
-const nameOf = (el: HeroCanvasElement) => (el.kind === "text" || el.kind === "button" ? el.content : el.kind === "sticker" ? el.stickerKey ?? "" : el.kind === "area" ? (el.content ? (el.repeat ? "εικόνα σε επανάληψη" : "με εικόνα") : "χρώμα") : el.cutout ? "χωρίς φόντο" : "");
+const nameOf = (el: HeroCanvasElement) => (el.kind === "text" || el.kind === "button" ? el.content : el.kind === "sticker" ? el.stickerKey ?? "" : el.kind === "products" ? `${el.productIds?.length ?? 0} προϊόντα` : el.kind === "area" ? (el.content ? (el.repeat ? "εικόνα σε επανάληψη" : "με εικόνα") : "χρώμα") : el.cutout ? "χωρίς φόντο" : "");
 
 function nextZ(els: HeroCanvasElement[]) { return (els.length ? Math.max(...els.map((e) => e.z)) : 0) + 1; }
 
@@ -43,6 +46,10 @@ function newElement(kind: CanvasKind, els: HeroCanvasElement[], media?: { url: s
   if (kind === "area") return { ...base, z: Math.max(-50, Math.min(0, ...els.map((e) => e.z)) - 1), kind, content: "", bg: "#f1c400", w: 100, h: 100 };
   return { ...base, kind: "image", content: media?.url ?? "", assetId: media?.id };
 }
+type Facts = { brand: string; title: string; price: number | null };
+const factText = (f: Facts, what: "brand" | "title" | "price") => (what === "price" ? (f.price ? priceLong(f.price) : "") : what === "brand" ? f.brand : f.title).slice(0, 120);
+/** Πραγματικά χωρίς φόντο; Παλιά προϊόντα πήραν τη σήμανση ενώ η εικόνα τους είναι η φωτογραφία του καταλόγου (…/products/…). */
+const isCut = (el: HeroCanvasElement) => !!el.cutout && !(el.productId && el.content.includes("/products/"));
 function newProductElement(id: string, p: ProductInfo, els: HeroCanvasElement[]): HeroCanvasElement {
   const cut = !!p.cutout && p.cutout !== p.photo;
   return { id: newId(), x: 50, y: 50, s: 1, rot: 0, z: nextZ(els), kind: "image", content: (p.cutout ?? p.photo) ?? "", productId: id, ...(cut ? { cutout: true } : {}) };
@@ -118,7 +125,7 @@ function Colors({ label, value, fallback, none, onChange }: { label: string; val
   );
 }
 
-function Panel({ banner, onPickAreaImage, el, device, onCommit, onDelete, onDuplicate, onTrim, onFit, onCutout, cutting, onPickSticker, onMoveLayer, stickers }: { /** banner: δείχνει την επιλογή «Πίσω / Μπροστά από το περιεχόμενο» (το στοιχείο ζωγραφίζεται με z-index 15 + z· κάτω από −15 περνά πίσω από τίτλο και προϊόντα, πάνω από το φόντο) */ banner?: boolean; /** περιοχή φόντου: άνοιγμα της βιβλιοθήκης για την εικόνα της */ onPickAreaImage: () => void; el: HeroCanvasElement; device: CanvasDevice; onCommit: (next: HeroCanvasElement) => void; onDelete: () => void; onDuplicate: () => void; /** κόψιμο του διάφανου κενού γύρω από το σχέδιο */ onTrim: () => void; /** μεγάλωσε το στοιχείο ώστε να πιάσει όλο το πλάτος ή όλο το ύψος του slide */ onFit: (axis: "w" | "h") => void; onCutout: () => void; cutting: boolean; onPickSticker: () => void; onMoveLayer: (dir: 1 | -1) => void; stickers: Record<string, StickerParams> }) {
+function Panel({ backHidden, infos, onAddSliderProduct, banner, onPickAreaImage, el, device, onCommit, onDelete, onDuplicate, onTrim, onFit, onCutout, cutting, onPickSticker, onMoveLayer, stickers }: { /** σχέδιο με κάρτες: ό,τι είναι «πίσω» κρύβεται από την κάρτα */ backHidden?: boolean; infos?: Record<string, ProductInfo>; onAddSliderProduct: () => void; /** banner: δείχνει την επιλογή «Πίσω / Μπροστά από το περιεχόμενο» (το στοιχείο ζωγραφίζεται με z-index 15 + z· κάτω από −15 περνά πίσω από τίτλο και προϊόντα, πάνω από το φόντο) */ banner?: boolean; /** περιοχή φόντου: άνοιγμα της βιβλιοθήκης για την εικόνα της */ onPickAreaImage: () => void; el: HeroCanvasElement; device: CanvasDevice; onCommit: (next: HeroCanvasElement) => void; onDelete: () => void; onDuplicate: () => void; /** κόψιμο του διάφανου κενού γύρω από το σχέδιο */ onTrim: () => void; /** μεγάλωσε το στοιχείο ώστε να πιάσει όλο το πλάτος ή όλο το ύψος του slide */ onFit: (axis: "w" | "h") => void; onCutout: () => void; cutting: boolean; onPickSticker: () => void; onMoveLayer: (dir: 1 | -1) => void; stickers: Record<string, StickerParams> }) {
   const isText = el.kind === "text";
   const isButton = el.kind === "button";
   const isImage = el.kind === "image";
@@ -133,10 +140,16 @@ function Panel({ banner, onPickAreaImage, el, device, onCommit, onDelete, onDupl
           {([[true, "Πίσω από τίτλο και προϊόντα"], [false, "Μπροστά από όλα"]] as const).map(([back, l]) => <button key={l} type="button" role="radio" aria-checked={el.z <= -16 === back} onClick={() => { if (el.z <= -16 !== back) onCommit({ ...el, z: back ? (el.kind === "area" ? -21 : -20) : 1 }); }} className={`rounded-full px-3 min-h-11 md:min-h-8 font-bold text-[length:var(--fs-13)] cursor-pointer ${el.z <= -16 === back ? "bg-eu-navy text-white" : "text-eu-ink-2 hover:bg-white"}`}>{l}</button>)}
         </div>
       )}
+      {banner && backHidden && el.z <= -16 && (
+        <p role="status" data-help="bd.behind-hidden" className="m-0 mt-1.5 flex flex-wrap items-center gap-2 rounded-lg bg-eu-yellow/25 px-2.5 py-2 text-eu-ink text-[length:var(--fs-13)]">
+          <span className="flex-1 basis-40">Δεν φαίνεται: είναι πίσω από την κάρτα, και το φόντο της κάρτας το σκεπάζει.</span>
+          <button type="button" onClick={() => onCommit({ ...el, z: 1 })} className="rounded-full bg-eu-navy text-white px-3 min-h-9 font-extrabold hover:bg-eu-blue cursor-pointer">Φέρ' το μπροστά</button>
+        </p>
+      )}
       <div className="flex items-center gap-0.5 pb-1.5">
         <span className="mr-auto font-bold text-eu-ink text-[length:var(--fs-14)]">{kindOf(el)}{device !== "desktop" && <span className="font-normal text-eu-ink-3 text-[length:var(--fs-12)]"> · θέση {device === "mobile" ? "κινητού" : "tablet"}</span>}</span>
         <span data-help="slides.canvas-lock" className="contents">{tool(el.locked ? "Κλειδωμένο: πάτα για ξεκλείδωμα" : "Κλείδωμα: να μη μετακινηθεί κατά λάθος", el.locked ? Lock : LockOpen, () => onCommit({ ...el, locked: el.locked ? undefined : true }), !!el.locked)}</span>
-        {isImage && <button type="button" data-help="slides.canvas-cutout" disabled={cutting || el.cutout} onClick={onCutout} title={el.cutout ? "Το φόντο έχει ήδη αφαιρεθεί" : "Σβήνει το φόντο της φωτογραφίας, ώστε να μείνει μόνο το προϊόν"} className={`inline-flex items-center gap-1.5 rounded-full border px-3 min-h-11 md:min-h-8 mr-1 font-bold text-[length:var(--fs-13)] ${el.cutout ? "border-eu-line text-eu-green" : "border-eu-green text-eu-green cursor-pointer hover:bg-eu-green/10"} disabled:cursor-default`}>{cutting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : el.cutout ? <Check className="size-4" aria-hidden /> : <Scissors className="size-4" aria-hidden />}{el.cutout ? "Χωρίς φόντο" : "Αφαίρεση φόντου"}</button>}
+        {isImage && <button type="button" data-help="slides.canvas-cutout" disabled={cutting || isCut(el)} onClick={onCutout} title={isCut(el) ? "Το φόντο έχει ήδη αφαιρεθεί" : "Σβήνει το φόντο της φωτογραφίας, ώστε να μείνει μόνο το προϊόν"} className={`inline-flex items-center gap-1.5 rounded-full border px-3 min-h-11 md:min-h-8 mr-1 font-bold text-[length:var(--fs-13)] ${isCut(el) ? "border-eu-line text-eu-green" : "border-eu-green text-eu-green cursor-pointer hover:bg-eu-green/10"} disabled:cursor-default`}>{cutting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : isCut(el) ? <Check className="size-4" aria-hidden /> : <Scissors className="size-4" aria-hidden />}{isCut(el) ? "Χωρίς φόντο" : "Αφαίρεση φόντου"}</button>}
         {isImage && tool("Καθρέφτισμα αριστερά-δεξιά", FlipHorizontal2, () => onCommit({ ...el, flip: el.flip ? undefined : true }), !!el.flip)}
         {tool("Πιο μπροστά", ArrowUp, () => onMoveLayer(1))}
         {tool("Πιο πίσω", ArrowDown, () => onMoveLayer(-1))}
@@ -164,6 +177,7 @@ function Panel({ banner, onPickAreaImage, el, device, onCommit, onDelete, onDupl
           <Num label="Μέγεθος" unit="px" min={10} max={96} value={el.size ?? (isButton ? 15 : 24)} onChange={(v) => onCommit({ ...el, size: v })} />
           <Colors label={isButton ? "Γράμματα" : "Χρώμα"} value={el.color} fallback={isButton ? "#122a58" : "#ffffff"} onChange={(c) => onCommit({ ...el, color: c })} />
           <Colors label={isButton ? "Κουμπί" : "Φόντο"} value={el.bg} fallback={isButton ? "#f1c400" : "#122a58"} none={isButton ? "Κίτρινο, όπως τα κουμπιά του site" : "Χωρίς φόντο"} onChange={(c) => onCommit({ ...el, bg: c })} />
+          <span data-help="slides.canvas-text-frame" className="contents"><Colors label="Πλαίσιο" value={el.borderColor} fallback="#f1c400" none="Χωρίς πλαίσιο" onChange={(c) => onCommit(c ? { ...el, borderColor: c, borderW: el.borderW ?? 2 } : { ...el, borderColor: undefined, borderW: undefined })} /></span>
           {isText && <>
             <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"><span className={lbl}>Στοίχιση</span>
               <div className={seg}>{([["left", AlignLeft, "Αριστερά"], ["center", AlignCenter, "Κέντρο"], ["right", AlignRight, "Δεξιά"]] as const).map(([a, Icon, t]) => <button key={a} type="button" onClick={() => onCommit({ ...el, align: a })} aria-pressed={(el.align ?? "left") === a} aria-label={t} title={t} className={segBtn((el.align ?? "left") === a)}><Icon className="size-4" aria-hidden /></button>)}</div>
@@ -203,6 +217,23 @@ function Panel({ banner, onPickAreaImage, el, device, onCommit, onDelete, onDupl
               </div>
             </div>}
             {el.content && el.repeat && <Num label="Μέγεθος" unit="%" min={2} max={100} value={el.tile ?? 25} onChange={(v) => onCommit({ ...el, tile: v })} />}
+            {el.content && el.repeat !== "xy" && (() => {
+              // «μία φορά»: το κουτί είναι το πλαίσιο, άρα η περικοπή ξεκινά χωρίς αναλογία· σε επανάληψη η αναλογία του πλακιδίου έρχεται από το «Κόψε το κενό»
+              const c = el.crop ?? (el.repeat ? null : { ar: 1, x: 50, y: 50, zoom: 1 });
+              return (
+                <div data-help="slides.canvas-area-crop" className="grid gap-2 rounded-lg bg-eu-surface p-2">
+                  <div className="flex flex-wrap items-center gap-1.5"><span className={lbl}>Περικοπή</span>
+                    <button type="button" onClick={onTrim} disabled={cutting} className={`${chip} cursor-pointer`}><Crop className="size-4" aria-hidden />Κόψε το κενό γύρω γύρω</button>
+                    {el.crop && <button type="button" onClick={() => onCommit({ ...el, crop: undefined })} className={`${chip} cursor-pointer`}><X className="size-4" aria-hidden />Χωρίς περικοπή</button>}
+                  </div>
+                  {c && <>
+                    <Num label="Ζουμ" unit="%" min={100} max={400} step={5} value={Math.round(c.zoom * 100)} onChange={(v) => onCommit({ ...el, crop: { ...c, zoom: v / 100 } })} />
+                    <Num label="Οριζόντια" unit="%" min={0} max={100} value={c.x} onChange={(v) => onCommit({ ...el, crop: { ...c, x: v } })} />
+                    <Num label="Κάθετα" unit="%" min={0} max={100} value={c.y} onChange={(v) => onCommit({ ...el, crop: { ...c, y: v } })} />
+                  </>}
+                </div>
+              );
+            })()}
             <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-2"><span className={lbl}>Σχήμα</span>
               <div role="radiogroup" aria-label="Σχήμα περιοχής" className="flex flex-wrap gap-1">
                 {AREA_SHAPES.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={(el.shape ?? "rect") === k} onClick={() => onCommit({ ...el, shape: k === "rect" ? undefined : k })} className={`${chip} cursor-pointer ${(el.shape ?? "rect") === k ? "!border-eu-navy bg-eu-chip text-eu-navy" : ""}`}>{label}</button>)}
@@ -243,6 +274,27 @@ function Panel({ banner, onPickAreaImage, el, device, onCommit, onDelete, onDupl
         </Sec>
       )}
 
+      {el.kind === "products" && (
+        <Sec title="Προϊόντα του slider">
+          <div data-help="slides.canvas-slider" className="grid gap-1.5">
+            <ul className="m-0 p-0 list-none grid gap-1">
+              {(el.productIds ?? []).map((id, k) => (
+                <li key={id} className="flex items-center gap-1 text-[length:var(--fs-13)]">
+                  <span className="shrink-0 w-4 text-eu-ink-3 tabular-nums">{k + 1}.</span>
+                  <span className="min-w-0 flex-1 truncate text-eu-ink">{infos?.[id]?.title ?? "Δεν υπάρχει πια στον κατάλογο"}</span>
+                  <button type="button" disabled={k === 0} onClick={() => { const a = [...(el.productIds ?? [])]; [a[k - 1], a[k]] = [a[k], a[k - 1]]; onCommit({ ...el, productIds: a }); }} aria-label={`Πιο νωρίς: ${infos?.[id]?.title ?? id}`} title="Πιο νωρίς" className={`${iconBtn} cursor-pointer`}><ArrowUp className="size-4" aria-hidden /></button>
+                  <button type="button" disabled={(el.productIds?.length ?? 0) < 2} onClick={() => onCommit({ ...el, productIds: (el.productIds ?? []).filter((x) => x !== id) })} aria-label={`Αφαίρεση: ${infos?.[id]?.title ?? id}`} title={(el.productIds?.length ?? 0) < 2 ? "Το slider θέλει τουλάχιστον ένα προϊόν" : "Αφαίρεση"} className={`${iconBtn} hover:!bg-eu-red/10 hover:!text-eu-red cursor-pointer`}><Trash2 className="size-4" aria-hidden /></button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" disabled={(el.productIds?.length ?? 0) >= MAX_SLIDER_PRODUCTS} onClick={onAddSliderProduct} className={`${chip} justify-self-start cursor-pointer disabled:opacity-40`}><Package className="size-4" aria-hidden /> Πρόσθεσε προϊόν <span className="font-normal text-eu-ink-3">· {el.productIds?.length ?? 0} από {MAX_SLIDER_PRODUCTS}</span></button>
+            <div className="grid gap-1"><span className={lbl}>Κάρτα</span><div role="radiogroup" aria-label="Μορφή κάρτας" className={seg}>{([["", "Διάφανη · σκούρο φόντο"], ["white", "Λευκή · ανοιχτό φόντο"]] as const).map(([v, t]) => <button key={v} type="button" role="radio" aria-checked={(el.card ?? "") === v} onClick={() => onCommit({ ...el, card: v || undefined })} className={segBtn((el.card ?? "") === v)}>{t}</button>)}</div></div>
+            <Num label="Αλλάζει κάθε" unit="″" min={2} max={15} value={el.interval ?? 4} onChange={(v) => onCommit({ ...el, interval: v })} />
+            <p className="m-0 text-eu-ink-3 text-[length:var(--fs-12)]">Δείχνει ένα προϊόν τη φορά, με φωτογραφία, όνομα και τη σημερινή τιμή του καταλόγου. Το κλικ πάει στη σελίδα του προϊόντος.</p>
+          </div>
+        </Sec>
+      )}
+
       <Sec title="Θέση και μέγεθος με αριθμούς">
         <Num label="Μέγεθος" unit="%" min={5} max={1200} value={Math.round(eff.s * 100)} onChange={(v) => patch({ s: v / 100 })} />
         <Num label="Περιστροφή" unit="°" min={-180} max={180} value={eff.rot} onChange={(v) => patch({ rot: v })} />
@@ -273,7 +325,7 @@ function Panel({ banner, onPickAreaImage, el, device, onCommit, onDelete, onDupl
   );
 }
 
-export function HeroCanvasEditor({ noSticker, hide, onHide, elements, onChange, canUpload, stickers, selId, onSelectId, device, bgColor, onBgColor }: { /** banner: έχει δικό του sticker στα props, άρα όχι sticker στον καμβά */ noSticker?: boolean; /** σταθερά μέρη του slide (τίτλος, κείμενο, κουμπιά…) που έχουν κρυφτεί, και η αλλαγή τους· σε πλακίδιο (χωρίς σταθερά μέρη) λείπουν */ hide?: HeroFixed[]; onHide?: (next: HeroFixed[]) => void; /** χρώμα φόντου όλου του slide· null = το σκούρο μπλε του hero */ bgColor?: string | null; onBgColor?: (c: string | null) => void; elements: HeroCanvasElement[]; onChange: (next: HeroCanvasElement[]) => void; canUpload: boolean; /** η συλλογή stickers (/admin/stickers), φορτωμένη μία φορά στον γονιό */ stickers: Record<string, StickerParams>; /** κοινή επιλογή με την προεπισκόπηση δεξιά (το ίδιο CinematicHero είναι πλέον ο καμβάς) */ selId: string | null; onSelectId: (id: string | null) => void; /** ποια συσκευή δείχνει τώρα η προεπισκόπηση — θέση/περιστροφή/κλίμακα/πλάτος μπορούν να διαφέρουν στο κινητό */ device: CanvasDevice }) {
+export function HeroCanvasEditor({ backHidden, slider, campaign, part, noSticker, hide, onHide, elements, onChange, canUpload, stickers, selId, onSelectId, device, bgColor, onBgColor }: { /** banner με κάρτες: τα στοιχεία «πίσω» κρύβονται από την κάρτα — ο πίνακας το λέει */ backHidden?: boolean; /** hero slides: στην επιλογή προϊόντος προτείνεται η λίστα της καμπάνιας του slide */ campaign?: { id: string | null }; /** hero slides: ενεργοποιεί το στοιχείο «Προϊόντα (slider)»· τα στοιχεία των προϊόντων ζουν στον γονιό, που λύνει και την προεπισκόπηση */ slider?: { infos: Record<string, ProductInfo>; onInfo: (id: string, p: ProductInfo) => void }; /** τρεις στήλες: «layers» = μόνο οι λίστες στοιχείων (αριστερά), «tools» = προσθήκη και ρυθμίσεις (δεξιά)· κενό = όλα μαζί */ part?: "layers" | "tools"; /** banner: έχει δικό του sticker στα props, άρα όχι sticker στον καμβά */ noSticker?: boolean; /** σταθερά μέρη του slide (τίτλος, κείμενο, κουμπιά…) που έχουν κρυφτεί, και η αλλαγή τους· σε πλακίδιο (χωρίς σταθερά μέρη) λείπουν */ hide?: HeroFixed[]; onHide?: (next: HeroFixed[]) => void; /** χρώμα φόντου όλου του slide· null = το σκούρο μπλε του hero */ bgColor?: string | null; onBgColor?: (c: string | null) => void; elements: HeroCanvasElement[]; onChange: (next: HeroCanvasElement[]) => void; canUpload: boolean; /** η συλλογή stickers (/admin/stickers), φορτωμένη μία φορά στον γονιό */ stickers: Record<string, StickerParams>; /** κοινή επιλογή με την προεπισκόπηση δεξιά (το ίδιο CinematicHero είναι πλέον ο καμβάς) */ selId: string | null; onSelectId: (id: string | null) => void; /** ποια συσκευή δείχνει τώρα η προεπισκόπηση — θέση/περιστροφή/κλίμακα/πλάτος μπορούν να διαφέρουν στο κινητό */ device: CanvasDevice }) {
   const [picker, setPicker] = useState<"image" | "video" | null>(null);
   /** id της περιοχής φόντου που περιμένει εικόνα από τη βιβλιοθήκη */
   const [areaFor, setAreaFor] = useState<string | null>(null);
@@ -292,6 +344,10 @@ export function HeroCanvasEditor({ noSticker, hide, onHide, elements, onChange, 
     onChange(elements.map((e) => { const i = order.indexOf(e.id); return { ...e, z: uniq ? zs[i] : top - i }; }));
   };
   const [pickingProduct, setPickingProduct] = useState(false);
+  /** ο κατάλογος άνοιξε για slider: «new» = νέο slider, αλλιώς το id του slider που παίρνει ακόμη ένα προϊόν */
+  const [sliderFor, setSliderFor] = useState<string | null>(null);
+  /** ο κατάλογος άνοιξε για «Άλλαξε προϊόν»: id του στοιχείου-προϊόντος που αλλάζει */
+  const [replaceFor, setReplaceFor] = useState<string | null>(null);
   const [pickingSticker, setPickingSticker] = useState<"new" | string | null>(null);
   const [productMeta, setProductMeta] = useState<Record<string, ProductInfo>>({});
   const [cuttingProduct, setCuttingProduct] = useState(false);
@@ -304,6 +360,16 @@ export function HeroCanvasEditor({ noSticker, hide, onHide, elements, onChange, 
   const sel = elements.find((e) => e.id === selId) ?? null;
   const meta = sel?.productId ? productMeta[sel.productId] : undefined;
   const commit = (next: HeroCanvasElement) => onChange(elements.map((e) => (e.id === next.id ? next : e)));
+  /** κείμενο με στοιχείο του επιλεγμένου προϊόντος (μάρκα / όνομα / τιμή), κάτω από τη φωτογραφία του */
+  const addFact = async (what: "brand" | "title" | "price") => {
+    if (!sel?.productId) return;
+    const f = await heroProductFactsAction(sel.productId).catch(() => null);
+    const content = f ? factText(f, what) : "";
+    if (!content) { setMsg(what === "price" ? "Το προϊόν δεν έχει τιμή στον κατάλογο." : "Δεν βρέθηκε το στοιχείο του προϊόντος."); return; }
+    const row = { brand: 0, title: 1, price: 2 }[what];
+    const e: HeroCanvasElement = { id: newId(), x: sel.x, y: Math.min(95, sel.y + 22 + row * 7), s: 1, rot: 0, z: nextZ(elements), kind: "text", content: content.slice(0, 120), font: "sans", size: what === "price" ? 34 : what === "brand" ? 16 : 20, weight: what === "title" ? 400 : 800, color: what === "price" ? "#f1c400" : "#ffffff", ...(what === "title" ? { w: 40 } : {}), factOf: sel.productId, fact: what };
+    onChange([...elements, e]); // το προϊόν μένει επιλεγμένο: μάρκα, όνομα, τιμή με τρία κλικ στη σειρά
+  };
   const add = (kind: CanvasKind) => {
     if (kind === "image" || kind === "video") { setPicker(kind); return; }
     if (kind === "sticker") { setPickingSticker("new"); return; }
@@ -324,8 +390,32 @@ export function HeroCanvasEditor({ noSticker, hide, onHide, elements, onChange, 
     }
     setPickingSticker(null);
   };
+  /** Άλλο προϊόν στην ίδια θέση: αλλάζει η φωτογραφία και ξαναγράφονται μάρκα / όνομα / τιμή — μόνο τα κείμενα που
+   *  μπήκαν από τα κουμπιά «Μάρκα / Όνομα / Τιμή» (factOf). Θέση, μέγεθος και χρώματα μένουν. */
+  const swapProduct = async (old: HeroCanvasElement, id: string, p: ProductInfo) => {
+    const now = await heroProductFactsAction(id).catch(() => null);
+    const fresh = newProductElement(id, p, elements);
+    onChange(elements.map((e) => {
+      if (e.id === old.id) return { ...e, content: fresh.content, productId: id, cutout: fresh.cutout, crop: undefined, assetId: undefined };
+      // μόνο τα κείμενα του προϊόντος (factOf)· τα ελεύθερα κείμενα δεν αγγίζονται ποτέ
+      if (e.kind !== "text" || !now || !e.fact || e.factOf !== old.productId) return e;
+      const text = factText(now, e.fact);
+      return text ? { ...e, content: text, factOf: id } : e;
+    }));
+    if (!now) setMsg("Η φωτογραφία άλλαξε, αλλά τα κείμενα του προϊόντος δεν ενημερώθηκαν. Διόρθωσέ τα με το χέρι.");
+  };
   const addProduct = (id: string, p: ProductInfo) => {
+    if (sliderFor) {
+      slider?.onInfo(id, p);
+      const cur = elements.find((e) => e.id === sliderFor);
+      if (cur) { if (!cur.productIds?.includes(id)) commit({ ...cur, productIds: [...(cur.productIds ?? []), id].slice(0, MAX_SLIDER_PRODUCTS) }); }
+      else { const e: HeroCanvasElement = { id: newId(), x: 50, y: 50, s: 1, rot: 0, z: nextZ(elements), kind: "products", content: "", productIds: [id], interval: 4 }; onChange([...elements, e]); onSelectId(e.id); }
+      setSliderFor(null); setPickingProduct(false);
+      return;
+    }
     setProductMeta((m) => ({ ...m, [id]: p }));
+    const old = replaceFor ? elements.find((x) => x.id === replaceFor) : null;
+    if (old?.productId) { setReplaceFor(null); setPickingProduct(false); void swapProduct(old, id, p); return; }
     const e = newProductElement(id, p, elements);
     onChange([...elements, e]);
     onSelectId(e.id);
@@ -400,20 +490,30 @@ export function HeroCanvasEditor({ noSticker, hide, onHide, elements, onChange, 
 
   return (
     <div className="grid gap-2 min-w-0">
-      <div className="flex flex-wrap gap-1.5">
+      {part === "layers" && <span className="px-1 font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Πρόσθεσε στο slide</span>}
+      <div data-help="slides.canvas-add" className="flex flex-wrap gap-1.5">
         <button type="button" data-help="slides.canvas-area-add" onClick={() => add("area")} className={`${chip} !border-eu-navy text-eu-navy`}><Square className="size-4" aria-hidden /> Περιοχή φόντου</button>
         <button type="button" onClick={() => add("text")} className={chip}><Type className="size-4" aria-hidden /> Κείμενο</button>
         <button type="button" onClick={() => add("image")} className={chip}><ImagePlus className="size-4" aria-hidden /> Εικόνα</button>
         <button type="button" onClick={() => setPickingProduct(true)} className={chip}><Package className="size-4" aria-hidden /> Προϊόν</button>
+        {slider && <button type="button" data-help="slides.canvas-slider-add" onClick={() => { setSliderFor("new"); setPickingProduct(true); }} className={chip}><GalleryHorizontal className="size-4" aria-hidden /> Προϊόντα (slider)</button>}
         <button type="button" onClick={() => add("video")} className={chip}><Video className="size-4" aria-hidden /> Βίντεο</button>
         {!noSticker && <button type="button" onClick={() => add("sticker")} className={chip}><Sticker className="size-4" aria-hidden /> Sticker</button>}
         <button type="button" onClick={() => add("button")} className={chip}><Link2 className="size-4" aria-hidden /> Κουμπί</button>
       </div>
       {msg && <p role="alert" className="m-0 text-eu-red text-[length:var(--fs-13)] font-bold">{msg}</p>}
 
-      {sel ? <Panel banner={noSticker} onPickAreaImage={() => { setAreaFor(sel.id); setPicker("image"); }} el={sel} device={device} onCommit={commit} onDelete={del} onDuplicate={duplicate} onTrim={() => trim(sel)} onFit={fit} onCutout={cutout} cutting={pending} onPickSticker={() => setPickingSticker(sel.id)} onMoveLayer={moveLayer} stickers={stickers} /> : <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)] rounded-xl border border-dashed border-eu-line p-3">Πάτα ένα κουμπί από πάνω για να προσθέσεις κάτι, ή κλίκαρε ένα στοιχείο για να το αλλάξεις.</p>}
-      {hide && onHide && <div data-help="slides.canvas-fixed" className="grid gap-1 rounded-xl border border-eu-line bg-white p-2">
-        <span className="px-1 font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Σταθερά μέρη του slide <span className="font-normal text-eu-ink-3">· σβήσε όποιο δεν θέλεις και στήσε το slide με δικά σου στοιχεία</span></span>
+      {part !== "layers" && sel?.productId && (
+        <div data-help="slides.product-facts" className="flex flex-wrap items-center gap-1.5 rounded-xl border border-eu-line bg-white px-3 py-2">
+          <span className="w-full font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Γράψε πάνω στο slide</span>
+          {([["brand", "Μάρκα"], ["title", "Όνομα"], ["price", "Τιμή"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => addFact(k)} className={`${chip} cursor-pointer`}><Type className="size-4" aria-hidden /> {l}</button>)}
+          <button type="button" data-help="slides.product-swap" onClick={() => { setReplaceFor(sel.id); setPickingProduct(true); }} className={`${chip} cursor-pointer !border-eu-navy text-eu-navy`}><Package className="size-4" aria-hidden /> Άλλαξε προϊόν</button>
+          <span className="w-full text-eu-ink-3 text-[length:var(--fs-12)]">Μπαίνει ως κείμενο κάτω από το προϊόν: το σέρνεις και το αλλάζεις ελεύθερα. Η τιμή γράφεται όπως είναι σήμερα και δεν αλλάζει μόνη της. «Άλλαξε προϊόν» βάζει άλλο στην ίδια θέση και ξαναγράφει μάρκα, όνομα και τιμή.</span>
+        </div>
+      )}
+      {part === "layers" ? null : sel ? <Panel backHidden={backHidden} infos={slider?.infos} onAddSliderProduct={() => { setSliderFor(sel.id); setPickingProduct(true); }} banner={noSticker} onPickAreaImage={() => { setAreaFor(sel.id); setPicker("image"); }} el={sel} device={device} onCommit={commit} onDelete={del} onDuplicate={duplicate} onTrim={() => trim(sel)} onFit={fit} onCutout={cutout} cutting={pending} onPickSticker={() => setPickingSticker(sel.id)} onMoveLayer={moveLayer} stickers={stickers} /> : <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)] rounded-xl border border-dashed border-eu-line p-3">Πάτα ένα κουμπί από πάνω για να προσθέσεις κάτι, ή κλίκαρε ένα στοιχείο για να το αλλάξεις.</p>}
+      {part !== "tools" && hide && onHide && <div data-help="slides.canvas-fixed" className="grid gap-1 rounded-xl border border-eu-line bg-white p-2">
+        <span className="px-1 font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Σταθερά μέρη του slide <span className={part === "layers" ? "sr-only" : "font-normal text-eu-ink-3"}>· σβήσε όποιο δεν θέλεις και στήσε το slide με δικά σου στοιχεία</span></span>
         <ul className="m-0 p-0 list-none grid grid-cols-1 @md:grid-cols-2 gap-1">
           {HERO_FIXED.map(([k, label]) => { const off = hide.includes(k); return (
             <li key={k} className={`flex items-center gap-1 rounded-lg pl-2 ${off ? "bg-eu-surface" : ""}`}>
@@ -425,20 +525,20 @@ export function HeroCanvasEditor({ noSticker, hide, onHide, elements, onChange, 
           ); })}
         </ul>
       </div>}
-      {elements.length > 0 && (
+      {part !== "tools" && elements.length > 0 && (
         <div data-help="slides.canvas-list" className="grid gap-1 rounded-xl border border-eu-line bg-white p-2">
-          <span className="px-1 font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Στοιχεία <span className="font-normal text-eu-ink-3">· {elements.length} · σύρε για αλλαγή στρώσης · πρώτο το πιο μπροστά · πάτα ένα για να το επιλέξεις, Delete για να το σβήσεις</span></span>
+          <span className="px-1 font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Στοιχεία <span className={part === "layers" ? "sr-only" : "font-normal text-eu-ink-3"}>· {elements.length} · σύρε για αλλαγή στρώσης · πρώτο το πιο μπροστά · πάτα ένα για να το επιλέξεις, Delete για να το σβήσεις</span></span>
           <ul className="m-0 p-0 list-none grid gap-1">
             {[...elements].sort((a, b) => b.z - a.z).map((e) => { const Icon = e.productId ? Package : KIND_ICON[e.kind], on = e.id === selId; return (
               <li key={e.id} draggable onDragStart={(ev) => { setDragId(e.id); ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", e.id); }} onDragOver={(ev) => { if (dragId && dragId !== e.id) { ev.preventDefault(); setOverId(e.id); } }} onDrop={(ev) => { ev.preventDefault(); dropOn(e.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }} className={`flex items-center gap-1 rounded-lg border ${dragId === e.id ? "opacity-40" : ""} ${overId === e.id ? "border-eu-navy border-dashed bg-eu-chip" : on ? "border-eu-blue bg-eu-chip" : "border-transparent hover:bg-eu-surface"}`}>
                 <GripVertical className="size-4 shrink-0 ml-1 text-eu-muted cursor-grab" aria-hidden />
                 <button type="button" aria-pressed={on} onClick={() => onSelectId(e.id)} className="flex flex-1 min-w-0 items-center gap-2 px-2 min-h-11 md:min-h-9 text-left cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-eu-blue">
                   {e.kind === "image" ? <img src={e.content} alt="" className="size-7 shrink-0 rounded object-contain bg-[repeating-conic-gradient(#cfd5df_0_25%,#fff_0_50%)] bg-[length:8px_8px]" /> : <Icon className="size-4 shrink-0 text-eu-ink-3 mx-1.5" aria-hidden />}
-                  <span className="shrink-0 font-bold text-eu-ink text-[length:var(--fs-13)]">{kindOf(e)}</span>
+                  <span className={`shrink-0 font-bold text-eu-ink text-[length:var(--fs-13)] ${part === "layers" ? "sr-only" : ""}`}>{kindOf(e)}</span>
                   <span className="min-w-0 truncate text-eu-ink-3 text-[length:var(--fs-13)]">{nameOf(e)}</span>
                   {e.locked && <Lock className="size-3.5 shrink-0 text-eu-ink-3 ml-auto" aria-label="Κλειδωμένο" />}
                 </button>
-                <select aria-label={`Κίνηση: ${kindOf(e)} ${nameOf(e)}`} title="Κίνηση του στοιχείου" value={e.anim ?? ""} onChange={(ev) => onChange(elements.map((x) => (x.id === e.id ? { ...x, anim: ev.target.value || undefined } : x)))} className={`shrink-0 max-w-28 rounded-full border bg-white pl-2 pr-1 min-h-11 md:min-h-8 font-bold text-[length:var(--fs-12)] cursor-pointer ${e.anim ? "border-eu-navy text-eu-navy" : "border-eu-line text-eu-ink-3"}`}>
+                <select hidden={part === "layers"} aria-label={`Κίνηση: ${kindOf(e)} ${nameOf(e)}`} title="Κίνηση του στοιχείου" value={e.anim ?? ""} onChange={(ev) => onChange(elements.map((x) => (x.id === e.id ? { ...x, anim: ev.target.value || undefined } : x)))} className={`shrink-0 max-w-28 rounded-full border bg-white pl-2 pr-1 min-h-11 md:min-h-8 font-bold text-[length:var(--fs-12)] cursor-pointer ${e.anim ? "border-eu-navy text-eu-navy" : "border-eu-line text-eu-ink-3"}`}>
                   <option value="">Ακίνητο</option>
                   {Object.entries(ELEMENT_ANIMS).map(([k, a]) => <option key={k} value={k}>{a.label}</option>)}
                 </select>
@@ -448,7 +548,7 @@ export function HeroCanvasEditor({ noSticker, hide, onHide, elements, onChange, 
           </ul>
         </div>
       )}
-      {onBgColor && <div data-help="slides.canvas-bg" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-eu-line bg-white px-3 py-2">
+      {part !== "layers" && onBgColor && <div data-help="slides.canvas-bg" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-eu-line bg-white px-3 py-2">
         <PaintBucket className="size-4 text-eu-ink-3" aria-hidden />
         <span className="font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Φόντο όλου του slide</span>
         <button type="button" aria-pressed={!bgColor} onClick={() => onBgColor(null)} className={`${chip} cursor-pointer ${!bgColor ? "!border-eu-navy bg-eu-chip text-eu-navy" : ""}`}>Μπλε του hero</button>
@@ -461,20 +561,21 @@ export function HeroCanvasEditor({ noSticker, hide, onHide, elements, onChange, 
         <MediaPickerDialog accept={[picker]} canWrite={canUpload} onClose={() => { setPicker(null); setAreaFor(null); }} onSelect={(a) => { const x = a[0]; const area = areaFor && elements.find((e) => e.id === areaFor); if (x && area) { const n = { ...area, content: x.url, crop: undefined }; commit(n); trim(n, true); } else if (x) { const e = newElement(picker, elements, { url: x.url, id: x.id }); if (noSticker) e.z = -20; onChange([...elements, e]); onSelectId(e.id); if (picker === "image") trim(e, true); } setPicker(null); setAreaFor(null); }} />
       )}
 
-      {pickingProduct && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-eu-ink/45 p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) setPickingProduct(false); }}>
+      {/* portal: η αριστερή στήλη είναι container (@container) και θα έκλεινε το fixed παράθυρο μέσα της */}
+      {pickingProduct && createPortal(
+        <div className="fixed inset-0 z-50 grid place-items-center bg-eu-ink/45 p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) { setPickingProduct(false); setSliderFor(null); setReplaceFor(null); } }}>
           <div className="w-[min(28rem,100%)] rounded-xl bg-white p-3 grid gap-2 shadow-[var(--shadow-overlay)]">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Προσθήκη προϊόντος</span>
-              <button type="button" onClick={() => setPickingProduct(false)} aria-label="Κλείσιμο" className={iconBtn}><X className="size-4" aria-hidden /></button>
+              <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">{sliderFor ? "Προϊόν για το slider" : replaceFor ? "Άλλο προϊόν στη θέση αυτού" : "Προσθήκη προϊόντος"}</span>
+              <button type="button" onClick={() => { setPickingProduct(false); setSliderFor(null); setReplaceFor(null); }} aria-label="Κλείσιμο" className={iconBtn}><X className="size-4" aria-hidden /></button>
             </div>
-            <ProductSearch autoFocus onPick={addProduct} />
+            <ProductSearch autoFocus onPick={addProduct} lists={!!campaign} campaignId={campaign?.id} />
           </div>
         </div>
-      )}
+      , document.body)}
 
       {cuttingProduct && sel?.productId && (
-        <ProductCutoutDialog id={sel.productId} title={meta?.title ?? "το προϊόν"} photo={sel.cutout ? null : meta?.photo ?? null} saved={sel.cutout ? sel.content : null}
+        <ProductCutoutDialog id={sel.productId} title={meta?.title ?? "το προϊόν"} photo={isCut(sel) ? null : meta?.photo ?? null} saved={isCut(sel) ? sel.content : null}
           onClose={() => setCuttingProduct(false)}
           onDone={(url) => { setCuttingProduct(false); commit({ ...sel, content: url ?? sel.content, cutout: !!url }); }} />
       )}

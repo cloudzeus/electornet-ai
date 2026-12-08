@@ -109,6 +109,17 @@ export async function bannerProductsRotating(d: BannerDesign, promotionId: strin
   return mix.slice(0, d.products.max);
 }
 
+/**
+ * Προϊόντα για σχέδιο που μπήκε κατευθείαν σε ζώνη (χωρίς ημερομηνίες): της προσφοράς όπως ισχύει τώρα· αν η προσφορά δεν έχει
+ * ξεκινήσει ακόμη (καμία τιμή σε ισχύ), τα προϊόντα που έχει στη λίστα της, με τις τωρινές τιμές καταλόγου.
+ */
+export async function designSlotProducts(d: BannerDesign, promotionId: string | null): Promise<BannerProduct[]> {
+  const live = await bannerProducts(d, promotionId).catch(() => []);
+  if (live.length || !promotionId) return live;
+  const ids = (await db.promotionTarget.findMany({ where: { promotionId, kind: "product", exclude: false }, select: { refId: true }, take: d.products.max }).catch(() => [])).map((t) => t.refId);
+  return ids.length ? bannerProducts({ ...d, products: { ...d.products, source: "manual", ids } }, null).catch(() => []) : [];
+}
+
 /** Το sticker ενός σχεδιασμένου banner (μόνο ενεργό) — τα στοιχεία σχεδίασής του για το StickerSvg. */
 const stickerCache = swrMap<StickerParams | null>(60_000, { maxStaleMs: 5 * 60_000 });
 onCatalogReset(stickerCache.resetAll);

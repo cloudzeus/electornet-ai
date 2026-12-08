@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { BANNER_TEMPLATES, DEFAULT_BANNER_DESIGN, applyLook, normalizeBannerDesign, type BannerDesign, type BannerProduct, type BannerTemplateLook } from "./banner-design";
 import { CAMPAIGN_PATHS, cleanProps, libraryDesign, type BannerProps } from "./banner-props";
 import { bannerProductsFresh } from "./banner-products";
+import { shapesOf, type SlotShape } from "./place-core";
 
 /**
  * Η βιβλιοθήκη του Banner Design. Τα σχέδια ζουν εκεί που ζούσαν τα «πρότυπα» του editor (CmsDocument «banner.templates»),
@@ -10,18 +11,18 @@ import { bannerProductsFresh } from "./banner-products";
  * Κλειδί σχεδίου προς τα έξω: «d:<κλειδί>» δικό μας, «t:<κλειδί>» έτοιμο του κώδικα.
  */
 export const TPL = "banner.templates", LOOK = "banner.campaign-look";
-export interface LibraryDesign { key: string; name: string; help: string; builtIn: boolean; design: BannerDesign; updatedAt: string | null }
+export interface LibraryDesign { key: string; name: string; help: string; builtIn: boolean; design: BannerDesign; /** σε ποιες ζώνες ταιριάζει («Βάλε banner» δείχνει μόνο όσα χωράνε) */ shapes: SlotShape[]; updatedAt: string | null }
 
 /** Ό,τι είναι αποθηκευμένο → έγκυρο σχέδιο (παλιά πρότυπα έχουν μόνο «look»). */
 export function designOfDoc(data: unknown): BannerDesign {
   const o = (data ?? {}) as { design?: unknown; look?: unknown };
   return libraryDesign(normalizeBannerDesign(o.design) ?? (o.look && typeof o.look === "object" ? applyLook(DEFAULT_BANNER_DESIGN, o.look as BannerTemplateLook) : DEFAULT_BANNER_DESIGN));
 }
-const BUILT_IN: LibraryDesign[] = BANNER_TEMPLATES.map((t) => ({ key: `t:${t.key}`, name: t.name, help: t.help ?? "", builtIn: true, design: libraryDesign(applyLook(DEFAULT_BANNER_DESIGN, t.look)), updatedAt: null }));
+const BUILT_IN: LibraryDesign[] = BANNER_TEMPLATES.map((t) => ({ key: `t:${t.key}`, name: t.name, help: t.help ?? "", builtIn: true, design: libraryDesign(applyLook(DEFAULT_BANNER_DESIGN, t.look)), shapes: shapesOf(undefined), updatedAt: null }));
 
 export async function loadDesigns(): Promise<LibraryDesign[]> {
   const rows = await db.cmsDocument.findMany({ where: { collection: TPL, locale: "el" }, orderBy: { updatedAt: "desc" }, select: { key: true, data: true, updatedAt: true } });
-  return [...rows.map((r) => { const o = r.data as { name?: unknown; help?: unknown }; return { key: `d:${r.key}`, name: typeof o.name === "string" ? o.name : r.key, help: typeof o.help === "string" ? o.help : "", builtIn: false, design: designOfDoc(r.data), updatedAt: r.updatedAt.toISOString() }; }), ...BUILT_IN];
+  return [...rows.map((r) => { const o = r.data as { name?: unknown; help?: unknown; shapes?: unknown }; return { shapes: shapesOf(o.shapes), key: `d:${r.key}`, name: typeof o.name === "string" ? o.name : r.key, help: typeof o.help === "string" ? o.help : "", builtIn: false, design: designOfDoc(r.data), updatedAt: r.updatedAt.toISOString() }; }), ...BUILT_IN];
 }
 export async function getDesign(key: string | null | undefined): Promise<LibraryDesign | null> {
   if (!key) return null;

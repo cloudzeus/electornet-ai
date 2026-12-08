@@ -6,11 +6,20 @@ import { Loader2 } from "lucide-react";
 import { StickerSvg } from "@/components/stickers/StickerSvg";
 import { ART_PRESETS, fitWidth } from "@/lib/stickers/art";
 import { STICKER_PRESETS, paramsFromArt, type StickerParams } from "@/lib/stickers/model";
+import { StickerSvgUpload } from "./StickerSvgUpload";
 import { saveSticker, stickerOptions } from "@/app/admin/(shell)/stickers/actions";
 
 type Opt = { id: string; key: string; name: string; params: StickerParams };
 let cached: Promise<Opt[]> | null = null;
 const load = () => (cached ??= stickerOptions().catch(() => { cached = null; return []; }));
+
+/** Το αποθηκευμένο sticker με αυτό το κλειδί (για προεπισκόπηση δίπλα στο πεδίο)· null όσο φορτώνει ή αν δεν υπάρχει. */
+export function useStickerByKey(key: string | null): Opt | null {
+  const [o, setO] = useState<Opt | null>(null);
+  useEffect(() => { let on = true; void load().then((l) => { if (on) setO(l.find((x) => x.key === key) ?? null); }); return () => { on = false; }; }, [key]);
+  return o;
+}
+export const StickerThumb = ({ o, box = 36 }: { o: Opt; box?: number }) => <StickerSvg p={{ ...o.params, size: o.params.art ? fitWidth(o.params.art, box) : box, rotate: 0, animation: "none" }} id={`th-${o.id}`} />;
 
 /** Η έτοιμη συλλογή (πρότυπα + βιβλιοθήκη σχημάτων του /admin/stickers) με σταθερά κλειδιά, ώστε κάθε ένα να αποθηκεύεται μία φορά. */
 const COLLECTION: { key: string; name: string; params: StickerParams }[] = [
@@ -37,7 +46,7 @@ export function StickerPicker({ value, onChange, by = "key", allowNone = true }:
   const cell = (on: boolean) => `grid gap-1 place-items-center rounded-xl border-2 p-1.5 min-h-11 bg-white text-center ${on ? "border-eu-navy ring-2 ring-eu-yellow" : "border-eu-line hover:border-eu-blue"}`;
   const preview = (params: StickerParams, id: string) => <span className="grid place-items-center h-14"><StickerSvg p={{ ...params, size: params.art ? fitWidth(params.art, 52) : 52, rotate: 0, animation: "none" }} id={id} /></span>;
   const name = (t: string) => <span className="text-eu-ink text-[length:var(--fs-12)] font-bold leading-tight line-clamp-2">{t}</span>;
-  const grid = "m-0 p-0 list-none grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(6rem,1fr))]";
+  const grid = "m-0 p-0 list-none grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(4.75rem,1fr))]";
   return (
     <div className="grid gap-2">
       <ul className={grid} role="radiogroup" aria-label="Sticker">
@@ -59,6 +68,10 @@ export function StickerPicker({ value, onChange, by = "key", allowNone = true }:
           </div>
         </details>
       )}
+      <div data-help="sticker.upload" className="flex flex-wrap items-center gap-2">
+        <StickerSvgUpload onCreated={(id) => { cached = null; void load().then((l) => { setOpts(l); const o = l.find((x) => x.id === id); if (o) onChange(by === "key" ? o.key : o.id, o); }); }} />
+        <span className="flex-1 basis-40 text-eu-muted text-[length:var(--fs-12)]">Δικό σου σχέδιο: SVG έως 300 KB ή PNG / WebP έως 2 MB. Μπαίνει στα stickers και επιλέγεται αμέσως.</span>
+      </div>
       {err && <p role="alert" className="m-0 text-eu-red font-bold text-[length:var(--fs-13)]">{err}</p>}
     </div>
   );

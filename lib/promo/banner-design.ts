@@ -17,6 +17,8 @@ export const BG_POSITIONS = [
   { key: "left", label: "Αριστερά" }, { key: "center", label: "Κέντρο" }, { key: "right", label: "Δεξιά" },
   { key: "left-bottom", label: "Κάτω αριστερά" }, { key: "bottom", label: "Κάτω" }, { key: "right-bottom", label: "Κάτω δεξιά" },
 ] as const;
+export const BG_FITS = [{ key: "cover", label: "Γεμίζει (κόβει τις άκρες)" }, { key: "fill", label: "Ολόκληρη (τεντώνει)" }, { key: "contain", label: "Ολόκληρη (με κενά)" }] as const;
+export type BgFit = "fill" | "contain";
 export type BgPos = Exclude<(typeof BG_POSITIONS)[number]["key"], "center">;
 
 export const BANNER_ANIMS: { key: BannerAnim; label: string; help: string }[] = [
@@ -65,7 +67,18 @@ export const STICKER_POSITIONS: { key: StickerPos; label: string; help?: string 
  * Ελεύθερη θέση και μέγεθος ενός στοιχείου του banner (σύρσιμο / αλλαγή μεγέθους στον editor): το κέντρο του σε % του
  * πλαισίου μέσα στο οποίο ζει, και ο συντελεστής μεγέθους (1 = όπως το στυλ).
  */
-export interface BannerFree { x: number; y: number; s: number; /** κίνηση του στοιχείου (κλειδί του ELEMENT_ANIMS)· χωρίς = ακίνητο */ a?: string }
+export interface StickerTextStyle { color?: string; scale?: number; weight?: 700 | 800 | 900; upper?: boolean }
+export function stickerTextStyle(v: unknown): StickerTextStyle | null {
+  const s = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const o: StickerTextStyle = {
+    ...(typeof s.color === "string" && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color.toLowerCase() } : {}),
+    ...(typeof s.scale === "number" && s.scale >= 0.3 && s.scale < 1 ? { scale: Math.round(s.scale * 100) / 100 } : {}),
+    ...(s.weight === 700 || s.weight === 800 || s.weight === 900 ? { weight: s.weight } : {}),
+    ...(typeof s.upper === "boolean" ? { upper: s.upper } : {}),
+  };
+  return Object.keys(o).length ? o : null;
+}
+export interface BannerFree { x: number; y: number; s: number; /** μάρκα / όνομα προϊόντος: x, y = μετατόπιση από τη φυσική θέση σε cqw (% πλάτους κάρτας), όχι κέντρο σε % του κουτιού */ t?: 1; /** περιστροφή σε μοίρες (−180…180) */ r?: number; /** κίνηση του στοιχείου (κλειδί του ELEMENT_ANIMS)· χωρίς = ακίνητο */ a?: string }
 /** Κινήσεις που μπορεί να πάρει ένα στοιχείο του banner· η τιμή είναι η δήλωση `animation` (keyframes του globals.css). */
 export const ELEMENT_ANIMS: Record<string, { label: string; css: string }> = {
   float: { label: "Αιώρηση", css: "eu-float 4s ease-in-out infinite" },
@@ -89,19 +102,92 @@ export function bannerHolder(v: unknown): BannerHolder {
 }
 
 /** Τα στοιχεία που μετακινούνται, με το όνομα που βλέπει ο χρήστης. */
-export const BANNER_ELEMENTS: Record<string, string> = { sticker: "Sticker", logo: "Σήμα καμπάνιας", brand: "Μάρκα", title: "Τίτλος προϊόντος", image: "Φωτογραφία προϊόντος", price: "Τιμή", energy: "Ενεργειακή κλάση", kicker: "Μικρός τίτλος", body: "Κείμενο" };
+export const BANNER_ELEMENTS: Record<string, string> = { sticker: "Sticker", logo: "Σήμα καμπάνιας", brand: "Μάρκα", title: "Τίτλος προϊόντος", image: "Φωτογραφία προϊόντος", price: "Τιμή", energy: "Ενεργειακή κλάση", kicker: "Μικρός τίτλος", body: "Κείμενο", text: "Κείμενα και κουμπί", products: "Προϊόντα" };
 const r1 = (v: number) => Math.round(v * 10) / 10;
-/** Μόνο γνωστά στοιχεία, με τιμές μέσα σε όρια (θέση −150…250 % ώστε ένα στοιχείο να βγαίνει από το κουτί του, μέγεθος 0,3…3). */
+/** Μόνο γνωστά στοιχεία, με τιμές μέσα σε όρια (θέση σε % του κουτιού του στοιχείου, μέγεθος 0,3…3).
+ * Κάθετα έως 1000 %: μάρκα και τίτλος ζουν σε χαμηλό κουτί στην κορυφή της κάρτας, άρα το κάτω μέρος της κάρτας είναι ~750 % του κουτιού τους. */
 export function bannerFree(v: unknown): Record<string, BannerFree> {
   const out: Record<string, BannerFree> = {};
   for (const [k, f] of Object.entries((v ?? {}) as Record<string, Partial<BannerFree> | null>)) {
     if (!(k in BANNER_ELEMENTS) || !f || !Number.isFinite(f.x) || !Number.isFinite(f.y)) continue;
-    out[k] = { x: r1(Math.min(250, Math.max(-150, f.x!))), y: r1(Math.min(250, Math.max(-150, f.y!))), s: Math.round(Math.min(3, Math.max(0.3, Number(f.s) || 1)) * 100) / 100, ...(typeof f.a === "string" && f.a in ELEMENT_ANIMS ? { a: f.a } : {}) };
+    out[k] = { x: r1(Math.min(250, Math.max(-150, f.x!))), y: r1(Math.min(1000, Math.max(-150, f.y!))), s: Math.round(Math.min(3, Math.max(0.3, Number(f.s) || 1)) * 100) / 100, ...(typeof f.a === "string" && f.a in ELEMENT_ANIMS ? { a: f.a } : {}), ...(f.t === 1 && (k === "brand" || k === "title") ? { t: 1 as const } : {}), ...(Number.isFinite(f.r) && Math.round(f.r!) ? { r: Math.min(180, Math.max(-180, Math.round(f.r!))) } : {}) };
   }
   return out;
 }
 
+/** Τα κείμενα του banner που παίρνουν δική τους τυπογραφία. */
+export const TEXT_KEYS = ["kicker", "title", "body", "cta", "brand", "name", "price"] as const;
+export type TextKey = (typeof TEXT_KEYS)[number];
+export const TEXT_LABELS: Record<TextKey, string> = { kicker: "Υπέρτιτλος", title: "Τίτλος", body: "Κείμενο", cta: "Κουμπί", brand: "Μάρκα προϊόντος", name: "Όνομα προϊόντος", price: "Τιμή" };
+/** Γραμματοσειρές που υπάρχουν σε κάθε συσκευή (δεν φορτώνεται τίποτα επιπλέον)· χωρίς επιλογή = η γραμματοσειρά του site. */
+export const TEXT_FONTS = [{ key: "serif", label: "Με πατούρες (Georgia)", css: 'Georgia,"Times New Roman",serif' }, { key: "narrow", label: "Στενή έντονη (Impact)", css: 'Impact,"Arial Narrow",sans-serif' }, { key: "mono", label: "Γραφομηχανής", css: "ui-monospace,Menlo,Consolas,monospace" }] as const;
+export const TEXT_WEIGHTS = [{ key: 400, label: "Κανονικά" }, { key: 500, label: "Μεσαία" }, { key: 600, label: "Ημίπαχα" }, { key: 700, label: "Παχιά" }, { key: 800, label: "Πολύ παχιά" }] as const;
+/** σκιά γραμμάτων σε em, ώστε να ακολουθεί το μέγεθος */
+export const TEXT_SHADOWS = { 1: "0 .06em .12em rgba(0,0,0,.35)", 2: "0 .08em .25em rgba(0,0,0,.55)", 3: "0 .1em .4em rgba(0,0,0,.8)" } as const;
+/** Τυπογραφία ενός κειμένου· ό,τι λείπει μένει όπως το ορίζει το στυλ. Μέγεθος σε px (προεπιλογή) ή rem. */
+export interface TextType { size?: number; unit?: "rem"; weight?: 400 | 500 | 600 | 700 | 800; /** διάκενο γραμμάτων, em */ ls?: number; /** διάστιχο */ lh?: number; shadow?: 1 | 2 | 3; upper?: true; font?: (typeof TEXT_FONTS)[number]["key"]; /** χρώμα γραμμάτων #rrggbb */ color?: string }
+const lim = (v: unknown, lo: number, hi: number, step: number) => { const n = typeof v === "number" || (typeof v === "string" && v.trim() !== "") ? Number(v) : NaN; return Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n)) / step) * step : undefined; };
+const r2 = (n: number) => Math.round(n * 100) / 100;
+export function textType(v: unknown): Partial<Record<TextKey, TextType>> | undefined {
+  const out: Partial<Record<TextKey, TextType>> = {};
+  for (const k of TEXT_KEYS) {
+    const o = (v as Record<string, Partial<TextType> & { unit?: string }> | null)?.[k];
+    if (!o || typeof o !== "object") continue;
+    const t: TextType = {}, rem = o.unit === "rem";
+    const size = rem ? lim(o.size, 0.5, 12, 0.01) : lim(o.size, 8, 200, 1), ls = lim(o.ls, -0.05, 0.4, 0.01), lh = lim(o.lh, 0.8, 2, 0.05);
+    if (size !== undefined) { t.size = r2(size); if (rem) t.unit = "rem"; }
+    if (TEXT_WEIGHTS.some((w) => w.key === o.weight)) t.weight = o.weight;
+    if (ls !== undefined && r2(ls) !== 0) t.ls = r2(ls);
+    if (lh !== undefined) t.lh = r2(lh);
+    if (o.shadow === 1 || o.shadow === 2 || o.shadow === 3) t.shadow = o.shadow;
+    if (o.upper === true) t.upper = true;
+    if (TEXT_FONTS.some((f) => f.key === o.font)) t.font = o.font;
+    if (typeof o.color === "string" && /^#[0-9a-f]{6}$/i.test(o.color)) t.color = o.color.toLowerCase();
+    if (Object.keys(t).length) out[k] = t;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+/** Οι δηλώσεις CSS μιας τυπογραφίας (μέγεθος, βάρος και διάστιχο με !important: νικούν τις κλάσεις του στυλ). */
+export const textTypeCss = (t: TextType): string => [
+  t.size != null ? `font-size:${t.size}${t.unit ?? "px"} !important` : "", t.weight ? `font-weight:${t.weight} !important` : "", t.ls != null ? `letter-spacing:${t.ls}em` : "",
+  t.lh != null ? `line-height:${t.lh} !important` : "", t.shadow ? `text-shadow:${TEXT_SHADOWS[t.shadow]}` : "", t.upper ? "text-transform:uppercase" : "",
+  t.font ? `font-family:${TEXT_FONTS.find((f) => f.key === t.font)!.css} !important` : "", t.color ? `color:${t.color} !important` : "",
+].filter(Boolean).join(";");
+
+export const BANNER_DEVICES = ["desktop", "tablet", "mobile"] as const;
+export type BannerDevice = (typeof BANNER_DEVICES)[number];
+/** Συνολικό ύψος του banner σε px ανά συσκευή (80…1200)· ό,τι λείπει = το ύψος που βγάζει το περιεχόμενο. */
+export function bannerHeight(v: unknown): Partial<Record<BannerDevice, number>> | undefined {
+  const out: Partial<Record<BannerDevice, number>> = {};
+  for (const k of BANNER_DEVICES) { const n = lim((v as Record<string, unknown> | null)?.[k], 80, 1200, 1); if (n !== undefined) out[k] = n; }
+  return Object.keys(out).length ? out : undefined;
+}
+/**
+ * CSS για τυπογραφία ανά κείμενο, ύψος ανά συσκευή και κρυμμένα στοιχεία. `§` = η κλάση του banner (τη βάζει ο DesignedBanner).
+ * Με `device` (editor) ισχύει το ύψος εκείνης της συσκευής· χωρίς (site) το διαλέγει το πλάτος της οθόνης.
+ */
+export function bannerExtraCss(d: Pick<BannerDesign, "layout" | "type" | "height" | "hide">, device?: BannerDevice): string {
+  const at = (k: string) => `§ [data-drag="${k}"],§ [data-t="${k}"]`;
+  // λωρίδα: το ύψος όλου του banner· τετράγωνα: το ύψος κάθε τετραγώνου (το banner έχει και τίτλο, σειρές ή slider γύρω τους)
+  const tall = (px: number) => (d.layout === "posts" ? `§ .eu-tile{aspect-ratio:auto;height:${px / 16}rem}` : `§{height:${px / 16}rem}§>[data-blocks]{min-height:0;height:100%}`);
+  const hg = d.height ?? {}, MQ = { desktop: "(width >= 64rem)", tablet: "(48rem <= width < 64rem)", mobile: "(width < 48rem)" };
+  return Object.entries(d.type ?? {}).map(([k, t]) => `${at(k)}{${textTypeCss(t)}}`).join("")
+    + (device ? (hg[device] ? tall(hg[device]!) : "") : BANNER_DEVICES.map((k) => (hg[k] ? `@media ${MQ[k]}{${tall(hg[k]!)}}` : "")).join(""))
+    + (d.hide ?? []).map((k) => `${at(k)}{display:none !important}`).join("");
+}
+/** Κλειδιά του BANNER_ELEMENTS που δεν αποδίδονται καθόλου. */
+export function bannerHide(v: unknown): string[] | undefined {
+  const out = Array.isArray(v) ? [...new Set(v.filter((k): k is string => typeof k === "string" && k in BANNER_ELEMENTS))] : [];
+  return out.length ? out : undefined;
+}
+
 export interface BannerDesign {
+  /** τυπογραφία ανά κείμενο (μέγεθος σε px ή rem, βάρος, διάκενο, διάστιχο, σκιά, κεφαλαία) */
+  type?: Partial<Record<TextKey, TextType>>;
+  /** συνολικό ύψος του banner σε px, ανά συσκευή· στα τετράγωνα post είναι το ύψος κάθε τετραγώνου */
+  height?: Partial<Record<BannerDevice, number>>;
+  /** στοιχεία που δεν φαίνονται (κλειδιά του BANNER_ELEMENTS) */
+  hide?: string[];
   /** το κοινό σχέδιο (Banner Design) που ακολουθεί το banner: «d:<κλειδί>» δικό μας, «t:<κλειδί>» έτοιμο· κενό = δεν ακολουθεί κανένα */
   designKey?: string;
   /** «strip» = λωρίδα (κείμενο + προϊόντα)· «posts» = τετράγωνα post, ένα ανά προϊόν, στη μορφή των post της καμπάνιας */
@@ -114,11 +200,17 @@ export interface BannerDesign {
   tileAnim: TileAnim;
   /** τετράγωνα post ως slider: ένα προϊόν τη φορά, αλλάζει μόνο του με κίνηση (βέλη, τελείες, παύση όταν το δείχνει ο πελάτης) */
   slider: boolean;
-  bg: { color: string; image: string | null; video: string | null; anim: BannerAnim; /** μεγέθυνση εικόνας/βίντεο φόντου σε % (κενό = 100): κόβει περίγραμμα ή κενό που έχει το ίδιο το εικαστικό στις άκρες */ zoom?: BgZoom; pos?: BgPos };
+  bg: { color: string; image: string | null; video: string | null; anim: BannerAnim; /** μεγέθυνση εικόνας/βίντεο φόντου σε % (κενό = 100): κόβει περίγραμμα ή κενό που έχει το ίδιο το εικαστικό στις άκρες */ zoom?: BgZoom; pos?: BgPos; /** πώς μπαίνει η εικόνα: κενό = γεμίζει και κόβει τις άκρες· «fill» = ολόκληρη, τεντωμένη στις διαστάσεις· «contain» = ολόκληρη με κενά */ fit?: BgFit; /** τετράγωνα post: «banner» = μία εικόνα πίσω από όλες τις κάρτες· κενό = μέσα σε κάθε κάρτα */ scope?: "banner" };
   /** sticker (κλειδί του /admin/stickers) πάνω στο banner — σε κάθε τετράγωνο post ή στη γωνία της λωρίδας */
   stickerKey: string | null;
   /** πού κάθεται το sticker: «auto» = η θέση του στυλ */
   stickerPos: StickerPos;
+  /** κείμενο πάνω στο sticker σε αυτό το banner (έως 3 γραμμές)· κενό = το κείμενο που έχει το ίδιο το sticker */
+  /** σχέδιο με κάρτες: τα στοιχεία που προσθέτεις (εικόνα, κείμενο, σχήμα…) μπαίνουν μέσα σε ΚΑΘΕ κάρτα αντί για μία φορά σε όλο το banner */
+  canvasTile?: true;
+  stickerText?: string[];
+  /** γράμματα του sticker σε αυτό το banner: χρώμα, μέγεθος (0.3–1 του μέγιστου που χωρά), πάχος, κεφαλαία */
+  stickerStyle?: StickerTextStyle;
   /** στοιχεία που ο διαχειριστής μετακίνησε ή άλλαξε μέγεθος στον editor (κλειδιά του BANNER_ELEMENTS)· κενό = οι θέσεις του στυλ */
   free?: Record<string, BannerFree>;
   /** το πλαίσιο της φωτογραφίας προϊόντος στα τετράγωνα post: πλάτος / ύψος σε % του τετραγώνου, λευκό φόντο, περιθώριο, γέμισμα· κενό = του στυλ */
@@ -167,6 +259,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const URL_OK = /^(\/(?!\/)|https:\/\/)/;
 /** πλάτος σχεδίασης (px) για τα γράμματα των ελεύθερων στοιχείων: γίνονται ποσοστό του πλάτους του banner */
 export const BANNER_CANVAS_W = 1000;
+/** πλάτος σχεδίασης μίας κάρτας (όσο η κάρτα του Banner Design), για τα στοιχεία που επαναλαμβάνονται σε κάθε κάρτα */
+export const TILE_CANVAS_W = 416;
 export const DESIGN_KEY = /^[dt]:[a-z0-9α-ω-]{1,60}$/;
 
 export const BANNER_PRESETS: { key: string; label: string; apply: Pick<BannerDesign, "ink" | "accent"> & { bg: Pick<BannerDesign["bg"], "color" | "anim"> } }[] = [
@@ -201,11 +295,15 @@ export function normalizeBannerDesign(x: unknown): BannerDesign | null {
     priceShape: PRICE_SHAPES.some((x) => x.key === d.priceShape) ? d.priceShape! : "auto",
     tileAnim: TILE_ANIMS.some((x) => x.key === d.tileAnim) ? d.tileAnim! : "none",
     slider: d.slider === true,
-    bg: { color: hex(bg.color, D.bg.color), image: url(bg.image), video: url(bg.video), anim: BANNER_ANIMS.some((a) => a.key === bg.anim) ? bg.anim! : "none", ...(bg.zoom !== 100 && BG_ZOOMS.includes(bg.zoom as BgZoom) ? { zoom: bg.zoom } : {}), ...(bg.pos && BG_POSITIONS.some((p) => p.key !== "center" && p.key === bg.pos) ? { pos: bg.pos } : {}) },
+    bg: { color: hex(bg.color, D.bg.color), image: url(bg.image), video: url(bg.video), anim: BANNER_ANIMS.some((a) => a.key === bg.anim) ? bg.anim! : "none", ...(bg.zoom !== 100 && BG_ZOOMS.includes(bg.zoom as BgZoom) ? { zoom: bg.zoom } : {}), ...(bg.pos && BG_POSITIONS.some((p) => p.key !== "center" && p.key === bg.pos) ? { pos: bg.pos } : {}), ...(bg.fit === "fill" || bg.fit === "contain" ? { fit: bg.fit } : {}), ...(bg.scope === "banner" ? { scope: "banner" as const } : {}) },
     stickerKey: typeof d.stickerKey === "string" && /^[a-z0-9-]{1,80}$/.test(d.stickerKey) ? d.stickerKey : null,
     stickerPos: STICKER_POSITIONS.some((x) => x.key === d.stickerPos) ? d.stickerPos! : "auto",
+    ...(stickerTextStyle(d.stickerStyle) ? { stickerStyle: stickerTextStyle(d.stickerStyle)! } : {}),
+    ...(d.canvasTile === true ? { canvasTile: true as const } : {}),
+    ...(Array.isArray(d.stickerText) && d.stickerText.some((t) => typeof t === "string" && t.trim()) ? { stickerText: d.stickerText.slice(0, 3).map((t) => (typeof t === "string" ? t.slice(0, 40) : "")) } : {}),
     free: bannerFree(d.free), holder: bannerHolder(d.holder),
     ...(d.noProducts === true ? { noProducts: true } : {}),
+    ...(() => { const type = textType(d.type), height = bannerHeight(d.height), hide = bannerHide(d.hide); return { ...(type ? { type } : {}), ...(height ? { height } : {}), ...(hide ? { hide } : {}) }; })(),
     ...(() => { const canvas = normalizeCanvas(d.canvas).filter((e) => e.kind !== "sticker"); return canvas.length ? { canvas } : {}; })(),
     logo: url(d.logo), ink: d.ink === "dark" ? "dark" : "light", accent: hex(d.accent, D.accent),
     kicker: str(d.kicker, 40), title: str(d.title, 80), body: str(d.body, 160), cta: str(d.cta, 30),
@@ -228,6 +326,7 @@ export function bannerDesignIssue(d: BannerDesign, promotionId: string | null): 
   return null;
 }
 
+// Ένα έτοιμο σχέδιο ανά διάταξη, όχι ανά χρώμα: τα γραφικά (φόντο, χρώματα, σήμα, sticker) τα αλλάζει η καμπάνια.
 /** Ό,τι κρατά ένα πρότυπο banner: η εμφάνιση (διάταξη, στυλ, χρώματα, κίνηση, πώς δείχνει τα προϊόντα) — όχι τα κείμενα, το σήμα και ποια προϊόντα. */
 export type BannerTemplateLook = Pick<BannerDesign, "layout" | "postStyle" | "priceShape" | "tileAnim" | "slider" | "ink" | "accent" | "stickerKey" | "stickerPos"> & { bg: BannerDesign["bg"]; products: Pick<BannerDesign["products"], "max" | "perRow" | "priceLabel" | "showBrand" | "showEnergy" | "showWas" | "cutout"> };
 export interface BannerTemplate { key: string; name: string; help?: string; look: BannerTemplateLook; builtIn?: boolean }
@@ -251,4 +350,8 @@ export const BANNER_TEMPLATES: BannerTemplate[] = [
     look: { layout: "posts", postStyle: "band", priceShape: "auto", tileAnim: "none", slider: false, ink: "light", accent: "#f1c400", stickerKey: null, stickerPos: "auto", bg: { color: "#122a58", image: null, video: null, anim: "none" }, products: { ...P, max: 3, perRow: 3 } } },
   { key: "strip-navy", builtIn: true, name: "Λωρίδα με κείμενο και προϊόντα", help: "Τίτλος και κουμπί αριστερά, προϊόντα σε πλαίσια δεξιά.",
     look: { layout: "strip", postStyle: "visual", priceShape: "auto", tileAnim: "none", slider: false, ink: "light", accent: "#f1c400", stickerKey: null, stickerPos: "auto", bg: { color: "#122a58", image: null, video: null, anim: "ambient" }, products: { ...P, max: 3, perRow: 4 } } },
+  { key: "cards-white", builtIn: true, name: "Λευκές κάρτες", help: "Λευκές κάρτες με μεγάλη φωτογραφία και την τιμή κάτω δεξιά. Για κάθε μέρα και για φωτογραφίες με λευκό φόντο· το χρώμα της γραμμής και της τιμής το ορίζει η καμπάνια.",
+    look: { layout: "posts", postStyle: "clean", priceShape: "auto", tileAnim: "none", slider: false, ink: "dark", accent: "#d62828", stickerKey: null, stickerPos: "auto", bg: { color: "#122a58", image: null, video: null, anim: "none" }, products: { ...P, priceLabel: "", max: 4, perRow: 4 } } },
+  { key: "night-hex", builtIn: true, name: "Τετράγωνα πάνω σε εικαστικό", help: "Τρία προϊόντα πάνω στο φόντο της καμπάνιας, με την τιμή μέσα σε σχήμα. Βάζεις το εικαστικό και το σήμα της καμπάνιας και είναι έτοιμο.",
+    look: { layout: "posts", postStyle: "visual", priceShape: "hex", tileAnim: "float", slider: false, ink: "light", accent: "#22e06b", stickerKey: null, stickerPos: "auto", bg: { color: "#05060f", image: null, video: null, anim: "spotlight" }, products: { ...P, max: 3, perRow: 3 } } },
 ];

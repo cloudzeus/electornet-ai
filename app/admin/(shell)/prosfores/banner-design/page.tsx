@@ -72,15 +72,18 @@ export default async function BannerDesignPage() {
         )}
       </section>
       <section data-help="bd.ready" aria-labelledby="bd-ready" className="grid gap-2.5">
-        <h3 id="bd-ready" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)]">Έτοιμα σχέδια <span className="font-normal text-eu-muted text-[length:var(--fs-14)]">· για να ξεκινήσεις· δεν αλλάζουν</span></h3>
+        <h3 id="bd-ready" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)]">Έτοιμα σχέδια <span className="font-normal text-eu-muted text-[length:var(--fs-14)]">· {ready.length} προτάσεις για να ξεκινήσεις· δεν αλλάζουν</span></h3>
         <ul className={grid}>{ready.map(card)}</ul>
       </section>
       {groups.size > 0 && (
-        <section aria-labelledby="bd-loose" className="grid gap-2.5">
-          <h3 id="bd-loose" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)]">Banners που δεν ακολουθούν σχέδιο <span className="rounded-full bg-eu-amber/15 px-2 py-0.5 align-middle font-bold text-eu-ink text-[length:var(--fs-13)]">{loose.length}</span></h3>
-          <p className="m-0 max-w-[90ch] text-eu-ink-3 text-[length:var(--fs-14)] leading-snug">Φτιάχτηκαν το καθένα χωριστά. Είναι ομαδοποιημένα ανά σχήμα: δέσε κάθε ομάδα με ένα σχέδιο, ώστε από εδώ και πέρα να αλλάζουν μαζί.</p>
-          <UnlinkedBanners groups={[...groups.values()]} designs={designs.map((d) => ({ key: d.key, name: d.builtIn ? `${d.name} (έτοιμο)` : d.name }))} />
-        </section>
+        /* κλειστό: είναι τα παλιά banners των καμπανιών, όχι προτάσεις· ανοίγει μόνο όποιος θέλει να τα δέσει με σχέδιο */
+        <details data-help="bd.loose" className="rounded-2xl border border-eu-line bg-white px-4 py-3">
+          <summary className="cursor-pointer font-bold text-eu-ink-2 text-[length:var(--fs-14)]">Παλιά banners που δεν ακολουθούν σχέδιο · {loose.length}</summary>
+          <div className="grid gap-2.5 pt-3">
+            <p className="m-0 max-w-[90ch] text-eu-ink-3 text-[length:var(--fs-14)] leading-snug">Δεν είναι προτάσεις σχεδίων: είναι banners παλιών καμπανιών που φτιάχτηκαν το καθένα χωριστά. Άνοιξέ τα μόνο αν θέλεις να δέσεις μια ομάδα με ένα σχέδιο, ώστε να αλλάζουν μαζί.</p>
+            <UnlinkedBanners groups={[...groups.values()]} designs={designs.map((d) => ({ key: d.key, name: d.builtIn ? `${d.name} (έτοιμο)` : d.name }))} />
+          </div>
+        </details>
       )}
     </div>
   );

@@ -1,19 +1,20 @@
 import Image from "@/components/ui/Image";
 import { Pencil, Plus } from "lucide-react";
 import { pickAd, pickAdById } from "@/lib/promo/landing";
-import { normalizeBannerDesign } from "@/lib/promo/banner-design";
-import { bannerProducts, bannerProductsRotating, bannerSticker, type BannerScope } from "@/lib/promo/banner-products";
+import { MAX_BANNER_PRODUCTS, normalizeBannerDesign } from "@/lib/promo/banner-design";
+import { bannerProducts, bannerProductsRotating, designSlotProducts, bannerSticker, type BannerScope } from "@/lib/promo/banner-products";
 import { zonePreviewActive } from "@/lib/promo/zone-preview";
 import { SLOTS } from "@/lib/promo/landing-blocks";
 import { DesignedBanner } from "./DesignedBanner";
 import { getDesign } from "@/lib/promo/design-library";
 
 /** Σωσμένο σχέδιο του Banner Design κατευθείαν σε ζώνη σελίδας: όπως είναι, χωρίς τοποθέτηση (άρα χωρίς ημερομηνίες, προσφορά και μέτρηση κλικ). */
-export async function DesignSlot({ designKey, bleed = false, perRow, perRowMobile }: { designKey?: string; bleed?: boolean; perRow?: number; perRowMobile?: 1 | 2 }) {
+export async function DesignSlot({ designKey, bleed = false, perRow, perRowMobile, promotionId, rows }: { designKey?: string; bleed?: boolean; perRow?: number; perRowMobile?: 1 | 2; /** η προσφορά που δίνει τα προϊόντα· χωρίς αυτήν ισχύει η πηγή του σχεδίου */ promotionId?: string; /** γραμμές καρτών (1–3): κάρτες = στήλες × γραμμές */ rows?: number }) {
   const base = (await getDesign(designKey).catch(() => null))?.design;
   if (!base) return null;
-  const d = perRow || perRowMobile ? { ...base, products: { ...base.products, perRow: perRow ? Math.max(2, Math.min(6, perRow)) : base.products.perRow, perRowMobile: perRowMobile ?? base.products.perRowMobile } } : base;
-  return <aside aria-label="Προωθητική ενέργεια"><DesignedBanner d={d} products={await bannerProducts(d, null).catch(() => [])} shape="wide" sticker={await bannerSticker(d.stickerKey)} bleed={bleed} href={null} /></aside>;
+  const cols = perRow ? Math.max(2, Math.min(6, perRow)) : base.products.perRow;
+  const d = normalizeBannerDesign({ ...base, products: { ...base.products, perRow: cols, perRowMobile: perRowMobile ?? base.products.perRowMobile, ...(promotionId ? { source: "promotion", ids: [] } : {}), ...(rows ? { max: Math.min(MAX_BANNER_PRODUCTS, cols * Math.max(1, Math.min(3, rows))) } : {}) } }) ?? base;
+  return <aside aria-label="Προωθητική ενέργεια"><DesignedBanner d={d} products={await designSlotProducts(d, promotionId ?? null)} shape="wide" sticker={await bannerSticker(d.stickerKey)} bleed={bleed} href={null} /></aside>;
 }
 
 /** Μόνο στην προεπισκόπηση ζωνών της διαχείρισης: σήμα πάνω σε άδεια θέση, με σύνδεσμο για νέο banner. */

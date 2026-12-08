@@ -52,13 +52,31 @@ export async function revertHeroAction(): Promise<{ doc: HeroDoc }> {
   return { doc };
 }
 
-export async function searchHeroProductsAction(q: string): Promise<(ProductInfo & { id: string; sku: string })[]> {
+/** Μάρκα, όνομα και σημερινή τιμή ενός προϊόντος — για τα κείμενα «στοιχεία προϊόντος» πάνω στο slide. */
+export async function heroProductFactsAction(id: string): Promise<{ brand: string; title: string; price: number | null } | null> {
+  await requirePermission(PERM);
+  const r = await db.product.findUnique({ where: { id }, select: { title: true, price: true, brand: { select: { name: true } } } });
+  return r ? { brand: r.brand?.name ?? "", title: r.title, price: r.price ?? null } : null;
+}
+
+/** Οι προσφορές που έχουν δική τους λίστα προϊόντων — για την επιλογή «Από ποια λίστα» στην προσθήκη προϊόντος. */
+export async function heroProductListsAction(): Promise<{ id: string; label: string; campaignId: string | null }[]> {
+  await requirePermission(PERM);
+  const rows = await db.promotion.findMany({ where: { status: { in: ["draft", "active", "scheduled", "paused", "pending"] }, targets: { some: { kind: "product", exclude: false } } }, orderBy: { updatedAt: "desc" }, take: 40, select: { id: true, code: true, name: true, campaignId: true, _count: { select: { targets: { where: { kind: "product", exclude: false } } } } } });
+  return rows.map((r) => ({ id: r.id, label: `${r.name} · ${r._count.targets} προϊόντα (${r.code})`, campaignId: r.campaignId }));
+}
+
+/** Με `promotionId`: μόνο τα προϊόντα της λίστας αυτής της προσφοράς (χωρίς λέξη = όλη η λίστα). */
+export async function searchHeroProductsAction(q: string, promotionId?: string | null): Promise<(ProductInfo & { id: string; sku: string })[]> {
   await requirePermission(PERM);
   const s = q.trim();
-  if (s.length < 2) return [];
+  if (s.length < 2 && !promotionId) return [];
+  // shortcut: μόνο προϊόντα που μπήκαν ένα-ένα ή από Excel· προσφορά σε ολόκληρη κατηγορία/μάρκα δεν δίνει λίστα εδώ
+  const ids = promotionId ? (await db.promotionTarget.findMany({ where: { kind: "product", exclude: false, promotionId }, select: { refId: true }, take: 500 })).map((t) => t.refId) : null;
+  if (ids && !ids.length) return [];
   const rows = await db.product.findMany({
-    where: { active: true, OR: [{ title: { contains: s, mode: "insensitive" } }, { sku: { contains: s, mode: "insensitive" } }] },
-    take: 12, orderBy: { title: "asc" },
+    where: { active: true, ...(ids ? { id: { in: ids } } : {}), ...(s.length >= 2 ? { OR: [{ title: { contains: s, mode: "insensitive" } }, { sku: { contains: s, mode: "insensitive" } }] } : {}) },
+    take: ids ? 300 : 12, orderBy: { title: "asc" },
     select: { id: true, title: true, sku: true, slug: true, price: true, media: { where: { hidden: false, kind: "image" }, orderBy: { sortNo: "asc" }, take: 1, select: { url: true } } },
   });
   const cuts = await (await import("@/lib/promo/banner-cutouts")).bannerCutouts(rows.map((r) => r.id)).catch(() => new Map<string, string>());

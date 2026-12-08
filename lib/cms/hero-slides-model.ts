@@ -79,7 +79,12 @@ export interface ProductInfo { title: string; slug: string; cutout: string | nul
  */
 export const HERO_FIXED = [["kicker", "Ετικέτα"], ["title", "Μεγάλος τίτλος"], ["body", "Κείμενο ή τιμή"], ["buttons", "Κουμπιά"], ["bullets", "Σημεία κάτω"]] as const;
 export type HeroFixed = (typeof HERO_FIXED)[number][0];
-export type CanvasKind = "text" | "image" | "video" | "sticker" | "button" | "area";
+export type CanvasKind = "text" | "image" | "video" | "sticker" | "button" | "area" | "products";
+/** Slider προϊόντων στον καμβά: όσα προϊόντα δείχνει το πολύ, και ένα προϊόν του όπως το βλέπει ο πελάτης (λύνεται στη στιγμή, δεν αποθηκεύεται). */
+export const MAX_SLIDER_PRODUCTS = 8;
+export interface SliderProduct { id: string; title: string; href: string; image: string | null; cutout: boolean; price: number | null; wasPrice?: number | null }
+/** Τα προϊόντα του slider με τη σειρά τους και τα τωρινά στοιχεία του καταλόγου· όποιο δεν υπάρχει πια, φεύγει. */
+export const sliderProducts = (ids: string[], infos: Record<string, ProductInfo>): SliderProduct[] => ids.flatMap((id) => { const p = infos[id]; return p ? [{ id, title: p.title, href: `/proion/${p.slug}`, image: p.cutout ?? p.photo ?? null, cutout: !!p.cutout && p.cutout !== p.photo, price: p.price, wasPrice: p.wasPrice ?? null }] : []; });
 /** Σχήματα της «Περιοχής φόντου» και το CSS τους (γωνίες ή κόψιμο). */
 export const AREA_SHAPES = [["rect", "Ορθογώνιο"], ["circle", "Κύκλος / οβάλ"], ["arch", "Αψίδα"], ["slant-r", "Λοξό δεξιά"], ["slant-l", "Λοξό αριστερά"]] as const;
 export type AreaShape = (typeof AREA_SHAPES)[number][0];
@@ -157,18 +162,28 @@ export interface HeroCanvasElement {
   frame?: boolean;
   /** image από προϊόν καταλόγου (για το κουμπί «Αφαίρεση φόντου» ειδικά για προϊόντα) */
   productId?: string;
+  /** text: γράφει στοιχείο προϊόντος (μάρκα / όνομα / τιμή) — `factOf` = id του προϊόντος· με «Άλλαξε προϊόν» ξαναγράφεται */
+  factOf?: string;
+  fact?: "brand" | "title" | "price";
   /** image: id του αρχείου στη βιβλιοθήκη μέσων (για το κουμπί «Αφαίρεση φόντου») */
   assetId?: string;
   /** sticker: κλειδί από τη συλλογή stickers (/admin/stickers) */
   stickerKey?: string;
   /** sticker: ο σχεδιασμός του — λυμένο στη στιγμή (δεν αποθηκεύεται, γεμίζει το toHeroSlide/ο editor από το κλειδί) */
   stickerParams?: StickerParams;
+  /** products: ποια προϊόντα του καταλόγου εναλλάσσονται (με τη σειρά) και κάθε πόσα δευτερόλεπτα (2…15) */
+  productIds?: string[];
+  interval?: number;
+  /** products: μορφή κάρτας· χωρίς τιμή = ημιδιάφανη για σκούρο φόντο, «white» = λευκή με σκούρα γράμματα */
+  card?: "white";
+  /** products: τα προϊόντα λυμένα στη στιγμή (δεν αποθηκεύεται, γεμίζει το toHeroSlide ώστε η τιμή να είναι πάντα η τωρινή) */
+  products?: SliderProduct[];
   /** παράκαμψη για το κινητό (κάτω από το breakpoint @md) — ό,τι δεν δίνεται κληρονομεί την τιμή του desktop από πάνω */
   mobile?: { x?: number; y?: number; s?: number; rot?: number; w?: number };
   /** δική του θέση σε tablet (banners): όπως το mobile, πάνω στη βάση του υπολογιστή. Κενό = ακολουθεί τον υπολογιστή. */
   tablet?: { x?: number; y?: number; s?: number; rot?: number; w?: number };
 }
-const CANVAS_KINDS: CanvasKind[] = ["text", "image", "video", "sticker", "button", "area"];
+const CANVAS_KINDS: CanvasKind[] = ["text", "image", "video", "sticker", "button", "area", "products"];
 
 /** Μπαίνει λευκή κάρτα πίσω από την εικόνα; Εικόνες της βιβλιοθήκης (PNG/SVG με διαφάνεια) μένουν όπως είναι. */
 /** drop-shadow και όχι box-shadow: ακολουθεί το περίγραμμα μιας διαφανούς εικόνας, όχι το κουτί της */
@@ -309,7 +324,8 @@ export function validateSlide(s: HeroSlideDoc): SlideIssue[] {
   if (s.postSlug) return s.from && s.to && s.to < s.from ? [{ field: "dates", message: "Η τελευταία ημέρα είναι πριν από την πρώτη." }] : [];
   const hid = (k: HeroFixed) => !!s.hide?.includes(k);
   if (!hid("title") && !s.title.some((t) => t.trim())) out.push({ field: "title", message: "Γράψε τουλάχιστον μία γραμμή στον μεγάλο τίτλο." });
-  if (!s.image.url) out.push({ field: "image", message: "Διάλεξε φωτογραφία από τη βιβλιοθήκη." });
+  // slide σχεδιασμένο με δικά του στοιχεία («Σχεδίαση») στέκει και χωρίς φωτογραφία φόντου
+  if (!s.image.url) { if (!s.canvas?.length) out.push({ field: "image", message: "Διάλεξε φωτογραφία από τη βιβλιοθήκη." }); }
   else if (!s.image.alt.trim()) out.push({ field: "image", message: "Γράψε τι δείχνει η φωτογραφία (για χρήστες με αναγνώστη οθόνης και για τη Google)." });
   if (hid("buttons")) { /* κρυμμένα κουμπιά: δεν ζητάμε κείμενο και σύνδεσμο */ }
   else if (!s.primary.label.trim() || !s.primary.href.trim()) out.push({ field: "primary", message: "Το κύριο κουμπί θέλει κείμενο και σύνδεσμο." });
@@ -367,7 +383,9 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
     if (o.kind === "sticker" && (!stickerKey || !/^[a-z0-9-]+$/.test(stickerKey))) continue;
     const content = o.kind === "sticker" ? stickerKey : str(o.content, o.kind === "text" || o.kind === "button" ? 120 : 500);
     // περιοχή φόντου: στέκει και μόνο με χρώμα, χωρίς εικόνα
-    if (!content && o.kind !== "area") continue;
+    const productIds = o.kind === "products" && Array.isArray(o.productIds) ? [...new Set(o.productIds.filter((x): x is string => typeof x === "string" && !!x).map((x) => str(x, 60)))].slice(0, MAX_SLIDER_PRODUCTS) : [];
+    if (o.kind === "products" && !productIds.length) continue;
+    if (!content && o.kind !== "area" && o.kind !== "products") continue;
     if ((o.kind === "image" || o.kind === "video" || (o.kind === "area" && content)) && !HREF.test(content)) continue;
     const href = o.kind === "button" ? str(o.href, 300) : "";
     if (o.kind === "button" && (!href || !HREF.test(href))) continue;
@@ -377,6 +395,7 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
       content,
       ...(o.kind === "sticker" ? { stickerKey } : {}),
       ...(o.kind === "button" ? { href } : {}),
+      ...(o.kind === "products" ? { productIds, interval: Math.round(clamp(o.interval, 2, 15, 4)), ...(o.card === "white" ? { card: "white" as const } : {}) } : {}),
       x: Math.round(clamp(o.x, -150, 250, 50) * 10) / 10,
       y: Math.round(clamp(o.y, -150, 250, 50) * 10) / 10,
       s: Math.round(clamp(o.s, 0.05, 12, 1) * 100) / 100,
@@ -412,6 +431,7 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
       ...(o.kind === "image" && typeof o.frame === "boolean" ? { frame: o.frame } : {}),
       ...(o.kind === "image" && typeof o.assetId === "string" && o.assetId ? { assetId: str(o.assetId, 40) } : {}),
       ...(o.kind === "image" && typeof o.productId === "string" && o.productId ? { productId: str(o.productId, 60) } : {}),
+      ...(o.kind === "text" && typeof o.factOf === "string" && o.factOf && (o.fact === "brand" || o.fact === "title" || o.fact === "price") ? { factOf: str(o.factOf, 60), fact: o.fact } : {}),
       ...(["mobile", "tablet"] as const).reduce<Pick<HeroCanvasElement, "mobile" | "tablet">>((acc, dev) => {
         const m = obj(o[dev]) as Partial<Record<"x" | "y" | "s" | "rot" | "w", unknown>>;
         const mobile: NonNullable<HeroCanvasElement["mobile"]> = {};
@@ -498,13 +518,13 @@ export function normalizeDoc(input: unknown): HeroDoc {
  * `stickers`: σχέδιο ανά κλειδί (/admin/stickers) για τα στοιχεία sticker του καμβά — λύνεται απ' έξω (server: ανά
  * κλειδί· browser: όλη η συλλογή μία φορά) γιατί το ίδιο το `toHeroSlide` μένει καθαρή συνάρτηση χωρίς βάση.
  */
-export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null, stickers?: Record<string, StickerParams>, a?: ArticleInfo | null): HeroSlide {
+export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null, stickers?: Record<string, StickerParams>, a?: ArticleInfo | null, /** τα προϊόντα των sliders του καμβά */ infos?: Record<string, ProductInfo>): HeroSlide {
   return {
     article: a ? { href: `/blog/${a.slug}`, cover: a.cover, minutes: a.minutes, category: a.category, title: a.title, excerpt: a.excerpt } : undefined,
     id: s.id, kicker: s.kicker, accentColor: s.accentColor ?? undefined, bgColor: s.bgColor ?? undefined, title: s.title.filter((t) => t.trim()), body: s.body,
     primary: s.primary, secondary: s.secondary ?? undefined, bullets: s.bullets.filter((b) => b.trim()), hide: s.hide?.length ? s.hide : undefined,
     image: s.image.url, alt: s.image.alt, imageMobile: s.imageMobile?.url, video: s.video?.url,
     cutout: p?.cutout ?? s.cutout ?? undefined, productHref: p ? `/proion/${p.slug}` : s.productHref ?? undefined, price: p?.price ?? undefined, wasPrice: p?.wasPrice ?? undefined,
-    canvas: s.canvas?.length ? s.canvas.map((el) => (el.kind === "sticker" && el.stickerKey ? { ...el, stickerParams: stickers?.[el.stickerKey] ?? el.stickerParams } : el)) : undefined,
+    canvas: s.canvas?.length ? s.canvas.map((el) => (el.kind === "sticker" && el.stickerKey ? { ...el, stickerParams: stickers?.[el.stickerKey] ?? el.stickerParams } : el.kind === "products" ? { ...el, products: sliderProducts(el.productIds ?? [], infos ?? {}) } : el)) : undefined,
   };
 }

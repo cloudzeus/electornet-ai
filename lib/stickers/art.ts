@@ -4,7 +4,7 @@
  * εφαρμόζονται σε όλα. Το κείμενο του sticker μπαίνει στην περιοχή `text` (μονάδες του viewBox). Χωρίς κείμενο μέσα στο
  * σχήμα: το ίδιο σχήμα γίνεται «−20%», «Νέο», «Δώρο»… Καθαρό δεδομένο, χωρίς εξαρτήσεις — τρέχει σε server και browser.
  */
-export interface StickerArt { id: string; name: string; w: number; h: number; body: string; text: { x: number; y: number; w: number; h: number }; recolor: boolean }
+export interface StickerArt { id: string; name: string; w: number; h: number; body: string; text: { x: number; y: number; w: number; h: number }; recolor: boolean; /** εικόνα που ανέβηκε (PNG / WebP) στο CDN μας αντί για vector σχήμα */ img?: string }
 export interface ArtPreset { art: StickerArt; palette: { fill: string; fill2: string | null; accent: string; color: string }; lines: [string, string?]; tags: string[] }
 
 const f = (n: number) => n.toFixed(1);

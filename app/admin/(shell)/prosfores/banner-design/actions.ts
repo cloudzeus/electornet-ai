@@ -1,5 +1,6 @@
 "use server";
 
+import { shapesOf } from "@/lib/promo/place-core";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -60,7 +61,7 @@ export async function designImpactAction(key: string, design: BannerDesign): Pro
  * Αποθήκευση σχεδίου. `key` κενό = νέο σχέδιο (το κλειδί βγαίνει από το όνομα)· αλλιώς ενημερώνεται το υπάρχον ΚΑΙ κάθε ζώνη
  * που το ακολουθεί παίρνει τις αλλαγές, εκτός από όσα props έχει αλλάξει η ίδια ή ορίζει η καμπάνια της.
  */
-export async function saveDesignAction(input: { key: string | null; name: string; help: string; design: BannerDesign }): Promise<{ ok: true; key: string; zones: number } | { ok: false; error: string }> {
+export async function saveDesignAction(input: { key: string | null; name: string; help: string; design: BannerDesign; shapes?: string[] }): Promise<{ ok: true; key: string; zones: number } | { ok: false; error: string }> {
   const user = await requirePermission(PERM);
   const name = input.name.trim().slice(0, 60), d = normalizeBannerDesign(input.design);
   if (name.length < 2) return { ok: false, error: "Δώσε όνομα στο σχέδιο (τουλάχιστον 2 χαρακτήρες)." };
@@ -72,7 +73,7 @@ export async function saveDesignAction(input: { key: string | null; name: string
   if (!input.key && exists) return { ok: false, error: `Υπάρχει ήδη σχέδιο με όνομα «${name}». Δώσε άλλο όνομα.` };
   if (input.key && !exists) return { ok: false, error: "Το σχέδιο δεν υπάρχει πια. Αποθήκευσέ το ως νέο σχέδιο." };
   const plan = input.key ? await planDesign(input.key, design) : [];
-  const data = { name, help: input.help.trim().slice(0, 160), look: lookOf(design), design } as unknown as Prisma.InputJsonValue;
+  const data = { name, help: input.help.trim().slice(0, 160), shapes: shapesOf(input.shapes), look: lookOf(design), design } as unknown as Prisma.InputJsonValue;
   await db.cmsDocument.upsert({ where, update: { data, updatedBy: user.id }, create: { collection: TPL, key: id, locale: "el", data, updatedBy: user.id } });
   await audit(user.id, input.key ? "banner-design.update" : "banner-design.create", "CmsDocument", id, null, { name });
   return { ok: true, key: `d:${id}`, zones: await apply(user.id, plan, "ad.design-sync") };

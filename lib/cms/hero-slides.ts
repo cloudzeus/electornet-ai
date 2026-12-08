@@ -80,18 +80,18 @@ async function productInfosFresh(ids: string[]): Promise<Record<string, ProductI
 }
 
 async function resolve(slides: HeroSlideDoc[]): Promise<HeroSlide[]> {
-  const info = await productInfos([...new Set(slides.map((s) => s.productId).filter((x): x is string => !!x))]);
+  const info = await productInfos([...new Set(slides.flatMap((s) => [s.productId, ...(s.canvas ?? []).flatMap((el) => el.productIds ?? [])]).filter((x): x is string => !!x))]);
   const arts = await articleInfos([...new Set(slides.map((s) => s.postSlug).filter((x): x is string => !!x))]);
   const keys = [...new Set(slides.flatMap((s) => (s.canvas ?? []).map((el) => el.stickerKey).filter((k): k is string => !!k)))];
   const stickerList = await Promise.all(keys.map(async (k) => [k, await bannerSticker(k)] as const));
   const stickers = Object.fromEntries(stickerList.filter(([, v]) => v !== null)) as Record<string, StickerParams>;
   return slides.flatMap((s) => {
-    if (!s.postSlug) return [toHeroSlide(s, s.productId ? info[s.productId] ?? null : null, stickers)];
+    if (!s.postSlug) return [toHeroSlide(s, s.productId ? info[s.productId] ?? null : null, stickers, null, info)];
     // το άρθρο αποσύρθηκε ή σβήστηκε: το slide φεύγει αντί να βγει χωρίς τίτλο και φωτογραφία
     const a = arts[s.postSlug];
     if (!a) return [];
     const d = withArticle(s, a);
-    return [toHeroSlide(d, d.productId ? info[d.productId] ?? null : null, stickers, a)];
+    return [toHeroSlide(d, d.productId ? info[d.productId] ?? null : null, stickers, a, info)];
   });
 }
 

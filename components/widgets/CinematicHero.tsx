@@ -5,10 +5,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Image from "@/components/ui/Image";
 import { getImageProps } from "next/image";
 import Link from "next/link";
-import { Pause, Play, ArrowRight } from "lucide-react";
+import { Pause, Play, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import gsap from "gsap";
 import type { HeroSlide } from "@/lib/data/types";
-import type { CanvasDevice, HeroCanvasElement, HeroTileDesign } from "@/lib/cms/hero-slides-model";
+import type { CanvasDevice, HeroCanvasElement, HeroTileDesign, SliderProduct } from "@/lib/cms/hero-slides-model";
 import { AREA_CSS, TILE_W, CANVAS_FONTS, CANVAS_SHADOWS, canvasElFor, canvasFramed, canvasImageW, patchCanvasEl } from "@/lib/cms/hero-slides-model";
 import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
 import { StickerSvg } from "@/components/stickers/StickerSvg";
@@ -42,6 +42,7 @@ const c = copyOf("hero");
  */
 function HeroBackdrop({ s, first }: { s: HeroSlide; first: boolean }) {
   const cls = "object-cover opacity-25 scale-105";
+  if (!s.image) return null; // σχεδιασμένο slide χωρίς φωτογραφία φόντου: μένει το χρώμα του hero
   if (!s.imageMobile) return <Image src={s.image} alt="" fill preload={first} sizes="(max-width: 1024px) 100vw, 66vw" className={cls} unoptimized={s.image.startsWith("http")} />;
   const common = { alt: "", fill: true, sizes: "(max-width: 767px) 100vw, 66vw", fetchPriority: first ? ("high" as const) : undefined };
   const desktop = getImageProps({ ...common, src: s.image, unoptimized: s.image.startsWith("http") }).props;
@@ -216,12 +217,12 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit, uni
   // σε πραγματικό ποντίκι/trackpad (όχι στον αυτοματισμό δοκιμών) το native «σύρε το επιλεγμένο κείμενο» του browser
   // (dragstart) μπορεί να «κλέψει» το gesture πριν προλάβει το δικό μας pointer-drag· το μπλοκάρουμε ρητά.
   const noNativeDrag = edit ? { "data-cel": "", draggable: false as const, onDragStart: (e: React.DragEvent) => e.preventDefault() } : {};
-  const handles = <>{rad?.node}{ol?.node}<EditHandles s={el.s} selected={selected} locked={el.locked} label={el.productId ? "Προϊόν" : { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί", area: "Περιοχή φόντου" }[el.kind]} onResize={resizeFrom} onRotate={rotateFrom} sides={el.kind === "area"} /></>;
+  const handles = <>{rad?.node}{ol?.node}<EditHandles s={el.s} selected={selected} locked={el.locked} label={el.productId ? "Προϊόν" : { text: "Κείμενο", image: "Εικόνα", video: "Βίντεο", sticker: "Sticker", button: "Κουμπί", area: "Περιοχή φόντου", products: "Προϊόντα" }[el.kind]} onResize={resizeFrom} onRotate={rotateFrom} sides={el.kind === "area"} /></>;
   if (el.kind === "text") {
     const font = CANVAS_FONTS.find((f) => f.key === el.font)?.css ?? CANVAS_FONTS[0].css;
     // edit mode: αόρατο «περιθώριο» γύρω από το κείμενο μεγαλώνει την περιοχή σύρσιμου (δύσκολο να «πιάσεις» λεπτό
     // κείμενο ακριβώς πάνω στα γράμματα) — content-box ώστε να ΜΗΝ τρώει το πλάτος που όρισε ο διαχειριστής (el.w)
-    const txt = sx({ fontFamily: font, fontSize: fs(el.size ?? 16), fontWeight: el.weight ?? 800, fontStyle: el.italic ? "italic" : undefined, textAlign: el.align ?? "left", color: el.color ?? "#ffffff", width: el.w ? `${el.w}%` : undefined, maxWidth: el.w ? undefined : "80cqi", whiteSpace: el.reveal === "typewriter" ? undefined : "pre-wrap", lineHeight: el.lh ?? 1.15, letterSpacing: el.ls ? `${el.ls}em` : undefined, textTransform: el.upper ? "uppercase" : undefined, ...(el.bg ? { background: el.bg, borderRadius: "0.25em" } : {}), ...(edit ? { padding: "0.5em 0.6em", boxSizing: "content-box" } : el.bg ? { padding: "0.3em 0.5em", boxSizing: "content-box" } : {}) });
+    const txt = sx({ fontFamily: font, fontSize: fs(el.size ?? 16), fontWeight: el.weight ?? 800, fontStyle: el.italic ? "italic" : undefined, textAlign: el.align ?? "left", color: el.color ?? "#ffffff", width: el.w ? `${el.w}%` : undefined, maxWidth: el.w ? undefined : "80cqi", whiteSpace: el.reveal === "typewriter" ? undefined : "pre-wrap", lineHeight: el.lh ?? 1.15, letterSpacing: el.ls ? `${el.ls}em` : undefined, textTransform: el.upper ? "uppercase" : undefined, ...(el.bg ? { background: el.bg, borderRadius: "0.25em" } : {}), ...(edit ? { padding: "0.5em 0.6em", boxSizing: "content-box" } : el.bg || el.borderColor ? { padding: "0.3em 0.5em", boxSizing: "content-box" } : {}) }); // και με σκέτο πλαίσιο: να μην ακουμπά στα γράμματα
     const inner = el.reveal === "typewriter" ? (() => {
       const chars = Math.max(1, el.content.length);
       const tw = sx({ "--eu-tw-chars": `${chars}ch`, "--eu-tw-steps": chars });
@@ -243,18 +244,31 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit, uni
     const fill = sx({ backgroundColor: el.bg ?? (el.content ? undefined : "#f1c400"), ...(el.content ? { backgroundImage: `url("${el.content.replace(/["\\\n]/g, "")}")`, backgroundRepeat: rep === "x" ? "repeat-x" : rep === "y" ? "repeat-y" : rep === "xy" ? "repeat" : "no-repeat", backgroundSize: rep === "y" ? `auto ${t}%` : rep ? `${t}% auto` : "cover", backgroundPosition: "center" } : {}), ...AREA_CSS[el.shape ?? "rect"] });
     // επανάληψη σε μία κατεύθυνση με κομμένο το διάφανο περιθώριο του αρχείου: το CSS background δεν κόβει το πλακίδιο, άρα
     // μπαίνουν αληθινά πλακίδια κολλητά το ένα στο άλλο (αλλιώς κάθε αντίγραφο αφήνει κενό όσο το περιθώριο).
-    const c = el.crop, tiles = c && el.content && (rep === "x" || rep === "y") ? (() => {
+    // μία φορά + περικοπή: αληθινή εικόνα που γεμίζει το κουτί, με το ζουμ και το σημείο που διάλεξε ο διαχειριστής
+    const c = el.crop, one = c && el.content && !rep ? (() => {
+      const cs = sx({ objectPosition: `${c.x}% ${c.y}%`, transformOrigin: `${c.x}% ${c.y}%`, transform: `scale(${c.zoom})` });
+      const bgc = sx({ backgroundColor: el.bg, ...AREA_CSS[el.shape ?? "rect"] });
+      return <span aria-hidden className={`absolute inset-0 rounded-[inherit] overflow-hidden ${bgc.className} ${animSx?.className ?? ""}`}>{bgc.node}{cs.node}<Image src={el.content} alt="" fill sizes="100vw" className={`object-cover ${cs.className}`} unoptimized={unopt} /></span>;
+    })() : null;
+    const tiles = c && el.content && (rep === "x" || rep === "y") ? (() => {
       const tile = sx(rep === "x" ? { flex: `0 0 ${t}%`, aspectRatio: String(c.ar) } : { flex: `0 0 ${t}%`, aspectRatio: String(c.ar), height: `${t}%` });
       const cs = sx({ objectPosition: `${c.x}% ${c.y}%`, transformOrigin: `${c.x}% ${c.y}%`, transform: `scale(${c.zoom})` });
       const bgc = sx({ backgroundColor: el.bg, ...AREA_CSS[el.shape ?? "rect"] });
       return <span aria-hidden className={`absolute inset-0 rounded-[inherit] overflow-hidden flex ${rep === "y" ? "flex-col" : ""} items-center justify-center ${bgc.className} ${animSx?.className ?? ""}`}>{bgc.node}{tile.node}{cs.node}{Array.from({ length: Math.ceil(100 / t) + 2 }, (_, i) => <span key={i} className={`relative overflow-hidden ${tile.className}`}><Image src={el.content} alt="" fill sizes="50vw" className={`object-cover ${cs.className}`} unoptimized={unopt} /></span>)}</span>;
     })() : null;
-    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${size.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{size.node}{fill.node}{animSx?.node}{tiles ?? <span aria-hidden className={`absolute inset-0 rounded-[inherit] ${fill.className} ${animSx?.className ?? ""}`} />}{handles}</div>;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${size.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{size.node}{fill.node}{animSx?.node}{one ?? tiles ?? <span aria-hidden className={`absolute inset-0 rounded-[inherit] ${fill.className} ${animSx?.className ?? ""}`} />}{handles}</div>;
   }
   if (el.kind === "sticker") {
     if (!el.stickerParams) return null;
     const sticker = <StickerSvg p={{ ...el.stickerParams, rotate: 0, animation: "none" }} id={`hc-${el.id}`} />;
     return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{animSx ? <span className={animSx.className}>{animSx.node}{sticker}</span> : sticker}{handles}</div>;
+  }
+  if (el.kind === "products") {
+    // στο site, slider χωρίς κανένα διαθέσιμο προϊόν δεν ζωγραφίζεται· στον editor μένει πλαίσιο για να το πιάνεις
+    if (!el.products?.length && !edit) return null;
+    const box = sx({ width: "max(9rem, 24cqi)" });
+    const slider = el.products?.length ? <ProductsSlider items={el.products} interval={el.interval ?? 4} still={reducedMotion} edit={!!edit} white={el.card === "white"} /> : <span className="grid place-items-center aspect-[3/4] rounded-xl border-2 border-dashed border-white/60 text-white text-center p-2 text-[length:var(--fs-13)]">Πρόσθεσε προϊόντα από τις ρυθμίσεις δεξιά</span>;
+    return <div ref={ref} onPointerDown={onDown} {...noNativeDrag} className={`absolute ${pos.className} ${box.className} ${editCls} ${rad?.className ?? ""}`}>{pos.node}{box.node}{animSx ? <div className={animSx.className}>{animSx.node}{slider}</div> : slider}{handles}</div>;
   }
   if (el.kind === "video") {
     const box = sx({ width: "32cqi", aspectRatio: "16/9", borderRadius: "0.75rem" });
@@ -280,6 +294,46 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit, uni
       {pos.node}{box.node}
       {animSx ? <div className={`relative size-full ${animSx.className}`}>{animSx.node}{image}</div> : image}
       {handles}
+    </div>
+  );
+}
+
+/** Slider προϊόντων του καμβά: ένα προϊόν τη φορά, εναλλαγή με σβήσιμο. Όλες οι κάρτες στο ίδιο κελί, ώστε το κουτί
+ * να έχει πάντα το ύψος της ψηλότερης και να μη «χοροπηδά». Με «λιγότερη κίνηση» μένει στο πρώτο. */
+function ProductsSlider({ items, interval, still, edit, white }: { /** λευκή κάρτα με σκούρα γράμματα, για ανοιχτό φόντο */ white?: boolean; items: SliderProduct[]; interval: number; still: boolean; /** στον editor η κάρτα δεν είναι σύνδεσμος: το κλικ την επιλέγει */ edit?: boolean }) {
+  const [i, setI] = useState(0);
+  const n = items.length, cur = i % n;
+  const Card = (edit ? "div" : Link) as React.ElementType;
+  // το `i` στις εξαρτήσεις: μετά από βελάκι ο χρόνος ξεκινά από την αρχή, ώστε να μην αλλάξει αμέσως ξανά
+  useEffect(() => {
+    if (still || n < 2) return;
+    const t = setInterval(() => setI((x) => (x + 1) % n), interval * 1000);
+    return () => clearInterval(t);
+  }, [still, n, interval, i]);
+  // βελάκι: 44px περιοχή αφής γύρω από μικρό κύκλο· το pointerdown δεν φτάνει στον καμβά, αλλιώς ο editor θα έσερνε το στοιχείο
+  const arrow = (dir: -1 | 1) => (
+    <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setI((x) => (x + dir + n) % n); }} aria-label={dir < 0 ? "Προηγούμενο προϊόν" : "Επόμενο προϊόν"} className={`absolute top-[38%] -translate-y-1/2 z-[1] grid place-items-center size-11 cursor-pointer ${dir < 0 ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2"}`}>
+      <span className={`grid place-items-center size-7 rounded-full shadow-md ${white ? "bg-eu-navy text-white" : "bg-white text-eu-navy"}`}>{dir < 0 ? <ChevronLeft className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}</span>
+    </button>
+  );
+  return (
+    <div className="grid gap-[0.8cqi] rounded-[inherit]">
+      <div className="relative grid rounded-[inherit]">
+        {n > 1 && arrow(-1)}{n > 1 && arrow(1)}
+        {items.map((p, k) => (
+          <Card key={p.id} {...(edit ? {} : { href: p.href, tabIndex: k === cur ? undefined : -1 })} aria-hidden={k !== cur || undefined} className={`[grid-area:1/1] grid content-start gap-[0.7cqi] rounded-xl p-[1.2cqi] no-underline ${white ? "bg-white text-eu-ink shadow-lg" : "bg-white/10 ring-1 ring-inset ring-white/25 text-white"} transition-opacity duration-500 motion-reduce:transition-none ${k === cur ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+            <span className={`relative block aspect-square ${p.cutout ? "" : "rounded-lg bg-white"}`}>{p.image && <Image src={p.image} alt="" fill sizes="(max-width: 1024px) 40vw, 24vw" className={`object-contain ${p.cutout ? "eu-cutout-shadow-dark" : "p-[6%]"}`} unoptimized={p.image.startsWith("http")} />}</span>
+            <span className="font-bold leading-tight line-clamp-2 text-[length:max(0.75rem,1.15cqi)]">{p.title}</span>
+            {p.price ? (
+              <span className="flex flex-wrap items-baseline gap-x-[0.7cqi]">
+                <b className={`font-heading font-extrabold leading-none tabular-nums text-[length:max(1.0625rem,2cqi)] ${white ? "text-eu-navy" : "text-eu-yellow"}`}><Price value={p.price} /></b>
+                {p.wasPrice && p.wasPrice > p.price ? <s className={`tabular-nums ${white ? "text-eu-ink-3" : "text-white/80"} text-[length:max(0.75rem,1.05cqi)]`}><span className="sr-only">Αρχική τιμή </span>{priceLong(p.wasPrice)}</s> : null}
+              </span>
+            ) : null}
+          </Card>
+        ))}
+      </div>
+      {n > 1 && <div aria-hidden className="flex justify-center gap-1">{items.map((p, k) => <span key={p.id} className={`h-1 rounded-full transition-all ${k === cur ? "w-4 bg-eu-yellow" : "w-1.5 bg-white/50"}`} />)}</div>}
     </div>
   );
 }

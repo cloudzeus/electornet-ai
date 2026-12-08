@@ -85,6 +85,27 @@ export async function createStickerFromSvg(fileName: string, svg: string): Promi
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Μη έγκυρο SVG." }; }
 }
 
+/** Sticker από εικόνα (PNG / WebP) που μόλις ανέβηκε στα media: μόνο διεύθυνση του δικού μας CDN. Το κείμενο μπαίνει από πάνω. */
+export async function createStickerFromImage(fileName: string, url: string, w: number, h: number): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const user = await requirePermission("catalog.promos.write");
+  const { allowedCdnUrl, cdnHosts } = await import("@/lib/security/url-allow");
+  const { getBunny } = await import("@/lib/media/cdn");
+  const src = allowedCdnUrl(url, cdnHosts((await getBunny()).cdnUrl));
+  if (!src || !(w > 0 && h > 0 && w <= 8000 && h <= 8000)) return { ok: false, error: "Η εικόνα δεν είναι από τη βιβλιοθήκη media." };
+  const { DEFAULT_STICKER, stickerKeyFromName } = await import("@/lib/stickers/model");
+  const name = fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").trim().slice(0, 80) || "Sticker";
+  const base = stickerKeyFromName(name) || "sticker";
+  let key = base;
+  for (let i = 2; await db.sticker.findUnique({ where: { key } }); i++) key = `${base}-${i}`;
+  const href = String(src).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const art = { id: "upload", name, w: Math.round(w), h: Math.round(h), body: "", recolor: false, img: String(src), text: { x: w * 0.15, y: h * 0.2, w: w * 0.7, h: h * 0.6 } };
+  const params = { ...DEFAULT_STICKER, shape: "art" as const, art, size: w / h > 1.6 ? 150 : 110, rotate: 0, shadow: false, lines: [], icon: "none" as const, animation: "none" as const, position: "tl" as const };
+  const row = await db.sticker.create({ data: { key, name, params: params as object, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${art.w} ${art.h}"><image href="${href}" width="${art.w}" height="${art.h}"/></svg>`, createdBy: user.id } });
+  await audit(user.id, "sticker.upload", "Sticker", row.id, null, { key, name, url: String(src) });
+  revalidatePath("/admin/stickers");
+  return { ok: true, id: row.id };
+}
+
 /** Τα ενεργά stickers για επιλογή (προσφορά, ετικέτα, καρτέλα προϊόντος). */
 export async function stickerOptions(): Promise<{ id: string; key: string; name: string; params: StickerParams }[]> {
   const { requireStaff } = await import("@/lib/rbac/guard");

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_BANNER_DESIGN as D, normalizeBannerDesign } from "./banner-design";
-import { applyProps, baseProps, cleanProps, diffProps, encodeProps, getProp, parseProps, propOrigin, propsOf, rebase, zoneFromDesign } from "./banner-props";
+import { BANNER_PROPS, applyProps, baseProps, cleanProps, diffProps, encodeProps, getProp, parseProps, propOrigin, propsOf, rebase, zoneFromDesign } from "./banner-props";
 
 test("props: διάβασμα και γράψιμο περνούν από τον έλεγχο του σχεδίου", () => {
   const d = applyProps(D, { "bg.color": "#FF0000", "products.perRow": 99, "products.perRowTablet": 3, ink: "dark", nope: 1, title: "x".repeat(200) });
@@ -46,4 +46,17 @@ test("αντιγραφή και επικόλληση props", () => {
   assert.deepEqual(cleanProps({ ink: "purple", "bg.image": "javascript:alert(1)", zzz: 1 }), { ink: "light", "bg.image": null });
   // ολόκληρο σχέδιο banner γίνεται δεκτό
   assert.ok(parseProps(JSON.stringify(src)).ok);
+});
+
+test("props: ύψος ανά συσκευή και τυπογραφία περνούν από applyProps / getProp και σβήνουν με null", () => {
+  const d = applyProps(D, { "height.desktop": 320, "type.title": { size: 3, unit: "rem", weight: 800 } });
+  assert.equal(getProp(d, "height.desktop"), 320); assert.deepEqual(getProp(d, "type.title"), { size: 3, unit: "rem", weight: 800 });
+  const back = applyProps(d, { "height.desktop": null, "type.title": null });
+  assert.ok(!("height" in back) && !("type" in back));
+});
+
+test("hide: είναι prop του σχεδίου, άρα περνά στα banners που το ακολουθούν", () => {
+  assert.ok(BANNER_PROPS.some((s) => s.path === "hide" && s.kind === "hidden"));
+  assert.deepEqual(applyProps(D, { hide: ["products"] }).hide, ["products"]);
+  assert.equal("hide" in applyProps({ ...D, hide: ["products"] }, { hide: null }), false);
 });

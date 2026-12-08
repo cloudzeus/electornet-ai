@@ -1,4 +1,4 @@
-import { BANNER_ANIMS, BG_POSITIONS, BG_ZOOMS, DEFAULT_BANNER_DESIGN, MAX_BANNER_PRODUCTS, PER_ROW, POST_STYLES, PRICE_SHAPES, STICKER_POSITIONS, TILE_ANIMS, normalizeBannerDesign, type BannerDesign } from "./banner-design";
+import { BANNER_ANIMS, BG_POSITIONS, BG_FITS, BG_ZOOMS, DEFAULT_BANNER_DESIGN, MAX_BANNER_PRODUCTS, PER_ROW, POST_STYLES, PRICE_SHAPES, STICKER_POSITIONS, TILE_ANIMS, normalizeBannerDesign, type BannerDesign, TEXT_KEYS, TEXT_LABELS, type TextType } from "./banner-design";
 
 /**
  * Τα props ενός banner: κάθε ρύθμιση της εμφάνισής του με ένα όνομα («bg.color», «products.perRow»…), ώστε να
@@ -19,7 +19,9 @@ type Opt = { key: string | number | boolean | null; label: string; help?: string
 export interface PropSpec {
   path: string; label: string; group: PropGroup;
   /** «hidden» = ακολουθεί το σχέδιο αλλά ρυθμίζεται με σύρσιμο στον editor του banner, όχι από πεδίο */
-  kind: "choice" | "color" | "text" | "image" | "sticker" | "toggle" | "number" | "hidden";
+  kind: "choice" | "color" | "text" | "image" | "sticker" | "toggle" | "number" | "hidden"
+    /** «px» = αριθμός σε pixel, κενό = αυτόματο· «type» = τυπογραφία ενός κειμένου (TextType) */
+    | "px" | "type";
   options?: Opt[]; max?: number; min?: number; help?: string;
   /** φαίνεται μόνο όταν έχει νόημα για το σχέδιο (π.χ. «ανά σειρά» μόνο στα τετράγωνα) */
   when?: (d: BannerDesign) => boolean;
@@ -32,6 +34,8 @@ export const BANNER_PROPS: PropSpec[] = [
   { path: "bg.color", label: "Χρώμα φόντου", group: "look", kind: "color", campaign: true },
   { path: "bg.image", label: "Εικόνα φόντου", group: "look", kind: "image", campaign: true, help: "Το εικαστικό της καμπάνιας. Καλύπτει όλο το banner." },
   { path: "bg.pos", label: "Θέση εικόνας φόντου", group: "look", kind: "choice", options: BG_POSITIONS.map((p) => ({ key: p.key === "center" ? null : p.key, label: p.label })), when: (d) => !!d.bg.image, campaign: true },
+  { path: "bg.fit", label: "Γέμισμα εικόνας φόντου", group: "look", kind: "choice", options: BG_FITS.map((f) => ({ key: f.key === "cover" ? null : f.key, label: f.label })), when: (d) => !!d.bg.image, campaign: true },
+  { path: "bg.scope", label: "Εικόνα φόντου σε", group: "look", kind: "choice", options: [{ key: null, label: "Κάθε κάρτα" }, { key: "banner", label: "Όλο το banner" }], when: (d) => !!d.bg.image && d.layout === "posts", campaign: true },
   { path: "bg.zoom", label: "Μεγέθυνση εικόνας φόντου", group: "look", kind: "choice", options: BG_ZOOMS.map((z) => ({ key: z === 100 ? null : z, label: `${z} %` })), when: (d) => !!d.bg.image, campaign: true },
   { path: "bg.anim", label: "Κίνηση φόντου", group: "look", kind: "choice", options: BANNER_ANIMS, campaign: true },
   { path: "ink", label: "Χρώμα γραμμάτων", group: "look", kind: "choice", options: [{ key: "light", label: "Ανοιχτά", help: "Για σκούρο φόντο." }, { key: "dark", label: "Σκούρα", help: "Για φωτεινό φόντο." }], campaign: true },
@@ -44,11 +48,13 @@ export const BANNER_PROPS: PropSpec[] = [
   { path: "body", label: "Κείμενο", group: "text", kind: "text", max: 160 },
   { path: "cta", label: "Κουμπί", group: "text", kind: "text", max: 30 },
   { path: "products.priceLabel", label: "Λέξη πάνω από την τιμή", group: "text", kind: "text", max: 12, help: "Π.χ. «ΜΟΝΟ»." },
+  ...TEXT_KEYS.map((k): PropSpec => ({ path: `type.${k}`, label: `Γράμματα · ${TEXT_LABELS[k]}`, group: "text", kind: "type", campaign: true })),
   { path: "layout", label: "Σχήμα", group: "layout", kind: "choice", options: [{ key: "strip", label: "Λωρίδα", help: "Κείμενο και κουμπί αριστερά, προϊόντα δεξιά." }, { key: "posts", label: "Τετράγωνα", help: "Ένα τετράγωνο ανά προϊόν, όπως τα post της καμπάνιας." }] },
   { path: "slider", label: "Πώς φαίνονται", group: "layout", kind: "choice", options: [{ key: false, label: "Όλα μαζί" }, { key: true, label: "Ένα τη φορά (slider)", help: "Αλλάζει μόνο του, με βέλη και τελείες." }], when: posts },
   { path: "postStyle", label: "Στυλ τετραγώνου", group: "layout", kind: "choice", options: POST_STYLES, when: posts },
   { path: "priceShape", label: "Σχήμα τιμής", group: "layout", kind: "choice", options: PRICE_SHAPES, when: posts },
   { path: "tileAnim", label: "Κίνηση τετραγώνου", group: "layout", kind: "choice", options: TILE_ANIMS, when: posts },
+  ...([["desktop", "υπολογιστής"], ["tablet", "tablet"], ["mobile", "κινητό"]] as const).map(([k, l]): PropSpec => ({ path: `height.${k}`, label: `Ύψος banner · ${l}`, group: "layout", kind: "px", min: 80, max: 1200, help: k === "desktop" ? "Το συνολικό ύψος σε pixel. Κενό = όσο χρειάζεται το περιεχόμενο. Στα τετράγωνα είναι το ύψος κάθε τετραγώνου." : undefined })),
   { path: "products.max", label: "Πόσα προϊόντα φαίνονται", group: "layout", kind: "number", min: 1, max: MAX_BANNER_PRODUCTS },
   { path: "products.perRow", label: "Ανά σειρά · υπολογιστής", group: "layout", kind: "choice", options: PER_ROW.map((n) => ({ key: n, label: String(n) })), when: grid },
   { path: "products.perRowTablet", label: "Ανά σειρά · tablet", group: "layout", kind: "choice", options: [{ key: null, label: "Αυτόματα", help: "Βγαίνει από το «ανά σειρά» του υπολογιστή." }, ...[1, 2, 3, 4].map((n) => ({ key: n, label: String(n) }))], when: grid },
@@ -57,6 +63,7 @@ export const BANNER_PROPS: PropSpec[] = [
   { path: "products.showEnergy", label: "Ενεργειακή κλάση", group: "layout", kind: "toggle" },
   { path: "products.cutout", label: "Φωτογραφία χωρίς φόντο", group: "layout", kind: "toggle" },
   { path: "free", label: "Θέσεις στοιχείων (σύρσιμο)", group: "layout", kind: "hidden" },
+  { path: "hide", label: "Κρυμμένα στοιχεία", group: "layout", kind: "hidden" },
   { path: "holder", label: "Πλαίσιο φωτογραφίας", group: "layout", kind: "hidden" },
   { path: "canvas", label: "Ελεύθερα στοιχεία", group: "layout", kind: "hidden" },
   { path: "noProducts", label: "Χωρίς προϊόντα (μόνο το σχέδιο)", group: "layout", kind: "toggle" },
@@ -77,7 +84,7 @@ export function getProp(d: BannerDesign, path: string): PropValue {
 }
 /** Βάζει props πάνω σε ένα σχέδιο. Άγνωστα ονόματα αγνοούνται και κάθε τιμή περνά από τον έλεγχο του σχεδίου. */
 export function applyProps(d: BannerDesign, props: BannerProps): BannerDesign {
-  const o = { ...d, bg: { ...d.bg }, products: { ...d.products } } as unknown as Record<string, Record<string, PropValue> | PropValue>;
+  const o = { ...d, bg: { ...d.bg }, products: { ...d.products }, type: { ...d.type }, height: { ...d.height } } as unknown as Record<string, Record<string, PropValue> | PropValue>;
   for (const [path, v] of Object.entries(props)) {
     if (!SPEC.has(path)) continue;
     const [a, b] = path.split(".");
@@ -123,6 +130,8 @@ export function showProp(path: string, v: PropValue | undefined): string {
   const s = SPEC.get(path);
   if (!s) return String(v ?? "");
   if (s.kind === "hidden") return v && Object.keys(v as object).length ? "προσαρμοσμένο" : "του στυλ";
+  if (s.kind === "px") return v ? `${v} px` : "αυτόματο";
+  if (s.kind === "type") { const t = (v ?? {}) as TextType; return Object.keys(t).length ? [t.size != null ? `${t.size} ${t.unit ?? "px"}` : "", t.weight ? `βάρος ${t.weight}` : "", t.lh != null ? `διάστιχο ${t.lh}` : "", t.ls != null ? `διάκενο ${Math.round(t.ls * 100)} %` : "", t.shadow ? "σκιά" : "", t.upper ? "κεφαλαία" : ""].filter(Boolean).join(", ") : "του στυλ"; }
   if (s.kind === "toggle") return v ? "Ναι" : "Όχι";
   if (s.options) return s.options.find((o) => o.key === (v ?? null))?.label ?? String(v ?? "");
   if (s.kind === "image") return v ? String(v).split("/").pop()!.slice(-28) : "χωρίς εικόνα";

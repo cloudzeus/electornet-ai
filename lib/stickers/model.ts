@@ -84,6 +84,15 @@ export const STICKER_PRESETS: { key: string; name: string; params: StickerParams
   { key: "flash", name: "Flash deal", params: { ...DEFAULT_STICKER, shape: "hex", fill: "#1D428A", fill2: "#122A58", color: "#F1C400", border: "#F1C400", borderWidth: 4, rotate: 0, icon: "zap", lines: [line("Flash", { weight: 900, upper: true, spacing: 1 }), line("48 ώρες", { weight: 700 })], animation: "breathe" } },
 ];
 
+/** Το ίδιο sticker με άλλο κείμενο ή/και άλλα γράμματα πάνω του (ανά banner)· κάθε γραμμή κρατά το στυλ της αντίστοιχης γραμμής του sticker. */
+export function withStickerText(p: StickerParams, texts?: string[] | null, st?: { color?: string; scale?: number; weight?: 700 | 800 | 900; upper?: boolean } | null): StickerParams {
+  const own = texts?.some((t) => t.trim());
+  if (!own && !st) return p;
+  const lines = (own ? texts!.map((t, i) => ({ ...(p.lines[i] ?? p.lines[0] ?? line("")), text: t })) : p.lines)
+    .map((l) => ({ ...l, ...(st?.scale ? { scale: st.scale, size: 0 } : {}), ...(st?.weight ? { weight: st.weight } : {}), ...(st?.upper != null ? { upper: st.upper } : {}) }));
+  return { ...p, lines, color: st?.color ?? p.color };
+}
+
 export const stickerKeyFromName = (name: string) => name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
 /** Sticker από έτοιμο συνδυασμό της βιβλιοθήκης σχημάτων. */

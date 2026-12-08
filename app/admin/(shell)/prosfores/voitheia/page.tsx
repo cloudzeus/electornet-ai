@@ -20,7 +20,7 @@ const PAGES: { key: keyof typeof PAGE_HELP; href: string }[] = [
   { key: "list", href: "/admin/prosfores" }, { key: "calendar", href: "/admin/prosfores/imerologio" }, { key: "coupons", href: "/admin/prosfores/kouponia" },
   { key: "segments", href: "/admin/prosfores/koina" }, { key: "tags", href: "/admin/prosfores/etiketes" }, { key: "sim", href: "/admin/prosfores/prosomoiotis" },
   { key: "rules", href: "/admin/prosfores/kanones" }, { key: "report", href: "/admin/prosfores/anafores" }, { key: "landing", href: "/admin/prosfores/selides" },
-  { key: "ads", href: "/admin/prosfores/theseis" }, { key: "excel", href: "/admin/prosfores/excel" }, { key: "ermis", href: "/admin/prosfores/ermis" },
+  { key: "zones", href: "/admin/prosfores/theseis" }, { key: "ads", href: "/admin/prosfores/theseis/lista" }, { key: "excel", href: "/admin/prosfores/excel" }, { key: "ermis", href: "/admin/prosfores/ermis" },
 ];
 
 /** Κέντρο βοήθειας του διαχειριστικού προσφορών. */

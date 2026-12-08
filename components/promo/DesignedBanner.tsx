@@ -1,4 +1,5 @@
-import { BANNER_CANVAS_W, ELEMENT_ANIMS, type BannerDesign, type BannerProduct } from "@/lib/promo/banner-design";
+import { withStickerText } from "@/lib/stickers/model";
+import { BANNER_CANVAS_W, TILE_CANVAS_W, ELEMENT_ANIMS, type BannerDesign, type BannerProduct, bannerExtraCss, type BannerDevice } from "@/lib/promo/banner-design";
 import { CanvasLayer, type HeroEditCanvas } from "@/components/widgets/CinematicHero";
 import { EnergyChip } from "@/components/commerce/EnergyChip";
 import { Check } from "lucide-react";
@@ -18,17 +19,22 @@ const STICKER_POS: Record<string, string | undefined> = { tl: "left-[3%] top-[4%
  * στοιχείο με `data-drag="<κλειδί>"` μέσα του τη θέση του (κέντρο σε % του κουτιού του) και το μέγεθός του. Έτσι τα τετράγωνα
  * δεν αλλάζουν — αρκεί το attribute. Τα `translate` / `scale` είναι ξεχωριστές ιδιότητες, ώστε να μη χαλάει η κλίση (rotate) του στυλ.
  */
-function freeRules(d: BannerDesign): { className: string; node: React.ReactNode } {
+function freeRules(d: BannerDesign, device?: BannerDevice): { className: string; node: React.ReactNode } {
   const list = Object.entries(d.free ?? {});
   const h = d.holder ?? {};
   // το πλαίσιο της φωτογραφίας: μέγεθος, λευκό φόντο, περιθώριο και γέμισμα, όταν ο διαχειριστής τα άλλαξε
   const holder = [h.w != null ? `width:${h.w}%` : "", h.h != null ? `height:${h.h}%` : "", h.frame === false ? "background:transparent;box-shadow:none" : h.frame === true ? "background:#fff;border-radius:0.75rem" : "", h.pad != null ? `padding:${h.pad}%` : "", h.cover ? "object-fit:cover" : ""].filter(Boolean).join(";");
-  if (!list.length && !holder) return { className: "", node: null };
-  const cls = `fr-${[...list.map(([k, f]) => `${k}${f.x}_${f.y}_${f.s}${f.a ?? ""}`), holder].join("-").replace(/[^a-z0-9_-]/gi, "m")}`;
-  const css = list.map(([k, f]) => `.${cls} [data-drag="${k}"]{position:absolute;left:${f.x}%;top:${f.y}%;right:auto;bottom:auto;translate:-50% -50% !important;scale:${f.s} !important;z-index:5${k === "brand" || k === "title" ? ";width:100%" : ""}${f.a && ELEMENT_ANIMS[f.a] ? `;animation:${ELEMENT_ANIMS[f.a].css}` : ""}}`).join("")
+  const extra = bannerExtraCss(d, device);
+  if (!list.length && !holder && !extra) return { className: "", node: null };
+  const cls = `fr-${[...list.map(([k, f]) => `${k}${f.x}_${f.y}_${f.s}${f.a ?? ""}${f.t ? "t" : ""}${f.r ? `r${f.r}` : ""}`), holder, ...(extra ? [`x${[...extra].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`] : [])].join("-").replace(/[^a-z0-9_-]/gi, "m")}`;
+  // shortcut: τα δύο μπλοκ του οριζόντιου banner (κείμενα, προϊόντα) παίρνουν ελεύθερη θέση μόνο στη φαρδιά διάταξη· στο κινητό μένουν το ένα κάτω από το άλλο. Δική τους θέση κινητού = d.free ανά συσκευή.
+  const BLOCK: Record<string, string> = { text: ";width:43%", products: ";width:50%" };
+  const css = list.map(([k, f]) => { const rule = f.t ? `.${cls} [data-drag="${k}"]{position:relative;left:${f.x}cqw;top:${f.y}cqw;scale:${f.s} !important;${f.r ? `rotate:${f.r}deg;` : ""}z-index:5${f.a && ELEMENT_ANIMS[f.a] ? `;animation:${ELEMENT_ANIMS[f.a].css}` : ""}}` : `.${cls} [data-drag="${k}"]{position:absolute;left:${f.x}%;top:${f.y}%;right:auto;bottom:auto;translate:-50% -50% !important;scale:${f.s} !important;${f.r ? `rotate:${f.r}deg;` : ""}z-index:5${k === "brand" || k === "title" ? ";width:100%" : ""}${BLOCK[k] ?? ""}${f.a && ELEMENT_ANIMS[f.a] ? `;animation:${ELEMENT_ANIMS[f.a].css}` : ""}}`; return k in BLOCK ? `@container (min-width:36rem){${rule}}` : rule; }).join("")
+    // μπλοκ με ελεύθερη θέση βγαίνει από τη ροή: το banner κρατά το ύψος που είχε με τα προϊόντα μέσα (οι κάρτες έχουν σταθερό ύψος σε rem)
+    + (list.some(([k]) => k in BLOCK) ? `@container (min-width:36rem){.${cls}>[data-blocks]{min-height:19.875rem}}` : "")
     // όποιος έχει κλείσει τις κινήσεις στη συσκευή του βλέπει τα στοιχεία ακίνητα
     + (list.some(([, f]) => f.a) ? `@media (prefers-reduced-motion:reduce){.${cls} [data-drag]{animation:none}}` : "");
-  return { className: cls, node: <SxStyleTag id={cls} css={css + (holder ? `.${cls} [data-drag="image"]{${holder}}` : "")} /> };
+  return { className: cls, node: <SxStyleTag id={cls} css={css + (holder ? `.${cls} [data-drag="image"]{${holder}}` : "") + extra.replaceAll("§", `.${cls}`)} /> };
 }
 
 function BannerSticker({ sticker, id, className }: { sticker: StickerParams; id: string; className: string }) {
@@ -64,7 +70,8 @@ function PriceShapeBox({ d, p, className }: { d: BannerDesign; p: BannerProduct;
 }
 /** Λάμψη που περνά πάνω από το τετράγωνο (κίνηση «Λάμψη»). */
 const Shine = ({ d }: { d: BannerDesign }) => (d.tileAnim === "shine" ? <div aria-hidden className="eu-sweep -z-10" /> : null);
-type TileProps = { d: BannerDesign; p: BannerProduct; tall: boolean; /** μόνο του στο banner: σε φαρδύ χώρο γίνεται πλατύ αντί για τεράστιο τετράγωνο */ solo?: boolean; bullets: string[]; sticker?: StickerParams | null };
+type TileProps = { d: BannerDesign; p: BannerProduct; tall: boolean; /** μόνο του στο banner: σε φαρδύ χώρο γίνεται πλατύ αντί για τεράστιο τετράγωνο */ solo?: boolean; bullets: string[]; sticker?: StickerParams | null; /** στοιχεία του σχεδίου που επαναλαμβάνονται μέσα στην κάρτα */ canvas?: React.ReactNode; /** Banner Design: η κάρτα είναι ο καμβάς όπου σύρονται */ stage?: boolean };
+const STAGE = "[&>*]:pointer-events-none [&>[data-cel]]:pointer-events-auto";
 // Κάθε τετράγωνο είναι container: μεγέθη γραμμάτων, αποστάσεις και γραφικά ορίζονται σε cqw (ποσοστό του πλάτους του), με κάτω
 // όριο 11px στα γράμματα. Κάτω από 11rem πλάτος ο τίτλος κρύβεται και μένουν μάρκα, προϊόν και τιμή.
 // κλάσεις γραμμένες ολόκληρες, για να τις βρίσκει το Tailwind· το `scale` δεν πειράζει το transform των κινήσεων φόντου
@@ -75,16 +82,18 @@ const BG_POS: Record<string, string> = {
   left: "object-left origin-left", right: "object-right origin-right",
   "left-bottom": "object-left-bottom origin-bottom-left", bottom: "object-bottom origin-bottom", "right-bottom": "object-right-bottom origin-bottom-right",
 };
-const bgZoom = (d: BannerDesign) => `${BG_ZOOM[d.bg.zoom ?? 100] ?? ""} ${d.bg.pos ? BG_POS[d.bg.pos] ?? "" : ""}`;
+const BG_FIT = { fill: "object-fill!", contain: "object-contain!" };
+const bgZoom = (d: BannerDesign) => `${BG_ZOOM[d.bg.zoom ?? 100] ?? ""} ${d.bg.pos ? BG_POS[d.bg.pos] ?? "" : ""} ${d.bg.fit ? BG_FIT[d.bg.fit] : ""}`;
 
 const frame = (tall: boolean, solo?: boolean) => `eu-tile @container relative isolate block overflow-hidden rounded-2xl ${tall ? "aspect-[4/5]" : solo ? "aspect-square @2xl:aspect-[2/1] @5xl:aspect-[5/2]" : "aspect-square"} focus-visible:outline-2 focus-visible:outline-eu-blue`;
 
 /** Τετράγωνο «Λευκή κάρτα»: λευκό, γραμμή καμπάνιας πάνω, προϊόν μεγάλο, μάρκα/τίτλος κάτω αριστερά, τιμή κάτω δεξιά. */
-function CleanTile({ d, p, tall, solo, sticker }: TileProps) {
+function CleanTile({ d, p, tall, solo, sticker, canvas, stage }: TileProps) {
   const v = sx({ "--pb": d.bg.color, "--pa": d.accent, "--pk": onColor(d.bg.color) });
   const shaped = d.priceShape !== "auto";
   return (
-    <a href={p.href} className={`${frame(tall, solo)} bg-white text-eu-ink border border-eu-line ${v.className}`}>
+    <a href={p.href} data-canvas-stage={stage ? "" : undefined} className={`${stage ? STAGE : ""} ${frame(tall, solo)} bg-white text-eu-ink border border-eu-line ${v.className}`}>
+      {canvas}
       {v.node}<Shine d={d} />
       <span aria-hidden className="absolute inset-x-0 top-0 h-[2.5%] bg-[var(--pb)]" />
       {d.logo ? <TileLogo d={d} className="left-[5%] top-[6%] w-[26%] max-h-[16%]" />
@@ -94,7 +103,7 @@ function CleanTile({ d, p, tall, solo, sticker }: TileProps) {
       {sticker && <BannerSticker sticker={sticker} id={`bns-${p.id}`} className={`${STICKER_POS[d.stickerPos] ?? "left-[4%] top-[42%]"} w-[24%]`} />}
       <div className={`absolute left-[6%] bottom-[6%] grid gap-[0.6cqw] ${shaped ? "w-[52%]" : "w-[50%]"}`}>
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.75rem,5cqw,1.5rem)]">{p.brand}</span>}
-        <span data-drag="title" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold text-eu-ink-2 leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.4cqw,1rem)]">{p.title}</span>
+        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold text-eu-ink-2 leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.4cqw,1rem)]">{p.title}</span>
       </div>
       {shaped ? <PriceShapeBox d={d} p={p} className="right-[3%] bottom-[3%] w-[36%]" /> : (
         <span data-drag="price" className={`absolute right-[6%] bottom-[6%] grid justify-items-end leading-none ${PRICE_ANIM[d.tileAnim] ?? ""}`}>
@@ -108,19 +117,20 @@ function CleanTile({ d, p, tall, solo, sticker }: TileProps) {
 }
 
 /** Τετράγωνο «Ζώνη τιμής»: το προϊόν πάνω στο χρώμα φόντου, και κάτω ζώνη στο χρώμα έμφασης με την τιμή μεγάλη. */
-function BandTile({ d, p, tall, solo, sticker }: TileProps) {
+function BandTile({ d, p, tall, solo, sticker, canvas, stage }: TileProps) {
   const light = d.ink === "light";
   const v = sx({ "--pa": d.accent, "--pi": onColor(d.accent), backgroundColor: d.bg.color });
   const shaped = d.priceShape !== "auto";
   return (
-    <a href={p.href} className={`${frame(tall, solo)} ${light ? "text-white" : "text-eu-navy"} ${v.className}`}>
+    <a href={p.href} data-canvas-stage={stage ? "" : undefined} className={`${stage ? STAGE : ""} ${frame(tall, solo)} ${light ? "text-white" : "text-eu-navy"} ${v.className}`}>
+      {canvas}
       {v.node}
       {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)}`} />}
       <Shine d={d} />
       {d.logo && <TileLogo d={d} className="left-[5%] top-[5%] w-[26%] max-h-[18%]" />}
       <div className="absolute right-[5%] top-[6%] w-[58%] grid gap-[0.8cqw] text-right">
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.75rem,5.6cqw,1.75rem)]">{p.brand}</span>}
-        <span data-drag="title" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.4cqw,1rem)]">{p.title}</span>
+        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.4cqw,1rem)]">{p.title}</span>
       </div>
       {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-[14%] top-[24%] w-[72%] h-[46%] object-contain object-bottom ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-[3%]"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
       {d.products.showEnergy && p.energy && <span data-drag="energy" className="absolute left-[5%] top-[30%]"><EnergyChip cls={p.energy} fiche="" compact /></span>}
@@ -144,7 +154,7 @@ function BandTile({ d, p, tall, solo, sticker }: TileProps) {
 function LogoHero({ src, className }: { src: string; className: string }) {
   const mask = sx({ maskImage: `url("${src}")`, WebkitMaskImage: `url("${src}")` });
   return (
-    <span className={`eu-logo-hero relative inline-block max-w-[70%] ${className}`}>
+    <span data-t="logo" className={`eu-logo-hero relative inline-block max-w-[70%] ${className}`}>
       {mask.node}
       <img src={src} alt="" className="block h-full w-auto max-w-full object-contain" />
       <span aria-hidden className={`eu-logo-glint ${mask.className}`} />
@@ -170,11 +180,12 @@ const eur = (v: number) => v.toLocaleString("el-GR", { minimumFractionDigits: Nu
  * αριστερά, μάρκα και προϊόν πάνω δεξιά, χαρακτηριστικά με εικονίδιο αριστερά, στρογγυλή τιμή δεξιά, το προϊόν πάνω σε βάθρο.
  * Το βάθρο και η λάμψη βγαίνουν από το χρώμα φόντου (color-mix), ώστε να δουλεύει με όποιο χρώμα καμπάνιας.
  */
-function PodiumTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
+function PodiumTile({ d, p, tall, solo, bullets, sticker, canvas, stage }: TileProps) {
   const light = d.ink === "light";
   const v = sx({ "--pb": d.bg.color, "--pa": d.accent, "--pi": onColor(d.accent), backgroundColor: d.bg.color });
   return (
-    <a href={p.href} className={`${frame(tall, solo)} ${light ? "text-white" : "text-[#122a58]"} ${v.className} focus-visible:outline-2 focus-visible:outline-eu-blue`}>
+    <a href={p.href} data-canvas-stage={stage ? "" : undefined} className={`${stage ? STAGE : ""} ${frame(tall, solo)} ${light ? "text-white" : "text-[#122a58]"} ${v.className} focus-visible:outline-2 focus-visible:outline-eu-blue`}>
+      {canvas}
       {v.node}
       {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)}`} />}
       {/* σκηνικό: ακτίνες φωτός που ξεκινούν πίσω από το προϊόν και μια λάμψη στο κέντρο — το προϊόν «φωτίζεται» αντί να κάθεται σε επίπεδο χρώμα */}
@@ -185,7 +196,7 @@ function PodiumTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
         : d.kicker ? <span data-drag="kicker" className="absolute left-[5%] top-[6%] max-w-[40%] rounded-md bg-[var(--pa)] text-[var(--pi)] font-heading font-extrabold uppercase leading-none px-[2.5cqw] py-[2cqw] text-[length:clamp(0.6875rem,4.2cqw,1.25rem)]">{d.kicker}</span> : null}
       <div className="absolute right-[5%] top-[6%] w-[52%] grid gap-[0.8cqw] text-right">
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.875rem,7cqw,2.25rem)]">{p.brand}</span>}
-        <span data-drag="title" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.5cqw,1.0625rem)]">{p.title}</span>
+        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.5cqw,1.0625rem)]">{p.title}</span>
       </div>
       {bullets.length > 0 && (
         <ul className="absolute left-[5%] top-[30%] w-[40%] m-0 p-0 list-none grid gap-y-[2cqw] @max-[15rem]:hidden">
@@ -216,12 +227,13 @@ function PodiumTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
   );
 }
 
-function PostTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
+function PostTile({ d, p, tall, solo, bullets, sticker, canvas, stage }: TileProps) {
   const light = d.ink === "light";
   const bg = sx({ backgroundColor: d.bg.color, "--tb": d.bg.color });
   const accent = sx({ color: d.accent });
   return (
-    <a href={p.href} className={`${frame(tall, solo)} ${light ? "text-white" : "text-eu-navy"} ${bg.className} focus-visible:outline-2 focus-visible:outline-eu-blue`}>
+    <a href={p.href} data-canvas-stage={stage ? "" : undefined} className={`${stage ? STAGE : ""} ${frame(tall, solo)} ${light ? "text-white" : "text-eu-navy"} ${bg.className} focus-visible:outline-2 focus-visible:outline-eu-blue`}>
+      {canvas}
       {bg.node}{accent.node}
       {d.bg.image && <img src={d.bg.image} alt="" loading="lazy" className={`absolute inset-0 -z-10 size-full object-cover ${bgZoom(d)} ${solo && !d.bg.pos ? "object-left-top @2xl:object-contain @2xl:object-left" : ""}`} />}
       {/* πλατύ: το εικαστικό πιάνει μόνο το αριστερό μέρος — σβήνει ομαλά μέσα στο χρώμα φόντου, χωρίς να φαίνεται ραφή */}
@@ -230,7 +242,7 @@ function PostTile({ d, p, tall, solo, bullets, sticker }: TileProps) {
       <Shine d={d} />
       <div className={`absolute right-[6%] top-[7%] w-[48%] z-10 grid gap-[1cqw] text-right ${solo ? "@2xl:w-[30%]" : ""}`}>
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.8125rem,7cqw,2.25rem)]">{p.brand}</span>}
-        <span data-drag="title" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.6cqw,1.125rem)]">{p.title}</span>
+        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.6cqw,1.125rem)]">{p.title}</span>
       </div>
       {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-[6%] top-[28%] w-[64%] h-[42%] ${solo ? "@2xl:left-[20%] @2xl:top-[7%] @2xl:w-[43%] @2xl:h-[86%]" : ""} object-contain object-center ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-[3%]"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
       {d.products.showEnergy && p.energy && <span data-drag="energy" className="absolute right-[7%] top-[38%]"><EnergyChip cls={p.energy} fiche="" compact /></span>}
@@ -258,18 +270,26 @@ const deviceCols = (p: BannerDesign["products"]) => `${p.perRowMobile === 1 ? ON
 const TILES: Record<BannerDesign["postStyle"], (props: TileProps) => React.ReactNode> = { visual: PostTile, podium: PodiumTile, clean: CleanTile, band: BandTile };
 
 /** Στη σχεδίαση (editCanvas) το έτοιμο περιεχόμενο δεν πιάνει κλικ, ώστε να διαλέγεται και ό,τι κάθεται πίσω του. */
-export function DesignedBanner({ d, products, shape = "wide", href, sticker, bleed = false, editCanvas }: { /** Banner Design: τα ελεύθερα στοιχεία σύρονται πάνω στο ίδιο το banner */ editCanvas?: HeroEditCanvas; /** σε όλο το πλάτος της οθόνης: χωρίς στρογγυλές γωνίες, πιο ψηλό, με το περιεχόμενο στο πλάτος της σελίδας */ bleed?: boolean; d: BannerDesign; products: BannerProduct[]; shape?: "wide" | "square"; /** τα στοιχεία του sticker που διάλεξε ο διαχειριστής (d.stickerKey) */ sticker?: StickerParams | null; /** διάταξη «posts»: ο σύνδεσμος του «δες όλα» (κάθε post πάει στο προϊόν του) */ href?: string | null }) {
-  const light = d.ink === "light";
-  if (d.noProducts && d.layout !== "posts") products = [];
+export function DesignedBanner({ d, products, shape = "wide", href, sticker: sticker0, bleed = false, editCanvas, device }: { /** διαχείριση: η συσκευή που δείχνει η προεπισκόπηση (για το ύψος ανά συσκευή)· στο site λείπει */ device?: BannerDevice; /** Banner Design: τα ελεύθερα στοιχεία σύρονται πάνω στο ίδιο το banner */ editCanvas?: HeroEditCanvas; /** σε όλο το πλάτος της οθόνης: χωρίς στρογγυλές γωνίες, πιο ψηλό, με το περιεχόμενο στο πλάτος της σελίδας */ bleed?: boolean; d: BannerDesign; products: BannerProduct[]; shape?: "wide" | "square"; /** τα στοιχεία του sticker που διάλεξε ο διαχειριστής (d.stickerKey) */ sticker?: StickerParams | null; /** διάταξη «posts»: ο σύνδεσμος του «δες όλα» (κάθε post πάει στο προϊόν του) */ href?: string | null }) {
+  const light = d.ink === "light", sticker = sticker0 ? withStickerText(sticker0, d.stickerText, d.stickerStyle) : sticker0;
+  // κρυμμένα «Προϊόντα» στη λωρίδα = χωρίς προϊόντα: το κείμενο παίρνει όλο το πλάτος, δεν μένει άδεια στήλη
+  if ((d.noProducts || d.hide?.includes("products")) && d.layout !== "posts") products = [];
   if (d.layout === "posts") {
     const tiles = products.slice(0, d.products.max);
+    // στοιχεία «σε κάθε κάρτα»: ο ίδιος καμβάς μέσα σε κάθε κάρτα, με θέσεις σε % της κάρτας
+    const perTile = !!d.canvasTile && !!d.canvas?.length, tileCanvas = perTile ? <CanvasLayer canvas={d.canvas} edit={editCanvas} unit={TILE_CANVAS_W} /> : null;
     if (!tiles.length) return null;
-    const free = freeRules(d);
+    const free = freeRules(d, device);
+    // «όλο το banner»: μία εικόνα πίσω από τίτλο και κάρτες· οι κάρτες δεν την επαναλαμβάνουν (στο εικαστικό στυλ γίνονται διάφανες)
+    const whole = d.bg.scope === "banner" && !!d.bg.image;
+    const wholeBg = sx(whole ? { backgroundColor: d.bg.color, ...(light ? { "--bs-ink": "#ffffff" } : {}) } : {});
+    const td = whole ? { ...d, bg: { ...d.bg, image: null, anim: "none" as const } } : d;
     return (
       // τίτλος, υπέρτιτλος και σύνδεσμος ακολουθούν τα χρώματα του component της ζώνης (--bs-*), όταν έχουν οριστεί
-      <div data-canvas-stage={editCanvas ? "" : undefined} className={`${editCanvas ? "[&>*]:pointer-events-none [&>[data-cel]]:pointer-events-auto" : ""} @container relative isolate grid gap-[var(--bs-head-gap,0.75rem)] ${free.className}`}>
+      <div data-canvas-stage={editCanvas && !perTile ? "" : undefined} className={`${editCanvas && !perTile ? STAGE : ""} @container relative isolate grid gap-[var(--bs-head-gap,0.75rem)] ${free.className} ${whole ? `p-3 @3xl:p-4 ${bleed ? "" : "rounded-2xl"} ${editCanvas ? "" : "overflow-hidden"} ${wholeBg.className} ${d.postStyle === "visual" ? "[&_.eu-tile]:bg-transparent!" : ""}` : ""}`}>
         {free.node}
-        <CanvasLayer canvas={d.canvas} edit={editCanvas} unit={BANNER_CANVAS_W} />
+        {whole && <>{wholeBg.node}<img src={d.bg.image!} alt="" className={`absolute inset-0 -z-10 size-full object-cover ${bleed ? "" : "rounded-2xl"} ${bgZoom(d)}`} /></>}
+        {!perTile && <CanvasLayer canvas={d.canvas} edit={editCanvas} unit={BANNER_CANVAS_W} />}
         {(d.title || (d.cta && href)) && (
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
             <span className="grid">{d.kicker && <span className="font-extrabold text-[color:var(--bs-kicker,var(--bs-accent,var(--eu-blue)))] text-[length:var(--fs-13)]">{d.kicker}</span>}{d.title && <strong className="font-heading font-extrabold text-[color:var(--bs-title,var(--bs-ink,var(--eu-ink)))] leading-tight text-[length:var(--fs-24)] @3xl:text-[length:var(--fs-30)]">{d.title}</strong>}</span>
@@ -278,11 +298,11 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
         )}
         {d.slider ? (
           <TileSlider label={d.title || "Προϊόντα προσφοράς"}>
-            {tiles.map((p) => { const Tile = TILES[d.postStyle] ?? PostTile; return <Tile key={p.id} d={d} p={p} tall={shape === "square"} solo bullets={[]} sticker={sticker} />; })}
+            {tiles.map((p) => { const Tile = TILES[d.postStyle] ?? PostTile; return <Tile key={p.id} d={td} p={p} tall={shape === "square"} solo bullets={[]} sticker={sticker} canvas={tileCanvas} stage={perTile && !!editCanvas} />; })}
           </TileSlider>
         ) : (
         <div className={`grid gap-3 @3xl:gap-4 ${tiles.length === 1 ? "" : d.products.perRowTablet ? deviceCols(d.products) : (COLS[Math.min(tiles.length, d.products.perRow)] ?? COLS[4]).replace(/^grid-cols-2/, d.products.perRowMobile === 1 ? ONE_COL : "grid-cols-2")}`}>
-          {tiles.map((p) => { const Tile = TILES[d.postStyle] ?? PostTile; return <Tile key={p.id} d={d} p={p} tall={shape === "square"} solo={tiles.length === 1} bullets={tiles.length === 1 ? d.products.bullets : []} sticker={sticker} />; })}
+          {tiles.map((p) => { const Tile = TILES[d.postStyle] ?? PostTile; return <Tile key={p.id} d={td} p={p} tall={shape === "square"} solo={tiles.length === 1} bullets={tiles.length === 1 ? d.products.bullets : []} sticker={sticker} canvas={tileCanvas} stage={perTile && !!editCanvas} />; })}
         </div>
         )}
       </div>
@@ -295,7 +315,10 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
   const list = d.products.max === 1 ? products.slice(0, 1) : products.slice(0, Math.max(d.products.max, 9));
   const one = list.length === 1;
   const sub = light ? "text-white/80" : "text-eu-ink-2";
-  const free = freeRules(d);
+  const free = freeRules(d, device);
+  const hasText = !!(d.logo || d.kicker || d.title || d.body || d.cta) && !d.hide?.includes("text");
+  // κάθε μπλοκ κρατά τη στήλη του: όταν το ένα πάρει ελεύθερη θέση (βγαίνει από το πλέγμα), το άλλο δεν πηδά στη θέση του
+  const col2 = hasText && shape === "wide" && list.length ? "@xl:col-start-2" : "";
   return (
     <div data-canvas-stage={editCanvas ? "" : undefined} className={`${editCanvas ? "[&>*]:pointer-events-none [&>[data-cel]]:pointer-events-auto" : ""} @container relative isolate ${editCanvas ? "" : "overflow-hidden"} ${bleed ? "" : "rounded-2xl"} ${light ? "text-white" : "text-eu-navy"} ${bg.className} ${free.className}`}>
       {free.node}
@@ -314,30 +337,30 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
       </div>
       {sticker && <BannerSticker sticker={sticker} id="bns-strip" className={`${STICKER_POS[d.stickerPos] ?? "right-3 top-3"} w-16 @xl:w-24`} />}
 
-      <div className={`grid items-center gap-4 @xl:gap-6 ${bleed ? "eu-canvas eu-gutter py-6 @xl:py-10" : "p-4 @xl:px-8 @xl:py-6"} ${shape === "wide" && list.length ? "@xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]" : ""} ${shape === "wide" ? (bleed ? "min-h-56 @xl:min-h-80" : "min-h-40 @xl:min-h-52") : "min-h-72"}`}>
-        {(d.logo || d.kicker || d.title || d.body || d.cta) && (
-          <div className={`eu-hero-in grid gap-2 content-center min-w-0 ${list.length ? "" : "justify-items-center text-center py-2"}`}>
+      <div data-blocks="" className={`grid items-center gap-4 @xl:gap-6 ${bleed ? "eu-canvas eu-gutter py-6 @xl:py-10" : "p-4 @xl:px-8 @xl:py-6"} ${shape === "wide" && list.length ? "@xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]" : ""} ${shape === "wide" ? (bleed ? "min-h-56 @xl:min-h-80" : "min-h-40 @xl:min-h-52") : "min-h-72"}`}>
+        {hasText && (
+          <div data-drag="text" className={`eu-hero-in grid gap-2 content-center min-w-0 ${col2 ? "@xl:col-start-1" : ""} ${list.length ? "" : "justify-items-center text-center py-2"}`}>
             {d.logo && <LogoHero src={d.logo} className={`${bleed ? "h-24 @xl:h-40" : "h-20 @xl:h-28"} ${list.length ? "justify-self-start" : ""}`} />}
-            {d.kicker && <span className={`font-extrabold text-[length:var(--fs-13)] ${accent.className}`}>{d.kicker}</span>}
-            {d.title && <strong className={`font-heading font-extrabold leading-[1.08] text-balance ${bleed ? "text-[length:var(--fs-28)] @xl:text-[length:var(--fs-44)]" : "text-[length:var(--fs-24)] @xl:text-[length:var(--fs-34)]"}`}>{d.title}</strong>}
-            {d.body && <span className={`text-[length:var(--fs-14)] @xl:text-[length:var(--fs-16)] max-w-[52ch] ${sub}`}>{d.body}</span>}
-            {d.cta && <span className={`mt-1 inline-flex items-center rounded-full px-4 min-h-11 font-extrabold text-[length:var(--fs-14)] ${list.length ? "justify-self-start" : "justify-self-center"} ${btn.className}`}>{d.cta}</span>}
+            {d.kicker && <span data-t="kicker" className={`font-extrabold text-[length:var(--fs-13)] ${accent.className}`}>{d.kicker}</span>}
+            {d.title && <strong data-t="title" className={`font-heading font-extrabold leading-[1.08] text-balance ${bleed ? "text-[length:var(--fs-28)] @xl:text-[length:var(--fs-44)]" : "text-[length:var(--fs-24)] @xl:text-[length:var(--fs-34)]"}`}>{d.title}</strong>}
+            {d.body && <span data-t="body" className={`text-[length:var(--fs-14)] @xl:text-[length:var(--fs-16)] max-w-[52ch] ${sub}`}>{d.body}</span>}
+            {d.cta && <span data-t="cta" className={`mt-1 inline-flex items-center rounded-full px-4 min-h-11 font-extrabold text-[length:var(--fs-14)] ${list.length ? "justify-self-start" : "justify-self-center"} ${btn.className}`}>{d.cta}</span>}
           </div>
         )}
 
         {one && (
-          <ul className={`m-0 p-0 list-none grid gap-3 min-w-0 ${one ? "" : "@xl:grid-flow-col @xl:auto-cols-fr"}`}>
+          <ul data-drag="products" className={`m-0 p-0 list-none grid gap-3 min-w-0 ${col2} ${one ? "" : "@xl:grid-flow-col @xl:auto-cols-fr"}`}>
             {list.map((p, i) => (
               <li key={p.id} className={`min-w-0 grid items-center gap-3 ${one ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[7rem_minmax(0,1fr)] @xl:grid-cols-1 @xl:justify-items-center @xl:text-center @xl:content-start"} ${i > 0 ? "hidden @xl:grid" : ""}`}>
                 {p.image && <img src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`w-full object-contain ${one ? "max-h-44 @xl:max-h-56" : "max-h-24 @xl:max-h-none @xl:h-28 @xl:object-bottom"} ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-2"}`} />}
                 <div className="grid gap-1 min-w-0">
-                  {d.products.showBrand && <span className={`font-heading font-extrabold uppercase text-[length:var(--fs-15)] @xl:text-[length:var(--fs-18)] ${one ? "" : "@xl:truncate"}`}>{p.brand}</span>}
+                  {d.products.showBrand && <span data-t="brand" className={`font-heading font-extrabold uppercase text-[length:var(--fs-15)] @xl:text-[length:var(--fs-18)] ${one ? "" : "@xl:truncate"}`}>{p.brand}</span>}
                   <span className={`leading-snug line-clamp-2 text-[length:var(--fs-13)] @xl:text-[length:var(--fs-14)] ${one ? "" : "@xl:min-h-[2.75em]"} ${sub}`}>{p.title}</span>
                   {one && d.products.bullets.length > 0 && <ul className="m-0 pl-4 grid gap-0.5 text-[length:var(--fs-13)] @xl:text-[length:var(--fs-15)] font-semibold text-left">{d.products.bullets.map((b) => <li key={b}>{b}</li>)}</ul>}
                   {d.products.showEnergy && p.energy ? <span className={one ? "justify-self-start" : "justify-self-start @xl:justify-self-center @xl:h-7 inline-flex items-center"}><EnergyChip cls={p.energy} fiche="" compact /></span> : null}
                   <span className="grid leading-none mt-1">
                     {d.products.priceLabel && <span className="font-bold text-[length:var(--fs-12)] tracking-wide">{d.products.priceLabel}</span>}
-                    <span className={`font-heading font-extrabold tabular-nums ${one ? "text-[length:var(--fs-34)] @xl:text-[length:var(--fs-44)]" : "text-[length:var(--fs-24)] @xl:text-[length:var(--fs-28)]"} ${accent.className}`}><Price value={p.price} short euroSmall /></span>
+                    <span data-t="price" className={`font-heading font-extrabold tabular-nums ${one ? "text-[length:var(--fs-34)] @xl:text-[length:var(--fs-44)]" : "text-[length:var(--fs-24)] @xl:text-[length:var(--fs-28)]"} ${accent.className}`}><Price value={p.price} short euroSmall /></span>
                     {p.wasPrice != null && p.wasPrice > p.price ? <s className={`tabular-nums text-[length:var(--fs-13)] ${sub}`}>{eur(p.wasPrice)} €</s> : null}
                   </span>
                 </div>
@@ -346,6 +369,7 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
           </ul>
         )}
         {list.length > 1 && (
+          <div data-drag="products" className={`min-w-0 ${col2}`}>
           <CardRotator label="Προϊόντα προσφοράς" hideUntil={SHOW_FROM}>
             {list.map((p) => (
               // τίτλος πάντα 2 γραμμών, τιμή και αρχική τιμή στην ίδια γραμμή. Έτσι όλα στοιχίζονται χωρίς κενές «θέσεις» και τα προϊόντα ξεχωρίζουν.
@@ -353,14 +377,14 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
                 {p.image && <img src={p.image} alt={`${p.brand} ${p.title}`} className={`eu-sl-img w-full object-contain max-h-24 @xl:max-h-none @xl:h-28 ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-2"}`} />}
                 <div className="grid gap-1 min-w-0">
                   <span className="flex items-center justify-between gap-2 min-h-7">
-                    {d.products.showBrand && <span className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase truncate text-[length:var(--fs-15)] @xl:text-[length:var(--fs-17)]">{p.brand}</span>}
+                    {d.products.showBrand && <span data-t="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase truncate text-[length:var(--fs-15)] @xl:text-[length:var(--fs-17)]">{p.brand}</span>}
                     {d.products.showEnergy && p.energy && <span className="shrink-0 ml-auto"><EnergyChip cls={p.energy} fiche="" compact /></span>}
                   </span>
                   <span className={`eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden leading-snug line-clamp-2 @xl:min-h-[2.75em] text-[length:var(--fs-13)] @xl:text-[length:var(--fs-14)] ${light ? "text-white/85" : "text-eu-ink-2"}`}>{p.title}</span>
                   <span className="grid leading-none mt-1.5 gap-1">
                     {d.products.priceLabel && <span className="font-bold text-[length:var(--fs-12)] tracking-wide">{d.products.priceLabel}</span>}
                     <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      <span className={`eu-sl-price font-heading font-extrabold tabular-nums text-[length:var(--fs-24)] @xl:text-[length:var(--fs-28)] ${accent.className}`}><Price value={p.price} short euroSmall /></span>
+                      <span data-t="price" className={`eu-sl-price font-heading font-extrabold tabular-nums text-[length:var(--fs-24)] @xl:text-[length:var(--fs-28)] ${accent.className}`}><Price value={p.price} short euroSmall /></span>
                       {p.wasPrice != null && p.wasPrice > p.price && <s className={`tabular-nums text-[length:var(--fs-14)] ${sub}`}>{eur(p.wasPrice)} €</s>}
                     </span>
                   </span>
@@ -368,6 +392,7 @@ export function DesignedBanner({ d, products, shape = "wide", href, sticker, ble
               </div>
             ))}
           </CardRotator>
+          </div>
         )}
       </div>
     </div>

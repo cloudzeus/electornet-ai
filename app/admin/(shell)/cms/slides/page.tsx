@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function HeroSlidesPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   const user = await requirePermission("cms.slides.write");
   const doc = await getHeroAdminDoc();
-  const ids = [...new Set([...doc.draft.slides.map((s) => s.productId), ...(doc.draft.deals ?? []).map((d) => d.productId)].filter((x): x is string => !!x))];
+  const ids = [...new Set([...doc.draft.slides.map((s) => s.productId), ...doc.draft.slides.flatMap((s) => (s.canvas ?? []).flatMap((el) => el.productIds ?? [])), ...(doc.draft.deals ?? []).map((d) => d.productId)].filter((x): x is string => !!x))];
   const [products, settings, services, autoToday, camps] = await Promise.all([productInfos(ids), getSettings(), allHeroServices(), heroDealInfo(), db.campaign.findMany({ where: { status: { not: "archived" } }, orderBy: { startsAt: "desc" }, take: 40, select: { id: true, code: true, title: true, startsAt: true, endsAt: true } })]);
   // ημέρες Αθήνας (ΕΕΕΕ-ΜΜ-ΗΗ), όπως τα «Από / Έως» ενός slide
   const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" });

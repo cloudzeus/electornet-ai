@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_HERO_DOC, normalizeCanvas, patchSlideText } from "./hero-slides-model";
+import { DEFAULT_HERO_DOC, emptySlide, normalizeCanvas, patchSlideText, validateSlide, type HeroFixed } from "./hero-slides-model";
 
 test("καμβάς: άκυρο kind/content πετιέται, έγκυρα στοιχεία περνούν χωρίς όριο πλήθους", () => {
   const many = Array.from({ length: 40 }, (_, i) => ({ kind: "text", content: `κείμενο ${i}` }));
@@ -124,4 +124,35 @@ test("πρότυπο: ίδια στοιχεία στην ίδια θέση με 
   assert.deepEqual([ar.w, ar.h, ar.shape, ar.repeat, ar.bg], [300, 40, "circle", undefined, "#f1c400"]);
   assert.deepEqual([ar2.repeat, ar2.tile], ["xy", 25]);
   assert.equal(normalizeCanvas([{ kind: "area", content: "javascript:1" }]).length, 0);
+});
+
+test("slider προϊόντων: κρατά μοναδικά ids έως το όριο, και η τιμή λύνεται πάντα από τον κατάλογο", async () => {
+  const { normalizeCanvas, sliderProducts, toHeroSlide, emptySlide, MAX_SLIDER_PRODUCTS } = await import("./hero-slides-model");
+  const base = { id: "c-1", kind: "products" as const, content: "", x: 50, y: 50, s: 1, rot: 0, z: 1 };
+  assert.equal(normalizeCanvas([base]).length, 0); // χωρίς προϊόντα δεν στέκει
+  const [el] = normalizeCanvas([{ ...base, productIds: ["a", "a", "b", 7, ...Array.from({ length: 20 }, (_, i) => `x${i}`)], interval: 99, card: "white", products: [{ id: "a", price: 1 }] }]);
+  assert.equal(el.card, "white");
+  assert.equal(normalizeCanvas([{ ...base, productIds: ["a"], card: "neon" }])[0].card, undefined);
+  assert.deepEqual(el.productIds?.slice(0, 2), ["a", "b"]);
+  assert.equal(el.productIds?.length, MAX_SLIDER_PRODUCTS);
+  assert.equal(el.interval, 15);
+  assert.equal(el.products, undefined); // η παλιά τιμή δεν αποθηκεύεται ποτέ
+  const infos = { a: { title: "A", slug: "a", cutout: "/a-cut.webp", photo: "/a.webp", price: 100, wasPrice: 150 }, b: { title: "B", slug: "b", cutout: "/b.webp", photo: "/b.webp", price: null } };
+  assert.deepEqual(sliderProducts(["b", "gone", "a"], infos).map((p) => [p.id, p.cutout, p.price, p.href]), [["b", false, null, "/proion/b"], ["a", true, 100, "/proion/a"]]);
+  const live = toHeroSlide({ ...emptySlide(), canvas: [{ ...base, productIds: ["a", "gone"] }] }, null, undefined, null, infos);
+  assert.deepEqual(live.canvas?.[0].products?.map((p) => p.id), ["a"]);
+});
+
+test("validateSlide: σχεδιασμένο slide (στοιχεία καμβά) δεν ζητά φωτογραφία φόντου", () => {
+  const bare = { ...emptySlide(), hide: ["title", "buttons"] as HeroFixed[] };
+  assert.ok(validateSlide(bare).some((i) => i.field === "image"));
+  const designed = { ...bare, canvas: normalizeCanvas([{ kind: "text", content: "x" }]) };
+  assert.ok(!validateSlide(designed).some((i) => i.field === "image"));
+});
+
+test("normalizeCanvas: κείμενο δεμένο με προϊόν κρατά factOf + fact, μόνο σε κείμενο", () => {
+  const [t, i] = normalizeCanvas([{ kind: "text", content: "AEG", factOf: "p1", fact: "brand" }, { kind: "image", content: "/a.webp", factOf: "p1", fact: "brand" }]);
+  assert.equal(t.factOf, "p1"); assert.equal(t.fact, "brand");
+  assert.equal(i.factOf, undefined);
+  assert.equal(normalizeCanvas([{ kind: "text", content: "x", factOf: "p1", fact: "nope" }])[0].factOf, undefined);
 });

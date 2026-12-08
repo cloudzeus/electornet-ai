@@ -1,5 +1,6 @@
 "use client";
 
+import { PaneResizer } from "@/components/admin/promos/design/PaneResizer";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import NextLink from "next/link";
 import Image from "@/components/ui/Image";
@@ -17,7 +18,7 @@ import { DEFAULT_FALLBACK_CATEGORY, MAX_SLIDES, athensDay, emptySlide, normalize
 import type { StickerParams } from "@/lib/stickers/model";
 import { stickerOptions } from "@/app/admin/(shell)/stickers/actions";
 import { sx } from "@/components/ui/sx";
-import { heroBlogCategoriesAction, heroPostsBySlugAction, publishHeroAction, revertHeroAction, saveHeroAction, searchHeroPostsAction, searchHeroProductsAction } from "./actions";
+import { heroBlogCategoriesAction, heroPostsBySlugAction, publishHeroAction, revertHeroAction, saveHeroAction, heroProductListsAction, searchHeroPostsAction, searchHeroProductsAction } from "./actions";
 
 /*
  * Hero slides (ui-ux-pro-max): λεπτή σταθερή κεφαλίδα με κατάσταση / έλεγχο / αποθήκευση / δημοσίευση, πυκνά πεδία
@@ -88,7 +89,12 @@ function MediaRow({ title, help, url, video, onPick, onClear, error, children }:
 }
 
 /** Αναζήτηση προϊόντος του καταλόγου (όνομα ή κωδικός) — για slide ή για προσφορά ημέρας. */
-export function ProductSearch({ onPick, label = "Αναζήτηση προϊόντος", autoFocus }: { onPick: (id: string, p: ProductInfo) => void; label?: string; autoFocus?: boolean }) {
+/** η λίστα που διάλεξες τελευταία στο «Από ποια λίστα» — μένει όσο είναι ανοιχτή η σελίδα */
+let lastProductList = "";
+export function ProductSearch({ onPick, label = "Αναζήτηση προϊόντος", autoFocus, lists: withLists, campaignId }: { onPick: (id: string, p: ProductInfo) => void; label?: string; autoFocus?: boolean; /** δείχνει την επιλογή «Από ποια λίστα» (λίστες προσφορών)· προεπιλογή η προσφορά της καμπάνιας του slide */ lists?: boolean; campaignId?: string | null }) {
+  const [campaigns, setLists] = useState<{ id: string; label: string; campaignId: string | null }[]>([]);
+  const [camp, setCamp] = useState("");
+  useEffect(() => { if (!withLists) return; let on = true; heroProductListsAction().then((l) => { if (!on) return; setLists(l); const own = l.find((x) => x.id === lastProductList) ?? (campaignId ? l.find((x) => x.campaignId === campaignId) : undefined); if (own) setCamp(own.id); }).catch(() => {}); return () => { on = false; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState("");
   const [res, setRes] = useState<(ProductInfo & { id: string; sku: string })[]>([]);
   const [busy, setBusy] = useState(false);
@@ -96,22 +102,33 @@ export function ProductSearch({ onPick, label = "Αναζήτηση προϊόν
   const search = (v: string) => {
     setQ(v);
     if (timer.current) clearTimeout(timer.current);
-    if (v.trim().length < 2) { setRes([]); return; }
-    timer.current = setTimeout(async () => { setBusy(true); try { setRes(await searchHeroProductsAction(v)); } finally { setBusy(false); } }, 250);
+    if (v.trim().length < 2 && !camp) { setRes([]); return; }
+    timer.current = setTimeout(async () => { setBusy(true); try { setRes(await searchHeroProductsAction(v, camp || null)); } finally { setBusy(false); } }, 250);
   };
+  // αλλαγή καμπάνιας: δείξε αμέσως τη λίστα της
+  useEffect(() => { let on = true; if (!camp) { if (q.trim().length < 2) setRes([]); return; } setBusy(true); searchHeroProductsAction(q, camp).then((r) => { if (on) setRes(r); }).finally(() => { if (on) setBusy(false); }); return () => { on = false; }; }, [camp]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="grid gap-1 min-w-0">
+      {campaigns.length > 0 && (
+        <label data-help="slides.product-campaign" className="grid gap-0.5 font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Από ποια λίστα
+          <select value={camp} onChange={(e) => { lastProductList = e.target.value; setCamp(e.target.value); }} className={input}>
+            <option value="">Όλος ο κατάλογος</option>
+            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </label>
+      )}
       <div className="relative">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-eu-muted" aria-hidden />
         <input aria-label={label} autoFocus={autoFocus} value={q} onChange={(e) => search(e.target.value)} placeholder="Όνομα ή κωδικός προϊόντος…" className={`${input} pl-8`} />
         {busy && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 size-4 animate-spin text-eu-muted" aria-hidden />}
       </div>
-      {q.trim().length >= 2 && !busy && !res.length && <span className={hint}>Κανένα προϊόν με «{q.trim()}».</span>}
+      {q.trim().length >= 2 && !busy && !res.length && <span className={hint}>Κανένα προϊόν με «{q.trim()}»{camp ? " σε αυτή τη λίστα" : ""}.</span>}
+      {!!camp && q.trim().length < 2 && !busy && !res.length && <span className={hint}>Κανένα ενεργό προϊόν σε αυτή τη λίστα.</span>}
       {res.length > 0 && (
         <ul className="m-0 p-0 list-none max-h-60 overflow-y-auto rounded-lg border border-eu-line divide-y divide-eu-line-2 bg-white">
           {res.map((p) => (
             <li key={p.id}>
-              <button type="button" onClick={() => { onPick(p.id, { title: p.title, slug: p.slug, cutout: p.cutout, price: p.price }); setQ(""); setRes([]); }} className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 min-h-11 hover:bg-eu-chip">
+              <button type="button" onClick={() => { onPick(p.id, { title: p.title, slug: p.slug, cutout: p.cutout, photo: p.photo, price: p.price }); setQ(""); if (!camp) setRes([]); }} className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 min-h-11 hover:bg-eu-chip">
                 <span className="relative size-8 shrink-0 rounded bg-eu-surface overflow-hidden">{p.cutout && <Image src={p.cutout} alt="" fill sizes="32px" className="object-contain" unoptimized={unopt(p.cutout)} />}</span>
                 <span className="min-w-0"><span className="block font-bold text-eu-ink text-[length:var(--fs-13)] truncate">{p.title}</span><span className="block text-eu-muted text-[length:var(--fs-12)]">{p.sku}{p.price ? ` · ${priceLong(p.price)}` : ""}</span></span>
               </button>
@@ -258,7 +275,7 @@ function TileDesigner({ design, onChange, canUpload, stickers, wide, where }: { 
         <HeroTileCanvas design={tileWithStickers(design, stickers)} wide={wide} edit={{ selectedId: selId, onSelect: setSelId, device: "desktop", onCommit: (next) => onChange({ ...design, canvas: design.canvas.map((e) => (e.id === next.id ? next : e)) }) }} />
         {design.canvas.length === 0 && <span className="text-[length:var(--fs-12)] text-eu-ink-3">Άδειο πλακίδιο. Πρόσθεσε εικόνα, κείμενο ή κουμπί από τα εργαλεία.</span>}
       </section>
-      <div data-help="tile.tools" className="@container grid gap-2 min-w-0">
+      <div data-help="tile.tools" className="eu-studio @container grid gap-2 min-w-0">
         <HeroCanvasEditor bgColor={design.bgColor ?? null} onBgColor={(bgColor) => onChange({ ...design, bgColor })} elements={design.canvas} onChange={(canvas) => onChange({ ...design, canvas })} canUpload={canUpload} stickers={stickers} selId={selId} onSelectId={setSelId} device="desktop" />
         <div data-help="tile.href" className="rounded-xl border border-eu-line bg-white p-3">
           <Field label="Το κλικ στο πλακίδιο πάει" help="Προαιρετικό. Με σύνδεσμο εδώ, όλο το πλακίδιο γίνεται ένα κουμπί. Χωρίς, δουλεύουν τα κουμπιά που έβαλες μέσα." error={badHref ? "Ξεκίνα με / (π.χ. /prosfores) ή https://" : undefined}>
@@ -627,7 +644,7 @@ const tabOf = (issues: SlideIssue[]) => TABS.find((t) => issues.some((i) => t.fi
 
 /** Η φόρμα ενός slide: κεφαλίδα με σειρά / αντίγραφο / διαγραφή και τρεις σύντομες καρτέλες — ποτέ όλα τα πεδία μαζί. */
 type SlideCampaign = { id: string; label: string; from: string; to: string };
-function SlideForm({ campaigns, s, k, total, issues, showErrors, info, art, tab, onTab, onChange, onMedia, onProduct, onPost, onCutout, onMove, onDuplicate, onRemove, canAdd, canUpload, stickers, canvasSelId, onCanvasSelectId, device, template, onTemplate }: { campaigns: SlideCampaign[]; /** το slide-πρότυπο (null = δεν έχει οριστεί) και ο ορισμός/η αφαίρεσή του */ template: HeroSlideDoc | null; onTemplate: (on: boolean) => void; s: HeroSlideDoc; k: number; total: number; issues: SlideIssue[]; showErrors: boolean; info: ProductInfo | null; art: ArticleInfo | null; onPost: (a: ArticleInfo | null) => void; tab: Tab; onTab: (t: Tab) => void; onChange: (p: Partial<HeroSlideDoc>) => void; onMedia: (m: Media) => void; onProduct: (id: string | null, p?: ProductInfo) => void; onCutout: (url: string | null) => void; onMove: (dir: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; canAdd: boolean; canUpload: boolean; stickers: Record<string, StickerParams>; canvasSelId: string | null; onCanvasSelectId: (id: string | null) => void; device: Device }) {
+function SlideForm({ slider, campaigns, s, k, total, issues, showErrors, info, art, tab, onTab, onChange, onMedia, onProduct, onPost, onCutout, onMove, onDuplicate, onRemove, canAdd, canUpload, stickers, canvasSelId, onCanvasSelectId, device, template, onTemplate }: { /** slider προϊόντων του καμβά: στοιχεία καταλόγου και ενημέρωσή τους */ slider: { infos: Record<string, ProductInfo>; onInfo: (id: string, p: ProductInfo) => void }; campaigns: SlideCampaign[]; /** το slide-πρότυπο (null = δεν έχει οριστεί) και ο ορισμός/η αφαίρεσή του */ template: HeroSlideDoc | null; onTemplate: (on: boolean) => void; s: HeroSlideDoc; k: number; total: number; issues: SlideIssue[]; showErrors: boolean; info: ProductInfo | null; art: ArticleInfo | null; onPost: (a: ArticleInfo | null) => void; tab: Tab; onTab: (t: Tab) => void; onChange: (p: Partial<HeroSlideDoc>) => void; onMedia: (m: Media) => void; onProduct: (id: string | null, p?: ProductInfo) => void; onCutout: (url: string | null) => void; onMove: (dir: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; canAdd: boolean; canUpload: boolean; stickers: Record<string, StickerParams>; canvasSelId: string | null; onCanvasSelectId: (id: string | null) => void; device: Device }) {
   const err = (f: SlideIssue["field"]) => (showErrors ? issues.filter((i) => i.field === f).map((i) => i.message).join(" ") || undefined : undefined);
   const lines = [0, 1, 2].map((j) => s.title[j] ?? "");
   const bullets = [0, 1, 2].map((j) => s.bullets[j] ?? "");
@@ -675,6 +692,7 @@ function SlideForm({ campaigns, s, k, total, issues, showErrors, info, art, tab,
           </Field>
           <Field label="Μεγάλος τίτλος · έως 3 σύντομες γραμμές" error={err("title")}>
             <div className="grid gap-1">{lines.map((v, j) => <Counted key={j} aria-label={`Γραμμή ${j + 1}`} placeholder={`Γραμμή ${j + 1}`} max={40} value={v} onChange={(x) => setLine(j, x)} />)}</div>
+            {s.hide?.includes("title") && <span data-help="slides.title-name" className={hint}>Ο τίτλος είναι κρυμμένος πάνω στο slide. Ό,τι γράψεις εδώ γίνεται μόνο το όνομα του slide στη λίστα (αντί για «Χωρίς τίτλο»).</span>}
           </Field>
           <Field label="Κείμενο">
             <span className="relative block group">
@@ -731,7 +749,7 @@ function SlideForm({ campaigns, s, k, total, issues, showErrors, info, art, tab,
               <span className="basis-full text-eu-ink-3 text-[length:var(--fs-12)]">{template ? `Πρότυπο: «${template.title.filter(Boolean).join(" ") || "slide χωρίς τίτλο"}». Παίρνεις τα στοιχεία, τα σβησμένα μέρη και το φόντο του· τα κείμενα και η φωτογραφία αυτού του slide μένουν.` : "Με πρότυπο, τα νέα slides ξεκινούν με τα ίδια στοιχεία στην ίδια θέση."}</span>
             </>}
           </div>
-          <HeroCanvasEditor hide={s.hide ?? []} onHide={(hide) => onChange({ hide })} bgColor={s.bgColor ?? null} onBgColor={(bgColor) => onChange({ bgColor })} elements={s.canvas ?? []} onChange={(canvas) => onChange({ canvas })} canUpload={canUpload} stickers={stickers} selId={canvasSelId} onSelectId={onCanvasSelectId} device={device} />
+          <HeroCanvasEditor slider={slider} campaign={{ id: s.campaignId ?? null }} part="tools" hide={s.hide ?? []} onHide={(hide) => onChange({ hide })} bgColor={s.bgColor ?? null} onBgColor={(bgColor) => onChange({ bgColor })} elements={s.canvas ?? []} onChange={(canvas) => onChange({ canvas })} canUpload={canUpload} stickers={stickers} selId={canvasSelId} onSelectId={onCanvasSelectId} device={device} />
         </div>
       )}
 
@@ -875,7 +893,7 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
   const selIdx = sel ? doc.slides.indexOf(sel) : -1;
   const info = sel?.productId ? products[sel.productId] ?? null : null;
   const art = sel?.postSlug ? posts[sel.postSlug] ?? null : null;
-  const preview = sel ? toHeroSlide(art ? withArticle(sel, art) : sel, info, stickers, art) : null;
+  const preview = sel ? toHeroSlide(art ? withArticle(sel, art) : sel, info, stickers, art, products) : null;
   const shown = preview && device === "mobile" ? { ...preview, image: preview.imageMobile ?? preview.image, imageMobile: undefined } : preview;
   const when = publishedAt ? new Date(publishedAt).toLocaleString("el-GR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
   const status = dirty ? (["incomplete", "Μη αποθηκευμένες αλλαγές"] as const) : !published ? (["off", "Δεν έχει δημοσιευτεί"] as const) : draftDiffers ? (["incomplete", "Πρόχειρο με αλλαγές"] as const) : (["live", `Δημοσιευμένο${when ? ` · ${when}` : ""}`] as const);
@@ -974,10 +992,16 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
         </section>
 
         {sel ? (
-          <div className="grid gap-3 items-start @4xl:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]">
+          <div className="eu-studio-frame eu-resizable [--pane-r:16rem] grid gap-3 items-start @5xl:grid-cols-[11rem_minmax(0,1fr)_16rem]">
+            <PaneResizer id="hero" r={16} />
+            {/* όπως ένα πρόγραμμα σχεδίασης: στοιχεία αριστερά, το slide στη μέση, ρυθμίσεις δεξιά */}
+            <aside data-help="slides.layers" aria-label="Στοιχεία του slide" className="eu-studio eu-pane @container grid gap-1 content-start min-w-0 @5xl:sticky @5xl:top-28">
+              <HeroCanvasEditor slider={{ infos: products, onInfo: (id, p) => setProducts((m) => ({ ...m, [id]: p })) }} campaign={{ id: sel.campaignId ?? null }} part="layers" hide={sel.hide ?? []} onHide={(hide) => patch(sel.id, { hide })} elements={sel.canvas ?? []} onChange={(canvas) => patch(sel.id, { canvas })} canUpload={canUpload} stickers={stickers} selId={canvasSelId} onSelectId={(id) => { setCanvasSelId(id); if (id) setTab("canvas"); }} device={device} />
+              <p className="m-0 px-1 text-eu-muted text-[length:var(--fs-12)]">Ό,τι προσθέτεις μπαίνει στη μέση του slide: σύρε το εκεί που το θέλεις και πάτα «Αποθήκευση».</p>
+            </aside>
             {/* προεπισκόπηση: πάντα ορατή δίπλα στις ιδιότητες, και στη «Σχεδίαση» — ό,τι προσθέτεις ή αλλάζεις φαίνεται χωρίς κύλιση */}
-            <div data-help="slides.preview" className="grid gap-1.5 min-w-0 rounded-xl border border-eu-line bg-white p-2 @4xl:sticky @4xl:top-28">
-              <div className="flex flex-wrap items-center gap-2">
+            <div data-help="slides.preview" className="eu-stage grid gap-1.5 min-w-0 rounded-xl border border-eu-line bg-white p-2 @5xl:sticky @5xl:top-28">
+              <div className="eu-studio flex flex-wrap items-center gap-2">
                 <span className="mr-auto text-[length:var(--fs-12)] text-eu-ink-3 min-w-0 truncate"><b className="text-eu-ink-2">Προεπισκόπηση</b> · ό,τι γράφεις φαίνεται αμέσως</span>
                 <div role="radiogroup" aria-label="Συσκευή" className="flex gap-0.5 rounded-lg bg-eu-surface p-0.5">
                   {([["desktop", "Υπολογιστής", Monitor], ["mobile", "Κινητό", Smartphone]] as const).map(([id, label, Icon]) => (
@@ -987,15 +1011,16 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
                 <button data-help="slides.preview-big" type="button" onClick={() => setBig(true)} title="Το slide μόνο του, σε παράθυρο, στο μέγεθος που έχει στο site" className="inline-flex items-center gap-1.5 rounded-lg border border-eu-line px-2.5 min-h-8 font-bold text-[length:var(--fs-12)] text-eu-navy hover:bg-eu-chip"><Maximize2 className="size-4" aria-hidden />Σε παράθυρο</button>
               </div>
               {device === "mobile" && !sel.imageMobile && <p className="m-0 inline-flex items-start gap-1.5 text-eu-ink-3 text-[length:var(--fs-12)]"><Info className="size-3.5 mt-px shrink-0 text-eu-amber" aria-hidden /><span>Χωρίς φωτογραφία κινητού κόβεται η οριζόντια. <button type="button" onClick={() => setPicker({ id: sel.id, field: "imageMobile" })} className="font-bold text-eu-blue underline">Διάλεξε κάθετη φωτογραφία</button></span></p>}
-              {tab === "canvas" && <p className="m-0 text-[length:var(--fs-12)] text-eu-blue font-bold">Κλικ σε στοιχείο για να το επιλέξεις, σύρε για να το μετακινήσεις, Delete ή Backspace για να το σβήσεις.{device === "mobile" && " Η θέση εδώ αλλάζει μόνο το κινητό — ο υπολογιστής δεν επηρεάζεται."}</p>}
-              <div className={`rounded-lg ${device === "mobile" ? "bg-eu-surface py-2" : ""}`}>
+              <p className="m-0 text-[length:var(--fs-12)] text-eu-blue font-bold">Κλικ σε στοιχείο για να το επιλέξεις, σύρε για να το μετακινήσεις, Delete ή Backspace για να το σβήσεις.{device === "mobile" && " Η θέση εδώ αλλάζει μόνο το κινητό — ο υπολογιστής δεν επηρεάζεται."}</p>
+              {/* προεπισκόπηση, όχι το site: κανένας σύνδεσμος του slide δεν φεύγει από τον editor (θα χάνονταν οι αλλαγές) */}
+              <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }} className={`rounded-lg ${device === "mobile" ? "bg-eu-surface py-2" : ""}`}>
                 <ScaledPreview width={device === "mobile" ? 390 : 880}>
-                  <SettingsProvider settings={settings}><CinematicHero key={`${device}:${JSON.stringify(shown)}`} slides={[shown!]} editCanvas={tab === "canvas" ? { selectedId: canvasSelId, onSelect: setCanvasSelId, device, onCommit: (next) => patch(sel.id, { canvas: (sel.canvas ?? []).map((e) => (e.id === next.id ? next : e)) }) } : undefined} /></SettingsProvider>
+                  <SettingsProvider settings={settings}><CinematicHero key={`${device}:${JSON.stringify(shown)}`} slides={[shown!]} editCanvas={{ selectedId: canvasSelId, onSelect: (id: string | null) => { setCanvasSelId(id); if (id) setTab("canvas"); }, device, onCommit: (next) => patch(sel.id, { canvas: (sel.canvas ?? []).map((e) => (e.id === next.id ? next : e)) }) }} /></SettingsProvider>
                 </ScaledPreview>
               </div>
             </div>
-            <div data-help="slides.form" className="rounded-xl border border-eu-line bg-white p-2.5 min-w-0">
-              <SlideForm campaigns={campaigns} template={tpl} onTemplate={(on) => setDoc((d) => ({ ...d, templateId: on ? sel.id : undefined }))} s={sel} k={selIdx} total={doc.slides.length} issues={issues[sel.id] ?? []} showErrors={tried} info={info} art={art} tab={tab} onTab={setTab} canAdd={canAdd} canUpload={canUpload} stickers={stickers} canvasSelId={canvasSelId} onCanvasSelectId={setCanvasSelId} device={device}
+            <div data-help="slides.form" className="eu-studio eu-pane @container rounded-xl border border-eu-line bg-white p-2.5 min-w-0">
+              <SlideForm slider={{ infos: products, onInfo: (id, p) => setProducts((m) => ({ ...m, [id]: p })) }} campaigns={campaigns} template={tpl} onTemplate={(on) => setDoc((d) => ({ ...d, templateId: on ? sel.id : undefined }))} s={sel} k={selIdx} total={doc.slides.length} issues={issues[sel.id] ?? []} showErrors={tried} info={info} art={art} tab={tab} onTab={setTab} canAdd={canAdd} canUpload={canUpload} stickers={stickers} canvasSelId={canvasSelId} onCanvasSelectId={setCanvasSelId} device={device}
                 onChange={(p) => patch(sel.id, p)} onMedia={(field) => setPicker({ id: sel.id, field })} onRemove={() => remove(sel.id)}
                 onMove={(dir) => moveTo(sel.id, selIdx + dir)} onDuplicate={() => duplicate(sel)}
                 onProduct={(id, p) => { if (id && p) setProducts((m) => ({ ...m, [id]: p })); patch(sel.id, { productId: id, cutout: null, productHref: null }); }}

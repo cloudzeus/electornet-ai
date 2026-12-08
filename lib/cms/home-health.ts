@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { pickAd } from "@/lib/promo/landing";
 import { renderZone } from "./render";
+import { getDesign } from "@/lib/promo/design-library";
+import { designSlotProducts } from "@/lib/promo/banner-products";
 import { blockActive } from "./brand-store";
 import { sectionActive, sectionDef, sectionExtras, sectionWidget, type HomeDoc } from "./home-sections";
 import { blkKey, secKey } from "./home-diff";
@@ -43,6 +45,20 @@ export async function homeHealth(doc: HomeDoc): Promise<HomeHealth> {
     if (!w) return;
     const el = await renderZone({ id: s.id, label: sectionDef(s.id)!.label, slot: "main", widgets: [w, ...sectionExtras(s)] }, { now, device: "desktop", audience: viewer, saveData: false, bucket: 0 }).catch(() => null);
     if (nothing(el)) empty[key] = WHY[s.id] ?? "Δεν έχει περιεχόμενο αυτή τη στιγμή.";
+  }));
+
+  // Σωσμένο σχέδιο σε ζώνη: με κάρτες προϊόντων και χωρίς προϊόντα δεν αποδίδει τίποτα στο site (στο Banner Design φαίνεται με δείγματα).
+  await Promise.all(doc.blocks.map(async (b) => {
+    if (b.type !== "ad" || b.mode !== "design" || !blockActive(b, now)) return;
+    const k = blkKey(b.id);
+    const base = b.designKey ? (await getDesign(b.designKey).catch(() => null))?.design : null;
+    if (!base) { empty[k] = "Δεν έχει επιλεγεί σχέδιο."; return; }
+    if (base.layout !== "posts") return;
+    const d = b.promotionId ? { ...base, products: { ...base.products, source: "promotion" as const, ids: [] } } : base;
+    if ((await designSlotProducts(d, b.promotionId ?? null)).length) return;
+    empty[k] = b.promotionId
+      ? "Η προσφορά δεν έχει κανένα προϊόν — βάλε προϊόντα στην προσφορά ή διάλεξε άλλη."
+      : "Το σχέδιο δεν έχει δικά του προϊόντα: διάλεξε «Προσφορά που δίνει τα προϊόντα» εδώ δεξιά.";
   }));
 
   // πριν τη δημοσίευση

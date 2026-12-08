@@ -6,6 +6,7 @@ import { catalogTree, dbProductsByIds } from "@/lib/data/db-catalog";
 import { inCategory, offerCategories } from "./offer-categories";
 import type { Block } from "./landing-blocks";
 import { swr } from "@/lib/cache/swr";
+import { serveOrder } from "./ad-order";
 
 /** Landing pages και διαφημιστικές θέσεις για τη βιτρίνα. */
 
@@ -94,12 +95,13 @@ const shownAds = cache(() => new Map<string, { used: Set<string>; last: string |
  */
 export async function pickAd(slot: string, ctx: { category?: string | null; count?: boolean; distinct?: boolean } = {}) {
   if (!adCache || Date.now() - adCache.at > 30_000) adCache = { at: Date.now(), rows: await loadAds() };
-  const fits = adCache.rows.filter((r) => {
+  // banner με διάρκεια (καμπάνια/προσφορά/λήξη) πάνω από το διαρκές· όσα έχουν την ίδια προτεραιότητα εναλλάσσονται (lib/promo/ad-order.ts)
+  const fits = serveOrder(adCache.rows.filter((r) => {
     if (r.slot !== slot) return false;
     const a = (r.audience ?? {}) as { categories?: string[] };
     if (a.categories?.length && (!ctx.category || !a.categories.includes(ctx.category))) return false;
     return true;
-  });
+  }), Date.now());
   let ad = fits[0];
   if (ctx.distinct && fits.length) {
     const seen = shownAds();

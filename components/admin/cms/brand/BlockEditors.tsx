@@ -1,14 +1,16 @@
 "use client";
 
 import { BANNER_TEMPLATES } from "@/lib/promo/banner-design";
-import { useEffect, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Camera, Cpu, Eye, Leaf, Plus, Shield, Sparkles, Wifi, X, Zap } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Camera, Cpu, Eye, Leaf, Pencil, Plus, Shield, Sparkles, Wifi, X, Zap } from "lucide-react";
 import type { BrandBlock, Cta } from "@/lib/cms/brand-store";
 import { blockOptionsAction, promoProductsAction, type BlockOptions, type PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import { AUTO_SOURCES, BLOCK_GROUPS, BLOCK_INFO, newBlock } from "@/lib/cms/blocks-catalog";
 import { BLOG_ALL, HOME_CATS } from "@/lib/blog/model";
 export { BLOCK_GROUPS, BLOCK_INFO, newBlock };
 import { ProductList } from "./ProductPicker";
+import { DesignedBanner } from "@/components/promo/DesignedBanner";
+import { Scaled } from "@/components/admin/promos/design/ui";
 import { Area, DateTime, LinkField, MediaUrl, StringList, Txt } from "./fields";
 import { CategoryPicker } from "./CategoryPicker";
 import { LookPanel } from "../LookPanel";
@@ -393,25 +395,97 @@ function TypeFields({ b, set, ctx }: { b: BrandBlock; set: (b: BrandBlock) => vo
 }
 
 
+/** Το Banner Design σε παράθυρο πάνω από τον editor: σχεδιάζεις και γυρνάς εκεί που ήσουν. */
+function StudioDialog({ path, onSaved, onClose }: { path: string; onSaved: (key: string) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null), frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  useEffect(() => {
+    const h = (e: MessageEvent) => { if (e.origin === window.location.origin && e.source === frame.current?.contentWindow && e.data?.eu === "studio-saved" && typeof e.data.key === "string") onSaved(e.data.key); };
+    window.addEventListener("message", h);
+    return () => window.removeEventListener("message", h);
+  }, [onSaved]);
+  const close = () => { if (frame.current?.contentDocument?.querySelector("[data-dirty]") && !window.confirm("Έχεις αλλαγές στο σχέδιο που δεν αποθηκεύτηκαν. Να κλείσει χωρίς αποθήκευση;")) return; onClose(); };
+  return (
+    <dialog ref={ref} data-help="home.ad-studio" aria-label="Σχεδίαση banner" onCancel={(e) => { e.preventDefault(); close(); }}
+      className="eu-admin m-auto w-[calc(100vw-1.5rem)] h-[calc(100dvh-1.5rem)] max-w-none max-h-none rounded-md p-0 bg-eu-surface text-eu-ink backdrop:bg-eu-ink/60 shadow-[var(--shadow-overlay)] overflow-hidden">
+      <div className="h-full flex flex-col">
+        <div className="flex items-center gap-2 border-b border-eu-line bg-white px-3 min-h-12">
+          <b className="mr-auto text-eu-ink text-[length:var(--fs-15)]">Σχεδίαση banner</b>
+          <span className="text-eu-muted text-[length:var(--fs-13)]">Πάτα «Αποθήκευση» μέσα στο σχέδιο και μετά κλείσε.</span>
+          <button type="button" onClick={close} className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white font-bold text-[length:var(--fs-13)] px-4 min-h-10 hover:bg-eu-blue"><X className="size-4" aria-hidden />Κλείσιμο</button>
+        </div>
+        <iframe ref={frame} title="Σχεδίαση banner" src={`/admin/embed/banner-design/${path}`} className="block flex-1 min-h-0 w-full border-0 bg-eu-surface" />
+      </div>
+    </dialog>
+  );
+}
+
 function AdFields({ b, set }: { b: B<"ad">; set: (b: BrandBlock) => void }) {
-  const o = useOptions();
+  const base = useOptions();
+  const [fresh, setFresh] = useState<BlockOptions | null>(null);
+  const o = fresh ?? base;
+  const [studio, setStudio] = useState<string | null>(null);
   const slotLabel = (k: string) => o?.slots.find((x) => x.key === k)?.label ?? k;
   const state = (a: BlockOptions["ads"][number], now = nowMs()) => (a.status !== "active" ? (a.status === "paused" ? "σε παύση" : "πρόχειρο") : a.endsAt && Date.parse(a.endsAt) < now ? "έληξε" : a.startsAt && Date.parse(a.startsAt) > now ? `από ${fmt(a.startsAt)}` : "ενεργό");
+  const designs = o ? [...o.designs].sort((x, y) => Number(y.own) - Number(x.own)) : null;
+  const picked = b.mode === "design" ? designs?.find((d) => d.key === b.designKey) ?? null : null;
+  const live = useRef(b);
+  useEffect(() => { live.current = b; }, [b]);
+  // αποθήκευση μέσα στο studio: νέες μικρογραφίες, το νέο σχέδιο μπαίνει στη ζώνη, η σελίδα από πίσω ξαναφορτώνει
+  const onSaved = useCallback((key: string) => {
+    void blockOptionsAction().then((x) => {
+      optCache = x; setFresh(x);
+      const d = x.designs.find((y) => y.key === key), cur = live.current;
+      if (d && (cur.mode !== "design" || cur.designKey !== key)) set({ ...cur, mode: "design", designKey: key, designTitle: d.name });
+      window.dispatchEvent(new Event("eu-preview-refresh"));
+    });
+  }, [set]);
   return (
     <div className="grid gap-4">
-      <Choice label="Τι δείχνει" value={b.mode} onChange={(v) => set({ ...b, mode: v })} options={[{ value: "slot", label: "Ό,τι είναι ενεργό σε μια θέση", help: "Εναλλάσσεται αυτόματα με βάση προτεραιότητα και ημερομηνίες — αλλάζεις τα banners από τις Προσφορές χωρίς να ξανανοίξεις τη σελίδα." }, { value: "placement", label: "Ένα συγκεκριμένο banner", help: "Πάντα το ίδιο banner, όσο είναι ενεργό." }, { value: "design", label: "Σωσμένο σχέδιο (Banner Design)", help: "Το σχέδιο όπως το έσωσες στο Banner Design. Φαίνεται πάντα, χωρίς ημερομηνίες και χωρίς μέτρηση κλικ." }]} />
-      {b.mode === "design" ? (
-        <Pick label="Σχέδιο" value={b.designKey ?? ""} onChange={(v, l) => set({ ...b, designKey: v || undefined, designTitle: l || undefined })} options={o ? [...o.designs].sort((x, y) => Number(y.own) - Number(x.own)).map((d) => ({ value: d.key, label: d.own ? d.name : `${d.name} · έτοιμο πρότυπο` })) : null} empty="Δεν υπάρχει σωσμένο σχέδιο — φτιάξε ένα στο Banner Design." />
-      ) : b.mode === "slot" ? (
-        <Pick label="Θέση" value={b.slot ?? ""} onChange={(v) => set({ ...b, slot: v || undefined })} options={o ? o.slots.map((x) => ({ value: x.key, label: `${x.label} · ${o.ads.filter((a) => a.slot === x.key && a.status === "active").length} ενεργά` })) : null} empty="—" help={b.slot ? `Μέγεθος: ${o?.slots.find((x) => x.key === b.slot)?.size ?? ""}. Για τις πληροφοριακές σελίδες προτίμησε «Πληροφοριακές σελίδες · …».` : undefined} />
-      ) : (
-        <Pick label="Banner" value={b.placementId ?? ""} onChange={(v, l) => set({ ...b, placementId: v || undefined, placementTitle: l || undefined })} options={o ? o.ads.map((a) => ({ value: a.id, label: `${a.title} · ${slotLabel(a.slot)} · ${state(a)}` })) : null} empty="Δεν υπάρχει κανένα banner — φτιάξε στις Προσφορές → Διαφημιστικές θέσεις." />
-      )}
-      <label className="flex items-start gap-2.5 min-h-11 cursor-pointer text-eu-ink text-[length:var(--fs-14)]"><input type="checkbox" checked={!!b.bleed} onChange={(e) => set({ ...b, bleed: e.target.checked || undefined })} className="mt-1 size-5 accent-eu-navy" /><span className="grid"><span className="font-bold">Σε όλο το πλάτος της οθόνης</span><span className="text-eu-muted text-[length:var(--fs-13)]">Από άκρη σε άκρη, χωρίς περιθώρια και στρογγυλές γωνίες. Ταιριάζει σε φαρδιά εικόνα καμπάνιας (π.χ. 1920×400).</span></span></label>
-      <Choice label="Προϊόντα ανά σειρά σε κινητό" value={String(b.perRowMobile ?? "")} onChange={(v) => set({ ...b, perRowMobile: v === "1" ? 1 : v === "2" ? 2 : undefined })} options={[{ value: "", label: "Όπως το banner" }, { value: "1", label: "1", help: "Ένα μεγάλο τετράγωνο ανά σειρά." }, { value: "2", label: "2", help: "Δύο μικρότερα δίπλα-δίπλα." }]} help="Μόνο για banners με τετράγωνα προϊόντων. Ισχύει σε αυτό το σημείο· το banner κρατά τη δική του ρύθμιση αλλού." />
-      <Choice label="Προϊόντα ανά σειρά σε υπολογιστή" value={String(b.perRow ?? "")} onChange={(v) => set({ ...b, perRow: v ? Number(v) : undefined })} options={[{ value: "", label: "Όπως το banner" }, ...[2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: String(n) }))]} />
-      <label className="flex items-start gap-2.5 min-h-11 cursor-pointer text-eu-ink text-[length:var(--fs-14)]"><input type="checkbox" checked={b.rotate !== false} onChange={(e) => set({ ...b, rotate: e.target.checked ? undefined : false })} className="mt-1 size-5 accent-eu-navy" /><span className="grid"><span className="font-bold">Άλλα προϊόντα σε κάθε άνοιγμα της σελίδας</span><span className="text-eu-ink-3 text-[length:var(--fs-13)]">Όταν το banner έχει περισσότερα προϊόντα από όσα δείχνει, διαλέγει τυχαία κάθε φορά. Σβηστό = πάντα τα πρώτα. Στην προεπισκόπηση του πρόχειρου και στο site αλλάζουν με ανανέωση.</span></span></label>
-      <a href="/admin/prosfores/theseis" target="_blank" rel="noopener noreferrer" className="justify-self-start inline-flex items-center gap-1.5 text-eu-blue font-bold text-[length:var(--fs-14)] min-h-11 hover:underline">Διαχείριση banners (Προσφορές → Διαφημιστικές θέσεις) ↗</a>
+      <fieldset data-help="home.ad-pick" className="m-0 p-0 border-0 grid gap-2 min-w-0">
+        <legend className="font-bold text-eu-ink text-[length:var(--fs-14)] mb-1">Διάλεξε banner</legend>
+        {designs === null ? <span className="text-eu-muted text-[length:var(--fs-14)] min-h-12 inline-flex items-center">Φόρτωση…</span> : (
+          <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))]">
+            {designs.map((d) => {
+              const on = picked?.key === d.key;
+              const t = { ...d.design, products: { ...d.design.products, max: Math.min(d.design.products.max, d.design.products.perRow ?? 4) } };
+              return (
+                <div key={d.key} className={`relative grid gap-1 content-start rounded-xl border-2 bg-white p-1.5 ${on ? "border-eu-navy ring-2 ring-eu-navy/30" : "border-eu-line hover:border-eu-blue"}`}>
+                  <div aria-hidden className="pointer-events-none overflow-hidden rounded-lg bg-eu-surface"><Scaled width={1200}><DesignedBanner d={t} products={d.design.noProducts ? [] : o!.bannerSample} shape="wide" href={null} sticker={d.design.stickerKey ? o!.bannerStickers[d.design.stickerKey] ?? null : null} /></Scaled></div>
+                  <span className="px-1 font-bold text-eu-ink text-[length:var(--fs-13)] leading-snug line-clamp-1">{d.name}{!d.own && <span className="font-normal text-eu-muted"> · δείγμα</span>}</span>
+                  <button type="button" aria-pressed={on} aria-label={`Βάλε το banner «${d.name}»`} onClick={() => set({ ...b, mode: "design", designKey: d.key, designTitle: d.name })} className="absolute inset-0 rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-eu-blue" />
+                </div>
+              );
+            })}
+            <button type="button" onClick={() => setStudio("new")} className="grid place-items-center gap-1 min-h-24 rounded-xl border-2 border-dashed border-eu-navy text-eu-navy font-extrabold text-[length:var(--fs-14)] hover:bg-eu-chip"><span className="inline-flex items-center gap-1.5"><Plus className="size-4" aria-hidden />Νέο banner</span></button>
+          </div>
+        )}
+      </fieldset>
+      {picked && <button type="button" data-help="home.ad-edit" onClick={() => setStudio(picked.own ? encodeURIComponent(picked.key) : `new?from=${encodeURIComponent(picked.key)}`)} className="justify-self-start inline-flex items-center gap-2 rounded-full border-2 border-eu-navy text-eu-navy font-extrabold text-[length:var(--fs-14)] px-4 min-h-11 hover:bg-eu-chip"><Pencil className="size-4" aria-hidden />{picked.own ? "Διόρθωση του banner" : "Διόρθωση (φτιάχνει δικό σου αντίγραφο)"}</button>}
+      {b.mode === "design" && <div data-help="home.ad-design" className="grid gap-4">
+        <Pick label="Προσφορά που δίνει τα προϊόντα" value={b.promotionId ?? ""} onChange={(v, l) => set({ ...b, promotionId: v || undefined, promotionName: l || undefined })} options={o ? o.promos.map((p) => ({ value: p.id, label: `${p.name} · ${p.code}${p.endsAt ? ` · έως ${fmt(p.endsAt)}` : ""}` })) : null} empty="Καμία ενεργή ή προγραμματισμένη προσφορά." help="Κάθε κάρτα του banner παίρνει ένα προϊόν της προσφοράς. Χωρίς προσφορά ισχύουν τα προϊόντα που έχει το ίδιο το σχέδιο." />
+        {!b.promotionId && <p role="status" className="m-0 rounded-lg bg-eu-amber/15 px-3 py-2 font-bold text-eu-ink-2 text-[length:var(--fs-13)]">Χωρίς προσφορά, το banner δείχνει κάρτες μόνο αν το σχέδιο έχει δικά του προϊόντα. Αλλιώς στο site βγαίνει άδειο (στο Banner Design βλέπεις δείγματα).</p>}
+        <Choice label="Κάρτες ανά σειρά" value={String(b.perRow ?? "")} onChange={(v) => set({ ...b, perRow: v ? Number(v) : undefined })} options={[{ value: "", label: "Όπως το banner" }, ...[2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: String(n) }))]} />
+        <Choice label="Γραμμές καρτών" value={String(b.rows ?? "")} onChange={(v) => set({ ...b, rows: v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : undefined })} options={[{ value: "", label: "Όπως το σχέδιο" }, { value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" }]} help="Κάρτες που φαίνονται = «Προϊόντα ανά σειρά σε υπολογιστή» × γραμμές (π.χ. 4 × 1 = 4 επαναλαμβανόμενες κάρτες)." />
+      </div>}
+      <details open={b.mode !== "design"} className="rounded-xl border border-eu-line bg-white">
+        <summary className="cursor-pointer px-3 min-h-11 flex items-center font-bold text-eu-ink-2 text-[length:var(--fs-14)]">Περισσότερες ρυθμίσεις</summary>
+        <div className="grid gap-4 px-3 pb-3">
+          <label className="flex items-start gap-2.5 min-h-11 cursor-pointer text-eu-ink text-[length:var(--fs-14)]"><input type="checkbox" checked={!!b.bleed} onChange={(e) => set({ ...b, bleed: e.target.checked || undefined })} className="mt-1 size-5 accent-eu-navy" /><span className="grid"><span className="font-bold">Σε όλο το πλάτος της οθόνης</span><span className="text-eu-muted text-[length:var(--fs-13)]">Από άκρη σε άκρη, χωρίς περιθώρια και στρογγυλές γωνίες. Ταιριάζει σε φαρδιά εικόνα καμπάνιας (π.χ. 1920×400).</span></span></label>
+          <Choice label="Προϊόντα ανά σειρά σε κινητό" value={String(b.perRowMobile ?? "")} onChange={(v) => set({ ...b, perRowMobile: v === "1" ? 1 : v === "2" ? 2 : undefined })} options={[{ value: "", label: "Όπως το banner" }, { value: "1", label: "1", help: "Ένα μεγάλο τετράγωνο ανά σειρά." }, { value: "2", label: "2", help: "Δύο μικρότερα δίπλα-δίπλα." }]} help="Μόνο για banners με τετράγωνα προϊόντων. Ισχύει σε αυτό το σημείο· το banner κρατά τη δική του ρύθμιση αλλού." />
+          
+          <label className="flex items-start gap-2.5 min-h-11 cursor-pointer text-eu-ink text-[length:var(--fs-14)]"><input type="checkbox" checked={b.rotate !== false} onChange={(e) => set({ ...b, rotate: e.target.checked ? undefined : false })} className="mt-1 size-5 accent-eu-navy" /><span className="grid"><span className="font-bold">Άλλα προϊόντα σε κάθε άνοιγμα της σελίδας</span><span className="text-eu-ink-3 text-[length:var(--fs-13)]">Όταν το banner έχει περισσότερα προϊόντα από όσα δείχνει, διαλέγει τυχαία κάθε φορά. Σβηστό = πάντα τα πρώτα. Στην προεπισκόπηση του πρόχειρου και στο site αλλάζουν με ανανέωση.</span></span></label>
+          <Choice label="Τι δείχνει" value={b.mode} onChange={(v) => set({ ...b, mode: v })} options={[{ value: "slot", label: "Ό,τι είναι ενεργό σε μια θέση", help: "Εναλλάσσεται αυτόματα με βάση προτεραιότητα και ημερομηνίες — αλλάζεις τα banners από τις Προσφορές χωρίς να ξανανοίξεις τη σελίδα." }, { value: "placement", label: "Ένα συγκεκριμένο banner", help: "Πάντα το ίδιο banner, όσο είναι ενεργό." }, { value: "design", label: "Σωσμένο σχέδιο (Banner Design)", help: "Το σχέδιο όπως το έσωσες στο Banner Design. Φαίνεται πάντα, χωρίς ημερομηνίες και χωρίς μέτρηση κλικ." }]} />
+          {b.mode === "design" ? null : b.mode === "slot" ? (
+            <Pick label="Θέση" value={b.slot ?? ""} onChange={(v) => set({ ...b, slot: v || undefined })} options={o ? o.slots.map((x) => ({ value: x.key, label: `${x.label} · ${o.ads.filter((a) => a.slot === x.key && a.status === "active").length} ενεργά` })) : null} empty="—" help={b.slot ? `Μέγεθος: ${o?.slots.find((x) => x.key === b.slot)?.size ?? ""}. Για τις πληροφοριακές σελίδες προτίμησε «Πληροφοριακές σελίδες · …».` : undefined} />
+          ) : (
+            <Pick label="Banner" value={b.placementId ?? ""} onChange={(v, l) => set({ ...b, placementId: v || undefined, placementTitle: l || undefined })} options={o ? o.ads.map((a) => ({ value: a.id, label: `${a.title} · ${slotLabel(a.slot)} · ${state(a)}` })) : null} empty="Δεν υπάρχει κανένα banner — φτιάξε στις Προσφορές → Διαφημιστικές θέσεις." />
+          )}
+          {b.mode !== "design" && <Choice label="Κάρτες ανά σειρά" value={String(b.perRow ?? "")} onChange={(v) => set({ ...b, perRow: v ? Number(v) : undefined })} options={[{ value: "", label: "Όπως το banner" }, ...[2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: String(n) }))]} />}
+          <a href="/admin/prosfores/theseis" target="_blank" rel="noopener noreferrer" className="justify-self-start inline-flex items-center gap-1.5 text-eu-blue font-bold text-[length:var(--fs-14)] min-h-11 hover:underline">Διαχείριση banners (Προσφορές → Διαφημιστικές θέσεις) ↗</a>
+        </div>
+      </details>
+      {studio && <StudioDialog path={studio} onSaved={onSaved} onClose={() => setStudio(null)} />}
     </div>
   );
 }

@@ -276,9 +276,16 @@ export async function blockOptionsAction() {
   const [regions, guides, services, cats]: [string[], { slug: string; title: string; cat?: string }[], { slug: string; title: string }[], Awaited<ReturnType<typeof getCategories>>] = await Promise.all([getRegions().catch(() => []), blogBlockPosts(BLOG_ALL).then((r) => r.posts.map((x) => ({ slug: x.slug, title: x.title, cat: x.kicker }))).catch(() => []), getServicesFull().then((g) => g.map((x) => ({ slug: x.slug, title: x.title }))), getCategories().catch(() => [])]);
   const iso = (d: Date | null) => d?.toISOString() ?? null;
   const designs = await import("@/lib/promo/design-library").then((m) => m.loadDesigns()).catch(() => []);
+  // μικρογραφίες σχεδίων στο «Διάλεξε banner»: δείγμα προϊόντων και τα stickers τους
+  const { bannerSticker } = await import("@/lib/promo/banner-products");
+  const { sampleBannerProducts } = await import("@/lib/promo/design-library");
+  const { DEFAULT_BANNER_DESIGN } = await import("@/lib/promo/banner-design");
+  const stickerKeys = [...new Set(designs.flatMap((d) => (d.design.stickerKey ? [d.design.stickerKey] : [])))];
+  const [bannerSample, bannerStickers] = await Promise.all([sampleBannerProducts(DEFAULT_BANNER_DESIGN).catch(() => []), Promise.all(stickerKeys.map(async (k) => [k, await bannerSticker(k).catch(() => null)] as const)).then(Object.fromEntries)]);
   return {
     slots: SLOTS,
-    designs: designs.map((d) => ({ key: d.key, name: d.name, own: !d.builtIn })),
+    designs: designs.map((d) => ({ key: d.key, name: d.name, own: !d.builtIn, design: d.design })),
+    bannerSample, bannerStickers: bannerStickers as Record<string, import("@/lib/stickers/model").StickerParams | null>,
     ads: ads.map((a) => ({ id: a.id, slot: a.slot, title: a.title, image: a.image, designed: !!a.design, status: a.status, startsAt: iso(a.startsAt), endsAt: iso(a.endsAt) })),
     promos: promos.map((p) => ({ id: p.id, name: p.name, code: p.code, status: p.status, endsAt: iso(p.endsAt) })),
     landings: landings.map((l) => ({ id: l.id, title: l.title, slug: l.slug, endsAt: iso(l.endsAt) })),

@@ -18,7 +18,7 @@ import { campaignAltAction, homeHealthAction, publishHomeAction, revertHomeActio
 import { HistoryDialog, KeysDialog, PlansDialog, PublishDialog, ShareDialog, type Noun } from "./EditorDialogs";
 import { LookDeviceContext, LookPanel } from "./LookPanel";
 import type { LookDevice } from "@/lib/cms/look";
-import { AddDialog, BLOCK_ICON, ico, PreviewDialog, useEditorMode, useFocusText, visSummary, VisibilityForm, type Vis } from "./EditorKit";
+import { AddDialog, BLOCK_ICON, ico, LivePreview, PreviewDialog, useEditorMode, useFocusText, visSummary, VisibilityForm, type Vis } from "./EditorKit";
 import { clearReviewAction, plansAction, saveScenarioAction, submitReviewAction, type PlanRef } from "@/app/admin/(shell)/cms/plans-actions";
 import type { PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import { ResultBanner } from "@/components/admin/settings/ui";
@@ -145,6 +145,9 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
   const loadDoc = (d: HomeDoc, label: string) => { update(() => normalizeHomeDoc(structuredClone(d))); setDialog(null); setSelected(null); setResult({ ok: true, message: `Φορτώθηκε στο πρόχειρο: ${label}. Δες την προεπισκόπηση και πάτα «Δημοσίευση» για να ανέβει (ή Αναίρεση για να γυρίσεις).` }); };
   const refreshPlans = () => { void plansAction(PLAN).then((p) => { setReview(p.review); setScheduled(p.scenarios.filter((x) => x.status === "scheduled" && x.publishAt).map((x) => ({ name: x.name, publishAt: x.publishAt! })).sort((a, b) => Date.parse(a.publishAt) - Date.parse(b.publishAt))); }); };
   const refreshServer = useCallback(() => { router.refresh(); setPv((v) => v + 1); void homeHealthAction(latest.current).then(setHealth).catch(() => null); }, [router]);
+
+  // άλλαξε κάτι εκτός πρόχειρου που φαίνεται στη σελίδα (π.χ. σώθηκε σχέδιο banner): ξαναφόρτωσε τη σελίδα δίπλα
+  useEffect(() => { const h = () => refreshServer(); window.addEventListener("eu-preview-refresh", h); return () => window.removeEventListener("eu-preview-refresh", h); }, [refreshServer]);
 
   const ensureSaved = async () => save === "idle" || (await flush());
   const doPublish = () => start(async () => {
@@ -292,7 +295,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
           {isPublished && changes > 0 && canWrite && <button type="button" onClick={revert} disabled={busy} className="basis-full @md:basis-auto text-left text-eu-ink-3 font-bold text-[length:var(--fs-13)] underline min-h-11">Ακύρωση αλλαγών (επιστροφή στη δημοσιευμένη)</button>}
         </div>
 
-        <div className={`grid gap-4 items-start ${mode === "s" ? "grid-cols-[minmax(0,1fr)]" : "grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]"}`}>
+        <div className={`grid gap-4 items-start ${mode === "s" ? "grid-cols-[minmax(0,1fr)]" : "grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]"}`}>
           {/* ---- ο χάρτης της σελίδας: πάντα ορατός ---- */}
           <div className={`min-w-0 ${mode === "s" ? "" : "sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto [scrollbar-width:none]"}`}>
               <section data-help="editor.map" aria-label="Η αρχική από πάνω προς τα κάτω" className="grid gap-3">
@@ -335,7 +338,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
                               {meta && <span className={`text-[length:var(--fs-13)] leading-snug ${bad ? "text-eu-red font-bold" : warn || empty || v.soon ? "text-eu-ink-2 font-bold" : "text-eu-muted"}`}>{meta}</span>}
                             </span>
                           </button>
-                          <button type="button" onClick={() => { setPinKey(it.key); setPreview(true); }} aria-label={`Δες στην προεπισκόπηση: ${itemName(it)}`} title="Δες πού είναι στη σελίδα (ανοίγει η προεπισκόπηση)" className={`${iconBtn} text-eu-ink-3`}><LocateFixed className="size-4" aria-hidden /></button>
+                          <button type="button" onClick={() => { if (mode === "s") setPreview(true); setPinKey((k) => (k === it.key && mode !== "s" ? null : it.key)); }} aria-label={`Δες στην προεπισκόπηση: ${itemName(it)}`} aria-pressed={pinKey === it.key} title="Δείξε πού είναι στη σελίδα" className={`${iconBtn} text-eu-ink-3`}><LocateFixed className="size-4" aria-hidden /></button>
                           {canWrite && <button type="button" onClick={() => toggle(it)} aria-label={visOf(it).enabled === false ? `Εμφάνιση: ${itemName(it)}` : `Απόκρυψη: ${itemName(it)}`} title={visOf(it).enabled === false ? "Εμφάνιση (H)" : "Απόκρυψη (H)"} className={iconBtn}>{visOf(it).enabled === false ? <EyeOff className="size-4 text-eu-muted" aria-hidden /> : <Eye className="size-4" aria-hidden />}</button>}
                           {canWrite && <button type="button" onClick={() => setAdding({ after: it.key })} aria-label={`Προσθήκη κάτω από: ${itemName(it)}`} title="Προσθήκη από κάτω" className={iconBtn}><Plus className="size-4" aria-hidden /></button>}
                         </div>
@@ -349,42 +352,17 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
               </section>
           </div>
 
-          {/* ---- ρυθμίσεις της επιλεγμένης ζώνης, δίπλα στη λίστα ---- */}
+          {/* ---- η ίδια η αρχική (το πρόχειρο), πάντα μπροστά σου: πάτα μια ζώνη για να την αλλάξεις ---- */}
           {mode !== "s" && (
-            <div data-help="editor.inspector" className="min-w-0 max-w-[52rem]">
-              {sel ? inspector(sel) : (
-                <section aria-label="Πώς δουλεύει" className="rounded-2xl border border-eu-line bg-white p-6 grid gap-5">
-                  <div className="grid gap-1">
-                    <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-20)] leading-tight">Διάλεξε μια ζώνη από τη λίστα</h2>
-                    <p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)] leading-relaxed">Η λίστα αριστερά είναι η αρχική από πάνω προς τα κάτω. Οι ρυθμίσεις της ζώνης που πατάς ανοίγουν εδώ.</p>
-                  </div>
-                  <ol className="m-0 p-0 list-none grid gap-3">
-                    {([
-                      [Pencil, "Άλλαξε", "Κάθε αλλαγή αποθηκεύεται μόνη της ως πρόχειρο. Οι επισκέπτες δεν βλέπουν τίποτα ακόμη."],
-                      [Eye, "Δες το", "«Προεπισκόπηση» πάνω δεξιά: το πρόχειρο σε όλη την οθόνη, σε υπολογιστή, tablet και κινητό. Πάτα εκεί μια ζώνη και ανοίγουν οι ρυθμίσεις της."],
-                      [Rocket, "Δημοσίευσε", "«Δημοσίευση»: βλέπεις τι αλλάζει και το ανεβάζεις στο site, τώρα ή σε ώρα που ορίζεις."],
-                    ] as const).map(([I, t, d], k) => (
-                      <li key={t} className="flex items-start gap-3">
-                        <span className="size-10 shrink-0 grid place-items-center rounded-lg bg-eu-chip text-eu-blue">{ico(I, "size-5")}</span>
-                        <span className="grid gap-0.5"><b className="text-eu-ink text-[length:var(--fs-15)]">{k + 1}. {t}</b><span className="text-eu-ink-2 text-[length:var(--fs-14)] leading-relaxed">{d}</span></span>
-                      </li>
-                    ))}
-                  </ol>
-                  <dl className="m-0 pt-4 border-t border-eu-line grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 items-center text-[length:var(--fs-14)] text-eu-ink-2">
-                    <dt className="font-bold text-eu-ink col-span-2">Τα κουμπιά κάθε γραμμής</dt>
-                    {([
-                      [GripVertical, "Σύρε για να αλλάξεις τη σειρά (ή Alt + βέλη)."],
-                      [LocateFixed, "Δες πού είναι η ζώνη στη σελίδα."],
-                      [Eye, "Κρύψε ή δείξε τη ζώνη, χωρίς να τη σβήσεις."],
-                      [Plus, "Πρόσθεσε νέο περιεχόμενο κάτω από αυτή τη ζώνη."],
-                    ] as const).map(([I, d]) => <div key={d} className="contents"><dt className="size-9 grid place-items-center rounded-full bg-eu-surface text-eu-ink-3">{ico(I, "size-4")}</dt><dd className="m-0">{d}</dd></div>)}
-                  </dl>
-                </section>
-              )}
+            <div data-help="editor.canvas" className="min-w-0">
+              <LivePreview src="/?preview=1" v={pv} device={device} setDevice={setDevice} saving={save !== "idle"} focus={selected} notice={null} peek={pinKey}
+                emptyNote={sel ? `«${itemName(sel)}» δεν έχει τι να δείξει τώρα${health.empty[sel.key] ? `: ${health.empty[sel.key]}` : "."}` : undefined}
+                onPick={(key, text) => { if (!items.some((x) => x.key === key)) return; setPinKey(null); setSelected(key); if (text) setFocusText((f) => ({ text, n: (f?.n ?? 0) + 1 })); }} />
             </div>
           )}
         </div>
       </div>
+      {mode !== "s" && sel && !preview && <SideDialog onClose={() => setSelected(null)}>{inspector(sel)}</SideDialog>}
       {preview && <PreviewDialog title="Προεπισκόπηση πρόχειρου" src={pvItem ? `/?preview=1&show=${encodeURIComponent(pvItem.key)}` : "/?preview=1"} v={pv} device={device} setDevice={setDevice} saving={save !== "idle"} focus={pvItem?.key ?? null} notice={pvNotice} emptyNote={pvItem ? `«${itemName(pvItem)}» δεν έχει τι να δείξει τώρα — π.χ. έληξε αυτό που προβάλλει, δεν έχει περιεχόμενο ή είναι κρυφή σε αυτή τη συσκευή. Κλείσε και δες τις ρυθμίσεις της.` : undefined} peek={pinKey} onClose={() => { setPreview(false); setPinKey(null); }} onPick={(key, text) => { if (!items.some((x) => x.key === key)) return; setPreview(false); setPinKey(null); setSelected(key); if (text) setFocusText((f) => ({ text, n: (f?.n ?? 0) + 1 })); }} />}
       {adding && <AddDialog label="Προσθήκη στην αρχική" after={adding.after} positions={items.map((it) => ({ key: it.key, label: `Θέση: κάτω από «${itemName(it)}»` }))} onAdd={add} onClose={() => setAdding(null)} />}
       {dialog === "publish" && (
@@ -407,6 +385,18 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
 }
 
 /* ---------------- επιθεωρητής ---------------- */
+/** Οι ρυθμίσεις μιας ζώνης σε παράθυρο στο πλάι: η σελίδα μένει ορατή από πίσω. Esc ή κλικ έξω = κλείσιμο. */
+function SideDialog({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  return (
+    <dialog ref={ref} data-help="editor.inspector" aria-label="Ρυθμίσεις ζώνης" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}
+      className="eu-admin m-0 ml-auto h-dvh max-h-none w-[min(38rem,100vw)] max-w-none p-3 overflow-x-hidden overflow-y-auto bg-eu-surface text-eu-ink backdrop:bg-eu-ink/25 shadow-[var(--shadow-overlay)]">
+      {children}
+    </dialog>
+  );
+}
+
 function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, focusText, onClose, onChange, onToggle, onMove, onDuplicate, onRemove, onStep, blockCtx }: {
   it: Item; index: number; count: number; prev: string | null; canWrite: boolean; errors: Issue[]; empty: string | null; issues: Pick<HealthIssue, "msg" | "fix">[]; focusText: { text: string; n: number } | null;
   onClose: () => void; onChange: (it: Item, tag?: string) => void; onToggle: () => void; onMove: (d: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void;
