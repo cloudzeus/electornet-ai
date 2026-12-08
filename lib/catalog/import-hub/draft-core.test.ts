@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draftProgress, parseDraftBody, resumeStep, recToArr, recToSet, toSet, ago } from "./draft-core";
+import { draftProgress, parseDraftBody, resumeStep, recToArr, recToSet, toSet, ago, latestAppliedAfter } from "./draft-core";
 
 test("resumeStep: 4–5 ανοίγουν στο 3 (θέλουν νέα προεπισκόπηση)", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 0, 9].map(resumeStep), [1, 2, 3, 3, 3, 1, 3]);
@@ -35,4 +35,17 @@ test("ago: δευτερόλεπτα, λεπτά, ώρες", () => {
   assert.equal(ago("2026-12-04T09:59:57Z", now), "πριν 3″");
   assert.equal(ago("2026-12-04T09:56:00Z", now), "πριν 4′");
   assert.equal(ago("2026-12-04T09:00:00Z", now), "πριν 1 ώρα");
+});
+
+test("latestAppliedAfter: μόνο ίδιο αρχείο και εκτέλεση μετά την έναρξη, η πιο πρόσφατη", () => {
+  const d = { fileName: "a.xlsx", createdAt: new Date("2026-12-07T12:17:00Z") };
+  const jobs = [
+    { fileName: "a.xlsx", createdAt: new Date("2026-12-07T12:29:00Z") },
+    { fileName: "a.xlsx", createdAt: new Date("2026-12-07T13:00:00Z") },
+    { fileName: "a.xlsx", createdAt: new Date("2026-12-01T09:00:00Z") }, // παλιότερη από τη δουλειά
+    { fileName: "b.xlsx", createdAt: new Date("2026-12-07T14:00:00Z") }, // άλλο αρχείο
+  ];
+  assert.equal(latestAppliedAfter(d, jobs), "2026-12-07T13:00:00.000Z");
+  assert.equal(latestAppliedAfter({ ...d, fileName: "c.xlsx" }, jobs), null);
+  assert.equal(latestAppliedAfter(d, []), null);
 });

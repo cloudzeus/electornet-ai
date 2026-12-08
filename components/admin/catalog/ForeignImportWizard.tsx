@@ -553,7 +553,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     setStep(resumeStep(stp) as Step);
   };
   const decidedPaths = new Set(Object.keys(pathValue));
-  const draft = useImportDraft(file, sheet && !busy ? { state: snapshot(), step, progress: draftProgress(sheet.rowCount - headerRow - 1, paths, decidedPaths, excludedRaws) } : null);
+  // progress μόνο όταν έχουν μαζευτεί οι διαδρομές (paths=null = μαζεύονται ακόμη): αλλιώς το autosave της «Συνέχειας» μηδένιζε τη σύνοψη της λίστας
+  const draft = useImportDraft(file, sheet && !busy ? { state: snapshot(), step, progress: paths ? draftProgress(sheet.rowCount - headerRow - 1, paths, decidedPaths, excludedRaws) : null } : null);
   /** «Συνέχεια» από τη λίστα «Σε εξέλιξη» (?draft=…): φορτώνει αρχείο + επιλογές μία φορά */
   const draftLoaded = useRef(false);
   useEffect(() => {

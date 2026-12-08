@@ -43,8 +43,11 @@ export function DraftList({ drafts, now }: { drafts: DraftListItem[]; /** ώρα
                 <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)]">{p ? `${p.rows.toLocaleString("el-GR")} είδη · ` : ""}ξεκίνησε {ago(d.createdAt, t)}{d.createdBy ? ` από ${d.createdBy}` : ""}</p>
               </div>
               <div className="min-w-0">
-                <p className="m-0 text-eu-ink text-[length:var(--fs-13)]"><span className="inline-flex items-center rounded-full bg-eu-navy text-white px-2.5 py-0.5 font-bold">{st} · {STEP[st]}</span></p>
-                <p className="m-0 mt-1 text-eu-ink-3 text-[length:var(--fs-13)]">Τελευταία αλλαγή {ago(d.updatedAt, t)}{d.updatedBy ? ` · ${d.updatedBy}` : ""}</p>
+                <p className="m-0 flex flex-wrap gap-1.5 text-eu-ink text-[length:var(--fs-13)]">
+                  <span className="inline-flex items-center rounded-full bg-eu-navy text-white px-2.5 py-0.5 font-bold">{st} · {STEP[st]}</span>
+                  {d.appliedAt && <span className="inline-flex items-center rounded-full bg-eu-green/15 text-eu-green px-2.5 py-0.5 font-bold">Εκτελέστηκε ήδη · {ago(d.appliedAt, t)}</span>}
+                </p>
+                <p className="m-0 mt-1 text-eu-ink-3 text-[length:var(--fs-13)]">{d.appliedAt ? "Εισαγωγή για το ίδιο αρχείο πέρασε στη «Δημιουργία» — αν τελείωσες, πάτα «Διαγραφή». " : ""}Τελευταία αλλαγή {ago(d.updatedAt, t)}{d.updatedBy ? ` · ${d.updatedBy}` : ""}</p>
               </div>
               <div className="min-w-0">
                 {p && p.paths ? <>

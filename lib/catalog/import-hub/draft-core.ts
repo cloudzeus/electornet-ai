@@ -25,7 +25,15 @@ export type DraftProgress = { rows: number; paths: number; decided: number; excl
 export type DraftListItem = {
   id: string; fileName: string; step: number; progress: DraftProgress | null;
   createdAt: string; updatedAt: string; createdBy: string | null; updatedBy: string | null;
+  /** πότε εκτελέστηκε εισαγωγή για το ίδιο αρχείο ΜΕΤΑ την έναρξη της δουλειάς — η δουλειά μάλλον τελείωσε και ξέμεινε */
+  appliedAt: string | null;
 };
+
+/** Η πιο πρόσφατη εκτέλεση (ImportJob «applied», ίδιο όνομα αρχείου) μετά την έναρξη της δουλειάς, αλλιώς null. */
+export function latestAppliedAfter(draft: { fileName: string; createdAt: Date }, jobs: { fileName: string; createdAt: Date }[]): string | null {
+  const ts = jobs.filter((j) => j.fileName === draft.fileName && j.createdAt > draft.createdAt).map((j) => j.createdAt.getTime());
+  return ts.length ? new Date(Math.max(...ts)).toISOString() : null;
+}
 
 /** Στο βήμα 4–5 χρειάζεται νέα προεπισκόπηση (υπολογίζεται στον server): η συνέχεια ανοίγει στο 3. */
 export const resumeStep = (step: number) => Math.min(3, Math.max(1, Math.trunc(step) || 1));

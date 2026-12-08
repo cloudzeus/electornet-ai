@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { DRAFT_TTL_DAYS, type DraftListItem, type DraftProgress, type DraftState } from "./draft-core";
+import { DRAFT_TTL_DAYS, latestAppliedAfter, type DraftListItem, type DraftProgress, type DraftState } from "./draft-core";
 
 /**
  * Δουλειά του οδηγού εισαγωγής σε εξέλιξη (πίνακας ImportDraft, prisma/sql/2026-12-04-import-draft.sql): το αρχείο του
@@ -23,11 +23,15 @@ export async function listDrafts(limit = 20): Promise<DraftListItem[]> {
   try {
     await db.importDraft.deleteMany({ where: { updatedAt: { lt: new Date(Date.now() - DRAFT_TTL_DAYS * 86400_000) } } });
     const rows = await db.importDraft.findMany({ orderBy: { updatedAt: "desc" }, take: limit, select: { id: true, fileName: true, step: true, progress: true, createdAt: true, updatedAt: true, createdById: true, updatedById: true } });
-    const names = await staffNames(rows.flatMap((r) => [r.createdById, r.updatedById]));
+    const [names, applied] = await Promise.all([
+      staffNames(rows.flatMap((r) => [r.createdById, r.updatedById])),
+      rows.length ? db.importJob.findMany({ where: { status: "applied", fileName: { in: [...new Set(rows.map((r) => r.fileName))] } }, select: { fileName: true, createdAt: true } }) : [],
+    ]);
     return rows.map((r) => ({
       id: r.id, fileName: r.fileName, step: r.step, progress: (r.progress as DraftProgress | null) ?? null,
       createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(),
       createdBy: r.createdById ? names.get(r.createdById) ?? null : null, updatedBy: r.updatedById ? names.get(r.updatedById) ?? null : null,
+      appliedAt: latestAppliedAfter(r, applied),
     }));
   } catch (e) { if (missing(e)) return []; throw e; }
 }
@@ -53,9 +57,10 @@ export async function createDraft(f: { name: string; type: string; data: Buffer 
   return { id: d.id, updatedAt: d.updatedAt.toISOString() };
 }
 
-/** Μόνο επιλογές — το αρχείο ανεβαίνει μία φορά, στη δημιουργία. null = δεν υπάρχει πια (σβήστηκε από άλλον). */
+/** Μόνο επιλογές — το αρχείο ανεβαίνει μία φορά, στη δημιουργία. null = δεν υπάρχει πια (σβήστηκε από άλλον).
+ *  progress null = «δεν ξέρω ακόμη» (οι διαδρομές μαζεύονται): κρατιέται η υπάρχουσα σύνοψη, δεν μηδενίζεται. */
 export async function updateDraft(id: string, body: { state: DraftState; step: number; progress: DraftProgress | null }, staffId: string) {
-  const r = await db.importDraft.updateMany({ where: { id }, data: { state: body.state as Prisma.InputJsonValue, step: body.step, progress: (body.progress ?? Prisma.DbNull) as Prisma.InputJsonValue, updatedById: staffId, updatedAt: new Date() } });
+  const r = await db.importDraft.updateMany({ where: { id }, data: { state: body.state as Prisma.InputJsonValue, step: body.step, ...(body.progress ? { progress: body.progress as Prisma.InputJsonValue } : {}), updatedById: staffId, updatedAt: new Date() } });
   return r.count ? { updatedAt: new Date().toISOString() } : null;
 }
 
