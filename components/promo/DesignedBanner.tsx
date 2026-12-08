@@ -1,5 +1,5 @@
 import { withStickerText } from "@/lib/stickers/model";
-import { BANNER_CANVAS_W, TILE_CANVAS_W, ELEMENT_ANIMS, type BannerDesign, type BannerProduct, bannerExtraCss, type BannerDevice } from "@/lib/promo/banner-design";
+import { BANNER_CANVAS_W, TILE_CANVAS_W, ELEMENT_ANIMS, type BannerDesign, type BannerProduct, bannerExtraCss, type BannerDevice, tileName } from "@/lib/promo/banner-design";
 import { CanvasLayer, type HeroEditCanvas } from "@/components/widgets/CinematicHero";
 import { EnergyChip } from "@/components/commerce/EnergyChip";
 import { Check } from "lucide-react";
@@ -68,6 +68,11 @@ function PriceShapeBox({ d, p, className }: { d: BannerDesign; p: BannerProduct;
     </span>
   );
 }
+/** Όνομα στο πλακίδιο: το είδος έντονο και από κάτω το μοντέλο — η μάρκα φαίνεται ήδη από πάνω, δεν ξαναγράφεται. */
+function TileName({ p }: { p: BannerProduct }) {
+  const n = tileName(p.brand, p.title);
+  return <><b className="block font-extrabold">{n.kind}</b>{n.model}</>;
+}
 /** Λάμψη που περνά πάνω από το τετράγωνο (κίνηση «Λάμψη»). */
 const Shine = ({ d }: { d: BannerDesign }) => (d.tileAnim === "shine" ? <div aria-hidden className="eu-sweep -z-10" /> : null);
 type TileProps = { d: BannerDesign; p: BannerProduct; tall: boolean; /** μόνο του στο banner: σε φαρδύ χώρο γίνεται πλατύ αντί για τεράστιο τετράγωνο */ solo?: boolean; bullets: string[]; sticker?: StickerParams | null; /** στοιχεία του σχεδίου που επαναλαμβάνονται μέσα στην κάρτα */ canvas?: React.ReactNode; /** Banner Design: η κάρτα είναι ο καμβάς όπου σύρονται */ stage?: boolean };
@@ -103,7 +108,7 @@ function CleanTile({ d, p, tall, solo, sticker, canvas, stage }: TileProps) {
       {sticker && <BannerSticker sticker={sticker} id={`bns-${p.id}`} className={`${STICKER_POS[d.stickerPos] ?? "left-[4%] top-[42%]"} w-[24%]`} />}
       <div className={`absolute left-[6%] bottom-[6%] grid gap-[0.6cqw] ${shaped ? "w-[52%]" : "w-[50%]"}`}>
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.75rem,5cqw,1.5rem)]">{p.brand}</span>}
-        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold text-eu-ink-2 leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.4cqw,1rem)]">{p.title}</span>
+        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold text-eu-ink-2 leading-tight line-clamp-3 text-[length:clamp(0.6875rem,3.4cqw,1rem)]"><TileName p={p} /></span>
       </div>
       {shaped ? <PriceShapeBox d={d} p={p} className="right-[3%] bottom-[3%] w-[36%]" /> : (
         <span data-drag="price" className={`absolute right-[6%] bottom-[6%] grid justify-items-end leading-none ${PRICE_ANIM[d.tileAnim] ?? ""}`}>
@@ -130,7 +135,7 @@ function BandTile({ d, p, tall, solo, sticker, canvas, stage }: TileProps) {
       {d.logo && <TileLogo d={d} className="left-[5%] top-[5%] w-[26%] max-h-[18%]" />}
       <div className="absolute right-[5%] top-[6%] w-[58%] grid gap-[0.8cqw] text-right">
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.75rem,5.6cqw,1.75rem)]">{p.brand}</span>}
-        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.4cqw,1rem)]">{p.title}</span>
+        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-3 text-[length:clamp(0.6875rem,3.4cqw,1rem)]"><TileName p={p} /></span>
       </div>
       {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-[14%] top-[24%] w-[72%] h-[46%] object-contain object-bottom ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-[3%]"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
       {d.products.showEnergy && p.energy && <span data-drag="energy" className="absolute left-[5%] top-[30%]"><EnergyChip cls={p.energy} fiche="" compact /></span>}
@@ -196,7 +201,7 @@ function PodiumTile({ d, p, tall, solo, bullets, sticker, canvas, stage }: TileP
         : d.kicker ? <span data-drag="kicker" className="absolute left-[5%] top-[6%] max-w-[40%] rounded-md bg-[var(--pa)] text-[var(--pi)] font-heading font-extrabold uppercase leading-none px-[2.5cqw] py-[2cqw] text-[length:clamp(0.6875rem,4.2cqw,1.25rem)]">{d.kicker}</span> : null}
       <div className="absolute right-[5%] top-[6%] w-[52%] grid gap-[0.8cqw] text-right">
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.875rem,7cqw,2.25rem)]">{p.brand}</span>}
-        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.5cqw,1.0625rem)]">{p.title}</span>
+        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-3 text-[length:clamp(0.6875rem,3.5cqw,1.0625rem)]"><TileName p={p} /></span>
       </div>
       {bullets.length > 0 && (
         <ul className="absolute left-[5%] top-[30%] w-[40%] m-0 p-0 list-none grid gap-y-[2cqw] @max-[15rem]:hidden">
@@ -242,7 +247,7 @@ function PostTile({ d, p, tall, solo, bullets, sticker, canvas, stage }: TilePro
       <Shine d={d} />
       <div className={`absolute right-[6%] top-[7%] w-[48%] z-10 grid gap-[1cqw] text-right ${solo ? "@2xl:w-[30%]" : ""}`}>
         {d.products.showBrand && <span data-drag="brand" className="eu-sl-brand [overflow-wrap:anywhere] font-heading font-extrabold uppercase leading-none text-[length:clamp(0.8125rem,7cqw,2.25rem)]">{p.brand}</span>}
-        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-2 text-[length:clamp(0.6875rem,3.6cqw,1.125rem)]">{p.title}</span>
+        <span data-drag="title" data-t="name" className="eu-sl-title [overflow-wrap:anywhere] @max-[11rem]:hidden font-semibold leading-tight line-clamp-3 text-[length:clamp(0.6875rem,3.6cqw,1.125rem)]"><TileName p={p} /></span>
       </div>
       {p.image && <img data-drag="image" draggable={false} src={p.image} alt={`${p.brand} ${p.title}`} loading="lazy" className={`eu-sl-img absolute left-[6%] top-[28%] w-[64%] h-[42%] ${solo ? "@2xl:left-[20%] @2xl:top-[7%] @2xl:w-[43%] @2xl:h-[86%]" : ""} object-contain object-center ${p.cutout ? (light ? "eu-cutout-shadow-dark" : "eu-cutout-shadow") : "rounded-xl bg-white p-[3%]"} ${d.tileAnim === "float" ? "eu-float" : ""}`} />}
       {d.products.showEnergy && p.energy && <span data-drag="energy" className="absolute right-[7%] top-[38%]"><EnergyChip cls={p.energy} fiche="" compact /></span>}

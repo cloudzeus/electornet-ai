@@ -120,3 +120,10 @@ test("στοιχεία σε κάθε κάρτα: η επιλογή κρατιέ�
   assert.equal(normalizeBannerDesign({ canvasTile: true })!.canvasTile, true);
   assert.equal(normalizeBannerDesign({ canvasTile: "yes" })!.canvasTile, undefined);
 });
+
+test("tileName: χωρίζει είδος και μοντέλο από τον τίτλο", async () => {
+  const { tileName } = await import("./banner-design");
+  assert.deepEqual(tileName("PHILIPS", "PHILIPS S7882/55 Ξυριστική Μηχανή"), { kind: "Ξυριστική Μηχανή", model: "S7882/55" });
+  assert.deepEqual(tileName("TEFAL", "TEFAL EY5018 EASY FRY & GRILL Φριτέζα Αέρος"), { kind: "Φριτέζα Αέρος", model: "EY5018 EASY FRY & GRILL" });
+  assert.deepEqual(tileName("LG", "Τηλεόραση OLED 55"), { kind: "Τηλεόραση OLED 55", model: "" });
+});

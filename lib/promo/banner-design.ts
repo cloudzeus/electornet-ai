@@ -252,6 +252,13 @@ export interface BannerDesign {
   };
 }
 /** Ό,τι χρειάζεται το banner από ένα προϊόν του καταλόγου. */
+/** Τίτλος προϊόντος «ΜΑΡΚΑ ΜΟΝΤΕΛΟ Είδος» → είδος και μοντέλο χωριστά, για το πλακίδιο· αν δεν χωρίζεται καθαρά, μένει ο τίτλος ως είδος. */
+export function tileName(brand: string, title: string): { kind: string; model: string } {
+  const rest = title.toLowerCase().startsWith(brand.toLowerCase() + " ") ? title.slice(brand.length + 1).trim() : title;
+  const w = rest.split(/\s+/);
+  const i = w.findIndex((x) => /[\u0370-\u03ff\u1f00-\u1fff]/.test(x));
+  return i > 0 ? { kind: w.slice(i).join(" "), model: w.slice(0, i).join(" ") } : { kind: rest, model: "" };
+}
 export interface BannerProduct { id: string; brand: string; title: string; href: string; image: string | null; cutout: boolean; price: number; wasPrice: number | null; energy: EnergyClass | null }
 
 export const MAX_BANNER_PRODUCTS = 12;
