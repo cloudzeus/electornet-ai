@@ -147,7 +147,7 @@ export function lookStyle(l: LookFields, exact: ReadonlySet<string> = NONE): { s
     Object.assign(s, patternCss(pattern, `color-mix(in srgb, ${inkNow ?? "#122a58"} 14%, transparent)`));
   }
   if (!Object.keys(s).length) return null;
-  return { style: s, className: `${inkNow ? "text-[var(--bs-ink)]" : ""} ${title ? "eu-bs-title" : ""} ${deco ?? ""}`.replace(/ +/g, " ").trim() };
+  return { style: s, className: `${inkNow ? "text-[var(--bs-ink)]" : ""} ${title ? "eu-bs-title" : ""} ${deco ?? ""} ${l.padY === 0 ? "eu-look-flush" : ""}`.replace(/ +/g, " ").trim() };
 }
 
 const MEDIA: Record<Exclude<LookDevice, "desktop">, string> = { tablet: "(min-width:768px) and (max-width:1023.98px)", mobile: "(max-width:767.98px)" };
