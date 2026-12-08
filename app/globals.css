@@ -631,6 +631,20 @@ html:not([data-zones="1"]) .eu-zone-badge {
 .eu-look [data-look="kicker"] { color: var(--bs-kicker, var(--look-accent, revert-layer)); }
 .eu-look [data-look="sub"] { color: var(--bs-muted, revert-layer); }
 .eu-look [data-look="link"] { color: var(--bs-link, var(--bs-ink, revert-layer)); }
+/* Στολίδια ζώνης («Γιρλάντα στην άκρη», «Στολίδι δεξιά/αριστερά»): κάθονται πάνω στο πάνω όριο της ζώνης, τα περισσότερα έξω
+   από αυτήν, με σκιά σαν πραγματικό στολίδι — δεν σπρώχνουν και δεν σκεπάζουν το περιεχόμενο */
+.eu-look-deco { position: relative; }
+.eu-look-deco::before { content: ""; position: absolute; z-index: 2; pointer-events: none; filter: drop-shadow(0 .375rem .375rem rgb(0 0 0 / .28)); }
+/* 2,5 γιρλάντες στο πλάτος, κολλημένες (η εικόνα είναι κομμένη στις άκρες για να ενώνεται χωρίς κενά)· σε κινητό όχι κάτω από 20rem η μία.
+   Πέφτει πάνω στην ένωση και δένει τις δύο ζώνες: το ένα τρίτο στην από πάνω, τα υπόλοιπα μέσα στη ζώνη, που ψηλώνει για να τη χωρέσει */
+.eu-look-garland { --w: max(40vw, 20rem); --h: calc(var(--w) * .1693); }
+.eu-look-garland > div > :first-child { padding-top: calc(var(--h) * .6); }
+.eu-look-garland::before { left: 0; right: 0; top: calc(var(--h) * -.35); height: var(--h); background: var(--look-deco) center top / var(--w) auto repeat-x; }
+/* η ζώνη ψηλώνει στην κορυφή όσο το στολίδι, και αυτό κάθεται μέσα στον χώρο που άνοιξε — δεν ακουμπά το περιεχόμενο */
+.eu-look-corner { --s: clamp(4rem, 9vw, 7.5rem); }
+.eu-look-corner > div > section { padding-top: calc(var(--s) * .8); }
+.eu-look-corner::before { right: clamp(1rem, 4vw, 4rem); top: calc(var(--s) * -.12); width: var(--s); height: var(--s); background: var(--look-deco) center bottom / contain no-repeat; }
+.eu-look-corner.eu-look-left::before { right: auto; left: clamp(1rem, 4vw, 4rem); }
 /* πέπλο πάνω από τη φωτογραφία του slide, στο χρώμα του θέματος (πιο πυκνό στην πλευρά του κειμένου) */
 @utility eu-hero-veil {
   background: linear-gradient(100deg, color-mix(in srgb, var(--eu-navy) 98%, transparent) 0%, color-mix(in srgb, var(--eu-navy) 90%, transparent) 40%, color-mix(in srgb, var(--eu-navy) 55%, transparent) 100%);

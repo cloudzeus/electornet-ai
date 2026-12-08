@@ -34,6 +34,9 @@ const FITS: { value: BgFit; label: string; help: string; icon: LucideIcon }[] = 
   { value: "cover", label: "Γέμισμα", help: "Καλύπτει όλη τη ζώνη· κόβεται στις άκρες.", icon: Maximize },
   { value: "width", label: "Όλο το πλάτος", help: "Φαίνεται ολόκληρη στο πλάτος· δεν κόβεται στα πλάγια.", icon: MoveHorizontal },
   { value: "tile", label: "Πλακάκια", help: "Επαναλαμβάνεται δίπλα και κάτω, στο μέγεθός της.", icon: Grid3x3 },
+  { value: "garland", label: "Γιρλάντα στην άκρη", help: "Λεπτή λωρίδα σε όλο το πλάτος, κρέμεται πάνω στο πάνω όριο της ζώνης. Θέλει εικόνα χωρίς φόντο.", icon: MoveHorizontal },
+  { value: "corner", label: "Στολίδι δεξιά", help: "Μικρό στολίδι στην πάνω δεξιά γωνία της ζώνης. Θέλει εικόνα χωρίς φόντο.", icon: Maximize },
+  { value: "corner-left", label: "Στολίδι αριστερά", help: "Το ίδιο, στην πάνω αριστερή γωνία· εναλλάξ με το δεξιά από ζώνη σε ζώνη.", icon: Maximize },
 ];
 const PATTERNS: [BgPattern, string][] = [["dots", "Κουκκίδες"], ["grid", "Πλέγμα"], ["diag", "Διαγώνιες"], ["lines", "Γραμμές"]];
 const MARGIN_PRESETS: [string, number, number][] = [["Καθόλου", 0, 0], ["Μικρά", 16, 8], ["Κανονικά", 32, 16], ["Μεγάλα", 64, 32]];
@@ -147,7 +150,7 @@ export function LookPanel({ value, onChange, groups = ["bg", "text", "space"], i
               <fieldset className="m-0 p-0 border-0 grid gap-1.5 min-w-0">
                 <legend className={`${legend} mb-1`}>Πώς απλώνεται η εικόνα</legend>
                 <div className="grid grid-cols-1 @sm:grid-cols-3 gap-2">
-                  {FITS.map((o) => { const on = (f.bgFit ?? "cover") === o.value; const th = img ? sx({ backgroundImage: `url("${img}")`, backgroundSize: o.value === "cover" ? "cover" : o.value === "width" ? "100% auto" : "34% auto", backgroundRepeat: o.value === "tile" ? "repeat" : "no-repeat", backgroundPosition: o.value === "cover" ? "center" : "top center" }) : null; return (
+                  {FITS.map((o) => { const on = (f.bgFit ?? "cover") === o.value; const th = img ? sx({ backgroundImage: `url("${img}")`, backgroundSize: o.value === "cover" ? "cover" : o.value === "width" ? "100% auto" : o.value === "garland" ? "auto 34%" : "34% auto", backgroundRepeat: o.value === "tile" ? "repeat" : o.value === "garland" ? "repeat-x" : "no-repeat", backgroundPosition: o.value === "cover" ? "center" : o.value === "corner" ? "top right" : o.value === "corner-left" ? "top left" : "top center" }) : null; return (
                     <button key={o.value} type="button" aria-pressed={on} onClick={() => put({ bgFit: o.value === "cover" ? undefined : o.value })} className={`grid gap-1 text-left rounded-xl border-2 p-2 min-h-11 ${on ? "border-eu-navy bg-eu-chip" : "border-eu-line hover:border-eu-navy/50"}`}>
                       {th?.node}
                       <span className={`h-12 rounded-lg bg-eu-navy grid place-items-center text-white ${th?.className ?? ""}`} aria-hidden>{!th && <o.icon className="size-5" />}</span>

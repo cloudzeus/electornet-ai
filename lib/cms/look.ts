@@ -3,7 +3,10 @@
  * blocks των σελίδων προσφορών). Καθαρές συναρτήσεις: ο πίνακας της διαχείρισης και η βιτρίνα διαβάζουν το ίδιο σχήμα.
  * Ό,τι μείνει κενό ακολουθεί το θέμα της σελίδας.
  */
-export type BgFit = "cover" | "width" | "tile";
+/** «garland»: λεπτή λωρίδα που επαναλαμβάνεται σε όλο το πλάτος και κρέμεται πάνω στο πάνω όριο της ζώνης (globals.css, .eu-look-garland) */
+export type BgFit = "cover" | "width" | "tile" | "garland" | "corner" | "corner-left";
+/** στολίδια που κάθονται πάνω στο πάνω όριο της ζώνης (λωρίδα ή γωνία) — δεν είναι φόντο, η ζώνη κρατά το δικό της */
+const DECO: Record<string, string> = { garland: "eu-look-deco eu-look-garland", corner: "eu-look-deco eu-look-corner", "corner-left": "eu-look-deco eu-look-corner eu-look-left" };
 export type BgPattern = "dots" | "grid" | "diag" | "lines";
 
 export interface LookFields {
@@ -108,7 +111,8 @@ export function lookStyle(l: LookFields, exact: ReadonlySet<string> = NONE): { s
   if (mb) s.marginBottom = m("mb", mb, fluidY);
   if (ml) s.marginLeft = m("ml", ml, fluidX);
   if (mr) s.marginRight = m("mr", mr, fluidX);
-  const surface = bg || img;
+  const deco = img && l.bgFit ? DECO[l.bgFit] : undefined;
+  const surface = bg || (img && !deco);
   const base = bg ?? "#ffffff"; // εικόνα χωρίς χρώμα: φαίνεται όπως είναι, πάνω σε λευκό (το παλιό σκούρο πέπλο την έκανε γκρι)
   const dark = luminance(base) < 0.4;
   if (surface) {
@@ -125,7 +129,9 @@ export function lookStyle(l: LookFields, exact: ReadonlySet<string> = NONE): { s
   const inkNow = ink ?? (surface ? (dark ? "#ffffff" : "#1a1a1a") : null);
   if (inkNow) { s["--bs-ink"] = inkNow; s["--bs-muted"] = ink ? `color-mix(in srgb, ${ink} 72%, transparent)` : dark ? "rgba(255,255,255,.78)" : "#595959"; }
   if (sub) s["--bs-muted"] = sub;
-  if (img) {
+  if (deco) {
+    s["--look-deco"] = `url("${img}")`;
+  } else if (img) {
     const fit = l.bgFit === "width" || l.bgFit === "tile" ? l.bgFit : "cover";
     // σβήσιμο προς το χρώμα της ζώνης, για να διαβάζονται τα γράμματα: στο «width» η εικόνα φαίνεται πάνω και χάνεται προς τα κάτω
     const f = (a: number) => `color-mix(in srgb, ${base} ${a}%, transparent)`;
@@ -141,7 +147,7 @@ export function lookStyle(l: LookFields, exact: ReadonlySet<string> = NONE): { s
     Object.assign(s, patternCss(pattern, `color-mix(in srgb, ${inkNow ?? "#122a58"} 14%, transparent)`));
   }
   if (!Object.keys(s).length) return null;
-  return { style: s, className: `${inkNow ? "text-[var(--bs-ink)]" : ""} ${title ? "eu-bs-title" : ""}`.trim() };
+  return { style: s, className: `${inkNow ? "text-[var(--bs-ink)]" : ""} ${title ? "eu-bs-title" : ""} ${deco ?? ""}`.replace(/ +/g, " ").trim() };
 }
 
 const MEDIA: Record<Exclude<LookDevice, "desktop">, string> = { tablet: "(min-width:768px) and (max-width:1023.98px)", mobile: "(max-width:767.98px)" };

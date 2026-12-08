@@ -24,6 +24,10 @@ test("εικόνα: γέμισμα / όλο το πλάτος / πλακάκια
   const width = lookStyle({ bgImage: "https://cdn.example/a.jpg", bgFit: "width", bg: "#ffffff" })!.style;
   assert.deepEqual([width.backgroundSize, width.backgroundRepeat], ["auto, min(100%, 76rem) auto", "no-repeat, no-repeat"]);
   assert.ok(width.backgroundImage.endsWith('url("https://cdn.example/a.jpg")') && width.paddingTop);
+  const g = lookStyle({ bgImage: "/g.png", bgFit: "garland", bg: "#122a58" })!;
+  assert.deepEqual([g.style["--look-deco"], g.style.backgroundImage, /eu-look-garland/.test(g.className)], ['url("/g.png")', undefined, true]);
+  assert.match(lookStyle({ bgImage: "/g.png", bgFit: "corner-left" })!.className, /eu-look-corner eu-look-left/);
+  assert.equal(lookStyle({ bgImage: "/g.png", bgFit: "corner" })!.style.backgroundColor, undefined); // στολίδι: η ζώνη κρατά το φόντο της
   assert.equal(lookStyle({ bgImage: "/a.png", bgFit: "tile" })!.style.backgroundRepeat, "no-repeat, repeat");
   assert.match(lookStyle({ pattern: "dots" })!.style.backgroundImage, /radial-gradient/);
   assert.doesNotMatch(lookStyle({ pattern: "dots", bgImage: "/a.png" })!.style.backgroundImage, /radial-gradient/);
