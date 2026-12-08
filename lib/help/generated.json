@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-08T07:51:19.224Z",
+ "generatedAt": "2026-12-08T08:08:47.096Z",
  "routes": [
   {
    "route": "/admin",
@@ -1658,6 +1658,11 @@
    ],
    "changes": [
     {
+     "hash": "8c8f035c",
+     "date": "2026-12-08T09:55:01+02:00",
+     "text": "Κέντρο εισαγωγής: σήμα «Εκτελέστηκε ήδη» στα «Σε εξέλιξη» + το autosave δεν μηδενίζει τη σύνοψη προόδου"
+    },
+    {
      "hash": "71f93ec7",
      "date": "2026-12-04T08:34:55+02:00",
      "text": "Κενές τιμές: «-» / N/A = καμία τιμή (όχι «Όχι»), απόφαση χρήστη"
@@ -1701,14 +1706,9 @@
      "hash": "2cec890c",
      "date": "2026-12-03T08:08:27+02:00",
      "text": "Κέντρο εισαγωγής 14f, διορθώσεις 1: πολιτική ανά πεδίο για το Icecat, μέρη/βάση εκτός βάρους-διαστάσεων, «Διαστάσεις» μετά τους άξονες, όνομα+τιμή ξανά πρόταση, «ψάξε ξανά» σε αλλαγή κατηγοριών"
-    },
-    {
-     "hash": "26130195",
-     "date": "2026-12-03T07:49:21+02:00",
-     "text": "Κέντρο εισαγωγής 14f: πεδία από στήλη, προτάσεις βάρους/εγγύησης/διαστάσεων, χωρίς ψεύτικα τεκμήρια τιμών, «υπάρχει» από όνομα, AI με ετικέτες Icecat"
     }
    ],
-   "updatedAt": "2026-12-04T08:34:55+02:00",
+   "updatedAt": "2026-12-08T09:55:01+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates.import-d.jpg",
     "mobile": "/api/help-shot/catalog.templates.import-m.jpg"
@@ -1874,6 +1874,7 @@
     "pending.unit",
     "pending.erp",
     "pending.missing",
+    "pending.web-photos",
     "pending.discard",
     "pending.edit",
     "pending.erp-edit"
@@ -6015,6 +6016,12 @@
  ],
  "recent": [
   {
+   "hash": "8c8f035c",
+   "date": "2026-12-08T09:55:01+02:00",
+   "text": "Κέντρο εισαγωγής: σήμα «Εκτελέστηκε ήδη» στα «Σε εξέλιξη» + το autosave δεν μηδενίζει τη σύνοψη προόδου",
+   "routes": []
+  },
+  {
    "hash": "152721f6",
    "date": "2026-12-08T09:33:02+02:00",
    "text": "Newsletter: κουμπί «Νέο newsletter» στη λίστα, γενικό newsletter χωρίς προσφορά, κοινό «Συνεργάτες (B2B)»",
@@ -6306,12 +6313,6 @@
    "hash": "103bb5f1",
    "date": "2026-12-06T16:58:27+02:00",
    "text": "Προσφορές: αποθήκευση, υποβολή, API πελάτη και email",
-   "routes": []
-  },
-  {
-   "hash": "702b6766",
-   "date": "2026-12-06T16:53:35+02:00",
-   "text": "Προσφορές: οι ερωτήσεις ανά χώρο, είδος και έργο",
    "routes": []
   }
  ],
@@ -7405,6 +7406,9 @@
    "components/admin/catalog/PendingItems.tsx"
   ],
   "pending.missing": [
+   "components/admin/catalog/PendingItems.tsx"
+  ],
+  "pending.web-photos": [
    "components/admin/catalog/PendingItems.tsx"
   ],
   "pending.discard": [

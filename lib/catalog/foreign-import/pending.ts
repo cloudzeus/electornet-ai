@@ -65,7 +65,7 @@ export async function pendingViews(rows: PendingItem[]): Promise<PendingView[]> 
       category: p.webCategoryId ? catName.get(p.webCategoryId) ?? null : null,
       cost: p.cost, rrp: p.rrp, price: p.price, photos: m.image.length + m.banner.length + m.video.length, images: m.image.slice(0, 12),
       missing: pendingMissing({ ...p, brandId: b?.id ?? null, brandS1Id: b?.s1Id ?? null }),
-      mtrl: p.mtrl, error: p.error, updatedAt: p.updatedAt.toISOString(),
+      mtrl: p.mtrl, error: p.error, updatedAt: p.updatedAt.toISOString(), productId: p.productId,
       unit: (() => {
         const own = p.unitId ? unitById.get(p.unitId) : undefined;
         if (own) return { id: own.id, label: unitLabel(own), from: "own" as const };
@@ -98,7 +98,7 @@ export async function pendingViews(rows: PendingItem[]): Promise<PendingView[]> 
  */
 const SHEET = "Νέα είδη";
 const CLOSED = "Οι αλλαγές προς το SoftOne είναι κλειστές (Ρυθμίσεις).";
-export type ApproveResult = { id: string; ok: boolean; mtrl?: number; error?: string };
+export type ApproveResult = { id: string; ok: boolean; mtrl?: number; error?: string; /** το προϊόν του eshop (αν προβλήθηκε) και πόσες φωτογραφίες έχει — για το «Φωτογραφίες από το web» αμέσως μετά τη δημιουργία */ productId?: string | null; photos?: number };
 /** Μόνο τα δικά μας ελληνικά μηνύματα (UserError) φτάνουν στον χρήστη· τα υπόλοιπα (βάση, δίκτυο, βιβλιοθήκες) μένουν στο log. */
 const errMsg = (e: unknown) => {
   if (e instanceof UserError) return e.message;
@@ -263,7 +263,8 @@ async function finish(p: PendingItem, staffId: string, mtrl: number, productId: 
   }
   const note = notes.length ? notes.join(" · ") : null;
   await db.pendingItem.update({ where: { id: p.id }, data: { productId, error: note } });
-  return { id: p.id, ok: true, mtrl, ...(note ? { error: note } : {}) };
+  const photos = productId ? await db.media.count({ where: { productId, kind: "image", hidden: false } }).catch(() => 0) : 0;
+  return { id: p.id, ok: true, mtrl, productId, photos, ...(note ? { error: note } : {}) };
 }
 
 /** Απόρριψη: μόνο όσα δεν έχουν δημιουργηθεί (pending/error χωρίς MTRL). Επιστρέφει πόσα απορρίφθηκαν. */

@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, CircleAlert, EyeOff, Globe, Images, Loader2, Lock, Pencil, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, CircleAlert, EyeOff, Globe, ImagePlus, Images, Loader2, Lock, Pencil, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
 import { approveItems, applyPendingCategories, discardItems, editItem, resolveSpecGaps, specGaps, suggestPendingCategories } from "@/app/admin/(shell)/catalog/templates/nea-eidi/actions";
 import { CategoryProposals } from "@/components/admin/catalog/CategoryProposals";
 import { SpecGapsPanel, type GapChoice } from "@/components/admin/catalog/SpecGapsPanel";
 import type { SpecGap } from "@/lib/catalog/foreign-import/pending";
 import type { CatGuess } from "@/lib/catalog/category-ai-core";
 import { CardPeek } from "@/components/admin/catalog/CardPeek";
+import { Dialog } from "@/components/admin/catalog/QuickActions";
+import { PhotoPicker } from "@/components/admin/catalog/PhotoPicker";
 import type { Settings } from "@/lib/cms/settings";
 import { OptionPicker, type PickOpt } from "@/components/admin/catalog/OptionPicker";
 
@@ -19,6 +21,8 @@ export type PendingView = {
   /** οι διευθύνσεις των φωτογραφιών του (για την κάρτα του eshop) */
   images?: string[];
   mtrl: number | null; error: string | null; updatedAt: string;
+  /** το προϊόν του eshop (όταν δημιουργήθηκε): ανοίγει το «Φωτογραφίες από το web» */
+  productId?: string | null;
   /** μονάδα μέτρησης που θα μπει στο SoftOne: δική του (αρχείο ή φόρμα) ή του αδελφού είδους της ομάδας */
   unit: { id: string | null; label: string | null; from: "own" | "sibling" | null };
   /** πεδία ERP που θα μπουν στο SoftOne: δική του επιλογή (id) ή του αδελφού είδους */
@@ -39,7 +43,7 @@ const eur = (n: number | null) => (n == null ? "—" : new Intl.NumberFormat("el
 const OPEN = new Set(["pending", "error"]);
 const APPROVE_BATCH = 5;
 
-type Result = { ok: boolean; text: string; code: string };
+type Result = { ok: boolean; text: string; code: string; /** το προϊόν του eshop και πόσες φωτογραφίες πήρε — για «Φωτογραφίες από το web» αμέσως μετά */ productId?: string | null; photos?: number };
 
 /** Λίστα νέων ειδών σε αναμονή: επιλογή, επεξεργασία, έγκριση (κλειδωμένη με εξήγηση) και απόρριψη. */
 /** `onChanged`: ο οδηγός εισαγωγής κρατά τη λίστα στον browser και την ξαναφορτώνει μόνος του (η σελίδα «Νέα είδη» αρκείται στο refresh). */
@@ -59,6 +63,8 @@ export function PendingItems({ items, status, writeOn, canWrite, canApprove, bra
   const [gapBusy, setGapBusy] = useState(false);
   /** ποιανού είδους η κάρτα eshop είναι ανοιχτή (μία τη φορά) */
   const [peek, setPeek] = useState<string | null>(null);
+  /** «Φωτογραφίες από το web» για είδος που μόλις δημιουργήθηκε — ίδιο παράθυρο με τη λίστα προϊόντων */
+  const [photoFor, setPhotoFor] = useState<{ productId: string; title: string } | null>(null);
   /** προτάσεις κατηγορίας του AI που περιμένουν αποδοχή */
   const [ai, setAi] = useState<{ guesses: CatGuess[]; asked: number; left: number; options: { id: string; name: string }[] } | null>(null);
   const [aiBusy, setAiBusy] = useState<"ask" | "apply" | null>(null);
@@ -124,7 +130,7 @@ export function PendingItems({ items, status, writeOn, canWrite, canApprove, bra
       let res;
       try { res = await approveItems(part, excluded); } catch (e) { res = { error: (e as Error).message || "Η σύνδεση διακόπηκε." }; }
       if ("error" in res) { setErr(`${res.error}${i ? " — όσα εγκρίθηκαν μέχρι εδώ έμειναν." : ""}`); break; }
-      setResults((prev) => ({ ...prev, ...Object.fromEntries(res.map((r) => [r.id, { ok: r.ok, code: codeOf(r.id), text: r.ok ? `Δημιουργήθηκε στο SoftOne (MTRL ${r.mtrl}).${r.error ? ` Σημείωση: ${r.error}` : ""}` : r.error ?? "Απέτυχε." }])) }));
+      setResults((prev) => ({ ...prev, ...Object.fromEntries(res.map((r) => [r.id, { ok: r.ok, code: codeOf(r.id), productId: r.productId, photos: r.photos, text: r.ok ? `Δημιουργήθηκε στο SoftOne (MTRL ${r.mtrl}).${r.error ? ` Σημείωση: ${r.error}` : ""}` : r.error ?? "Απέτυχε." }])) }));
       setBusy({ done: Math.min(i + APPROVE_BATCH, list.length), total: list.length, what: "approve" });
     }
     setBusy(null); setSel(new Set()); router.refresh();
@@ -220,6 +226,14 @@ export function PendingItems({ items, status, writeOn, canWrite, canApprove, bra
                   ) : <p className="m-0 inline-flex gap-1 items-center text-eu-ink-2 text-[length:var(--fs-13)]"><Check className="size-3.5 text-eu-green" aria-hidden /> Έτοιμο για έγκριση</p>)}
                   {p.error && <p className={`m-0 flex gap-1.5 items-start text-[length:var(--fs-13)] [overflow-wrap:anywhere] ${p.status === "created" ? "text-eu-ink-3" : "text-eu-red"}`}>{p.status === "created" ? <AlertTriangle className="size-3.5 shrink-0 mt-0.5" aria-hidden /> : <CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden />}{p.status === "created" ? `Σημείωση: ${p.error}` : p.error}</p>}
                   {res && <p className={`m-0 flex gap-1.5 items-start text-[length:var(--fs-13)] [overflow-wrap:anywhere] ${res.ok ? "text-eu-ink" : "text-eu-red"}`}>{res.ok ? <Check className="size-3.5 text-eu-green shrink-0 mt-0.5" aria-hidden /> : <CircleAlert className="size-3.5 shrink-0 mt-0.5" aria-hidden />}{res.text}</p>}
+                  {(() => { const pid = (res?.ok ? res.productId : null) ?? (p.status === "created" ? p.productId : null); return pid && (
+                    <p data-help="pending.web-photos" className="m-0 flex flex-wrap items-center gap-2 text-[length:var(--fs-13)]">
+                      {res?.ok && res.photos === 0 && <span className="inline-flex items-center gap-1 text-eu-amber font-semibold"><AlertTriangle className="size-3.5" aria-hidden /> Δεν μπήκε καμία φωτογραφία.</span>}
+                      <button type="button" className={`${btn} min-h-9 border-2 border-eu-navy text-eu-navy hover:bg-eu-chip`} onClick={() => setPhotoFor({ productId: pid, title: p.name || p.code })}>
+                        <ImagePlus className="size-4" aria-hidden /> Φωτογραφίες από το web
+                      </button>
+                    </p>
+                  ); })()}
                 </div>
               </div>
               {can && canWrite && (
@@ -237,6 +251,9 @@ export function PendingItems({ items, status, writeOn, canWrite, canApprove, bra
         })}
         {!items.length && <li className="rounded-xl border border-dashed border-eu-line-2 p-6 text-center text-eu-muted text-[length:var(--fs-14)]">{status === "pending" ? "Κανένα νέο είδος σε αναμονή. Τα νέα είδη έρχονται από την «Εισαγωγή από άλλο Excel»." : "Τίποτα σε αυτή την κατάσταση."}</li>}
       </ul>
+      <Dialog open={!!photoFor} onClose={() => setPhotoFor(null)} title="Φωτογραφίες από το web" sub={photoFor?.title} icon={<ImagePlus className="size-4 text-eu-blue" aria-hidden />} wide>
+        {photoFor && <div className="@container"><PhotoPicker productId={photoFor.productId} canWrite={canWrite} /></div>}
+      </Dialog>
     </div>
   );
 }
