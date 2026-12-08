@@ -1,0 +1,201 @@
+/* Χριστουγεννιάτικη πάνω μπάρα: γιρλάντα με λαμπάκια και φωτεινό «Christmas» δίπλα στους όρους της μπάρας ανακοινώσεων. */
+
+.strip {
+  position: relative;
+  overflow: hidden;
+  background-color: #0c1d42;
+  background-image: linear-gradient(
+    180deg,
+    rgba(241, 196, 0, 0.13) 0,
+    rgba(241, 196, 0, 0) 1.875rem
+  );
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+a.strip:focus-visible {
+  outline: 2px solid #f1c400;
+  outline-offset: -3px;
+}
+
+/* ---------- Garland ---------- */
+
+.garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.125rem;
+  display: flex;
+  justify-content: center;
+}
+
+.seg {
+  position: relative;
+  flex: 0 0 6rem;
+  width: 6rem;
+  height: 0.6875rem;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 0 0 50% 50%;
+}
+
+.bow {
+  position: absolute;
+  left: -0.5rem;
+  top: 0;
+  width: 1rem;
+  height: 0.75rem;
+}
+
+.bulb {
+  position: absolute;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 50%;
+  background: #ffe9a8;
+  opacity: 0.3;
+  animation: chase 1.8s ease-in-out infinite;
+}
+
+.bulb::after {
+  content: "";
+  position: absolute;
+  inset: -0.4375rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 205, 80, 0.6) 0,
+    rgba(255, 205, 80, 0) 68%
+  );
+}
+
+.b1 {
+  left: 0.8125rem;
+  top: 0.4375rem;
+}
+
+.b2 {
+  left: 2.8125rem;
+  top: 0.625rem;
+  background: #fff6dc;
+  animation-delay: 0.6s;
+}
+
+.b3 {
+  left: 4.875rem;
+  top: 0.4375rem;
+  animation-delay: 1.2s;
+}
+
+/* ---------- Content ---------- */
+
+.lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  flex: none;
+  padding-right: 1rem;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+@media (max-width: 47.9375rem) {
+  .lockup {
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .lockup .neon {
+    font-size: 1.25rem;
+  }
+
+  .star {
+    display: none;
+  }
+}
+
+.star {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex: none;
+  transform: rotate(-12deg);
+  animation: star 4s ease-in-out infinite;
+}
+
+.neon {
+  font-size: clamp(1.375rem, 1.2rem + 0.7vw, 1.75rem);
+  line-height: 1;
+  white-space: nowrap;
+  padding: 0 0.1875rem;
+  color: #ffe07a;
+  text-shadow:
+    0 0 2px #fff6d0,
+    0 0 8px #f1c400,
+    0 0 18px rgba(241, 160, 0, 0.8);
+  animation: neon 6s linear infinite;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes chase {
+  0%,
+  55%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.85);
+  }
+  20%,
+  35% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes neon {
+  0%,
+  14%,
+  18%,
+  22%,
+  100% {
+    opacity: 1;
+    text-shadow:
+      0 0 2px #fff6d0,
+      0 0 8px #f1c400,
+      0 0 18px rgba(241, 160, 0, 0.8);
+  }
+  16%,
+  20% {
+    opacity: 0.5;
+    text-shadow:
+      0 0 1px #fff6d0,
+      0 0 3px rgba(241, 196, 0, 0.5);
+  }
+  60% {
+    opacity: 1;
+    text-shadow:
+      0 0 2px #fff6d0,
+      0 0 10px #f1c400,
+      0 0 24px rgba(241, 160, 0, 0.95);
+  }
+}
+
+@keyframes star {
+  0%,
+  100% {
+    transform: rotate(-12deg) scale(1);
+  }
+  50% {
+    transform: rotate(-2deg) scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb,
+  .neon,
+  .star {
+    animation: none;
+  }
+
+  .bulb {
+    opacity: 0.9;
+  }
+}
