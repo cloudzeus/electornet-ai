@@ -393,14 +393,18 @@ export function HeroCanvasEditor({ backHidden, slider, campaign, part, noSticker
   /** Άλλο προϊόν στην ίδια θέση: αλλάζει η φωτογραφία και ξαναγράφονται μάρκα / όνομα / τιμή — μόνο τα κείμενα που
    *  μπήκαν από τα κουμπιά «Μάρκα / Όνομα / Τιμή» (factOf). Θέση, μέγεθος και χρώματα μένουν. */
   const swapProduct = async (old: HeroCanvasElement, id: string, p: ProductInfo) => {
-    const now = await heroProductFactsAction(id).catch(() => null);
+    const [now, was] = await Promise.all([heroProductFactsAction(id).catch(() => null), old.productId ? heroProductFactsAction(old.productId).catch(() => null) : null]);
+    // κείμενα που μπήκαν πριν υπάρξει η σύνδεση με το προϊόν: τα αναγνωρίζει από το ίδιο το κείμενο (μάρκα/όνομα/τιμή του παλιού)
+    const guess = (c: string) => was ? (["brand", "title", "price"] as const).find((k) => { const t = factText(was, k); return !!t && t.trim() === c.trim(); }) : undefined;
     const fresh = newProductElement(id, p, elements);
     onChange(elements.map((e) => {
       if (e.id === old.id) return { ...e, content: fresh.content, productId: id, cutout: fresh.cutout, crop: undefined, assetId: undefined };
       // μόνο τα κείμενα του προϊόντος (factOf)· τα ελεύθερα κείμενα δεν αγγίζονται ποτέ
-      if (e.kind !== "text" || !now || !e.fact || e.factOf !== old.productId) return e;
-      const text = factText(now, e.fact);
-      return text ? { ...e, content: text, factOf: id } : e;
+      if (e.kind !== "text" || !now) return e;
+      const fact = e.fact && e.factOf === old.productId ? e.fact : e.fact ? undefined : guess(e.content);
+      if (!fact) return e;
+      const text = factText(now, fact);
+      return text ? { ...e, content: text, factOf: id, fact } : e;
     }));
     if (!now) setMsg("Η φωτογραφία άλλαξε, αλλά τα κείμενα του προϊόντος δεν ενημερώθηκαν. Διόρθωσέ τα με το χέρι.");
   };

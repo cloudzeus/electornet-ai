@@ -662,7 +662,7 @@ function SlideForm({ slider, campaigns, s, k, total, issues, showErrors, info, a
         </span>
         <button type="button" aria-label="Νωρίτερα στη σειρά" title="Νωρίτερα στη σειρά" disabled={k <= 0} onClick={() => onMove(-1)} className={iconBtn}><ArrowLeft className="size-4" aria-hidden /></button>
         <button type="button" aria-label="Αργότερα στη σειρά" title="Αργότερα στη σειρά" disabled={k >= total - 1} onClick={() => onMove(1)} className={iconBtn}><ArrowRight className="size-4" aria-hidden /></button>
-        <button type="button" aria-label="Αντίγραφο του slide" title={canAdd ? "Αντίγραφο (ανενεργό, για να το αλλάξεις)" : `Έως ${MAX_SLIDES} slides`} disabled={!canAdd} onClick={onDuplicate} className={iconBtn}><Copy className="size-4" aria-hidden /></button>
+        <button type="button" aria-label="Αντίγραφο του slide" title={canAdd ? "Αντίγραφο του slide" : `Έως ${MAX_SLIDES} slides`} disabled={!canAdd} onClick={onDuplicate} className={iconBtn}><Copy className="size-4" aria-hidden /></button>
         <button type="button" aria-label="Διαγραφή του slide" title="Διαγραφή" onClick={onRemove} className={`${iconBtn} hover:!bg-eu-red/10 hover:!text-eu-red`}><Trash2 className="size-4" aria-hidden /></button>
       </div>
 
@@ -865,10 +865,11 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
   const oldCount = doc.slides.filter((x) => inCamp(x) && isOld(x)).length;
   const add = () => { const c = campaigns.find((x) => x.id === camp); const s: HeroSlideDoc = { ...emptySlide(), ...(tpl ? templateLayout(tpl) : {}), ...(c ? { campaignId: c.id, permanent: false, from: c.from, to: c.to } : {}) }; setDoc((d) => ({ ...d, slides: [...d.slides, s] })); selectSlide(s.id); setTab("text"); setSection("slides"); };
   const duplicate = (src: HeroSlideDoc) => {
-    const c: HeroSlideDoc = { ...structuredClone(src), id: emptySlide().id, active: false };
+    const c: HeroSlideDoc = { ...structuredClone(src), id: emptySlide().id };
     setDoc((d) => { const i = d.slides.findIndex((s) => s.id === src.id); const a = [...d.slides]; a.splice(i + 1, 0, c); return { ...d, slides: a }; });
     selectSlide(c.id);
-    setMsg({ ok: true, text: "Έγινε αντίγραφο — είναι ανενεργό μέχρι να το ενεργοποιήσεις στο «Πότε»." });
+    setShowOld(true); // αλλιώς αντίγραφο ανενεργού slide κρύβεται μόλις διαλέξεις άλλο και μοιάζει χαμένο
+    setMsg({ ok: true, text: "Έγινε αντίγραφο, δίπλα στο αρχικό. Άλλαξέ το και πάτα «Δημοσίευση» για να βγει στο site." });
   };
   const loaded = (d: HeroDoc) => { setDoc(d); setSavedJson(stable(d)); };
   const goIssue = (id: string, list: SlideIssue[]) => { setSection("slides"); selectSlide(id); setTab(tabOf(list)); setTried(true); };
