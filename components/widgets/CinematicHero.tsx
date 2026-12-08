@@ -435,13 +435,15 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
     const product = el.querySelector("[data-product]");
     const backdrop = el.querySelector("[data-backdrop]");
     const tl = gsap.timeline();
-    tl.fromTo(words, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out", stagger: motion.hero.wordStagger, clearProps: "transform" }, 0);
-    tl.fromTo(copy, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out", stagger: 0.06, clearProps: "transform" }, 0.2);
+    if (words.length) tl.fromTo(words, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out", stagger: motion.hero.wordStagger, clearProps: "transform" }, 0);
+    if (copy.length) tl.fromTo(copy, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out", stagger: 0.06, clearProps: "transform" }, 0.2);
     if (product) tl.fromTo(product, { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.8, ease: "expo.out", clearProps: "transform" }, 0.1);
     if (backdrop) tl.fromTo(backdrop, { opacity: 0.5 }, { opacity: 1, duration: 0.9, ease: "power2.out" }, 0);
     return () => {
       tl.kill();
-      gsap.set([words, copy, product, backdrop].filter(Boolean) as Element[], { opacity: 1, clearProps: "transform" });
+      // μόνο πραγματικά στοιχεία: άδεια NodeList μέσα στον πίνακα (slide με κρυμμένα σταθερά μέρη) έριχνε το gsap σε κάθε καρέ και κρέμαγε τη σελίδα
+      const all = [...words, ...copy, product, backdrop].filter((x): x is Element => !!x);
+      if (all.length) gsap.set(all, { opacity: 1, clearProps: "transform" });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
