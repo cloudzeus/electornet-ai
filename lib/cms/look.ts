@@ -68,7 +68,7 @@ export function contrast(a: string, b: string) { const x = luminance(a), y = lum
 /** Το χρώμα πάνω στο οποίο «κάθεται» το κείμενο: το χρώμα φόντου, αλλιώς το σκούρο πέπλο της εικόνας, αλλιώς η σελίδα. */
 export const lookBase = (l: LookFields, page = "#ffffff") => hex(l.bg) ?? (safeImage(l.bgImage) ? "#ffffff" : page);
 
-const FADE_TOP = "clamp(3rem, 9.5vw, 9rem)";
+const FADE_TOP = "clamp(2.5rem, 6vw, 5.5rem)";
 const PATTERN: Record<BgPattern, (c: string) => { backgroundImage: string; backgroundSize?: string }> = {
   dots: (c) => ({ backgroundImage: `radial-gradient(circle, ${c} 1.5px, transparent 2px)`, backgroundSize: "1rem 1rem" }),
   grid: (c) => ({ backgroundImage: `linear-gradient(${c} 1px, transparent 1px), linear-gradient(90deg, ${c} 1px, transparent 1px)`, backgroundSize: "1.25rem 1.25rem" }),
@@ -129,10 +129,10 @@ export function lookStyle(l: LookFields, exact: ReadonlySet<string> = NONE): { s
     const fit = l.bgFit === "width" || l.bgFit === "tile" ? l.bgFit : "cover";
     // σβήσιμο προς το χρώμα της ζώνης, για να διαβάζονται τα γράμματα: στο «width» η εικόνα φαίνεται πάνω και χάνεται προς τα κάτω
     const f = (a: number) => `color-mix(in srgb, ${base} ${a}%, transparent)`;
-    const fade = fit === "width" ? `linear-gradient(to bottom, transparent 0, transparent calc(${FADE_TOP} * .85), ${f(85)} calc(${FADE_TOP} * 1.3), ${base} clamp(8rem, 19vw, 20rem))`
+    const fade = fit === "width" ? `linear-gradient(to bottom, ${f(22)} 0, ${f(50)} calc(${FADE_TOP} * .7), ${base} calc(${FADE_TOP} * 1.35))`
       : fit === "cover" ? `linear-gradient(to bottom, ${f(74)}, ${f(88)})` : `linear-gradient(${f(80)}, ${f(80)})`;
     s.backgroundImage = `${fade}, url("${img}")`;
-    s.backgroundSize = `auto, ${fit === "cover" ? "cover" : fit === "width" ? "100% auto" : "auto"}`;
+    s.backgroundSize = `auto, ${fit === "cover" ? "cover" : fit === "width" ? "min(100%, 60rem) auto" : "auto"}`; // «width»: ως 60rem, στο κέντρο — διακριτικό στολίδι, όχι τοίχος
     s.backgroundRepeat = `no-repeat, ${fit === "tile" ? "repeat" : "no-repeat"}`;
     s.backgroundPosition = fit === "cover" ? "center" : "top center";
     // ο τίτλος ξεκινά κάτω από το καθαρό μέρος της εικόνας
