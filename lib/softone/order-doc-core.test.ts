@@ -48,7 +48,7 @@ test("κωδικοί SoftOne της Euronics: πληρωμή ανά τρόπο, 
   for (const p of ["klarna", "tbi", "revolut", "store", "later", ""]) { const d = composeSaldoc({ ...base, payment: p }, S); assert.equal(d.data.SALDOC[0].PAYMENT, null, p); assert.ok("PAYMENT" in d.data.SALDOC[0]); assert.deepEqual(d.needs, []); }
   const car = (o: Partial<SaldocOrder>) => composeSaldoc({ ...base, ...o }, S).data.MTRDOC[0].SOCARRIER;
   assert.deepEqual(["elta", "geniki", "speedex", "acs", "asap"].map((c) => car({ carrier: c })), [2001, 2002, 2003, 2004, 2006]);
-  assert.equal(car({ carrier: "boxnow", locker: { name: "Θ", zip: "11111" } }), undefined);
+  assert.equal(car({ carrier: "boxnow", locker: { name: "Θ", zip: "11111" } }), 2007);
   assert.equal(car({ carrier: null }), undefined);
   assert.equal(car({ fulfilment: "click-collect", carrier: "acs", store: { name: "Euronics Πειραιά" } }), undefined);
   assert.equal(car({ fulfilment: "appointment", carrier: "acs" }), undefined);

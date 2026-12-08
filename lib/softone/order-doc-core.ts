@@ -41,8 +41,8 @@ export const S1_PAYMENT: Record<string, number> = { cod: 1000, card: 1001, "no-c
  * (εγκατάσταση κ.λπ.) δεν έχουν είδος ακόμη: η παραγγελία τους μένει «λείπει κωδικός είδους».
  */
 export const S1_SERVICE_MTRL: Record<string, string> = { "epektasi-eggyisis": "103682" };
-/** Courier του site → μεταφορέας (SOCARRIER) του SoftOne, όπως τους έστειλε η Euronics 23/11/2026. BOX NOW: δεν έχει κωδικό. */
-export const S1_CARRIER: Record<string, number> = { elta: 2001, geniki: 2002, speedex: 2003, acs: 2004, asap: 2006 };
+/** Courier του site → μεταφορέας (SOCARRIER) του SoftOne, όπως τους έστειλε η Euronics 23/11/2026 (boxnow: βρέθηκε στον πίνακα 8/12/2026). */
+export const S1_CARRIER: Record<string, number> = { elta: 2001, geniki: 2002, speedex: 2003, acs: 2004, asap: 2006, boxnow: 2007 };
 export const PAY_LABEL: Record<string, string> = { card: "Κάρτα", apple: "Apple Pay", google: "Google Pay", revolut: "Revolut Pay", paypal: "PayPal", klarna: "Klarna", tbi: "TBI Bank", iris: "IRIS", "no-card": "Δόσεις χωρίς κάρτα", bank: "Κατάθεση σε τράπεζα", cod: "Αντικαταβολή", store: "Στο κατάστημα" };
 const FUL_LABEL: Record<string, string> = { courier: "Courier", freight: "Μεταφορική", "click-collect": "Παραλαβή από κατάστημα", appointment: "Παράδοση με ραντεβού" };
 const PAY_STATE: Record<string, string> = { paid: "ΕΞΟΦΛΗΜΕΝΗ", pending: "σε αναμονή πληρωμής", processing: "η πληρωμή ελέγχεται από τον πάροχο", review: "η πληρωμή θέλει έλεγχο πριν την εκτέλεση", failed: "η πληρωμή απέτυχε", cancelled: "ακυρώθηκε" };

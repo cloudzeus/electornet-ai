@@ -101,11 +101,17 @@ const CARRIER_SETUP: { id: string; title: string; help: string; fee: string; eta
     { key: "asapDelivery", label: "Ταχύτητα παράδοσης", type: "select", width: "half", options: [{ value: "1", label: "Express (αυθημερόν)" }, { value: "3", label: "Επόμενη εργάσιμη" }, { value: "2", label: "Μέσω κέντρου διαλογής" }], help: "Τι ζητάμε σε κάθε voucher (shipment_delivery_type)." },
     { key: "asapWebhookKey", label: "Κλειδί webhook", type: "secret", width: "half", help: "Ζωντανή παρακολούθηση: διάλεξε ένα μεγάλο τυχαίο κλειδί, αποθήκευσέ το εδώ και στο LastMily (Ρυθμίσεις → Webhooks) δήλωσε για «Shipment status» και «Route updates» τη διεύθυνση https://<το site>/api/webhooks/asap?key=<το κλειδί>. Χωρίς κλειδί το webhook δεν δέχεται τίποτα." },
     { key: "asapApiUrl", label: "Διεύθυνση API", type: "url", width: "half", rule: R.url, placeholder: "https://apps.lastmily.com/api/external/v1", help: "Κενό = η παραγωγή του LastMily. Αλλάζει μόνο αν σας δώσουν δοκιμαστικό περιβάλλον." }] },
-  { id: "boxnow", title: "BOX NOW (θυρίδες)", help: "Ο πελάτης διαλέγει θυρίδα σε χάρτη. Partner ID, Client ID και Client secret από το BOX NOW (boxnow.gr → e-shops).", fee: "2.90", eta: "1–2 εργάσιμες σε θυρίδα", creds: [
+  { id: "boxnow", title: "BOX NOW (θυρίδες)", help: "Ο πελάτης διαλέγει θυρίδα σε χάρτη. Partner ID, Client ID και Client secret από το BOX NOW (boxnow.gr → e-shops). Η χρέωση ΔΕΝ είναι σταθερή: κάθε τεμάχιο μπαίνει σε δική του θυρίδα και χρεώνεται με το μέγεθός της, όπως τιμολογεί το BOX NOW.", fee: "2.90", eta: "1–2 εργάσιμες σε θυρίδα", creds: [
     { key: "boxnowPartnerId", label: "Partner ID", type: "text", public: true, width: "half", help: "Χρειάζεται για τον χάρτη θυρίδων στο checkout." },
     { key: "boxnowClientId", label: "Client ID", type: "text", width: "half" },
     { key: "boxnowApiKey", label: "Client secret", type: "secret", width: "half" },
-    { key: "boxnowEnv", label: "Περιβάλλον", type: "select", width: "half", options: [{ value: "stage", label: "Δοκιμαστικό (stage)" }, { value: "production", label: "Παραγωγή" }] }] },
+    { key: "boxnowEnv", label: "Περιβάλλον", type: "select", width: "half", options: [{ value: "stage", label: "Δοκιμαστικό (stage)" }, { value: "production", label: "Παραγωγή" }] },
+    { key: "boxnowFeeS", label: "Μικρή θυρίδα (8 × 45 × 62 εκ.)", type: "number", public: true, width: "half", min: 0, step: 0.01, unit: "€", placeholder: "2.90", help: "Η τιμή που χρεώνει το BOX NOW ανά δέμα σε μικρή θυρίδα — από τη συμφωνία σας." },
+    { key: "boxnowFeeM", label: "Μεσαία θυρίδα (17 × 45 × 62 εκ.)", type: "number", public: true, width: "half", min: 0, step: 0.01, unit: "€", placeholder: "3.50" },
+    { key: "boxnowFeeL", label: "Μεγάλη θυρίδα (36 × 45 × 62 εκ.)", type: "number", public: true, width: "half", min: 0, step: 0.01, unit: "€", placeholder: "4.20" },
+    { key: "boxnowOriginId", label: "Αποθήκη παραλαβής (locationId)", type: "text", width: "half", help: "Ο κωδικός της αποθήκης σας στο BOX NOW (το δίνει το /origins του API). Κενό ή «2» = Any APM: αφήνετε εσείς τα δέματα σε θυρίδα αντί να έρθει ο courier." },
+    { key: "boxnowOriginPhone", label: "Τηλέφωνο αποστολέα", type: "text", width: "half", help: "Κενό = το τηλέφωνο της εταιρείας. Το BOX NOW απαιτεί αληθινό τηλέφωνο και email αποστολέα." },
+    { key: "boxnowOriginEmail", label: "Email αποστολέα", type: "text", width: "half", help: "Κενό = το email της εταιρείας." }] },
 ];
 const CARRIER_GROUPS = CARRIER_SETUP.map((c) => ({ key: c.id, title: c.title, help: c.help }));
 const CARRIER_FIELDS: Field[] = CARRIER_SETUP.flatMap((c) => {

@@ -4,6 +4,8 @@ import { asapConfig, asapPing, AsapError } from "@/lib/couriers/asap/client";
 import { requirePermission } from "@/lib/rbac/guard";
 import { audit } from "@/lib/rbac/audit";
 import { cancelShipment, closeDay, createShipment, trackShipments } from "@/lib/couriers/shipments";
+import { boxnowConfig, boxnowPing, BoxNowError } from "@/lib/couriers/boxnow/client";
+import type { VoucherCarrier } from "@/lib/couriers/shipments";
 import { genikiConfig, genikiPing, GenikiError } from "@/lib/couriers/geniki/client";
 import { eltaConfig, eltaPing, EltaError } from "@/lib/couriers/elta/client";
 import { shipmentTimeline } from "@/lib/couriers/timeline";
@@ -42,12 +44,17 @@ export async function trackNowAction() {
   return r;
 }
 
-export async function pingCourierAction(carrier: "geniki" | "elta" | "asap") {
+export async function pingCourierAction(carrier: VoucherCarrier) {
   await requirePermission("orders.read");
   if (carrier === "asap") {
     const c = await asapConfig();
     if (!c) return { ok: false as const, error: "Δεν έχουν συμπληρωθεί Client ID, Client secret και ID της ASAP στο LastMily." };
     try { await asapPing(c); return { ok: true as const, env: "live" }; } catch (e) { return { ok: false as const, error: e instanceof AsapError ? e.message : "Η σύνδεση με το LastMily απέτυχε." }; }
+  }
+  if (carrier === "boxnow") {
+    const c = await boxnowConfig();
+    if (!c) return { ok: false as const, error: "Δεν έχουν συμπληρωθεί Client ID και Client secret του BOX NOW." };
+    try { await boxnowPing(c); return { ok: true as const, env: c.env === "production" ? "live" : "test" }; } catch (e) { return { ok: false as const, error: e instanceof BoxNowError ? e.message : "Η σύνδεση με το BOX NOW απέτυχε." }; }
   }
   if (carrier === "elta") {
     const c = await eltaConfig();

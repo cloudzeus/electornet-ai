@@ -1,12 +1,16 @@
 import "server-only";
 import { floorLabel, streetOnly } from "@/lib/orders/model";
 import { db } from "@/lib/db";
-import { shippingLimits } from "@/lib/shipping/bulky-server";
+import { getBulkyRules, shippingLimits } from "@/lib/shipping/bulky-server";
 import { PDFDocument } from "pdf-lib";
 import { genikiCancel, genikiClose, genikiConfig, genikiCreateVoucher, genikiLabels, genikiTrack, GenikiError } from "./geniki/client";
 import { e164, stateFromCheckpoint, zip5 } from "./geniki/soap";
 import { appendLabel, eltaCancel, eltaConfig, eltaCreateVoucher, eltaLabels, eltaTrack, EltaError } from "./elta/client";
 import { asapConfig, asapCreateShipment, asapLabels, asapTrack, AsapError } from "./asap/client";
+import { boxnowCancel, boxnowConfig, boxnowCreateVoucher, boxnowLabels, boxnowParcels, BoxNowError } from "./boxnow/client";
+import { boxnowCheckpoints, boxnowState } from "./boxnow/api";
+import { boxnowQuote, compartmentFees, type CompartmentSize } from "@/lib/shipping/boxnow";
+import { getSetting } from "@/lib/settings/store";
 import type { AsapWebhookItem } from "./asap/webhook";
 import { carrierDef } from "@/lib/shipping/carriers";
 import { renderTemplate } from "@/lib/email/templates";
@@ -20,23 +24,24 @@ import { etaPhrase, outForDeliverySms } from "./asap/notify-text";
  * Αποστολές με courier (Γενική Ταχυδρομική, ΕΛΤΑ Courier, ASAP μέσω LastMily): προσχέδιο από την παραγγελία, έκδοση voucher, ετικέτες,
  * ακύρωση, κλείσιμο ημέρας (μόνο Γενική) και παρακολούθηση. Ο courier είναι αυτός που διάλεξε ο πελάτης στο checkout.
  */
-export const VOUCHER_CARRIERS = ["geniki", "elta", "asap"] as const;
+export const VOUCHER_CARRIERS = ["geniki", "elta", "asap", "boxnow"] as const;
 export type VoucherCarrier = (typeof VOUCHER_CARRIERS)[number];
 export const isVoucherCarrier = (v: unknown): v is VoucherCarrier => VOUCHER_CARRIERS.includes(v as VoucherCarrier);
-export const COURIER_NAME: Record<VoucherCarrier, string> = { geniki: "Γενική Ταχυδρομική", elta: "ΕΛΤΑ Courier", asap: "ASAP Couriers" };
+export const COURIER_NAME: Record<VoucherCarrier, string> = { geniki: "Γενική Ταχυδρομική", elta: "ΕΛΤΑ Courier", asap: "ASAP Couriers", boxnow: "BOX NOW" };
 /** Περιβάλλον του courier όπως αποθηκεύεται στο Shipment.env (test | live) — null = χωρίς στοιχεία σύνδεσης. */
 export async function courierEnv(carrier: VoucherCarrier): Promise<"test" | "live" | null> {
   if (carrier === "elta") { const c = await eltaConfig(); return c ? (c.env === "production" ? "live" : "test") : null; }
   // το LastMily δίνει μόνο παραγωγή
   if (carrier === "asap") return (await asapConfig()) ? "live" : null;
+  if (carrier === "boxnow") { const c = await boxnowConfig(); return c ? (c.env === "production" ? "live" : "test") : null; }
   const c = await genikiConfig(); return c ? c.env : null;
 }
-const errText = (e: unknown, fallback: string) => (e instanceof GenikiError || e instanceof EltaError || e instanceof AsapError ? e.message : fallback);
+const errText = (e: unknown, fallback: string) => (e instanceof GenikiError || e instanceof EltaError || e instanceof AsapError || e instanceof BoxNowError ? e.message : fallback);
 export const COD_MAX = 2000; // μέγιστη αντικαταβολή μετρητοίς
 const DEFAULT_KG = 2; // όταν δεν ξέρουμε το βάρος ενός προϊόντος (βασική χρέωση Γενικής: έως 2 κιλά)
 const ACTIVE = ["created", "closed", "in-transit", "out-for-delivery", "attempted", "on-hold", "returning"];
 
-type ShipTo = { firstName?: string; lastName?: string; email?: string; phone?: string; street?: string; number?: string; floor?: string; zip?: string; city?: string; carrier?: string; locker?: unknown };
+type ShipTo = { firstName?: string; lastName?: string; email?: string; phone?: string; street?: string; number?: string; floor?: string; zip?: string; city?: string; carrier?: string; locker?: { id?: string; name?: string; address?: string; zip?: string } };
 
 export interface ShipmentDraft {
   orderId: string; number: string; carrier: string | null; name: string; address: string; city: string; zip: string; phone: string; email: string | null;
@@ -45,11 +50,14 @@ export interface ShipmentDraft {
   dimsCm: [number, number, number] | null;
   /** αξία προϊόντων με ΦΠΑ (χωρίς μεταφορικά) — ποσό ασφάλισης */
   goodsValue: number;
+  /** BOX NOW: η θυρίδα που διάλεξε ο πελάτης και τα δέματα (ένα ανά τεμάχιο, με το μέγεθος θυρίδας του) */
+  locker: { id: string; name: string } | null;
+  lockerParcels: { size: CompartmentSize; name: string; value: number; weightKg: number | null }[];
 }
 
 /** Το προσχέδιο του voucher από την παραγγελία: παραλήπτης, τεμάχια, βάρος (από τα χαρακτηριστικά), αντικαταβολή. */
 export async function shipmentDraft(orderId: string): Promise<ShipmentDraft | null> {
-  const o = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, status: true, fulfilment: true, shipping: true, total: true, paymentMethod: true, guestEmail: true, customer: { select: { email: true } }, lines: { select: { qty: true, unitPrice: true, variant: { select: { productId: true } } } }, shipments: { where: { status: { in: ACTIVE } }, select: { id: true } } } });
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, status: true, fulfilment: true, shipping: true, total: true, paymentMethod: true, guestEmail: true, customer: { select: { email: true } }, lines: { select: { qty: true, unitPrice: true, title: true, variant: { select: { productId: true } } } }, shipments: { where: { status: { in: ACTIVE } }, select: { id: true } } } });
   if (!o) return null;
   const s = (o.shipping ?? {}) as ShipTo;
   const limits = await shippingLimits(o.lines.map((l) => l.variant.productId));
@@ -58,10 +66,24 @@ export async function shipmentDraft(orderId: string): Promise<ShipmentDraft | nu
   const cod = o.paymentMethod === "cod" ? Number(o.total) : 0;
   const one = o.lines.length === 1 && o.lines[0].qty === 1 ? limits.get(o.lines[0].variant.productId)?.dimsCm ?? null : null;
   const goodsValue = Math.round(o.lines.reduce((a, l) => a + Number(l.unitPrice) * l.qty, 0) * 100) / 100;
+  // BOX NOW: ένα δέμα ανά τεμάχιο, καθένα στη μικρότερη θυρίδα που το δέχεται — όπως τιμολογεί και χρεώνεται
+  const lockerPick = s.locker?.id ? { id: String(s.locker.id), name: String(s.locker.name ?? "") } : null;
+  const toLocker = s.carrier === "boxnow";
+  const rules = toLocker ? await getBulkyRules() : null;
+  const fees = toLocker ? compartmentFees(await getSetting("shipping").then((x) => x.data).catch(() => ({}))) : null;
+  // ανά γραμμή, ώστε κάθε δέμα να κρατά το όνομα και την αξία του προϊόντος του· ένα που δεν χωράει αδειάζει τη λίστα
+  const perLine = !toLocker || !rules || !fees ? [] : o.lines.map((l) => {
+    const lim = limits.get(l.variant.productId);
+    const q = boxnowQuote([{ qty: l.qty, dimsCm: lim?.dimsCm ?? null, weightKg: lim?.weightKg ?? null }], fees, rules.lockerMaxKg);
+    return q?.parcels.map((p) => ({ size: p.size, name: l.title, value: Number(l.unitPrice), weightKg: lim?.weightKg ?? null })) ?? null;
+  });
+  const lockerParcels = perLine.every((x) => x !== null) ? perLine.flatMap((x) => x!) : [];
   const blockers: string[] = [];
   if (o.fulfilment !== "courier") blockers.push("Η παραγγελία δεν είναι για αποστολή με courier.");
   if (s.carrier && !isVoucherCarrier(s.carrier)) blockers.push(`Ο courier που διάλεξε ο πελάτης (${carrierDef(s.carrier)?.name ?? s.carrier}) δεν έχει ακόμη έκδοση voucher από εδώ.`);
   if (o.shipments.length) blockers.push("Υπάρχει ήδη ενεργό voucher.");
+  if (toLocker && !lockerPick) blockers.push("Η παραγγελία είναι για θυρίδα BOX NOW αλλά δεν έχει αποθηκευμένη θυρίδα.");
+  if (toLocker && lockerPick && !lockerParcels.length) blockers.push("Κάποιο προϊόν του καλαθιού δεν χωράει σε θυρίδα BOX NOW (διαστάσεις ή βάρος) — χρειάζεται άλλος courier.");
   if (o.status === "cancelled" || o.status === "returned") blockers.push("Η παραγγελία έχει ακυρωθεί.");
   if (o.status === "pending" && o.paymentMethod !== "cod") blockers.push("Η παραγγελία δεν έχει πληρωθεί ακόμη.");
   if (cod > COD_MAX) blockers.push(`Αντικαταβολή πάνω από ${COD_MAX} €.`);
@@ -71,7 +93,7 @@ export async function shipmentDraft(orderId: string): Promise<ShipmentDraft | nu
     name: `${s.firstName ?? ""} ${s.lastName ?? ""}`.trim(), address: [streetOnly(s.street, s.number), s.number].filter(Boolean).join(" ") + (s.floor ? `, ${s.floor}ος` : ""),
     city: s.city ?? "", zip: zip5(s.zip), phone: e164(s.phone), email: s.email ?? o.customer?.email ?? o.guestEmail ?? null,
     pieces: Math.max(1, o.lines.reduce((a, l) => a + l.qty, 0)), weightKg: Math.max(0.5, Math.round(kg * 10) / 10), weightKnown: known, cod, comments: "", blockers,
-    dimsCm: one, goodsValue,
+    dimsCm: one, goodsValue, locker: lockerPick, lockerParcels,
   };
 }
 
@@ -86,12 +108,24 @@ export async function createShipment(orderId: string, input: { weightKg: number;
   const d = await shipmentDraft(orderId);
   if (!d) return { ok: false as const, error: "Η παραγγελία δεν βρέθηκε." };
   if (d.blockers.length) return { ok: false as const, error: d.blockers.join(" ") };
-  if (!d.name || !d.address || !d.city || d.zip.length !== 5) return { ok: false as const, error: "Λείπουν στοιχεία παραλήπτη (ονοματεπώνυμο, διεύθυνση, πόλη, ΤΚ)." };
+  // στη θυρίδα δεν υπάρχει διεύθυνση παραλήπτη: το δέμα πάει στο APM, αρκούν όνομα, τηλέφωνο και email
+  if (d.carrier === "boxnow" ? !d.name || !d.phone || !d.email : !d.name || !d.address || !d.city || d.zip.length !== 5) return { ok: false as const, error: d.carrier === "boxnow" ? "Λείπουν στοιχεία παραλήπτη (ονοματεπώνυμο, κινητό, email) — το BOX NOW τα απαιτεί." : "Λείπουν στοιχεία παραλήπτη (ονοματεπώνυμο, διεύθυνση, πόλη, ΤΚ)." };
   const weightKg = Math.min(999, Math.max(0.5, Number(input.weightKg) || d.weightKg)), pieces = Math.min(99, Math.max(1, Math.round(Number(input.pieces) || d.pieces)));
-  const carrier: VoucherCarrier = d.carrier === "elta" || d.carrier === "asap" ? d.carrier : "geniki";
+  const carrier: VoucherCarrier = d.carrier === "elta" || d.carrier === "asap" || d.carrier === "boxnow" ? d.carrier : "geniki";
   try {
     let made: { env: "test" | "live"; jobId: string | null; voucher: string; subVouchers: string[]; services: string | null };
-    if (carrier === "asap") {
+    if (carrier === "boxnow") {
+      const c = await boxnowConfig();
+      if (!c) return { ok: false as const, error: "Λείπουν τα στοιχεία του BOX NOW (Ρυθμίσεις → Αποστολές & courier → BOX NOW: Client ID, Client secret)." };
+      if (!d.locker || !d.lockerParcels.length) return { ok: false as const, error: "Η παραγγελία δεν έχει θυρίδα ή κάποιο προϊόν δεν χωράει σε θυρίδα." };
+      const v = await boxnowCreateVoucher(c, {
+        order: d.number, lockerId: d.locker.id,
+        recipient: { name: d.name, phone: d.phone, email: d.email ?? "" },
+        invoiceValue: d.goodsValue, cod: d.cod,
+        parcels: d.lockerParcels,
+      });
+      made = { env: c.env === "production" ? "live" : "test", jobId: v.requestId, voucher: v.voucher, subVouchers: v.children, services: d.cod > 0 ? "cod" : null };
+    } else if (carrier === "asap") {
       const c = await asapConfig();
       if (!c) return { ok: false as const, error: "Λείπουν τα στοιχεία της ASAP (Ρυθμίσεις → Αποστολές & courier → ASAP Couriers: Client ID, Client secret, ID της ASAP στο LastMily)." };
       // ο LastMily θέλει οδό / αριθμό χωριστά (για τις συντεταγμένες) — από τη διεύθυνση της παραγγελίας
@@ -125,23 +159,28 @@ export async function createShipment(orderId: string, input: { weightKg: number;
       });
       made = { env: c.env, jobId: v.jobId, voucher: v.voucher, subVouchers: v.subVouchers, services: services || null };
     }
-    const sh = await db.shipment.create({ data: { orderId, carrier, env: made.env, jobId: made.jobId, voucher: made.voucher, subVouchers: made.subVouchers, pieces, weightKg, codAmount: d.cod, services: made.services, createdById: staffId } });
+    const sh = await db.shipment.create({ data: { orderId, carrier, env: made.env, jobId: made.jobId, voucher: made.voucher, subVouchers: made.subVouchers, pieces: carrier === "boxnow" ? d.lockerParcels.length : pieces, weightKg, codAmount: d.cod, services: made.services, createdById: staffId } });
     await db.order.update({ where: { id: orderId }, data: { tracking: made.voucher, courier: carrier, ...(d.cod === 0 ? { status: "processing" } : {}) } });
     void import("@/lib/orders/staff-mail").then((m) => m.sendStaffOrderMail(orderId, "voucher")).catch(() => null);
     return { ok: true as const, shipment: sh };
   } catch (e) {
-    return { ok: false as const, error: errText(e, `Η σύνδεση με ${carrier === "elta" ? "την ΕΛΤΑ Courier" : carrier === "asap" ? "την ASAP" : "τη Γενική"} απέτυχε.`) };
+    return { ok: false as const, error: errText(e, `Η σύνδεση με ${carrier === "elta" ? "την ΕΛΤΑ Courier" : carrier === "asap" ? "την ASAP" : carrier === "boxnow" ? "το BOX NOW" : "τη Γενική"} απέτυχε.`) };
   }
 }
 
 export async function cancelShipment(id: string) {
-  const sh = await db.shipment.findUnique({ where: { id }, select: { id: true, jobId: true, status: true, orderId: true, voucher: true, carrier: true } });
+  const sh = await db.shipment.findUnique({ where: { id }, select: { id: true, jobId: true, status: true, orderId: true, voucher: true, subVouchers: true, carrier: true } });
   if (!sh || !isVoucherCarrier(sh.carrier)) return { ok: false as const, error: "Η αποστολή δεν βρέθηκε." };
   // το API του LastMily δεν έχει ακύρωση αποστολής
   if (sh.carrier === "asap") return { ok: false as const, error: "Η ακύρωση αποστολής ASAP γίνεται από την ίδια την ASAP (τηλεφωνικά / στην πλατφόρμα LastMily) — το API δεν την υποστηρίζει." };
-  if (sh.status !== "created") return { ok: false as const, error: sh.carrier === "geniki" ? "Ακυρώνεται μόνο πριν το κλείσιμο ημέρας. Μετά, επικοινωνία με το κατάστημα της Γενικής." : "Ακυρώνεται μόνο πριν την παραλάβει η ΕΛΤΑ. Μετά, επικοινωνία με την ΕΛΤΑ Courier." };
+  if (sh.status !== "created") return { ok: false as const, error: sh.carrier === "geniki" ? "Ακυρώνεται μόνο πριν το κλείσιμο ημέρας. Μετά, επικοινωνία με το κατάστημα της Γενικής." : sh.carrier === "boxnow" ? "Ακυρώνεται μόνο όσο το δέμα είναι «νέο». Μετά, επικοινωνία με το BOX NOW (care@boxnow.gr)." : "Ακυρώνεται μόνο πριν την παραλάβει η ΕΛΤΑ. Μετά, επικοινωνία με την ΕΛΤΑ Courier." };
   try {
-    if (sh.carrier === "elta") {
+    if (sh.carrier === "boxnow") {
+      const c = await boxnowConfig();
+      if (!c || !sh.voucher) return { ok: false as const, error: "Λείπουν τα στοιχεία του BOX NOW." };
+      // κάθε δέμα ακυρώνεται χωριστά (το master και τα παιδιά του)
+      for (const id of [sh.voucher, ...sh.subVouchers]) await boxnowCancel(c, id);
+    } else if (sh.carrier === "elta") {
       const c = await eltaConfig();
       if (!c || !sh.voucher) return { ok: false as const, error: "Λείπουν τα στοιχεία της ΕΛΤΑ Courier." };
       await eltaCancel(c, sh.voucher, "Ακύρωση από το e-shop");
@@ -158,13 +197,16 @@ export async function cancelShipment(id: string) {
 
 /** Ετικέτες PDF για όσα vouchers δοθούν — αν είναι από δύο couriers, σε ένα PDF (πρώτα Γενική, μετά ΕΛΤΑ). */
 export async function shipmentLabels(ids: string[]): Promise<Buffer> {
-  const rows = await db.shipment.findMany({ where: { id: { in: ids }, carrier: { in: [...VOUCHER_CARRIERS] }, status: { not: "cancelled" }, voucher: { not: null } }, select: { voucher: true, carrier: true, jobId: true }, orderBy: { createdAt: "asc" } });
+  const rows = await db.shipment.findMany({ where: { id: { in: ids }, carrier: { in: [...VOUCHER_CARRIERS] }, status: { not: "cancelled" }, voucher: { not: null } }, select: { voucher: true, carrier: true, jobId: true, subVouchers: true }, orderBy: { createdAt: "asc" } });
   const of = (c: VoucherCarrier) => rows.filter((r) => r.carrier === c).map((r) => r.voucher!);
   const parts: Buffer[] = [];
   if (of("geniki").length) { const c = await genikiConfig(); if (!c) throw new GenikiError("Λείπουν τα στοιχεία της Γενικής."); parts.push(await genikiLabels(c, of("geniki"))); }
   if (of("elta").length) { const c = await eltaConfig(); if (!c) throw new EltaError("Λείπουν τα στοιχεία της ΕΛΤΑ Courier."); parts.push(await eltaLabels(c, of("elta"))); }
   const asapIds = rows.filter((r) => r.carrier === "asap" && r.jobId).map((r) => r.jobId!);
   if (asapIds.length) { const c = await asapConfig(); if (!c) throw new AsapError("Λείπουν τα στοιχεία της ASAP."); parts.push(await asapLabels(c, asapIds)); }
+  // BOX NOW: ένα PDF A6 ανά δέμα — μαζί και τα παιδιά, γιατί κάθε δέμα έχει δική του ετικέτα
+  const bnIds = rows.filter((r) => r.carrier === "boxnow").flatMap((r) => [r.voucher!, ...r.subVouchers]);
+  if (bnIds.length) { const c = await boxnowConfig(); if (!c) throw new BoxNowError("Λείπουν τα στοιχεία του BOX NOW."); parts.push(await boxnowLabels(c, bnIds)); }
   if (!parts.length) throw new GenikiError("Δεν υπάρχουν vouchers για εκτύπωση.");
   if (parts.length === 1) return parts[0];
   const out = await PDFDocument.create();
@@ -206,7 +248,7 @@ export async function trackShipments(limit = 100) {
     const env = await courierEnv(carrier);
     if (!env) continue;
     // ΕΛΤΑ και ASAP δεν έχουν κλείσιμο ημέρας: ελέγχονται και τα «created» (η πρώτη κίνηση = έφυγε)
-    const statuses = carrier === "elta" || carrier === "asap" ? ["created", ...MOVING] : MOVING;
+    const statuses = carrier === "elta" || carrier === "asap" || carrier === "boxnow" ? ["created", ...MOVING] : MOVING;
     const due = await db.shipment.findMany({ where: { carrier, env, status: { in: statuses }, OR: [{ trackedAt: null }, { trackedAt: { lt: new Date(Date.now() - 2 * 3600_000) } }] }, select: { id: true, orderId: true, voucher: true, status: true }, take: limit, orderBy: { trackedAt: { sort: "asc", nulls: "first" } } });
     checked += due.length;
     const shipped: string[] = [];
@@ -277,6 +319,16 @@ export async function trackVoucher(carrier: VoucherCarrier, voucher: string): Pr
     if (!c) throw new AsapError("Λείπουν τα στοιχεία της ASAP.");
     const t = await asapTrack(c, voucher);
     return { state: t.state, deliveredAt: t.deliveredAt, checkpoints: t.checkpoints, last: t.checkpoints.at(-1) ?? null };
+  }
+  if (carrier === "boxnow") {
+    const c = await boxnowConfig();
+    if (!c) throw new BoxNowError("Λείπουν τα στοιχεία του BOX NOW.");
+    const p = (await boxnowParcels(c, { parcelId: voucher }))[0];
+    const checkpoints = boxnowCheckpoints(p?.events);
+    const state = boxnowState(p?.state);
+    const deliveredAt = state === "delivered" ? checkpoints.findLast((x) => x.code === "delivered")?.at ?? null : null;
+    // «created» δεν είναι κίνηση: όσο το δέμα είναι «new» η αποστολή δεν έχει φύγει
+    return { state: state === "created" ? null : state, deliveredAt, checkpoints, last: checkpoints.at(-1) ?? null };
   }
   if (carrier === "elta") {
     const c = await eltaConfig();

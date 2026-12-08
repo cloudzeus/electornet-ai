@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, PackagePlus, PlugZap, RefreshCw, Truck, XCircle } from "lucide-react";
 import { cancelVoucherAction, closeDayAction, createVoucherAction, pingCourierAction, trackNowAction } from "./actions";
+import type { VoucherCarrier } from "@/lib/couriers/shipments";
 
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full font-bold text-[length:var(--fs-13)] px-3 min-h-11 md:min-h-9 disabled:opacity-45";
 const field = "w-full min-w-0 rounded-lg border border-eu-line bg-white px-2.5 min-h-11 md:min-h-9 text-[length:var(--fs-14)] tabular-nums outline-none focus:border-eu-blue";
@@ -50,7 +51,7 @@ export function CancelVoucher({ id, courier, compact = false }: { id: string; co
 }
 
 /** Ενέργειες: δοκιμή σύνδεσης, ενημέρωση παρακολούθησης, κλείσιμο ημέρας (μόνο Γενική). */
-export function DayActions({ carrier, openIds, canWrite }: { carrier: "geniki" | "elta" | "asap"; openIds: string[]; canWrite: boolean }) {
+export function DayActions({ carrier, openIds, canWrite }: { carrier: VoucherCarrier; openIds: string[]; canWrite: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);

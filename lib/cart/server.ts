@@ -3,6 +3,7 @@ import { carrierOffers, FREIGHT_DEFAULT, freightOffer, isAtticaZip, ON_REQUEST_A
 import { basketCharge, classifyShipClass, BASE_CLASS_PRICES } from "@/lib/shipping/ship-class";
 import { getBulkyRules, shippingLimits } from "@/lib/shipping/bulky-server";
 import { LOCKER_MAX_VALUE } from "@/lib/shipping/bulky";
+import { boxnowQuote, boxnowWhy, compartmentFees } from "@/lib/shipping/boxnow";
 import { asapCostQuote, atticaOffer, getAsapRules, type AtticaOffer } from "@/lib/shipping/asap-express-server";
 import { STANDARD_ETA } from "@/lib/shipping/asap-express";
 import { extAddonPrices } from "@/lib/warranty/server";
@@ -295,31 +296,42 @@ export async function quoteCart(input: QuoteInput = {}, cart?: Awaited<ReturnTyp
   // πριν βρεθεί η απόσταση δεν ξέρουμε από πού φεύγει το δέμα: ο browser ξαναρωτά
   const asapPrice = askAsap && nearPending ? "pending" as const : askAsap ? await asapCostQuote(input.zip, { weightKg: Math.round(shipKg * 10) / 10, dims: shipItems.map((i) => i.dimsCm).filter((d): d is [number, number, number] => !!d).sort((a, b) => b[0] * b[1] * b[2] - a[0] * a[1] * a[2])[0] ?? [30, 20, 15] }, input.settle ? 20_000 : 1500, courierFrom).catch(() => null) : null;
   const asapFee = asapPrice && asapPrice !== "pending" ? asapPrice : null;
-  const carriers = offers0.map((o) => { const r = rated(o.id); return r ? { ...o, fee: r.fee, baseFee: r.baseFee } : asapFee && viaAsap(o) ? { ...o, fee: asapFee.fee, baseFee: asapFee.fee } : asapPrice === "pending" && viaAsap(o) ? { ...o, pending: true } : o; }).map((o) =>
+  // BOX NOW: το API δεν δίνει τιμή και κάθε τεμάχιο πιάνει δική του θυρίδα — η χρέωση είναι το άθροισμα των
+  // θυρίδων που χρειάζεται το καλάθι, με το μέγεθος καθεμιάς από τις διαστάσεις του τεμαχίου (λεπτομέρειες στο
+  // lib/shipping/boxnow.ts). Ισχύει σε κάθε περιοχή όπου υπάρχει θυρίδα — δεν περιορίζεται γεωγραφικά.
+  const locker = offers0.some((o) => o.kind === "locker") ? boxnowQuote(shipItems, compartmentFees(rules.data), rulesLocker.lockerMaxKg) : null;
+  const carriers = offers0.map((o) => { const r = rated(o.id); return r ? { ...o, fee: r.fee, baseFee: r.baseFee } : o.kind === "locker" && locker ? { ...o, fee: locker.fee, baseFee: locker.fee } : asapFee && viaAsap(o) ? { ...o, fee: asapFee.fee, baseFee: asapFee.fee } : asapPrice === "pending" && viaAsap(o) ? { ...o, pending: true } : o; }).map((o) =>
     !bulky.courier ? { ...o, available: false, reason: freight?.available ? "Το καλάθι έχει ογκώδη συσκευή: αποστολή με μεταφορική ή παραλαβή από κατάστημα" : "Το καλάθι έχει μεγάλη συσκευή: παράδοση από συνεργαζόμενο κατάστημα ή παραλαβή από κατάστημα" }
-    : o.kind === "locker" && !bulky.locker ? { ...o, available: false, reason: `Δεν χωράει σε θυρίδα (έως ${rulesLocker.lockerMaxKg} κιλά, ${rulesLocker.lockerBox.join(" × ")} εκ.)` }
+    : o.kind === "locker" && (!bulky.locker || !locker) ? { ...o, available: false, reason: `Δεν χωράει σε θυρίδα (έως ${rulesLocker.lockerMaxKg} κιλά, ${rulesLocker.lockerBox.join(" × ")} εκ.)` }
     // όριο BOX NOW: αξία δέματος έως 400 € (ό,τι πληρώνει ο πελάτης για τα προϊόντα)
     : o.kind === "locker" && goods > LOCKER_MAX_VALUE ? { ...o, available: false, reason: `Σε θυρίδα έως ${LOCKER_MAX_VALUE / 100} € αξία δέματος` } : o);
-  // το courier χρεώνεται πάντα· έως freeKm από το κατάστημα δεν προσφέρεται (το φέρνει δωρεάν το κατάστημα)
-  const carriers2 = onRequest ? carriers.map((o) => ({ ...o, available: false, reason: ON_REQUEST_REASON })) : storeArea ? carriers.map((o) => ({ ...o, available: false, reason: `Έως ${lr.freeKm} χλμ σου το φέρνει δωρεάν το κατάστημα` })) : carriers;
+  // το courier χρεώνεται πάντα· έως freeKm από το κατάστημα δεν προσφέρεται (το φέρνει δωρεάν το κατάστημα).
+  // Η θυρίδα είναι η εξαίρεση (εντολή 8/12/2026: «ο κανόνας ισχύει παντού όπου υποστηρίζει το BOX NOW»): μένει
+  // επιλέξιμη και στην Αττική, στις περιοχές με κατάστημα και στις περιοχές χωρίς τιμή — την πληρώνει ο πελάτης
+  // αν την προτιμήσει από τη δωρεάν παράδοση, και είναι η μόνη τιμή που ξέρουμε όπου δεν υπάρχει τιμοκατάλογος.
+  const keepLocker = (o: CarrierOffer) => o.kind === "locker" && o.available;
+  const carriers2 = onRequest ? carriers.map((o) => (keepLocker(o) ? o : { ...o, available: false, reason: ON_REQUEST_REASON })) : storeArea ? carriers.map((o) => (keepLocker(o) ? o : { ...o, available: false, reason: `Έως ${lr.freeKm} χλμ σου το φέρνει δωρεάν το κατάστημα` })) : carriers;
   const carrier = pickCarrier(carriers2, input.carrier);
+  /** ο πελάτης διάλεξε θυρίδα: χρεώνεται, ακόμη κι όπου η παράδοση στο σπίτι είναι δωρεάν */
+  const isLocker = input.delivery === "courier" && !!carrier && input.carrier === carrier.id && carrier.kind === "locker" && !!locker;
   const courierFee = carrier ? carrier.fee : rules.fee;
   // «τιμή courier όπου δεν έχουμε κατάστημα» (κανόνες 3.0): ό,τι πάει με courier δεν παραδίδεται δωρεάν «από κατάστημα» εκεί.
   // Έλεγχος 25/11/2026: τρεις παραγγελίες πέρασαν έτσι με 0 € μεταφορικά (Κιάτο, Λουτράκι, Νέα Πεντέλη).
   const storeDelivery = !out.length || zipNeeded || !!onRequest || attica.attica || storeArea || (!bulky.courier && !nearPending);
-  const delivery = input.delivery === "appointment" && !storeDelivery ? "courier" : input.delivery === "courier" && storeArea && !attica.attica ? "appointment" : input.delivery;
+  const delivery = input.delivery === "appointment" && !storeDelivery ? "courier" : input.delivery === "courier" && storeArea && !attica.attica && !isLocker ? "appointment" : input.delivery;
   // ογκώδες καλάθι με προεπιλεγμένο «courier»: το ταμείο το γυρίζει μόνο του σε μεταφορική / παράδοση από κατάστημα — ίδιο και εδώ,
   // αλλιώς ο πελάτης έβλεπε τη χρέωση στη γραμμή αλλά όχι στο σύνολο
   const viaFreight = !!freight?.available && (delivery === "freight" || (delivery === "courier" && !bulky.courier));
   const baseShipping = !out.length ? 0
     : zipNeeded ? 0 // χωρίς Τ.Κ.: καμία χρέωση — η δωρεάν παράδοση προβάλλεται πρώτη (απόφαση Euronics 21/11/2026)
+    : isLocker ? locker!.fee // θυρίδα: πληρώνεται παντού, γνωστή τιμή ανά μέγεθος
     : onRequest ? 0 // περιοχή χωρίς τιμή: τα μεταφορικά συμφωνούνται στο τηλέφωνο, δεν μπαίνουν στο σύνολο τώρα
     : attica.attica ? (isExpress ? express!.fee : 0)
     : viaFreight ? freight!.fee
     : (delivery && delivery !== "courier") || !bulky.courier ? 0 : courierFee;
   // Express είναι επιλογή επί πληρωμή: οι προσφορές «δωρεάν μεταφορικά» δεν τη μηδενίζουν (η κανονική είναι ήδη δωρεάν)
   // το ίδιο και η μεταφορική / η χρέωση του καταστήματος πέρα από το δωρεάν όριο (εκτός Αττικής): δωρεάν είναι μόνο η παραλαβή από κατάστημα
-  const freeShipping = engine.freeShipping && baseShipping > 0 && !isExpress && !viaFreight ? { ...engine.freeShipping, saved: baseShipping } : null;
+  const freeShipping = engine.freeShipping && baseShipping > 0 && !isExpress && !isLocker && !viaFreight ? { ...engine.freeShipping, saved: baseShipping } : null;
   const shipping = freeShipping ? 0 : baseShipping;
   const codFee = input.payment === "cod" ? rules.cod : 0;
   const whyOnRequest = onRequestWhy === "address"
@@ -337,12 +349,14 @@ export async function quoteCart(input: QuoteInput = {}, cart?: Awaited<ReturnTyp
     input.delivery === "click-collect" ? "Παραλαβή από κατάστημα: χωρίς μεταφορικά."
     : zipNeeded ? "Δεν δόθηκε Τ.Κ.: καμία χρέωση μεταφορικών."
     : whyOnRequest ? whyOnRequest + pdfRef("4")
+    : isLocker ? `${carrier!.name}: ${boxnowWhy(locker!)} — ${locker!.parcels.length > 1 ? "ένα δέμα ανά τεμάχιο, " : ""}τιμή ανά μέγεθος θυρίδας από τις ρυθμίσεις: ${e2(locker!.fee)}. Η θυρίδα προσφέρεται παντού όπου υπάρχει BOX NOW, και εκεί που η παράδοση στο σπίτι είναι δωρεάν.${pdfRef("5")}`
     : onRequest ? `${zipTxt} (${onRequest}): περιοχή χωρίς συμφωνημένη τιμή αποστολής. Τα μεταφορικά ορίζονται στο τηλέφωνο και ΔΕΝ έχουν μπει στο σύνολο.${pdfRef("4")}`
     : attica.attica ? (isExpress ? `${zipTxt} (Αττική): ASAP Express, τιμή της ASAP για αυτή τη διεύθυνση ${e2(express!.fee)} (ζώνη ${express!.zone}).${pdfRef("5")}` : `${zipTxt} (Αττική): «Κανονική παράδοση euronics», δωρεάν (κατάστημα έως ${lr.freeKm} χλμ οδικώς).${pdfRef("1")}`)
     : viaFreight ? (near ? `Συσκευή που δεν πάει με courier, εκτός Αττικής: την παραδίδει το κατάστημα ${near.name} (${near.address}, ${near.city}), ${dec(near.km)} χλμ. οδικώς. Δωρεάν έως ${lr.freeKm} χλμ.${near.fee ? ` Πιο μακριά, πίνακας Α–Ε${pricedRate ? ` της ειδικής περιοχής (${pricedRate.name})` : ""} του καλαθιού: ${e2(near.fee)}.` : ""}${pdfRef(pricedRate ? "2" : "1-3")}`
       : `Μεταφορική${central ? ` από το κεντρικό (κανένα συνεργαζόμενο κατάστημα μέσα σε ${lr.maxKm} χλμ.)` : ""}: πίνακας Α–Ε${pricedRate ? ` της ειδικής περιοχής (${pricedRate.name})` : ""} του καλαθιού: ${e2(freight!.fee)}.${pdfRef(pricedRate ? "2" : "1-3")}`)
     : storeArea && homeStore ? `${zipTxt}: το κατάστημα ${homeStore.name} (${homeStore.address}, ${homeStore.city}) απέχει ${dec(homeStore.km)} χλμ οδικώς, έως ${lr.freeKm}: παράδοση από το κατάστημα, δωρεάν.${pdfRef("1")}`
     : (delivery && delivery !== "courier") || !bulky.courier ? `Παράδοση euronics με ραντεβού: χωρίς χρέωση μεταφορικών.${pdfRef("1")}`
+    : carrier && carrier.kind === "locker" && locker ? `${carrier.name}: ${boxnowWhy(locker)} — ${locker.parcels.length > 1 ? "ένα δέμα ανά τεμάχιο, " : ""}τιμή ανά μέγεθος θυρίδας από τις ρυθμίσεις: ${e2(locker.fee)}.${pdfRef("5")}`
     : carrier ? `${courierFrom ? `Courier από το κατάστημα ${courierFrom.name} (${courierFrom.city}, ${dec(courierFrom.km)} χλμ οδικώς${priced ? `, περιοχή τιμοκαταλόγου «${priced}»` : ""})` : `Courier από τα κεντρικά (κανένα κατάστημα μέσα σε ${lr.courierKm} χλμ οδικώς${mode == null ? ", ή άγνωστη απόσταση" : ""})`}. ` + ( (cr ? `${carrier.name}, ${byTable(cr)}.`
       : asapFee && viaAsap(carrier) ? `${carrier.name}: τιμή από το ASAP price calculator, ζώνη «${asapFee.zone}» × χρεώσιμο βάρος ${dec(shipKg)} κιλά: ${e2(carrier.fee)} με ΦΠΑ (δεν υπάρχει δημοσιευμένος τιμοκατάλογος ${carrier.name}).`
       : `${carrier.name}: σταθερή τιμή των ρυθμίσεων ${e2(carrier.fee)}${askAsap && viaAsap(carrier) ? " (το ASAP price calculator δεν έδωσε τιμή για αυτόν τον Τ.Κ.)" : ""}.`)) + pdfRef("5")
@@ -353,7 +367,7 @@ export async function quoteCart(input: QuoteInput = {}, cart?: Awaited<ReturnTyp
   ];
   // «σου λείπουν Χ € για δωρεάν μεταφορικά» δεν έχει νόημα όταν τα μεταφορικά είναι ήδη δωρεάν
   const hints = baseShipping === 0 ? engine.hints.filter((h) => !h.includes("δωρεάν μεταφορικά")) : engine.hints;
-  return { lines: out, missing, gifts, hints, freeShipping, shippingWhy, shipPending: asapPrice === "pending" || nearPending, goods: engine.listTotal, addons, discPrice: engine.discPrice, discCoupon: engine.discCoupon, discPayment: engine.discPayment, payment: engine.payment, shipping, codFee, total, vat: Math.round(total - total / 1.24), coupon: { applied: engine.couponApplied, message: engine.couponMessage }, trace: engine.trace, storeArea, home, storeDelivery, zipNeeded, areaHint, pricedArea: priced, carriers: carriers2, carrier: isExpress ? "asap" : attica.attica ? null : carrier?.id ?? null, bulky, freight, attica, onRequest, onRequestWhy, addressGeo, addressPoint, engine };
+  return { lines: out, missing, gifts, hints, freeShipping, shippingWhy, shipPending: asapPrice === "pending" || nearPending, goods: engine.listTotal, addons, discPrice: engine.discPrice, discCoupon: engine.discCoupon, discPayment: engine.discPayment, payment: engine.payment, shipping, codFee, total, vat: Math.round(total - total / 1.24), coupon: { applied: engine.couponApplied, message: engine.couponMessage }, trace: engine.trace, storeArea, home, storeDelivery, zipNeeded, areaHint, pricedArea: priced, carriers: carriers2, carrier: isExpress ? "asap" : isLocker ? carrier!.id : attica.attica ? null : carrier?.id ?? null, bulky, freight, attica, onRequest, onRequestWhy, addressGeo, addressPoint, engine };
 }
 
 /** Για το JSON προς τον browser: χωρίς το εσωτερικό αποτέλεσμα της μηχανής. */

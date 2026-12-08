@@ -7,7 +7,7 @@ import { PickupStorePicker } from "@/components/pdp/PickupStorePicker";
 import { readPickup, savePickup } from "@/lib/geo/pickup-pref";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CreditCard, Landmark, Banknote, Smartphone, Wallet as Wallet2, ExternalLink, Store as StoreIcon, Truck, Container, CalendarClock, ShieldCheck, Lock, RotateCcw, Pencil, Recycle, Check, Tag, Home, Zap, Loader2, Phone, MapPinOff, MapPin, Trash2 } from "lucide-react";
+import { CreditCard, Landmark, Banknote, Smartphone, Wallet as Wallet2, ExternalLink, Store as StoreIcon, Truck, Container, CalendarClock, ShieldCheck, Lock, RotateCcw, Pencil, Recycle, Check, Tag, Home, Zap, Loader2, Phone, MapPinOff, MapPin, Trash2, PackageOpen } from "lucide-react";
 import { StoreMapClient } from "@/components/admin/stores/StoreMapClient";
 import { instalment, maxInstalments, priceLong } from "@/lib/format";
 import { InstalmentSelect } from "@/components/commerce/InstalmentSelect";
@@ -22,7 +22,7 @@ import { useServerQuote, quoteLineOf, savedCoupon, saveCoupon, type ServerQuote 
 import { FreeShippingNote, GiftLines, PromoHints } from "./PromoPerks";
 import { BoxNowPicker, type Locker } from "./BoxNowPicker";
 import { Qty } from "./Qty";
-import { carrierDef, noPriceArea } from "@/lib/shipping/carriers";
+import { carrierDef, noPriceArea, type CarrierOffer } from "@/lib/shipping/carriers";
 import { DISTRICTS, districtByZip } from "@/lib/geo/regions";
 import { phoneDigits } from "@/lib/orders/contact";
 
@@ -136,13 +136,17 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
   const attica = fulPick !== "click-collect" && zipOk && !!quote?.attica.attica;
   const xp = attica ? quote!.attica.express : null;
   const expressSel = attica && fulPick === "courier" && carrierPick === "asap" && (xp?.state === "ok" || xp?.state === "pending");
-  const ful: Fulfilment = attica ? (expressSel ? "courier" : "appointment") : fulBase;
   // σειρά που ζήτησε η Euronics: ASAP, ΕΛΤΑ, οι υπόλοιποι (μετά μεταφορική, ραντεβού)
   const rank = (id: string) => (id === "asap" ? 0 : id === "elta" ? 1 : 2);
   const offers = useMemo(() => [...(quote?.carriers ?? [])].sort((a, b) => rank(a.id) - rank(b.id)), [quote?.carriers]);
   // η επιλογή φαίνεται αμέσως· το κόστος το επιβεβαιώνει ο server (quote.carrier)
   const offer = offers.find((o) => o.id === carrierPick && o.available) ?? offers.find((o) => o.id === quote?.carrier) ?? null;
-  const toLocker = !attica && ful === "courier" && offer?.kind === "locker";
+  /** θυρίδες που μπορεί να διαλέξει ο πελάτης — προσφέρονται παντού όπου υπάρχει BOX NOW (εντολή 8/12/2026) */
+  const lockerOffers = useMemo(() => offers.filter((o) => o.kind === "locker" && o.available), [offers]);
+  // η θυρίδα είναι «courier» και στην Αττική: χρεώνεται, αλλά ο πελάτης μπορεί να την προτιμήσει από τη δωρεάν παράδοση
+  const lockerSel = fulPick === "courier" && !!lockerOffers.find((o) => o.id === carrierPick);
+  const ful: Fulfilment = attica && !lockerSel ? (expressSel ? "courier" : "appointment") : fulBase;
+  const toLocker = ful === "courier" && offer?.kind === "locker";
   // συνδεδεμένος πελάτης (και μετά από σύνδεση με Google / Microsoft / Facebook / Apple): συμπλήρωση στοιχείων
   useEffect(() => {
     let on = true;
@@ -307,12 +311,15 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
     sub: `${homeFree && home?.store ? `${km(home.store.km)} από εσένα · ` : ""}${heavy ? "Κατόπιν συνεννόησης για ημέρα και ώρα παράδοσης · με εγκατάσταση από τεχνικό του καταστήματος" : "Κατόπιν συνεννόησης για ημέρα και ώρα παράδοσης"}`,
     price: "Δωρεάν", on: ful === "appointment", pick: () => setFul("appointment"),
   };
+  const lockerOpt = (o: CarrierOffer): ShipOpt => ({ key: o.id, icon: PackageOpen, t: `${o.name} · σε θυρίδα`, sub: `Παραλαβή 24/7 από θυρίδα της περιοχής σου · ${o.eta}`, price: free(o.fee), on: ful === "courier" && offer?.id === o.id, pick: () => { setFul("courier"); setCarrierPick(o.id); } });
   const shipOpts: ShipOpt[] = onRequest ? [
-    { key: "appointment", icon: Phone, t: "Κατόπιν συνεννόησης", sub: "Σε καλούμε για το κόστος αποστολής και την ημέρα παράδοσης", price: "—", on: true, pick: () => setFul("appointment") },
+    { key: "appointment", icon: Phone, t: "Κατόπιν συνεννόησης", sub: "Σε καλούμε για το κόστος αποστολής και την ημέρα παράδοσης", price: "—", on: ful !== "courier", pick: () => setFul("appointment") },
+    // η θυρίδα έχει γνωστή τιμή ακόμη κι εδώ που τα μεταφορικά στο σπίτι συμφωνούνται στο τηλέφωνο
+    ...lockerOffers.map(lockerOpt),
   ] : [
     // παράδοση από το συνεργαζόμενο κατάστημα της περιοχής: πρώτη επιλογή όπου υπάρχει κατάστημα, γιατί είναι και η δωρεάν
     ...(storeDelivery && quote?.storeArea ? [storeDelivery] : []),
-    ...(homeFree ? [] : offers.length
+    ...(homeFree ? lockerOffers.map(lockerOpt) : offers.length
       ? offers.map((o): ShipOpt => ({ key: o.id, icon: Truck, t: `${o.name}${o.kind === "locker" ? " · σε θυρίδα" : ""}`, sub: courierBlocked ? "Δεν αποστέλλεται με courier" : o.reason ?? `${courierFromTxt}${o.eta}`, price: courierBlocked || !o.available ? "—" : o.pending ? "Υπολογισμός…" : free(o.fee), on: ful === "courier" && offer?.id === o.id, disabled: courierBlocked || !o.available, pick: () => { setFul("courier"); setCarrierPick(o.id); } }))
       : [{ key: "courier", icon: Truck, t: "Με courier", sub: courierBlocked ? "Δεν αποστέλλεται με courier" : "1–3 εργάσιμες", price: courierBlocked ? "—" : "Δωρεάν ή από 3,90 €", on: ful === "courier", disabled: courierBlocked, pick: () => setFul("courier") }]),
     ...(freight ? [{ key: "freight", icon: Container, t: freight.local ? "Από κατάστημα Euronics κοντά σου" : freight.central ? "Με μεταφορική από το κεντρικό κατάστημα" : "Με μεταφορική", sub: freightOk ? (freight.central ? `${freight.eta} · δεν υπάρχει συνεργαζόμενο κατάστημα σε ${freight.localMaxKm} χλμ από εσένα` : localStores.length ? (localPick ? `${localPick.name}, ${localPick.city} · ${km(localPick.km)} · ${freight.eta}` : `Διάλεξε κατάστημα · δωρεάν έως ${freight.localFreeKm} χλμ από το κατάστημα`) : `${freight.eta} · ${freight.local ? "σου το φέρνει συνεργάτης μας της περιοχής σου" : "για ογκώδεις συσκευές"}`) : freight.reason ?? "Δεν είναι διαθέσιμη για αυτό το καλάθι", price: !freightOk ? "—" : localStores.length && !localPick ? (localStores.some((x) => x.fee === 0) ? "Δωρεάν" : `από ${free(Math.min(...localStores.map((x) => x.fee)))}`) : free(freight.fee), on: ful === "freight", disabled: !freightOk, pick: () => setFul("freight") }] : []),
@@ -588,7 +595,7 @@ export function Checkout({ stores, boxnowPartnerId = null, vivaPays = [], klarna
                         </>
                       )}
                     </fieldset>
-                    {!attica && offers.some((o) => o.kind === "locker") && (
+                    {lockerOffers.length > 0 && (
                       <div hidden={!toLocker} id="fld-locker">
                         <BoxNowPicker partnerId={boxnowPartnerId} zip={zipOk ? f.zip : undefined} value={locker} onSelect={pickLocker} />
                         {touched.locker && errors.locker && <span className="text-eu-red font-semibold text-[length:var(--fs-14)]">{errors.locker}</span>}
