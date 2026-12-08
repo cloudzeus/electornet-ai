@@ -22,7 +22,7 @@ test("εικόνα: γέμισμα / όλο το πλάτος / πλακάκια
   assert.equal(cover.backgroundSize, "auto, cover");
   assert.match(cover.backgroundImage, /^linear-gradient\(.*#ffffff.*\), url\("\/img\/a\.jpg"\)$/); // σβήνει προς το λευκό, όχι γκρι πέπλο
   const width = lookStyle({ bgImage: "https://cdn.example/a.jpg", bgFit: "width", bg: "#ffffff" })!.style;
-  assert.deepEqual([width.backgroundSize, width.backgroundRepeat], ["auto, min(100%, 60rem) auto", "no-repeat, no-repeat"]);
+  assert.deepEqual([width.backgroundSize, width.backgroundRepeat], ["auto, min(100%, 76rem) auto", "no-repeat, no-repeat"]);
   assert.ok(width.backgroundImage.endsWith('url("https://cdn.example/a.jpg")') && width.paddingTop);
   assert.equal(lookStyle({ bgImage: "/a.png", bgFit: "tile" })!.style.backgroundRepeat, "no-repeat, repeat");
   assert.match(lookStyle({ pattern: "dots" })!.style.backgroundImage, /radial-gradient/);
