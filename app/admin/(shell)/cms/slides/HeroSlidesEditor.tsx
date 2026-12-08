@@ -856,7 +856,7 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
     setDoc((d) => ({ ...d, slides: rest })); selectSlide(rest[Math.min(i, rest.length - 1)]?.id ?? null);
   };
   const tpl = doc.slides.find((x) => x.id === doc.templateId) ?? null;
-  const [showOld, setShowOld] = useState(false);
+  const [showOld, setShowOld] = useState(true); // όλα φαίνονται από την αρχή: τα κρυμμένα ανενεργά έμοιαζαν με χαμένα slides
   /** φίλτρο λίστας: "" = όλες, "-" = χωρίς καμπάνια, αλλιώς id καμπάνιας */
   const [camp, setCamp] = useState("");
   const inCamp = (x: HeroSlideDoc) => !camp || (camp === "-" ? !x.campaignId : x.campaignId === camp);
