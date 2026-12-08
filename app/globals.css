@@ -646,6 +646,9 @@ html:not([data-zones="1"]) .eu-zone-badge {
 .eu-look-corner { --s: clamp(4rem, 9vw, 7.5rem); }
 .eu-look-corner > div > section, .eu-look-corner:not(.eu-look) > style + * { padding-top: calc(var(--s) * .8); }
 .eu-look-corner::before { right: clamp(1rem, 4vw, 4rem); top: calc(var(--s) * -.12); width: var(--s); height: var(--s); background: var(--look-deco) center bottom / contain no-repeat; }
+/* component της αρχικής: το στολίδι κάθεται πάνω στην ένωση με την προηγούμενη ζώνη, μισό μέσα μισό έξω */
+.eu-look-corner:not(.eu-look)::before { top: calc(var(--s) * -.5); }
+.eu-look-corner:not(.eu-look) > style + * { padding-top: calc(var(--s) * .15); }
 .eu-look-corner.eu-look-left::before { right: auto; left: clamp(1rem, 4vw, 4rem); }
 /* πέπλο πάνω από τη φωτογραφία του slide, στο χρώμα του θέματος (πιο πυκνό στην πλευρά του κειμένου) */
 @utility eu-hero-veil {
