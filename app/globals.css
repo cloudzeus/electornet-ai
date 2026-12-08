@@ -644,7 +644,7 @@ html:not([data-zones="1"]) .eu-zone-badge {
 .eu-look-garland::before { left: 0; right: 0; top: calc(var(--h) * -.35); height: var(--h); background: var(--look-deco) center top / var(--w) auto repeat-x; }
 /* η ζώνη ψηλώνει στην κορυφή όσο το στολίδι, και αυτό κάθεται μέσα στον χώρο που άνοιξε — δεν ακουμπά το περιεχόμενο */
 .eu-look-corner { --s: clamp(4rem, 9vw, 7.5rem); }
-.eu-look-corner > div > section { padding-top: calc(var(--s) * .8); }
+.eu-look-corner > div > section, .eu-look-corner:not(.eu-look) > style + * { padding-top: calc(var(--s) * .8); }
 .eu-look-corner::before { right: clamp(1rem, 4vw, 4rem); top: calc(var(--s) * -.12); width: var(--s); height: var(--s); background: var(--look-deco) center bottom / contain no-repeat; }
 .eu-look-corner.eu-look-left::before { right: auto; left: clamp(1rem, 4vw, 4rem); }
 /* πέπλο πάνω από τη φωτογραφία του slide, στο χρώμα του θέματος (πιο πυκνό στην πλευρά του κειμένου) */
