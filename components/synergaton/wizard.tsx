@@ -40,7 +40,7 @@ export function Wizard({ steps, current, done, onStep, children, footer, title }
         <ProgressLine pct={pct} />
       </div>
       {/* υπολογιστής */}
-      <ol className="hidden lg:flex m-0 p-0 list-none items-stretch gap-2" aria-label="Βήματα">
+      <ol className="hidden lg:flex m-0 p-0 list-none items-stretch gap-2 min-w-0" aria-label="Βήματα">
         {steps.map((st, i) => {
           const isDone = done.has(st.key), isCur = i === current, can = reachable(i);
           return (
