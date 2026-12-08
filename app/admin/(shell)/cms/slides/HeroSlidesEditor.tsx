@@ -875,6 +875,12 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
 
   const save = () => { if (!dirty || pending) return; start(async () => { const r = await saveHeroAction(doc); loaded(r.doc); setMsg({ ok: true, text: "Αποθηκεύτηκε ως πρόχειρο. Το site αλλάζει μόνο με «Δημοσίευση»." }); }); };
   saveRef.current = save;
+  // αυτόματη αποθήκευση πρόχειρου 2″ μετά την τελευταία αλλαγή: αντίγραφο ή αλλαγή δεν χάνεται αν κλείσεις το πάνελ. Το site αλλάζει μόνο με «Δημοσίευση».
+  useEffect(() => {
+    if (!dirty) return;
+    const t = setTimeout(() => { const sent = doc; saveHeroAction(sent).then(() => setSavedJson(stable(sent))).catch(() => setMsg({ ok: false, text: "Η αυτόματη αποθήκευση απέτυχε. Πάτα «Αποθήκευση»." })); }, 2000);
+    return () => clearTimeout(t);
+  }, [doc, dirty]);
   const publish = () => {
     setTried(true);
     const first = Object.keys(issues)[0];
@@ -908,7 +914,7 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
       <div data-help="slides.header" className={`@md:sticky top-0 z-30 -mx-4 -mt-4 px-4 py-2 ${embedded ? "@md:-mx-5 @md:-mt-5 @md:px-5" : "@md:-mx-6 @md:-mt-6 @md:px-6"} bg-eu-surface/95 backdrop-blur border-b border-eu-line grid gap-2`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-20)] inline-flex items-center gap-2"><GalleryHorizontal className="size-5 text-eu-blue" aria-hidden /> Hero slides</h2>
-          <StatusPill status={status[0]} text={status[1]} />
+          <span data-help="slides.autosave" className="contents"><StatusPill status={status[0]} text={status[1]} /></span>
           {published && <a href="/" target="_blank" rel="noopener noreferrer" aria-label="Η αρχική στο site" title="Στο site" className="inline-flex items-center gap-1 rounded-full px-2.5 min-h-11 md:min-h-9 font-bold text-eu-ink-3 text-[length:var(--fs-13)] hover:bg-white"><span className="hidden @md:inline">Στο site</span> <ExternalLink className="size-3.5" aria-hidden /></a>}
           <div className="w-full @3xl:w-auto @3xl:ml-auto grid grid-flow-col auto-cols-fr @3xl:flex items-center gap-1.5">
             {published && draftDiffers && <button type="button" onClick={revert} disabled={pending} title="Το πρόχειρο γυρίζει σε ό,τι δείχνει τώρα το site" className={chip}><RotateCcw className="size-4 hidden @sm:block" aria-hidden /> Ακύρωση</button>}

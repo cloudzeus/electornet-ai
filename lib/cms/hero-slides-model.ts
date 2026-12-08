@@ -179,9 +179,9 @@ export interface HeroCanvasElement {
   /** products: τα προϊόντα λυμένα στη στιγμή (δεν αποθηκεύεται, γεμίζει το toHeroSlide ώστε η τιμή να είναι πάντα η τωρινή) */
   products?: SliderProduct[];
   /** παράκαμψη για το κινητό (κάτω από το breakpoint @md) — ό,τι δεν δίνεται κληρονομεί την τιμή του desktop από πάνω */
-  mobile?: { x?: number; y?: number; s?: number; rot?: number; w?: number };
+  mobile?: { x?: number; y?: number; s?: number; rot?: number; w?: number; /** κείμενο/κουμπί: δικό του μέγεθος γραμμάτων στη συσκευή */ size?: number };
   /** δική του θέση σε tablet (banners): όπως το mobile, πάνω στη βάση του υπολογιστή. Κενό = ακολουθεί τον υπολογιστή. */
-  tablet?: { x?: number; y?: number; s?: number; rot?: number; w?: number };
+  tablet?: { x?: number; y?: number; s?: number; rot?: number; w?: number; /** κείμενο/κουμπί: δικό του μέγεθος γραμμάτων στη συσκευή */ size?: number };
 }
 const CANVAS_KINDS: CanvasKind[] = ["text", "image", "video", "sticker", "button", "area", "products"];
 
@@ -203,12 +203,12 @@ export type CanvasDevice = "desktop" | "tablet" | "mobile";
 export function canvasElFor(el: HeroCanvasElement, device: CanvasDevice): HeroCanvasElement {
   const o = device === "desktop" ? undefined : el[device];
   if (!o) return el;
-  const { x, y, s, rot, w } = o;
-  return { ...el, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}), ...(s !== undefined ? { s } : {}), ...(rot !== undefined ? { rot } : {}), ...(w !== undefined ? { w } : {}) };
+  const { x, y, s, rot, w, size } = o;
+  return { ...el, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}), ...(s !== undefined ? { s } : {}), ...(rot !== undefined ? { rot } : {}), ...(w !== undefined ? { w } : {}), ...(size !== undefined ? { size } : {}) };
 }
 
 /** Πώς αποθηκεύεται μια αλλαγή x/y/s/rot/w: desktop → στα βασικά πεδία, mobile → μέσα στο el.mobile (χωρίς να αγγίξει τα desktop). */
-export const patchCanvasEl = (base: HeroCanvasElement, device: CanvasDevice, patch: Partial<Pick<HeroCanvasElement, "x" | "y" | "s" | "rot" | "w">>): HeroCanvasElement =>
+export const patchCanvasEl = (base: HeroCanvasElement, device: CanvasDevice, patch: Partial<Pick<HeroCanvasElement, "x" | "y" | "s" | "rot" | "w" | "size">>): HeroCanvasElement =>
   device === "desktop" ? { ...base, ...patch } : { ...base, [device]: { ...base[device], ...patch } };
 
 export const MAX_SLIDES = 12;
@@ -433,13 +433,14 @@ export function normalizeCanvas(v: unknown): HeroCanvasElement[] {
       ...(o.kind === "image" && typeof o.productId === "string" && o.productId ? { productId: str(o.productId, 60) } : {}),
       ...(o.kind === "text" && typeof o.factOf === "string" && o.factOf && (o.fact === "brand" || o.fact === "title" || o.fact === "price") ? { factOf: str(o.factOf, 60), fact: o.fact } : {}),
       ...(["mobile", "tablet"] as const).reduce<Pick<HeroCanvasElement, "mobile" | "tablet">>((acc, dev) => {
-        const m = obj(o[dev]) as Partial<Record<"x" | "y" | "s" | "rot" | "w", unknown>>;
+        const m = obj(o[dev]) as Partial<Record<"x" | "y" | "s" | "rot" | "w" | "size", unknown>>;
         const mobile: NonNullable<HeroCanvasElement["mobile"]> = {};
         if (Number.isFinite(Number(m.x))) mobile.x = Math.round(clamp(m.x, -150, 250, 50) * 10) / 10;
         if (Number.isFinite(Number(m.y))) mobile.y = Math.round(clamp(m.y, -150, 250, 50) * 10) / 10;
         if (Number.isFinite(Number(m.s))) mobile.s = Math.round(clamp(m.s, 0.05, 12, 1) * 100) / 100;
         if (Number.isFinite(Number(m.rot))) mobile.rot = Math.round(clamp(m.rot, -180, 180, 0));
         if (o.kind === "text" && Number.isFinite(Number(m.w))) mobile.w = Math.round(clamp(m.w, 10, 100, 40));
+        if ((o.kind === "text" || o.kind === "button") && Number.isFinite(Number(m.size))) mobile.size = Math.round(clamp(m.size, 10, 96, 16));
         return Object.keys(mobile).length ? { ...acc, [dev]: mobile } : acc;
       }, {}),
     });

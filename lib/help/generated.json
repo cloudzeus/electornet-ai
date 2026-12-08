@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-08T04:40:38.669Z",
+ "generatedAt": "2026-12-08T04:53:11.881Z",
  "routes": [
   {
    "route": "/admin",
@@ -25,6 +25,11 @@
     "dash.trend"
    ],
    "changes": [
+    {
+     "hash": "fb574a18",
+     "date": "2026-12-08T06:41:01+02:00",
+     "text": "Διαχείριση: επιβεβαίωση με δεύτερο πάτημα αντί για παράθυρο του browser (ο ενσωματωμένος browser απαντούσε μόνος του «Άκυρο»)"
+    },
     {
      "hash": "85d20b67",
      "date": "2026-12-05T08:23:20+02:00",
@@ -56,7 +61,7 @@
      "text": "Αποστολές: μεταφορική (εσωτερική διαδικασία) για επιλεγμένες κατηγορίες"
     }
    ],
-   "updatedAt": "2026-12-05T08:23:20+02:00",
+   "updatedAt": "2026-12-08T06:41:01+02:00",
    "shots": {
     "desktop": "/api/help-shot/dashboard-d.jpg",
     "mobile": "/api/help-shot/dashboard-m.jpg"
@@ -2605,6 +2610,7 @@
     "slides.canvas-template",
     "slides.campaign",
     "slides.header",
+    "slides.autosave",
     "slides.check",
     "slides.publish",
     "slides.sections",
@@ -2620,6 +2626,7 @@
     "bd.behind-hidden",
     "slides.canvas-lock",
     "slides.canvas-cutout",
+    "slides.device-size",
     "slides.canvas-text-frame",
     "slides.canvas-area",
     "slides.canvas-area-crop",
@@ -6009,6 +6016,14 @@
  ],
  "recent": [
   {
+   "hash": "fb574a18",
+   "date": "2026-12-08T06:41:01+02:00",
+   "text": "Διαχείριση: επιβεβαίωση με δεύτερο πάτημα αντί για παράθυρο του browser (ο ενσωματωμένος browser απαντούσε μόνος του «Άκυρο»)",
+   "routes": [
+    "/admin"
+   ]
+  },
+  {
    "hash": "fc0bff8d",
    "date": "2026-12-08T06:37:23+02:00",
    "text": "Hero slides: προσθήκη από αριστερά, σύρσιμο παντού, προϊόν από λίστα προσφοράς με μάρκα/όνομα/τιμή, «Άλλαξε προϊόν»",
@@ -6304,15 +6319,6 @@
    "date": "2026-12-06T06:49:12+02:00",
    "text": "Κατάλογοι: Chromium στον server για το PDF της δημοσίευσης",
    "routes": []
-  },
-  {
-   "hash": "52a054a3",
-   "date": "2026-12-06T06:25:37+02:00",
-   "text": "Euronics Wellness: δημόσια ενότητα /wellness, My Wellness στον λογαριασμό και διαχείριση",
-   "routes": [
-    "/admin",
-    "/admin/wellness"
-   ]
   }
  ],
  "helpKeys": {
@@ -6645,6 +6651,9 @@
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.header": [
+   "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
+  ],
+  "slides.autosave": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
   ],
   "slides.check": [
@@ -7785,6 +7794,9 @@
    "components/admin/cms/HeroCanvasEditor.tsx"
   ],
   "slides.canvas-cutout": [
+   "components/admin/cms/HeroCanvasEditor.tsx"
+  ],
+  "slides.device-size": [
    "components/admin/cms/HeroCanvasEditor.tsx"
   ],
   "slides.canvas-text-frame": [

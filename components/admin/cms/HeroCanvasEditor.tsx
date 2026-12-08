@@ -130,7 +130,7 @@ function Panel({ backHidden, infos, onAddSliderProduct, banner, onPickAreaImage,
   const isButton = el.kind === "button";
   const isImage = el.kind === "image";
   const eff = canvasElFor(el, device);
-  const patch = (p: Partial<Pick<HeroCanvasElement, "x" | "y" | "s" | "rot" | "w">>) => onCommit(patchCanvasEl(el, device, p));
+  const patch = (p: Partial<Pick<HeroCanvasElement, "x" | "y" | "s" | "rot" | "w" | "size">>) => onCommit(patchCanvasEl(el, device, p));
   const crop = el.crop;
   const tool = (label: string, Icon: typeof Type, onClick: () => void, on = false, danger = false) => <button type="button" onClick={onClick} aria-label={label} aria-pressed={on || undefined} title={label} className={`${iconBtn} cursor-pointer ${on ? "!bg-eu-chip !text-eu-navy" : ""} ${danger ? "hover:!bg-eu-red/10 hover:!text-eu-red" : ""}`}><Icon className="size-4" aria-hidden /></button>;
   return (
@@ -174,7 +174,7 @@ function Panel({ backHidden, infos, onAddSliderProduct, banner, onPickAreaImage,
               {isText && <button type="button" onClick={() => onCommit({ ...el, upper: el.upper ? undefined : true })} aria-pressed={!!el.upper} title="Όλα κεφαλαία" aria-label="Όλα κεφαλαία" className={`${segBtn(!!el.upper)} w-9`}><CaseUpper className="size-4" aria-hidden /></button>}
             </div>
           </div>
-          <Num label="Μέγεθος" unit="px" min={10} max={96} value={el.size ?? (isButton ? 15 : 24)} onChange={(v) => onCommit({ ...el, size: v })} />
+          <span data-help="slides.device-size" className="contents"><Num label={device === "desktop" ? "Μέγεθος" : device === "mobile" ? "Μέγεθος (κινητό)" : "Μέγεθος (tablet)"} unit="px" min={10} max={96} value={eff.size ?? (isButton ? 15 : 24)} onChange={(v) => patch({ size: v })} /></span>
           <Colors label={isButton ? "Γράμματα" : "Χρώμα"} value={el.color} fallback={isButton ? "#122a58" : "#ffffff"} onChange={(c) => onCommit({ ...el, color: c })} />
           <Colors label={isButton ? "Κουμπί" : "Φόντο"} value={el.bg} fallback={isButton ? "#f1c400" : "#122a58"} none={isButton ? "Κίτρινο, όπως τα κουμπιά του site" : "Χωρίς φόντο"} onChange={(c) => onCommit({ ...el, bg: c })} />
           <span data-help="slides.canvas-text-frame" className="contents"><Colors label="Πλαίσιο" value={el.borderColor} fallback="#f1c400" none="Χωρίς πλαίσιο" onChange={(c) => onCommit(c ? { ...el, borderColor: c, borderW: el.borderW ?? 2 } : { ...el, borderColor: undefined, borderW: undefined })} /></span>

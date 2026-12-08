@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_HERO_DOC, emptySlide, normalizeCanvas, patchSlideText, validateSlide, type HeroFixed } from "./hero-slides-model";
+import { canvasElFor, patchCanvasEl, type HeroCanvasElement, DEFAULT_HERO_DOC, emptySlide, normalizeCanvas, patchSlideText, validateSlide, type HeroFixed } from "./hero-slides-model";
 
 test("καμβάς: άκυρο kind/content πετιέται, έγκυρα στοιχεία περνούν χωρίς όριο πλήθους", () => {
   const many = Array.from({ length: 40 }, (_, i) => ({ kind: "text", content: `κείμενο ${i}` }));
@@ -155,4 +155,12 @@ test("normalizeCanvas: κείμενο δεμένο με προϊόν κρατά 
   assert.equal(t.factOf, "p1"); assert.equal(t.fact, "brand");
   assert.equal(i.factOf, undefined);
   assert.equal(normalizeCanvas([{ kind: "text", content: "x", factOf: "p1", fact: "nope" }])[0].factOf, undefined);
+});
+
+test("μέγεθος γραμμάτων ανά συσκευή: το κινητό δεν αγγίζει τον υπολογιστή", () => {
+  const base = { id: "t", kind: "text", content: "x", x: 50, y: 50, s: 1, rot: 0, size: 24 } as HeroCanvasElement;
+  const next = patchCanvasEl(base, "mobile", { size: 13 });
+  assert.equal(next.size, 24);
+  assert.equal(canvasElFor(next, "mobile").size, 13);
+  assert.equal(canvasElFor(next, "desktop").size, 24);
 });
