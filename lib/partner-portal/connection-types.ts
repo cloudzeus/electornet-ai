@@ -84,6 +84,9 @@ export const CONN_TYPES: ConnTypeInfo[] = [
 
 export const connTypeInfo = (t: string) => CONN_TYPES.find((c) => c.type === t);
 
+/** Τύποι με αυτόματη λήψη από τη μηχανή (scheduler) — οι υπόλοιποι στέλνουν/ανεβάζουν οι ίδιοι. */
+export const PULL_TYPES: ConnType[] = ["feed-url", "softone-ws", "woocommerce"];
+
 /** Έλεγχος πεδίων όπως στο UI· επιστρέφει μηνύματα ανά πεδίο. */
 export function validateFields(type: ConnType, values: Record<string, string>, opts: { secretsSet?: string[] } = {}) {
   const info = connTypeInfo(type);

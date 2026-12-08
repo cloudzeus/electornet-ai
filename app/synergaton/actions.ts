@@ -21,7 +21,7 @@ import { askErmis, type ErmisReply, type ErmisTurn } from "@/lib/partner-portal/
 import { distanceKm, geocodeAddress } from "@/lib/stores/geocode";
 import { lookupAfm } from "@/lib/aade/vat";
 import { foldGreek } from "@/lib/geo/regions";
-import { cancelRestock, createRestock } from "@/lib/partner-portal/restock";
+import { cancelRestock, createRestock, createStockRestock } from "@/lib/partner-portal/restock";
 
 type Fail = { ok: false; error: string; fields?: Record<string, string> };
 
@@ -383,6 +383,31 @@ export async function requestRestock(orderId: string, lines: { variantId: string
   const r = await createRestock({ partnerId: u.partner.id, accountId: u.accountId, orderId, lines, shipMode, note });
   if (r.ok) refresh();
   return r;
+}
+
+/** Αίτημα αναπλήρωσης από τη σελίδα «Το απόθεμά σας» (χωρίς παραγγελία). */
+export async function requestStockRestock(lines: { variantId: string; qty: number }[], shipMode: string, note: string) {
+  const u = await me();
+  const r = await createStockRestock({ partnerId: u.partner.id, accountId: u.accountId, lines, shipMode, note });
+  if (r.ok) refresh();
+  return r;
+}
+
+/** «Συγχρονισμός τώρα» για συνδέσεις αυτόματης λήψης (feed, SoftOne, WooCommerce). */
+export async function syncConnectionNow(id: string) {
+  const u = await me();
+  const c = await myConnection(u, id);
+  if (!c) return { ok: false as const, error: "Η σύνδεση δεν βρέθηκε." };
+  const r = await engine.syncNow(id);
+  if (!r.ok) {
+    await portalLog(u.partner.id, "connection", false, `Συγχρονισμός τώρα: δεν έτρεξε — ${r.error}`, { accountId: u.accountId, connectionId: id, ms: r.ms });
+    return { ok: false as const, error: r.error };
+  }
+  const d = r.data;
+  const label = d.outcome === "ok" ? `ενημερώθηκε (${d.rowsValid} προϊόντα, ${d.changes} αλλαγές)` : d.outcome === "unchanged" ? "καμία αλλαγή" : d.outcome === "quarantined" ? "σε καραντίνα" : `απέτυχε${d.error ? ` — ${d.error}` : ""}`;
+  await portalLog(u.partner.id, "connection", d.outcome === "ok" || d.outcome === "unchanged", `Συγχρονισμός τώρα: ${label}`, { accountId: u.accountId, connectionId: id, ms: d.durationMs });
+  refresh();
+  return { ok: true as const, run: d };
 }
 
 export async function withdrawRestock(id: string) {

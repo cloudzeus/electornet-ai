@@ -51,6 +51,13 @@ export type UploadDone = { batchId: string; format: string; columns: string[]; m
 export type TestHistory = { connection: { status: string; lastTestAt: string | null; lastOkAt: string | null; secretKeys: string[] }; tests: (Omit<TestResult, "testId" | "connectionId"> & { id: string; requestedBy: string | null })[] };
 export type BatchPage = { batches: BatchLog[]; days: { day: string; batches: number; accepted: number; rejected: number; failed: number }[]; next: string | null };
 
+export type SyncRun = { id: string; trigger: "cron" | "manual"; outcome: "ok" | "unchanged" | "quarantined" | "failed"; rowsTotal: number; rowsValid: number; rowsRejected: number; changes: number; reasons: Record<string, number> | null; error: string | null; startedAt: string; durationMs: number };
+export type StockPage = {
+  rows: { externalSku: string; locationRef: string; ean: string | null; mpn: string | null; brand: string | null; title: string | null; qty: number; storeId: string | null; seenAt: string }[];
+  matched: number;
+  totals: { products: number; zero: number; low: number; lastSeen: string | null };
+};
+
 const enc = encodeURIComponent;
 export const engine = {
   connectors: () => call<{ connectors: ConnectorInfo[] }>("GET", "/connectors"),
@@ -63,4 +70,8 @@ export const engine = {
   upload: <D extends boolean>(id: string, body: { filename: string; mode: "full" | "delta"; contentBase64: string; map?: FieldMap; dryRun: D }) =>
     call<D extends true ? UploadPreview : UploadDone>("POST", `/connections/${enc(id)}/upload`, body, 60_000),
   batches: (id: string, limit = 50, before?: string) => call<BatchPage>("GET", `/connections/${enc(id)}/batches?limit=${limit}${before ? `&before=${enc(before)}` : ""}`),
+  runs: (id: string, limit = 30) => call<{ runs: SyncRun[]; nextRunAt: string | null }>("GET", `/connections/${enc(id)}/sync?limit=${limit}`),
+  syncNow: (id: string) => call<Omit<SyncRun, "id" | "trigger" | "startedAt"> & { runId: string }>("POST", `/connections/${enc(id)}/sync`, {}, 125_000),
+  stock: (id: string, p: { q?: string; limit?: number; offset?: number } = {}) =>
+    call<StockPage>("GET", `/connections/${enc(id)}/stock?limit=${p.limit ?? 50}&offset=${p.offset ?? 0}${p.q ? `&q=${enc(p.q)}` : ""}`),
 };

@@ -28,6 +28,7 @@ const PAGES: ErmisLink[] = [
   { label: "Καταστήματα", path: "/katastimata" },
   { label: "Συνδέσεις αποθέματος", path: "/syndesi" },
   { label: "Νέα σύνδεση", path: "/syndesi/nea" },
+  { label: "Το απόθεμά σας", path: "/apothema" },
   { label: "Παραγγελίες παραλαβής", path: "/paraggelies" },
   { label: "Ιστορικό", path: "/istoriko" },
   { label: "Οδηγός", path: "/odigos" },

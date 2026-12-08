@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ClipboardList, History, LayoutDashboard, PlugZap, Rocket, Store, UserRound } from "lucide-react";
+import { BookOpen, Boxes, ClipboardList, History, LayoutDashboard, PlugZap, Rocket, Store, UserRound } from "lucide-react";
 import { focusRing } from "./ui";
 
 export const NAV = [
@@ -10,6 +10,7 @@ export const NAV = [
   { href: "/ksekinima", label: "Ξεκίνημα", icon: Rocket },
   { href: "/katastimata", label: "Καταστήματα", short: "Σημεία", icon: Store, mobile: true },
   { href: "/syndesi", label: "Σύνδεση", icon: PlugZap, mobile: true },
+  { href: "/apothema", label: "Το απόθεμά σας", short: "Απόθεμα", icon: Boxes },
   { href: "/paraggelies", label: "Παραγγελίες", short: "Παραλαβή", icon: ClipboardList, mobile: true },
   { href: "/istoriko", label: "Ιστορικό & logs", short: "Ιστορικό", icon: History, mobile: true },
   { href: "/odigos", label: "Οδηγός & videos", icon: BookOpen },

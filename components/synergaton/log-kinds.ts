@@ -18,3 +18,4 @@ import { ORDER_STATUS, isOrderStatus } from "@/lib/orders/model";
 import type { Tone } from "./ui";
 export const toneOfOrder = (s: string): Tone => (isOrderStatus(s) ? ORDER_STATUS[s].tone : "neutral");
 export const CONN_STATUS: Record<string, [Tone, string]> = { draft: ["neutral", "Πρόχειρη"], testing: ["info", "Σε έλεγχο"], ok: ["good", "Έλεγχος ΟΚ"], review: ["info", "Την ελέγχουμε εμείς"], failed: ["bad", "Πρόβλημα"], active: ["good", "Σε λειτουργία"], paused: ["warn", "Σε παύση"] };
+export const RUN_OUTCOME: Record<string, [Tone, string]> = { ok: ["good", "Ενημερώθηκε"], unchanged: ["neutral", "Καμία αλλαγή"], quarantined: ["warn", "Σε καραντίνα"], failed: ["bad", "Απέτυχε"] };

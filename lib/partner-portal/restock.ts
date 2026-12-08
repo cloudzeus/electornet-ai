@@ -53,6 +53,28 @@ export async function createRestock(input: { partnerId: string; accountId: strin
   return { ok: true, number: r.number };
 }
 
+/** Αίτημα χωρίς παραγγελία («Το απόθεμά σας», manual τρόπος): γραμμές από τον κατάλογο, ένα ανοιχτό ανά μέλος. */
+export async function createStockRestock(input: { partnerId: string; accountId: string; lines: { variantId: string; qty: number }[]; shipMode: string; note?: string }): Promise<Result<{ number: string }>> {
+  if (!isShipMode(input.shipMode)) return { ok: false, error: "Διαλέξτε τρόπο αποστολής." };
+  const open = await db.partnerRestock.findFirst({ where: { partnerId: input.partnerId, orderId: null, status: { in: OPEN_RESTOCK } }, select: { number: true } });
+  if (open) return { ok: false, error: `Υπάρχει ήδη ανοιχτό αίτημα αναπλήρωσης (${open.number}). Περιμένετε την απάντηση ή ακυρώστε το.` };
+  const want = input.lines.map((l) => ({ variantId: l.variantId, qty: Math.floor(Number(l.qty)) })).filter((l) => l.qty > 0);
+  if (!want.length) return { ok: false, error: "Διαλέξτε τουλάχιστον ένα προϊόν." };
+  if (want.some((l) => l.qty < 1 || l.qty > MAX_QTY)) return { ok: false, error: `Ποσότητα από 1 έως ${MAX_QTY}.` };
+  const variants = await db.variant.findMany({ where: { id: { in: want.map((l) => l.variantId) } }, select: { id: true, erpCode: true, product: { select: { title: true } } } });
+  if (variants.length !== want.length) return { ok: false, error: "Ένα προϊόν δεν βρέθηκε στον κατάλογο." };
+  const byId = new Map(variants.map((v) => [v.id, v]));
+  const lines: RestockLine[] = want.map((l) => ({ variantId: l.variantId, erpCode: byId.get(l.variantId)!.erpCode, title: byId.get(l.variantId)!.product.title, qty: l.qty }));
+  const store = await db.store.findFirst({ where: { partnerId: input.partnerId, active: true }, select: { id: true } });
+  const note = input.note?.trim().slice(0, 1000) || null;
+  const r = await db.$transaction(async (tx) => {
+    const number = await nextNumber(tx);
+    return tx.partnerRestock.create({ data: { number, partnerId: input.partnerId, storeId: store?.id ?? null, accountId: input.accountId, lines: lines as unknown as Prisma.InputJsonValue, shipMode: input.shipMode, note } });
+  });
+  await portalLog(input.partnerId, "restock", true, `Αίτημα αναπλήρωσης ${r.number} από το απόθεμα (${SHIP_MODE[input.shipMode].label.toLowerCase()})`, { accountId: input.accountId, detail: { restockId: r.id, lines: lines.length } });
+  return { ok: true, number: r.number };
+}
+
 /** Ακύρωση από το μέλος — μόνο όσο αναμένει έγκριση. */
 export async function cancelRestock(partnerId: string, accountId: string, id: string): Promise<Result> {
   const r = await db.partnerRestock.updateMany({ where: { id, partnerId, status: "requested" }, data: { status: "cancelled" } });
