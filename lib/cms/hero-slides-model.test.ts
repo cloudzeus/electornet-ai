@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canvasElFor, patchCanvasEl, type HeroCanvasElement, DEFAULT_HERO_DOC, emptySlide, normalizeCanvas, patchSlideText, validateSlide, type HeroFixed } from "./hero-slides-model";
+import { validateDoc, canvasElFor, patchCanvasEl, type HeroCanvasElement, DEFAULT_HERO_DOC, emptySlide, normalizeCanvas, patchSlideText, validateSlide, type HeroFixed } from "./hero-slides-model";
 
 test("καμβάς: άκυρο kind/content πετιέται, έγκυρα στοιχεία περνούν χωρίς όριο πλήθους", () => {
   const many = Array.from({ length: 40 }, (_, i) => ({ kind: "text", content: `κείμενο ${i}` }));
@@ -163,4 +163,8 @@ test("μέγεθος γραμμάτων ανά συσκευή: το κινητό
   assert.equal(next.size, 24);
   assert.equal(canvasElFor(next, "mobile").size, 13);
   assert.equal(canvasElFor(next, "desktop").size, 24);
+});
+
+test("άδειο νέο slide δεν μπλοκάρει τη δημοσίευση", () => {
+  assert.deepEqual(validateDoc({ ...DEFAULT_HERO_DOC, slides: [emptySlide()] }), {});
 });

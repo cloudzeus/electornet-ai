@@ -254,8 +254,8 @@ const inDates = (s: HeroSlideDoc, day: string) => (!s.from || day >= s.from) && 
 export function ownSlides(doc: HeroDoc | null, now: Date): HeroSlideDoc[] {
   const d = doc ?? DEFAULT_HERO_DOC;
   const day = athensDay(now);
-  const live = d.slides.filter((s) => s.active && !s.permanent && inDates(s, day));
-  return live.length ? live : d.slides.filter((s) => s.active && s.permanent);
+  const live = d.slides.filter((s) => s.active && !isBlankSlide(s) && !s.permanent && inDates(s, day));
+  return live.length ? live : d.slides.filter((s) => s.active && !isBlankSlide(s) && s.permanent);
 }
 export function pickSlides(doc: HeroDoc | null, now: Date): HeroSlideDoc[] {
   const own = ownSlides(doc, now);
@@ -344,9 +344,11 @@ export const patchSlideText = (doc: HeroDoc, id: string, t: SlideText): HeroDoc 
 });
 
 /** Λάθη ανά slide — μόνο για τα ενεργά (τα ανενεργά μπορούν να μείνουν μισοτελειωμένα). */
+/** Άδειο slide: μόλις φτιάχτηκε και δεν έχει τίποτα. Δεν μπλοκάρει τη δημοσίευση και δεν βγαίνει στο site. */
+export const isBlankSlide = (s: HeroSlideDoc) => !s.postSlug && !s.title.some(Boolean) && !s.image.url && !s.canvas?.length && !s.body && !s.kicker;
 export function validateDoc(d: HeroDoc): Record<string, SlideIssue[]> {
   const out: Record<string, SlideIssue[]> = {};
-  for (const s of d.slides) { if (!s.active) continue; const v = validateSlide(s); if (v.length) out[s.id] = v; }
+  for (const s of d.slides) { if (!s.active || isBlankSlide(s)) continue; const v = validateSlide(s); if (v.length) out[s.id] = v; }
   return out;
 }
 
