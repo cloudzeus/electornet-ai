@@ -8,6 +8,9 @@ import type { NearStore, GeoSource } from "@/components/stores/NearestStoreCard"
 import { useVisitorGeo, type VisitorGeo } from "@/lib/geo/client";
 import { useSettings } from "@/components/site/SettingsProvider";
 import { copyOf } from "@/lib/cms/copy";
+import { isXmas } from "@/components/site/ChristmasStrip";
+
+const XMAS_BG = "https://euronics.b-cdn.net/2026/12/062d8029a1934bb3-xmas-stores-bg";
 
 const c = copyOf("storeTile");
 
@@ -36,6 +39,13 @@ export function StoreTile({ initial, geoCity, geoSource }: { initial: NearStore;
   return (
     // κενό πεδίο: η φόρμα πάει κανονικά στη λίστα όλων των καταστημάτων
     <form action="/katastimata" onSubmit={(e) => { if (!q.trim()) return; e.preventDefault(); void setPlace(q.trim()).then(show); }} className="relative bg-eu-blue text-white rounded-lg p-4 grid grid-rows-[auto_minmax(0,1fr)_auto] gap-2 overflow-hidden isolate">
+      {/* γιορτινό φόντο έως τα Φώτα: βουβό video πίσω από το μπλε, ώστε τα γράμματα να μένουν ευανάγνωστα */}
+      {isXmas() && (
+        <>
+          <video src={`${XMAS_BG}.mp4`} poster={`${XMAS_BG}.poster.webp`} autoPlay muted loop playsInline preload="metadata" aria-hidden tabIndex={-1} className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-60 motion-reduce:hidden" />
+          <span className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-r from-eu-blue via-eu-blue/60 to-eu-blue/10" aria-hidden />
+        </>
+      )}
       {/* radar */}
       <span className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full" aria-hidden>
         {/* καθυστερήσεις ως κλάσεις (όχι style attribute — CSP)· «!» ώστε να μην τις μηδενίζει το shorthand της animate-[…] */}

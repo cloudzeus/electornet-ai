@@ -40,9 +40,7 @@ export function CampaignSpotlight({ campaigns, zoneNo, title = "Καμπάνιε
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const root = useRef<HTMLElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
-  const dir = useRef(1);
   const timer = useRef<number | null>(null);
   const c = campaigns[active] ?? campaigns[0];
   const n = campaigns.length;
@@ -50,7 +48,6 @@ export function CampaignSpotlight({ campaigns, zoneNo, title = "Καμπάνιε
   const pick = (i: number) => {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      dir.current = i > active ? 1 : -1;
       setActive(i);
     }, motion.campaigns.hoverIntentMs);
   };
@@ -79,19 +76,6 @@ export function CampaignSpotlight({ campaigns, zoneNo, title = "Καμπάνιε
     return () => io.disconnect();
   }, []);
 
-  // Directional slide of the poster + staggered caption on change.
-  useEffect(() => {
-    const el = panel.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline();
-    tl.fromTo(el.querySelector("[data-visual]"), { opacity: 0, x: 36 * dir.current, scale: 1.02 }, { opacity: 1, x: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 0);
-    tl.fromTo(el.querySelector("[data-halo]"), { opacity: 0.4, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power2.out" }, 0);
-    tl.fromTo(el.querySelectorAll("[data-caption]"), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.32, ease: "power2.out", stagger: 0.05 }, 0.08);
-    return () => {
-      tl.kill();
-    };
-  }, [active]);
-
   // Autoplay with a progress line on the active card; paused while hovered.
   useEffect(() => {
     const l = list.current;
@@ -99,7 +83,6 @@ export function CampaignSpotlight({ campaigns, zoneNo, title = "Καμπάνιε
     const bar = l.querySelector<HTMLElement>("[data-progress]");
     if (!bar) return;
     const tw = gsap.fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration: AUTOPLAY_S, ease: "none", onComplete: () => {
-        dir.current = 1;
         setActive((a) => (a + 1) % n);
       },
     });
@@ -161,11 +144,14 @@ export function CampaignSpotlight({ campaigns, zoneNo, title = "Καμπάνιε
             })}
           </ol>
 
-          <div ref={panel} data-poster className="min-w-0 bg-white rounded-2xl overflow-hidden shadow-[0_1px_0_rgba(18,42,88,.05),0_32px_56px_-40px_rgba(18,42,88,.5)] grid grid-rows-[minmax(0,1fr)_auto]">
+          <div data-poster className="min-w-0 bg-white rounded-2xl overflow-hidden shadow-[0_1px_0_rgba(18,42,88,.05),0_32px_56px_-40px_rgba(18,42,88,.5)] grid grid-rows-[minmax(0,1fr)_auto]">
             <Link href={c.href} className="group/poster relative block p-4 @5xl:p-5 bg-[radial-gradient(80%_70%_at_50%_45%,#fff_0%,var(--eu-surface)_100%)]" tabIndex={-1} aria-hidden>
               <span data-halo className="pointer-events-none absolute inset-x-[12%] top-[18%] bottom-[14%] rounded-[50%] bg-[radial-gradient(closest-side,rgba(29,66,138,.12),rgba(29,66,138,0))] blur-2xl" />
               <span className="relative block aspect-[11/5] rounded-lg overflow-hidden">
-                <Image data-visual key={c.image} src={c.image} alt="" fill sizes="(max-width: 1280px) 58vw, 780px" priority className="object-contain drop-shadow-[0_18px_28px_rgba(18,42,88,.18)] transition-transform duration-700 ease-out group-hover/poster:scale-[1.025]" />
+                {/* όλες οι αφίσες φορτωμένες, η μία πάνω στην άλλη: η αλλαγή είναι σβήσιμο, χωρίς κενό καρέ */}
+                {campaigns.map((k, i) => (
+                  <Image key={k.id} src={k.image} alt="" fill sizes="(max-width: 1280px) 58vw, 780px" priority={i === 0} className={`object-contain drop-shadow-[0_18px_28px_rgba(18,42,88,.18)] transition-opacity duration-500 ease-out motion-reduce:transition-none ${i === active ? "opacity-100" : "opacity-0"}`} />
+                ))}
               </span>
             </Link>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 @5xl:px-6 pb-5 pt-4 border-t border-eu-line-2">
