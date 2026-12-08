@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-08T05:13:18.127Z",
+ "generatedAt": "2026-12-08T05:15:19.895Z",
  "routes": [
   {
    "route": "/admin",
@@ -3005,14 +3005,8 @@
    },
    "dynamic": false,
    "helpKeys": [],
-   "changes": [
-    {
-     "hash": "f5fa409d",
-     "date": "2026-10-20T10:24:43+03:00",
-     "text": "Ασφάλεια: JSON-LD και inline scripts χωρίς escaping"
-    }
-   ],
-   "updatedAt": "2026-10-20T10:24:43+03:00",
+   "changes": [],
+   "updatedAt": null,
    "shots": {
     "desktop": "/api/help-shot/eprel-d.jpg",
     "mobile": "/api/help-shot/eprel-m.jpg"
@@ -6016,6 +6010,12 @@
  ],
  "recent": [
   {
+   "hash": "970cbacf",
+   "date": "2026-12-08T07:13:18+02:00",
+   "text": "Επιβεβαίωση: το πλαίσιο πάνω στη σελίδα (κάτω έμενε εκτός οθόνης στο πάνελ) και 20″ για το δεύτερο πάτημα",
+   "routes": []
+  },
+  {
    "hash": "8baf88d1",
    "date": "2026-12-08T07:08:27+02:00",
    "text": "Hero slides: άδειο νέο slide δεν μπλοκάρει τη δημοσίευση και δεν βγαίνει στο site",
@@ -6315,12 +6315,6 @@
    "hash": "763c3182",
    "date": "2026-12-06T09:45:41+02:00",
    "text": "Βοήθεια: 8 αναλυτικά video χρήσης για Wellness, καταλόγους, Blog και Newsletter",
-   "routes": []
-  },
-  {
-   "hash": "3bc64879",
-   "date": "2026-12-06T08:20:32+02:00",
-   "text": "Wellness: τίτλος & περιγραφή για τη Google από τη διαχείριση",
    "routes": []
   }
  ],

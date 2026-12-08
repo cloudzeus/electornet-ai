@@ -188,7 +188,9 @@ function CanvasElementVariant({ base, device, reducedMotion, saveData, edit, uni
   const ref = useRef<HTMLDivElement>(null);
   const selected = edit?.selectedId === base.id;
   // ποτέ κάτω από 11px: σε κινητό το ποσοστό θα έβγαζε γράμματα που δεν διαβάζονται
-  const fs = (px: number) => (unit ? `max(0.6875rem, ${Math.round((px / unit) * 10000) / 100}cqi)` : px);
+  // hero slide (χωρίς unit): τα γράμματα μεγαλώνουν μαζί με το slide πάνω από το πλάτος σχεδίασης του editor (880 υπολογιστής, 390 κινητό),
+  // αλλιώς σε φαρδιά οθόνη έβγαιναν μικρότερα απ' ό,τι σχεδιάστηκαν· ποτέ μικρότερα από τα px που όρισε ο διαχειριστής
+  const fs = (px: number) => (unit ? `max(0.6875rem, ${Math.round((px / unit) * 10000) / 100}cqi)` : `max(${px}px, ${Math.round((px / (device === "mobile" ? 390 : 880)) * 10000) / 100}cqi)`);
   // αναλογίες της ίδιας της φωτογραφίας (πλάτος/ύψος), μόλις φορτώσει: το πλαίσιο αγκαλιάζει την εικόνα αντί για σταθερό 3:4
   const [nat, setNat] = useState<number>();
   useEffect(() => {
