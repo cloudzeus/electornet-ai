@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, CircleAlert, EyeOff, Globe, ImagePlus, Images, Loader2, Lock, Pencil, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, CircleAlert, EyeOff, Globe, ImagePlus, Images, Loader2, Lock, Pencil, Search, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
 import { approveItems, applyPendingCategories, discardItems, editItem, resolveSpecGaps, specGaps, suggestPendingCategories } from "@/app/admin/(shell)/catalog/templates/nea-eidi/actions";
+import { matchEprelAction } from "@/app/admin/(shell)/catalog/actions";
 import { CategoryProposals } from "@/components/admin/catalog/CategoryProposals";
 import { SpecGapsPanel, type GapChoice } from "@/components/admin/catalog/SpecGapsPanel";
 import type { SpecGap } from "@/lib/catalog/foreign-import/pending";
@@ -65,6 +66,18 @@ export function PendingItems({ items, status, writeOn, canWrite, canApprove, bra
   const [peek, setPeek] = useState<string | null>(null);
   /** «Φωτογραφίες από το web» για είδος που μόλις δημιουργήθηκε — ίδιο παράθυρο με τη λίστα προϊόντων */
   const [photoFor, setPhotoFor] = useState<{ productId: string; title: string } | null>(null);
+  /** «Αναζήτηση στο EPREL» ανά είδος — ίδια αναζήτηση με την καρτέλα του προϊόντος (ετικέτα, χαρακτηριστικά, διαστάσεις) */
+  const [eprel, setEprel] = useState<Record<string, { busy: boolean; ok?: boolean; text?: string }>>({});
+
+  const eprelSearch = async (productId: string, key: string) => {
+    setEprel((m) => ({ ...m, [key]: { busy: true } }));
+    const r = await matchEprelAction(productId).catch(() => ({ ok: false as const, error: "Σφάλμα επικοινωνίας — δοκίμασε ξανά." }));
+    const text = !r.ok ? r.error
+      : r.status === "matched" ? `Βρέθηκε στο EPREL (${r.registrationNumber}). Αποθηκεύτηκαν ετικέτα, χαρακτηριστικά και διαστάσεις.`
+      : r.status === "ambiguous" ? `Βρέθηκαν πολλά πιθανά μοντέλα (${(r.candidates ?? []).slice(0, 4).join(", ")}). Διάλεξε το σωστό από τη σελίδα EPREL.`
+      : `Δεν βρέθηκε στο EPREL${r.model ? ` για το μοντέλο ${r.model}` : ""}.`;
+    setEprel((m) => ({ ...m, [key]: { busy: false, ok: r.ok && r.status === "matched", text } }));
+  };
   /** προτάσεις κατηγορίας του AI που περιμένουν αποδοχή */
   const [ai, setAi] = useState<{ guesses: CatGuess[]; asked: number; left: number; options: { id: string; name: string }[] } | null>(null);
   const [aiBusy, setAiBusy] = useState<"ask" | "apply" | null>(null);
@@ -232,6 +245,10 @@ export function PendingItems({ items, status, writeOn, canWrite, canApprove, bra
                       <button type="button" className={`${btn} min-h-9 border-2 border-eu-navy text-eu-navy hover:bg-eu-chip`} onClick={() => setPhotoFor({ productId: pid, title: p.name || p.code })}>
                         <ImagePlus className="size-4" aria-hidden /> Φωτογραφίες από το web
                       </button>
+                      <button type="button" className={`${btn} min-h-9 border-2 border-eu-navy text-eu-navy hover:bg-eu-chip`} disabled={eprel[p.id]?.busy} onClick={() => eprelSearch(pid, p.id)}>
+                        {eprel[p.id]?.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Search className="size-4" aria-hidden />} Αναζήτηση στο EPREL
+                      </button>
+                      {eprel[p.id]?.text && <span className={`inline-flex gap-1 items-center [overflow-wrap:anywhere] ${eprel[p.id]?.ok ? "text-eu-ink" : "text-eu-red"}`}>{eprel[p.id]?.ok ? <Check className="size-3.5 text-eu-green shrink-0" aria-hidden /> : <CircleAlert className="size-3.5 shrink-0" aria-hidden />}{eprel[p.id]?.text}</span>}
                     </p>
                   ); })()}
                 </div>
