@@ -50,7 +50,7 @@ const EMAIL_RE = /^(?!\.)(?!.*\.\.)[^\s@,;<>"()[\]\\]+(?<!\.)@(?:[A-Za-z0-9](?:[
 export const isEmail = (e: string) => EMAIL_RE.test(e);
 const normEmail = (e: string | null | undefined) => (e ?? "").trim().toLowerCase();
 /** Καταστάσεις συνδρομητή που αποκλείουν το email ακόμη και αν υπάρχει πελάτης με συναίνεση. */
-const BLOCKED = new Set(["unsubscribed", "bounced", "complained"]);
+export const BLOCKED = new Set(["unsubscribed", "bounced", "complained"]);
 
 export type AudienceRow = { email: string; subscriberId: string | null; customerId: string | null; firstName: string | null };
 
@@ -113,12 +113,13 @@ export function emailsFromTable(table: string[][], max = MAX_EMAIL_LIST): { emai
   return { emails: all.slice(0, max), invalid, over: Math.max(0, all.length - max) };
 }
 
-/** Ρυθμίσεις κοινού του newsletter (`audience` της γραμμής): `segmentId` (κοινό πελατών) και `emails` (λίστα επιτρεπόμενων — π.χ. δοκιμή). */
-export type AudienceSpec = { segmentId?: string; emails?: string[] };
+/** Ρυθμίσεις κοινού του newsletter (`audience` της γραμμής): `segmentId` (κοινό πελατών), `partners` (συνεργάτες B2B αντί πελατών) και `emails` (λίστα επιτρεπόμενων — π.χ. δοκιμή). */
+export type AudienceSpec = { segmentId?: string; partners?: true; emails?: string[] };
 /** `emails` που υπάρχει αλλά δεν είναι πίνακας → [] (κανείς): χαλασμένη λίστα δοκιμής δεν γίνεται ποτέ «όλοι». */
 export function audienceSpec(a: unknown): AudienceSpec {
   const o = (a && typeof a === "object" && !Array.isArray(a) ? a : {}) as Record<string, unknown>;
   return {
+    ...(o.partners === true ? { partners: true as const } : {}),
     ...(typeof o.segmentId === "string" && o.segmentId ? { segmentId: o.segmentId } : {}),
     ...("emails" in o ? { emails: Array.isArray(o.emails) ? o.emails.filter((e): e is string => typeof e === "string").map(normEmail).filter(Boolean) : [] } : {}),
   };

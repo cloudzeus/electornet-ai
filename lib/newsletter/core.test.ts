@@ -302,6 +302,8 @@ test("audienceSpec: emails που δεν είναι πίνακας → [] (κα�
   assert.deepEqual(audienceSpec([]), {});
   assert.deepEqual(audienceSpec({ segmentId: "s1" }), { segmentId: "s1" });
   assert.deepEqual(audienceSpec({ segmentId: 5 }), {});
+  assert.deepEqual(audienceSpec({ partners: true }), { partners: true });
+  assert.deepEqual(audienceSpec({ partners: "ναι" }), {});
   assert.deepEqual(audienceSpec({ emails: [" A@B.gr ", 3, null] }), { emails: ["a@b.gr"] });
   assert.deepEqual(audienceSpec({ emails: "a@b.gr" }), { emails: [] });
   assert.deepEqual(audienceSpec({ emails: { a: 1 } }), { emails: [] });

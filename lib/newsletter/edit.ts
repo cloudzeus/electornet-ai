@@ -52,19 +52,21 @@ export type NewsletterForm = {
   preheader: string;
   blocks: Block[];
   segmentId: string | null;
+  /** Κοινό «Συνεργάτες (B2B)» αντί πελατών/συνδρομητών. */
+  partners?: boolean;
 };
 
 const TYPES = new Set<string>(Object.keys(BLOCK_LABEL));
 /** blocks της βάσης → φόρμα (άγνωστοι τύποι αγνοούνται). */
 export function toForm(n: { title: string; subject: string; preheader: string; blocks: unknown; audience: unknown }): NewsletterForm {
   const blocks = (Array.isArray(n.blocks) ? n.blocks : []).filter((b): b is Block => !!b && typeof b === "object" && TYPES.has((b as { type?: string }).type ?? ""));
-  const a = (n.audience && typeof n.audience === "object" ? n.audience : {}) as { segmentId?: unknown };
-  return { title: n.title, subject: n.subject, preheader: n.preheader, blocks, segmentId: typeof a.segmentId === "string" && a.segmentId ? a.segmentId : null };
+  const a = (n.audience && typeof n.audience === "object" ? n.audience : {}) as { segmentId?: unknown; partners?: unknown };
+  return { title: n.title, subject: n.subject, preheader: n.preheader, blocks, segmentId: typeof a.segmentId === "string" && a.segmentId ? a.segmentId : null, partners: a.partners === true };
 }
 
 /** Φόρμα → blocks + κοινό (χωρίς έλεγχο — για την προεπισκόπηση· η αποθήκευση περνά από `sanitizeNewsletter`). */
-export function fromForm(f: NewsletterForm): { blocks: Block[]; audience: { segmentId?: string } } {
-  return { blocks: f.blocks, audience: f.segmentId ? { segmentId: f.segmentId } : {} };
+export function fromForm(f: NewsletterForm): { blocks: Block[]; audience: { segmentId?: string; partners?: true } } {
+  return { blocks: f.blocks, audience: f.partners ? { partners: true } : f.segmentId ? { segmentId: f.segmentId } : {} };
 }
 
 /** Τα προϊόντα όλων των ζωνών «Προϊόντα», χωρίς διπλά. */
@@ -89,7 +91,7 @@ export function previewBlocks(blocks: Block[]): Block[] {
   });
 }
 
-export type CleanNewsletter = { title: string; subject: string; preheader: string; blocks: Block[]; audience: { segmentId?: string } };
+export type CleanNewsletter = { title: string; subject: string; preheader: string; blocks: Block[]; audience: { segmentId?: string; partners?: true } };
 
 const meta = (m: unknown): ImageMeta | undefined => {
   if (!m || typeof m !== "object") return undefined;
@@ -172,7 +174,7 @@ export function sanitizeNewsletter(f: NewsletterForm): { ok: true; value: CleanN
   const segmentId = typeof f.segmentId === "string" && f.segmentId.trim() ? f.segmentId.trim() : null;
 
   if (errors.length) return { ok: false, errors: [...new Set(errors)] };
-  return { ok: true, value: { title, subject, preheader, blocks, audience: segmentId ? { segmentId } : {} } };
+  return { ok: true, value: { title, subject, preheader, blocks, audience: f.partners === true ? { partners: true } : segmentId ? { segmentId } : {} } };
 }
 
 // ---- ώρα Ελλάδας ----

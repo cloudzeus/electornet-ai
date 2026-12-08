@@ -261,6 +261,27 @@ async function createDraft(src: Source, staffId: string): Promise<{ id: string }
   return { id: n.id };
 }
 
+/** Γενικό newsletter (χωρίς προσφορά/καμπάνια): πρόχειρο με σταθερά κείμενα-αφετηρία, χωρίς AI — τα γράφει ο χρήστης. */
+export async function draftGeneral(staffId: string): Promise<{ id: string }> {
+  const subject = "Τα νέα της Euronics";
+  const preheader = "Νέα, προτάσεις και ιδέες από τα καταστήματά μας.";
+  const blocks: Block[] = [
+    { type: "hero", image: null, alt: "", href: "/", headline: "Τα νέα της Euronics", sub: "" },
+    { type: "text", body: "Γράψτε εδώ το μήνυμά σας. Μπορείτε να προσθέσετε τίτλους, προϊόντα με τιμές και κουμπιά από τα στοιχεία αριστερά." },
+    { type: "cta", label: "Δείτε περισσότερα", href: "/" },
+  ];
+  const n = await db.newsletter.create({
+    data: {
+      title: "Newsletter · Γενικό", promotionId: null, campaignId: null, subject, preheader,
+      blocks: blocks as unknown as Prisma.InputJsonValue, audience: {}, status: "draft",
+      contentHash: contentHash({ subject, preheader, blocks }), createdById: staffId,
+      testMode: isTestMode(null), log: [],
+    },
+    select: { id: true },
+  });
+  return { id: n.id };
+}
+
 export async function draftFromPromotion(promotionId: string, staffId: string): Promise<{ id: string }> {
   const src = await loadSource({ promotionId });
   if (!src) throw new Error("Η προσφορά δεν βρέθηκε.");

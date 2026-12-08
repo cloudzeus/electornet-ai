@@ -6,7 +6,7 @@ import { audit } from "@/lib/rbac/audit";
 import { db } from "@/lib/db";
 import { LISTED } from "@/lib/data/db-catalog";
 import { audienceSpec, contentHash, emailsFromTable, isTestMode, validateSchedule } from "@/lib/newsletter/core";
-import { aiCopy, draftFromCampaign, draftFromPromotion, newsletterFacts, productCards } from "@/lib/newsletter/draft";
+import { aiCopy, draftFromCampaign, draftFromPromotion, draftGeneral, newsletterFacts, productCards } from "@/lib/newsletter/draft";
 import { cancelNewsletter, estimateAudience, renderForWeb, resumeNewsletter, scheduleNewsletter, sendTest, stopNewsletter } from "@/lib/newsletter/dispatch";
 import { athensLocal, isNight, previewBlocks, sanitizeNewsletter, type CopyField, type NewsletterForm } from "@/lib/newsletter/edit";
 import { prepareEmailImage } from "@/lib/media/email-image";
@@ -43,18 +43,29 @@ export async function createFromCampaign(campaignId: string): Promise<{ ok: true
   } catch (e) { return fail(e); }
 }
 
+/** Γενικό newsletter, χωρίς προσφορά ή καμπάνια: κενό πρόχειρο με κείμενα-αφετηρία. */
+export async function createGeneral(): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const user = await requirePermission(PERM);
+  try {
+    const { id } = await draftGeneral(user.id);
+    await audit(user.id, "newsletter.create", "Newsletter", id, null, { general: true });
+    done(id);
+    return { ok: true, id };
+  } catch (e) { return fail(e); }
+}
+
 /** «Αντίγραφο»: νέο πρόχειρο με το ίδιο περιεχόμενο και κοινό (μόνο segment — η λίστα δοκιμής `emails` δεν αντιγράφεται). */
 export async function duplicate(id: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const user = await requirePermission(PERM);
   const n = await db.newsletter.findUnique({ where: { id } });
   if (!n) return { ok: false, error: "Το newsletter δεν βρέθηκε." };
   const blocks = (Array.isArray(n.blocks) ? n.blocks : []) as unknown as Parameters<typeof contentHash>[0]["blocks"];
-  const a = (n.audience && typeof n.audience === "object" && !Array.isArray(n.audience) ? n.audience : {}) as { segmentId?: unknown };
+  const a = (n.audience && typeof n.audience === "object" && !Array.isArray(n.audience) ? n.audience : {}) as { segmentId?: unknown; partners?: unknown };
   const copy = await db.newsletter.create({
     data: {
       title: `${n.title} (αντίγραφο)`.slice(0, 200), promotionId: n.promotionId, campaignId: n.campaignId,
       subject: n.subject, preheader: n.preheader, blocks: n.blocks as Prisma.InputJsonValue,
-      audience: typeof a.segmentId === "string" && a.segmentId ? { segmentId: a.segmentId } : {},
+      audience: a.partners === true ? { partners: true } : typeof a.segmentId === "string" && a.segmentId ? { segmentId: a.segmentId } : {},
       status: "draft", contentHash: contentHash({ subject: n.subject, preheader: n.preheader, blocks }), createdById: user.id,
       testMode: isTestMode(n), // αντίγραφο δοκιμής μένει δοκιμή
       log: [{ at: new Date().toISOString(), event: "copy", text: `Αντίγραφο του «${n.title}».`, by: user.id }],
@@ -124,7 +135,7 @@ export async function setEmailList(id: string, form: FormData | null): Promise<E
     parsed = emailsFromTable(table);
     if (!parsed.emails.length) return { ok: false, error: "Δεν βρέθηκε καμία έγκυρη διεύθυνση email. Το αρχείο θέλει μία στήλη με emails." };
   }
-  const audience = { ...(prev.segmentId ? { segmentId: prev.segmentId } : {}), ...(form ? { emails: parsed.emails } : {}) };
+  const audience = { ...(prev.partners ? { partners: true } : prev.segmentId ? { segmentId: prev.segmentId } : {}), ...(form ? { emails: parsed.emails } : {}) };
   const upd = await db.newsletter.updateMany({ where: { id, status: "draft" }, data: { audience } });
   if (!upd.count) return { ok: false, error: "Η κατάσταση του newsletter άλλαξε στο μεταξύ — ανανεώστε τη σελίδα." };
   await audit(user.id, "newsletter.update", "Newsletter", id, { emails: prev.emails?.length ?? null }, { emails: form ? parsed.emails.length : null });

@@ -7,7 +7,7 @@ import { emailCtx } from "@/lib/email/layout";
 import { mailgunTarget, sendMail, transportReady } from "@/lib/email/send";
 import { marketingConsent } from "@/lib/promo/issue";
 import { audit } from "@/lib/rbac/audit";
-import { audienceOf, audienceSpec, batches, classifySendError, contentHash, finalStatus, isEmail, isTestMode, recipientVariables, startCheck, validateSchedule, type AudienceRow, type Block, type SendCounts, type SendErrorKind } from "./core";
+import { audienceOf, audienceSpec, batches, BLOCKED, classifySendError, contentHash, finalStatus, isEmail, isTestMode, recipientVariables, startCheck, validateSchedule, type AudienceRow, type Block, type SendCounts, type SendErrorKind } from "./core";
 import { productCards } from "./draft";
 import { resumeBlock } from "./edit";
 import { renderNewsletter } from "./render";
@@ -81,10 +81,31 @@ async function utmOf(src: Awaited<ReturnType<typeof sourceCheck>>): Promise<stri
  * Το κοινό τώρα: συνδρομητές ∪ πελάτες με συναίνεση (σε σελίδες των 5.000, κανόνας στο `marketingConsent`), προαιρετικά
  * μόνο μέλη του κοινού (segment) και μόνο οι διευθύνσεις της λίστας `emails` — που περνούν κι αυτές τους κανόνες συναίνεσης.
  */
+/** Κοινό «Συνεργάτες»: email συνεργάτη + επαφών του, μόνο ενεργοί, χωρίς όσους έχουν διαγραφεί/αναπηδήσει στο newsletter. */
+async function partnerAudience(emails: string[] | null): Promise<AudienceRow[]> {
+  const partners = await db.partner.findMany({ where: { active: true }, select: { name: true, email: true, contacts: { select: { name: true, email: true } } } });
+  const out = new Map<string, AudienceRow>();
+  for (const p of partners) for (const c of [{ name: p.name, email: p.email }, ...p.contacts]) {
+    const email = (c.email ?? "").trim().toLowerCase();
+    if (!isEmail(email) || out.has(email)) continue;
+    if (emails && !emails.includes(email)) continue;
+    out.set(email, { email, subscriberId: null, customerId: null, firstName: c.name?.split(/\s+/)[0] || null });
+  }
+  if (!out.size) return [];
+  // αποκλεισμός: συνδρομητής διαγραμμένος/bounced, ή διαγραφή από παλιότερο newsletter (συνεργάτης χωρίς εγγραφή συνδρομητή)
+  const [subs, recs] = await Promise.all([
+    db.newsletterSubscriber.findMany({ where: { email: { in: [...out.keys()], mode: "insensitive" }, status: { in: [...BLOCKED] } }, select: { email: true } }),
+    db.newsletterRecipient.findMany({ where: { email: { in: [...out.keys()], mode: "insensitive" }, unsubscribedAt: { not: null } }, select: { email: true }, distinct: ["email"] }),
+  ]);
+  for (const b of [...subs, ...recs]) out.delete(b.email.trim().toLowerCase());
+  return [...out.values()];
+}
+
 async function loadAudience(n: { audience: Prisma.JsonValue }): Promise<{ rows: AudienceRow[] } | { error: string }> {
   const spec = audienceSpec(n.audience);
   const only = spec.emails ? { email: { in: spec.emails, mode: "insensitive" as const } } : {};
   if (spec.emails && !spec.emails.length) return { rows: [] };
+  if (spec.partners) return { rows: await partnerAudience(spec.emails ?? null) };
   const subscribers = await db.newsletterSubscriber.findMany({ where: only, select: { id: true, email: true, status: true, firstName: true, customerId: true } });
   const customers: { id: string; email: string | null; firstName: string | null; allowed: boolean; optedOut: boolean }[] = [];
   let cursor: string | undefined;

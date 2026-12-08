@@ -285,11 +285,11 @@ export function NewsletterEditor({ d }: { d: EditorData }) {
             <fieldset className="m-0 p-0 border-0 grid gap-1.5">
               <legend className="sr-only">Σε ποιους στέλνεται</legend>
               <label className="flex items-start gap-2 rounded-lg border border-eu-line px-2.5 py-2 cursor-pointer has-[:checked]:border-eu-navy has-[:checked]:bg-eu-chip/50">
-                <input type="radio" name="aud" checked={!form.segmentId} onChange={() => set({ segmentId: null })} className="mt-1 accent-eu-navy size-4 shrink-0" />
+                <input type="radio" name="aud" checked={!form.segmentId && !form.partners} onChange={() => set({ segmentId: null, partners: false })} className="mt-1 accent-eu-navy size-4 shrink-0" />
                 <span className="grid"><span className="font-bold text-eu-ink text-[length:var(--fs-13)]">Όλοι με συναίνεση</span><span className={helpTxt}>Συνδρομητές newsletter και πελάτες που δέχονται προσφορές, ένα email ανά διεύθυνση.</span></span>
               </label>
               <label className="flex items-start gap-2 rounded-lg border border-eu-line px-2.5 py-2 cursor-pointer has-[:checked]:border-eu-navy has-[:checked]:bg-eu-chip/50">
-                <input type="radio" name="aud" checked={!!form.segmentId} disabled={!d.segments.length} onChange={() => set({ segmentId: d.segments[0]?.id ?? null })} className="mt-1 accent-eu-navy size-4 shrink-0" />
+                <input type="radio" name="aud" checked={!!form.segmentId && !form.partners} disabled={!d.segments.length} onChange={() => set({ segmentId: d.segments[0]?.id ?? null, partners: false })} className="mt-1 accent-eu-navy size-4 shrink-0" />
                 <span className="grid gap-1.5 min-w-0 flex-1">
                   <span className="font-bold text-eu-ink text-[length:var(--fs-13)]">Κοινό πελατών</span>
                   <span className={helpTxt}>Μόνο πελάτες του κοινού με συναίνεση. {d.segments.length ? "" : "Δεν υπάρχει ακόμη κοινό — φτιάξτε στη Στόχευση → Κοινά πελατών."}</span>
@@ -299,6 +299,10 @@ export function NewsletterEditor({ d }: { d: EditorData }) {
                     </select>
                   )}
                 </span>
+              </label>
+              <label className="flex items-start gap-2 rounded-lg border border-eu-line px-2.5 py-2 cursor-pointer has-[:checked]:border-eu-navy has-[:checked]:bg-eu-chip/50">
+                <input type="radio" name="aud" checked={!!form.partners} onChange={() => set({ partners: true, segmentId: null })} className="mt-1 accent-eu-navy size-4 shrink-0" />
+                <span className="grid"><span className="font-bold text-eu-ink text-[length:var(--fs-13)]">Συνεργάτες (B2B)</span><span className={helpTxt}>Τα συνεργαζόμενα καταστήματα: email συνεργάτη και επαφών του, μόνο ενεργοί — όχι πελάτες ή συνδρομητές.</span></span>
               </label>
             </fieldset>
             <NewsletterEmailList id={d.id} count={d.restricted} />

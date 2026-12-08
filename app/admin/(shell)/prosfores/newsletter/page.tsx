@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { PromoTabs } from "@/components/admin/promos/PromoTabs";
 import { Badge } from "@/components/admin/orders/ui";
 import { NEWSLETTER_STATUS } from "@/lib/newsletter/edit";
+import { NewNewsletterButton, type NewsletterSource } from "@/components/admin/promos/NewsletterNew";
 
 export const metadata = { title: "Newsletter προσφορών" };
 export const dynamic = "force-dynamic";
@@ -18,6 +19,20 @@ const num = (n: number) => n.toLocaleString("el-GR");
 const pct = (a: number, b: number) => (b > 0 ? ` · ${Math.round((a / b) * 100)} %` : "");
 
 type Row = Awaited<ReturnType<typeof load>>["rows"][number];
+
+const until = (d: Date | null) => (d ? `έως ${d.toLocaleDateString("el-GR", { day: "numeric", month: "short", timeZone: "Europe/Athens" })}` : "");
+
+/** Πηγές για «Νέο newsletter»: ό,τι δεν έχει λήξει/αρχειοθετηθεί, πιο πρόσφατα πρώτα. */
+async function loadSources(): Promise<NewsletterSource[]> {
+  const [camps, promos] = await Promise.all([
+    db.campaign.findMany({ where: { status: { in: ["draft", "review", "approved", "scheduled", "live", "paused"] } }, orderBy: { updatedAt: "desc" }, take: 40, select: { id: true, code: true, title: true, endsAt: true } }),
+    db.promotion.findMany({ where: { status: { in: ["draft", "scheduled", "active", "paused"] } }, orderBy: { updatedAt: "desc" }, take: 40, select: { id: true, code: true, name: true, endsAt: true } }),
+  ]);
+  return [
+    ...camps.map((c): NewsletterSource => ({ kind: "campaign", id: c.id, code: c.code ?? "—", name: c.title, note: until(c.endsAt) })),
+    ...promos.map((p): NewsletterSource => ({ kind: "promotion", id: p.id, code: p.code, name: p.name, note: until(p.endsAt) })),
+  ];
+}
 
 async function load(status: string) {
   const [rows, groups] = await Promise.all([
@@ -74,12 +89,13 @@ export default async function NewsletterListPage({ searchParams }: { searchParam
   await requirePermission("marketing.newsletter.write");
   const { s: raw = "all" } = await searchParams;
   const s = FILTERS.some((f) => f.key === raw) ? raw : "all";
-  const { rows, counts } = await load(s);
+  const [{ rows, counts }, sources] = await Promise.all([load(s), loadSources()]);
   return (
     <div className="@container grid gap-4 min-w-0">
-      <PromoTabs active="newsletter" title="Newsletter προσφορών" lead="Εικαστικά emails από προσφορές και καμπάνιες: δοκιμή, αποστολή τώρα ή σε ώρα που ορίζετε, και αποτελέσματα." actions={
+      <PromoTabs active="newsletter" title="Newsletter προσφορών" lead="Εικαστικά emails από προσφορές και καμπάνιες: δοκιμή, αποστολή τώρα ή σε ώρα που ορίζετε, και αποτελέσματα." actions={<>
         <Link href="/admin/newsletter" className="inline-flex items-center gap-1.5 rounded-full border border-eu-line bg-white text-eu-ink-2 font-bold text-[length:var(--fs-13)] px-3.5 min-h-11 md:min-h-9 hover:border-eu-navy"><Users className="size-4" aria-hidden /> Συνδρομητές</Link>
-      } />
+        <NewNewsletterButton sources={sources} />
+      </>} />
 
       <nav data-help="newsletters.filters" aria-label="Κατάσταση" className="flex flex-wrap gap-1">
         {FILTERS.map((f) => {
@@ -95,7 +111,7 @@ export default async function NewsletterListPage({ searchParams }: { searchParam
       {rows.length === 0 ? (
         <div data-help="newsletters.empty" className="rounded-xl border border-eu-line bg-white p-6 grid gap-2 justify-items-start">
           <p className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">{s !== "all" ? "Κανένα newsletter σε αυτή την κατάσταση." : "Δεν υπάρχει ακόμη newsletter."}</p>
-          <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] max-w-[70ch]">Ανοίξτε μια προσφορά ή καμπάνια και πατήστε «Newsletter»: φτιάχνεται αυτόματα πρόχειρο με εικόνα, κείμενο, προϊόντα με τιμές και κουμπί προς τη σελίδα της προσφοράς.</p>
+          <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] max-w-[70ch]">Πατήστε «Νέο newsletter» πάνω δεξιά και διαλέξτε προσφορά ή καμπάνια — ή ανοίξτε την καρτέλα της και πατήστε «Newsletter». Φτιάχνεται αυτόματα πρόχειρο με εικόνα, κείμενο, προϊόντα με τιμές και κουμπί προς τη σελίδα της προσφοράς.</p>
           <div className="flex flex-wrap gap-2">
             <Link href="/admin/prosfores" className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white font-bold text-[length:var(--fs-13)] px-3.5 min-h-11 md:min-h-9 hover:bg-eu-blue"><ListChecks className="size-4" aria-hidden /> Προσφορές</Link>
             <Link href="/admin/prosfores/kampanies" className="inline-flex items-center gap-1.5 rounded-full border border-eu-line bg-white font-bold text-[length:var(--fs-13)] px-3.5 min-h-11 md:min-h-9 hover:border-eu-navy"><FolderKanban className="size-4" aria-hidden /> Καμπάνιες</Link>
