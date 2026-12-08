@@ -17,13 +17,14 @@ test("σκούρο φόντο → ανοιχτά κείμενα μόνα του�
   assert.equal(lookStyle({ bg: "#f3f5f9" })!.style["--bs-ink"], "#1a1a1a");
 });
 
-test("εικόνα: γέμισμα / όλο το πλάτος / πλακάκια· χωρίς χρώμα μπαίνει πέπλο· το μοτίβο μόνο χωρίς εικόνα", () => {
+test("εικόνα: γέμισμα / όλο το πλάτος / πλακάκια· χωρίς χρώμα φαίνεται όπως είναι· το μοτίβο μόνο χωρίς εικόνα", () => {
   const cover = lookStyle({ bgImage: "/img/a.jpg" })!.style;
-  assert.equal(cover.backgroundSize, "cover");
-  assert.match(cover.backgroundImage, /^linear-gradient.*url\("\/img\/a\.jpg"\)$/);
+  assert.equal(cover.backgroundSize, "auto, cover");
+  assert.match(cover.backgroundImage, /^linear-gradient\(.*#ffffff.*\), url\("\/img\/a\.jpg"\)$/); // σβήνει προς το λευκό, όχι γκρι πέπλο
   const width = lookStyle({ bgImage: "https://cdn.example/a.jpg", bgFit: "width", bg: "#ffffff" })!.style;
-  assert.deepEqual([width.backgroundSize, width.backgroundRepeat, width.backgroundImage], ["100% auto", "no-repeat", 'url("https://cdn.example/a.jpg")']);
-  assert.equal(lookStyle({ bgImage: "/a.png", bgFit: "tile" })!.style.backgroundRepeat, "repeat");
+  assert.deepEqual([width.backgroundSize, width.backgroundRepeat], ["auto, 100% auto", "no-repeat, no-repeat"]);
+  assert.ok(width.backgroundImage.endsWith('url("https://cdn.example/a.jpg")') && width.paddingTop);
+  assert.equal(lookStyle({ bgImage: "/a.png", bgFit: "tile" })!.style.backgroundRepeat, "no-repeat, repeat");
   assert.match(lookStyle({ pattern: "dots" })!.style.backgroundImage, /radial-gradient/);
   assert.doesNotMatch(lookStyle({ pattern: "dots", bgImage: "/a.png" })!.style.backgroundImage, /radial-gradient/);
 });

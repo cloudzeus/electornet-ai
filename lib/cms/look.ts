@@ -9,7 +9,7 @@ export type BgPattern = "dots" | "grid" | "diag" | "lines";
 export interface LookFields {
   /** χρώμα φόντου σε όλο το πλάτος της ζώνης (#rrggbb)· κενό = το φόντο της σελίδας */
   bg?: string;
-  /** εικόνα φόντου· χωρίς χρώμα μπαίνει σκούρο πέπλο και ανοιχτά κείμενα */
+  /** εικόνα φόντου· σβήνει προς το χρώμα της ζώνης (λευκό αν δεν οριστεί) για να διαβάζονται τα γράμματα */
   bgImage?: string;
   /** πώς απλώνεται η εικόνα: cover = γεμίζει και κόβεται · width = όλο το πλάτος, χωρίς κόψιμο στα πλάγια · tile = πλακάκια */
   bgFit?: BgFit;
@@ -66,8 +66,9 @@ export function luminance(c: string) {
 export function contrast(a: string, b: string) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 
 /** Το χρώμα πάνω στο οποίο «κάθεται» το κείμενο: το χρώμα φόντου, αλλιώς το σκούρο πέπλο της εικόνας, αλλιώς η σελίδα. */
-export const lookBase = (l: LookFields, page = "#ffffff") => hex(l.bg) ?? (safeImage(l.bgImage) ? "#05060f" : page);
+export const lookBase = (l: LookFields, page = "#ffffff") => hex(l.bg) ?? (safeImage(l.bgImage) ? "#ffffff" : page);
 
+const FADE_TOP = "clamp(3rem, 7vw, 7rem)";
 const PATTERN: Record<BgPattern, (c: string) => { backgroundImage: string; backgroundSize?: string }> = {
   dots: (c) => ({ backgroundImage: `radial-gradient(circle, ${c} 1.5px, transparent 2px)`, backgroundSize: "1rem 1rem" }),
   grid: (c) => ({ backgroundImage: `linear-gradient(${c} 1px, transparent 1px), linear-gradient(90deg, ${c} 1px, transparent 1px)`, backgroundSize: "1.25rem 1.25rem" }),
@@ -108,7 +109,7 @@ export function lookStyle(l: LookFields, exact: ReadonlySet<string> = NONE): { s
   if (ml) s.marginLeft = m("ml", ml, fluidX);
   if (mr) s.marginRight = m("mr", mr, fluidX);
   const surface = bg || img;
-  const base = bg ?? "#05060f";
+  const base = bg ?? "#ffffff"; // εικόνα χωρίς χρώμα: φαίνεται όπως είναι, πάνω σε λευκό (το παλιό σκούρο πέπλο την έκανε γκρι)
   const dark = luminance(base) < 0.4;
   if (surface) {
     s["--bs-bg"] = img ? "transparent" : base;
@@ -125,12 +126,17 @@ export function lookStyle(l: LookFields, exact: ReadonlySet<string> = NONE): { s
   if (inkNow) { s["--bs-ink"] = inkNow; s["--bs-muted"] = ink ? `color-mix(in srgb, ${ink} 72%, transparent)` : dark ? "rgba(255,255,255,.78)" : "#595959"; }
   if (sub) s["--bs-muted"] = sub;
   if (img) {
-    // εικόνα χωρίς χρώμα → σκούρο πέπλο, για να διαβάζονται τα κείμενα
     const fit = l.bgFit === "width" || l.bgFit === "tile" ? l.bgFit : "cover";
-    s.backgroundImage = `${bg ? "" : "linear-gradient(rgba(5,6,15,.55),rgba(5,6,15,.55)), "}url("${img}")`;
-    s.backgroundSize = fit === "cover" ? "cover" : fit === "width" ? "100% auto" : "auto";
-    s.backgroundRepeat = fit === "tile" ? "repeat" : "no-repeat";
+    // σβήσιμο προς το χρώμα της ζώνης, για να διαβάζονται τα γράμματα: στο «width» η εικόνα φαίνεται πάνω και χάνεται προς τα κάτω
+    const f = (a: number) => `color-mix(in srgb, ${base} ${a}%, transparent)`;
+    const fade = fit === "width" ? `linear-gradient(to bottom, ${f(10)} 0, ${f(78)} ${FADE_TOP}, ${base} clamp(8rem, 19vw, 20rem))`
+      : fit === "cover" ? `linear-gradient(to bottom, ${f(74)}, ${f(88)})` : `linear-gradient(${f(80)}, ${f(80)})`;
+    s.backgroundImage = `${fade}, url("${img}")`;
+    s.backgroundSize = `auto, ${fit === "cover" ? "cover" : fit === "width" ? "100% auto" : "auto"}`;
+    s.backgroundRepeat = `no-repeat, ${fit === "tile" ? "repeat" : "no-repeat"}`;
     s.backgroundPosition = fit === "cover" ? "center" : "top center";
+    // ο τίτλος ξεκινά κάτω από το καθαρό μέρος της εικόνας
+    if (fit === "width") s.paddingTop = padY ? `max(${padY}, ${FADE_TOP})` : FADE_TOP;
   } else if (pattern) {
     Object.assign(s, patternCss(pattern, `color-mix(in srgb, ${inkNow ?? "#122a58"} 14%, transparent)`));
   }
