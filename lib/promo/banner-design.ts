@@ -38,12 +38,13 @@ export const POST_STYLES: { key: PostStyle; label: string; help: string }[] = [
   { key: "band", label: "Ζώνη τιμής", help: "Το προϊόν πάνω στο χρώμα φόντου και από κάτω μια ζώνη στο χρώμα έμφασης με την τιμή μεγάλη. Για banners όπου η τιμή είναι το μήνυμα." },
 ];
 /** Σχήμα πίσω από την τιμή στα τετράγωνα post (τα σχήματα των stickers), στο χρώμα έμφασης· «auto» = όπως ορίζει το στυλ. */
-export type PriceShape = "auto" | "circle" | "burst" | "seal" | "hex";
+export type PriceShape = "auto" | "circle" | "burst" | "seal" | "hex" | "ornament";
 export const PRICE_SHAPES: { key: PriceShape; label: string; help?: string }[] = [
   { key: "auto", label: "Απλή", help: "Όπως ορίζει το στυλ: σκέτη τιμή στο εικαστικό, δαχτυλίδι στο βάθρο." },
   { key: "circle", label: "Κύκλος" },
   { key: "burst", label: "Αστέρι", help: "Το κλασικό «σκάσιμο» των φυλλαδίων." },
   { key: "seal", label: "Σφραγίδα" },
+  { key: "ornament", label: "Χριστουγεννιάτικη μπάλα", help: "Κόκκινη μπάλα δέντρου με την τιμή σε λευκά, μεγαλύτερα γράμματα. Έχει δικό της χρώμα, δεν ακολουθεί το χρώμα έμφασης." },
   { key: "hex", label: "Εξάγωνο" },
 ];
 /** Κίνηση μέσα σε κάθε τετράγωνο post. Σβήνει μόνη της όταν ο επισκέπτης έχει ζητήσει λιγότερη κίνηση. */

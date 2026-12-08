@@ -55,17 +55,31 @@ const PRICE_ANIM = { pulse: "eu-sticker-breathe", wiggle: "eu-sticker-wiggle" } 
  * Το σχήμα είναι το ίδιο SVG των stickers χωρίς κείμενο· η τιμή γράφεται από πάνω, με γράμματα που ξεχωρίζουν από το χρώμα.
  */
 function PriceShapeBox({ d, p, className }: { d: BannerDesign; p: BannerProduct; className: string }) {
-  const ink = sx({ color: onColor(d.accent) });
+  const ball = d.priceShape === "ornament";
+  const ink = sx({ color: ball ? "#ffffff" : onColor(d.accent) });
   return (
     <span data-drag="price" className={`absolute grid place-items-center aspect-square ${PRICE_ANIM[d.tileAnim] ?? ""} ${className}`}>
       {ink.node}
-      <span aria-hidden className="absolute inset-0 [&>svg]:block [&>svg]:size-full"><StickerSvg p={{ ...DEFAULT_STICKER, shape: d.priceShape as StickerParams["shape"], fill: d.accent, fill2: null, border: null, borderWidth: 0, rotate: 0, lines: [], icon: "none", animation: "none", size: 200 }} id={`bnp-${p.id}`} /></span>
-      <span className={`relative grid justify-items-center leading-none ${ink.className}`}>
-        {d.products.priceLabel && <span className="font-extrabold text-[length:clamp(0.6875rem,2.8cqw,0.875rem)]">{d.products.priceLabel}</span>}
-        <span className="eu-sl-price font-heading font-extrabold tabular-nums text-[length:clamp(0.875rem,7cqw,2.5rem)]"><Price value={p.price} short euroSmall /></span>
+      <span aria-hidden className="absolute inset-0 [&>svg]:block [&>svg]:size-full">{ball ? <OrnamentBall /> : <StickerSvg p={{ ...DEFAULT_STICKER, shape: d.priceShape as StickerParams["shape"], fill: d.accent, fill2: null, border: null, borderWidth: 0, rotate: 0, lines: [], icon: "none", animation: "none", size: 200 }} id={`bnp-${p.id}`} />}</span>
+      {/* μπάλα: το κέντρο της είναι λίγο κάτω από το κέντρο του κουτιού (πάνω έχει το κρεμαστάρι) */}
+      <span className={`relative grid justify-items-center leading-none ${ball ? "translate-y-[12%]" : ""} ${ink.className}`}>
+        {d.products.priceLabel && <span className={`font-extrabold ${ball ? "text-[length:clamp(0.6875rem,3.4cqw,1rem)]" : "text-[length:clamp(0.6875rem,2.8cqw,0.875rem)]"}`}>{d.products.priceLabel}</span>}
+        <span className={`eu-sl-price font-heading font-extrabold tabular-nums ${ball ? "text-[length:clamp(0.8125rem,7.5cqw,3rem)]" : "text-[length:clamp(0.875rem,7cqw,2.5rem)]"}`}><Price value={p.price} short euroSmall /></span>
         {p.wasPrice != null && p.wasPrice > p.price && <s className="tabular-nums opacity-80 text-[length:clamp(0.6875rem,2.6cqw,0.875rem)]">{eur(p.wasPrice)} €</s>}
       </span>
     </span>
+  );
+}
+/** Χριστουγεννιάτικη μπάλα πίσω από την τιμή (σχήμα τιμής «ornament»). */
+function OrnamentBall() {
+  return (
+    <svg viewBox="0 0 95 105" className="drop-shadow-[0_1.5cqw_2.5cqw_rgba(0,0,0,.4)]">
+      <circle fill="#d02a39" cx="50" cy="58.4" r="37.7" />
+      <path fill="#f7ca95" d="M38.8,15v9.9c0,1,5.5,1.8,12.2,1.8s12.2-.8,12.2-1.8v-9.9h-24.4Z" />
+      <path fill="#d1a77d" d="M38.8,15.1c0-1,5.5-1.8,12.2-1.8s12.2.8,12.2,1.8-5.5,1.8-12.2,1.8-12.2-.8-12.2-1.8Z" />
+      <path fill="#f7ca95" d="M59.2,15h-2c0-3.4-2.8-6.2-6.2-6.2s-6.2,2.8-6.2,6.2h-2c0-4.5,3.7-8.2,8.2-8.2s8.2,3.7,8.2,8.2Z" />
+      <path fill="#000" fillOpacity=".22" d="M76.2,31.2c6.5,6.8,10.6,16,10.6,26.2,0,20.8-16.9,37.7-37.7,37.7s-19.4-4-26.2-10.6c6.9,7.1,16.5,11.6,27.2,11.6,20.8,0,37.7-16.9,37.7-37.7s-4.4-20.3-11.6-27.2Z" />
+    </svg>
   );
 }
 /** Όνομα στο πλακίδιο: το είδος έντονο και από κάτω το μοντέλο — η μάρκα φαίνεται ήδη από πάνω, δεν ξαναγράφεται. */
