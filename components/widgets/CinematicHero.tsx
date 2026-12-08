@@ -399,7 +399,10 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
   // Only slides after the first one animate in (the first is static for LCP and never flickers).
   const anim = changed && !reducedMotion;
   // αρχική απόκρυψη ως κλάση (όχι style attribute — CSP)· το GSAP μετά γράφει opacity στο element.style, που υπερισχύει
-  const hidden = anim ? "opacity-0" : "";
+  // αλλαγή slide = σβήσιμο του παλιού, εμφάνιση του νέου (fade)· κρύβεται όλο το περιεχόμενο μαζί, όχι κάθε στοιχείο χωριστά
+  const hidden = "";
+  const rootHidden = anim ? "opacity-0" : "";
+  const fadeOut = useRef<gsap.core.Tween | null>(null);
   const hid = (k: NonNullable<HeroSlide["hide"]>[number]) => !!s?.hide?.includes(k);
   const chars = sx({ "--chars": Math.max(6, ...s.title.map((l) => l.length)) });
   // απόχρωση kicker/κύριο κουμπί — χωρίς τιμή, το σταθερό κίτρινο branding (κλάση bg-eu-yellow)
@@ -407,10 +410,12 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
 
   const go = useCallback(
     (k: number) => {
-      setChanged(true);
-      setI(((k % n) + n) % n);
+      const set = () => { setChanged(true); setI(((k % n) + n) % n); };
+      fadeOut.current?.kill();
+      if (reducedMotion || !root.current) return set();
+      fadeOut.current = gsap.to(root.current, { opacity: 0, duration: 0.35, ease: "power1.in", onComplete: set });
     },
-    [n],
+    [n, reducedMotion],
   );
 
   // Autoplay with progress line.
@@ -425,25 +430,18 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
     };
   }, [i, paused, reducedMotion, intervalMs, n, go]);
 
-  // Entrance choreography on slide change: words rise, product slides in from the right.
-  // Elements start hidden via the `opacity-0` class (no first-frame flash) and are always left visible.
+  // Εμφάνιση του νέου slide: όλο το περιεχόμενο μαζί, με fade.
+  // Ξεκινά κρυφό με την κλάση `opacity-0` (χωρίς αναλαμπή στο πρώτο καρέ) και μένει πάντα ορατό στο τέλος.
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || !anim) return;
-    const words = el.querySelectorAll("[data-word]");
-    const copy = el.querySelectorAll("[data-copy]");
-    const product = el.querySelector("[data-product]");
-    const backdrop = el.querySelector("[data-backdrop]");
+    const backdrop = el.parentElement?.querySelector("[data-backdrop]");
     const tl = gsap.timeline();
-    if (words.length) tl.fromTo(words, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out", stagger: motion.hero.wordStagger, clearProps: "transform" }, 0);
-    if (copy.length) tl.fromTo(copy, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out", stagger: 0.06, clearProps: "transform" }, 0.2);
-    if (product) tl.fromTo(product, { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.8, ease: "expo.out", clearProps: "transform" }, 0.1);
+    tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out" }, 0);
     if (backdrop) tl.fromTo(backdrop, { opacity: 0.5 }, { opacity: 1, duration: 0.9, ease: "power2.out" }, 0);
     return () => {
       tl.kill();
-      // μόνο πραγματικά στοιχεία: άδεια NodeList μέσα στον πίνακα (slide με κρυμμένα σταθερά μέρη) έριχνε το gsap σε κάθε καρέ και κρέμαγε τη σελίδα
-      const all = [...words, ...copy, product, backdrop].filter((x): x is Element => !!x);
-      if (all.length) gsap.set(all, { opacity: 1, clearProps: "transform" });
+      gsap.set(backdrop ? [el, backdrop] : [el], { opacity: 1 });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
@@ -504,7 +502,7 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
         ? !slides[i]?.cutout && <img src={emblem} alt="" className="pointer-events-none absolute right-[5%] top-1/2 -translate-y-1/2 w-[40%] max-h-[70%] object-contain hidden @lg:block" />
         : motion.hero.rays && <StarLight size={64} className="right-[12%] top-[10%] hidden @lg:block" />}
 
-      <div ref={root} key={s.id} className="relative h-full grid grid-cols-1 content-start @lg:content-normal @lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] @lg:items-center">
+      <div ref={root} key={s.id} className={`${rootHidden} relative h-full grid grid-cols-1 content-start @lg:content-normal @lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] @lg:items-center`}>
         {/* text */}
         <div className="relative z-10 px-4 pt-4 @md:p-7 @lg:px-[5cqi] @lg:pt-[6cqh] @lg:pb-0 text-white max-w-[40rem] self-start">
           {accentSx?.node}

@@ -640,7 +640,7 @@ html:not([data-zones="1"]) .eu-zone-badge {
 /* 2,5 γιρλάντες στο πλάτος, κολλημένες (η εικόνα είναι κομμένη στις άκρες για να ενώνεται χωρίς κενά)· σε κινητό όχι κάτω από 20rem η μία.
    Πέφτει πάνω στην ένωση και δένει τις δύο ζώνες: το ένα τρίτο στην από πάνω, τα υπόλοιπα μέσα στη ζώνη, που ψηλώνει για να τη χωρέσει */
 .eu-look-garland { --w: max(40vw, 20rem); --h: calc(var(--w) * .1693); }
-.eu-look-garland > div > :first-child { padding-top: calc(var(--h) * .6); }
+.eu-look-garland > div > :first-child, .eu-look-garland:not(.eu-look) > style + * { padding-top: calc(var(--h) * .6); }
 .eu-look-garland::before { left: 0; right: 0; top: calc(var(--h) * -.35); height: var(--h); background: var(--look-deco) center top / var(--w) auto repeat-x; }
 /* η ζώνη ψηλώνει στην κορυφή όσο το στολίδι, και αυτό κάθεται μέσα στον χώρο που άνοιξε — δεν ακουμπά το περιεχόμενο */
 .eu-look-corner { --s: clamp(4rem, 9vw, 7.5rem); }
