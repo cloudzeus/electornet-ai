@@ -109,6 +109,10 @@ export const JOBS: JobDef[] = [
     key: "competitor-kotsovolos", label: "Τιμές Κωτσόβολου (σύγκριση)", schedule: { dailyAt: [1, 0] }, group: "competitors", maxMin: 320,
     run: async (trigger) => (await import("@/lib/competitors/run")).runCompetitorJob(trigger),
   },
+  {
+    key: "b2b-stock-projection", label: "Απόθεμα συνεργατών → διαθεσιμότητα eshop (σκιώδης προβολή από τη μηχανή)", schedule: { everyMin: 15 }, group: "b2b-stock", maxMin: 15,
+    run: async () => (await import("@/lib/partner-portal/projection")).projectAllPartners(),
+  },
 ];
 
 export const jobByKey = (key: string) => JOBS.find((j) => j.key === key);

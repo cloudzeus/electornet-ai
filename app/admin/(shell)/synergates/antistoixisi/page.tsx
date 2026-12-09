@@ -29,6 +29,12 @@ export default async function MatchingAdmin({ searchParams }: { searchParams: Pr
   const sorted = [...partners].sort((a, b) => (byPartner.get(b.id)?.pending ?? 0) - (byPartner.get(a.id)?.pending ?? 0));
   const sel = partners.find((x) => x.id === p) ?? sorted[0] ?? null;
   const selCounts = sel ? byPartner.get(sel.id) ?? {} : {};
+  const avail = sel
+    ? await db.storeAvailability.groupBy({ by: ["state"], where: { partnerId: sel.id }, _count: { _all: true } }).then((g) => ({
+        products: g.reduce((a, x) => a + x._count._all, 0),
+        out: g.find((x) => x.state === "out")?._count._all ?? 0,
+      }))
+    : { products: 0, out: 0 };
   const pending: PendingLink[] = sel
     ? (await db.partnerProductLink.findMany({
         where: { partnerId: sel.id, status: "pending" },
@@ -65,6 +71,7 @@ export default async function MatchingAdmin({ searchParams }: { searchParams: Pr
           <p className="m-0 text-[length:var(--fs-14)]">
             <b>{sel.name}</b>
             <span className="text-eu-ink-3"> · {["auto", "approved", "pending", "rejected"].filter((s) => selCounts[s]).map((s) => `${selCounts[s]} ${STATUS_LABEL[s]}`).join(" · ") || "καμία συσχέτιση ακόμη — τρέξτε την αντιστοίχιση"}</span>
+            {avail.products > 0 && <span className="block mt-1 text-eu-ink-3 text-[length:var(--fs-13)]">Διαθεσιμότητα στο eshop (σκιώδης, αόρατη στους πελάτες): {avail.products.toLocaleString("el-GR")} προϊόντα σε καταστήματα{avail.out ? ` · ${avail.out} εξαντλημένα` : ""}</span>}
           </p>
           {canWrite && <MatchRunButton partnerId={sel.id} />}
         </section>

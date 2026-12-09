@@ -169,6 +169,7 @@ model Variant {
   cartLines  CartLine[]
   orderLines OrderLine[]
   partnerLinks PartnerProductLink[]
+  availability StoreAvailability[]
   updatedAt  DateTime       @updatedAt
 
   @@index([productId])
@@ -195,6 +196,31 @@ model StoreStock {
 
   @@id([variantId, storeId])
   @@index([storeId])
+}
+
+/// Φάση 2 B2B: διαθεσιμότητα προϊόντος σε κατάστημα συνεργάτη (προβολή του StockService της μηχανής μέσω
+/// PartnerProductLink). Χωριστό από το StoreStock (δικά μας καταστήματα). `shadow=true` = αόρατο στους πελάτες
+/// μέχρι την «Έναρξη διάθεσης» (βήμα 4). SQL: prisma/sql/2026-12-08-store-availability.sql
+model StoreAvailability {
+  variantId String
+  storeId   String
+  variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  partnerId String
+  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  /// in | low (qty ≤ 2) | out
+  state     String
+  qty       Int?
+  /// κωδικός του συνεργάτη από τον οποίο βγήκε (για εντοπισμό)
+  externalSku String?
+  shadow    Boolean  @default(true)
+  seenAt    DateTime
+  updatedAt DateTime @updatedAt
+
+  @@id([variantId, storeId])
+  @@index([storeId])
+  @@index([partnerId])
+  @@index([variantId, shadow, state])
 }
 
 model Media {
@@ -883,6 +909,7 @@ model Store {
   active         Boolean          @default(true)
   sort           Int              @default(0)
   stock          StoreStock[]
+  availability   StoreAvailability[]
   orders         Order[]
   restocks       PartnerRestock[] @relation("RestockStore")
   restockPickups PartnerRestock[] @relation("RestockPickupStore")
@@ -977,6 +1004,7 @@ model Partner {
   restocks    PartnerRestock[]
   interests   PartnerInterest[]
   productLinks PartnerProductLink[]
+  availability StoreAvailability[]
   /// Εξυπηρέτηση παραγγελιών eshop: { zips, homeDelivery, bulkyOk, installs, eta, maxKm, routeDays } (lib/delivery/routing)
   delivery    Json?
   /// Το πρακτορείο όπου ο οδηγός μας αφήνει τα προϊόντα του συνεργάτη (Carrier με role «agency»)

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { engine, engineConfigured } from "@/lib/b2b-engine/client";
 import { foldGreek } from "@/lib/geo/regions";
 import { portalLog } from "./log";
+import { projectPartnerStock } from "./projection";
 
 /**
  * Συσχέτιση κωδικών συνεργάτη ↔ καταλόγου Euronics (PartnerProductLink). Ο κατάλογος του eshop (Product/Variant,
@@ -85,5 +86,7 @@ export async function runMatching(partnerId: string, staffId: string): Promise<R
   }
   for (let i = 0; i < ops.length; i += 50) await db.$transaction(ops.slice(i, i + 50));
   await portalLog(partnerId, "import", true, `Αντιστοίχιση κωδικών: ${s.scanned} κωδικοί, ${s.auto} αυτόματα, ${s.pending} για έλεγχο`, { staffId });
+  // αμέσως μετά, ανανέωση της σκιώδους διαθεσιμότητας στο eshop από τις νέες συσχετίσεις (αόρατη στους πελάτες)
+  await projectPartnerStock(partnerId, staffId).catch(() => {});
   return { ok: true, summary: s };
 }
