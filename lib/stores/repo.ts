@@ -85,9 +85,22 @@ export async function nearestStores(p: { lat: number; lng: number }, limit = 5):
   return list.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, limit);
 }
 
-/** Πραγματικό απόθεμα του προϊόντος ανά κατάστημα (πίνακας StoreStock) → { storeId: τεμάχια }· κενό όταν δεν υπάρχουν στοιχεία. */
+/** Όριο φρεσκάδας για να φανεί απόθεμα συνεργάτη στον πελάτη. shortcut: ένα όριο (όχι ανά τύπο σύνδεσης, που δεν το ξέρει το StoreAvailability)· αν χρειαστεί αυστηρότερο ανά τύπο, κράτα τον τύπο στη γραμμή. */
+const PARTNER_FRESH_H = 48;
+
+/**
+ * Πραγματικό απόθεμα του προϊόντος ανά κατάστημα → { storeId: τεμάχια }· κενό όταν δεν υπάρχουν στοιχεία ή ο διακόπτης
+ * «Ζωντανό απόθεμα» (Ρυθμίσεις → Αποστολές) είναι κλειστός. Δικά μας καταστήματα (StoreStock) + συνεργάτες σε διάθεση
+ * (StoreAvailability με shadow=false και φρέσκα δεδομένα).
+ */
 export async function storeStockFor(productId: string, fromDb: boolean): Promise<Record<string, number>> {
   if (!fromDb || !(await partnerLiveStockOn())) return {};
-  const rows = await db.storeStock.groupBy({ by: ["storeId"], where: { variant: { productId }, qty: { gt: 0 }, store: { active: true } }, _sum: { qty: true } });
-  return Object.fromEntries(rows.map((r) => [r.storeId, r._sum.qty ?? 0]));
+  const fresh = new Date(Date.now() - PARTNER_FRESH_H * 3600_000);
+  const [own, partner] = await Promise.all([
+    db.storeStock.groupBy({ by: ["storeId"], where: { variant: { productId }, qty: { gt: 0 }, store: { active: true } }, _sum: { qty: true } }),
+    db.storeAvailability.findMany({ where: { variant: { productId }, shadow: false, state: { not: "out" }, seenAt: { gte: fresh }, store: { active: true } }, select: { storeId: true, qty: true } }),
+  ]);
+  const map: Record<string, number> = Object.fromEntries(own.map((r) => [r.storeId, r._sum.qty ?? 0]));
+  for (const r of partner) map[r.storeId] = (map[r.storeId] ?? 0) + (r.qty ?? 0);
+  return map;
 }
