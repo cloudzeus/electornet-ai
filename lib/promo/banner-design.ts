@@ -347,19 +347,20 @@ export const lookOf = (d: BannerDesign): BannerTemplateLook => ({
 export const applyLook = (d: BannerDesign, look: BannerTemplateLook): BannerDesign => normalizeBannerDesign({ ...d, ...look, stickerKey: look.stickerKey ?? d.stickerKey, bg: { ...look.bg }, products: { ...d.products, ...look.products } })!;
 
 const P = { priceLabel: "ΜΟΝΟ", showBrand: true, showEnergy: true, showWas: true, cutout: true };
+/** Η βάση των έτοιμων σχεδίων: ουδέτερα χρώματα Euronics — το χρώμα, το φόντο και το sticker τα δίνει η καμπάνια ή η ζώνη. */
+const BASE = { postStyle: "visual", priceShape: "auto", tileAnim: "none", stickerKey: null, stickerPos: "auto", ink: "light", accent: "#f1c400", bg: { color: "#122a58", image: null, video: null, anim: "ambient" } } as const;
+/**
+ * Μόνο τα σχήματα που διαφέρουν πραγματικά: η διάταξη (λωρίδα ή τετράγωνα) και η λειτουργία (slider).
+ * Ό,τι άλλο (φόντο, χρώματα, στυλ τετραγώνου, σχήμα τιμής, πόσα προϊόντα) είναι props και ρυθμίζεται στη ζώνη.
+ */
 export const BANNER_TEMPLATES: BannerTemplate[] = [
-  { key: "slider-dark", builtIn: true, name: "Slider προϊόντων (σκούρο)", help: "Ένα προϊόν τη φορά πάνω σε σκούρο φόντο με προβολέα· αλλάζει μόνο του. Σε σελίδα προϊόντος και λίστες δείχνει προϊόντα της ίδιας κατηγορίας.",
-    look: { layout: "posts", postStyle: "visual", priceShape: "auto", tileAnim: "shine", slider: true, ink: "light", accent: "#22e06b", stickerKey: null, stickerPos: "auto", bg: { color: "#05060f", image: null, video: null, anim: "spotlight" }, products: { ...P, max: 6, perRow: 4 } } },
-  { key: "slider-podium", builtIn: true, name: "Slider σε βάθρο (κίτρινο)", help: "Όπως τα post των φυλλαδίων, ένα προϊόν τη φορά, με την τιμή σε αστέρι.",
-    look: { layout: "posts", postStyle: "podium", priceShape: "burst", tileAnim: "none", slider: true, ink: "dark", accent: "#122a58", stickerKey: null, stickerPos: "auto", bg: { color: "#ffd400", image: null, video: null, anim: "none" }, products: { ...P, max: 6, perRow: 4 } } },
-  { key: "podium-4", builtIn: true, name: "4 προϊόντα σε βάθρο", help: "Τέσσερα τετράγωνα δίπλα-δίπλα, κίτρινο φόντο, στρογγυλή τιμή.",
-    look: { layout: "posts", postStyle: "podium", priceShape: "auto", tileAnim: "none", slider: false, ink: "dark", accent: "#122a58", stickerKey: null, stickerPos: "auto", bg: { color: "#ffd400", image: null, video: null, anim: "none" }, products: { ...P, max: 4, perRow: 4 } } },
-  { key: "band-3", builtIn: true, name: "3 προϊόντα με ζώνη τιμής", help: "Η τιμή μεγάλη σε χρωματιστή ζώνη κάτω από κάθε προϊόν.",
-    look: { layout: "posts", postStyle: "band", priceShape: "auto", tileAnim: "none", slider: false, ink: "light", accent: "#f1c400", stickerKey: null, stickerPos: "auto", bg: { color: "#122a58", image: null, video: null, anim: "none" }, products: { ...P, max: 3, perRow: 3 } } },
-  { key: "strip-navy", builtIn: true, name: "Λωρίδα με κείμενο και προϊόντα", help: "Τίτλος και κουμπί αριστερά, προϊόντα σε πλαίσια δεξιά.",
-    look: { layout: "strip", postStyle: "visual", priceShape: "auto", tileAnim: "none", slider: false, ink: "light", accent: "#f1c400", stickerKey: null, stickerPos: "auto", bg: { color: "#122a58", image: null, video: null, anim: "ambient" }, products: { ...P, max: 3, perRow: 4 } } },
-  { key: "cards-white", builtIn: true, name: "Λευκές κάρτες", help: "Λευκές κάρτες με μεγάλη φωτογραφία και την τιμή κάτω δεξιά. Για κάθε μέρα και για φωτογραφίες με λευκό φόντο· το χρώμα της γραμμής και της τιμής το ορίζει η καμπάνια.",
-    look: { layout: "posts", postStyle: "clean", priceShape: "auto", tileAnim: "none", slider: false, ink: "dark", accent: "#d62828", stickerKey: null, stickerPos: "auto", bg: { color: "#122a58", image: null, video: null, anim: "none" }, products: { ...P, priceLabel: "", max: 4, perRow: 4 } } },
-  { key: "night-hex", builtIn: true, name: "Τετράγωνα πάνω σε εικαστικό", help: "Τρία προϊόντα πάνω στο φόντο της καμπάνιας, με την τιμή μέσα σε σχήμα. Βάζεις το εικαστικό και το σήμα της καμπάνιας και είναι έτοιμο.",
-    look: { layout: "posts", postStyle: "visual", priceShape: "hex", tileAnim: "float", slider: false, ink: "light", accent: "#22e06b", stickerKey: null, stickerPos: "auto", bg: { color: "#05060f", image: null, video: null, anim: "spotlight" }, products: { ...P, max: 3, perRow: 3 } } },
+  { key: "strip", builtIn: true, name: "Λωρίδα", help: "Κείμενο και κουμπί αριστερά, προϊόντα σε πλαίσια δεξιά. Χαμηλό banner για λωρίδες.",
+    look: { ...BASE, layout: "strip", slider: false, products: { ...P, max: 3, perRow: 4 } } },
+  { key: "grid", builtIn: true, name: "Τετράγωνα", help: "Ένα τετράγωνο ανά προϊόν, όλα μαζί. Πόσα και πόσα ανά σειρά σε κάθε συσκευή τα ορίζεις στη ζώνη.",
+    look: { ...BASE, layout: "posts", slider: false, products: { ...P, max: 4, perRow: 4 } } },
+  { key: "slider", builtIn: true, name: "Slider", help: "Ένα προϊόν τη φορά, αλλάζει μόνο του με βέλη και τελείες. Σε σελίδα προϊόντος και λίστες δείχνει προϊόντα της ίδιας κατηγορίας.",
+    look: { ...BASE, layout: "posts", slider: true, products: { ...P, max: 6, perRow: 4 } } },
 ];
+/** Παλιά κλειδιά έτοιμων σχεδίων (ήταν παραλλαγές χρώματος του ίδιου σχήματος) → το σχήμα που τα αντικατέστησε, ώστε ζώνες που τα δείχνουν να μη μείνουν χωρίς σχέδιο. */
+const OLD_TEMPLATES: Record<string, string> = { "strip-navy": "strip", "podium-4": "grid", "band-3": "grid", "cards-white": "grid", "night-hex": "grid", "slider-dark": "slider", "slider-podium": "slider" };
+export const bannerTemplate = (key: string): BannerTemplate | null => BANNER_TEMPLATES.find((t) => t.key === key) ?? BANNER_TEMPLATES.find((t) => t.key === OLD_TEMPLATES[key]) ?? null;

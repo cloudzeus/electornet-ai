@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { BANNER_TEMPLATES, DEFAULT_BANNER_DESIGN, applyLook, normalizeBannerDesign, type BannerDesign, type BannerProduct, type BannerTemplateLook } from "./banner-design";
+import { BANNER_TEMPLATES, DEFAULT_BANNER_DESIGN, applyLook, bannerTemplate, normalizeBannerDesign, type BannerDesign, type BannerProduct, type BannerTemplateLook } from "./banner-design";
 import { CAMPAIGN_PATHS, cleanProps, libraryDesign, type BannerProps } from "./banner-props";
 import { bannerProductsFresh } from "./banner-products";
 import { shapesOf, type SlotShape } from "./place-core";
@@ -26,7 +26,7 @@ export async function loadDesigns(): Promise<LibraryDesign[]> {
 }
 export async function getDesign(key: string | null | undefined): Promise<LibraryDesign | null> {
   if (!key) return null;
-  if (key.startsWith("t:")) return BUILT_IN.find((x) => x.key === key) ?? null;
+  if (key.startsWith("t:")) { const t = bannerTemplate(key.slice(2)); return t ? BUILT_IN.find((x) => x.key === `t:${t.key}`) ?? null : null; }
   return (await loadDesigns()).find((x) => x.key === key) ?? null;
 }
 
@@ -37,10 +37,41 @@ export async function campaignLooks(ids?: string[]): Promise<Map<string, BannerP
 }
 export const campaignLook = async (id: string | null | undefined): Promise<BannerProps> => (id ? (await campaignLooks([id])).get(id) ?? {} : {});
 
-export interface ZoneRow { id: string; title: string; slot: string; status: string; promotionId: string | null; campaignId: string | null; campaign: { code: string | null; title: string } | null; design: BannerDesign }
+/** Μία χρήση σχεδίου σε ζώνη του CMS. `live` = είναι στο δημοσιευμένο, δηλαδή το βλέπει ο πελάτης τώρα. */
+export interface CmsDesignUse { where: string; live: boolean; what: string | null }
+/** Κάθε block που δείχνει σχέδιο, όπου κι αν είναι μέσα στο έγγραφο («designKey», ή «design» στη ζώνη «Προϊόντα προσφοράς»). */
+function designBlocks(x: unknown, hit: (block: Record<string, unknown>, key: string) => void): void {
+  if (Array.isArray(x)) { for (const v of x) designBlocks(v, hit); return; }
+  if (!x || typeof x !== "object") return;
+  const o = x as Record<string, unknown>;
+  for (const f of ["designKey", "design"]) { const v = o[f]; if (typeof v === "string" && /^[dt]:/.test(v)) hit(o, v); }
+  for (const v of Object.values(o)) designBlocks(v, hit);
+}
+/**
+ * Πού αλλού ζει ένα σχέδιο εκτός από τα banners των θέσεων: στις ζώνες του CMS (αρχική, σελίδες μαρκών…).
+ * Μία γραμμή ανά έγγραφο και σχέδιο: το ίδιο σχέδιο σε πρόχειρο και δημοσιευμένο δεν μετριέται δύο φορές.
+ */
+export async function cmsDesignUses(): Promise<Map<string, CmsDesignUse[]>> {
+  const rows = await db.cmsDocument.findMany({ where: { OR: [{ collection: "home.layout" }, { collection: { startsWith: "brand." } }, { collection: { startsWith: "page." } }] }, select: { collection: true, key: true, data: true, published: true } }).catch(() => []);
+  const out = new Map<string, CmsDesignUse[]>();
+  for (const r of rows) {
+    const where = r.collection === "home.layout" ? "Αρχική σελίδα" : `${r.collection} · ${r.key}`;
+    const found = new Map<string, { live: boolean; what: string | null }>();
+    for (const [src, live] of [[r.data, false], [r.published, true]] as const)
+      designBlocks(src, (b, k) => {
+        const what = [b.promotionName, b.campaignName, b.designTitle === b.title ? null : b.title].find((v) => typeof v === "string" && v) as string | undefined;
+        const prev = found.get(k);
+        found.set(k, { live: live || !!prev?.live, what: what ?? prev?.what ?? null });
+      });
+    for (const [k, v] of found) out.set(k, [...(out.get(k) ?? []), { where, ...v }]);
+  }
+  return out;
+}
+
+export interface ZoneRow { id: string; title: string; slot: string; status: string; impressions: number; clicks: number; promotionId: string | null; campaignId: string | null; campaign: { code: string | null; title: string } | null; design: BannerDesign }
 /** Όλα τα σχεδιασμένα banners που δεν είναι στο αρχείο. */
 export async function designedPlacements(where: { campaignId?: string } = {}): Promise<ZoneRow[]> {
-  const rows = await db.adPlacement.findMany({ where: { status: { not: "archived" }, ...where }, orderBy: [{ slot: "asc" }, { priority: "asc" }], select: { id: true, title: true, slot: true, status: true, promotionId: true, campaignId: true, design: true, campaign: { select: { code: true, title: true } } } });
+  const rows = await db.adPlacement.findMany({ where: { status: { not: "archived" }, ...where }, orderBy: [{ slot: "asc" }, { priority: "asc" }], select: { id: true, title: true, slot: true, status: true, impressions: true, clicks: true, promotionId: true, campaignId: true, design: true, campaign: { select: { code: true, title: true } } } });
   return rows.flatMap((r) => { const design = normalizeBannerDesign(r.design); return design ? [{ ...r, design }] : []; });
 }
 
