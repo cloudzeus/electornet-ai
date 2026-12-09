@@ -74,4 +74,7 @@ export const engine = {
   syncNow: (id: string) => call<Omit<SyncRun, "id" | "trigger" | "startedAt"> & { runId: string }>("POST", `/connections/${enc(id)}/sync`, {}, 125_000),
   stock: (id: string, p: { q?: string; limit?: number; offset?: number } = {}) =>
     call<StockPage>("GET", `/connections/${enc(id)}/stock?limit=${p.limit ?? 50}&offset=${p.offset ?? 0}${p.q ? `&q=${enc(p.q)}` : ""}`),
+  /** Ζωντανός έλεγχος ενός κωδικού τη στιγμή της πώλησης· confirmable=false όταν ο τύπος δεν επιβεβαιώνεται (απαντά από cache). Ποτέ δεν μπλοκάρει το checkout. */
+  liveCheck: (id: string, externalSku: string, locationRef?: string) =>
+    call<{ confirmable: boolean; qty: number | null; seenAt: string | null }>("POST", `/connections/${enc(id)}/live-check`, { externalSku, locationRef }, 12_000),
 };
