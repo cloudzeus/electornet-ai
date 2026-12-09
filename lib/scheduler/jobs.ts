@@ -113,6 +113,10 @@ export const JOBS: JobDef[] = [
     key: "b2b-stock-projection", label: "Απόθεμα συνεργατών → διαθεσιμότητα eshop (σκιώδης προβολή από τη μηχανή)", schedule: { everyMin: 15 }, group: "b2b-stock", maxMin: 15,
     run: async () => (await import("@/lib/partner-portal/projection")).projectAllPartners(),
   },
+  {
+    key: "b2b-stock-health", label: "Έλεγχος αποθέματος συνεργατών σε διάθεση (φρεσκάδα, καραντίνες) + email στο προσωπικό", schedule: { everyMin: 15 }, group: "b2b-stock", maxMin: 10,
+    run: async () => (await import("@/lib/partner-portal/stock-health")).runStockHealth(),
+  },
 ];
 
 export const jobByKey = (key: string) => JOBS.find((j) => j.key === key);

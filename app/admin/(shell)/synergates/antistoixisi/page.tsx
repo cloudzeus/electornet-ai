@@ -4,6 +4,8 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { db } from "@/lib/db";
 import { LinkDecision, MatchRunButton, type PendingLink } from "@/components/admin/partners/LinkDecision";
+import { LiveStockGate } from "@/components/admin/partners/LiveStockGate";
+import { partnerReadiness } from "@/lib/partner-portal/stock-readiness";
 
 export const metadata = { title: "Αντιστοίχιση κωδικών συνεργατών" };
 export const dynamic = "force-dynamic";
@@ -17,7 +19,7 @@ export default async function MatchingAdmin({ searchParams }: { searchParams: Pr
   const { p } = await searchParams;
 
   const [partners, counts] = await Promise.all([
-    db.partner.findMany({ where: { connections: { some: {} } }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }),
+    db.partner.findMany({ where: { connections: { some: {} } }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true, liveStock: true } }),
     db.partnerProductLink.groupBy({ by: ["partnerId", "status"], _count: { _all: true } }),
   ]);
   const byPartner = new Map<string, Record<string, number>>();
@@ -35,6 +37,7 @@ export default async function MatchingAdmin({ searchParams }: { searchParams: Pr
         out: g.find((x) => x.state === "out")?._count._all ?? 0,
       }))
     : { products: 0, out: 0 };
+  const readiness = sel ? await partnerReadiness(sel.id) : null;
   const pending: PendingLink[] = sel
     ? (await db.partnerProductLink.findMany({
         where: { partnerId: sel.id, status: "pending" },
@@ -75,6 +78,15 @@ export default async function MatchingAdmin({ searchParams }: { searchParams: Pr
           </p>
           {canWrite && <MatchRunButton partnerId={sel.id} />}
         </section>
+      )}
+
+      {sel && readiness && (
+        <LiveStockGate
+          partnerId={sel.id}
+          live={sel.liveStock}
+          canWrite={canWrite}
+          r={{ matchPct: readiness.matchPct, matched: readiness.matched, resolvable: readiness.resolvable, lastSeen: readiness.lastSeen?.toISOString() ?? null, cleanStreak: readiness.cleanStreak, fails7d: readiness.fails7d, criteria: readiness.criteria, ready: readiness.ready }}
+        />
       )}
 
       {sel && pending.length > 0 && (

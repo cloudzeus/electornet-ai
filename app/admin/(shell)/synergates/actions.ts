@@ -294,3 +294,15 @@ export async function searchCatalogForLink(q: string) {
   });
   return rows.map((v) => ({ variantId: v.id, erpCode: v.erpCode, title: v.product.title, ean: v.product.ean, brand: v.product.brand.name }));
 }
+
+/** «Έναρξη/Διακοπή διάθεσης» αποθέματος ανά συνεργάτη (κεντρικός διαχειριστής). Ενημερώνει και την ορατότητα (shadow) όλων των γραμμών. */
+export async function setPartnerLiveStock(partnerId: string, on: boolean) {
+  const user = await requirePermission("stores.partners.write");
+  const p = await db.partner.findUnique({ where: { id: partnerId }, select: { liveStock: true } });
+  if (!p) return { ok: false as const, error: "Ο συνεργάτης δεν βρέθηκε" };
+  await db.partner.update({ where: { id: partnerId }, data: { liveStock: on } });
+  await db.storeAvailability.updateMany({ where: { partnerId }, data: { shadow: !on } });
+  await audit(user.id, "b2b.partner.live-stock", "Partner", partnerId, { liveStock: p.liveStock }, { liveStock: on });
+  revalidatePath("/admin/synergates/antistoixisi");
+  return { ok: true as const };
+}

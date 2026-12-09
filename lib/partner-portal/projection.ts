@@ -42,6 +42,8 @@ export async function projectPartnerStock(partnerId: string, staffId?: string): 
     if (variantId) desired.push({ variantId, storeId: s.storeId, qty: s.qty, externalSku: s.externalSku });
   }
 
+  // shadow = όχι εγκεκριμένη διάθεση. Το flip του liveStock ενημερώνει όλες τις γραμμές στο setPartnerLiveStock· εδώ κρατιέται συνεπές.
+  const shadow = !(await db.partner.findUnique({ where: { id: partnerId }, select: { liveStock: true } }))?.liveStock;
   const existing = await db.storeAvailability.findMany({ where: { partnerId }, select: { variantId: true, storeId: true, qty: true, state: true } });
   const { upserts, removals } = diffAvailability(desired, existing);
   const seenAt = new Date();
@@ -49,8 +51,8 @@ export async function projectPartnerStock(partnerId: string, staffId?: string): 
   const ops = [
     ...upserts.map((r) => db.storeAvailability.upsert({
       where: { variantId_storeId: { variantId: r.variantId, storeId: r.storeId } },
-      create: { variantId: r.variantId, storeId: r.storeId, partnerId, state: stateOf(r.qty), qty: r.qty, externalSku: r.externalSku, shadow: true, seenAt },
-      update: { partnerId, state: stateOf(r.qty), qty: r.qty, externalSku: r.externalSku, seenAt },
+      create: { variantId: r.variantId, storeId: r.storeId, partnerId, state: stateOf(r.qty), qty: r.qty, externalSku: r.externalSku, shadow, seenAt },
+      update: { partnerId, state: stateOf(r.qty), qty: r.qty, externalSku: r.externalSku, shadow, seenAt },
     })),
     ...(removals.length ? [db.storeAvailability.deleteMany({ where: { partnerId, OR: removals.map((r) => ({ variantId: r.variantId, storeId: r.storeId })) } })] : []),
   ];

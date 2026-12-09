@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-09T03:34:15.397Z",
+ "generatedAt": "2026-12-09T03:43:55.209Z",
  "routes": [
   {
    "route": "/admin",
@@ -5441,6 +5441,11 @@
    ],
    "changes": [
     {
+     "hash": "7b158d92",
+     "date": "2026-12-09T05:34:26+02:00",
+     "text": "B2B Φάση 2 (βήμα 3): σκιώδης προβολή αποθέματος συνεργατών → StoreAvailability"
+    },
+    {
      "hash": "7e1e8a37",
      "date": "2026-12-03T15:44:03+02:00",
      "text": "Πληρωμές: αντιστοίχιση Viva χωρίς webhook και ίδια παραγγελία όταν ο πελάτης ξαναστέλνει το ίδιο καλάθι"
@@ -5484,14 +5489,9 @@
      "hash": "5bdbf64e",
      "date": "2026-11-24T14:16:40+02:00",
      "text": "Απλήρωτες online παραγγελίες: πληρωμή της ίδιας παραγγελίας, email και ενημέρωση προσωπικού"
-    },
-    {
-     "hash": "05535dd0",
-     "date": "2026-11-17T14:56:33+02:00",
-     "text": "Συγχρονισμοί SoftOne ανά 10 λεπτά: εργασία «Τιμές SoftOne» (Τιμή Web, MTREXTRA.NUM04"
     }
    ],
-   "updatedAt": "2026-12-03T15:44:03+02:00",
+   "updatedAt": "2026-12-09T05:34:26+02:00",
    "shots": {
     "desktop": "/api/help-shot/softone.sync-d.jpg",
     "mobile": "/api/help-shot/softone.sync-m.jpg"
@@ -5892,16 +5892,22 @@
    "helpKeys": [
     "match.partners",
     "match.run",
-    "match.pending"
+    "match.pending",
+    "match.gate"
    ],
    "changes": [
+    {
+     "hash": "7b158d92",
+     "date": "2026-12-09T05:34:26+02:00",
+     "text": "B2B Φάση 2 (βήμα 3): σκιώδης προβολή αποθέματος συνεργατών → StoreAvailability"
+    },
     {
      "hash": "f39929ae",
      "date": "2026-12-09T05:23:25+02:00",
      "text": "B2B Φάση 2: κεντρικός πίνακας συσχετίσεων κωδικών (PartnerProductLink) + οθόνη αντιστοίχισης στη διαχείριση"
     }
    ],
-   "updatedAt": "2026-12-09T05:23:25+02:00",
+   "updatedAt": "2026-12-09T05:34:26+02:00",
    "shots": {}
   },
   {
@@ -6039,6 +6045,16 @@
   }
  ],
  "recent": [
+  {
+   "hash": "7b158d92",
+   "date": "2026-12-09T05:34:26+02:00",
+   "text": "B2B Φάση 2 (βήμα 3): σκιώδης προβολή αποθέματος συνεργατών → StoreAvailability",
+   "routes": [
+    "/admin",
+    "/admin/synergates",
+    "/admin/synergates/antistoixisi"
+   ]
+  },
   {
    "hash": "f39929ae",
    "date": "2026-12-09T05:23:25+02:00",
@@ -6324,15 +6340,6 @@
    "hash": "7281b458",
    "date": "2026-12-07T08:59:18+02:00",
    "text": "Hero: η ζώνη «Πάνω δεξιά» ανά ημέρα",
-   "routes": [
-    "/admin",
-    "/admin/cms/slides"
-   ]
-  },
-  {
-   "hash": "6dd792e8",
-   "date": "2026-12-07T06:52:55+02:00",
-   "text": "Hero: προεπιλεγμένη ζώνη με άρθρο του blog, κρυφές προσφορές χωρίς προσφορές",
    "routes": [
     "/admin",
     "/admin/cms/slides"
@@ -8200,6 +8207,9 @@
   ],
   "orders.flow.transform": [
    "components/admin/orders/flow/OrderFlow.tsx"
+  ],
+  "match.gate": [
+   "components/admin/partners/LiveStockGate.tsx"
   ],
   "partner.tabs": [
    "components/admin/partners/PartnerCardTabs.tsx"

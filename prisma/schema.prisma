@@ -989,6 +989,8 @@ model Partner {
   active      Boolean             @default(true)
   /// συνεργαζόμενο κατάστημα: συμμετέχει στη δρομολόγηση παραγγελιών του eshop. Δικό μας πεδίο — η εισαγωγή από το SoftOne δεν το αγγίζει (το `active` το ξαναγράφει από το ISACTIVE)
   cooperating Boolean             @default(true)
+  /// Φάση 2 B2B: «Έναρξη διάθεσης» — ο κεντρικός διαχειριστής εγκρίνει να φαίνεται το απόθεμα αυτού του συνεργάτη στους πελάτες. Η προβολή γίνεται ορατή (shadow=false) μόνο με αυτό + τον γενικό διακόπτη partnerLiveStock + φρέσκα δεδομένα.
+  liveStock   Boolean             @default(false)
   notes       String?             @db.Text
   s1Data      Json?
   s1UpdatedAt DateTime?

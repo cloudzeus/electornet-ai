@@ -359,11 +359,12 @@ export const HELP_PAGES: HelpPage[] = [
     parts: [
       { key: "match.partners", title: "Συνεργάτες", text: "Όλοι οι συνεργάτες με σύνδεση αποθέματος, με πρώτους όσους έχουν κωδικούς που περιμένουν έλεγχο (κίτρινο πλήθος)." },
       { key: "match.run", title: "Σύνοψη & εκτέλεση", text: "Πόσες συσχετίσεις έχει ο συνεργάτης ανά κατάσταση (αυτόματες, εγκεκριμένες, για έλεγχο, εκτός καταλόγου) και το κουμπί «Τρέξε αντιστοίχιση»." },
+      { key: "match.gate", title: "Έναρξη διάθεσης", text: "Ο κεντρικός διαχειριστής ανοίγει ή κλείνει το απόθεμα του συνεργάτη για τους πελάτες. Δείχνει τα κριτήρια (αντιστοίχιση ≥80%, 3 καθαρά ανεβάσματα, καμία καραντίνα, φρέσκα δεδομένα)· μπορείς να ξεκινήσεις και χωρίς να πληρούνται όλα. Ορατό στον πελάτη μόνο με αυτό + τον γενικό διακόπτη (Ρυθμίσεις → Αποστολές) + φρέσκα δεδομένα." },
       { key: "match.pending", title: "Για έλεγχο", text: "Ένας κωδικός ανά γραμμή με ό,τι στέλνει ο συνεργάτης και την πρότασή μας. Έγκριση πρότασης, χειροκίνητη επιλογή από τον κατάλογο, ή «Δεν υπάρχει»." },
     ],
     tips: ["Δικαιώματα: «Συνεργάτες: προβολή» για να βλέπεις, «Συνεργάτες: σύνδεση…» για τις αποφάσεις.", "Το MPN ταιριάζει αυτόματα μόνο όταν ταιριάζει και η μάρκα — αλλιώς έρχεται ως πρόταση για έλεγχο.", "Μετά την αντιστοίχιση γράφεται σκιώδης διαθεσιμότητα στα καταστήματα του συνεργάτη (ανανεώνεται και αυτόματα κάθε 15′) — μένει αόρατη στους πελάτες μέχρι την «Έναρξη διάθεσης»."],
     related: [{ label: "Συνεργάτες", href: "/admin/synergates" }, { label: "Αναπληρώσεις", href: "/admin/synergates/anaplirosis" }],
-    files: ["app/admin/(shell)/synergates/antistoixisi/page.tsx", "components/admin/partners/LinkDecision.tsx", "lib/partner-portal/matching.ts", "lib/partner-portal/projection.ts"],
+    files: ["app/admin/(shell)/synergates/antistoixisi/page.tsx", "components/admin/partners/LinkDecision.tsx", "components/admin/partners/LiveStockGate.tsx", "lib/partner-portal/matching.ts", "lib/partner-portal/projection.ts", "lib/partner-portal/stock-readiness.ts"],
     keywords: ["αντιστοίχιση", "κωδικοί", "EAN", "MPN", "συσχέτιση", "κατάλογος", "matching"],
   },
   {
