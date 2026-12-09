@@ -36,7 +36,7 @@ heartbeat αποτυγχάνουν μετά το deploy. **Ποτέ** `prisma db
 | Μεταβλητή | Τι είναι |
 |---|---|
 | `SECURITY_WATCH_SECRET` | νέο: τυχαίο μυστικό (π.χ. `openssl rand -hex 32`). **Ίδια τιμή** στο GitHub Secret του φύλακα. |
-| `SECURITY_SITE_URL` | νέο: `https://euronics.dgsoft.gr` — το δημόσιο URL που ελέγχει ο εσωτερικός έλεγχος site. |
+| `SECURITY_SITE_URL` | προαιρετικό — το δημόσιο URL που ελέγχει ο εσωτερικός έλεγχος site. Χωρίς αυτό ελέγχεται η προεπιλογή `https://euronics.gr` (`LIVE_SITE` στο `lib/security/audit/checks/site-origin.ts`). Όρισέ το μόνο αν θέλεις άλλο host (π.χ. `https://euronics.dgsoft.gr` για δοκιμή). |
 | `CRON_SECRET` | υπάρχει ήδη (το χρησιμοποιούν και τα άλλα cron). |
 
 Ο εσωτερικός έλεγχος έχει και τον έλεγχο «Εξωτερικός φύλακας» (`watcher`, full και light): πότε κάλεσε τελευταία ο φύλακας

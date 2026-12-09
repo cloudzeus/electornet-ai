@@ -52,6 +52,18 @@ test("evaluatePage: άλλο build + αρχεία που λείπουν → rech
   assert.ok(!first.findings.some((f) => f.severity === "critical"));
 });
 
+test("evaluatePage: build server χωρίς BUILD_ID → κανένα critical ανά αρχείο (δεν ταυτοποιείται το build), warn + recheck", () => {
+  const noId = ctx({ build: { id: null, files: new Set(["/_next/static/chunks/main-1.js"]) } });
+  const r = evaluatePage(ok("/", EVIL), noId);
+  assert.ok(!r.findings.some((f) => f.severity === "critical"), JSON.stringify(r.findings));
+  assert.deepEqual(r.findings.map((f) => [f.severity, f.evidence]), [["warn", "site FAKE_BUILD · server —"]]);
+  assert.equal(r.recheck, true);
+  // καθαρή σελίδα από άγνωστο build: τίποτα να πει
+  assert.deepEqual(evaluatePage(ok("/", page("")), noId).findings, []);
+  const out = siteOutcome({ mode: "light", origin: ORIGIN, originSource: "AUTH_URL", pages: [], build: noId.build, analytics: { keys: [], hosts: [] }, now: NOW });
+  assert.ok(out.findings.some((f) => f.severity === "warn" && /BUILD_ID/.test(f.title)));
+});
+
 test("mismatchFinding / evaluatePage (ruling J): πρώτη εμφάνιση → warn «Πιθανό deploy», με τις διαδρομές στη λεπτομέρεια", () => {
   const r = evaluatePage(ok("/", EVIL), ctx({ previous: null }), { confirmed: true });
   const f = r.findings.find((x) => x.evidence === "site FAKE_BUILD · server BUILD_A")!;

@@ -110,20 +110,25 @@ export function evaluatePage(page: Fetched, ctx: PageCtx, opts: { confirmed?: bo
   if (ctx.build) {
     const pageId = buildIdOf(page.html);
     buildSeen = { page: pageId, missing: [] };
-    if (ctx.build.id && pageId && pageId !== ctx.build.id) {
-      // άλλο build: τα αρχεία του δεν συγκρίνονται ένα-ένα (scanPage), αλλά ό,τι λείπει από το δικό μας build μετρά —
-      // ένας ενδιάμεσος που αλλάζει το buildId δεν «κρύβει» έτσι ένα ξένο chunk
+    // σύγκριση αρχείο-προς-αρχείο (scanPage) ΜΟΝΟ όταν η σελίδα είναι αποδεδειγμένα από ΤΟ ΙΔΙΟ build (ίδιο buildId).
+    // Αλλιώς — άλλο build, ή buildId που δεν ταυτοποιείται (server χωρίς .next/BUILD_ID, σελίδα χωρίς id) — κρίνει το
+    // ruling J: ό,τι λείπει από το δικό μας build μετρά, χωρίς να γίνεται critical από μόνο του (ένας ενδιάμεσος που
+    // αλλάζει το buildId δεν «κρύβει» έτσι ένα ξένο chunk)
+    if (ctx.build.id && pageId && pageId === ctx.build.id) files = ctx.build.files;
+    else {
+      const other = !!ctx.build.id && !!pageId; // ξέρουμε ότι είναι άλλο build· αλλιώς: δεν ταυτοποιείται
+      const ids = `site ${pageId ?? "—"} · server ${ctx.build.id ?? "—"}`;
       const missing = missingStatic(scripts, ctx.origin, ctx.build.files);
       buildSeen = { page: pageId, missing };
       if (missing.length && !opts.confirmed) {
         recheck = true;
-        findings.push({ severity: "warn", title: "Το site σερβίρει άλλο build από τον server του ελέγχου", detail: `Η σελίδα δηλώνει άλλο build και φορτώνει ${missing.length} αρχεία που δεν υπάρχουν στο build του server (θα ξαναελεγχθεί).`, evidence: `site ${pageId} · server ${ctx.build.id}` });
+        findings.push({ severity: "warn", title: "Το site σερβίρει άλλο build από τον server του ελέγχου", detail: `Η σελίδα ${other ? "δηλώνει άλλο build" : "δεν ταυτοποιείται με το build του server"} και φορτώνει ${missing.length} αρχεία που δεν υπάρχουν στο build του server (θα ξαναελεγχθεί).`, evidence: ids });
       } else if (missing.length) {
         findings.push(mismatchFinding({ path: page.path, pageBuild: pageId, serverBuild: ctx.build.id, missing, previous: ctx.previous === undefined ? "unavailable" : ctx.previous, now: ctx.now ?? new Date(), note: opts.note }));
-      } else {
-        findings.push({ severity: "warn", title: "Το site σερβίρει άλλο build από τον server του ελέγχου", detail: "Η σελίδα δηλώνει άλλο build — όλα τα αρχεία /_next/static της υπάρχουν στο build του server. Συνήθως: deploy σε εξέλιξη. Αν επιμένει, ελέγξτε ποιος server απαντά στο δημόσιο URL.", evidence: `site ${pageId} · server ${ctx.build.id}` });
+      } else if (other) {
+        findings.push({ severity: "warn", title: "Το site σερβίρει άλλο build από τον server του ελέγχου", detail: "Η σελίδα δηλώνει άλλο build — όλα τα αρχεία /_next/static της υπάρχουν στο build του server. Συνήθως: deploy σε εξέλιξη. Αν επιμένει, ελέγξτε ποιος server απαντά στο δημόσιο URL.", evidence: ids });
       }
-    } else files = ctx.build.files;
+    }
   }
   findings.push(...scanPage(page.html, { origin: ctx.origin, buildChunks: files, allowedScriptHosts: ctx.allowedScriptHosts }));
   findings.push(...checkHeaders(page.headers, { expectedConnectSrc: ctx.expectedConnectSrc }));
@@ -161,7 +166,7 @@ export const CONFIRM_GAP_MS = 10 * 60_000;
  * warn που το λέει. (Scripts από ξένο host δίνουν critical αμέσως, από το scanPage.)
  */
 export function mismatchFinding(i: { path: string; pageBuild: string | null; serverBuild: string | null; missing: string[]; previous: PrevSite; now: Date; note?: string }): Finding {
-  const evidence = `site ${i.pageBuild} · server ${i.serverBuild}`;
+  const evidence = `site ${i.pageBuild ?? "—"} · server ${i.serverBuild ?? "—"}`;
   const files = `${i.missing.length} αρχεία /_next/static που δεν υπάρχουν στο build του server${i.note ? ` (${i.note})` : ""}: ${i.missing.slice(0, 5).join(", ")}${i.missing.length > 5 ? "…" : ""}`;
   const prev = i.previous;
   const prevAt = prev && prev !== "unavailable" ? new Date(prev.at).getTime() : NaN;
@@ -170,12 +175,12 @@ export function mismatchFinding(i: { path: string; pageBuild: string | null; ser
   if (confirming) {
     const p = prev as SiteSnapshot;
     const before = p.pages.find((x) => x.path === i.path)!;
-    return { severity: "critical", title: "Το site σερβίρει αρχεία που δεν υπάρχουν στο build του server", detail: `Η σελίδα δηλώνει build ${i.pageBuild} (ο server: ${i.serverBuild}) και φορτώνει ${files}. Το ίδιο (άλλο build${before.pageBuild !== i.pageBuild ? ` — τότε «${before.pageBuild}»` : ""}, αρχεία που λείπουν) είχε βρεθεί και στον προηγούμενο έλεγχο (${p.at}) — δεν είναι σύντομο deploy. Είτε το δημόσιο URL σερβίρεται από άλλο αντίγραφο της εφαρμογής (παλιός/δεύτερος server) είτε ενδιάμεσος (Cloudflare Worker / ένεση) άλλαξε τη σελίδα. Επιβεβαιώστε ποιος server απαντά.`, evidence };
+    return { severity: "critical", title: "Το site σερβίρει αρχεία που δεν υπάρχουν στο build του server", detail: `Η σελίδα δηλώνει build ${i.pageBuild ?? "—"} (ο server: ${i.serverBuild ?? "—"}) και φορτώνει ${files}. Το ίδιο (άλλο build${before.pageBuild !== i.pageBuild ? ` — τότε «${before.pageBuild}»` : ""}, αρχεία που λείπουν) είχε βρεθεί και στον προηγούμενο έλεγχο (${p.at}) — δεν είναι σύντομο deploy. Είτε το δημόσιο URL σερβίρεται από άλλο αντίγραφο της εφαρμογής (παλιός/δεύτερος server) είτε ενδιάμεσος (Cloudflare Worker / ένεση) άλλαξε τη σελίδα. Επιβεβαιώστε ποιος server απαντά.`, evidence };
   }
   if (prev === "unavailable") {
-    return { severity: "warn", title: "Αρχεία που λείπουν από το build — χωρίς σύγκριση με τον προηγούμενο έλεγχο", detail: `Η σελίδα δηλώνει build ${i.pageBuild} (ο server: ${i.serverBuild}) και φορτώνει ${files}. Ο προηγούμενος έλεγχος δεν διαβάστηκε (π.χ. η βάση δεν απάντησε), οπότε δεν κρίνεται αν είναι σύντομο deploy ή κάτι που επιμένει — ΔΕΝ είναι «όλα καλά». Ελέγξτε ποιος server απαντά στο δημόσιο URL.`, evidence };
+    return { severity: "warn", title: "Αρχεία που λείπουν από το build — χωρίς σύγκριση με τον προηγούμενο έλεγχο", detail: `Η σελίδα δηλώνει build ${i.pageBuild ?? "—"} (ο server: ${i.serverBuild ?? "—"}) και φορτώνει ${files}. Ο προηγούμενος έλεγχος δεν διαβάστηκε (π.χ. η βάση δεν απάντησε), οπότε δεν κρίνεται αν είναι σύντομο deploy ή κάτι που επιμένει — ΔΕΝ είναι «όλα καλά». Ελέγξτε ποιος server απαντά στο δημόσιο URL.`, evidence };
   }
-  return { severity: "warn", title: "Πιθανό deploy σε εξέλιξη — αρχεία που λείπουν από το build· επανέλεγχος στην επόμενη εκτέλεση", detail: `Η σελίδα δηλώνει build ${i.pageBuild} (ο server: ${i.serverBuild}) και φορτώνει ${files}. Πρώτη φορά που εμφανίζεται${prev ? " (ο προηγούμενος έλεγχος είχε άλλη εικόνα)" : ""}: αν το ίδιο βρεθεί και στην επόμενη εκτέλεση, γίνεται κρίσιμο.`, evidence };
+  return { severity: "warn", title: "Πιθανό deploy σε εξέλιξη — αρχεία που λείπουν από το build· επανέλεγχος στην επόμενη εκτέλεση", detail: `Η σελίδα δηλώνει build ${i.pageBuild ?? "—"} (ο server: ${i.serverBuild ?? "—"}) και φορτώνει ${files}. Πρώτη φορά που εμφανίζεται${prev ? " (ο προηγούμενος έλεγχος είχε άλλη εικόνα)" : ""}: αν το ίδιο βρεθεί και στην επόμενη εκτέλεση, γίνεται κρίσιμο.`, evidence };
 }
 
 /** Στιγμιότυπο builds για τον επόμενο έλεγχο. */
@@ -212,6 +217,7 @@ export function siteOutcome(input: {
 }): { status: Severity; summary: string; findings: Finding[]; complete: boolean; snapshot: SiteSnapshot } {
   const findings = mergeFindings(input.pages);
   if (input.originDefault) findings.push({ severity: "warn", title: `Δεν έχει οριστεί SECURITY_SITE_URL/AUTH_URL — ελέγχεται η προεπιλογή ${input.origin}`, detail: `Ο έλεγχος δεν ξέρει από τις ρυθμίσεις ποιο είναι το δημόσιο URL της εφαρμογής και ελέγχει την ενσωματωμένη προεπιλογή ${input.origin}. Αν το site έχει μετακομίσει, ο έλεγχος κοιτάζει λάθος site. Ορίστε SECURITY_SITE_URL (ή AUTH_URL) στο περιβάλλον του server.`, evidence: input.origin });
+  if (input.build && !input.build.id) findings.push({ severity: "warn", title: "Το build του server δεν έχει BUILD_ID — τα αρχεία δεν συγκρίθηκαν ένα-ένα", detail: "Ο φάκελος .next/static βρέθηκε, αλλά χωρίς .next/BUILD_ID ο έλεγχος δεν μπορεί να βεβαιωθεί ότι οι σελίδες του site είναι από ΑΥΤΟ το build: η σύγκριση αρχείο-προς-αρχείο παραλείφθηκε (μετρά μόνο ό,τι λείπει, ως πιθανό deploy). Συνήθως: ο έλεγχος τρέχει από μηχάνημα με build ανάπτυξης — τρέξτε τον στον server που σερβίρει το δημόσιο URL.", evidence: ".next/BUILD_ID" });
   if (!input.build) findings.push({ severity: "warn", title: "Δεν βρέθηκε το build — ο έλεγχος αρχείων παραλείπεται", detail: "Ο φάκελος .next/static δεν βρέθηκε στον server του ελέγχου: τα scripts /_next/static των σελίδων ΔΕΝ συγκρίθηκαν με τα αρχεία του build (ένα αρχείο που προστέθηκε/αντικαταστάθηκε δεν θα φαινόταν). Οι υπόλοιποι κανόνες εφαρμόστηκαν.", evidence: ".next/static" });
   for (const m of input.missing ?? []) findings.push({ severity: "error", title: `Δεν βρέθηκε σελίδα ${m} για έλεγχο`, detail: `Ούτε η βάση, ούτε το sitemap, ούτε η αρχική έδωσαν σελίδα ${m}${input.pick?.note ? ` (${input.pick.note})` : ""} — δεν ελέγχθηκε.`, evidence: m });
   const scanned = input.pages.filter((p) => p.scanned);
