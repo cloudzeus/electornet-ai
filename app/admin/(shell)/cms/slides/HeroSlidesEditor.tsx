@@ -11,6 +11,7 @@ import { MediaPickerDialog } from "@/components/admin/media/MediaPicker";
 import { ProductCutoutDialog } from "@/components/admin/cms/ProductCutout";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { HeroCanvasEditor } from "@/components/admin/cms/HeroCanvasEditor";
+import { SiteLinkInput } from "@/components/admin/SiteLinkInput";
 import { ResultBanner, StatusPill } from "@/components/admin/settings/ui";
 import type { Settings } from "@/lib/cms/settings";
 import { priceLong } from "@/lib/format";
@@ -650,6 +651,11 @@ function SlideForm({ slider, campaigns, s, k, total, issues, showErrors, info, a
   const bullets = [0, 1, 2].map((j) => s.bullets[j] ?? "");
   const setLine = (j: number, v: string) => onChange({ title: lines.map((x, i) => (i === j ? v : x)) });
   const setBullet = (j: number, v: string) => onChange({ bullets: bullets.map((x, i) => (i === j ? v : x)) });
+  // το προϊόν του slide ως έτοιμος σύνδεσμος: ένα πάτημα, χωρίς να το ψάξει ξανά στον κατάλογο.
+  // Και όταν το προϊόν μπήκε στον καμβά (όχι στην καρτέλα «Εικόνα»), που είναι ο συνηθισμένος τρόπος.
+  const canvasProduct = (s.canvas ?? []).map((e) => (e.productId ? slider.infos[e.productId] : null)).find(Boolean) ?? null;
+  const prod = info ?? canvasProduct;
+  const quick = prod ? { label: `Σελίδα του προϊόντος: ${prod.title.slice(0, 40)}`, href: `/proion/${prod.slug}` } : null;
   const setSecondary = (p: { label?: string; href?: string }) => { const next = { label: s.secondary?.label ?? "", href: s.secondary?.href ?? "", ...p }; onChange({ secondary: next.label || next.href ? next : null }); };
   const st = slideStatus(s, new Date());
   return (
@@ -700,14 +706,14 @@ function SlideForm({ slider, campaigns, s, k, total, issues, showErrors, info, a
               <span aria-hidden className={`absolute right-2.5 bottom-2 tabular-nums text-[length:var(--fs-12)] ${s.body.length >= 240 ? "text-eu-amber font-bold" : "text-eu-muted opacity-0 group-focus-within:opacity-100"}`}>{s.body.length}/300</span>
             </span>
           </Field>
-          <Field label="Κουμπί" help="Σύνδεσμος: σελίδα του site (/k/…) ή https://…" error={err("primary")}>
-            <div className="grid gap-1"><Counted aria-label="Κείμενο κουμπιού" placeholder="Δες τα ψυγεία" max={60} value={s.primary.label} onChange={(v) => onChange({ primary: { ...s.primary, label: v } })} /><input aria-label="Σύνδεσμος κουμπιού" placeholder="/k/…" className={`${input} font-mono`} value={s.primary.href} onChange={(e) => onChange({ primary: { ...s.primary, href: e.target.value } })} /></div>
+          <Field label="Κουμπί" error={err("primary")}>
+            <div className="grid gap-1"><Counted aria-label="Κείμενο κουμπιού" placeholder="Δες τα ψυγεία" max={60} value={s.primary.label} onChange={(v) => onChange({ primary: { ...s.primary, label: v } })} /><SiteLinkInput label="Σύνδεσμος" inputClass={`${input} font-mono`} value={s.primary.href} onChange={(v) => onChange({ primary: { ...s.primary, href: v } })} quick={quick} /></div>
           </Field>
           <details className="group rounded-lg border border-eu-line" open={!!s.secondary || bullets.some(Boolean) || !!err("secondary")}>
             <summary className="cursor-pointer list-none px-2.5 min-h-11 md:min-h-9 flex items-center gap-1.5 font-bold text-eu-ink-2 text-[length:var(--fs-13)]"><Plus className="size-3.5 group-open:rotate-45 transition-transform" aria-hidden /> Δεύτερο κουμπί, σημεία</summary>
             <div className="grid gap-2.5 px-2.5 pb-2.5">
               <Field label="Δεύτερο κουμπί" help="Κενό = χωρίς δεύτερο κουμπί." error={err("secondary")}>
-                <div className="grid gap-1"><Counted aria-label="Κείμενο δεύτερου κουμπιού" placeholder="Οδηγός επιλογής" max={60} value={s.secondary?.label ?? ""} onChange={(v) => setSecondary({ label: v })} /><input aria-label="Σύνδεσμος δεύτερου κουμπιού" placeholder="/blog/…" className={`${input} font-mono`} value={s.secondary?.href ?? ""} onChange={(e) => setSecondary({ href: e.target.value })} /></div>
+                <div className="grid gap-1"><Counted aria-label="Κείμενο δεύτερου κουμπιού" placeholder="Οδηγός επιλογής" max={60} value={s.secondary?.label ?? ""} onChange={(v) => setSecondary({ label: v })} /><SiteLinkInput label="Σύνδεσμος" inputClass={`${input} font-mono`} value={s.secondary?.href ?? ""} onChange={(v) => setSecondary({ href: v })} quick={quick} /></div>
               </Field>
               <Field label="Σημεία κάτω από τα κουμπιά" help="Έως 3, π.χ. «Παραλαβή σε 2 ώρες».">
                 <div className="grid gap-1">{bullets.map((v, j) => <Counted key={j} aria-label={`Σημείο ${j + 1}`} placeholder={`Σημείο ${j + 1}`} max={40} value={v} onChange={(x) => setBullet(j, x)} />)}</div>
@@ -749,7 +755,7 @@ function SlideForm({ slider, campaigns, s, k, total, issues, showErrors, info, a
               <span className="basis-full text-eu-ink-3 text-[length:var(--fs-12)]">{template ? `Πρότυπο: «${template.title.filter(Boolean).join(" ") || "slide χωρίς τίτλο"}». Παίρνεις τα στοιχεία, τα σβησμένα μέρη και το φόντο του· τα κείμενα και η φωτογραφία αυτού του slide μένουν.` : "Με πρότυπο, τα νέα slides ξεκινούν με τα ίδια στοιχεία στην ίδια θέση."}</span>
             </>}
           </div>
-          <HeroCanvasEditor slider={slider} campaign={{ id: s.campaignId ?? null }} part="tools" hide={s.hide ?? []} onHide={(hide) => onChange({ hide })} bgColor={s.bgColor ?? null} onBgColor={(bgColor) => onChange({ bgColor })} elements={s.canvas ?? []} onChange={(canvas) => onChange({ canvas })} canUpload={canUpload} stickers={stickers} selId={canvasSelId} onSelectId={onCanvasSelectId} device={device} />
+          <HeroCanvasEditor quick={quick} slider={slider} campaign={{ id: s.campaignId ?? null }} part="tools" hide={s.hide ?? []} onHide={(hide) => onChange({ hide })} bgColor={s.bgColor ?? null} onBgColor={(bgColor) => onChange({ bgColor })} elements={s.canvas ?? []} onChange={(canvas) => onChange({ canvas })} canUpload={canUpload} stickers={stickers} selId={canvasSelId} onSelectId={onCanvasSelectId} device={device} />
         </div>
       )}
 
@@ -992,11 +998,10 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
                 </li>
               );
             })}
-            {canAdd && (
-              <li onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); onDrop(doc.slides.length - 1); }}>
-                <button type="button" onClick={add} className="w-full h-full min-h-11 rounded-lg border border-dashed border-eu-line text-eu-navy font-bold inline-flex items-center justify-center gap-1.5 hover:border-eu-navy hover:bg-white text-[length:var(--fs-13)]"><Plus className="size-4" aria-hidden /> Νέο slide</button>
-              </li>
-            )}
+            {/* το κουμπί μένει πάντα εδώ: όταν γεμίσει το όριο λέει γιατί, αντί να εξαφανίζεται */}
+            <li onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); onDrop(doc.slides.length - 1); }}>
+              <button type="button" onClick={add} disabled={!canAdd} title={canAdd ? "" : `Έχεις ${doc.slides.length} slides — το όριο είναι ${MAX_SLIDES}. Σβήσε ένα που έληξε για να προσθέσεις νέο.`} className="w-full h-full min-h-11 rounded-lg border border-dashed border-eu-line text-eu-navy font-bold inline-flex items-center justify-center gap-1.5 hover:border-eu-navy hover:bg-white disabled:opacity-60 disabled:hover:border-eu-line disabled:hover:bg-transparent disabled:cursor-not-allowed text-[length:var(--fs-13)]"><Plus className="size-4" aria-hidden /> {canAdd ? "Νέο slide" : `Γέμισε (${MAX_SLIDES})`}</button>
+            </li>
           </ol>
         </section>
 

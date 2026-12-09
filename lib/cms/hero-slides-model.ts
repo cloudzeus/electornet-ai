@@ -1,6 +1,7 @@
 import type { HeroSlide } from "@/lib/data/types";
 import { ELEMENT_ANIMS } from "@/lib/promo/banner-design";
 import type { StickerParams } from "@/lib/stickers/model";
+import { cleanHref } from "@/lib/href";
 
 /**
  * Hero slides της αρχικής (CmsDocument «hero.slides»/«home»): ο τύπος του εγγράφου, τα αρχικά slides και οι καθαρές
@@ -211,7 +212,7 @@ export function canvasElFor(el: HeroCanvasElement, device: CanvasDevice): HeroCa
 export const patchCanvasEl = (base: HeroCanvasElement, device: CanvasDevice, patch: Partial<Pick<HeroCanvasElement, "x" | "y" | "s" | "rot" | "w" | "size">>): HeroCanvasElement =>
   device === "desktop" ? { ...base, ...patch } : { ...base, [device]: { ...base[device], ...patch } };
 
-export const MAX_SLIDES = 12;
+export const MAX_SLIDES = 24; // 12 γέμιζε με ληγμένα/ανενεργά και έκρυβε το «Νέο slide»
 
 const none = { imageMobile: null, video: null, productId: null, from: null, to: null } as const;
 export const DEFAULT_HERO_DOC: HeroDoc = {
@@ -525,9 +526,10 @@ export function toHeroSlide(s: HeroSlideDoc, p: ProductInfo | null, stickers?: R
   return {
     article: a ? { href: `/blog/${a.slug}`, cover: a.cover, minutes: a.minutes, category: a.category, title: a.title, excerpt: a.excerpt } : undefined,
     id: s.id, kicker: s.kicker, accentColor: s.accentColor ?? undefined, bgColor: s.bgColor ?? undefined, title: s.title.filter((t) => t.trim()), body: s.body,
-    primary: s.primary, secondary: s.secondary ?? undefined, bullets: s.bullets.filter((b) => b.trim()), hide: s.hide?.length ? s.hide : undefined,
+    // οι σύνδεσμοι καθαρίζονται εδώ, στο διάβασμα: παλιά slides με «/https://…» (404) δείχνουν σωστά χωρίς να ξανασωθούν
+    primary: { ...s.primary, href: cleanHref(s.primary.href) }, secondary: s.secondary ? { ...s.secondary, href: cleanHref(s.secondary.href) } : undefined, bullets: s.bullets.filter((b) => b.trim()), hide: s.hide?.length ? s.hide : undefined,
     image: s.image.url, alt: s.image.alt, imageMobile: s.imageMobile?.url, video: s.video?.url,
     cutout: p?.cutout ?? s.cutout ?? undefined, productHref: p ? `/proion/${p.slug}` : s.productHref ?? undefined, price: p?.price ?? undefined, wasPrice: p?.wasPrice ?? undefined,
-    canvas: s.canvas?.length ? s.canvas.map((el) => (el.kind === "sticker" && el.stickerKey ? { ...el, stickerParams: stickers?.[el.stickerKey] ?? el.stickerParams } : el.kind === "products" ? { ...el, products: sliderProducts(el.productIds ?? [], infos ?? {}) } : el)) : undefined,
+    canvas: s.canvas?.length ? s.canvas.map((el) => (el.kind === "sticker" && el.stickerKey ? { ...el, stickerParams: stickers?.[el.stickerKey] ?? el.stickerParams } : el.kind === "products" ? { ...el, products: sliderProducts(el.productIds ?? [], infos ?? {}) } : el.kind === "button" && el.href ? { ...el, href: cleanHref(el.href) } : el)) : undefined,
   };
 }

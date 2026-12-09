@@ -2,18 +2,20 @@
 import { useEffect, useId, useState } from "react";
 import { Check } from "lucide-react";
 import { matchPages, type LinkPage } from "@/lib/promo/banner-wizard-core";
+import { cleanHref } from "@/lib/href";
 import { productPagesAction, sitePagesAction } from "@/app/admin/(shell)/site-pages-actions";
 
 let cached: Promise<LinkPage[]> | null = null;
 const loadPages = () => (cached ??= sitePagesAction().catch(() => { cached = null; return []; }));
-const okHref = (h: string) => !h || /^\/(?!\/)\S*$/.test(h) || /^https:\/\/\S+$/.test(h) || /^mailto:\S+@\S+$/i.test(h);
+// «/https://…» και «/www…» δεν είναι σελίδα του site: περνούσαν ως διαδρομή και έβγαζαν 404
+const okHref = (h: string) => !h || /^\/(?!\/|https?:|www\.)\S*$/.test(h) || /^https:\/\/\S+$/.test(h) || /^mailto:\S+@\S+$/i.test(h);
 
 /**
  * Πεδίο συνδέσμου με τις σελίδες του site: γράφεις «/» και βγαίνουν όλες (βασικές, landing, κατηγορίες, μάρκες, καταστήματα,
  * υπηρεσίες, κατηγορίες και άρθρα του blog)· γράφεις λέξη και φιλτράρονται, μαζί με προϊόντα που ταιριάζουν. Πατάς μία και μπαίνει η διεύθυνσή της.
  * Δέχεται και δική σου διεύθυνση (/…, https://…, mailto:).
  */
-export function SiteLinkInput({ value, onChange, label = "Σύνδεσμος", inputClass, help }: { value: string; onChange: (v: string) => void; label?: string; inputClass: string; help?: string }) {
+export function SiteLinkInput({ value, onChange, label = "Σύνδεσμος", inputClass, help, quick }: { value: string; onChange: (v: string) => void; label?: string; inputClass: string; help?: string; /** έτοιμη επιλογή με ένα πάτημα, π.χ. η σελίδα του προϊόντος που έχει ήδη το slide */ quick?: { label: string; href: string } | null }) {
   const id = useId();
   const [pages, setPages] = useState<LinkPage[]>([]);
   const [products, setProducts] = useState<LinkPage[]>([]);
@@ -38,7 +40,7 @@ export function SiteLinkInput({ value, onChange, label = "Σύνδεσμος", i
     <div className="grid gap-1 min-w-0 relative">
       <label htmlFor={id} className="font-bold text-eu-ink-2 text-[length:var(--fs-13)]">{label}</label>
       <input id={id} className={inputClass} value={value} role="combobox" aria-expanded={show} aria-controls={`${id}-l`} aria-autocomplete="list" autoComplete="off" spellCheck={false}
-        onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(0); }} onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); const c = cleanHref(value); if (c !== value) onChange(c); }}
         onKeyDown={(e) => {
           if (!show) return;
           if (e.key === "Escape") { e.stopPropagation(); setOpen(false); }
@@ -50,6 +52,13 @@ export function SiteLinkInput({ value, onChange, label = "Σύνδεσμος", i
       {now ? <span className="inline-flex items-center gap-1.5 text-eu-green font-bold text-[length:var(--fs-12)]"><Check className="size-4" aria-hidden />{now.kind}: {now.label}</span>
         : !okHref(value) && !show ? <span role="alert" className="text-eu-red font-bold text-[length:var(--fs-12)]">Ο σύνδεσμος ξεκινά με / (σελίδα του site), https:// ή mailto:. Γράψε / και διάλεξε σελίδα.</span>
         : <span className="text-eu-muted text-[length:var(--fs-12)]">{help ?? "Γράψε / για να δεις όλες τις σελίδες, ή το όνομά τους."}</span>}
+      {quick && (
+        // ένα πάτημα βάζει τη διεύθυνση του προϊόντος που έχει ήδη το slide· ξετσεκάρισμα αδειάζει το πεδίο
+        <label className="inline-flex items-start gap-1.5 cursor-pointer text-[length:var(--fs-12)]">
+          <input type="checkbox" checked={quick.href === value} onChange={(e) => { onChange(e.target.checked ? quick.href : ""); setOpen(false); }} className="mt-0.5 size-4 accent-eu-navy cursor-pointer" />
+          <span className="font-bold text-eu-ink-2">{quick.label}</span>
+        </label>
+      )}
       {show && (
         <ul id={`${id}-l`} role="listbox" aria-label="Σελίδες του site" className="absolute z-30 left-0 right-0 top-full mt-1 m-0 p-1 list-none grid gap-0.5 rounded-xl border border-eu-line bg-white shadow-lg max-h-72 overflow-auto overscroll-contain">
           {hits.map((p, i) => (
