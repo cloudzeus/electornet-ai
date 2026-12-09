@@ -7,6 +7,7 @@ import { TEMPLATES, type PromoStatus } from "./catalog";
 import { getPromoPolicy } from "./policy";
 import { invalidatePromos } from "./server";
 import { recomputeOffers } from "./offers";
+import { slugify } from "@/lib/slug";
 
 /** Ό,τι συμπληρώνει ο οδηγός. Ποσά σε λεπτά (όπως η μηχανή), ημερομηνίες ISO. */
 export interface PromoDraft {
@@ -246,7 +247,33 @@ export function refreshStorefront() {
 const liveStatus = (startsAt: Date | null, endsAt: Date | null): PromoStatus => (endsAt && endsAt <= new Date() ? "ended" : startsAt && startsAt > new Date() ? "scheduled" : "active");
 
 export type SaveIntent = "draft" | "publish";
-export interface SaveResult { ok: boolean; id?: string; code?: string; status?: PromoStatus; errors?: string[]; approval?: string[]; pendingChange?: boolean }
+export interface SaveResult { ok: boolean; id?: string; code?: string; status?: PromoStatus; errors?: string[]; approval?: string[]; pendingChange?: boolean; /** η σελίδα της προσφοράς: /prosfores/<slug> */ landingSlug?: string | null }
+
+/**
+ * Η σελίδα της προσφοράς, χωρίς να τη ζητήσει κανείς: με τη δημιουργία φτιάχνεται στο /prosfores/<slug> (slug από το
+ * όνομα: «Χριστουγεννιάτικη προσφορά» → /prosfores/christougenniatiki-prosfora) με hero, αντίστροφη μέτρηση, τα
+ * προϊόντα της προσφοράς και τους όρους της. Μένει πρόχειρη όσο η προσφορά είναι πρόχειρη και δημοσιεύεται μαζί της.
+ * Μετά δεν την ξαναγγίζουμε: ούτε το slug (σταθερά URLs) ούτε τα blocks που άλλαξε ο διαχειριστής.
+ */
+async function ensureLanding(p: { id: string; name: string; campaignId: string | null }, status: PromoStatus, staffId: string, created: boolean) {
+  const live = !["draft", "pending", "archived"].includes(status);
+  const existing = await db.landingPage.findFirst({ where: { promotionId: p.id }, select: { id: true, slug: true, status: true } });
+  if (existing) {
+    if (live && existing.status === "draft") await db.landingPage.update({ where: { id: existing.id }, data: { status: "published" } });
+    return existing.slug;
+  }
+  // Σελίδα φτιάχνουμε μόνο με τη δημιουργία: οι παλιές προσφορές δεν αποκτούν ξαφνικά δημόσια σελίδα όταν τις πειράξει κάποιος.
+  if (!created) return null;
+  const { BLOCKS, newBlockId } = await import("./landing-blocks");
+  const make = (type: string) => ({ id: newBlockId(), type, props: BLOCKS.find((b) => b.type === type)!.make() });
+  const title = p.name.trim().slice(0, 160);
+  let slug = slugify(title).slice(0, 80) || "prosfora";
+  if (await db.landingPage.count({ where: { slug } })) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+  const hero = make("hero");
+  (hero.props as { title: string }).title = title;
+  await db.landingPage.create({ data: { slug, title, promotionId: p.id, campaignId: p.campaignId, status: live ? "published" : "draft", createdById: staffId, blocks: [hero, make("countdown"), make("products"), make("terms")] as unknown as Prisma.InputJsonValue } });
+  return slug;
+}
 
 /**
  * Αποθήκευση από τον οδηγό. «draft» κρατά πρόχειρο (ή, σε δημοσιευμένη, γράφει νέα έκδοση χωρίς να αλλάξει κατάσταση).
@@ -310,8 +337,9 @@ export async function savePromotion(d: PromoDraft, staff: { id: string; canAppro
     if (bump && status !== "pending") await tx.promotionVersion.upsert({ where: { promotionId_version: { promotionId: full.id, version: full.version } }, create: { promotionId: full.id, version: full.version, snapshot: json(snapshotOf(full)), createdById: staff.id }, update: { snapshot: json(snapshotOf(full)), createdById: staff.id } });
     return full;
   });
+  const landingSlug = await ensureLanding(row, status, staff.id, !prev).catch((e) => { console.error("landing", e); return null; });
   if (status !== "draft" || wasLive) refreshStorefront();
-  return { ok: true, id: row.id, code: row.code, status, approval: analysis?.approval.reasons };
+  return { ok: true, id: row.id, code: row.code, status, approval: analysis?.approval.reasons, landingSlug };
 }
 
 /** Έγκριση από δεύτερο πρόσωπο: όχι από αυτόν που τη δημιούργησε. */

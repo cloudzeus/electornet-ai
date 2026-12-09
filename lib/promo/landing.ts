@@ -22,7 +22,8 @@ export async function getLanding(slug: string, opts: { preview?: boolean } = {})
   const visible = page.status === "published" && (!page.startsAt || page.startsAt <= now);
   if (!visible && !opts.preview) return null;
   const promo = page.promotionId ? await db.promotion.findUnique({ where: { id: page.promotionId }, select: { id: true, name: true, status: true, held: true, startsAt: true, endsAt: true, termsText: true } }) : null;
-  const ended = (page.endsAt && page.endsAt <= now) || (promo ? !live(promo, now) && !(promo.status === "scheduled" && promo.startsAt && promo.startsAt > now) : false);
+  const draftPromo = !!opts.preview && promo?.status === "draft";
+  const ended = !draftPromo && ((page.endsAt && page.endsAt <= now) || (promo ? !live(promo, now) && !(promo.status === "scheduled" && promo.startsAt && promo.startsAt > now) : false));
   return { page, blocks: (page.blocks as unknown as Block[]) ?? [], promo, ended: !!ended, endsAt: promo?.endsAt ?? page.endsAt ?? null };
 }
 

@@ -129,7 +129,9 @@ export function PromoWizard({ initial, names: initialNames, status, code, canApp
     const r = await saveAction(draft, intent);
     if (!r.ok) { setMsg({ tone: "err", text: (r.errors ?? ["Δεν αποθηκεύτηκε."]).join(" ") }); return; }
     const st = r.status ? STATUS_LABEL[r.status].label : "";
-    setMsg({ tone: "ok", text: intent === "publish" ? (r.status === "pending" ? `Στάλθηκε για έγκριση (${r.approval?.join(", ")}).` : `Δημοσιεύτηκε · ${st}. Η βιτρίνα ενημερώνεται.`) : `Αποθηκεύτηκε · ${st}.` });
+    // η σελίδα της προσφοράς φτιάχνεται μόνη της στην πρώτη αποθήκευση — ο διαχειριστής μαθαίνει τη διεύθυνσή της εδώ
+    const land = r.landingSlug ? ` Σελίδα προσφοράς: /prosfores/${r.landingSlug}${intent === "publish" ? "" : " (πρόχειρη, δημοσιεύεται μαζί με την προσφορά)"}.` : "";
+    setMsg({ tone: "ok", text: (intent === "publish" ? (r.status === "pending" ? `Στάλθηκε για έγκριση (${r.approval?.join(", ")}).` : `Δημοσιεύτηκε · ${st}. Η βιτρίνα ενημερώνεται.`) : `Αποθηκεύτηκε · ${st}.`) + land });
     if (!d.id && r.id) router.replace(`/admin/prosfores/${r.id}?step=${step}`);
     else router.refresh();
     if (r.id) set({ id: r.id });
