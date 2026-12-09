@@ -168,6 +168,7 @@ model Variant {
   stock      StoreStock[]
   cartLines  CartLine[]
   orderLines OrderLine[]
+  partnerLinks PartnerProductLink[]
   updatedAt  DateTime       @updatedAt
 
   @@index([productId])
@@ -975,6 +976,7 @@ model Partner {
   logs        PartnerLog[]
   restocks    PartnerRestock[]
   interests   PartnerInterest[]
+  productLinks PartnerProductLink[]
   /// Εξυπηρέτηση παραγγελιών eshop: { zips, homeDelivery, bulkyOk, installs, eta, maxKm, routeDays } (lib/delivery/routing)
   delivery    Json?
   /// Το πρακτορείο όπου ο οδηγός μας αφήνει τα προϊόντα του συνεργάτη (Carrier με role «agency»)
@@ -1164,6 +1166,36 @@ model PartnerLog {
 
 /// Αίτημα αναπλήρωσης αποθέματος από τη μαμά εταιρία, που κάνει το μέλος από μια παραγγελία του eshop στην πύλη.
 /// Με την έγκριση γίνεται παραγγελία αναπλήρωσης (ίδια εγγραφή, status approved)· το SoftOne αργότερα.
+/// Φάση 2 B2B: συσχέτιση κωδικών συνεργάτη ↔ καταλόγου Euronics. Ο κατάλογος (Product/Variant) είναι η πηγή αλήθειας·
+/// εδώ κρατάμε μόνο «ο κωδικός Χ του συνεργάτη = το δικό μας variant Ψ». SQL: prisma/sql/2026-12-08-partner-product-link.sql
+model PartnerProductLink {
+  id          String    @id @default(cuid())
+  partnerId   String
+  partner     Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  /// κωδικός του συνεργάτη όπως έρχεται από τη σύνδεσή του (StockState.externalSku)
+  externalSku String
+  /// ό,τι είδαμε στο feed του για αυτόν τον κωδικό (για να κρίνει ο άνθρωπος)
+  ean         String?
+  mpn         String?
+  brand       String?
+  title       String?
+  /// σε pending = η πρότασή μας· σε auto/approved = η συσχέτιση· σε rejected = αγνοείται
+  variantId   String?
+  variant     Variant?  @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  /// auto (σίγουρη αυτόματη) | pending (περιμένει άνθρωπο) | approved | rejected (δεν υπάρχει στον κατάλογο)
+  status      String    @default("pending")
+  /// πώς βρέθηκε: ean | code | mpn | manual
+  method      String?
+  decidedBy   String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([partnerId, externalSku])
+  @@index([partnerId, status])
+  @@index([variantId])
+}
+
 model PartnerRestock {
   id            String    @id @default(cuid())
   /// ΑΝ-YYYYMMDD-NNN

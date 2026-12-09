@@ -253,3 +253,44 @@ export async function deletePartner(id: string) {
   revalidatePath("/admin/synergates", "layout");
   return { ok: true as const };
 }
+
+// ---------- Αντιστοίχιση κωδικών (PartnerProductLink) ----------
+
+/** Τρέχει την αυτόματη αντιστοίχιση κωδικών για έναν συνεργάτη από το απόθεμα της μηχανής. */
+export async function runPartnerMatching(partnerId: string) {
+  const user = await requirePermission("stores.partners.write");
+  const { runMatching } = await import("@/lib/partner-portal/matching");
+  const r = await runMatching(partnerId, user.id);
+  if (r.ok) revalidatePath("/admin/synergates/antistoixisi");
+  return r;
+}
+
+/** Απόφαση ανθρώπου σε μια συσχέτιση: έγκριση (με variant) ή απόρριψη («δεν υπάρχει στον κατάλογο»). */
+export async function decidePartnerLink(id: string, action: "approve" | "reject", variantId?: string) {
+  const user = await requirePermission("stores.partners.write");
+  const link = await db.partnerProductLink.findUnique({ where: { id }, select: { status: true, variantId: true, partnerId: true, externalSku: true } });
+  if (!link) return { ok: false as const, error: "Η συσχέτιση δεν βρέθηκε" };
+  const vid = action === "approve" ? (variantId ?? link.variantId) : null;
+  if (action === "approve") {
+    if (!vid) return { ok: false as const, error: "Διάλεξε προϊόν του καταλόγου" };
+    const v = await db.variant.findUnique({ where: { id: vid }, select: { id: true } });
+    if (!v) return { ok: false as const, error: "Το προϊόν δεν βρέθηκε στον κατάλογο" };
+  }
+  await db.partnerProductLink.update({ where: { id }, data: { status: action === "approve" ? "approved" : "rejected", variantId: vid, method: action === "approve" && variantId && variantId !== link.variantId ? "manual" : undefined, decidedBy: user.id, decidedAt: new Date() } });
+  await audit(user.id, `b2b.link.${action}`, "PartnerProductLink", id, { status: link.status, variantId: link.variantId }, { status: action === "approve" ? "approved" : "rejected", variantId: vid });
+  revalidatePath("/admin/synergates/antistoixisi");
+  return { ok: true as const };
+}
+
+/** Αναζήτηση στον κατάλογο για χειροκίνητη συσχέτιση: κωδικός, EAN ή τίτλος. */
+export async function searchCatalogForLink(q: string) {
+  await requirePermission("stores.partners.read");
+  const term = q.trim();
+  if (term.length < 2) return [];
+  const rows = await db.variant.findMany({
+    where: { OR: [{ erpCode: term }, { product: { OR: [{ ean: term }, { sku: term }, { title: { contains: term, mode: "insensitive" } }] } }] },
+    take: 8,
+    select: { id: true, erpCode: true, product: { select: { title: true, ean: true, brand: { select: { name: true } } } } },
+  });
+  return rows.map((v) => ({ variantId: v.id, erpCode: v.erpCode, title: v.product.title, ean: v.product.ean, brand: v.product.brand.name }));
+}

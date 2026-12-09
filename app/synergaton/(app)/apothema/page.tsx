@@ -67,17 +67,24 @@ export default async function StockOverviewPage({ searchParams }: { searchParams
     const low = lowRes.ok ? lowRes.data.rows.filter((r) => r.qty <= LOW) : [];
     const skus = [...new Set(low.map((r) => r.externalSku))];
     const eans = [...new Set(low.map((r) => r.ean).filter((x): x is string => !!x))];
-    const [byCode, byEan] = await Promise.all([
+    // πρώτα οι εγκεκριμένες συσχετίσεις (PartnerProductLink), μετά ζωντανό ταίριασμα EAN/κωδικού για ό,τι δεν έχει κριθεί
+    const [links, byCode, byEan] = await Promise.all([
+      skus.length ? db.partnerProductLink.findMany({ where: { partnerId: u.partner.id, externalSku: { in: skus }, status: { in: ["auto", "approved", "rejected"] } }, select: { externalSku: true, status: true, variant: { select: { id: true, erpCode: true, product: { select: { title: true } } } } } }) : [],
       skus.length ? db.variant.findMany({ where: { erpCode: { in: skus } }, select: { id: true, erpCode: true, product: { select: { title: true } } } }) : [],
       eans.length ? db.product.findMany({ where: { ean: { in: eans } }, select: { ean: true, title: true, variants: { select: { id: true, erpCode: true } } } }) : [],
     ]);
+    const linkMap = new Map(links.map((l) => [l.externalSku, l]));
     const codeMap = new Map(byCode.map((v) => [v.erpCode, { variantId: v.id, erpCode: v.erpCode, title: v.product.title }]));
     const eanMap = new Map(byEan.filter((p) => p.variants.length === 1).map((p) => [p.ean!, { variantId: p.variants[0].id, erpCode: p.variants[0].erpCode, title: p.title }]));
     const items: RefillItem[] = [];
     const seen = new Set<string>();
     let unmatched = 0;
     for (const r of low) {
-      const m = codeMap.get(r.externalSku) ?? (r.ean ? eanMap.get(r.ean) : undefined);
+      const link = linkMap.get(r.externalSku);
+      if (link?.status === "rejected") continue; // κρίθηκε «δεν υπάρχει στον κατάλογο»
+      const m = link?.variant
+        ? { variantId: link.variant.id, erpCode: link.variant.erpCode, title: link.variant.product.title }
+        : codeMap.get(r.externalSku) ?? (r.ean ? eanMap.get(r.ean) : undefined);
       if (!m) { unmatched++; continue; }
       if (seen.has(m.variantId)) continue;
       seen.add(m.variantId);
