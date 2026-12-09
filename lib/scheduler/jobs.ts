@@ -117,6 +117,10 @@ export const JOBS: JobDef[] = [
     key: "b2b-stock-health", label: "Έλεγχος αποθέματος συνεργατών σε διάθεση (φρεσκάδα, καραντίνες) + email στο προσωπικό", schedule: { everyMin: 15 }, group: "b2b-stock", maxMin: 10,
     run: async () => (await import("@/lib/partner-portal/stock-health")).runStockHealth(),
   },
+  {
+    key: "b2b-restock", label: "Αυτόματη αναπλήρωση συνεργατών από τη μαμά εταιρία (προτάσεις/αιτήματα βάσει κανόνων & αποθέματος)", schedule: { dailyAt: [7, 0] }, group: "b2b-stock", maxMin: 15,
+    run: async () => (await import("@/lib/partner-portal/auto-restock")).runAutoRestock(),
+  },
 ];
 
 export const jobByKey = (key: string) => JOBS.find((j) => j.key === key);

@@ -21,7 +21,7 @@ import { askErmis, type ErmisReply, type ErmisTurn } from "@/lib/partner-portal/
 import { distanceKm, geocodeAddress } from "@/lib/stores/geocode";
 import { lookupAfm } from "@/lib/aade/vat";
 import { foldGreek } from "@/lib/geo/regions";
-import { cancelRestock, createRestock, createStockRestock } from "@/lib/partner-portal/restock";
+import { cancelRestock, confirmRestockProposal as confirmRestockProposal_, createRestock, createStockRestock } from "@/lib/partner-portal/restock";
 
 type Fail = { ok: false; error: string; fields?: Record<string, string> };
 
@@ -413,6 +413,14 @@ export async function syncConnectionNow(id: string) {
 export async function withdrawRestock(id: string) {
   const u = await me();
   const r = await cancelRestock(u.partner.id, u.accountId, id);
+  if (r.ok) refresh();
+  return r;
+}
+
+/** Ο συνεργάτης επιβεβαιώνει μια αυτόματη πρόταση αναπλήρωσης → στέλνεται στην Euronics. */
+export async function confirmRestockProposal(id: string) {
+  const u = await me();
+  const r = await confirmRestockProposal_(u.partner.id, u.accountId, id);
   if (r.ok) refresh();
   return r;
 }

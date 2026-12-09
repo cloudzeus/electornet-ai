@@ -306,3 +306,36 @@ export async function setPartnerLiveStock(partnerId: string, on: boolean) {
   revalidatePath("/admin/synergates/antistoixisi");
   return { ok: true as const };
 }
+
+/** Λειτουργία αυτόματης αναπλήρωσης ανά συνεργάτη (κεντρικός διαχειριστής): off | propose | auto. */
+export async function setPartnerAutoRestock(partnerId: string, mode: "off" | "propose" | "auto") {
+  const user = await requirePermission("stores.partners.write");
+  if (!["off", "propose", "auto"].includes(mode)) return { ok: false as const, error: "Άγνωστη λειτουργία" };
+  const p = await db.partner.findUnique({ where: { id: partnerId }, select: { autoRestock: true } });
+  if (!p) return { ok: false as const, error: "Ο συνεργάτης δεν βρέθηκε" };
+  await db.partner.update({ where: { id: partnerId }, data: { autoRestock: mode } });
+  await audit(user.id, "b2b.partner.auto-restock", "Partner", partnerId, { autoRestock: p.autoRestock }, { autoRestock: mode });
+  revalidatePath("/admin/synergates/antistoixisi");
+  return { ok: true as const };
+}
+
+/** Μαζικός ορισμός ορίων αναπλήρωσης σε όλα τα αντιστοιχισμένα προϊόντα του συνεργάτη, στο ενεργό κατάστημά του. */
+export async function bulkSetRestockRules(partnerId: string, minQty: number, targetQty: number) {
+  const user = await requirePermission("stores.partners.write");
+  const min = Math.max(0, Math.floor(Number(minQty) || 0));
+  const target = Math.max(min + 1, Math.floor(Number(targetQty) || 0));
+  const store = await db.store.findFirst({ where: { partnerId, active: true }, select: { id: true } });
+  if (!store) return { ok: false as const, error: "Ο συνεργάτης δεν έχει ενεργό κατάστημα" };
+  const links = await db.partnerProductLink.findMany({ where: { partnerId, status: { in: ["auto", "approved"] }, variantId: { not: null } }, select: { variantId: true } });
+  if (!links.length) return { ok: false as const, error: "Καμία αντιστοίχιση — τρέξε πρώτα την αντιστοίχιση" };
+  for (let i = 0; i < links.length; i += 50) {
+    await db.$transaction(links.slice(i, i + 50).map((l) => db.restockRule.upsert({
+      where: { storeId_variantId: { storeId: store.id, variantId: l.variantId! } },
+      create: { partnerId, storeId: store.id, variantId: l.variantId!, minQty: min, targetQty: target, active: true },
+      update: { minQty: min, targetQty: target, active: true },
+    })));
+  }
+  await audit(user.id, "b2b.restock.bulk-rules", "Partner", partnerId, null, { count: links.length, minQty: min, targetQty: target });
+  revalidatePath("/admin/synergates/antistoixisi");
+  return { ok: true as const, count: links.length };
+}

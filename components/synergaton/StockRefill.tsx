@@ -2,12 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { MapPin, PackagePlus, Truck, Zap } from "lucide-react";
-import { requestStockRestock, withdrawRestock } from "@/app/synergaton/actions";
+import { confirmRestockProposal, requestStockRestock, withdrawRestock } from "@/app/synergaton/actions";
 import { MAX_QTY, SHIP_MODE, type ShipMode } from "@/lib/partner-portal/restock-model";
 import { Badge, btn, Callout } from "./ui";
 
 export type RefillItem = { variantId: string; title: string; erpCode: string; stockQty: number; suggested: number };
-type OpenRestock = { id: string; number: string; statusLabel: string; statusTone: "good" | "bad" | "warn" | "info" | "neutral"; canCancel: boolean };
+type OpenRestock = { id: string; number: string; statusLabel: string; statusTone: "good" | "bad" | "warn" | "info" | "neutral"; canCancel: boolean; canConfirm: boolean };
 
 /**
  * Αναπλήρωση από την Euronics χωρίς παραγγελία (manual τρόπος): τα προϊόντα με λίγο/καθόλου απόθεμα
@@ -26,11 +26,18 @@ export function StockRefill({ items, open }: { items: RefillItem[]; open: OpenRe
   if (open) {
     return (
       <Callout
-        tone="info"
-        title={<>Έχετε ήδη ανοιχτό αίτημα αναπλήρωσης <b>{open.number}</b> <Badge tone={open.statusTone}>{open.statusLabel}</Badge></>}
-        action={open.canCancel ? <button type="button" disabled={pending} onClick={() => start(async () => { const r = await withdrawRestock(open.id); if (!r.ok) setError(r.error); })} className={btn("ghost", "sm")}>Ακύρωση αιτήματος</button> : undefined}
+        tone={open.canConfirm ? "info" : "info"}
+        title={<>{open.canConfirm ? "Πρόταση αναπλήρωσης" : "Έχετε ήδη ανοιχτό αίτημα αναπλήρωσης"} <b>{open.number}</b> <Badge tone={open.statusTone}>{open.statusLabel}</Badge></>}
+        action={
+          open.canConfirm
+            ? <span className="flex flex-wrap gap-2">
+                <button type="button" disabled={pending} onClick={() => start(async () => { const r = await confirmRestockProposal(open.id); if (!r.ok) setError(r.error); })} className={btn("primary", "sm")}>Επιβεβαίωση & αποστολή</button>
+                <button type="button" disabled={pending} onClick={() => start(async () => { const r = await withdrawRestock(open.id); if (!r.ok) setError(r.error); })} className={btn("ghost", "sm")}>Απόρριψη</button>
+              </span>
+            : open.canCancel ? <button type="button" disabled={pending} onClick={() => start(async () => { const r = await withdrawRestock(open.id); if (!r.ok) setError(r.error); })} className={btn("ghost", "sm")}>Ακύρωση αιτήματος</button> : undefined
+        }
       >
-        {error ?? "Νέο αίτημα μπορείτε να στείλετε μόλις απαντηθεί ή ακυρωθεί."}
+        {error ?? (open.canConfirm ? "Το σύστημα πρότεινε αναπλήρωση με βάση το απόθεμά σας. Επιβεβαιώστε για να σταλεί στην Euronics." : "Νέο αίτημα μπορείτε να στείλετε μόλις απαντηθεί ή ακυρωθεί.")}
       </Callout>
     );
   }

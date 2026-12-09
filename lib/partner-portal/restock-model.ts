@@ -1,11 +1,12 @@
 /** Αιτήματα αναπλήρωσης αποθέματος (πύλη ↔ διαχείριση): καταστάσεις, τρόποι αποστολής, γραμμές. Χωρίς server-only — τα χρησιμοποιούν και client components. */
 
-export type RestockStatus = "requested" | "approved" | "ready" | "shipped" | "rejected" | "cancelled";
+export type RestockStatus = "proposed" | "requested" | "approved" | "ready" | "shipped" | "rejected" | "cancelled";
 export type ShipMode = "bulk" | "express" | "pickup";
 export type RestockLine = { variantId: string; erpCode: string | null; title: string; qty: number };
 type Tone = "neutral" | "info" | "good" | "warn" | "bad";
 
 export const RESTOCK_STATUS: Record<RestockStatus, { label: string; tone: Tone; help: string }> = {
+  proposed: { label: "Πρόταση — θέλει επιβεβαίωση", tone: "info", help: "Το σύστημα πρότεινε αναπλήρωση με βάση το απόθεμά σας. Επιβεβαιώστε για να σταλεί στην Euronics." },
   requested: { label: "Αναμένει έγκριση", tone: "warn", help: "Το αίτημα στάλθηκε στην Euronics." },
   approved: { label: "Εγκρίθηκε", tone: "info", help: "Έγινε παραγγελία αναπλήρωσης· ετοιμάζεται." },
   ready: { label: "Έτοιμο για παραλαβή", tone: "good", help: "Περιμένει στο κατάστημα παραλαβής." },
@@ -28,5 +29,5 @@ export function restockStatusOf(status: string, mode?: ShipMode) {
 }
 export const linesOf = (v: unknown): RestockLine[] => (Array.isArray(v) ? (v as RestockLine[]).filter((l) => l && typeof l.title === "string" && Number(l.qty) > 0) : []);
 /** Ανοιχτό αίτημα = δεν μπορεί να γίνει δεύτερο για την ίδια παραγγελία. */
-export const OPEN_RESTOCK: RestockStatus[] = ["requested", "approved", "ready"];
+export const OPEN_RESTOCK: RestockStatus[] = ["proposed", "requested", "approved", "ready"];
 export const MAX_QTY = 99;

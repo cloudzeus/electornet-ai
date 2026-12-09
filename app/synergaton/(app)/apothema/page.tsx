@@ -61,7 +61,7 @@ export default async function StockOverviewPage({ searchParams }: { searchParams
   const info = connTypeInfo(conn.type);
 
   // Αναπλήρωση (manual τρόπος): τα λίγα/εξαντλημένα, αντιστοιχισμένα στον κατάλογο της Euronics
-  let refill: { items: RefillItem[]; unmatched: number; open: { id: string; number: string; statusLabel: string; statusTone: "good" | "bad" | "warn" | "info" | "neutral"; canCancel: boolean } | null } | null = null;
+  let refill: { items: RefillItem[]; unmatched: number; open: { id: string; number: string; statusLabel: string; statusTone: "good" | "bad" | "warn" | "info" | "neutral"; canCancel: boolean; canConfirm: boolean } | null } | null = null;
   if (conn.type === "manual" && totals.products > 0) {
     const lowRes = await engine.stock(conn.id, { limit: 200 }); // ταξινομημένα με τα μηδενικά πρώτα
     const low = lowRes.ok ? lowRes.data.rows.filter((r) => r.qty <= LOW) : [];
@@ -92,7 +92,7 @@ export default async function StockOverviewPage({ searchParams }: { searchParams
     }
     const o = await db.partnerRestock.findFirst({ where: { partnerId: u.partner.id, orderId: null, status: { in: OPEN_RESTOCK } }, select: { id: true, number: true, status: true, shipMode: true, approvedMode: true } });
     const st = o ? restockStatusOf(o.status, modeOf(o)) : null;
-    refill = { items, unmatched, open: o && st ? { id: o.id, number: o.number, statusLabel: st.label, statusTone: st.tone, canCancel: o.status === "requested" } : null };
+    refill = { items, unmatched, open: o && st ? { id: o.id, number: o.number, statusLabel: st.label, statusTone: st.tone, canCancel: o.status === "requested", canConfirm: o.status === "proposed" } : null };
   }
 
   return (

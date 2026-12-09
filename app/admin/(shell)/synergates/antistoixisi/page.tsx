@@ -5,6 +5,7 @@ import { can } from "@/lib/rbac/permissions";
 import { db } from "@/lib/db";
 import { LinkDecision, MatchRunButton, type PendingLink } from "@/components/admin/partners/LinkDecision";
 import { LiveStockGate } from "@/components/admin/partners/LiveStockGate";
+import { AutoRestockControl } from "@/components/admin/partners/AutoRestockControl";
 import { partnerReadiness } from "@/lib/partner-portal/stock-readiness";
 
 export const metadata = { title: "Αντιστοίχιση κωδικών συνεργατών" };
@@ -19,7 +20,7 @@ export default async function MatchingAdmin({ searchParams }: { searchParams: Pr
   const { p } = await searchParams;
 
   const [partners, counts] = await Promise.all([
-    db.partner.findMany({ where: { connections: { some: {} } }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true, liveStock: true } }),
+    db.partner.findMany({ where: { connections: { some: {} } }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true, liveStock: true, autoRestock: true } }),
     db.partnerProductLink.groupBy({ by: ["partnerId", "status"], _count: { _all: true } }),
   ]);
   const byPartner = new Map<string, Record<string, number>>();
@@ -38,6 +39,7 @@ export default async function MatchingAdmin({ searchParams }: { searchParams: Pr
       }))
     : { products: 0, out: 0 };
   const readiness = sel ? await partnerReadiness(sel.id) : null;
+  const ruleCount = sel ? await db.restockRule.count({ where: { partnerId: sel.id, active: true } }) : 0;
   const pending: PendingLink[] = sel
     ? (await db.partnerProductLink.findMany({
         where: { partnerId: sel.id, status: "pending" },
@@ -88,6 +90,8 @@ export default async function MatchingAdmin({ searchParams }: { searchParams: Pr
           r={{ matchPct: readiness.matchPct, matched: readiness.matched, resolvable: readiness.resolvable, lastSeen: readiness.lastSeen?.toISOString() ?? null, cleanStreak: readiness.cleanStreak, fails7d: readiness.fails7d, criteria: readiness.criteria, ready: readiness.ready }}
         />
       )}
+
+      {sel && <AutoRestockControl partnerId={sel.id} mode={sel.autoRestock} rules={ruleCount} canWrite={canWrite} />}
 
       {sel && pending.length > 0 && (
         <section data-help="match.pending" className="rounded-xl border border-eu-line bg-white min-w-0" aria-label="Για έλεγχο">

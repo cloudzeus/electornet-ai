@@ -170,6 +170,7 @@ model Variant {
   orderLines OrderLine[]
   partnerLinks PartnerProductLink[]
   availability StoreAvailability[]
+  restockRules RestockRule[]
   updatedAt  DateTime       @updatedAt
 
   @@index([productId])
@@ -221,6 +222,26 @@ model StoreAvailability {
   @@index([storeId])
   @@index([partnerId])
   @@index([variantId, shadow, state])
+}
+
+/// Φάση 2 B2B: κανόνας αυτόματης αναπλήρωσης ανά προϊόν/κατάστημα συνεργάτη. Όταν το StoreAvailability ≤ minQty και
+/// υπάρχει κεντρικό απόθεμα → πρόταση για qty = targetQty − τρέχον. SQL: prisma/sql/2026-12-09-restock-rule.sql
+model RestockRule {
+  id        String   @id @default(cuid())
+  partnerId String
+  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  variantId String
+  variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  minQty    Int      @default(1)
+  targetQty Int      @default(2)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([storeId, variantId])
+  @@index([partnerId, active])
 }
 
 model Media {
@@ -910,6 +931,7 @@ model Store {
   sort           Int              @default(0)
   stock          StoreStock[]
   availability   StoreAvailability[]
+  restockRules   RestockRule[]
   orders         Order[]
   restocks       PartnerRestock[] @relation("RestockStore")
   restockPickups PartnerRestock[] @relation("RestockPickupStore")
@@ -991,6 +1013,9 @@ model Partner {
   cooperating Boolean             @default(true)
   /// Φάση 2 B2B: «Έναρξη διάθεσης» — ο κεντρικός διαχειριστής εγκρίνει να φαίνεται το απόθεμα αυτού του συνεργάτη στους πελάτες. Η προβολή γίνεται ορατή (shadow=false) μόνο με αυτό + τον γενικό διακόπτη partnerLiveStock + φρέσκα δεδομένα.
   liveStock   Boolean             @default(false)
+  /// Φάση 2 B2B: αυτόματη αναπλήρωση από τη μαμά εταιρία. off = καμία· propose = γεννιέται πρόταση που επιβεβαιώνει ο συνεργάτης· auto = πάει κατευθείαν αίτημα. Η έγκριση της Euronics μένει πάντα χειροκίνητη.
+  autoRestock String              @default("off")
+  restockRules RestockRule[]
   notes       String?             @db.Text
   s1Data      Json?
   s1UpdatedAt DateTime?

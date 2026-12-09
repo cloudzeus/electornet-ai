@@ -77,7 +77,8 @@ export async function createStockRestock(input: { partnerId: string; accountId: 
 
 /** Ακύρωση από το μέλος — μόνο όσο αναμένει έγκριση. */
 export async function cancelRestock(partnerId: string, accountId: string, id: string): Promise<Result> {
-  const r = await db.partnerRestock.updateMany({ where: { id, partnerId, status: "requested" }, data: { status: "cancelled" } });
+  // «requested» = ακύρωση αιτήματος· «proposed» = απόρριψη αυτόματης πρότασης
+  const r = await db.partnerRestock.updateMany({ where: { id, partnerId, status: { in: ["requested", "proposed"] } }, data: { status: "cancelled" } });
   if (!r.count) return { ok: false, error: "Το αίτημα δεν μπορεί πια να ακυρωθεί." };
   await portalLog(partnerId, "restock", true, "Ακύρωση αιτήματος αναπλήρωσης από το μέλος", { accountId, detail: { restockId: id } });
   return { ok: true };
@@ -184,3 +185,36 @@ export const unseenRestocks = (partnerId: string) =>
 
 export const markRestocksSeen = (partnerId: string, ids: string[]) =>
   ids.length ? db.partnerRestock.updateMany({ where: { partnerId, id: { in: ids }, seenAt: null }, data: { seenAt: new Date() } }) : Promise.resolve({ count: 0 });
+
+/**
+ * Αυτόματη αναπλήρωση (βήμα 7): δημιουργεί ή συγχωνεύει ΕΝΑ ανοιχτό αίτημα ανά κατάστημα. propose → κατάσταση
+ * "proposed" (ο συνεργάτης το επιβεβαιώνει)· auto → "requested" (πάει κατευθείαν). Αν υπάρχει ανοιχτό που ΔΕΝ είναι
+ * "proposed" (ήδη στάλθηκε), δεν το αγγίζει. Οι νέες γραμμές συγχωνεύονται ανά variantId (νέα τιμή υπερισχύει).
+ */
+export async function upsertAutoRestock(input: { partnerId: string; storeId: string; lines: RestockLine[]; mode: "propose" | "auto" }): Promise<{ number: string; merged: boolean } | null> {
+  const targetStatus = input.mode === "auto" ? "requested" : "proposed";
+  return db.$transaction(async (tx) => {
+    const open = await tx.partnerRestock.findFirst({ where: { partnerId: input.partnerId, storeId: input.storeId, orderId: null, status: { in: OPEN_RESTOCK } }, select: { id: true, number: true, status: true, lines: true } });
+    if (open && open.status !== "proposed") return null; // ήδη στάλθηκε/εγκρίθηκε — ένα ανοιχτό ανά κατάστημα
+    const byId = new Map(linesOf(open?.lines).map((l) => [l.variantId, l]));
+    for (const l of input.lines) byId.set(l.variantId, l);
+    const lines = [...byId.values()];
+    if (!lines.length) return null;
+    if (open) {
+      await tx.partnerRestock.update({ where: { id: open.id }, data: { lines: lines as unknown as Prisma.InputJsonValue, status: targetStatus, shipMode: "bulk" } });
+      return { number: open.number, merged: true };
+    }
+    const number = await nextNumber(tx);
+    const r = await tx.partnerRestock.create({ data: { number, partnerId: input.partnerId, storeId: input.storeId, lines: lines as unknown as Prisma.InputJsonValue, shipMode: "bulk", status: targetStatus } });
+    return { number: r.number, merged: false };
+  });
+}
+
+/** Ο συνεργάτης επιβεβαιώνει μια πρόταση αυτόματης αναπλήρωσης → στέλνεται στην Euronics (requested). */
+export async function confirmRestockProposal(partnerId: string, accountId: string, id: string): Promise<Result<{ number: string }>> {
+  const r = await db.partnerRestock.findFirst({ where: { id, partnerId, status: "proposed" }, select: { number: true } });
+  if (!r) return { ok: false, error: "Η πρόταση δεν υπάρχει πια." };
+  await db.partnerRestock.update({ where: { id }, data: { status: "requested" } });
+  await portalLog(partnerId, "restock", true, `Επιβεβαίωση πρότασης αναπλήρωσης ${r.number} → στάλθηκε στην Euronics`, { accountId, detail: { restockId: id } });
+  return { ok: true, number: r.number };
+}
