@@ -26,7 +26,7 @@ export async function HomeZones({ focus }: { focus?: string }) {
     guides: { options: articles.map((g) => ({ key: g.slug, title: g.title, subtitle: g.excerpt, image: g.image ?? null })), defaults: guideDefaults(articles.map((g) => g.slug)) },
   };
   const services = serviceList.map((s) => ({ slug: s.slug, title: s.title, blurb: s.blurb, priceFrom: s.priceFrom ?? null }));
-  const live = { heroDeal, slides: slides.length, autoDeals: auto?.source === "auto" ? auto.products.length : 0 };
+  const live = { heroDeal, slides: slides.length, autoDeals: auto?.source === "auto" ? auto.products.length : 0, heroImage: slides[0]?.image ?? null };
   // οι κατηγορίες του καταλόγου (έως 3 επίπεδα) για το πλέγμα κατηγοριών
   const categories: { id: string; slug: string; name: string; label: string; count: number; depth: number }[] = [];
   const walk = (n: CatNode, trail: string[]) => { const t = [...trail, n.name]; categories.push({ id: n.id, slug: n.slug, name: n.name, label: t.join(" › "), count: n.count, depth: n.depth }); if (n.depth < 2) n.children.forEach((c) => walk(c, t)); };

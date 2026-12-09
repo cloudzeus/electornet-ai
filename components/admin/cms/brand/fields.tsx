@@ -52,7 +52,7 @@ export function MediaUrl({ label, value, onChange, help, kind = "image" }: { lab
         {sThumb.node}
         <span className={`size-12 rounded-lg border border-eu-line bg-eu-surface bg-center bg-contain bg-no-repeat ${sThumb.className}`} aria-hidden />
         <input id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder="https://euronics.b-cdn.net/…" spellCheck={false} className={`${inputCls} font-mono text-[length:var(--fs-14)]`} />
-        <button type="button" onClick={() => setOpen(true)} className="col-span-2 @md:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-eu-navy text-eu-navy px-4 min-h-11 font-bold text-[length:var(--fs-14)] hover:bg-eu-navy hover:text-white"><Images className="size-4" aria-hidden /> Επιλογή</button>
+        <button type="button" onClick={() => setOpen(true)} className="col-span-2 @md:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-eu-navy text-eu-navy px-4 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] hover:bg-eu-navy hover:text-white"><Images className="size-4" aria-hidden /> Επιλογή</button>
       </div>
       {help && <span className="text-eu-muted text-[length:var(--fs-13)] leading-snug">{help}</span>}
       {open && <ImagePickerDialog kind={kind} current={value} onPick={onChange} onClose={() => setOpen(false)} />}

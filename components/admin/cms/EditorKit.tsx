@@ -245,14 +245,17 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
   useEffect(() => {
     const d = frame.current?.contentDocument;
     if (!d || !ready) return;
-    d.querySelectorAll(`[${attr}]`).forEach((n) => { (n as HTMLElement).style.outline = ""; (n as HTMLElement).style.outlineOffset = ""; });
+    d.querySelectorAll(`[${attr}]`).forEach((n) => { const e = n as HTMLElement; e.style.outline = ""; e.style.outlineOffset = ""; e.style.boxShadow = ""; e.style.zIndex = ""; });
     const el = focus ? (d.querySelector(`[${attr}="${focus}"]`) as HTMLElement | null) : null;
     // το επιλεγμένο δεν υπάρχει (κρυφό, κενό, άλλη συσκευή) ή δεν φαίνεται σε αυτή τη συσκευή → μήνυμα αντί για σιωπή
     const gone = !!focus && (!el || el.offsetParent === null || el.getBoundingClientRect().height < 2);
     queueMicrotask(() => setMissing(gone));
     if (!focus) lastFocus.current = null;
     if (!focus || !el || gone) return;
-    el.style.outline = "4px solid #1d428a"; el.style.outlineOffset = "-4px";
+    // ίδιο εφέ με το «δείξε μου»: κίτρινο πλαίσιο ΚΑΙ σβήσιμο της υπόλοιπης σελίδας. Σκέτο περίγραμμα χανόταν —
+    // το navy πάνω στα μπλε εικαστικά, και το κίτρινο μέσα στα κίτρινα φωτάκια, με την προεπισκόπηση σμικρυμένη στο ~70 %.
+    el.style.outline = "8px solid #f5b400"; el.style.outlineOffset = "-8px";
+    el.style.boxShadow = "0 0 0 9999px rgba(11,31,77,.22)"; el.style.zIndex = "1";
     const w = d.defaultView;
     if (lastFocus.current === focus && w) w.scrollTo({ top: keptY.current, behavior: "auto" }); // ίδια ζώνη μετά από αλλαγή: μένει εκεί που ήταν
     else scrollIn(el, false); // νέα επιλογή: κύλιση στη ζώνη

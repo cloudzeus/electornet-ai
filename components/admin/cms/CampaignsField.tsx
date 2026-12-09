@@ -9,7 +9,7 @@ import { sx } from "@/components/ui/sx";
 export type Campaign = { id: string; brand: string; title: string; text: string; cta: string; href: string; image: string; alt: string; hidden?: boolean };
 
 /** Μικρογραφία ως background-image (το URL από δεδομένα → sx· το CSP δεν επιτρέπει style attributes). */
-function Thumb({ url, className }: { url?: string | null; className: string }) {
+export function Thumb({ url, className }: { url?: string | null; className: string }) {
   const t = sx(url ? { backgroundImage: `url("${url.replace(/"/g, "")}")` } : {});
   return <>{t.node}<span className={`${className} ${t.className}`} aria-hidden /></>;
 }

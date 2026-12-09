@@ -115,7 +115,7 @@ export function LookPanel({ value, onChange, groups = ["bg", "text", "space"], i
 
   return (
     <details data-help="look.panel" className="group/look rounded-2xl border border-eu-line bg-white" open={open0 || undefined}>
-      <summary className="list-none cursor-pointer flex items-center gap-2 px-3 @md:px-4 min-h-12">
+      <summary className="list-none cursor-pointer flex items-center gap-2 px-3 @md:px-4 min-h-12 md:min-h-10">
         <Palette className="size-5 shrink-0 text-eu-blue" aria-hidden />
         <span className="grid min-w-0"><span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Εμφάνιση</span><span className={`text-[length:var(--fs-13)] ${total ? "text-eu-ink-2 font-bold" : "text-eu-muted"}`}>{total ? `${total} ${total === 1 ? "δική σου ρύθμιση" : "δικές σου ρυθμίσεις"}` : `${groups.map((g) => (g === "bg" ? "φόντο" : g === "text" ? "χρώματα κειμένων" : "περιθώρια")).join(", ").replace(/^./, (c) => c.toUpperCase())} · όπως το σχέδιο`}</span></span>
         <ChevronDown className="ml-auto size-5 shrink-0 transition-transform group-open/look:rotate-180" aria-hidden />
@@ -124,7 +124,7 @@ export function LookPanel({ value, onChange, groups = ["bg", "text", "space"], i
         <div data-help="look.devices" className="grid gap-2">
           <div role="radiogroup" aria-label="Συσκευή" className="grid grid-cols-3 gap-1 rounded-2xl bg-eu-surface p-1">
             {DEVICES.map((d) => { const n = d.key === "desktop" ? 0 : lookCount(value, d.key); return (
-              <button key={d.key} type="button" role="radio" aria-checked={device === d.key} onClick={() => setDevice(d.key)} className={`grid justify-items-center gap-0.5 rounded-xl px-1 py-1.5 min-h-12 font-bold text-[length:var(--fs-13)] ${device === d.key ? "bg-eu-navy text-white" : "text-eu-ink-2 hover:bg-white"}`}>
+              <button key={d.key} type="button" role="radio" aria-checked={device === d.key} onClick={() => setDevice(d.key)} className={`grid justify-items-center gap-0.5 rounded-xl px-1 py-1.5 min-h-12 md:min-h-10 font-bold text-[length:var(--fs-13)] ${device === d.key ? "bg-eu-navy text-white" : "text-eu-ink-2 hover:bg-white"}`}>
                 <span className="inline-flex items-center gap-1.5"><d.icon className="size-4" aria-hidden />{d.label}</span>
                 <span className={`font-normal text-[length:var(--fs-12)] ${device === d.key ? "text-white/85" : "text-eu-muted"}`}>{n ? `${n} ${n === 1 ? "αλλαγή" : "αλλαγές"}` : d.where}</span>
               </button>
@@ -151,7 +151,7 @@ export function LookPanel({ value, onChange, groups = ["bg", "text", "space"], i
                 <legend className={`${legend} mb-1`}>Πώς απλώνεται η εικόνα</legend>
                 <div className="grid grid-cols-1 @sm:grid-cols-3 gap-2">
                   {FITS.map((o) => { const on = (f.bgFit ?? "cover") === o.value; const th = img ? sx({ backgroundImage: `url("${img}")`, backgroundSize: o.value === "cover" ? "cover" : o.value === "width" ? "100% auto" : o.value === "garland" ? "auto 34%" : "34% auto", backgroundRepeat: o.value === "tile" ? "repeat" : o.value === "garland" ? "repeat-x" : "no-repeat", backgroundPosition: o.value === "cover" ? "center" : o.value === "corner" ? "top right" : o.value === "corner-left" ? "top left" : "top center" }) : null; return (
-                    <button key={o.value} type="button" aria-pressed={on} onClick={() => put({ bgFit: o.value === "cover" ? undefined : o.value })} className={`grid gap-1 text-left rounded-xl border-2 p-2 min-h-11 ${on ? "border-eu-navy bg-eu-chip" : "border-eu-line hover:border-eu-navy/50"}`}>
+                    <button key={o.value} type="button" aria-pressed={on} onClick={() => put({ bgFit: o.value === "cover" ? undefined : o.value })} className={`grid gap-1 text-left rounded-xl border-2 p-2 min-h-11 md:min-h-9 ${on ? "border-eu-navy bg-eu-chip" : "border-eu-line hover:border-eu-navy/50"}`}>
                       {th?.node}
                       <span className={`h-12 rounded-lg bg-eu-navy grid place-items-center text-white ${th?.className ?? ""}`} aria-hidden>{!th && <o.icon className="size-5" />}</span>
                       <span className="font-bold text-eu-ink text-[length:var(--fs-13)]">{o.label}</span><span className={sub}>{o.help}</span>
@@ -165,7 +165,7 @@ export function LookPanel({ value, onChange, groups = ["bg", "text", "space"], i
                 <legend className={`${legend} mb-1`}>Μοτίβο</legend>
                 <div className="grid grid-cols-2 @sm:grid-cols-4 gap-2">
                   {PATTERNS.map(([p, label]) => { const th = sx(patternCss(p, "rgba(18,42,88,.4)")); return (
-                    <button key={p} type="button" aria-pressed={f.pattern === p} onClick={() => put({ pattern: p })} className={`grid gap-1 text-left rounded-xl border-2 p-2 min-h-11 ${f.pattern === p ? "border-eu-navy bg-eu-chip" : "border-eu-line hover:border-eu-navy/50"}`}>
+                    <button key={p} type="button" aria-pressed={f.pattern === p} onClick={() => put({ pattern: p })} className={`grid gap-1 text-left rounded-xl border-2 p-2 min-h-11 md:min-h-9 ${f.pattern === p ? "border-eu-navy bg-eu-chip" : "border-eu-line hover:border-eu-navy/50"}`}>
                       {th.node}<span className={`h-12 rounded-lg bg-eu-surface ${th.className}`} aria-hidden /><span className="font-bold text-eu-ink text-[length:var(--fs-13)]">{label}</span>
                     </button>
                   ); })}
@@ -202,7 +202,7 @@ export function LookPanel({ value, onChange, groups = ["bg", "text", "space"], i
                     <span className="font-bold text-eu-ink-2 text-[length:var(--fs-13)]">{s.label}</span>
                     <span className="flex items-center gap-1">
                       <button type="button" onClick={() => stepSide(s.key, -1)} disabled={!f[s.key]} aria-label={`Λιγότερο: ${s.label}`} className="size-11 shrink-0 grid place-items-center rounded-full border-2 border-eu-line hover:border-eu-navy disabled:opacity-30"><Minus className="size-4" aria-hidden /></button>
-                      <span className="relative min-w-0 flex-1"><input type="number" inputMode="numeric" min={0} max={160} step={8} value={f[s.key] ?? 0} onChange={(e) => setSide(s.key, Number(e.target.value) || 0)} aria-label={`Περιθώριο ${s.label.toLowerCase()} σε px`} className="w-full rounded-xl border-2 border-eu-line pl-2 pr-7 min-h-11 text-center tabular-nums bg-white text-[length:var(--fs-15)]" /><span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-eu-muted text-[length:var(--fs-12)]" aria-hidden>px</span></span>
+                      <span className="relative min-w-0 flex-1"><input type="number" inputMode="numeric" min={0} max={160} step={8} value={f[s.key] ?? 0} onChange={(e) => setSide(s.key, Number(e.target.value) || 0)} aria-label={`Περιθώριο ${s.label.toLowerCase()} σε px`} className="w-full rounded-xl border-2 border-eu-line pl-2 pr-7 min-h-11 md:min-h-9 text-center tabular-nums bg-white text-[length:var(--fs-15)]" /><span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-eu-muted text-[length:var(--fs-12)]" aria-hidden>px</span></span>
                       <button type="button" onClick={() => stepSide(s.key, 1)} disabled={(f[s.key] ?? 0) >= 160} aria-label={`Περισσότερο: ${s.label}`} className="size-11 shrink-0 grid place-items-center rounded-full border-2 border-eu-line hover:border-eu-navy disabled:opacity-30"><Plus className="size-4" aria-hidden /></button>
                     </span>
                   </div>
@@ -210,12 +210,12 @@ export function LookPanel({ value, onChange, groups = ["bg", "text", "space"], i
               </div>
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-1">
-              <label className="inline-flex items-center gap-2 min-h-11 text-eu-ink-2 text-[length:var(--fs-14)]"><input type="checkbox" checked={linkV} onChange={(e) => setLinkV(e.target.checked)} className="size-5 accent-eu-navy" />Ίδιο πάνω και κάτω</label>
-              <label className="inline-flex items-center gap-2 min-h-11 text-eu-ink-2 text-[length:var(--fs-14)]"><input type="checkbox" checked={linkH} onChange={(e) => setLinkH(e.target.checked)} className="size-5 accent-eu-navy" />Ίδιο αριστερά και δεξιά</label>
+              <label className="inline-flex items-center gap-2 min-h-11 md:min-h-9 text-eu-ink-2 text-[length:var(--fs-14)]"><input type="checkbox" checked={linkV} onChange={(e) => setLinkV(e.target.checked)} className="size-5 accent-eu-navy" />Ίδιο πάνω και κάτω</label>
+              <label className="inline-flex items-center gap-2 min-h-11 md:min-h-9 text-eu-ink-2 text-[length:var(--fs-14)]"><input type="checkbox" checked={linkH} onChange={(e) => setLinkH(e.target.checked)} className="size-5 accent-eu-navy" />Ίδιο αριστερά και δεξιά</label>
             </div>
             {inner && (
               <details data-help="zones.spacing" className="group/in rounded-xl bg-eu-surface">
-                <summary className="list-none cursor-pointer flex items-center gap-2 px-3 min-h-11 font-bold text-eu-ink-2 text-[length:var(--fs-14)]">Κενά μέσα στη ζώνη<ChevronDown className="ml-auto size-4 transition-transform group-open/in:rotate-180" aria-hidden /></summary>
+                <summary className="list-none cursor-pointer flex items-center gap-2 px-3 min-h-11 md:min-h-9 font-bold text-eu-ink-2 text-[length:var(--fs-14)]">Κενά μέσα στη ζώνη<ChevronDown className="ml-auto size-4 transition-transform group-open/in:rotate-180" aria-hidden /></summary>
                 <div className="grid gap-3 px-3 pb-3">
                   {([["headGap", "Τίτλος → περιεχόμενο", "Το κενό ανάμεσα στον τίτλο και σε ό,τι ακολουθεί."], ["padY", "Πάνω και κάτω, μέσα στο φόντο", "Το κενό πριν και μετά το περιεχόμενο, μέσα στη ζώνη."]] as const).map(([k, label, help]) => (
                     <div key={k} className="grid gap-1">

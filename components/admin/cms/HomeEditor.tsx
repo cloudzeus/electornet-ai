@@ -12,7 +12,7 @@ import { checkBlocks, type Issue } from "@/lib/cms/brand-store-check";
 import { normalizeHomeDoc, sectionDef, sectionLookGroups, type HomeDoc, type HomeSectionId } from "@/lib/cms/home-sections";
 import { blkKey, diffHome, flatten, rebuild, revertChange, stable, type HomeChange, type HomeItem } from "@/lib/cms/home-diff";
 import type { HealthIssue, HomeHealth } from "@/lib/cms/home-health";
-import type { Campaign } from "./CampaignsField";
+import { Thumb, type Campaign } from "./CampaignsField";
 import type { HomeReview } from "@/lib/cms/home-plans";
 import { campaignAltAction, homeHealthAction, publishHomeAction, revertHomeAction, saveHomeAction } from "@/app/admin/(shell)/cms/home/actions";
 import { HistoryDialog, KeysDialog, PlansDialog, PublishDialog, ShareDialog, type Noun } from "./EditorDialogs";
@@ -38,6 +38,19 @@ const SECTION_ICON: Record<HomeSectionId, LucideIcon> = { hero: GalleryHorizonta
 const itemIcon = (it: Item) => (it.kind === "section" ? SECTION_ICON[it.s.id] : BLOCK_ICON[it.b.type] ?? Package);
 const itemName = (it: Item) => (it.kind === "section" ? sectionDef(it.s.id)!.label : `${BLOCK_INFO[it.b.type].label}${it.b.title ? ` · ${it.b.title}` : ""}`);
 const visOf = (it: Item): Vis => (it.kind === "section" ? it.s : it.b);
+/** Η μικρογραφία της ζώνης: η εικόνα που δείχνει, αλλιώς η φωτογραφία του πρώτου προϊόντος της. Κενό = μένει το εικονίδιο. */
+function thumbOf(it: Item, info: Record<string, PickProduct>, live: HomeLive): string | null {
+  const pick = (o: Record<string, unknown> | undefined): string | null => {
+    if (!o) return null;
+    for (const k of ["image", "imageTablet", "imageMobile", "emblem"]) { const v = o[k]; if (typeof v === "string" && v) return v; }
+    if (Array.isArray(o.campaigns)) { const c = (o.campaigns as Campaign[]).find((x) => x?.image && !x.hidden); if (c) return c.image; }
+    if (Array.isArray(o.items)) { const i = (o.items as { image?: string }[]).find((x) => x?.image); if (i?.image) return i.image; }
+    if (Array.isArray(o.productIds)) { for (const id of o.productIds as string[]) { const img = info[id]?.image; if (img) return img; } }
+    return null;
+  };
+  if (it.kind === "section") return (it.s.id === "hero" ? live.heroImage ?? live.heroDeal?.image ?? null : null) ?? pick(it.s.props) ?? pick(it.s.look as Record<string, unknown> | undefined);
+  return pick(it.b as unknown as Record<string, unknown>);
+}
 /* ---------------- editor ---------------- */
 const PLAN: PlanRef = { kind: "home" };
 const NOUN: Noun = { the: "η αρχική", of: "της αρχικής", order: "Νέα σειρά ενοτήτων" };
@@ -209,7 +222,8 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
     />
   );
   const saveText = save === "saving" ? "Αποθήκευση…" : save === "pending" ? "Αλλαγές…" : save === "error" ? "Η αποθήκευση απέτυχε" : savedAt ? `Αποθηκεύτηκε ${new Date(savedAt).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}` : "Χωρίς αλλαγές";
-  const iconBtn = "size-11 shrink-0 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30 disabled:hover:bg-transparent";
+  // σε υπολογιστή τα κουμπιά μικραίνουν (όπως ZonePageEditor/HeroCanvasEditor): αλλιώς τα 3 εικονίδια έτρωγαν 132px από τη γραμμή και το όνομα της ζώνης έμενε με 48px
+  const iconBtn = "size-11 md:size-9 shrink-0 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30 disabled:hover:bg-transparent";
   // παράθυρο προεπισκόπησης: η ζώνη που κοιτάς (◎ ή η ανοιχτή) φαίνεται εκεί ακόμη κι αν είναι κρυφή για τους επισκέπτες
   const pvItem = items.find((x) => x.key === (pinKey ?? selected));
   const pvNotice = pvItem ? (() => {
@@ -257,7 +271,7 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
                   <button type="button" aria-label="Κλείσιμο μενού" onClick={() => setMore(false)} className="fixed inset-0 z-40 cursor-default" />
                   <ul role="menu" onKeyDown={(e) => { if (e.key === "Escape") setMore(false); }} className="absolute right-0 top-12 z-50 m-0 p-1.5 list-none w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-eu-line bg-white shadow-[var(--shadow-overlay)] grid gap-0.5">
                     {MENU.map((m) => (
-                      <li key={m.t} role="none"><button type="button" role="menuitem" autoFocus={m === MENU[0]} onClick={() => { setMore(false); m.on(); }} className="w-full flex items-start gap-3 rounded-xl px-3 py-2 min-h-12 text-left hover:bg-eu-surface focus-visible:outline-2 focus-visible:outline-eu-blue">
+                      <li key={m.t} role="none"><button type="button" role="menuitem" autoFocus={m === MENU[0]} onClick={() => { setMore(false); m.on(); }} className="w-full flex items-start gap-3 rounded-xl px-3 py-2 min-h-12 md:min-h-10 text-left hover:bg-eu-surface focus-visible:outline-2 focus-visible:outline-eu-blue">
                         {ico(m.I, "size-5 mt-0.5 shrink-0 text-eu-blue")}
                         <span className="grid"><span className="font-bold text-eu-ink text-[length:var(--fs-14)]">{m.t}</span>{m.d && <span className="text-eu-muted text-[length:var(--fs-13)] leading-snug">{m.d}</span>}</span>
                       </button></li>
@@ -266,13 +280,13 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
                 </>
               )}
             </div>
-            <button data-help="editor.preview" type="button" onClick={() => { setPinKey(null); setPreview(true); }} title="Το πρόχειρο σε όλη την οθόνη: υπολογιστής, tablet, κινητό" className="ml-1 inline-flex items-center justify-center gap-2 rounded-full border-2 border-eu-navy text-eu-navy font-extrabold text-[length:var(--fs-15)] px-4 min-h-11 hover:bg-eu-chip"><Eye className="size-4" aria-hidden />Προεπισκόπηση</button>
+            <button data-help="editor.preview" type="button" onClick={() => { setPinKey(null); setPreview(true); }} title="Το πρόχειρο σε όλη την οθόνη: υπολογιστής, tablet, κινητό" className="ml-1 inline-flex items-center justify-center gap-2 rounded-full border-2 border-eu-navy text-eu-navy font-extrabold text-[length:var(--fs-15)] px-4 min-h-11 md:min-h-9 hover:bg-eu-chip"><Eye className="size-4" aria-hidden />Προεπισκόπηση</button>
             {canPublish ? (
-              <button data-help="editor.publish" type="button" onClick={publish} disabled={busy || !canPublishNow} title="Έλεγχος & δημοσίευση (Ctrl/⌘ Enter)" className="ml-1 inline-flex items-center justify-center gap-2 rounded-full bg-eu-navy text-white font-extrabold text-[length:var(--fs-15)] px-5 min-h-11 hover:bg-eu-blue disabled:opacity-50">
+              <button data-help="editor.publish" type="button" onClick={publish} disabled={busy || !canPublishNow} title="Έλεγχος & δημοσίευση (Ctrl/⌘ Enter)" className="ml-1 inline-flex items-center justify-center gap-2 rounded-full bg-eu-navy text-white font-extrabold text-[length:var(--fs-15)] px-5 min-h-11 md:min-h-9 hover:bg-eu-blue disabled:opacity-50">
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Rocket className="size-4" aria-hidden />}Δημοσίευση{changes > 0 && <span className="rounded-full bg-white/20 px-1.5 text-[length:var(--fs-13)] tabular-nums">{changes}</span>}
               </button>
             ) : canWrite && (
-              <button data-help="editor.publish" type="button" onClick={publish} disabled={busy || !canPublishNow} className="ml-1 inline-flex items-center justify-center gap-2 rounded-full bg-eu-navy text-white font-extrabold text-[length:var(--fs-15)] px-5 min-h-11 hover:bg-eu-blue disabled:opacity-50">
+              <button data-help="editor.publish" type="button" onClick={publish} disabled={busy || !canPublishNow} className="ml-1 inline-flex items-center justify-center gap-2 rounded-full bg-eu-navy text-white font-extrabold text-[length:var(--fs-15)] px-5 min-h-11 md:min-h-9 hover:bg-eu-blue disabled:opacity-50">
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}Για έγκριση
               </button>
             )}
@@ -281,40 +295,41 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
             <div className="basis-full flex flex-wrap items-center gap-2 rounded-xl bg-eu-chip px-3 py-2 text-[length:var(--fs-14)] text-eu-ink-2">
               <Send className="size-4 text-eu-blue shrink-0" aria-hidden />
               <span className="min-w-0 flex-1">{review.by === me ? <>Το έστειλες για έγκριση {whenShort(review.at)} — περιμένει όποιον δημοσιεύει.</> : <><b>{review.byName}</b> ζητά έγκριση ({review.changes} {review.changes === 1 ? "αλλαγή" : "αλλαγές"}) · {whenShort(review.at)}{review.note ? <> — «{review.note}»</> : null}</>}</span>
-              {canPublish && review.by !== me && <><button type="button" onClick={() => setDialog("publish")} className="rounded-full bg-eu-navy text-white px-4 min-h-11 font-bold hover:bg-eu-blue">Έλεγχος & δημοσίευση</button><button type="button" onClick={() => dropReview("rejected")} className="rounded-full px-3 min-h-11 font-bold underline">Απόρριψη</button></>}
-              {review.by === me && <button type="button" onClick={() => dropReview("withdrawn")} className="rounded-full px-3 min-h-11 font-bold underline">Ανάκληση</button>}
+              {canPublish && review.by !== me && <><button type="button" onClick={() => setDialog("publish")} className="rounded-full bg-eu-navy text-white px-4 min-h-11 md:min-h-9 font-bold hover:bg-eu-blue">Έλεγχος & δημοσίευση</button><button type="button" onClick={() => dropReview("rejected")} className="rounded-full px-3 min-h-11 md:min-h-9 font-bold underline">Απόρριψη</button></>}
+              {review.by === me && <button type="button" onClick={() => dropReview("withdrawn")} className="rounded-full px-3 min-h-11 md:min-h-9 font-bold underline">Ανάκληση</button>}
             </div>
           )}
           {result && (
             <div className="relative basis-full">
               <ResultBanner ok={result.ok}><span className="block pr-8">{result.message}</span></ResultBanner>
-              {result.errors?.length ? <ul className="m-0 mt-1 p-0 list-none grid gap-1">{result.errors.map((e, k) => <li key={k}><button type="button" onClick={() => go(e.anchor)} className="text-left text-eu-red font-bold text-[length:var(--fs-14)] underline min-h-11">{e.where}: {e.msg}</button></li>)}</ul> : null}
+              {result.errors?.length ? <ul className="m-0 mt-1 p-0 list-none grid gap-1">{result.errors.map((e, k) => <li key={k}><button type="button" onClick={() => go(e.anchor)} className="text-left text-eu-red font-bold text-[length:var(--fs-14)] underline min-h-11 md:min-h-9">{e.where}: {e.msg}</button></li>)}</ul> : null}
               <button type="button" onClick={() => setResult(null)} aria-label="Κλείσιμο" className="absolute top-1 right-1 size-10 grid place-items-center rounded-full text-eu-muted hover:bg-white/60"><X className="size-4" aria-hidden /></button>
             </div>
           )}
-          {isPublished && changes > 0 && canWrite && <button type="button" onClick={revert} disabled={busy} className="basis-full @md:basis-auto text-left text-eu-ink-3 font-bold text-[length:var(--fs-13)] underline min-h-11">Ακύρωση αλλαγών (επιστροφή στη δημοσιευμένη)</button>}
+          {isPublished && changes > 0 && canWrite && <button type="button" onClick={revert} disabled={busy} className="basis-full @md:basis-auto text-left text-eu-ink-3 font-bold text-[length:var(--fs-13)] underline min-h-11 md:min-h-9">Ακύρωση αλλαγών (επιστροφή στη δημοσιευμένη)</button>}
         </div>
 
-        <div className={`grid gap-4 items-start ${mode === "s" ? "grid-cols-[minmax(0,1fr)]" : "grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]"}`}>
+        <div className={`grid gap-4 items-start ${mode === "s" ? "grid-cols-[minmax(0,1fr)]" : "grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]"}`}>
           {/* ---- ο χάρτης της σελίδας: πάντα ορατός ---- */}
           <div className={`min-w-0 ${mode === "s" ? "" : "sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto [scrollbar-width:none]"}`}>
               <section data-help="editor.map" aria-label="Η αρχική από πάνω προς τα κάτω" className="grid gap-3">
                 {warnings.length > 0 || errors.length > 0 ? (
-                  <p className={`m-0 inline-flex items-start gap-2 rounded-xl px-3 py-2 text-[length:var(--fs-14)] font-bold ${errors.length ? "bg-eu-red/10 text-eu-red" : "bg-eu-amber/15 text-eu-ink-2"}`}><CircleAlert className="size-4 mt-0.5 shrink-0" aria-hidden />{errors.length ? `${errors.length} components θέλουν διόρθωση πριν τη δημοσίευση — άνοιξε όσα έχουν κόκκινη ένδειξη.` : `${warnings.length} συστάσεις — άνοιξε όσα έχουν πορτοκαλί ένδειξη.`}</p>
+                  <p className={`m-0 inline-flex items-start gap-2 rounded-xl px-3 py-2 text-[length:var(--fs-13)] font-bold ${errors.length ? "bg-eu-red/10 text-eu-red" : "bg-eu-amber/15 text-eu-ink-2"}`}><CircleAlert className="size-4 mt-0.5 shrink-0" aria-hidden />{errors.length ? `${errors.length} components θέλουν διόρθωση πριν τη δημοσίευση — άνοιξε όσα έχουν κόκκινη ένδειξη.` : `${warnings.length} συστάσεις — άνοιξε όσα έχουν πορτοκαλί ένδειξη.`}</p>
                 ) : null}
                 {emptyCount > 0 && (
-                  <div className="grid gap-1 rounded-xl px-3 py-2 bg-eu-amber/15 text-eu-ink-2 text-[length:var(--fs-13)]">
+                  <div className="grid gap-1 rounded-xl px-3 py-2 bg-eu-amber/15 text-eu-ink-2 text-[length:var(--fs-12)]">
                     <span className="inline-flex items-start gap-2 font-bold"><EyeOff className="size-4 mt-0.5 shrink-0" aria-hidden />{emptyCount === 1 ? "1 ενότητα είναι ενεργή αλλά κενή: δεν φαίνεται στο site." : `${emptyCount} ενότητες είναι ενεργές αλλά κενές: δεν φαίνονται στο site.`}</span>
                     <span className="flex flex-wrap gap-1 pl-6">{items.filter((it) => health.empty[it.key] && visSummary(visOf(it)).live).map((it) => <button key={it.key} type="button" onClick={() => open(it.key)} className="rounded-full bg-white px-2.5 min-h-11 md:min-h-7 font-bold text-eu-navy text-[length:var(--fs-12)] hover:bg-eu-chip">{itemName(it)} →</button>)}</span>
                   </div>
                 )}
-                {canWrite && <button data-help="editor.add" type="button" onClick={() => setAdding({ after: null })} className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-eu-navy text-eu-navy font-extrabold text-[length:var(--fs-15)] min-h-12 hover:bg-eu-chip"><Plus className="size-5" aria-hidden /> Προσθήκη στην αρχική</button>}
+                {canWrite && <button data-help="editor.add" type="button" onClick={() => setAdding({ after: null })} className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-eu-navy text-eu-navy font-extrabold text-[length:var(--fs-14)] min-h-12 md:min-h-10 hover:bg-eu-chip"><Plus className="size-5" aria-hidden /> Προσθήκη στην αρχική</button>}
                 <ol className="m-0 p-0 list-none grid" onDragOver={(e) => e.preventDefault()}>
                   {items.map((it, i) => {
                     const v = visSummary(visOf(it));
                     const bad = it.kind === "block" ? errors.some((e) => e.anchor === `blk-${it.b.id}`) : false;
                     const warn = !bad && ((it.kind === "block" && warnings.some((e) => e.anchor === `blk-${it.b.id}`)) || issuesOf(it.key).length > 0);
                     const empty = v.live ? health.empty[it.key] : undefined;
+                    const thumb = thumbOf(it, info, live);
                     const meta = [bad ? "Θέλει διόρθωση" : warn ? "Θέλει έλεγχο" : "", empty ? "Κενή — δεν φαίνεται" : "", it.kind === "block" ? "Component" : "", v.plain ? "" : v.text].filter(Boolean).join(" · ");
                     return (
                       <li key={it.key} id={`map-${it.key}`} className="relative"
@@ -328,14 +343,14 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
                           <button type="button" onClick={() => open(it.key)}
                             onKeyDown={(e) => { if (!e.altKey || !canWrite) return; if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); move(it.key, i - 1); } if (e.key === "ArrowDown" && i < items.length - 1) { e.preventDefault(); move(it.key, i + 2); } }}
                             aria-label={`${itemName(it)} — ${empty ? "κενή, δεν φαίνεται. " : ""}${v.text}. Άνοιγμα ρυθμίσεων. Alt + βέλη για μετακίνηση.`}
-                            className="flex-1 min-w-0 flex items-center gap-2.5 text-left px-2 py-1.5 min-h-12 rounded-xl hover:bg-eu-surface/70 focus-visible:outline-2 focus-visible:outline-eu-blue">
-                            <span className={`relative size-9 shrink-0 grid place-items-center rounded-lg ${it.kind === "section" ? "bg-eu-navy text-white" : "bg-white text-eu-blue border border-eu-blue/30"} ${v.live && !empty ? "" : "opacity-50"}`}>
-                              {ico(itemIcon(it), "size-[18px]")}
+                            className="flex-1 min-w-0 flex items-center gap-2.5 text-left px-2 py-1.5 min-h-12 md:min-h-10 rounded-xl hover:bg-eu-surface/70 focus-visible:outline-2 focus-visible:outline-eu-blue">
+                            <span className={`relative h-8 w-11 shrink-0 grid place-items-center overflow-hidden rounded-lg ${thumb ? "border border-eu-line bg-eu-surface" : it.kind === "section" ? "bg-eu-navy text-white" : "bg-white text-eu-blue border border-eu-blue/30"} ${v.live && !empty ? "" : "opacity-50"}`}>
+                              {thumb ? <Thumb url={thumb} className="absolute inset-0 bg-cover bg-center" /> : ico(itemIcon(it), "size-[18px]")}
                               {(bad || warn || empty || v.soon) && <span aria-hidden className={`absolute -top-1 -right-1 size-3 rounded-full ring-2 ring-white ${bad ? "bg-eu-red" : "bg-eu-amber"}`} />}
                             </span>
                             <span className="grid min-w-0">
-                              <span className={`font-bold text-[length:var(--fs-15)] leading-snug line-clamp-2 ${v.live && !empty ? "text-eu-ink" : "text-eu-muted"} ${v.live ? "" : "line-through decoration-1"}`}>{itemName(it)}</span>
-                              {meta && <span className={`text-[length:var(--fs-13)] leading-snug ${bad ? "text-eu-red font-bold" : warn || empty || v.soon ? "text-eu-ink-2 font-bold" : "text-eu-muted"}`}>{meta}</span>}
+                              <span className={`font-bold text-[length:var(--fs-14)] leading-snug line-clamp-2 ${v.live && !empty ? "text-eu-ink" : "text-eu-muted"} ${v.live ? "" : "line-through decoration-1"}`}>{itemName(it)}</span>
+                              {meta && <span className={`text-[length:var(--fs-12)] leading-snug ${bad ? "text-eu-red font-bold" : warn || empty || v.soon ? "text-eu-ink-2 font-bold" : "text-eu-muted"}`}>{meta}</span>}
                             </span>
                           </button>
                           <button type="button" onClick={() => { if (mode === "s") setPreview(true); setPinKey((k) => (k === it.key && mode !== "s" ? null : it.key)); }} aria-label={`Δες στην προεπισκόπηση: ${itemName(it)}`} aria-pressed={pinKey === it.key} title="Δείξε πού είναι στη σελίδα" className={`${iconBtn} text-eu-ink-3`}><LocateFixed className="size-4" aria-hidden /></button>
@@ -389,10 +404,13 @@ export function HomeEditor({ initial, published: pub, savedAt: initSavedAt, info
 function SideDialog({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  // μία μόνο κύλιση: του παραθύρου (αλλιώς κυλούσαν μαζί και η σελίδα από πίσω)
+  useEffect(() => { const el = document.documentElement, prev = el.style.overflow; el.style.overflow = "hidden"; return () => { el.style.overflow = prev; }; }, []);
   return (
     <dialog ref={ref} data-help="editor.inspector" aria-label="Ρυθμίσεις ζώνης" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className="eu-admin m-0 ml-auto h-dvh max-h-none w-[min(38rem,100vw)] max-w-none p-3 overflow-x-hidden overflow-y-auto bg-eu-surface text-eu-ink backdrop:bg-eu-ink/25 shadow-[var(--shadow-overlay)]">
-      {children}
+      className="eu-admin m-0 ml-auto h-dvh max-h-none w-[min(34rem,100vw)] max-w-none p-2 overflow-x-hidden overflow-y-auto bg-eu-surface text-eu-ink backdrop:bg-eu-ink/10 shadow-[var(--shadow-overlay)]">
+      {/* eu-studio: η πυκνότητα των editors (κενά 80 %, μικρότερα γράμματα, χαμηλότερα πεδία) — μόνο σε υπολογιστή */}
+      <div className="eu-studio">{children}</div>
     </dialog>
   );
 }
@@ -448,7 +466,7 @@ function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, fo
           </div>
           {canWrite && (
             <div className="flex flex-wrap items-center gap-1 border-t border-eu-line px-2 py-1">
-              <button type="button" onClick={onToggle} title="Εμφάνιση / απόκρυψη (H)" className="inline-flex items-center gap-1.5 rounded-full px-3 min-h-11 font-bold text-[length:var(--fs-14)] hover:bg-eu-surface">{v.enabled === false ? <><Eye className="size-4" aria-hidden /> Εμφάνιση</> : <><EyeOff className="size-4" aria-hidden /> Απόκρυψη</>}</button>
+              <button type="button" onClick={onToggle} title="Εμφάνιση / απόκρυψη (H)" className="inline-flex items-center gap-1.5 rounded-full px-3 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] hover:bg-eu-surface">{v.enabled === false ? <><Eye className="size-4" aria-hidden /> Εμφάνιση</> : <><EyeOff className="size-4" aria-hidden /> Απόκρυψη</>}</button>
               <button type="button" onClick={() => onMove(-1)} disabled={index === 0} aria-label="Πιο πάνω" title="Πιο πάνω" className={iconBtn}><ArrowUp className="size-4" aria-hidden /></button>
               <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} aria-label="Πιο κάτω" title="Πιο κάτω" className={iconBtn}><ArrowDown className="size-4" aria-hidden /></button>
               {it.kind === "block" && <>
@@ -471,7 +489,7 @@ function Inspector({ it, index, count, prev, canWrite, errors, empty, issues, fo
       {ai.ok && <p role="status" className="m-0 flex items-start gap-2 rounded-xl bg-eu-green/10 px-3 py-2 text-eu-ink-2 text-[length:var(--fs-14)]"><Check className="size-4 mt-0.5 shrink-0 text-eu-green" aria-hidden />{ai.ok}</p>}
       {ai.error && <p role="alert" className="m-0 rounded-xl bg-eu-red/10 px-3 py-2 text-eu-red font-bold text-[length:var(--fs-14)]">{ai.error}</p>}
       <details className={`group rounded-2xl border border-eu-line bg-white ${canWrite ? "" : "pointer-events-none opacity-80"}`}>
-        <summary className="list-none cursor-pointer flex items-center gap-2 px-3 @md:px-4 min-h-12">
+        <summary className="list-none cursor-pointer flex items-center gap-2 px-3 @md:px-4 min-h-12 md:min-h-10">
           <CalendarClock className="size-5 shrink-0 text-eu-blue" aria-hidden />
           <span className="grid min-w-0"><span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Πότε & σε ποιους</span><span className={`text-[length:var(--fs-13)] ${sum.live && !sum.soon ? "text-eu-muted" : "text-eu-ink-2 font-bold"}`}>{sum.text}</span></span>
           <ChevronDown className="ml-auto size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden />

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ExternalLink, GalleryHorizontal, GripVertical, Package, PanelRightOpen, Scissors, Sparkles, Tag, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ExternalLink, GalleryHorizontal, GripVertical, Package, PanelRightOpen, Scissors, Sparkles, Tag, X, Zap } from "lucide-react";
 import { useOptions } from "./brand/BlockEditors";
 import { ProductPickerDialog } from "./brand/ProductPicker";
 import { DateTime } from "./brand/fields";
@@ -14,7 +14,7 @@ import { sx } from "@/components/ui/sx";
 import { BANNER_TEMPLATES } from "@/lib/promo/banner-design";
 
 /** Τι δείχνει σήμερα η αρχική (από τον server): «Προσφορά ημέρας», slides, αυτόματες προσφορές. */
-export type HomeLive = { heroDeal: { title: string; image: string | null; manual: boolean } | null; slides: number; autoDeals: number };
+export type HomeLive = { heroDeal: { title: string; image: string | null; manual: boolean } | null; slides: number; autoDeals: number; /** το πρώτο ζωντανό slide — μικρογραφία του hero στη λίστα ζωνών */ heroImage?: string | null };
 export const HomeLiveInfo = createContext<HomeLive>({ heroDeal: null, slides: 0, autoDeals: 0 });
 /** Ο editor ξαναδιαβάζει από τον server ό,τι αλλάζει έξω από το έγγραφο (π.χ. hero slides) και ανανεώνει την προεπισκόπηση. */
 export const HomeRefresh = createContext<() => void>(() => {});
@@ -63,7 +63,7 @@ function SlidesPanel({ onClose }: { onClose: () => void }) {
           <GalleryHorizontal className="size-5 text-eu-blue" aria-hidden />
           <h2 className="m-0 flex-1 min-w-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)]">Hero slides & Προσφορά ημέρας</h2>
           <span className="hidden @md:inline text-eu-muted text-[length:var(--fs-13)]">Έχουν δική τους «Δημοσίευση» μέσα στο πάνελ.</span>
-          <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white px-4 min-h-11 font-bold text-[length:var(--fs-14)] hover:bg-eu-blue"><X className="size-4" aria-hidden /> Τέλος</button>
+          <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 rounded-full bg-eu-navy text-white px-4 min-h-11 font-bold text-[length:var(--fs-14)] hover:bg-eu-blue"><ArrowLeft className="size-4" aria-hidden /> Ζώνες αρχικής</button>
         </div>
         <iframe title="Hero slides" src="/admin/embed/slides" className="block w-full h-full border-0 bg-eu-surface" />
       </div>

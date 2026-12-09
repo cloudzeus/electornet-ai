@@ -856,7 +856,7 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
     setDoc((d) => ({ ...d, slides: rest })); selectSlide(rest[Math.min(i, rest.length - 1)]?.id ?? null);
   };
   const tpl = doc.slides.find((x) => x.id === doc.templateId) ?? null;
-  const [showOld, setShowOld] = useState(true); // όλα φαίνονται από την αρχή: τα κρυμμένα ανενεργά έμοιαζαν με χαμένα slides
+  const [showOld, setShowOld] = useState(false); // όσα έληξαν ή είναι ανενεργά δεν φαίνονται: τα βγάζει το κουμπί «Δείξε…» δίπλα
   /** φίλτρο λίστας: "" = όλες, "-" = χωρίς καμπάνια, αλλιώς id καμπάνιας */
   const [camp, setCamp] = useState("");
   const inCamp = (x: HeroSlideDoc) => !camp || (camp === "-" ? !x.campaignId : x.campaignId === camp);
@@ -914,6 +914,8 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
       {/* λεπτή σταθερή κεφαλίδα: τι, κατάσταση, έλεγχος, αποθήκευση, δημοσίευση */}
       <div data-help="slides.header" className={`@md:sticky top-0 z-30 -mx-4 -mt-4 px-4 py-2 ${embedded ? "@md:-mx-5 @md:-mt-5 @md:px-5" : "@md:-mx-6 @md:-mt-6 @md:px-6"} bg-eu-surface/95 backdrop-blur border-b border-eu-line grid gap-2`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {/* επιστροφή: τα slides είναι ζώνη της αρχικής, και από τη σελίδα τους δεν υπήρχε δρόμος πίσω (στο πάνελ τη δίνει το κουμπί «Ζώνες αρχικής») */}
+          {!embedded && <NextLink href="/admin/cms/home" className="inline-flex items-center gap-1 rounded-full px-2.5 min-h-11 md:min-h-9 font-bold text-eu-ink-2 text-[length:var(--fs-13)] hover:bg-white hover:text-eu-navy"><ArrowLeft className="size-4" aria-hidden /> Ζώνες αρχικής</NextLink>}
           <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-20)] inline-flex items-center gap-2"><GalleryHorizontal className="size-5 text-eu-blue" aria-hidden /> Hero slides</h2>
           <span data-help="slides.autosave" className="contents"><StatusPill status={status[0]} text={status[1]} /></span>
           {published && <a href="/" target="_blank" rel="noopener noreferrer" aria-label="Η αρχική στο site" title="Στο site" className="inline-flex items-center gap-1 rounded-full px-2.5 min-h-11 md:min-h-9 font-bold text-eu-ink-3 text-[length:var(--fs-13)] hover:bg-white"><span className="hidden @md:inline">Στο site</span> <ExternalLink className="size-3.5" aria-hidden /></a>}
@@ -979,7 +981,7 @@ export function HeroSlidesEditor({ campaigns = [], initial, published: pub0, pub
                       <span className="absolute left-0.5 top-0.5 rounded bg-white/90 px-1 text-[length:var(--fs-12)] leading-tight font-bold text-eu-navy tabular-nums">{k + 1}</span>
                     </span>
                     <span className="min-w-0 grid leading-tight gap-0.5">
-                      <span className="font-bold text-eu-ink truncate text-[length:var(--fs-13)]">{titleOf(s)}</span>
+                      <span className="font-bold text-eu-ink truncate text-[length:var(--fs-12)]">{titleOf(s)}</span>
                       <span className="flex items-center gap-1 min-w-0">
                         <span className={`rounded-full px-1.5 text-[length:var(--fs-12)] font-bold truncate ${TONE[st.tone]}`}>{st.label}</span>
                         {bad && <CircleAlert className="size-3.5 shrink-0 text-eu-red" aria-label="λείπουν στοιχεία" />}
