@@ -181,7 +181,8 @@ export async function listProducts(f: ListFilter = {}): Promise<ListResult> {
       case "newest":
         return (b.badge?.kind === "new" ? 1 : 0) - (a.badge?.kind === "new" ? 1 : 0);
       default:
-        return score(b) - score(a);
+        // πρώτα τα διαθέσιμα (ίδια σειρά με τη βάση), μετά τα προτεινόμενα
+        return (a.availability.kind === "in-stock" ? 0 : 1) - (b.availability.kind === "in-stock" ? 0 : 1) || score(b) - score(a);
     }
   });
   const perPage = f.perPage ?? 24;

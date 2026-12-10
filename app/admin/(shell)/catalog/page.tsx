@@ -24,8 +24,10 @@ export const dynamic = "force-dynamic";
 
 const SIZES = [25, 50, 100, 200];
 type Dir = "asc" | "desc";
-/** ταξινόμηση της λίστας (?s=&d=) — η προεπιλογή είναι «τελευταία αλλαγή» */
-const SORTS: Record<string, (d: Dir) => Prisma.ProductOrderByWithRelationInput> = {
+/** ταξινόμηση της λίστας (?s=&d=) — η προεπιλογή είναι «διαθέσιμα πρώτα» */
+const SORTS: Record<string, (d: Dir) => Prisma.ProductOrderByWithRelationInput | Prisma.ProductOrderByWithRelationInput[]> = {
+  // shortcut: τα availState μπαίνουν σε σειρά αλφαβητικά (in-stock < low < order < unavailable) — νέα κατάσταση εκτός σειράς θέλει ρητή αντιστοίχιση
+  avail: (d) => [{ availState: { sort: d, nulls: "last" } }, { updatedAt: "desc" }],
   title: (d) => ({ title: d }), category: (d) => ({ category: { name: d } }), brand: (d) => ({ brand: { name: d } }), sku: (d) => ({ sku: d }),
   price: (d) => ({ price: { sort: d, nulls: "last" } }), stock: (d) => ({ stock: d }), photos: (d) => ({ media: { _count: d } }), specs: (d) => ({ specs: { _count: d } }),
   active: (d) => ({ active: d }), updated: (d) => ({ updatedAt: d }),
@@ -34,7 +36,7 @@ const SORTS: Record<string, (d: Dir) => Prisma.ProductOrderByWithRelationInput> 
 };
 /** επιλογές της λίστας «Ταξινόμηση» (για κινητό, όπου δεν υπάρχουν κεφαλίδες) — τιμή «κλειδί:κατεύθυνση» */
 const SORT_OPTS: [string, string][] = [
-  ["updated:desc", "Τελευταία αλλαγή"], ["created:desc", "Νεότερα πρώτα"], ["created:asc", "Παλαιότερα πρώτα"],
+  ["avail:asc", "Διαθέσιμα πρώτα"], ["updated:desc", "Τελευταία αλλαγή"], ["created:desc", "Νεότερα πρώτα"], ["created:asc", "Παλαιότερα πρώτα"],
   ["price:asc", "Τιμή: φθηνότερα πρώτα"], ["price:desc", "Τιμή: ακριβότερα πρώτα"], ["offer:asc", "Τιμή προσφοράς: χαμηλότερη"],
   ["stock:desc", "Απόθεμα: περισσότερο"], ["stock:asc", "Απόθεμα: λιγότερο"], ["title:asc", "Όνομα Α–Ω"], ["title:desc", "Όνομα Ω–Α"],
   ["brand:asc", "Μάρκα Α–Ω"], ["category:asc", "Κατηγορία Α–Ω"], ["sku:asc", "Κωδικός"], ["mtrl:asc", "MTRL"], ["ean:asc", "Barcode"],
@@ -93,7 +95,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const ix = await setIndex().catch(() => null);
   const spcsWhere = (test: (x: { kind: string; mainOnSite: boolean; inUse: boolean }) => boolean) => [...(ix?.bySpcs ?? new Map()).entries()].filter(([, x]) => test(x)).map(([k]) => k);
   const page = Math.max(1, Number(p) || 1);
-  const sort = SORTS[sRaw] ? sRaw : "updated";
+  const sort = SORTS[sRaw] ? sRaw : "avail";
   const dir: Dir = dRaw === "asc" || dRaw === "desc" ? dRaw : sort === "updated" || sort === "photos" || sort === "specs" || sort === "stock" ? "desc" : "asc";
   const PAGE = SIZES.includes(Number(nRaw)) ? Number(nRaw) : 50;
   const where: Prisma.ProductWhereInput = {
@@ -116,7 +118,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     ...(f === "noimg" ? { media: { none: shown } } : f === "lowres" ? { media: { some: { ...shown, width: { lt: LOW_RES_PX }, height: { lt: LOW_RES_PX } } } } : f === "one" ? { media: { some: shown }, NOT: { media: { some: { ...shown, sortNo: { gt: 1 } } } } } : f === "inactive" ? { active: false } : f === "incomplete" ? { active: true, publishMissing: { isEmpty: false } } : f === "unpublished" ? { active: true, publishReady: false } : {}),
   };
   const [rows, total, masters, [all, withImg, lowRes], brands, subs, stickers] = await Promise.all([
-    db.product.findMany({ where, orderBy: [SORTS[sort](dir), { id: "asc" }], skip: (page - 1) * PAGE, take: PAGE, select: { id: true, title: true, slug: true, source: true, vatRate: true, kind: true, setSpcs: true, soldAlone: true, soldAloneMode: true, sku: true, ean: true, erpCode: true, active: true, price: true, stock: true, dimStatus: true, updatedAt: true, createdAt: true, s1SyncedAt: true, brand: { select: { name: true } }, category: { select: { name: true, parent: { select: { name: true, parent: { select: { name: true } } } } } }, energy: { select: { class: true, source: true } }, offer: { select: { price: true } }, competitorPrices: { where: { competitor: "kotsovolos" }, select: { cost: true, match: true, extId: true, extUrl: true, extTitle: true, listPrice: true, offerPrice: true, available: true, ourPrice: true, diffPct: true, lastError: true, checkedAt: true } }, media: { where: shown, orderBy: { sortNo: "asc" }, take: 1, select: { thumbUrl: true, url: true, width: true, height: true } }, _count: { select: { media: { where: shown }, specs: true, dimensions: true } } } }),
+    db.product.findMany({ where, orderBy: [SORTS[sort](dir), { id: "asc" as const }].flat(), skip: (page - 1) * PAGE, take: PAGE, select: { id: true, title: true, slug: true, source: true, vatRate: true, kind: true, setSpcs: true, soldAlone: true, soldAloneMode: true, sku: true, ean: true, erpCode: true, active: true, price: true, stock: true, dimStatus: true, updatedAt: true, createdAt: true, s1SyncedAt: true, brand: { select: { name: true } }, category: { select: { name: true, parent: { select: { name: true, parent: { select: { name: true } } } } } }, energy: { select: { class: true, source: true } }, offer: { select: { price: true } }, competitorPrices: { where: { competitor: "kotsovolos" }, select: { cost: true, match: true, extId: true, extUrl: true, extTitle: true, listPrice: true, offerPrice: true, available: true, ourPrice: true, diffPct: true, lastError: true, checkedAt: true } }, media: { where: shown, orderBy: { sortNo: "asc" }, take: 1, select: { thumbUrl: true, url: true, width: true, height: true } }, _count: { select: { media: { where: shown }, specs: true, dimensions: true } } } }),
     db.product.count({ where }),
     db.category.findMany({ where: { depth: 0, active: true }, orderBy: { sortNo: "asc" }, select: { id: true, name: true } }),
     catalogTotals(),

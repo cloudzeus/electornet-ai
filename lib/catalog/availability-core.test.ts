@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveAvailability, parseConds, toShopAvailability, type AvailRule, type AvailInput } from "./availability-core";
+import { resolveAvailability, parseConds, toShopAvailability, AVAIL_STATES, type AvailRule, type AvailInput } from "./availability-core";
 
 const base: AvailInput = { stock: 0, brandId: "b1", categoryIds: ["c3", "c2", "c1"], hasPrice: true };
 const rule = (id: string, conditions: AvailRule["conditions"], label: string, state: AvailRule["state"] = "order", publish = true): AvailRule => ({ id, active: true, conditions, label, state, publish });
@@ -73,4 +73,11 @@ test("η φράση CCCAVAIL ορίζει την κατάσταση όταν ε�
   assert.equal(overrideState("ΔΙΑΘΕΣΙΜΟ"), "in-stock");
   assert.equal(overrideState("ΠΡΟΣΩΡΙΝΑ ΜΗ ΔΙΑΘΕΣΙΜΟ"), "unavailable");
   assert.equal(overrideState("ΚΑΤΟΠΙΝ ΠΑΡΑΓΓΕΛΙΑΣ"), null);
+});
+
+// Οι λίστες (βιτρίνα και διαχείριση) ταξινομούν «διαθέσιμα πρώτα» με αλφαβητική σειρά του availState στη βάση.
+test("τα availState είναι αλφαβητικά στη σειρά προτεραιότητας", () => {
+  const keys = AVAIL_STATES.map((s) => s.key);
+  assert.deepEqual(keys, ["in-stock", "low", "order", "unavailable"]);
+  assert.deepEqual([...keys].sort(), keys);
 });

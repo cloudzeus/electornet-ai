@@ -364,8 +364,10 @@ async function listProductsFresh(f: ListFilter & { l3?: string }): Promise<ListR
   const where: Prisma.ProductWhereInput = { AND: [base, ...priceWhere, ...(f.brand?.length ? [{ brand: { slug: { in: f.brand } } }] : []), ...(f.energy?.length && labelled.length ? [{ categoryId: { in: labelled }, energy: { class: { in: f.energy } } }] : []), ...attrWhere] };
 
   const perPage = f.perPage ?? 24, page = Math.max(1, f.page ?? 1);
-  // «Προτεινόμενα»: πρώτα ό,τι υπάρχει στην αποθήκη, μετά ό,τι έχει τιμή, μετά τα πιο πρόσφατα ενημερωμένα στο ERP
-  const orderBy: Prisma.ProductOrderByWithRelationInput[] = f.sort === "price-asc" ? [{ price: { sort: "asc", nulls: "last" } }, { id: "asc" }] : f.sort === "price-desc" ? [{ price: { sort: "desc", nulls: "last" } }, { id: "asc" }] : f.sort === "newest" ? [{ createdAt: "desc" }, { id: "asc" }] : [{ stock: "desc" }, { price: { sort: "desc", nulls: "last" } }, { id: "asc" }];
+  // «Προτεινόμενα»: πρώτα η διαθεσιμότητα που βλέπει ο πελάτης, μετά το απόθεμα, μετά η τιμή
+  // shortcut: τα availState μπαίνουν σε σειρά αλφαβητικά (in-stock < low < order < unavailable) — αν προστεθεί νέα κατάσταση εκτός σειράς, θέλει ρητή αντιστοίχιση
+  const byAvail: Prisma.ProductOrderByWithRelationInput[] = [{ availState: { sort: "asc", nulls: "last" } }, { stock: "desc" }];
+  const orderBy: Prisma.ProductOrderByWithRelationInput[] = f.sort === "price-asc" ? [{ price: { sort: "asc", nulls: "last" } }, { id: "asc" }] : f.sort === "price-desc" ? [{ price: { sort: "desc", nulls: "last" } }, { id: "asc" }] : f.sort === "newest" ? [{ createdAt: "desc" }, { id: "asc" }] : [...byAvail, { price: { sort: "desc", nulls: "last" } }, { id: "asc" }];
   const [rows, total, brandCounts, energyCounts, facetCounts, range] = await Promise.all([
     db.product.findMany({ where, orderBy, skip: (page - 1) * perPage, take: perPage, select: PRODUCT_SELECT }),
     db.product.count({ where }),
