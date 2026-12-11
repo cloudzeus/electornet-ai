@@ -37,7 +37,7 @@ export function detectedCard(k: FileKind, saved: { name: string } | null): { tit
       title: "Δικό μας template",
       meta: [k.brand, k.groups.length ? n(k.groups.length, "ομάδα", "ομάδες") : null, n(k.rows, "είδος", "είδη"), when ? `βγήκε ${when}` : null].filter(Boolean).join(" · "),
       checks: [{ tone: "ok", text: "Έχει το κρυφό φύλλο που βάζουμε εμείς στα templates" }, { tone: "info", text: info[k.sub] }],
-      next: "Επόμενο: τι θα γίνει, μετά έλεγχος αρχείου. Δεν χρειάζεται αντιστοίχιση στηλών.",
+      next: k.sub === "media" ? "Επόμενο: έλεγχος αρχείου. Ανεβαίνουν μόνο φωτογραφίες, banners και βίντεο — κανένα είδος δεν δημιουργείται ούτε αλλάζει." : "Επόμενο: τι θα γίνει, μετά έλεγχος αρχείου. Δεν χρειάζεται αντιστοίχιση στηλών.",
     };
   }
   if (k.kind === "keys") return {

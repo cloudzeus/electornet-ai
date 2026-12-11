@@ -16,10 +16,14 @@ import { handOff } from "@/lib/catalog/import-hub/hub-file";
 type Inspected = { file: File; kind: FileKind; savedMapping: { id: string; name: string } | null };
 
 /** Τα βήματα όπως θα τα δει ο χρήστης μέχρι το τέλος, ανάλογα με το αρχείο και τον σκοπό (τα επόμενα είναι στον οδηγό που ακολουθεί). */
-const stepsOf = (k: FileKind["kind"] | null, intent: HubIntent): string[] =>
-  intent === "deactivate" ? ["Αρχείο", "Τι θα γίνει", "Τι βρήκα", "Εκτέλεση"]
-  : k === "template" ? ["Αρχείο", "Τι θα γίνει", "Έλεγχος", "Εφαρμογή"]
+const stepsOf = (k: FileKind | null, intent: HubIntent): string[] =>
+  isMedia(k) ? ["Αρχείο", "Έλεγχος", "Εφαρμογή"] // φωτογραφίες: δεν δημιουργεί ούτε αλλάζει είδη — δεν υπάρχει τι να διαλέξει
+  : intent === "deactivate" ? ["Αρχείο", "Τι θα γίνει", "Τι βρήκα", "Εκτέλεση"]
+  : k?.kind === "template" ? ["Αρχείο", "Τι θα γίνει", "Έλεγχος", "Εφαρμογή"]
   : ["Αρχείο", "Τι θα γίνει", "Στήλες", "Προεπισκόπηση", "Εκτέλεση"];
+
+/** Αρχείο φωτογραφιών / banners / βίντεο: μόνο πολυμέσα, κανένα στοιχείο είδους. */
+const isMedia = (k: FileKind | null) => k?.kind === "template" && k.sub === "media";
 
 const SOURCES = [{ key: "icecat", label: "Icecat", hint: "Χαρακτηριστικά και φωτογραφίες" }, { key: "eprel", label: "EPREL", hint: "Ενεργειακή κλάση, για συσκευές με ενεργειακή σήμανση" }];
 
@@ -56,6 +60,7 @@ export function ImportHub() {
   };
 
   const kind = got?.kind.kind ?? null;
+  const media = isMedia(got?.kind ?? null);
   const card = got ? detectedCard(got.kind, got.savedMapping) : null;
   const isTemplate = kind === "template";
   const options: IntentOption<HubIntent>[] = [
@@ -73,14 +78,14 @@ export function ImportHub() {
     <ImportWizard
       title={step === 0 ? "Εισαγωγή προϊόντων από αρχείο" : "Τι θέλεις να κάνεις με αυτό το αρχείο;"}
       crumbs={<>Κατάλογος › Κέντρο εισαγωγής{got && step === 1 ? ` › ${got.file.name}` : ""}</>}
-      steps={stepsOf(kind, intent)} current={step}>
+      steps={stepsOf(got?.kind ?? null, intent)} current={step}>
       {step === 0 ? (
         <>
           <div data-help="hub.upload"><FileDrop onFile={inspect} maxMb={HUB_MAX_MB} busy={busy === "inspect"} fileName={got?.file.name} error={err} /></div>
           {got && card && (
             <div data-help="hub.detected" className="max-w-[40rem]">
               <DetectedFileCard kind={got.kind.kind} title={card.title} meta={card.meta} memory={card.memory} checks={card.checks} next={card.next}
-                onContinue={() => setStep(1)} onReject={() => { setGot(null); setErr(null); }} rejectLabel="Δεν είναι αυτό: άλλο αρχείο" />
+                onContinue={() => (media ? go() : setStep(1))} onReject={() => { setGot(null); setErr(null); }} rejectLabel="Δεν είναι αυτό: άλλο αρχείο" />
             </div>
           )}
         </>

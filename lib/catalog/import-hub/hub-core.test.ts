@@ -22,4 +22,8 @@ test("detectedCard: template, ξένο με/χωρίς αποθηκευμένη 
   assert.equal(f.checks.length, 1);
   assert.equal(detectedCard({ kind: "foreign", rows: 1, headerRow: 0, sheets: ["a", "b"] }, null).checks.length, 2);
   assert.equal(detectedCard({ kind: "keys", rows: 40, keyColumn: "EAN" }, null).meta, "40 γραμμές → προτείνεται απενεργοποίηση");
+  // αρχείο φωτογραφιών: το επόμενο βήμα είναι ο έλεγχος, χωρίς «τι θα γίνει» (δεν αλλάζει κανένα στοιχείο είδους)
+  const m = detectedCard({ kind: "template", sub: "media", brand: "IZZY", groups: ["Τοστιέρες"], rows: 170, generatedAt: "2026-10-27T13:26:40Z" }, null);
+  assert.match(m.next, /έλεγχος αρχείου/);
+  assert.doesNotMatch(m.next, /τι θα γίνει/);
 });
