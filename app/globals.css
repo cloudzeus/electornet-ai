@@ -641,7 +641,7 @@ html:not([data-zones="1"]) .eu-zone-badge {
    Πέφτει πάνω στην ένωση και δένει τις δύο ζώνες: το ένα τρίτο στην από πάνω, τα υπόλοιπα μέσα στη ζώνη, που ψηλώνει για να τη χωρέσει */
 .eu-look-garland { --w: max(40vw, 20rem); --h: calc(var(--w) * .1693); }
 .eu-look-garland > div > :first-child, .eu-look-garland:not(.eu-look) > style + * { padding-top: calc(var(--h) * .6); }
-.eu-look-garland::before { left: 0; right: 0; top: calc(var(--h) * -.35); height: var(--h); background: var(--look-deco) center top / var(--w) auto repeat-x; }
+.eu-look-garland::before { left: 0; right: 0; top: calc(var(--h) * -.5); height: var(--h); background: var(--look-deco) center top / var(--w) auto repeat-x; }
 /* η ζώνη ψηλώνει στην κορυφή όσο το στολίδι, και αυτό κάθεται μέσα στον χώρο που άνοιξε — δεν ακουμπά το περιεχόμενο */
 .eu-look-corner { --s: clamp(4rem, 9vw, 7.5rem); }
 .eu-look-corner > div > section, .eu-look-corner:not(.eu-look) > style + * { padding-top: calc(var(--s) * .8); }
@@ -854,6 +854,8 @@ button.rounded-full:active, a.rounded-full:active {
 @container (min-width: 64rem) {
   .eu-admin .eu-studio-frame {
     gap: 0; border: 1px solid #dfe1e5; border-radius: 0.375rem; overflow: clip;
+    /* να πιάνει την οθόνη: αλλιώς το πλαίσιο τελείωνε στη μέση και από κάτω έμενε άδειο λευκό */
+    min-height: calc(100dvh - 8rem);
     background: linear-gradient(90deg, #fff 0 calc(var(--pane-l, 11rem) - 1px), #dfe1e5 0 var(--pane-l, 11rem), #e6e8eb 0 calc(100% - var(--pane-r, 14.5rem)), #dfe1e5 0 calc(100% - var(--pane-r, 14.5rem) + 1px), #fff 0);
   }
   /* πλαϊνές στήλες με μεταβλητό πλάτος (PaneResizer): οι στήλες ακολουθούν τα --pane-l / --pane-r */

@@ -345,7 +345,8 @@ function DayTilePreview({ kind, prod, art, media, auto, isToday }: { kind: DealK
 }
 
 function DealsPanel({ deals, products, posts, onSet, autoToday, canUpload, stickers }: { stickers: Record<string, StickerParams>; deals: HeroDeal[]; products: Record<string, ProductInfo>; posts: Record<string, ArticleInfo>; onSet: (day: string, e: Omit<HeroDeal, "day"> | null, extra?: { product?: ProductInfo & { id: string }; post?: ArticleInfo }) => void; autoToday?: AutoToday | null; canUpload: boolean }) {
-  const days = useMemo(() => nextDays(14), []);
+  // ως το τέλος του μήνα (ποτέ λιγότερες από 14): το «ίδιο για όλο τον μήνα» δεν πρέπει να γράφει μέρες που δεν φαίνονται
+  const days = useMemo(() => { const [y, m, d] = nextDays(1)[0].split("-").map(Number); return nextDays(Math.max(14, new Date(Date.UTC(y, m, 0)).getUTCDate() - d + 1)); }, []);
   const [selDay, setSelDay] = useState(days[0]);
   const [mode, setMode] = useState<DealKind | null>(null); // επιλογή είδους πριν διαλεχτεί περιεχόμενο· null = ό,τι έχει η μέρα
   const [picker, setPicker] = useState(false);
@@ -359,14 +360,21 @@ function DealsPanel({ deals, products, posts, onSet, autoToday, canUpload, stick
   const media = entry?.media ?? null;
   const badHref = !!media?.href && !/^(\/(?!\/)|https:\/\/)/.test(media.href);
   const pickDay = (d: string) => { setSelDay(d); setMode(null); };
+  // ίδια επιλογή σε κάθε επόμενη μέρα του ίδιου μήνα· ξετσεκάρισμα τη βγάζει μόνο από όσες την έχουν αυτούσια
+  const rest = days.filter((d) => d > selDay && d.slice(0, 7) === selDay.slice(0, 7));
+  const bare = (e: HeroDeal | null | undefined) => (e ? JSON.stringify({ ...e, day: "" }) : null);
+  const mine = bare(entry);
+  const allMonth = !!entry && rest.length > 0 && rest.every((d) => bare(deals.find((x) => x.day === d)) === mine);
+  const setMonth = (on: boolean) => { const e: Omit<HeroDeal, "day"> = { productId: entry!.productId, postSlug: entry!.postSlug, media: entry!.media, design: entry!.design }; rest.forEach((d) => { if (on) onSet(d, e); else if (bare(deals.find((x) => x.day === d)) === mine) onSet(d, null); }); };
+  const monthName = new Date(`${selDay}T12:00:00Z`).toLocaleDateString("el-GR", { month: "long", timeZone: "UTC" });
 
   return (
     <div className="grid gap-3 items-start min-w-0 @4xl:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]">
       {/* λίστα 14 ημερών: τι παίζει κάθε μέρα, με μια ματιά */}
       <div data-help="deals.list" className="rounded-xl border border-eu-line bg-white overflow-hidden">
         <div className="flex items-center gap-2 px-3 py-1.5 bg-eu-surface/70 border-b border-eu-line text-[length:var(--fs-12)]">
-          <span className="font-bold text-eu-ink-3 mr-auto">Επόμενες 14 ημέρες</span>
-          <span className="text-eu-ink-3 tabular-nums"><b className="text-eu-ink">{setCount}</b> με επιλογή · {14 - setCount} αυτόματα</span>
+          <span className="font-bold text-eu-ink-3 mr-auto">Επόμενες {days.length} ημέρες</span>
+          <span className="text-eu-ink-3 tabular-nums"><b className="text-eu-ink">{setCount}</b> με επιλογή · {days.length - setCount} αυτόματα</span>
         </div>
         <ol className="m-0 p-0 list-none divide-y divide-eu-line-2">
           {days.map((day, k) => {
@@ -484,6 +492,13 @@ function DealsPanel({ deals, products, posts, onSet, autoToday, canUpload, stick
                 </Field>
               </>}
             </div>
+          )}
+
+          {entry && rest.length > 0 && (
+            <label data-help="deals.month" className="flex items-start gap-1.5 cursor-pointer text-[length:var(--fs-13)] border-t border-eu-line-2 pt-2.5">
+              <input type="checkbox" checked={allMonth} onChange={(e) => setMonth(e.target.checked)} className="mt-0.5 size-4 accent-eu-navy cursor-pointer" />
+              <span><b className="text-eu-ink-2">Το ίδιο για όλο τον μήνα</b> <span className="text-eu-muted">— η ίδια επιλογή και στις υπόλοιπες {rest.length} μέρες {monthName === "Δεκέμβριος" ? "του Δεκεμβρίου" : `(${monthName})`}. Ξετσεκάρισμα τις γυρίζει σε «Αυτόματα».</span></span>
+            </label>
           )}
         </section>
 
