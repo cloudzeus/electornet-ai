@@ -3,17 +3,16 @@ import { useState } from "react";
 import { ArrowRight, AlertTriangle, History, Info } from "lucide-react";
 import { ChoiceSelect, type Choice } from "./ChoiceSelect";
 import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
-import { SPEC_VALUE_IGNORE } from "@/lib/data-import/value-uniform";
 
 export type ValueConversion = { id: string; target: string; from: string[]; to: string; ours: number };
-export type FreshValue = { id: string; target: string; value: string; options: Choice[]; /** η δική μας τιμή που διάλεξε ο χρήστης, "" = ως νέα, SPEC_VALUE_IGNORE = αγνόηση */ chosen: string; proposal?: string; /** ίδια απόφαση σε άλλη ομάδα με χαρακτηριστικό ίδιου ονόματος — πρόταση, ποτέ αυτόματα */ similar?: { to: string; group?: string; why?: string } };
+export type FreshValue = { id: string; target: string; value: string; options: Choice[]; /** η δική μας τιμή που διάλεξε ο χρήστης, "" = ως νέα, ignoreValue = αγνόηση */ chosen: string; proposal?: string; /** ίδια απόφαση σε άλλη ομάδα με χαρακτηριστικό ίδιου ονόματος — πρόταση, ποτέ αυτόματα */ similar?: { to: string; group?: string; why?: string } };
 
 /**
  * «Τιμές»: πώς θα γραφτούν οι τιμές του αρχείου (με τη μορφή που ήδη έχουμε) και οι νέες τιμές σε χαρακτηριστικά με λίγες τιμές,
  * με «Δέξου ως νέα» (προεπιλογή), «Σε υπάρχουσα…» ή «Αγνόηση» (δεν γράφεται).
  */
-export function ValuesPanel({ help, conversions, fresh, onChoose, memoryOn, labels = LABELS_EL }: {
-  help?: string; conversions: ValueConversion[]; fresh: FreshValue[]; /** null = ως νέα */ onChoose: (id: string, value: string | null) => void; memoryOn: boolean; labels?: ImportLabels;
+export function ValuesPanel({ help, conversions, fresh, onChoose, ignoreValue, memoryOn, labels = LABELS_EL }: {
+  help?: string; conversions: ValueConversion[]; fresh: FreshValue[]; /** null = ως νέα */ onChoose: (id: string, value: string | null) => void; /** η τιμή-σήμανση «Αγνόηση» του πεδίου εφαρμογής (SPEC_VALUE_IGNORE) */ ignoreValue: string; memoryOn: boolean; labels?: ImportLabels;
 }) {
   const L = labels.cells.values;
   const [picking, setPicking] = useState<Set<string>>(new Set());
@@ -39,7 +38,7 @@ export function ValuesPanel({ help, conversions, fresh, onChoose, memoryOn, labe
           </li>
         ))}
         {fresh.map((f) => {
-          const ignored = f.chosen === SPEC_VALUE_IGNORE, existing = !!f.chosen && !ignored;
+          const ignored = f.chosen === ignoreValue, existing = !!f.chosen && !ignored;
           const pick = !ignored && (picking.has(f.id) || existing);
           const mode = ignored ? "ignore" : pick ? "existing" : "new";
           const unpick = () => setPicking((s) => { const x = new Set(s); x.delete(f.id); return x; });
@@ -62,7 +61,7 @@ export function ValuesPanel({ help, conversions, fresh, onChoose, memoryOn, labe
                 <span role="group" aria-label={f.value} className="inline-flex rounded-[10px] border border-eu-line bg-white p-0.5">
                   <button type="button" aria-pressed={mode === "new"} className={seg(mode === "new")} onClick={() => { unpick(); onChoose(f.id, null); }}>{L.asNew}</button>
                   <button type="button" aria-pressed={mode === "existing"} className={seg(mode === "existing")} onClick={() => { setPicking((s) => new Set(s).add(f.id)); if (ignored) onChoose(f.id, null); }}>{L.toExisting}</button>
-                  <button type="button" aria-pressed={mode === "ignore"} className={seg(mode === "ignore")} onClick={() => { unpick(); onChoose(f.id, SPEC_VALUE_IGNORE); }}>{L.ignore}</button>
+                  <button type="button" aria-pressed={mode === "ignore"} className={seg(mode === "ignore")} onClick={() => { unpick(); onChoose(f.id, ignoreValue); }}>{L.ignore}</button>
                 </span>
                 {pick && <span className="min-w-[16rem] flex-1 max-w-[24rem]"><ChoiceSelect label={fmt(L.pickExisting, { v: f.value })} value={existing ? f.chosen : ""} placeholder={L.toExisting} choices={f.options} onChange={(v) => onChoose(f.id, v)} /></span>}
               </span>

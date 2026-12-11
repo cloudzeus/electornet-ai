@@ -8,6 +8,7 @@ import { CompositeDecoder } from "@/components/data-import/CompositeDecoder";
 import { Notice } from "@/components/data-import/ColumnQuestions";
 import { LABELS_EL, fmt } from "@/components/data-import/labels.el";
 import type { Choice, Tone } from "@/components/data-import/ChoiceSelect";
+import { SPEC_VALUE_IGNORE } from "@/lib/data-import/value-uniform";
 import type { SpecCellGroup, EnrichFound } from "@/lib/catalog/foreign-import/server";
 import type { SpecAiPick } from "@/lib/catalog/import-hub/spec-ai-core";
 import type { SpecValueMap } from "@/lib/catalog/foreign-import/core";
@@ -456,7 +457,7 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
       <SpecOverview help="foreign.specs.overview" sourcesHelp="foreign.specs.sources" summary={summary} lines={lines} fileCount={sum.file} enrich={enrich} barcodeBroken={barcodeBroken} groups={ov} open={open} onOpen={setOpen}
         search={search && runSearch ? { items: Math.min(items, search.cap), busy: searching, result: fnd, error: searchErr, stale, onSearch: () => void runSearch() } : undefined} />
       {groupView}
-      <ValuesPanel help="foreign.specs.values" conversions={conversions} fresh={fresh} memoryOn={memoryOn}
+      <ValuesPanel help="foreign.specs.values" conversions={conversions} fresh={fresh} memoryOn={memoryOn} ignoreValue={SPEC_VALUE_IGNORE}
         onChoose={(id, v) => { const [g, t, norm] = id.split("\u0001"); onValueMap(g, t, norm, v); }} />
       {labelsToDecode(groups, value).map((l) => {
         const d = drafts[l.key] ?? decodes[l.key] ?? suggestDecode(l.guess, l.label, AXES), s = decoderSamples(l.guess, d);
