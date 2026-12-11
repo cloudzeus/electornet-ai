@@ -161,21 +161,25 @@ async function decideMedia(rows: MediaRow[], replace: boolean) {
     db.s1Item.findMany({ where: { OR: [{ barcode: { in: barcodes } }, { code: { in: codes } }, { factoryCode: { in: codes } }] }, select: { mtrl: true, barcode: true, code: true, factoryCode: true } }),
   ]);
   const viaItem = await db.product.findMany({ where: { erpCode: { in: items.map((i) => String(i.mtrl)) } }, select: { id: true, erpCode: true, title: true } });
-  const find = (r: MediaRow) => {
-    if (r.productId) return byId.find((p) => p.id === r.productId);
-    if (r.ids.mtrl) return byErp.find((p) => p.erpCode === r.ids.mtrl);
+  // Το MTRL είναι η πρώτη επιλογή, αλλά πολλά συμπληρωμένα αρχεία έρχονται με τον κωδικό είδους στη στήλη MTRL:
+  // τότε ψάχνουμε με barcode / κωδικό αντί να πετάξουμε τη γραμμή. Αν τα δύο δείχνουν άλλο προϊόν, δεν μαντεύουμε.
+  const find = (r: MediaRow): { p?: { id: string; title: string }; clash?: string } => {
+    if (r.productId) return { p: byId.find((p) => p.id === r.productId) };
+    const viaMtrl = r.ids.mtrl ? byErp.find((p) => p.erpCode === r.ids.mtrl) : undefined;
     const b = r.ids.barcode, c = [r.ids.code, r.ids.factoryCode].filter(Boolean) as string[];
     const it = items.find((i) => (b && i.barcode === b) || c.some((x) => x === i.code || x === i.factoryCode));
-    return (b && byEan.find((p) => p.ean === b)) || bySku.find((p) => c.includes(p.sku)) || (it && viaItem.find((p) => p.erpCode === String(it.mtrl)));
+    const viaCode = (b ? byEan.find((p) => p.ean === b) : undefined) ?? bySku.find((p) => c.includes(p.sku)) ?? (it ? viaItem.find((p) => p.erpCode === String(it.mtrl)) : undefined);
+    if (viaMtrl && viaCode && viaCode.id !== viaMtrl.id) return { clash: `Η στήλη MTRL (${r.ids.mtrl}) δείχνει «${viaMtrl.title}», ενώ το barcode / ο κωδικός δείχνει «${viaCode.title}» — διόρθωσε τη γραμμή.` };
+    return { p: viaMtrl ?? viaCode };
   };
-  const found = rows.map(find);
-  const media = await db.media.findMany({ where: { productId: { in: found.filter(Boolean).map((p) => p!.id) } }, select: { id: true, productId: true, kind: true, url: true, importFile: true, hidden: true, sortNo: true } });
+  const found = rows.map((r) => find(r));
+  const media = await db.media.findMany({ where: { productId: { in: found.map((f) => f.p?.id).filter((x): x is string => !!x) } }, select: { id: true, productId: true, kind: true, url: true, importFile: true, hidden: true, sortNo: true } });
 
   return rows.map((r, i) => {
-    const p = found[i];
+    const p = found[i].p;
     const out: PlanRow & { productId?: string; todo: { kind: "image" | "banner" | "video"; list: { raw: string; url: string; existingId?: string; thumb?: string | null }[] }[] } =
       { key: `${r.sheet}#${r.rowNo}`, sheet: r.sheet, rowNo: r.rowNo, groupS1Id: r.groupS1Id ?? 0, group: r.sheet, action: "unchanged", title: p?.title ?? r.ids.name ?? "", mtrl: r.ids.mtrl ? Number(r.ids.mtrl) : undefined, code: r.ids.code ?? r.ids.barcode, productId: p?.id, changes: [], errors: [], warnings: [], todo: [] };
-    if (!p) { out.action = "error"; out.errors.push(r.ids.mtrl ? `Δεν βρέθηκε προϊόν με MTRL ${r.ids.mtrl}.` : "Δεν βρέθηκε προϊόν με αυτό το barcode / κωδικό — αν είναι νέο, κάνε πρώτα την εισαγωγή των νέων προϊόντων."); return out; }
+    if (!p) { out.action = "error"; out.errors.push(found[i].clash ?? (r.ids.mtrl ? `Δεν βρέθηκε προϊόν με MTRL ${r.ids.mtrl} ούτε με το barcode / τον κωδικό της γραμμής — αν είναι νέο, κάνε πρώτα την εισαγωγή των νέων προϊόντων.` : "Δεν βρέθηκε προϊόν με αυτό το barcode / κωδικό — αν είναι νέο, κάνε πρώτα την εισαγωγή των νέων προϊόντων.")); return out; }
     const mine = media.filter((m) => m.productId === p.id);
     for (const kind of ["image", "banner", "video"] as const) {
       const label = kind === "image" ? "Φωτογραφία" : kind === "banner" ? "Banner" : "Βίντεο";
