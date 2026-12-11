@@ -24,12 +24,13 @@ function checkRows(sheets: Sheet[]) {
   for (const s of sheets) if (s.matrix.filter(nonEmpty).length - 1 > MAX_ROWS) throw new UserError("Το αρχείο έχει πάνω από 10.000 γραμμές.");
 }
 
-async function readXlsx(buf: ArrayBuffer): Promise<Sheet[]> {
+async function readXlsx(buf: ArrayBuffer): Promise<{ sheets: Sheet[]; meta: string | null }> {
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as unknown as ExcelJS.Buffer); } catch { throw new UserError("Το αρχείο δεν διαβάζεται ως .xlsx — ίσως είναι κατεστραμμένο ή προστατευμένο με κωδικό."); }
   const sheets: Sheet[] = [];
+  let meta: string | null = null;
   for (const ws of wb.worksheets) {
-    if (ws.name === "_meta") continue;
+    if (ws.name === "_meta") { meta = cellText(ws.getCell("A1").value) || null; continue; }
     const matrix: string[][] = [];
     ws.eachRow({ includeEmpty: false }, (row, rowNo) => {
       const cells: string[] = [];
@@ -41,7 +42,7 @@ async function readXlsx(buf: ArrayBuffer): Promise<Sheet[]> {
     });
     if (matrix.some(nonEmpty)) sheets.push({ name: ws.name, matrix });
   }
-  return sheets;
+  return { sheets, meta };
 }
 
 function readCsv(buf: ArrayBuffer, fileName: string): Sheet[] {
@@ -54,13 +55,14 @@ function readCsv(buf: ArrayBuffer, fileName: string): Sheet[] {
 }
 
 /** Διαβάζει .xlsx (όλα τα φύλλα με περιεχόμενο) ή .csv (ένα φύλλο, διαχωριστής `;` `,` ή tab). Άλλος τύπος ή υπέρβαση ορίων → Error με ελληνικό μήνυμα. */
-export async function readWorkbook(buf: ArrayBuffer, fileName: string): Promise<{ sheets: Sheet[] }> {
+/** `meta`: το κρυφό φύλλο `_meta` των δικών μας templates (κείμενο JSON), όταν υπάρχει — έτσι ο οδηγός ξένου αρχείου αναγνωρίζει δικό μας αρχείο χωρίς δεύτερη ανάγνωση. */
+export async function readWorkbook(buf: ArrayBuffer, fileName: string): Promise<{ sheets: Sheet[]; meta: string | null }> {
   const ext = /\.([^./\\]+)$/.exec(fileName)?.[1]?.toLowerCase();
   if (ext !== "xlsx" && ext !== "csv") throw new UserError(BAD_TYPE);
   if (buf.byteLength > MAX_BYTES) throw new UserError("Το αρχείο ξεπερνά τα 15 MB.");
-  const sheets = ext === "xlsx" ? await readXlsx(buf) : readCsv(buf, fileName);
+  const { sheets, meta } = ext === "xlsx" ? await readXlsx(buf) : { sheets: readCsv(buf, fileName), meta: null };
   checkRows(sheets);
-  return { sheets };
+  return { sheets, meta };
 }
 
 // ---------- Αποθηκευμένες αντιστοιχίσεις ----------

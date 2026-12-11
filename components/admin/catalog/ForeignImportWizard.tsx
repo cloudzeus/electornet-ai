@@ -36,7 +36,8 @@ import type { CategorySpecs, PathCategory } from "@/lib/catalog/foreign-import/s
 import { CategoryProposals } from "@/components/admin/catalog/CategoryProposals";
 import type { Settings } from "@/lib/cms/settings";
 import { CardPeek } from "@/components/admin/catalog/CardPeek";
-import type { HubHandoff } from "@/lib/catalog/import-hub/hub-file";
+import { handOff, type HubHandoff } from "@/lib/catalog/import-hub/hub-file";
+import { hubTarget } from "@/lib/catalog/import-hub/hub-core";
 import { HubFileLoader } from "@/components/admin/catalog/import-hub/HubFileLoader";
 import { useImportDraft, fetchDraft, fetchDraftState } from "@/components/admin/catalog/import-hub/useImportDraft";
 import { DraftBar } from "@/components/admin/catalog/import-hub/DraftBar";
@@ -269,6 +270,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       const r = await fetch("/api/admin/catalog/foreign-import/inspect", { method: "POST", body });
       const j = await r.json().catch(() => ({ error: "Ο έλεγχος του αρχείου απέτυχε." }));
       if (!r.ok) throw new Error(j.error ?? "Ο έλεγχος του αρχείου απέτυχε.");
+      // δικό μας αρχείο φωτογραφιών: εδώ δεν υπάρχει τίποτα να αντιστοιχιστεί — συνεχίζει μόνο του στον οδηγό πολυμέσων, χωρίς νέο ανέβασμα
+      if (j.ourTemplate) { router.push(hubTarget("template", "upsert", handOff(f), { icecat: false, eprel: false })); return; }
       const list = j.sheets as InspectSheet[];
       setSheets(list);
       const first = list.reduce((best, s, i) => (s.rowCount > list[best].rowCount ? i : best), 0); // το φύλλο με τις περισσότερες γραμμές

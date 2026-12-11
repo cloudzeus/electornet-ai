@@ -4,6 +4,7 @@ import { can } from "@/lib/rbac/permissions";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { readWorkbook, findMapping } from "@/lib/catalog/foreign-import/read";
 import { inspectSheet, type InspectSheet } from "@/lib/catalog/foreign-import/ui-core";
+import { detectKind } from "@/lib/data-import/detect";
 import type { SavedConfig } from "@/lib/catalog/foreign-import/core";
 
 export const runtime = "nodejs";
@@ -27,8 +28,11 @@ export async function POST(req: Request) {
   if (!(file instanceof File)) return NextResponse.json({ error: "Δεν ήρθε αρχείο." }, { status: 400 });
   if (file.size > MAX_FILE) return NextResponse.json({ error: TOO_BIG }, { status: 413 });
   try {
-    const { sheets } = await readWorkbook(await file.arrayBuffer(), file.name);
+    const { sheets, meta } = await readWorkbook(await file.arrayBuffer(), file.name);
     if (!sheets.length) return NextResponse.json({ error: "Το αρχείο δεν έχει κανένα φύλλο με δεδομένα." }, { status: 422 });
+    // Δικό μας αρχείο φωτογραφιών / banners / βίντεο: δεν έχει στοιχεία ειδών για αντιστοίχιση — το UI το στέλνει στον οδηγό πολυμέσων με το ίδιο αρχείο.
+    const ours = meta ? detectKind({ sheetNames: sheets.map((x) => x.name), meta, firstSheet: [] }) : null;
+    if (ours?.kind === "template" && ours.sub === "media") return NextResponse.json({ ourTemplate: { sub: ours.sub, brand: ours.brand } });
     const out: InspectSheet[] = [];
     for (const s of sheets) {
       const info = inspectSheet(s.matrix);
