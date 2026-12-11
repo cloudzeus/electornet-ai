@@ -2,7 +2,7 @@ import { homeDeals } from "@/lib/cms/home-deals";
 import { CartProvider } from "@/components/commerce/CartProvider";
 import { CartGateDialog } from "@/components/commerce/CartGateDialog";
 import { cartGates } from "@/lib/promo/cart-gate";
-import { hasActiveOffers } from "@/lib/promo/landing";
+import { menuOffers } from "@/lib/promo/landing";
 import { MiniCart } from "@/components/commerce/MiniCart";
 import { QuickViewSheet } from "@/components/commerce/QuickViewSheet";
 import { getMegaMenuData, getCategoryTree } from "@/lib/data/repo";
@@ -32,7 +32,7 @@ export default async function ShopLayout({ children }: LayoutProps<"/">) {
     getSettings(),
     getCategoryTree(),
     cartGates().catch(() => []),
-    hasActiveOffers().catch(() => true), // σφάλμα βάσης → το μενού μένει όπως ήταν
+    menuOffers().catch(() => []), // σφάλμα βάσης → κανένας σύνδεσμος προσφορών, ποτέ σπασμένος
   ]);
   return (
     <SettingsProvider settings={settings}>

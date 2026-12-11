@@ -154,3 +154,19 @@ export const hasActiveOffers = swr(
     })),
   5 * 60_000,
 );
+
+export type MenuOffer = { label: string; href: string };
+
+/**
+ * Οι προσφορές που τρέχουν τώρα, για το κεντρικό μενού: κάθε ζωντανή σελίδα προσφοράς, και «Όλες οι προσφορές» όταν
+ * υπάρχουν και εκπτωτικά προϊόντα. Καμία → ο σύνδεσμος «Προσφορές» δεν εμφανίζεται· μία → πάει κατευθείαν εκεί·
+ * δύο και πάνω → πτυσσόμενο με τα ονόματά τους.
+ * shortcut: μνήμη 5′ όπως το hasActiveOffers — μια νέα προσφορά φαίνεται στο μενού μέχρι 5′ αργότερα.
+ */
+export const menuOffers = swr(async (): Promise<MenuOffer[]> => {
+  const { liveLandings } = await import("@/lib/cms/brand-auto");
+  const [pages, deals] = await Promise.all([liveLandings(8).catch(() => []), hasActiveOffers().catch(() => false)]);
+  const out: MenuOffer[] = pages.map((p) => ({ label: p.title, href: p.href }));
+  if (deals) out.push({ label: "Όλες οι προσφορές", href: "/prosfores" });
+  return out;
+}, 5 * 60_000);

@@ -100,7 +100,7 @@ async function renderBlock(b: Block, ctx: Ctx) {
                 <div aria-hidden className="eu-spot" />
                 <div aria-hidden className="eu-sweep" />
                 {show.length > 0 && (
-                  <ul className={`eu-showcase absolute inset-x-[4%] bottom-[5%] top-[30%] m-0 p-0 list-none grid items-end gap-[2%] ${show.length === 3 ? "grid-cols-[1fr_1.25fr_1fr]" : show.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+                  <ul className={`eu-showcase absolute inset-x-[4%] bottom-[5%] top-[30%] m-0 p-0 list-none grid grid-rows-[minmax(0,1fr)] items-end gap-[2%] ${show.length === 3 ? "grid-cols-[1fr_1.25fr_1fr]" : show.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
                     {(show.length === 3 ? [show[1], show[0], show[2]] : show).map(({ p: x, image, cutout }) => (
                       <li key={x.id} className="min-w-0 h-full">
                         <Link href={`/proion/${x.slug}`} className="group h-full grid grid-rows-[minmax(0,1fr)_auto] justify-items-center gap-[4%] rounded-2xl focus-visible:outline-2 focus-visible:outline-eu-yellow">

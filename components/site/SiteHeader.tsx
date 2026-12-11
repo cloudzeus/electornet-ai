@@ -4,6 +4,7 @@ import { Heart, Phone, User } from "lucide-react";
 import { SearchBox } from "./SearchBox";
 import { CartButton } from "./CartButton";
 import { MobileMenu } from "./MobileMenu";
+import type { MenuOffer } from "@/lib/promo/landing";
 import { ZoneBadge } from "./ZoneBadge";
 import { getCategoryTree } from "@/lib/data/repo";
 import { MySpaceButton } from "@/components/space/MySpaceSheet";
@@ -18,7 +19,7 @@ import { getSettings } from "@/lib/cms/settings-server";
  * search box drops to a second full-width line (still visible, never
  * hidden behind an icon).
  */
-export async function SiteHeader({ offers = true }: { offers?: boolean }) {
+export async function SiteHeader({ offers = [] }: { offers?: MenuOffer[] }) {
   const [{ site }, navCategories] = await Promise.all([getSettings(), getCategoryTree()]);
   return (
     <header className="relative bg-eu-navy text-white eu-container">

@@ -6,14 +6,15 @@ import { ChevronDown, Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { NavCategory } from "@/lib/data/nav";
 import { navUtility } from "@/lib/data/nav";
+import type { MenuOffer } from "@/lib/promo/landing";
 import { copyOf } from "@/lib/cms/copy";
 
 const c = copyOf("mobileMenu");
 
 /** Phones/tablets: the mega menu becomes an accordion drawer, one level open at a time, all keyboard reachable. */
-export function MobileMenu({ categories, offers = true }: { categories: NavCategory[]; offers?: boolean }) {
-  // ίδιος κανόνας με το MegaNav: χωρίς ενεργές προσφορές δεν δείχνουμε τον σύνδεσμο
-  const utility = offers ? navUtility : navUtility.filter((u) => u.slug !== "prosfores");
+export function MobileMenu({ categories, offers = [] }: { categories: NavCategory[]; offers?: MenuOffer[] }) {
+  // ίδιος κανόνας με το MegaNav: καμία προσφορά → κανένας σύνδεσμος· μία → κατευθείαν· περισσότερες → ανοίγει λίστα
+  const utility = navUtility.filter((u) => u.slug !== "prosfores" || offers.length > 0);
   const [open, setOpen] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
   return (
@@ -71,16 +72,45 @@ export function MobileMenu({ categories, offers = true }: { categories: NavCateg
                 </li>
               );
             })}
-            {utility.map((u) => (
-              <li key={u.slug} className="border-b border-eu-line-2">
-                <Link
-                  href={`/${u.slug}`}
-                  className={`block px-4 py-3 min-h-12 font-bold text-[length:var(--fs-16)] ${u.tone === "offer" ? "text-eu-red" : "text-eu-ink"}`}
-                >
-                  {u.label}
-                </Link>
-              </li>
-            ))}
+            {utility.map((u) => {
+              if (u.slug === "prosfores" && offers.length > 1) {
+                const isOpen = open === "__offers";
+                return (
+                  <li key={u.slug} className="border-b border-eu-line-2">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpen(isOpen ? null : "__offers")}
+                      className="w-full flex items-center justify-between px-4 py-3 min-h-12 font-bold text-eu-red text-[length:var(--fs-16)]"
+                    >
+                      {u.label}
+                      <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+                    </button>
+                    {isOpen && (
+                      <ul className="m-0 p-0 pb-2 list-none bg-eu-surface">
+                        {offers.map((o) => (
+                          <li key={o.href}>
+                            <Link href={o.href} className="block px-6 py-2.5 min-h-11 text-eu-ink-2 text-[length:var(--fs-15)]">
+                              {o.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              }
+              return (
+                <li key={u.slug} className="border-b border-eu-line-2">
+                  <Link
+                    href={u.slug === "prosfores" ? offers[0].href : `/${u.slug}`}
+                    className={`block px-4 py-3 min-h-12 font-bold text-[length:var(--fs-16)] ${u.tone === "offer" ? "text-eu-red" : "text-eu-ink"}`}
+                  >
+                    {u.label}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </nav>
       </SheetContent>

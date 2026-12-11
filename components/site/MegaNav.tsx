@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
 import Image from "@/components/ui/Image";
 import { navCategories as demoCategories, navUtility, SUB_BLURB, type NavCategory } from "@/lib/data/nav";
+import type { MenuOffer } from "@/lib/promo/landing";
 import gsap from "gsap";
 import type { MegaMenuEntry } from "@/lib/data/repo";
 import { ZoneBadge } from "./ZoneBadge";
@@ -26,9 +27,9 @@ const c = copyOf("megaNav");
  * Keyboard: Tab into a plaque, Enter/ArrowDown opens, Esc closes.
  * Hidden on phones — the MobileMenu drawer takes over.
  */
-export function MegaNav({ data = [], categories: navCategories = demoCategories, offers = true }: { data?: MegaMenuEntry[]; categories?: NavCategory[]; offers?: boolean }) {
-  // χωρίς ενεργές προσφορές ο σύνδεσμος «Προσφορές» φεύγει από το μενού — δεν στέλνουμε πελάτη σε άδεια σελίδα
-  const utility = offers ? navUtility : navUtility.filter((u) => u.slug !== "prosfores");
+export function MegaNav({ data = [], categories: navCategories = demoCategories, offers = [] }: { data?: MegaMenuEntry[]; categories?: NavCategory[]; offers?: MenuOffer[] }) {
+  // καμία προσφορά → ο σύνδεσμος «Προσφορές» φεύγει (ποτέ άδεια σελίδα)· μία → πάει κατευθείαν εκεί· δύο και πάνω → πτυσσόμενο
+  const utility = navUtility.filter((u) => u.slug !== "prosfores" || offers.length > 0);
   const [open, setOpen] = useState<string | null>(null);
   const [visible, setVisible] = useState(navCategories.length);
   const { reducedMotion } = useDevice();
@@ -153,6 +154,26 @@ export function MegaNav({ data = [], categories: navCategories = demoCategories,
       </button>
     );
   };
+  const offerCls = "whitespace-nowrap font-semibold text-[length:var(--fs-14)] @6xl:text-[length:var(--fs-15)] px-3 py-[13px] border-b-[3px] text-eu-red font-extrabold";
+  /** «Προσφορές»: μία προσφορά → σύνδεσμος στη σελίδα της· περισσότερες → πτυσσόμενο με τα ονόματά τους. */
+  const offerItem = (real: boolean) =>
+    offers.length === 1 ? (
+      <Link href={offers[0].href} data-util="" tabIndex={real ? 0 : -1} className={`block ${offerCls} border-transparent hover:border-eu-red`}>
+        Προσφορές
+      </Link>
+    ) : (
+      <button
+        type="button"
+        data-util=""
+        tabIndex={real ? 0 : -1}
+        aria-expanded={real ? open === "__offers" : undefined}
+        onMouseEnter={real ? () => hoverOpen("__offers") : undefined}
+        onClick={real ? () => setOpen(open === "__offers" ? null : "__offers") : undefined}
+        className={`inline-flex items-center gap-1 ${offerCls} ${open === "__offers" ? "border-eu-red" : "border-transparent hover:border-eu-red"}`}
+      >
+        Προσφορές <ChevronDown className="size-4" aria-hidden />
+      </button>
+    );
   const utilLink = (u: (typeof navUtility)[number], real: boolean) => (
     <Link
       href={`/${u.slug}`}
@@ -200,7 +221,7 @@ export function MegaNav({ data = [], categories: navCategories = demoCategories,
           <li key={c.slug}>{plaque(c, i, false)}</li>
         ))}
         {utility.map((u) => (
-          <li key={u.slug}>{utilLink(u, false)}</li>
+          <li key={u.slug}>{u.slug === "prosfores" ? offerItem(false) : utilLink(u, false)}</li>
         ))}
         <li>{moreBtn(false)}</li>
       </ul>
@@ -214,9 +235,37 @@ export function MegaNav({ data = [], categories: navCategories = demoCategories,
         {overflow.length > 0 && <li>{moreBtn(true)}</li>}
         <li className="flex-1" aria-hidden />
         {utility.map((u) => (
-          <li key={u.slug}>{utilLink(u, true)}</li>
+          <li key={u.slug}>{u.slug === "prosfores" ? offerItem(true) : utilLink(u, true)}</li>
         ))}
       </ul>
+
+      <AnimatePresence>
+        {open === "__offers" && offers.length > 1 && (
+          <motion.div
+            role="region"
+            aria-label="Προσφορές"
+            initial={reducedMotion ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+            className="absolute left-0 right-0 top-full z-40 bg-white border-t-[3px] border-eu-red shadow-[var(--shadow-overlay)]"
+          >
+            <ul className="eu-full eu-gutter-wide py-6 m-0 p-0 list-none grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-8 gap-y-1">
+              {offers.map((o) => (
+                <li key={o.href}>
+                  <Link
+                    href={o.href}
+                    onClick={() => setOpen(null)}
+                    className="block py-2 min-h-10 font-bold text-eu-ink text-[length:var(--fs-16)] hover:text-eu-red"
+                  >
+                    {o.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {open === "__more" && overflow.length > 0 && (
