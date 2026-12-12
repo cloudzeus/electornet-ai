@@ -157,16 +157,44 @@ export const hasActiveOffers = swr(
 
 export type MenuOffer = { label: string; href: string };
 
+/** Έχει αυτή η προσφορά έστω ένα προϊόν με πραγματικά μειωμένη τιμή; Ίδιο κριτήριο με το /prosfores (διαγραμμένη > τιμή). */
+async function promotionDiscounts(promotionId: string) {
+  return !!(await db.productOffer.findFirst({
+    where: {
+      AND: [{ OR: [{ promotionId }, { tags: { array_contains: [{ promotionId }] as unknown as Prisma.InputJsonValue } }] }, { listPrice: { gt: db.productOffer.fields.price } }],
+      product: { active: true, soldAlone: true },
+    },
+    select: { productId: true },
+  }));
+}
+
 /**
- * Οι προσφορές που τρέχουν τώρα, για το κεντρικό μενού: κάθε ζωντανή σελίδα προσφοράς, και «Όλες οι προσφορές» όταν
- * υπάρχουν και εκπτωτικά προϊόντα. Καμία → ο σύνδεσμος «Προσφορές» δεν εμφανίζεται· μία → πάει κατευθείαν εκεί·
- * δύο και πάνω → πτυσσόμενο με τα ονόματά τους.
- * shortcut: μνήμη 5′ όπως το hasActiveOffers — μια νέα προσφορά φαίνεται στο μενού μέχρι 5′ αργότερα.
+ * Οι προσφορές για το κεντρικό μενού — ΜΟΝΟ όπου υπάρχει μείωση τιμής: σελίδες προσφορών που πράγματι ρίχνουν την
+ * τιμή έστω ενός προϊόντος, συν «Όλες οι προσφορές» όταν υπάρχουν εκπτωτικά προϊόντα. Μια προσφορά που απλώς
+ * συγκεντρώνει προϊόντα στην κανονική τους τιμή (προβολή, χωρίς διαγραμμένη) δεν μπαίνει στο μενού.
+ * Καμία → ο σύνδεσμος «Προσφορές» δεν εμφανίζεται· μία → πάει κατευθείαν εκεί· δύο και πάνω → πτυσσόμενο.
+ * shortcut: μνήμη 5′ όπως το hasActiveOffers — μια νέα έκπτωση φαίνεται στο μενού μέχρι 5′ αργότερα.
  */
 export const menuOffers = swr(async (): Promise<MenuOffer[]> => {
-  const { liveLandings } = await import("@/lib/cms/brand-auto");
-  const [pages, deals] = await Promise.all([liveLandings(8).catch(() => []), hasActiveOffers().catch(() => false)]);
-  const out: MenuOffer[] = pages.map((p) => ({ label: p.title, href: p.href }));
+  const now = new Date();
+  const [pages, deals] = await Promise.all([
+    db.landingPage.findMany({
+      where: { status: "published", promotionId: { not: null }, OR: [{ startsAt: null }, { startsAt: { lte: now } }], AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] },
+      orderBy: { updatedAt: "desc" }, take: 20, select: { slug: true, title: true, promotionId: true },
+    }).catch(() => []),
+    hasActiveOffers().catch(() => false),
+  ]);
+  const promos = await db.promotion.findMany({
+    where: { id: { in: pages.map((p) => p.promotionId!) } },
+    select: { id: true, status: true, held: true, startsAt: true, endsAt: true },
+  }).catch(() => []);
+  const running = new Map(promos.filter((p) => live(p, now)).map((p) => [p.id, p]));
+  const out: MenuOffer[] = [];
+  for (const p of pages) {
+    if (!running.has(p.promotionId!)) continue;
+    if (!(await promotionDiscounts(p.promotionId!).catch(() => false))) continue; // λίστα χωρίς έκπτωση → εκτός μενού
+    out.push({ label: p.title, href: `/prosfores/${p.slug}` });
+  }
   if (deals) out.push({ label: "Όλες οι προσφορές", href: "/prosfores" });
   return out;
 }, 5 * 60_000);
