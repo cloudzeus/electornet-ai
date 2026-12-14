@@ -133,7 +133,7 @@ export function productJsonLd(p: Product, crumbs: Crumb[], w?: WarrantyInfo) {
           price: p.price,
           priceCurrency: "EUR",
           priceValidUntil,
-          availability: a.kind === "order" ? "https://schema.org/PreOrder" : "https://schema.org/InStock",
+          availability: a.kind === "order" ? "https://schema.org/BackOrder" : "https://schema.org/InStock",
           itemCondition: p.isRenew ? "https://schema.org/RefurbishedCondition" : "https://schema.org/NewCondition",
           seller: { "@id": `${SITE}/#org` },
           // StrikethroughPrice = η διαγραμμένη τιμή που βλέπει και ο πελάτης στη σελίδα

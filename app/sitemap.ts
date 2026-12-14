@@ -4,6 +4,7 @@ import { SITE } from "@/lib/seo/product";
 import { LISTED } from "@/lib/data/db-catalog";
 import { getServicesFull, getStores } from "@/lib/data/repo";
 import { sitemapEntries } from "@/lib/blog/store";
+import { hasActiveOffers } from "@/lib/promo/landing";
 
 // ξαναχτίζεται το πολύ μία φορά την ώρα· όχι στο build (η βάση μπορεί να λείπει εκεί)
 export const revalidate = 3600;
@@ -26,9 +27,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]).catch(() => [[], [], [], []] as const);
   // περιεχόμενο εκτός καταλόγου: αποτυχία σε ένα από αυτά δεν ρίχνει όλο το sitemap
   const [stores, services] = await Promise.all([getStores().catch(() => []), getServicesFull().catch(() => [])]);
+  const offers = await hasActiveOffers().catch(() => true);
   const blog = await sitemapEntries().catch(() => ({ posts: [], cats: [], authors: [] }));
   return [
-    ...STATIC.map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.5 })),
+    // η άδεια σελίδα προσφορών μένει εκτός (είναι και noindex)
+    ...STATIC.filter((p) => offers || p !== "/prosfores").map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.5 })),
     ...cats.map((c) => ({ url: `${SITE}/k/${[c.parent?.parent?.slug, c.parent?.slug, c.slug].filter(Boolean).join("/")}`, changeFrequency: "daily" as const, priority: 0.8 })),
     ...brands.map((b) => ({ url: `${SITE}/brands/${b.slug}`, changeFrequency: "weekly" as const, priority: 0.5 })),
     ...stores.map((x) => ({ url: `${SITE}/katastimata/${x.slug}`, changeFrequency: "weekly" as const, priority: 0.6 })),

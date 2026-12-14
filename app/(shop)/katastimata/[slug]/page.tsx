@@ -7,6 +7,8 @@ import { getStoreBySlug, getStores, listProducts } from "@/lib/data/repo";
 import { ProductRail } from "@/components/pdp/ProductRail";
 import { jsonLd } from "@/lib/security/json-ld";
 
+// το schema.org δέχεται μόνο αγγλικά ονόματα ημερών· με «Δευ» η Google αγνοεί όλο το ωράριο
+const SCHEMA_DAY: Record<string, string> = { Δευ: "Monday", Τρί: "Tuesday", Τετ: "Wednesday", Πέμ: "Thursday", Παρ: "Friday", Σάβ: "Saturday", Κυρ: "Sunday" };
 const SERVICE_LABEL: Record<string, string> = { "click-collect": "Παραλαβή σε 2 ώρες", installation: "Εγκατάσταση από τεχνικό", "service-point": "Service point", recycling: "Ανακύκλωση ΑΗΗΕ", parking: "Δωρεάν parking" };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -28,7 +30,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
     telephone: s.phone,
     email: s.email,
     geo: { "@type": "GeoCoordinates", latitude: s.lat, longitude: s.lng },
-    openingHoursSpecification: s.hours.filter((h) => h.open !== "—").map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: h.day, opens: h.open, closes: h.close })),
+    openingHoursSpecification: s.hours.filter((h) => h.open !== "—" && SCHEMA_DAY[h.day]).map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: SCHEMA_DAY[h.day], opens: h.open, closes: h.close })),
     parentOrganization: { "@type": "Organization", name: "MEGA ELECTRICS ΑΕΒΕ (Euronics Ελλάδα)" },
   };
   return (

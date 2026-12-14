@@ -7,11 +7,15 @@ import { SortBar } from "@/components/catalog/SortBarServer";
 import { Pagination } from "@/components/catalog/Pagination";
 import { AdSlot } from "@/components/promo/AdSlot";
 import Link from "next/link";
-import { offerProductsPage, pickAd } from "@/lib/promo/landing";
+import { hasActiveOffers, offerProductsPage, pickAd } from "@/lib/promo/landing";
 import { fitMattersFor } from "@/lib/data/dims";
 import { getWeeklyDeals } from "@/lib/data/catalog";
 
-export const metadata: Metadata = { title: "Προσφορές σε ηλεκτρικές συσκευές & τεχνολογία", description: "Οι τρέχουσες προσφορές της Euronics σε τηλεοράσεις, λευκές συσκευές, κλιματιστικά, υπολογιστές και μικροσυσκευές, με ημερομηνία λήξης σε καθεμία. Άτοκες δόσεις με κάρτα." };
+const META: Metadata = { title: "Προσφορές σε ηλεκτρικές συσκευές & τεχνολογία", description: "Οι τρέχουσες προσφορές της Euronics σε τηλεοράσεις, λευκές συσκευές, κλιματιστικά, υπολογιστές και μικροσυσκευές, με ημερομηνία λήξης σε καθεμία. Άτοκες δόσεις με κάρτα." };
+// άδεια σελίδα (καμία μειωμένη τιμή) δεν μπαίνει στο ευρετήριο· ίδιο κριτήριο με το μενού
+export async function generateMetadata(): Promise<Metadata> {
+  return (await hasActiveOffers().catch(() => true)) ? META : { ...META, robots: { index: false, follow: true } };
+}
 
 /** Permanent offers page — the current euronics.gr has none. Real expiry on every card. */
 export default async function OffersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

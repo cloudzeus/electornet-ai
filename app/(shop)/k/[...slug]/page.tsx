@@ -25,16 +25,20 @@ const GUIDE_FOR: Record<string, { kind: string; t: string }> = { tileoraseis: { 
 type Params = { slug: string[] };
 type SP = Record<string, string | undefined>;
 
-export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const { slug } = await params;
+export async function generateMetadata({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<SP> }): Promise<Metadata> {
+  const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const cat = await resolveCategory(slug);
-  if (cat) {
-    return categoryMeta(cat.path);
+  let path: { name: string; slug: string }[] | undefined = cat?.path;
+  if (!path) {
+    const l1 = await getL1(slug[0]);
+    if (!l1) return {};
+    const l2 = slug[1] ? l1.children.find((c) => c.slug === slug[1]) : null;
+    path = [{ name: l1.label, slug: l1.slug }, ...(l2 ? [{ name: l2.name, slug: l2.slug }] : [])];
   }
-  const l1 = await getL1(slug[0]);
-  if (!l1) return {};
-  const l2 = slug[1] ? l1.children.find((c) => c.slug === slug[1]) : null;
-  return categoryMeta([{ name: l1.label, slug: l1.slug }, ...(l2 ? [{ name: l2.name, slug: l2.slug }] : [])]);
+  const meta = categoryMeta(path);
+  // η σελίδα 2+ έχει άλλα προϊόντα: canonical στον εαυτό της (φίλτρα και ταξινόμηση μένουν στη βασική διεύθυνση)
+  const page = Math.floor(Number(sp.page));
+  return page > 1 ? { ...meta, alternates: { canonical: `${meta.alternates?.canonical}?page=${page}` } } : meta;
 }
 
 /**
