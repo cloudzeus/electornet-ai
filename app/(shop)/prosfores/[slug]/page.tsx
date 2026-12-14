@@ -46,15 +46,17 @@ export default async function LandingPage(props: Props) {
   const top = [...products].filter((p) => p.price > 0 && p.image).sort((a, b) => (discountPct(b.price, b.wasPrice) ?? 0) - (discountPct(a.price, a.wasPrice) ?? 0)).slice(0, 3);
   const cuts = top.length ? await bannerCutouts(top.map((p) => p.id)).catch(() => new Map<string, string>()) : new Map<string, string>();
   const showcase = top.map((p) => { const cut = cuts.get(p.id) ?? cutoutFor(p.image); return { p, image: cut ?? p.image!, cutout: !!cut }; });
+  const discounted = products.some((p) => discountPct(p.price, p.wasPrice) != null);
   const cats = Object.fromEntries((await db.category.findMany({ where: { slug: { in: [...new Set(products.map((p) => p.subcategory))] } }, select: { slug: true, name: true } })).map((c) => [c.slug, c.name]));
   const rendered = await Promise.all(blocks.map((b) => renderWithLook(b, { promotionId: promo?.id ?? null, terms: promo?.termsText ?? null, endsAt: endsAt?.toISOString() ?? null, ended, products, productsId: pBlock?.id ?? null, showcase, cats })));
   return (
     <div className="eu-container">
       {preview && page.status !== "published" && <div className="bg-eu-yellow text-eu-navy text-center font-bold py-2 text-[length:var(--fs-14)]">Προεπισκόπηση — η σελίδα δεν είναι δημοσιευμένη</div>}
-      <Breadcrumbs items={[{ label: "Προσφορές", href: "/prosfores" }, { label: page.title }]} />
+      {/* «Προσφορές» λέγεται μόνο όταν πέφτει τιμή· λίστα προϊόντων στην κανονική τους τιμή είναι «Προτάσεις», χωρίς σύνδεσμο προς τις προσφορές. */}
+      <Breadcrumbs items={[discounted ? { label: "Προσφορές", href: "/prosfores" } : { label: "Προτάσεις" }, { label: page.title }]} />
       {ended && (
         <div className="eu-canvas eu-gutter pt-6">
-          <p className="m-0 rounded-2xl bg-eu-surface p-5 text-eu-ink-2 text-[length:var(--fs-16)]"><strong>Η προσφορά έληξε.</strong> Δες τις <Link href="/prosfores" className="font-bold text-eu-blue hover:underline">τρέχουσες προσφορές</Link>.</p>
+          <p className="m-0 rounded-2xl bg-eu-surface p-5 text-eu-ink-2 text-[length:var(--fs-16)]"><strong>Η προσφορά έληξε.</strong>{discounted ? <> Δες τις <Link href="/prosfores" className="font-bold text-eu-blue hover:underline">τρέχουσες προσφορές</Link>.</> : null}</p>
         </div>
       )}
       <div className="grid gap-10 pb-14">{rendered}</div>
