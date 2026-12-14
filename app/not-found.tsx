@@ -36,7 +36,7 @@ export default async function NotFound() {
         <h1 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-32)] leading-[1.1]">{advisor.enabled ? advisor.notFound.title : "Δεν βρήκαμε αυτή τη σελίδα"}</h1>
         <p className="m-0 mt-2 text-eu-muted text-[length:var(--fs-16)]">Ίσως ο σύνδεσμος άλλαξε ή η σελίδα αποσύρθηκε. Ξεκίνα από εδώ:</p>
         <nav className="mt-6 flex flex-wrap justify-center gap-2" aria-label="Χρήσιμες σελίδες">
-          {[["/", "Αρχική"], ["/prosfores", "Προσφορές"], ["/proionta", "Όλα τα προϊόντα"], ["/katastimata", "Καταστήματα"], ["/entopismos", "Παρακολούθηση παραγγελίας"]].map(([h, t]) => (
+          {[["/", "Αρχική"], ["/proionta", "Όλα τα προϊόντα"], ["/katastimata", "Καταστήματα"], ["/entopismos", "Παρακολούθηση παραγγελίας"]].map(([h, t]) => (
             <Link key={h} href={h} className="rounded-full border-2 border-eu-navy text-eu-navy font-extrabold text-[length:var(--fs-15)] px-4 min-h-11 inline-flex items-center hover:bg-eu-surface">
               {t}
             </Link>
