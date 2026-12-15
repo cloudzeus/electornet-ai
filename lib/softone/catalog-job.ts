@@ -18,7 +18,13 @@ export async function runCatalogJob(mode: "delta" | "full", trigger: Trigger) {
   }
   // Χωρίς επιτυχή συγχρονισμό δεν αγγίζουμε ούτε το κατάστημα ούτε το ευρετήριο
   const project = await projectCatalog(trigger);
-  const index = { docs: await refreshProductDocs(), emb: await embedStale(3000) };
+  // ADVISOR_INDEX=off: παραλείπει όλο το ευρετήριο του Ερμή (διάβασμα ειδών + embeddings).
+  // Διακόπτης ανάγκης όταν τα embeddings σκάνε ή η μνήμη του server τρέχει — ο κατάλογος και το κατάστημα συνεχίζουν κανονικά.
+  const skipIndex = process.env.ADVISOR_INDEX === "off";
+  if (skipIndex) console.warn("[vector] ευρετήριο Ερμή κλειστό (ADVISOR_INDEX=off) — ο κατάλογος συνεχίζει χωρίς αυτό");
+  const index = skipIndex
+    ? { docs: null, emb: { embedded: 0, remaining: 0, tokens: 0, costUsd: 0, error: undefined as string | undefined }, skipped: true as const }
+    : { docs: await refreshProductDocs(), emb: await embedStale(3000) };
   // «Set ειδών» (bundles): μέλη και απόθεμα → το απόθεμα του set στο προϊόν. Ανεξάρτητο — αποτυχία εδώ δεν σταματά τον κατάλογο.
   const sets = await syncSets(trigger).then(async (r) => ({ ...r, stockUpdated: r.ok ? await projectSetStock() : 0 })).catch((e) => ({ ok: false, error: String(e) }));
   const items = sync.find((x) => x.kind === "cat-items");
@@ -27,7 +33,7 @@ export async function runCatalogJob(mode: "delta" | "full", trigger: Trigger) {
   const parts = [
     `${mode === "full" ? "Πλήρης" : "Σύντομος"} συγχρονισμός: ${items?.fetched ?? 0} είδη διαβάστηκαν (${items?.created ?? 0} νέα, ${items?.updated ?? 0} αλλαγμένα${items?.missing ? `, ${items.missing} λείπουν` : ""})`,
     project.ok ? `κατάστημα: ${p?.created ?? 0} νέα, ${p?.updated ?? 0} ενημερώθηκαν, ${p?.deactivated ?? 0} αποσύρθηκαν` : `η προβολή στο κατάστημα απέτυχε: ${project.error}`,
-    index.emb.error ? `ευρετήριο Ερμή: ${index.emb.error}` : null,
+    "skipped" in index ? "ευρετήριο Ερμή: κλειστό" : index.emb.error ? `ευρετήριο Ερμή: ${index.emb.error}` : null,
     sets.ok === false ? `set ειδών: ${sets.error ?? "σφάλμα"}` : null,
   ].filter(Boolean);
   return { ok, mode, sync, project, index, sets, message: parts.join(" · ") };

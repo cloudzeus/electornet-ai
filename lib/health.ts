@@ -1,6 +1,6 @@
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { runningJobs } from "@/lib/scheduler";
-import { healthLine, stallLine } from "./health-core";
+import { healthLine, stallLine, overMemory, memGuardLine } from "./health-core";
 
 /**
  * Καταγραφή υγείας στα logs του server (Coolify): κάθε λεπτό μνήμη + καθυστέρηση του event loop + εργασίες scheduler που
@@ -17,9 +17,18 @@ export function startHealthLog() {
   const h = monitorEventLoopDelay({ resolution: 20 });
   h.enable();
   const mem = () => { const m = process.memoryUsage(); return { rssMb: mb(m.rss), heapUsedMb: mb(m.heapUsed), heapTotalMb: mb(m.heapTotal), jobs: runningJobs() }; };
+  // Δικλείδα: όριο μνήμης σε MB. Όταν ξεπεραστεί, ο server κλείνει και το Docker τον ξαναξεκινά,
+  // πριν γεμίσει τόσο που να παγώσει (τότε δεν τρέχει πια ούτε αυτός ο έλεγχος). Κενό = μόνο καταγραφή.
+  const limitMb = Number(process.env.HEALTH_MEM_LIMIT_MB) || 0;
+  const started = Date.now();
   setInterval(() => {
-    console.log(healthLine({ ...mem(), lagP99: Math.round(h.percentile(99) / 1e6), lagMax: Math.round(h.max / 1e6) }, Date.now()));
+    const m = mem();
+    console.log(healthLine({ ...m, lagP99: Math.round(h.percentile(99) / 1e6), lagMax: Math.round(h.max / 1e6) }, Date.now()));
     h.reset();
+    if (overMemory(m.rssMb, limitMb, Date.now() - started)) {
+      console.error(memGuardLine(m.rssMb, limitMb));
+      setTimeout(() => process.exit(1), 2000).unref(); // χρόνος να γραφτεί το log
+    }
   }, 60_000).unref();
   // ο χρονοδιακόπτης του 1″ αργεί όσο ο server είναι παγωμένος: η διαφορά είναι η διάρκεια του παγώματος
   let last = Date.now();
