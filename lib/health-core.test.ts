@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { healthLine, stallLine, overMemory, memGuardLine } from "./health-core";
 
 test("healthLine: μνήμη, καθυστέρηση και εργασίες με χρόνο", () => {
-  const line = healthLine({ rssMb: 512, heapUsedMb: 300, heapTotalMb: 400, lagP99: 35, lagMax: 120, jobs: [{ key: "xml-feeds", at: 0 }] }, 90_000);
-  assert.equal(line, "[health] rss 512MB · heap 300/400MB · καθυστέρηση p99 35ms max 120ms · εργασίες: xml-feeds 90″");
+  const line = healthLine({ rssMb: 512, heapUsedMb: 300, heapTotalMb: 400, externalMb: 60, nativeMb: 52, lagP99: 35, lagMax: 120, jobs: [{ key: "xml-feeds", at: 0 }] }, 90_000);
+  assert.equal(line, "[health] rss 512MB · heap 300/400MB · buffers 60MB · native 52MB · καθυστέρηση p99 35ms max 120ms · εργασίες: xml-feeds 90″");
 });
 
 test("stallLine: χωρίς εργασίες λέει «καμία»", () => {

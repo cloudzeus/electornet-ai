@@ -3,6 +3,10 @@ export interface HealthSample {
   rssMb: number;
   heapUsedMb: number;
   heapTotalMb: number;
+  /** Buffers/ArrayBuffers (σε MB) — εδώ μετριούνται εικόνες, αρχεία, απαντήσεις δικτύου */
+  externalMb: number;
+  /** rss μείον heap και buffers: native μνήμη (libvips/sharp, Prisma engine, κατακερματισμός) */
+  nativeMb: number;
   /** καθυστέρηση του event loop σε ms */
   lagP99: number;
   lagMax: number;
@@ -13,11 +17,11 @@ const sec = (ms: number) => `${Math.round(ms / 1000)}″`;
 
 export function healthLine(s: HealthSample, now: number): string {
   const jobs = s.jobs.length ? s.jobs.map((j) => `${j.key} ${sec(now - j.at)}`).join(", ") : "καμία";
-  return `[health] rss ${s.rssMb}MB · heap ${s.heapUsedMb}/${s.heapTotalMb}MB · καθυστέρηση p99 ${s.lagP99}ms max ${s.lagMax}ms · εργασίες: ${jobs}`;
+  return `[health] rss ${s.rssMb}MB · heap ${s.heapUsedMb}/${s.heapTotalMb}MB · buffers ${s.externalMb}MB · native ${s.nativeMb}MB · καθυστέρηση p99 ${s.lagP99}ms max ${s.lagMax}ms · εργασίες: ${jobs}`;
 }
 
 /** Γραμμή όταν ο server «πάγωσε»: πόσο έμεινε χωρίς να απαντά και τι έτρεχε εκείνη την ώρα. */
-export function stallLine(stallMs: number, s: Omit<HealthSample, "lagP99" | "lagMax">, now: number): string {
+export function stallLine(stallMs: number, s: Omit<HealthSample, "lagP99" | "lagMax" | "externalMb" | "nativeMb">, now: number): string {
   const jobs = s.jobs.length ? s.jobs.map((j) => `${j.key} ${sec(now - j.at)}`).join(", ") : "καμία";
   return `[health] ΠΑΓΩΣΕ για ${(stallMs / 1000).toFixed(1)}″ · rss ${s.rssMb}MB · heap ${s.heapUsedMb}/${s.heapTotalMb}MB · εργασίες: ${jobs}`;
 }

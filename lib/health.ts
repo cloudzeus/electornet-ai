@@ -16,7 +16,12 @@ export function startHealthLog() {
   g.__euHealth = true;
   const h = monitorEventLoopDelay({ resolution: 20 });
   h.enable();
-  const mem = () => { const m = process.memoryUsage(); return { rssMb: mb(m.rss), heapUsedMb: mb(m.heapUsed), heapTotalMb: mb(m.heapTotal), jobs: runningJobs() }; };
+  const mem = () => {
+    const m = process.memoryUsage();
+    // Η διαρροή δεν φαίνεται στο heap: χωρίζουμε buffers (external) από native μνήμη (rss − heap − buffers),
+    // για να ξέρουμε αν φταίνε εικόνες/αρχεία ή το sharp/Prisma, αντί να μαντεύουμε.
+    return { rssMb: mb(m.rss), heapUsedMb: mb(m.heapUsed), heapTotalMb: mb(m.heapTotal), externalMb: mb(m.external), nativeMb: Math.max(0, mb(m.rss - m.heapTotal - m.external)), jobs: runningJobs() };
+  };
   // Δικλείδα: όριο μνήμης σε MB. Όταν ξεπεραστεί, ο server κλείνει και το Docker τον ξαναξεκινά,
   // πριν γεμίσει τόσο που να παγώσει (τότε δεν τρέχει πια ούτε αυτός ο έλεγχος). Κενό = μόνο καταγραφή.
   const limitMb = Number(process.env.HEALTH_MEM_LIMIT_MB) || 0;
