@@ -136,7 +136,8 @@ export function Flipbook({ doc, products, others }: Props) {
           <h1 className={`m-0 font-heading font-extrabold text-[length:var(--fs-26)] ${full ? "text-white" : "text-eu-ink"}`}>{doc.title}</h1>
           {doc.validTo && !full && <p className="m-0 text-eu-muted text-[length:var(--fs-14)]">Ισχύει έως {new Date(doc.validTo).toLocaleDateString("el-GR", { day: "numeric", month: "long", timeZone: "Europe/Athens" })} — οι τιμές είναι οι τρέχουσες του eshop.</p>}
         </div>
-        {doc.pdf?.url && <a href={doc.pdf.url} download className={btn}><Download className="size-4" aria-hidden /> PDF</a>}
+        {/* το PDF κάθεται σε άλλο domain (CDN): το download αγνοείται εκεί, οπότε ανοίγει σε νέα καρτέλα και μένει το τεύχος ανοιχτό */}
+        {doc.pdf?.url && <a href={doc.pdf.url} download target="_blank" rel="noopener" className={btn}><Download className="size-4" aria-hidden /> PDF</a>}
         <button type="button" onClick={share} className={btn}><Link2 className="size-4" aria-hidden /> {copied ? "Αντιγράφηκε!" : "Κοινοποίηση"}</button>
         <button type="button" onClick={toggleFull} className={btn}>{full ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />} {full ? "Έξοδος" : "Πλήρης οθόνη"}</button>
       </div>
@@ -202,7 +203,8 @@ function Sheet({ page, size, products, scale }: { page: CatPage | null; size: Ca
   }, [S.w, S.h, scale]);
   return (
     <div ref={outer} className={`relative overflow-hidden ${page ? "bg-white" : ""}`}>
-      {page && <div ref={inner} className="origin-top-left"><CatalogPageView page={page} size={size} products={products} /></div>}
+      {/* το inner μένει πάντα στο DOM: αν έμπαινε μαζί με τη σελίδα (κενή πλευρά → σελίδα), το effect δεν θα ξανάτρεχε και η σελίδα θα έμενε ακλιμάκωτη */}
+      <div ref={inner} className="origin-top-left">{page && <CatalogPageView page={page} size={size} products={products} />}</div>
     </div>
   );
 }
