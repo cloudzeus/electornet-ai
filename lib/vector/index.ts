@@ -22,7 +22,9 @@ export async function refreshProductDocs(): Promise<{ total: number; created: nu
   let created = 0, changed = 0, cursor = -2147483648; // από το ελάχιστο Int, όχι από το 0
   const seen = new Set<string>();
   for (;;) {
-    const items = await db.s1Item.findMany({ where: { mtrl: { gt: cursor }, missing: false, active: true }, orderBy: { mtrl: "asc" }, take: 500 });
+    // 150 και όχι 500 ανά σελίδα: με 500 είδη μαζί (περιγραφές + κείμενα εγγράφων) η μνήμη της διεργασίας
+    // πηδούσε ~840MB σε κάθε πέρασμα και δεν επέστρεφε. Μικρότερη κορυφή = λιγότερος κατακερματισμός.
+    const items = await db.s1Item.findMany({ where: { mtrl: { gt: cursor }, missing: false, active: true }, orderBy: { mtrl: "asc" }, take: 150 });
     if (!items.length) break;
     cursor = items[items.length - 1].mtrl;
     // Μαζικά: μία εγγραφή για όλα τα νέα της σελίδας και μία συναλλαγή για τα αλλαγμένα —
