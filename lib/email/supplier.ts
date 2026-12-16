@@ -1,0 +1,77 @@
+import { renderEmail, h1, p, button, note, otp, kv, esc, type Block, type EmailCtx } from "./layout-core";
+import { KIND_LABEL, products, type Need } from "@/lib/suppliers/core";
+import type { EmailTemplate } from "./templates";
+
+/** Emails προς προμηθευτές. Ένα δεδομένο είναι κοινό σε όλα: `test` = «αυτό θα πήγαινε στον…», όσο η αποστολή είναι δοκιμαστική. */
+interface Base { supplier: string; contact?: string | null; test?: string | null }
+export interface RequestMail extends Base { number: string; due: string; needs: Need[]; products: number; brands: string[]; message?: string | null; sender: string; url: string }
+export interface OtpMail extends Base { code: string; minutes: number }
+export interface ReminderMail extends Base { number: string; due: string; late: boolean; asked: string; needs: Need[]; text?: string | null; /** τι ζητήσαμε να διορθωθεί, όταν έχει ήδη στείλει αρχείο */ fix?: string | null; sender: string; url: string }
+export interface MessageMail extends Base { number: string; text: string; sender: string; url: string; fix?: { due: string } | null }
+export interface ActivityMail { supplier: string; number: string; title: string; text: string; url: string; test?: string | null }
+
+const testNote = (d: { test?: string | null }): Block[] => (d.test ? [note(`<b>Δοκιμή.</b> Κανονικά θα πήγαινε: ${esc(d.test)}. Ο προμηθευτής δεν το έλαβε.`, "warning")] : []);
+const subject = (d: { test?: string | null }, s: string) => (d.test ? `[Δοκιμή] ${s}` : s);
+const hello = (d: Base) => p(d.contact ? `Καλημέρα ${esc(d.contact)},` : "Καλημέρα σας,");
+const sign = (d: { sender: string }) => p(`Με εκτίμηση,<br>${esc(d.sender)}, Euronics`);
+const multi = (s: string) => esc(s).replace(/\n/g, "<br>");
+const brandText = (d: { brands: string[]; supplier: string }) => (d.brands.length && d.brands.length <= 3 ? d.brands.join(", ") : d.supplier);
+/** «2 από 36» δεν χωρά στον πίνακα του email· η πρόταση λέει ήδη τον αριθμό. */
+const needRows = (needs: Need[]) => kv(needs.map((n) => [KIND_LABEL[n.kind], n.count ? products(n.count) : "Όλα"]));
+
+const t = <D,>(x: Omit<EmailTemplate<D>, "group">) => ({ ...x, group: "suppliers" }) as unknown as EmailTemplate;
+const URL_ = "https://www.euronics.gr/promitheftes";
+
+export const SUPPLIER_TEMPLATES: EmailTemplate[] = [
+  t<RequestMail>({
+    key: "supplier-request", name: "Προμηθευτής: τι χρειαζόμαστε", description: "Η πρόσκληση: τι πουλάμε από εκείνον, τι λείπει, μέχρι πότε, και ο σύνδεσμος για τη σελίδα του.", trigger: "Διαχείριση Προμηθειών → Νέο αίτημα",
+    sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", contact: null, number: "ΑΠ-2026-001", due: "Παρασκευή 18 Δεκεμβρίου", needs: [{ kind: "prices", count: 36 }, { kind: "photos", count: 8 }, { kind: "content", count: 14 }], products: 36, brands: ["Alpha"], message: "Θα θέλαμε και τις τιμές των νέων μοντέλων του Ιανουαρίου.", sender: "Ελένη", url: URL_ }),
+    render: (d, ctx: EmailCtx) => renderEmail(ctx, {
+      subject: subject(d, `Τα προϊόντα ${brandText(d)} στο euronics.gr: τι χρειαζόμαστε έως ${d.due}`), preheader: `${d.needs.map((n) => KIND_LABEL[n.kind]).join(", ")}. Ανεβάζετε το αρχείο που έχετε ήδη.`,
+      blocks: [
+        ...testNote(d), h1(`Τα προϊόντα ${brandText(d)} στο euronics.gr`), hello(d),
+        p(`${d.products ? `πουλάμε σήμερα <b>${products(d.products)} σας</b> στο euronics.gr. ` : ""}Θέλουμε ο πελάτης να τα βρίσκει εύκολα και να βλέπει όσα θα ρωτούσε στο κατάστημα, ώστε να πουλάνε περισσότερο. Γι’ αυτό χρειαζόμαστε από εσάς, μέχρι την <b>${esc(d.due)}</b>:`),
+        needRows(d.needs), ...(d.message ? [p(multi(d.message))] : []),
+        p("<b>Στείλτε τα όπως σας βολεύει.</b> Δεχόμαστε το δικό σας Excel, το δικό μας έτοιμο αρχείο με τα προϊόντα σας, XML, φωτογραφίες ή έναν σύνδεσμο σε κοινό φάκελο."),
+        button("Ανοίξτε τη σελίδα σας", d.url), p("Δεν χρειάζεται λογαριασμός. Θα λάβετε έναν κωδικό μίας χρήσης σε αυτό το email.", { small: true }),
+        note("<b>Τι αλλάζει για τα προϊόντα σας.</b> Με πλήρη στοιχεία εμφανίζονται στα φίλτρα, μπαίνουν στη σύγκριση και ο πελάτης ξέρει αν χωρούν στον χώρο του."),
+        sign(d), p(`Αναφορά: ${esc(d.number)}`, { small: true, muted: true }),
+      ],
+    }),
+  }),
+  t<OtpMail>({
+    key: "supplier-otp", name: "Προμηθευτής: κωδικός μίας χρήσης", description: "Τα έξι ψηφία για την είσοδο στη σελίδα του προμηθευτή.", trigger: "«Στείλτε μου κωδικό» στη σελίδα προμηθευτών",
+    sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", code: "481902", minutes: 10 }),
+    render: (d, ctx) => renderEmail(ctx, {
+      subject: subject(d, `${d.code} είναι ο κωδικός σας για την Euronics`), preheader: `Ισχύει για ${d.minutes} λεπτά.`,
+      blocks: [...testNote(d), h1("Ο κωδικός σας"), p("Γράψτε τον στη σελίδα που έχετε ανοιχτή."), otp(d.code), p(`Ισχύει για <b>${d.minutes} λεπτά</b> και για μία φορά.`), p("Αν δεν ζητήσατε εσείς κωδικό, αγνοήστε αυτό το email. Κανείς από την Euronics δεν θα σας τον ζητήσει στο τηλέφωνο.", { small: true })],
+    }),
+  }),
+  t<ReminderMail>({
+    key: "supplier-reminder", name: "Προμηθευτής: υπενθύμιση", description: "Ευγενική υπενθύμιση όταν δεν έχει ανέβει αρχείο. Φεύγει μόνη της ή με το κουμπί, με δικό σας κείμενο αν θέλετε.", trigger: "09:30 εργάσιμες, ή «Υπενθύμιση» στο αίτημα",
+    sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", contact: null, number: "ΑΠ-2026-001", due: "Παρασκευή 18 Δεκεμβρίου", late: false, asked: "7 Δεκεμβρίου", needs: [{ kind: "prices", count: 36 }], text: null, sender: "Ελένη", url: URL_ }),
+    render: (d, ctx) => renderEmail(ctx, {
+      subject: subject(d, d.fix ? `Υπενθύμιση: η διόρθωση στο αρχείο σας (${d.number})` : `Υπενθύμιση: ${d.needs.map((n) => KIND_LABEL[n.kind].toLowerCase()).join(", ")} για το euronics.gr`), preheader: d.late ? `Η προθεσμία ήταν ${d.due}.` : `Προθεσμία: ${d.due}.`,
+      blocks: [
+        ...testNote(d), h1("Μία μικρή υπενθύμιση"), hello(d),
+        ...(d.text ? [p(multi(d.text))] : [p(`${d.fix ? `ευχαριστούμε για όσα στείλατε. Στις ${esc(d.asked)} σας ζητήσαμε μία διόρθωση και την περιμένουμε ακόμη.` : `στις ${esc(d.asked)} σας ζητήσαμε στοιχεία για τα προϊόντα σας και δεν τα έχουμε λάβει ακόμη.`} Η προθεσμία ${d.late ? "ήταν" : "είναι"} <b>${esc(d.due)}</b>.`)]),
+        ...(d.fix ? [note(multi(d.fix))] : [needRows(d.needs), p("Αν έχετε ήδη ένα Excel, αρκεί να το ανεβάσετε όπως είναι.")]),
+        button(d.fix ? "Ανεβάστε το διορθωμένο" : "Ανεβάστε το αρχείο", d.url), p("Θέλετε περισσότερο χρόνο ή τα στέλνει κάποιος συνάδελφός σας; Γράψτε μας από την ίδια σελίδα.", { small: true }),
+        sign(d), p(`Αναφορά: ${esc(d.number)}`, { small: true, muted: true }),
+      ],
+    }),
+  }),
+  t<MessageMail>({
+    key: "supplier-message", name: "Προμηθευτής: μήνυμα ή διόρθωση", description: "Ό,τι γράφει το προσωπικό στη συνομιλία του αιτήματος, ή τι θέλει διόρθωση στο αρχείο και μέχρι πότε.", trigger: "Μήνυμα ή «Ζήτα διόρθωση» στο αίτημα",
+    sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", contact: null, number: "ΑΠ-2026-001", text: "Στις γραμμές 18 έως 20 λείπουν τα barcode. Μπορείτε να τα συμπληρώσετε;", sender: "Ελένη", url: URL_, fix: { due: "Τετάρτη 23 Δεκεμβρίου" } }),
+    render: (d, ctx) => renderEmail(ctx, {
+      subject: subject(d, d.fix ? `Μία διόρθωση στο αρχείο σας (${d.number})` : `Μήνυμα από την Euronics (${d.number})`), preheader: d.text.slice(0, 90),
+      blocks: [...testNote(d), h1(d.fix ? "Χρειαζόμαστε μία διόρθωση" : "Σας γράψαμε"), hello(d), ...(d.fix ? [p("ευχαριστούμε για το αρχείο. Πριν το χρησιμοποιήσουμε:")] : []), note(multi(d.text)), ...(d.fix ? [p(`Στείλτε μας το διορθωμένο μέχρι την <b>${esc(d.fix.due)}</b>.`)] : []), button(d.fix ? "Ανεβάστε το διορθωμένο" : "Απαντήστε", d.url), sign(d)],
+    }),
+  }),
+  t<ActivityMail>({
+    key: "supplier-activity", name: "Προσωπικό: ο προμηθευτής απάντησε", description: "Προς τον υπεύθυνο του αιτήματος: υποβολή, μήνυμα ή πρόταση νέας επαφής.", trigger: "Κίνηση του προμηθευτή στη σελίδα του",
+    sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", number: "ΑΠ-2026-001", title: "Υπέβαλε 2 αρχεία", text: "Τιμές Ιανουαρίου και φωτογραφίες για 8 προϊόντα.", url: "https://www.euronics.gr/admin/promithies" }),
+    render: (d, ctx) => renderEmail(ctx, { subject: subject(d, `${d.supplier}: ${d.title}`), preheader: d.text.slice(0, 90), blocks: [...testNote(d), h1(d.title), p(`<b>${esc(d.supplier)}</b> · ${esc(d.number)}`), ...(d.text ? [note(multi(d.text))] : []), button("Ανοίξτε το αίτημα", d.url)] }),
+  }),
+];

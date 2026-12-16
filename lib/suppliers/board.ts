@@ -1,0 +1,60 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { swr } from "@/lib/cache/swr";
+import { dayOf, needsCall, nextReminder, turnOf, type Need } from "./core";
+import { supplierGaps } from "./gaps";
+import { stateOf } from "./requests";
+
+/** Ό,τι διαβάζουν οι οθόνες της Διαχείρισης Προμηθειών. Τα περιεχόμενα των αρχείων δεν διαβάζονται ποτέ εδώ. */
+export const gapsCached = swr(() => supplierGaps(), 5 * 60_000, { maxStaleMs: 60 * 60_000 });
+
+export type Why = "draft" | "submitted" | "wrote" | "call" | "unsent-files" | null;
+export async function loadBoard() {
+  const today = dayOf(new Date());
+  const [rows, gaps, staff] = await Promise.all([
+    // shortcut: οι 500 πιο πρόσφατες· με περισσότερα ανοιχτά αιτήματα θέλει σελίδες
+    db.supplierRequest.findMany({
+      orderBy: { createdAt: "desc" }, take: 500,
+      include: { supplier: { select: { name: true, s1Trdr: true, phone: true, contacts: { where: { active: true }, select: { id: true } } } }, _count: { select: { files: true } }, messages: { orderBy: { createdAt: "desc" }, take: 1, select: { fromSupplier: true, text: true, createdAt: true } } },
+    }),
+    gapsCached(), db.staff.findMany({ select: { id: true, name: true } }),
+  ]);
+  const name = new Map(staff.map((s) => [s.id, s.name]));
+  return rows.map((r) => {
+    const st = stateOf(r), closed = turnOf(r.status) === "none", wrote = !closed && !!r.messages[0]?.fromSupplier;
+    const why: Why = r.status === "draft" ? "draft" : r.status === "submitted" ? "submitted" : wrote ? "wrote" : needsCall(st, today) ? "call" : st.uploadedSinceAsk && !closed ? "unsent-files" : null;
+    const g = gaps.get(r.supplier.s1Trdr);
+    return {
+      id: r.id, number: r.number, status: r.status, needs: r.needs as unknown as Need[], supplier: r.supplier.name, phone: r.supplier.phone, hasContact: r.supplier.contacts.length > 0, brands: g?.brands ?? [], products: g?.products ?? 0,
+      files: r._count.files, why, turn: closed ? ("none" as const) : why && why !== "unsent-files" ? ("us" as const) : ("supplier" as const), late: !closed && st.dueDay < today,
+      dueAt: r.dueAt, sentAt: r.sentAt, openedAt: r.openedAt, submittedAt: r.submittedAt, closedAt: r.closedAt, lastReminderAt: r.lastReminderAt, askedAt: r.askedAt, createdAt: r.createdAt,
+      lastText: wrote ? r.messages[0].text : null, next: nextReminder(st, today), owner: r.ownerId ? name.get(r.ownerId) ?? null : null,
+    };
+  });
+}
+export type BoardRow = Awaited<ReturnType<typeof loadBoard>>[number];
+
+export const loadProjectAsks = () => db.rfpSupplierRequest.findMany({ orderBy: { sentAt: "desc" }, take: 100, select: { id: true, toName: true, status: true, sentAt: true, repliedAt: true, reply: true, lines: true, rfp: { select: { id: true, number: true } } } });
+
+export async function loadCard(id: string) {
+  const r = await db.supplierRequest.findUnique({
+    where: { id },
+    include: { supplier: { include: { contacts: { orderBy: [{ active: "desc" }, { createdAt: "asc" }] } } }, files: { orderBy: { createdAt: "desc" }, select: { id: true, kind: true, name: true, size: true, url: true, byName: true, staffId: true, createdAt: true } }, messages: { orderBy: { createdAt: "asc" } } },
+  });
+  if (!r) return null;
+  const [gaps, history, owner] = await Promise.all([supplierGaps(r.supplier.s1Trdr), db.auditLog.findMany({ where: { entity: "SupplierRequest", entityId: id }, orderBy: { createdAt: "desc" }, take: 60, select: { id: true, action: true, after: true, createdAt: true } }), r.ownerId ? db.staff.findUnique({ where: { id: r.ownerId }, select: { name: true } }) : null]);
+  const today = dayOf(new Date()), st = stateOf(r);
+  return { ...r, needs: r.needs as unknown as Need[], gaps: gaps.get(r.supplier.s1Trdr) ?? null, history, owner: owner?.name ?? null, next: nextReminder(st, today), call: needsCall(st, today), uploaded: st.uploadedSinceAsk };
+}
+export type Card = NonNullable<Awaited<ReturnType<typeof loadCard>>>;
+
+/** Όσοι δίνουν προϊόντα που πουλάμε, και όσοι έχουν ήδη επαφή. */
+export async function loadSuppliers() {
+  const gaps = await gapsCached();
+  const rows = await db.supplier.findMany({
+    where: { OR: [{ s1Trdr: { in: [...gaps.keys()] } }, { contacts: { some: { source: { not: "softone" } } } }] },
+    select: { id: true, name: true, code: true, s1Trdr: true, phone: true, contacts: { orderBy: [{ active: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, email: true, phone: true, sends: true, source: true, active: true, lastLoginAt: true } }, requests: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, number: true, status: true } } },
+  });
+  return rows.map((s) => ({ ...s, gaps: gaps.get(s.s1Trdr) ?? null, requests: undefined, last: s.requests[0] ?? null })).sort((a, b) => (b.gaps?.products ?? 0) - (a.gaps?.products ?? 0) || a.name.localeCompare(b.name, "el"));
+}
+export type SupplierRow = Awaited<ReturnType<typeof loadSuppliers>>[number];

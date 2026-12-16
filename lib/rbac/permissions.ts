@@ -15,6 +15,7 @@ export const PERMISSION_GROUPS = {
   staff: "Χρήστες & ρόλοι",
   reports: "Αναφορές",
   service: "Service & εγγυήσεις",
+  suppliers: "Διαχείριση Προμηθειών",
 } as const;
 export type PermissionGroup = keyof typeof PERMISSION_GROUPS;
 
@@ -60,6 +61,9 @@ export const PERMISSIONS: { key: string; group: PermissionGroup; description: st
   { key: "service.warranties.write", group: "service", description: "Εγγυήσεις & επεκτάσεις" },
   { key: "rfp.read", group: "service", description: "Αιτήματα προσφοράς επαγγελματιών" },
   { key: "rfp.write", group: "service", description: "Προσφορές: επιλογές, τιμές προμηθευτών, αποστολή" },
+  { key: "suppliers.read", group: "suppliers", description: "Αιτήματα προμηθευτών: ποιος έστειλε, ποιος όχι, επαφές" },
+  { key: "suppliers.write", group: "suppliers", description: "Αποστολή αιτημάτων, υπενθυμίσεων και μηνυμάτων, επεξεργασία επαφών" },
+  { key: "suppliers.prices", group: "suppliers", description: "Λήψη τιμοκαταλόγων προμηθευτών (περιέχουν χονδρικές τιμές)" },
   { key: "settings.read", group: "settings", description: "Προβολή ρυθμίσεων" },
   { key: "settings.write", group: "settings", description: "Ρυθμίσεις site, motion, stickers" },
   { key: "settings.integrations.write", group: "settings", description: "ERP, PSP, courier, email integrations" },

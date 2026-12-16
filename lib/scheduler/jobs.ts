@@ -121,6 +121,17 @@ export const JOBS: JobDef[] = [
     key: "b2b-restock", label: "Αυτόματη αναπλήρωση συνεργατών από τη μαμά εταιρία (προτάσεις/αιτήματα βάσει κανόνων & αποθέματος)", schedule: { dailyAt: [7, 0] }, group: "b2b-stock", maxMin: 15,
     run: async () => (await import("@/lib/partner-portal/auto-restock")).runAutoRestock(),
   },
+  {
+    key: "softone-suppliers", label: "Προμηθευτές SoftOne: επαφές και ποια προϊόντα δίνει ο καθένας (μόνο ανάγνωση)", schedule: { dailyAt: [4, 45] }, group: "softone-suppliers", maxMin: 10,
+    run: async () => {
+      const r = await (await import("@/lib/suppliers/softone")).syncSupplierLinks();
+      return { ok: true, message: `${r.suppliers} προμηθευτές · ${r.newContacts} νέες επαφές · ${r.linked} από ${r.items} προϊόντα με προμηθευτή` };
+    },
+  },
+  {
+    key: "supplier-reminders", label: "Υπενθυμίσεις σε προμηθευτές που δεν έστειλαν ακόμη (Διαχείριση Προμηθειών)", schedule: { dailyAt: [9, 30] }, group: "supplier-reminders", maxMin: 10,
+    run: async () => (await import("@/lib/suppliers/requests")).runSupplierReminders(),
+  },
 ];
 
 export const jobByKey = (key: string) => JOBS.find((j) => j.key === key);

@@ -6,9 +6,10 @@ import { appliesCsp, buildCsp } from "@/lib/security/csp";
  * δικά του scripts όταν το βρίσκει στο αίτημα· τα analytics το παίρνουν από το `x-nonce` (app/layout.tsx).
  */
 export function proxy(request: NextRequest) {
-  // Πύλη συνεργατών: στο synergaton.* κάθε σελίδα σερβίρεται από το app/synergaton (καθαρά URL, π.χ. /syndesi)
-  const portal = /^synergaton\./i.test(request.headers.get("host") ?? "") && !/^\/(synergaton|_next|api)(\/|$)/.test(request.nextUrl.pathname);
-  const portalPath = portal ? `/synergaton${request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname}` : request.nextUrl.pathname;
+  // Πύλες συνεργατών και προμηθευτών: στο δικό τους host κάθε σελίδα σερβίρεται από τον φάκελό τους (καθαρά URL, π.χ. /syndesi)
+  const folder = /^(synergaton|promitheftes)\./i.exec(request.headers.get("host") ?? "")?.[1].toLowerCase();
+  const portal = !!folder && ![folder, "_next", "api"].includes(request.nextUrl.pathname.split("/")[1]);
+  const portalPath = portal ? `/${folder}${request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname}` : request.nextUrl.pathname;
   // χωρίς συνεδρία η πρώτη σελίδα πάει κατευθείαν στην είσοδο· το εισαγωγικό video ανοίγει μόνο από το link της εισόδου
   const rewriteTo = portal ? new URL(`${portalPath}${request.nextUrl.search}`, request.url) : null;
   if (!appliesCsp(request.nextUrl.pathname)) return rewriteTo ? NextResponse.rewrite(rewriteTo) : NextResponse.next();
@@ -26,7 +27,7 @@ export const config = {
   // όχι στατικά αρχεία / εικόνες / prefetch του next/link (δεν χρειάζονται CSP)
   matcher: [
     { source: "/((?!api|_next/static|_next/image|favicon.ico).*)", missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }] },
-    // στο synergaton.* και τα prefetch χρειάζονται το rewrite προς /synergaton, αλλιώς 404
-    { source: "/((?!api|_next/static|_next/image|favicon.ico).*)", has: [{ type: "host", value: "synergaton\\..*" }] },
+    // στις πύλες και τα prefetch χρειάζονται το rewrite προς τον φάκελό τους, αλλιώς 404
+    { source: "/((?!api|_next/static|_next/image|favicon.ico).*)", has: [{ type: "host", value: "(?:synergaton|promitheftes)\\..*" }] },
   ],
 };

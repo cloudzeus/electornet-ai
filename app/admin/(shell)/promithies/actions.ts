@@ -1,0 +1,92 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { renderTemplate } from "@/lib/email/templates";
+import { audit } from "@/lib/rbac/audit";
+import { requirePermission } from "@/lib/rbac/guard";
+import { gapsCached } from "@/lib/suppliers/board";
+import { EMAIL_RE, KINDS, needsFor, SENDS_LABEL, type NeedKind } from "@/lib/suppliers/core";
+import { addNote, changePlan, closeRequest, createRequests, dueDate, longDay, remind, sendInvite, writeToSupplier, type CreateInput, type Result } from "@/lib/suppliers/requests";
+import { syncSupplierLinks } from "@/lib/suppliers/softone";
+
+/** Οι κινήσεις του προσωπικού στη Διαχείριση Προμηθειών. Κάθε μία ελέγχει το δικαίωμα suppliers.write. */
+async function actor() {
+  const u = await requirePermission("suppliers.write");
+  return { id: u.id, name: u.name ?? "Euronics" };
+}
+async function run(id: string, fn: (a: { id: string; name: string }) => Promise<Result>): Promise<Result> {
+  const r = await fn(await actor());
+  revalidatePath("/admin/promithies");
+  revalidatePath(`/admin/promithies/${id}`);
+  return r;
+}
+
+export async function create(input: CreateInput) {
+  const r = await createRequests(input, await actor());
+  revalidatePath("/admin/promithies");
+  return r;
+}
+export async function resend(id: string) { return run(id, (a) => sendInvite(id, a)); }
+export async function remindOne(id: string, text: string) { return run(id, (a) => remind(id, { text }, a)); }
+export async function write(id: string, text: string, fixDueDay: string | null) { return run(id, (a) => writeToSupplier(id, text, fixDueDay, a)); }
+export async function close(id: string, to: "done" | "cancelled") { return run(id, (a) => closeRequest(id, to === "done" ? "done" : "cancelled", a)); }
+export async function plan(id: string, patch: { dueDay?: string; remindersOn?: boolean }) { return run(id, (a) => changePlan(id, { dueDay: patch.dueDay, remindersOn: patch.remindersOn }, a)); }
+export async function note(id: string, text: string) { return run(id, (a) => addNote(id, text, a)); }
+
+/** Μαζική υπενθύμιση από τη λίστα: ό,τι δεν γίνεται (π.χ. πήρε χθες) το λέει με το όνομά του. */
+export async function remindMany(ids: string[]): Promise<{ sent: number; skipped: { number: string; why: string }[] }> {
+  const a = await actor();
+  const rows = await db.supplierRequest.findMany({ where: { id: { in: ids.slice(0, 100) } }, select: { id: true, number: true } });
+  const skipped: { number: string; why: string }[] = [];
+  let sent = 0;
+  for (const r of rows) {
+    const out = await remind(r.id, {}, a);
+    if (out.ok) sent++; else skipped.push({ number: r.number, why: out.error });
+  }
+  revalidatePath("/admin/promithies");
+  return { sent, skipped };
+}
+
+/** Το email όπως θα το δει ο συγκεκριμένος προμηθευτής, με τους δικούς του αριθμούς. Δεν στέλνει και δεν γράφει τίποτα. */
+export async function previewInvite(input: { supplierId: string; kinds: string[]; dueDay: string; message: string }): Promise<{ subject: string; html: string; needs: number } | null> {
+  const a = await actor();
+  const s = await db.supplier.findUnique({ where: { id: input.supplierId }, select: { name: true, s1Trdr: true, contacts: { where: { active: true }, take: 1, select: { name: true } } } });
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDay)) return null;
+  const g = (await gapsCached()).get(s.s1Trdr) ?? null;
+  const needs = needsFor(KINDS.filter((k): k is NeedKind => input.kinds.includes(k)), g);
+  const m = await renderTemplate("supplier-request", { supplier: s.name, contact: s.contacts[0]?.name ?? null, number: "ΑΠ-…", due: longDay(dueDate(input.dueDay)), needs, products: g?.products ?? 0, brands: g?.brands ?? [], message: input.message.trim() || null, sender: a.name, url: "#" });
+  return { subject: m.subject, html: m.html, needs: needs.length };
+}
+
+export async function saveContact(supplierId: string, c: { id?: string; name: string; email: string; phone: string; sends: string; active: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const a = await actor();
+  const email = c.email.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return { ok: false, error: "Το email δεν είναι σωστό." };
+  if (!SENDS_LABEL[c.sends]) return { ok: false, error: "Διάλεξε τι στέλνει." };
+  const twin = await db.supplierContact.findUnique({ where: { supplierId_email: { supplierId, email } }, select: { id: true } });
+  if (twin && twin.id !== c.id) return { ok: false, error: "Ο προμηθευτής έχει ήδη επαφή με αυτό το email." };
+  // «staff»: από εδώ και πέρα ο συγχρονισμός με το SoftOne δεν την αγγίζει
+  const data = { name: c.name.trim().slice(0, 120) || null, email, phone: c.phone.trim().slice(0, 40) || null, sends: c.sends, active: c.active, source: "staff" };
+  if (c.id) {
+    const n = await db.supplierContact.updateMany({ where: { id: c.id, supplierId }, data });
+    if (!n.count) return { ok: false, error: "Η επαφή δεν βρέθηκε." };
+  } else await db.supplierContact.create({ data: { ...data, supplierId } });
+  await audit(a.id, c.id ? "suppliers.contact-edit" : "suppliers.contact-add", "Supplier", supplierId, undefined, { by: a.name, active: c.active });
+  revalidatePath("/admin/promithies", "layout");
+  return { ok: true };
+}
+
+/** «Διάβασε ξανά από το SoftOne» — μόνο ανάγνωση εκεί. */
+export async function refreshFromSoftone(): Promise<{ ok: boolean; message: string }> {
+  await actor();
+  try {
+    const r = await syncSupplierLinks();
+    gapsCached.reset();
+    revalidatePath("/admin/promithies", "layout");
+    return { ok: true, message: `${r.newContacts} νέες επαφές. ${r.linked.toLocaleString("el-GR")} από ${r.items.toLocaleString("el-GR")} προϊόντα έχουν προμηθευτή.` };
+  } catch (e) {
+    console.error("[suppliers] softone", e);
+    return { ok: false, message: "Το SoftOne δεν απάντησε. Δοκίμασε ξανά σε λίγο." };
+  }
+}

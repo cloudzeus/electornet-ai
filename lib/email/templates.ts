@@ -1,4 +1,5 @@
 import "server-only";
+import { SUPPLIER_TEMPLATES } from "./supplier";
 import { renderStaffOrder, STAFF_ORDER_SAMPLE, type StaffOrderData } from "./staff-order";
 import { renderEmail, emailCtx, h1, h2, p, button, note, otp, divider, kv, steps, lines, totals, storeCard, products, aris, bankAccountsBlock, esc, money, type EmailCtx, type Block } from "./layout";
 
@@ -8,7 +9,7 @@ import { renderEmail, emailCtx, h1, h2, p, button, note, otp, divider, kv, steps
  * so the back office can preview it. Add a template here → it appears in
  * /admin/emails automatically.
  */
-export type EmailGroup = "account" | "newsletter" | "orders" | "service" | "wishlist" | "gdpr" | "cart" | "loyalty" | "rfp";
+export type EmailGroup = "account" | "newsletter" | "orders" | "service" | "wishlist" | "gdpr" | "cart" | "loyalty" | "rfp" | "suppliers";
 export const EMAIL_GROUPS: { key: EmailGroup; label: string; blurb: string }[] = [
   { key: "account", label: "Λογαριασμός & ασφάλεια", blurb: "Εγγραφή, επιβεβαίωση email, κωδικοί, νέες συσκευές." },
   { key: "orders", label: "Παραγγελίες", blurb: "Από την επιβεβαίωση μέχρι την παράδοση ή την παραλαβή, επιστροφές." },
@@ -19,6 +20,7 @@ export const EMAIL_GROUPS: { key: EmailGroup; label: string; blurb: string }[] =
   { key: "loyalty", label: "Πόντοι & γενέθλια", blurb: "Πόντοι που κερδήθηκαν, δώρο γενεθλίων." },
   { key: "gdpr", label: "GDPR", blurb: "Παράδοση δεδομένων, επιβεβαίωση διαγραφής." },
   { key: "rfp", label: "Προσφορές επαγγελματιών", blurb: "Αιτήματα προσφοράς B2B: παραλαβή, στοιχεία που λείπουν, έτοιμη προσφορά, αίτημα τιμής σε προμηθευτή." },
+  { key: "suppliers", label: "Προμηθευτές", blurb: "Αίτημα για τιμές, φωτογραφίες και στοιχεία, κωδικός εισόδου, υπενθύμιση, μήνυμα. Στέλνονται από τη Διαχείριση Προμηθειών." },
 ];
 
 export interface EmailTemplate<D = unknown> { key: string; group: EmailGroup; name: string; description: string; trigger: string; marketing?: boolean; sample: () => D; render: (d: D, ctx: EmailCtx) => { subject: string; html: string; text: string } }
@@ -97,6 +99,7 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
   t<{ firstName: string; number: string; lines: number; total: string; validUntil: string; url: string }>({ key: "rfp-quote-ready", group: "rfp", name: "Η προσφορά σας είναι έτοιμη", description: "Η προσφορά στάλθηκε: γραμμές, σύνολο χωρίς ΦΠΑ και ισχύς.", trigger: "«Στείλτε την προσφορά» από την καρτέλα του αιτήματος", sample: () => ({ firstName: "Μαρία", number: "ΠΡ-2026-014", lines: 3, total: "34.180 €", validUntil: "5 Ιανουαρίου 2027", url: "https://www.euronics.gr/epaggelmaties/prosfores/%CE%A0%CE%A1-2026-014" }), render: (d, ctx) => renderEmail(ctx, { subject: `Η προσφορά σας ${d.number} είναι έτοιμη`, preheader: `${d.lines} γραμμές · ${d.total} χωρίς ΦΠΑ`, blocks: [h1("Η προσφορά σας είναι έτοιμη"), p(`Γεια σας ${esc(name(d))}, ετοιμάσαμε την προσφορά για το αίτημα <strong>${esc(d.number)}</strong>, με επιλογές σε κάθε γραμμή ώστε να διαλέξετε ό,τι σας ταιριάζει.`), kv([["Γραμμές", String(d.lines)], ["Σύνολο χωρίς ΦΠΑ", esc(d.total)], ["Ισχύει έως", esc(d.validUntil)]]), button("Δείτε την προσφορά", d.url), p("Διαλέξτε μια επιλογή σε κάθε γραμμή ή ζητήστε αλλαγές — είμαστε εδώ.", { muted: true, small: true })] }) }),
   t<{ company: string; number: string; what: string; detail: string; url: string }>({ key: "rfp-staff-reply", group: "rfp", name: "Προσωπικό: απάντηση πελάτη στην προσφορά", description: "Ο επαγγελματίας διάλεξε επιλογή ή ζήτησε αλλαγές στην προσφορά του.", trigger: "«Διαλέγω αυτή» ή «Θέλω αλλαγές» από τη σελίδα της προσφοράς", sample: () => ({ company: "ΞΕΝΟΔΟΧΕΙΑΚΗ Α.Ε.", number: "ΠΡ-2026-014", what: "Ζήτησε αλλαγές", detail: "Θέλουμε πιο οικονομική τηλεόραση στα δωμάτια.", url: "https://www.euronics.gr/admin/rfp" }), render: (d, ctx) => renderEmail(ctx, { subject: `${d.number}: ${d.what}`, preheader: d.detail.slice(0, 120), blocks: [h1(esc(d.what)), kv([["Αριθμός", esc(d.number)], ["Πελάτης", esc(d.company)]]), note(esc(d.detail), "info"), button("Άνοιγμα στη διαχείριση", d.url)] }) }),
   t<{ supplier: string; contact: string | null; number: string; deadline: string; items: { label: string; qty: number; brand: string | null }[]; note: string | null }>({ key: "rfp-supplier-ask", group: "rfp", name: "Προμηθευτής: αίτημα ειδικής τιμής", description: "Προς τον προμηθευτή: είδη, ποσότητες και προθεσμία για ειδική τιμή σε έργο.", trigger: "«Ζητήστε τιμή» από την καρτέλα του αιτήματος", sample: () => ({ supplier: "Midea Hellas", contact: "Γιώργος Δ.", number: "ΠΡ-2026-014", deadline: "Παρασκευή 11 Δεκεμβρίου", items: [{ label: "Κλιματιστικό 9.000 BTU inverter", qty: 25, brand: "Midea" }, { label: "Κλιματιστικό 18.000 BTU inverter", qty: 5, brand: "Midea" }], note: "Έργο ξενοδοχείου, παράδοση σε δύο φάσεις." }), render: (d, ctx) => renderEmail(ctx, { subject: `Αίτημα ειδικής τιμής για έργο (${d.number})`, preheader: `${d.items.reduce((a, i) => a + i.qty, 0)} τεμάχια · απάντηση έως ${d.deadline}`, blocks: [h1("Αίτημα ειδικής τιμής"), p(`${d.contact ? `Γεια σας ${esc(d.contact)}, ` : "Γεια σας, "}έχουμε έργο επαγγελματία και ζητάμε τιμή για τις παρακάτω ποσότητες.`), kv(d.items.map((i) => [`${esc(i.label)}${i.brand ? ` · ${esc(i.brand)}` : ""}`, `${i.qty} τεμ.`])), ...(d.note ? [p(esc(d.note))] : []), kv([["Προθεσμία απάντησης", esc(d.deadline)], ["Αναφορά", esc(d.number)]]), p(`Απαντήστε σε αυτό το email με την τιμή ανά τεμάχιο και τη διαθεσιμότητα. Ευχαριστούμε — ${esc(ctx.legalName)}.`, { small: true })] }) }),
+  ...SUPPLIER_TEMPLATES,
 ];
 
 export const templateByKey = (key: string) => EMAIL_TEMPLATES.find((x) => x.key === key);

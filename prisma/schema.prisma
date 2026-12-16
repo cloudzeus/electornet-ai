@@ -576,6 +576,8 @@ model S1Item {
   contentHash      String? // αποτύπωμα των πεδίων που μπαίνουν στο κείμενο αναζήτησης· όταν αλλάξει, το vector γίνεται «μπαγιάτικο»
   syncedAt         DateTime     @default(now())
   createdAt        DateTime     @default(now())
+  /// MTRL.MTRSUP, ο συνήθης προμηθευτής (Supplier.s1Trdr) — από την εργασία softone-suppliers
+  supplierTrdr     Int?
 
   @@index([specGroupS1Id])
   @@index([webCat1, webCat2])
@@ -583,6 +585,7 @@ model S1Item {
   @@index([webExcluded])
   @@index([s1UpdatedAt])
   @@index([code])
+  @@index([supplierTrdr])
 }
 
 /// «Set ειδών» του SoftOne (SPCS, SODTYPE=70): προϊόν που πουλιέται μαζί με άλλα είδη (π.χ. κλιματιστικό = εσωτερική +
@@ -3525,8 +3528,118 @@ model Supplier {
   feeds        SupplierFeed[]
   drafts       FeedDraft[]
   rfpRequests  RfpSupplierRequest[]
+  /// TRDR.PHONE01 του SoftOne
+  phone        String?
+  contacts     SupplierContact[]
+  requests     SupplierRequest[]
 
   @@index([name])
+}
+
+/// Ποιος από τον προμηθευτή λαμβάνει τα αιτήματά μας και μπαίνει στην πύλη /promitheftes με κωδικό μίας χρήσης.
+/// Το ίδιο email μπορεί να υπάρχει σε περισσότερους προμηθευτές (αντιπρόσωποι).
+model SupplierContact {
+  id          String    @id @default(cuid())
+  supplierId  String
+  supplier    Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  name        String?
+  email       String
+  phone       String?
+  /// all | prices | photos — τι στέλνει, άρα ποια αιτήματα λαμβάνει
+  sends       String    @default("all")
+  /// softone | staff | supplier (την πρότεινε συνάδελφος· ανενεργή μέχρι να την εγκρίνουμε)
+  source      String    @default("staff")
+  active      Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([supplierId, email])
+  @@index([email])
+}
+
+/// Αίτημα προς προμηθευτή για τιμές, φωτογραφίες ή στοιχεία. Το ιστορικό του βγαίνει από AuditLog + EmailLog.
+model SupplierRequest {
+  id             String            @id @default(cuid())
+  number         String            @unique // ΑΠ-2026-001
+  supplierId     String
+  supplier       Supplier          @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  /// ίδιο για όσα αιτήματα στάλθηκαν μαζί· με τον προμηθευτή μοναδικό → το διπλό πάτημα δεν στέλνει δεύτερη πρόσκληση
+  batchId        String
+  /// [{ kind: prices | photos | content, count? }]
+  needs          Json
+  message        String?
+  dueAt          DateTime
+  /// draft | sent | opened | submitted | needs-fix | done | cancelled
+  status         String            @default("draft")
+  ownerId        String?
+  remindersOn    Boolean           @default(true)
+  /// πόσα αυτόματα ραντεβού υπενθύμισης έχουν περάσει (0–3)
+  autoReminders  Int               @default(0)
+  lastReminderAt DateTime?
+  sentAt         DateTime?
+  /// πότε πέρασε τελευταία φορά η σειρά στον προμηθευτή (αποστολή ή «ζητήσαμε διόρθωση»)
+  askedAt        DateTime?
+  openedAt       DateTime?
+  lastFileAt     DateTime?
+  submittedAt    DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  files          SupplierFile[]
+  messages       SupplierMessage[]
+
+  @@unique([supplierId, batchId])
+  @@index([status, dueAt])
+}
+
+/// Αρχείο ή σύνδεσμος που έστειλε ο προμηθευτής. Μένει στη βάση, ποτέ σε δημόσια διεύθυνση (χονδρικές τιμές).
+model SupplierFile {
+  id        String          @id @default(cuid())
+  requestId String
+  request   SupplierRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// prices | photos | content
+  kind      String
+  name      String
+  size      Int             @default(0)
+  mime      String?
+  /// sha256 του περιεχομένου (ή του συνδέσμου): το ίδιο αρχείο δεν μπαίνει δύο φορές στο ίδιο αίτημα
+  hash      String
+  data      Bytes?
+  url       String?
+  /// ποιος το έστειλε: επαφή του προμηθευτή ή χρήστης μας που το έλαβε με email
+  byName    String
+  staffId   String?
+  createdAt DateTime        @default(now())
+
+  @@unique([requestId, hash])
+}
+
+model SupplierMessage {
+  id           String          @id @default(cuid())
+  requestId    String
+  request      SupplierRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromSupplier Boolean
+  authorName   String
+  text         String
+  createdAt    DateTime        @default(now())
+
+  @@index([requestId, createdAt])
+}
+
+/// Κωδικός μίας χρήσης για την πύλη προμηθευτών. Μόνο hash, όπως στο PartnerToken.
+model SupplierToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  ip        String?
+  createdAt DateTime  @default(now())
+
+  @@index([email, createdAt])
 }
 
 /// XML feed ενός προμηθευτή: η διεύθυνση και η αντιστοίχισή της, ώστε το επόμενο τρέξιμο να μη ζητά ξανά AI.

@@ -3,7 +3,7 @@ import {
   GitBranch, Palette,
   BadgeCheck, BadgePercent, BookOpen, BookText, BarChart3, Box, Boxes, Database, DatabaseBackup, FileSpreadsheet, FolderKanban, FolderTree, Images, LayoutDashboard, LayoutTemplate, ListChecks, Mail, Megaphone, Package, Radar,
   RefreshCw, ScanText, ScrollText, Settings, ShieldCheck, ShieldHalf, ShoppingBag, Sticker, Store, Truck, Users, Wrench, Zap, CalendarCheck,
-  Handshake, HeartPulse, PackagePlus, Sparkles, Receipt, Newspaper, UserRound, Warehouse, Map as MapIcon, Scale, Timer, Percent, Ruler, CreditCard,
+  BookOpenCheck, Contact, ListTodo, MailCheck, Send, Handshake, HeartPulse, PackagePlus, Sparkles, Receipt, Newspaper, UserRound, Warehouse, Map as MapIcon, Scale, Timer, Percent, Ruler, CreditCard,
 } from "lucide-react";
 import type { Feature } from "@/lib/admin/features";
 
@@ -75,6 +75,16 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { href: "/admin/catalog/banners", label: "Απόδελτίωση banners", icon: ScanText, perm: "catalog.products.write" },
       { href: "/admin/eprel", label: "Ενεργειακές ετικέτες (EPREL)", icon: Zap, perm: "catalog.products.read" },
       { href: "/admin/ar", label: "AR · στον χώρο σου", icon: Box, perm: "catalog.products.read" },
+    ],
+  },
+  {
+    label: "Διαχείριση Προμηθειών",
+    items: [
+      { href: "/admin/promithies", label: "Ποιος έστειλε", icon: ListTodo, perm: "suppliers.read" },
+      { href: "/admin/promithies/neo", label: "Νέο αίτημα", icon: Send, perm: "suppliers.write" },
+      { href: "/admin/promithies/promitheutes", label: "Προμηθευτές & επαφές", icon: Contact, perm: "suppliers.read" },
+      { href: "/admin/promithies/odigos", label: "Οδηγός αρχείων", icon: BookOpenCheck, perm: "suppliers.read" },
+      { href: "/admin/settings/suppliers", label: "Ρυθμίσεις αποστολής", icon: MailCheck, perm: "settings.read" },
     ],
   },
   {

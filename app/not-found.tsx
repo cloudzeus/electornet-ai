@@ -9,11 +9,11 @@ export const metadata = { title: "Η σελίδα δεν βρέθηκε", robots
 
 /**
  * 404 για διευθύνσεις που δεν ταιριάζουν σε καμία διαδρομή. Στο κατάστημα δείχνει ολόκληρο το πλαίσιο του shop
- * (μενού, αναζήτηση, footer), ίδιο με το app/(shop)/not-found.tsx. Στην πύλη συνεργατών (synergaton.*) το μενού
+ * (μενού, αναζήτηση, footer), ίδιο με το app/(shop)/not-found.tsx. Στις πύλες (synergaton.*, promitheftes.*) το μενού
  * του καταστήματος δεν έχει θέση: εκεί μένει η λιτή σελίδα με τον Ερμή μόνο ως περσόνα.
  */
 export default async function NotFound() {
-  if (!/^synergaton\./i.test((await headers()).get("host") ?? "")) {
+  if (!/^(synergaton|promitheftes)\./i.test((await headers()).get("host") ?? "")) {
     return (
       <ShopLayout params={Promise.resolve({})}>
         <ShopNotFound />
