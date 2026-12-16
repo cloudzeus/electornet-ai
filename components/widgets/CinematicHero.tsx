@@ -477,7 +477,7 @@ export function CinematicHero({ slides, intervalMs: intervalProp, emblem, editCa
   return (
     // overflow-clip, όχι hidden: το «hidden» αφήνει το slide να κυλήσει εσωτερικά (εστίαση με Tab, scrollIntoView) και κόβει τη φωτογραφία
     // edit mode (καρτέλα «Σχεδίαση»): κλικ στο φόντο αποεπιλέγει· τα links μέσα στο hero δεν πλοηγούν, για να μη φύγει η σελίδα της διαχείρισης
-    <div ref={stage} onPointerDown={editCanvas ? () => editCanvas.onSelect(null) : undefined} onClickCapture={editCanvas ? (e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); } : undefined} className="[container-type:size] relative overflow-clip rounded-lg bg-eu-navy-2 h-[640px] @md:h-[480px] @lg:h-[500px] @xl:h-[540px] isolate" aria-roledescription="carousel" aria-label={c.kampanies}>
+    <div ref={stage} onPointerDown={editCanvas ? () => editCanvas.onSelect(null) : undefined} onClickCapture={editCanvas ? (e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); } : undefined} className="[container-type:size] relative w-full overflow-clip rounded-lg bg-eu-navy-2 h-[640px] @md:h-[480px] @lg:h-[500px] @xl:h-auto @xl:aspect-[5/3] @xl:min-h-[520px] @5xl:aspect-auto @5xl:h-full @5xl:min-h-0 isolate" aria-roledescription="carousel" aria-label={c.kampanies}>
       {/* backdrop photos of ALL slides, stacked: each loads once and slides crossfade by opacity. (One keyed layer per
           slide used to unmount on every change and reload its photo — a navy flash between slides.) */}
       {slides.map((sl, k) => { const bg = sl.bgColor ? sx({ backgroundColor: sl.bgColor }) : null; return (

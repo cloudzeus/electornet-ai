@@ -616,6 +616,8 @@ function ServicesPanel({ all, chosen, onChange, design, onDesign, canUpload, sti
 /**
  * Προεπισκόπηση σε πραγματική κλίμακα: ο hero ζωγραφίζεται στο πλάτος που έχει στο site (880 px υπολογιστής, 390 px
  * κινητό) και μικραίνει ώστε να χωρά στη στήλη και στο ύψος της οθόνης — οι γραμμές του τίτλου σπάνε όπως στο site.
+ * Το ύψος βγαίνει από την ΙΔΙΑ αναλογία με το site (5/3): το live hero δεν είναι πάντα 880 px φαρδύ, οπότε μόνο η κοινή
+ * αναλογία κάνει την προεπισκόπηση να ταυτίζεται με αυτό που θα δει ο πελάτης σε κάθε οθόνη.
  */
 function ScaledPreview({ width, children }: { width: number; children: ReactNode }) {
   const outer = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
@@ -642,7 +644,7 @@ function ScaledPreview({ width, children }: { width: number; children: ReactNode
     return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
   }, [width]);
   return (
-    <div ref={outer} className={`relative w-full overflow-hidden max-h-[60vh] ${width === 880 ? "aspect-[880/540]" : "aspect-[390/640]"}`}>
+    <div ref={outer} className={`relative w-full overflow-hidden max-h-[60vh] ${width === 880 ? "aspect-[5/3]" : "aspect-[390/640]"}`}>
       {w.node}
       <div ref={inner} className={`@container origin-top-left absolute top-0 left-0 invisible ${w.className}`}>{children}</div>
     </div>

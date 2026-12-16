@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero κατ' αναλογία — σύγκριση</title>
+<style>
+  :root{
+    --navy:#122a58; --navy2:#16336a; --yellow:#f1c400; --ink:#0b1020; --line:#e3e6ec;
+    --paper:#f6f7f9; --muted:#5b6478;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  header{padding:28px 32px 8px;max-width:1500px;margin:0 auto}
+  h1{margin:0 0 6px;font-size:22px;letter-spacing:-.02em}
+  header p{margin:0 0 4px;color:var(--muted);font-size:14px;line-height:1.55;max-width:80ch}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--muted)}
+  .legend b{color:var(--ink)}
+  .swatch{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+  main{max-width:1500px;margin:0 auto;padding:12px 32px 64px}
+  section.row{margin-top:34px;border-top:1px solid var(--line);padding-top:22px}
+  .rowhead{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .rowhead h2{margin:0;font-size:17px}
+  .rowhead span{color:var(--muted);font-size:13px}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+  .pane{min-width:0}
+  .pane h3{margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+  .pane h3 em{font-style:normal;font-weight:700}
+  .bad h3 em{color:#b4232f}
+  .good h3 em{color:#1e7b3c}
+  .stage{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .scaler{transform-origin:top left}
+  /* ---- η αναπαράσταση του bento ---- */
+  .bento{background:var(--navy);padding:14px;display:grid;gap:14px;grid-template-columns:2fr 1fr}
+  .cell-left{position:relative;grid-row:span 2}
+  .hero{container-type:size;position:relative;overflow:hidden;border-radius:8px;background:var(--navy2)}
+  .hero .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .hero .veil{position:absolute;inset:0;background:linear-gradient(100deg,rgba(7,16,38,.72) 0%,rgba(7,16,38,.25) 55%,rgba(7,16,38,0) 78%)}
+  .chip-dark{position:absolute;left:13%;top:14.6%;height:8.1%;display:grid;place-items:center;
+    padding:0 2.2cqi;background:#05060f;border-radius:.7cqi;color:#fff;font-weight:800;font-size:2.73cqi;letter-spacing:.01em}
+  .chip-yellow{position:absolute;left:13%;top:25.9%;height:4.8%;display:grid;place-items:center;
+    padding:0 1.4cqi;background:var(--yellow);border-radius:.4cqi;color:var(--ink);font-weight:800;font-size:1.59cqi;white-space:nowrap}
+  .ball{position:absolute;left:11%;top:46%;width:17.5%;aspect-ratio:1;display:grid;place-items:center;text-align:center;line-height:1}
+  .ball img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .ball span{position:relative;color:#fff;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .ball .s1{font-size:2.84cqi;display:block}
+  .ball .s2{font-size:5.11cqi;display:block}
+  .shot{position:absolute;left:34%;top:9%;width:58%;height:82%;object-fit:contain}
+  .cta{position:absolute;left:79.3%;top:68.5%;transform:translate(-50%,0);background:var(--yellow);color:var(--ink);
+    font-weight:800;border-radius:999px;padding:1.1cqi 2.2cqi;font-size:1.7cqi;white-space:nowrap}
+  .dots{position:absolute;left:8%;bottom:4.5%;display:flex;gap:.8cqi}
+  .dots i{width:3.1cqi;height:.45cqi;border-radius:999px;background:rgba(255,255,255,.35)}
+  .dots i.on{background:var(--yellow)}
+  .pausebtn{position:absolute;right:3%;bottom:5%;background:rgba(18,42,88,.7);color:#fff;border-radius:999px;
+    padding:.8cqi 1.6cqi;font-size:1.45cqi;font-weight:700}
+  /* δεξιά στήλη */
+  .tile{position:relative;overflow:hidden;border-radius:8px;background:var(--navy2);display:grid;place-items:center}
+  .tile img{width:100%;height:100%;object-fit:contain}
+  .tile .tcta{position:absolute;right:6%;bottom:7%;background:var(--yellow);color:var(--ink);font-weight:800;
+    border-radius:999px;padding:4px 9px;font-size:10px}
+  .store{border-radius:8px;background:#1a3c7d;color:#fff;padding:14px;display:grid;align-content:center;gap:8px}
+  .store b{font-size:15px}
+  .store em{font-style:normal;color:var(--yellow);font-weight:700;font-size:12px}
+  .store .pill{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 10px;font-size:11px;width:max-content}
+  .store .f{display:flex;gap:8px}
+  .store .f input{flex:1;border:0;border-radius:6px;padding:7px 9px;font-size:11px}
+  .store .f button{border:0;border-radius:6px;background:var(--yellow);font-weight:800;padding:0 12px;font-size:11px}
+  /* το κενό */
+  .gap{position:absolute;left:0;right:0;bottom:0;
+    background:repeating-linear-gradient(45deg,rgba(214,45,60,.30) 0 8px,rgba(214,45,60,.12) 8px 16px);
+    border:1px dashed rgba(255,120,130,.9);border-radius:6px;display:grid;place-items:center}
+  /* η σκηνή είναι σμικρυμένη, άρα η ετικέτα γράφεται μεγάλη για να διαβάζεται μετά τη σμίκρυνση */
+  .gap span{background:#b4232f;color:#fff;font-weight:800;font-size:26px;padding:4px 14px;border-radius:999px;white-space:nowrap}
+  .facts{margin-top:10px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .facts b{color:var(--ink)}
+  .note{margin-top:30px;border-top:1px solid var(--line);padding-top:18px;font-size:13.5px;color:var(--muted);line-height:1.65;max-width:95ch}
+  .note b{color:var(--ink)}
+  .note ul{margin:8px 0 0;padding-left:18px}
+  .note li{margin:3px 0}
+  code{background:#eceef3;border-radius:4px;padding:1px 5px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hero κατ' αναλογία — σήμερα vs πρόταση</h1>
+  <p>Σήμερα το hero έχει κλειδωμένο ύψος <code>540px</code>, ενώ η δεξιά στήλη παίρνει ύψος από αναλογία (<code>aspect-[5/4]</code>).
+     Όσο μεγαλώνει η οθόνη, η δεξιά στήλη ψηλώνει και το hero όχι — μένει κενό από κάτω.
+     Η πρόταση δίνει στο hero αναλογία <code>5/3</code>. Το πάνω δεξιά <b>κρατά ακέραια την αναλογία του 5/4</b>
+     και τη διαφορά την απορροφά το πλακίδιο καταστημάτων από κάτω, που αυξομειώνεται.</p>
+  <div class="legend">
+    <span><i class="swatch" style="background:repeating-linear-gradient(45deg,#d62d3c 0 4px,#f3a0a7 4px 8px)"></i><b>κενό</b> που βλέπει ο χρήστης</span>
+    <span>Όλα τα μεγέθη είναι μετρημένα στο ζωντανό euronics.gr.</span>
+  </div>
+</header>
+
+<main id="out"></main>
+
+<script>
+const IMG = {
+  bg:   "https://euronics.b-cdn.net/2026/12/c2f800b6b53b4583-file.webp",
+  shot: "https://euronics.b-cdn.net/2026/12/118a538728a64e33-cutout-cmuawt1xh0djcd4r2ege2hgrl.png",
+  ball: "https://euronics.b-cdn.net/2026/12/145d873bf9d64985-festive-new-year-bauble-realistic-vector-illustration-146706.png",
+  tile: "https://euronics.b-cdn.net/2026/12/00c91a4174ac449f-1920-x-1080-px-2.webp",
+};
+const PAD = 14, GAP = 14, SCROLLBAR = 15, STORE_TALL = 187, STORE = 175;
+const CAP = 1600;            // πρόταση: μέγιστο πλάτος τομέα
+const RATIO = 5 / 3;         // πρόταση: αναλογία hero
+const PANE_W = 690;          // πλάτος στήλης σύγκρισης στη σελίδα
+
+function geom(vw) {
+  const outer = Math.min(vw, 99999) - SCROLLBAR;      // πλάτος του grid
+  const content = outer - PAD * 2;
+  const col1 = Math.round((content - GAP) * 2 / 3);
+  const col2 = Math.round((content - GAP) / 3);
+  const store = vw <= 1300 ? STORE_TALL : STORE;
+  // σήμερα
+  const heroNow = 540;
+  const tileNow = Math.round(col2 / 1.25);
+  const rightNow = tileNow + GAP + store;
+  const cellNow = Math.max(heroNow, rightNow);
+  // πρόταση (με cap πλάτους)
+  const outerP = Math.min(vw, CAP) - SCROLLBAR;
+  const contentP = outerP - PAD * 2;
+  const col1P = Math.round((contentP - GAP) * 2 / 3);
+  const col2P = Math.round((contentP - GAP) / 3);
+  const heroNew = Math.round(col1P / RATIO);
+  // το πάνω δεξιά κρατά την αναλογία του (5/4)· το κάτω δεξιά απορροφά τη διαφορά
+  const tileNew = Math.round(col2P / 1.25);
+  const storeNew = heroNew - GAP - tileNew;
+  return { outer, col1, col2, store, heroNow, tileNow, cellNow, strip: cellNow - heroNow,
+           outerP, col1P, col2P, heroNew, tileNew, storeNew };
+}
+
+const heroHTML = `
+  <img class="bg" src="${IMG.bg}" alt="">
+  <div class="veil"></div>
+  <div class="chip-dark">AEG</div>
+  <div class="chip-yellow">AEG AF6-1-4ST Air Fryer Φριτέζα</div>
+  <div class="ball"><img src="${IMG.ball}" alt=""><span><i class="s1" style="font-style:normal">ΜΟΝΟ</i><i class="s2" style="font-style:normal">99€</i></span></div>
+  <img class="shot" src="${IMG.shot}" alt="">
+  <div class="cta">Δες εδώ →</div>
+  <div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="pausebtn">⏸ Παύση</div>`;
+
+const storeHTML = (h) => `
+  <div class="store" style="${h ? `height:${h}px;overflow:hidden` : ``}">
+    <b>Καταστήματα σε όλη την Ελλάδα</b>
+    <em>Ένα είναι δίπλα σου.</em>
+    <div class="pill">◎ Χρήση της τοποθεσίας μου</div>
+    <div class="f"><input placeholder="ΤΚ ή πόλη"><button>Βρες</button></div>
+  </div>`;
+
+function bento({ outer, col1, col2, hero, tile, storeH, strip }) {
+  return `
+  <div class="bento" style="width:${outer}px">
+    <div class="cell-left" style="height:${hero + strip}px">
+      <div class="hero" style="width:${col1}px;height:${hero}px">${heroHTML}</div>
+      ${strip > 0 ? `<div class="gap" style="height:${strip}px">${strip >= 44 ? `<span>κενό ${strip} px</span>` : ``}</div>` : ``}
+    </div>
+    <div class="tile" style="height:${tile}px"><img src="${IMG.tile}" alt=""><div class="tcta">Δες εδώ →</div></div>
+    ${storeHTML(storeH)}
+  </div>`;
+}
+
+function pane(cls, title, g, which) {
+  const now = which === "now";
+  const outer = now ? g.outer : g.outerP;
+  const col1 = now ? g.col1 : g.col1P;
+  const col2 = now ? g.col2 : g.col2P;
+  const hero = now ? g.heroNow : g.heroNew;
+  const tile = now ? g.tileNow : g.tileNew;
+  const strip = now ? g.strip : 0;
+  const storeH = now ? 0 : g.storeNew;
+  const html = bento({ outer, col1, col2, hero, tile, storeH, strip });
+  const tight = !now && g.storeNew < 155;
+  const facts = now
+    ? `hero <b>${col1}×${hero}</b> (σταθερό ύψος) · πάνω δεξιά <b>${col2}×${tile}</b> (5/4) · καταστήματα <b>${g.store}</b> · κενό <b>${strip} px</b>`
+    : `hero <b>${col1}×${hero}</b> (5/3) · πάνω δεξιά <b>${col2}×${tile}</b> (5/4 — αμετάβλητη αναλογία) · καταστήματα <b>${g.storeNew}</b> (απορροφά) · κενό <b>0</b>`
+      + (tight ? ` <span style="color:#a2690b">⚠ σφιχτό — χρειάζεται μικρότερο padding ή να κρύβεται ο υπότιτλος</span>` : ``);
+  return `
+  <div class="pane ${cls}">
+    <h3>${title}</h3>
+    <div class="stage" data-outer="${outer}" data-h="${hero + strip + PAD * 2}">
+      <div class="scaler" style="width:${outer}px">${html}</div>
+    </div>
+    <p class="facts">${facts}</p>
+  </div>`;
+}
+
+const WIDTHS = [
+  [1280, "στενό laptop"],
+  [1440, "η πιο συχνή οθόνη"],
+  [1600, "φαρδιά οθόνη"],
+  [1920, "πολύ φαρδιά — η πρόταση κόβει το πλάτος στα 1600"],
+];
+
+document.getElementById("out").innerHTML = WIDTHS.map(([vw, label]) => {
+  const g = geom(vw);
+  return `
+  <section class="row">
+    <div class="rowhead"><h2>Οθόνη ${vw} px</h2><span>${label}</span></div>
+    <div class="pair">
+      ${pane("bad", `Σήμερα — <em>${g.strip ? `κενό ${g.strip} px` : "χωρίς κενό"}</em>`, g, "now")}
+      ${pane("good", "Πρόταση — <em>κατ' αναλογία</em>", g, "new")}
+    </div>
+  </section>`;
+}).join("") + `
+  <div class="note">
+    <b>Τι αλλάζει στον κώδικα — τρία σημεία:</b>
+    <ul>
+      <li><code>CinematicHero.tsx:480</code> — τα <code>h-[640px] @md:480 @lg:500 @xl:540</code> γίνονται <code>@5xl:aspect-[5/3]</code>. Το <code>container-type:size</code> συνεχίζει να δουλεύει, άρα τα γράμματα σε <code>cqh/cqi</code> μένουν ως έχουν.</li>
+      <li><code>CinematicHero.tsx:378</code> — το πάνω δεξιά <b>μένει ως έχει</b>, με το <code>aspect-[5/4]</code> του. Είναι εικαστικό· δεν παραμορφώνεται.</li>
+      <li><code>BentoHero.tsx</code> — η δεξιά στήλη γίνεται <code>h-full grid-rows-[auto_1fr]</code>: το εικαστικό <code>auto</code> (κρατά 5/4), το πλακίδιο καταστημάτων <code>1fr min-h-0</code>. Είναι φόρμα με ελάχιστα γραφικά, άρα παίζει τον <b>μπαλαντέρ</b> και απορροφά όλη τη διαφορά ύψους.</li>
+      <li><code>BentoHero.tsx</code> — <code>max-w-[1600px]</code> στον τομέα, αλλιώς στα 1920 το hero γίνεται 1240×744 και καταπίνει την οθόνη.</li>
+    </ul>
+    <b id="fit-anchor">Και το κέρδος στον σχεδιαστή:</b> με σταθερή αναλογία, το <code>ScaledPreview</code> (σήμερα καρφωτό 880×540) γίνεται 880×528 και η προεπισκόπηση ταυτίζεται με το live σε κάθε πλάτος — σήμερα το πλάτος μεγαλώνει και το ύψος μένει παγωμένο, γι' αυτό «ανοίγουν» οι αποστάσεις.
+  </div>`;
+
+// Κάθε «σκηνή» μικραίνει ώστε να χωρά στη στήλη της, κρατώντας τις πραγματικές αναλογίες.
+function fit() {
+  // ίδια κλίμακα και στις δύο σκηνές της ίδιας σειράς, αλλιώς η στενότερη δείχνει μεγαλύτερη
+  for (const pair of document.querySelectorAll(".pair")) {
+    const stages = [...pair.querySelectorAll(".stage")];
+    const widest = Math.max(...stages.map((st) => +st.dataset.outer));
+    for (const st of stages) {
+      const s = st.clientWidth / widest;
+      st.style.height = Math.round(+st.dataset.h * s) + "px";
+      st.firstElementChild.style.transform = `scale(${s})`;
+    }
+  }
+}
+fit();
+new ResizeObserver(fit).observe(document.body);
+</script>
+</body>
+</html>

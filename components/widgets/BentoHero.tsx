@@ -58,7 +58,10 @@ export async function BentoHero({ slides, day, guide, store, geoCity, geoSource 
       {vars.node}
       {theme === "night" && <div aria-hidden className="eu-spot -z-10" />}
       <ZoneBadge no={zoneNo} />
-      <div className={`eu-full p-3 @lg:p-3.5 grid grid-cols-1 @md:grid-cols-2 @5xl:grid-cols-[2fr_1fr] ${day || guide ? "@5xl:grid-rows-[auto_auto]" : "@5xl:grid-rows-[auto_minmax(0,1fr)]"} gap-3 @lg:gap-3.5`}>
+      {/* Το hero έχει αναλογία (5/3), όχι σταθερό ύψος: η σειρά παίρνει το ύψος του και η ΔΕΥΤΕΡΗ γραμμή της δεξιάς στήλης
+            (φόρμα καταστημάτων — λίγα γραφικά, αντέχει να αυξομειώνεται) απορροφά τη διαφορά, ώστε το πάνω δεξιά εικαστικό
+            να κρατά ακέραιη την αναλογία του. Πάνω από 1600 px το πλάτος κόβεται, αλλιώς το hero καταπίνει την οθόνη. */}
+      <div className={`eu-full @5xl:max-w-[1600px] @5xl:aspect-[2.45] @5xl:min-h-[548px] p-3 @lg:p-3.5 grid grid-cols-1 @md:grid-cols-2 @5xl:grid-cols-[2fr_1fr] @5xl:grid-rows-[auto_minmax(0,1fr)] gap-3 @lg:gap-3.5`}>
         <div className="relative @md:col-span-2 @5xl:col-span-1 @5xl:row-span-2">
           {zonePreview && <HeroZonePreviewBadge label="κεντρική ζώνη" href="/admin/cms/slides" />}
           <CinematicHero slides={slides} intervalMs={intervalMs} emblem={emblem} />
@@ -71,7 +74,7 @@ export async function BentoHero({ slides, day, guide, store, geoCity, geoSource 
               : day?.kind === "media" ? <MediaDayTile media={day.media} zonePreview={zonePreview} />
               : day?.kind === "design" ? <div className="relative h-full">{zonePreview && <HeroZonePreviewBadge label="πάνω δεξιά ζώνη" href="/admin/cms/slides?section=deal" />}<HeroTileCanvas design={day.design} /></div>
               : <GuideTile article={guide!} />}
-            <div className={`relative grid ${hideServices ? "" : "grid-rows-2"} gap-3 @lg:gap-3.5`}>
+            <div className={`relative min-h-0 grid ${hideServices ? "" : "grid-rows-2"} gap-3 @lg:gap-3.5`}>
               {zonePreview && <HeroZonePreviewBadge label="κάτω δεξιά ζώνη" href="/admin/cms/slides?section=services" />}
               <StoreTile initial={{ id: store.id, slug: store.slug, name: store.name, city: store.city, distanceKm: store.distanceKm, openUntil: store.openUntil, lat: store.lat, lng: store.lng }} geoCity={geoCity} geoSource={geoSource} />
               {!hideServices && (servicesDesign ? <HeroTileCanvas design={servicesDesign} wide /> : <ServicesTile services={services} />)}
