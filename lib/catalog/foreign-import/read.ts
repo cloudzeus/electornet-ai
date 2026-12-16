@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import iconv from "iconv-lite";
 import { db } from "@/lib/db";
 import { cellText } from "@/lib/catalog/supplier-sheet";
+import { zipFits } from "@/lib/catalog/foreign-import/zip-size";
 import { configToSaved, headerSignature, parseCsv, numCell, UserError, type MappingConfig, type SavedConfig, type SavedPrice } from "@/lib/catalog/foreign-import/core";
 
 export { UserError };
@@ -15,6 +16,7 @@ export type Sheet = { name: string; matrix: string[][] };
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const MAX_ROWS = 10000;
+const MAX_UNZIPPED = 300 * 1024 * 1024;
 const BAD_TYPE = "Το αρχείο πρέπει να είναι .xlsx ή .csv — άνοιξέ το στο Excel και αποθήκευσέ το ως .xlsx.";
 
 const nonEmpty = (r: string[]) => r.some((c) => c);
@@ -25,6 +27,7 @@ function checkRows(sheets: Sheet[]) {
 }
 
 async function readXlsx(buf: ArrayBuffer): Promise<{ sheets: Sheet[]; meta: string | null }> {
+  if (!(await zipFits(new Uint8Array(buf), MAX_UNZIPPED))) throw new UserError("Το αρχείο είναι πολύ μεγάλο όταν ανοίγει. Κράτα μόνο το φύλλο με τα προϊόντα και ξαναδοκίμασε.");
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as unknown as ExcelJS.Buffer); } catch { throw new UserError("Το αρχείο δεν διαβάζεται ως .xlsx — ίσως είναι κατεστραμμένο ή προστατευμένο με κωδικό."); }
   const sheets: Sheet[] = [];

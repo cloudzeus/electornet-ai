@@ -3532,6 +3532,8 @@ model Supplier {
   phone        String?
   contacts     SupplierContact[]
   requests     SupplierRequest[]
+  /// τι είναι κάθε στήλη στα αρχεία του: { υπογραφή επικεφαλίδων: SavedConfig }, έως 20
+  columnMaps   Json?
 
   @@index([name])
 }
@@ -3587,6 +3589,7 @@ model SupplierRequest {
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
   files          SupplierFile[]
+  tests          SupplierTest[]
   messages       SupplierMessage[]
 
   @@unique([supplierId, batchId])
@@ -3611,8 +3614,56 @@ model SupplierFile {
   byName    String
   staffId   String?
   createdAt DateTime        @default(now())
+  /// από ποια δοκιμή βγήκε (SupplierTest.id) και πόσα προϊόντα έχει· χωρίς σχέση, η δοκιμή σβήνεται νωρίτερα
+  testId    String?
+  rows      Int?
+  /// η δουλειά που άνοιξε για αυτό στο Κέντρο εισαγωγής (ImportDraft.id)
+  draftId   String?
 
   @@unique([requestId, hash])
+}
+
+/// Δοκιμή αρχείου: το αρχείο όπως ήρθε και μόνο οι αποφάσεις του προμηθευτή. Τα ευρήματα υπολογίζονται κάθε φορά
+/// (lib/suppliers/check.ts). Το προσωπικό βλέπει πλήθη και ευρήματα, όχι το αρχείο. Σβήνεται 90 ημέρες μετά την τελευταία κίνηση
+model SupplierTest {
+  id        String          @id @default(cuid())
+  requestId String
+  request   SupplierRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind      String
+  name      String
+  size      Int
+  hash      String
+  /// μόνο στις 3 πιο πρόσφατες του αιτήματος, για το διορθωμένο Excel με τη δική του μορφή
+  data      Bytes?
+  sheet     String
+  /// [{ name, rows }] όλα τα φύλλα του αρχείου
+  sheets    Json
+  headerRow Int
+  /// string[][], γραμμή 0 = γραμμή 1 του Excel
+  cells     Json
+  /// { στήλη: Target }
+  columns   Json
+  unsure    Json            @default("[]")
+  answers   Json            @default("[]")
+  /// διορθώσεις που πρότεινε δικός μας άνθρωπος
+  proposals Json            @default("[]")
+  /// { σύνδεσμος φωτογραφίας: ανοίγει; }
+  links     Json            @default("{}")
+  /// περίληψη ευρημάτων για την καρτέλα του προσωπικού
+  findings  Json            @default("[]")
+  total     Int             @default(0)
+  ready     Int             @default(0)
+  /// γραμμές που έχουν ήδη υποβληθεί
+  sentRows  Json            @default("[]")
+  sentAt    DateTime?
+  /// κλείδωμα: δύο συνάδελφοι που απαντούν μαζί δεν χάνουν απάντηση
+  rev       Int             @default(0)
+  byName    String
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([requestId, hash, sheet])
+  @@index([updatedAt])
 }
 
 model SupplierMessage {

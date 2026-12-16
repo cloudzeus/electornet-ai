@@ -12,20 +12,20 @@ import { adminUrl } from "./url";
  * Ό,τι κάνει ο προμηθευτής στη σελίδα του. ΚΑΘΕ ερώτημα περνά από το `scope`: το id του αιτήματος έρχεται από τον
  * browser, άρα δεν αρκεί ποτέ μόνο του. Ξένο αίτημα = «δεν βρέθηκε», ίδιο με ανύπαρκτο.
  */
-type Who = Pick<SupplierUser, "name" | "email" | "supplierIds">;
-type Out = { ok: true } | { ok: false; error: string };
-const GONE: Out = { ok: false, error: "Το αίτημα δεν βρέθηκε." };
-const CLOSED: Out = { ok: false, error: "Το αίτημα δεν δέχεται αλλαγές αυτή τη στιγμή. Γράψτε μας στα μηνύματα." };
+export type Who = Pick<SupplierUser, "name" | "email" | "supplierIds">;
+export type Out = { ok: true } | { ok: false; error: string };
+export const GONE: Out & { ok: false } = { ok: false, error: "Το αίτημα δεν βρέθηκε." };
+export const CLOSED: Out & { ok: false } = { ok: false, error: "Το αίτημα δεν δέχεται αλλαγές αυτή τη στιγμή. Γράψτε μας στα μηνύματα." };
 /** Και μετά την υποβολή: συχνά στέλνουν τις τιμές σήμερα και τις φωτογραφίες την άλλη εβδομάδα. */
-const TAKES_FILES = [...CAN_UPLOAD, "submitted"];
-const scope = (u: Who, id?: string): Prisma.SupplierRequestWhereInput => ({ ...(id ? { id } : {}), supplierId: { in: u.supplierIds }, status: { notIn: ["draft", "cancelled"] } });
+export const TAKES_FILES = [...CAN_UPLOAD, "submitted"];
+export const scope = (u: Who, id?: string): Prisma.SupplierRequestWhereInput => ({ ...(id ? { id } : {}), supplierId: { in: u.supplierIds }, status: { notIn: ["draft", "cancelled"] } });
 
 export const portalRequests = (u: Who) => db.supplierRequest.findMany({ where: scope(u), orderBy: [{ closedAt: { sort: "desc", nulls: "first" } }, { dueAt: "asc" }], take: 30, select: { id: true, number: true, status: true, dueAt: true, needs: true, submittedAt: true, supplier: { select: { name: true } }, _count: { select: { files: true } } } });
 
 export async function portalRequest(u: Who, id: string) {
   const r = await db.supplierRequest.findFirst({
     where: scope(u, id),
-    select: { id: true, number: true, status: true, dueAt: true, needs: true, message: true, submittedAt: true, askedAt: true, ownerId: true, supplier: { select: { id: true, name: true, s1Trdr: true } }, files: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, name: true, size: true, url: true, byName: true, staffId: true, createdAt: true } }, messages: { orderBy: { createdAt: "asc" }, select: { id: true, fromSupplier: true, authorName: true, text: true, createdAt: true } } },
+    select: { id: true, number: true, status: true, dueAt: true, needs: true, message: true, submittedAt: true, askedAt: true, ownerId: true, supplier: { select: { id: true, name: true, s1Trdr: true } }, files: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, name: true, size: true, url: true, byName: true, staffId: true, createdAt: true, rows: true } }, tests: { orderBy: { updatedAt: "desc" }, take: 12, select: { id: true, kind: true, name: true, sheet: true, total: true, ready: true, sentRows: true, updatedAt: true } }, messages: { orderBy: { createdAt: "asc" }, select: { id: true, fromSupplier: true, authorName: true, text: true, createdAt: true } } },
   });
   if (!r) return null;
   // «άνοιξε» = είδε τη σελίδα με κωδικό, όχι ότι άνοιξε το email
@@ -63,14 +63,16 @@ export async function removePortalFile(u: Who, fileId: string): Promise<Out> {
   const f = await db.supplierFile.findFirst({ where: { id: fileId, staffId: null, request: { AND: [scope(u), { status: { in: CAN_UPLOAD } }] } }, select: { name: true, requestId: true } });
   if (!f) return GONE;
   await db.supplierFile.delete({ where: { id: fileId } });
-  // αν δεν έμεινε κάτι, ξαναρχίζουν οι υπενθυμίσεις
-  const last = await db.supplierFile.findFirst({ where: { requestId: f.requestId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
-  await db.supplierRequest.update({ where: { id: f.requestId }, data: { lastFileAt: last?.createdAt ?? null } });
+  // αν δεν έμεινε κάτι, ούτε αρχείο ούτε δοκιμή, ξαναρχίζουν οι υπενθυμίσεις
+  const latest = { where: { requestId: f.requestId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } } as const;
+  const last = [await db.supplierFile.findFirst(latest), await db.supplierTest.findFirst(latest)].flatMap((x) => x?.createdAt ?? []).sort((a, b) => b.getTime() - a.getTime())[0];
+  await db.supplierRequest.update({ where: { id: f.requestId }, data: { lastFileAt: last ?? null } });
   await audit(null, "suppliers.file-removed", "SupplierRequest", f.requestId, undefined, { by: u.name, file: f.name });
   return { ok: true };
 }
 
-export async function submitPortal(u: Who, id: string, note: string): Promise<Out> {
+/** `title`: τι να γράφει το email προς τον υπεύθυνο, όταν δεν αρκεί το «Υπέβαλε 1 αρχείο». */
+export async function submitPortal(u: Who, id: string, note: string, title?: string): Promise<Out> {
   const text = note.trim().slice(0, 4000);
   const r = await db.supplierRequest.findFirst({ where: scope(u, id), select: { status: true, askedAt: true, submittedAt: true, files: { select: { createdAt: true } } } });
   if (!r) return GONE;
@@ -81,7 +83,7 @@ export async function submitPortal(u: Who, id: string, note: string): Promise<Ou
   if (text) await db.supplierMessage.create({ data: { requestId: id, fromSupplier: true, authorName: u.name, text } });
   const what = fresh === 1 ? "1 αρχείο" : `${fresh} αρχεία`;
   await audit(null, "suppliers.submitted", "SupplierRequest", id, undefined, { by: u.name, files: fresh });
-  await tellOwner(id, fresh ? `Υπέβαλε ${what}` : "Απάντησε χωρίς αρχείο", text);
+  await tellOwner(id, title ?? (fresh ? `Υπέβαλε ${what}` : "Απάντησε χωρίς αρχείο"), text);
   return { ok: true };
 }
 

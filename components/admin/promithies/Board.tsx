@@ -15,6 +15,7 @@ const canRemind = (r: BoardRow, now: number) => r.turn === "supplier" && !recent
 function detail(r: BoardRow): string {
   if (r.why === "wrote" && r.lastText) return `«${r.lastText.slice(0, 90)}${r.lastText.length > 90 ? "…" : ""}»`;
   if (r.why === "call") return "Τρεις υπενθυμίσεις χωρίς απάντηση";
+  if (r.why === "stuck") return "Τρεις δοκιμές του αρχείου χωρίς βελτίωση";
   if (r.status === "draft") return r.hasContact ? "Το email δεν έφυγε" : "Λείπει email επαφής";
   if (r.status === "submitted") return `${r.files} ${r.files === 1 ? "αρχείο" : "αρχεία"}${r.submittedAt ? `, ${when(r.submittedAt)}` : ""}`;
   if (r.status === "opened") return r.openedAt ? `Μπήκε ${when(r.openedAt)}${r.files ? `, ${r.files} αρχεία` : ""}` : "";
@@ -85,6 +86,7 @@ function Next({ r, canWrite, busy, now, remind, send }: { r: BoardRow; canWrite:
   if (r.why === "draft") return !r.hasContact ? <Link href="/admin/promithies/promitheutes?view=xoris-email" className={btn("secondary", "sm")}>Βάλε email</Link> : canWrite ? <button type="button" disabled={busy} onClick={send} className={btn("primary", "sm")}><Send className="size-4" aria-hidden />Στείλε ξανά</button> : go("Άνοιξε");
   if (r.why === "submitted") return go("Δες τα αρχεία");
   if (r.why === "wrote") return go("Απάντησε");
+  if (r.why === "stuck") return go("Βοήθησέ τον");
   if (r.why === "call") return r.phone ? <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} className={btn("primary", "sm")}><PhoneCall className="size-4" aria-hidden />{r.phone}</a> : go("Πάρε τηλέφωνο");
   return (
     <>

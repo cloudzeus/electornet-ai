@@ -130,7 +130,10 @@ export const JOBS: JobDef[] = [
   },
   {
     key: "supplier-reminders", label: "Υπενθυμίσεις σε προμηθευτές που δεν έστειλαν ακόμη (Διαχείριση Προμηθειών)", schedule: { dailyAt: [9, 30] }, group: "supplier-reminders", maxMin: 10,
-    run: async () => (await import("@/lib/suppliers/requests")).runSupplierReminders(),
+    run: async () => {
+      await (await import("@/lib/suppliers/trials")).pruneTrials().catch((e) => console.error("[suppliers] prune", e)); // παλιές δοκιμές και αρχεία
+      return (await import("@/lib/suppliers/requests")).runSupplierReminders();
+    },
   },
 ];
 

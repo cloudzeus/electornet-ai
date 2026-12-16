@@ -5,10 +5,12 @@ import { db } from "@/lib/db";
 import { renderTemplate } from "@/lib/email/templates";
 import { audit } from "@/lib/rbac/audit";
 import { requirePermission } from "@/lib/rbac/guard";
+import { can } from "@/lib/rbac/permissions";
 import { gapsCached } from "@/lib/suppliers/board";
 import { EMAIL_RE, KINDS, needsFor, SENDS_LABEL, type NeedKind } from "@/lib/suppliers/core";
 import { addNote, changePlan, closeRequest, createRequests, dueDate, longDay, remind, sendInvite, writeToSupplier, type CreateInput, type Result } from "@/lib/suppliers/requests";
 import { syncSupplierLinks } from "@/lib/suppliers/softone";
+import { openInHub, propose, withdraw } from "@/lib/suppliers/trials";
 
 /** Οι κινήσεις του προσωπικού στη Διαχείριση Προμηθειών. Κάθε μία ελέγχει το δικαίωμα suppliers.write. */
 async function actor() {
@@ -33,6 +35,26 @@ export async function write(id: string, text: string, fixDueDay: string | null) 
 export async function close(id: string, to: "done" | "cancelled") { return run(id, (a) => closeRequest(id, to === "done" ? "done" : "cancelled", a)); }
 export async function plan(id: string, patch: { dueDay?: string; remindersOn?: boolean }) { return run(id, (a) => changePlan(id, { dueDay: patch.dueDay, remindersOn: patch.remindersOn }, a)); }
 export async function note(id: string, text: string) { return run(id, (a) => addNote(id, text, a)); }
+
+
+/** Πρόταση διόρθωσης πάνω στη δοκιμή του προμηθευτή. Την αποφασίζει εκείνος, email δεν φεύγει. */
+export async function suggest(id: string, testId: string, x: { cell: string; after: string; why: string }) {
+  const u = await requirePermission("suppliers.write");
+  return run(id, (a) => propose(String(testId), { cell: String(x.cell), after: String(x.after), why: String(x.why) }, a, can(u.permissions, "suppliers.prices")));
+}
+export async function unsuggest(id: string, testId: string, proposalId: string) { return run(id, () => withdraw(String(testId), String(proposalId))); }
+
+/** Το αρχείο μπαίνει στον οδηγό εισαγωγής ως πρόχειρο· τίποτα δεν γράφεται σε προϊόντα ή στο SoftOne από εδώ. */
+export async function openHub(id: string, fileId: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const u = await requirePermission("suppliers.read");
+  if (!can(u.permissions, "catalog.products.write")) return { ok: false, error: "Η εισαγωγή προϊόντων χρειάζεται δικαίωμα επεξεργασίας προϊόντων." };
+  const f = await db.supplierFile.findFirst({ where: { id: String(fileId), requestId: String(id) }, select: { kind: true, name: true } });
+  if (!f) return { ok: false, error: "Το αρχείο δεν βρέθηκε." };
+  if (f.kind === "prices" && !can(u.permissions, "suppliers.prices")) return { ok: false, error: "Έχει χονδρικές τιμές. Χρειάζεται το δικαίωμα «χονδρικές τιμές»." };
+  const r = await openInHub(String(fileId), u.id);
+  if (r.ok) await audit(u.id, "suppliers.import", "SupplierRequest", id, undefined, { by: u.name ?? "Euronics", file: f.name });
+  return r;
+}
 
 /** Μαζική υπενθύμιση από τη λίστα: ό,τι δεν γίνεται (π.χ. πήρε χθες) το λέει με το όνομά του. */
 export async function remindMany(ids: string[]): Promise<{ sent: number; skipped: { number: string; why: string }[] }> {

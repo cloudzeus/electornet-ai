@@ -136,6 +136,57 @@ async function main() {
   step("αυτόματες υπενθυμίσεις: μία ανά ραντεβού, και με δεύτερο τρέξιμο");
   assert.ok((await R.closeRequest(ra.id, "done", me)).ok); assert.equal((await P.addPortalFile(ua, { requestId: ra.id, kind: "content", file: { name: "αργά.csv", data: new TextEncoder().encode("a;b\n1;2\n") } })).ok, false); step("κλειστό αίτημα: δεν δέχεται αρχεία");
 
+  // ---------- δοκιμή αρχείου (φάση 2) ----------
+  const T = await import("../lib/suppliers/trials"), ExcelJS2 = (await import("exceljs")).default, { columnKey } = await import("../lib/suppliers/check");
+  const Z = await make(6, "Ζήτα Ηλεκτρικά", "z@example.test", false, 8), uz = { name: "Επαφή 6", email: "z@example.test", supplierIds: [Z.id] };
+  const own = await db.s1Item.findMany({ where: { supplierTrdr: Z.s1Trdr }, orderBy: { mtrl: "asc" } }), ean = (n: number) => { const x = String(520199100000 + n); return x + ((10 - ([...x].reduce((t, d, i) => t + Number(d) * (i % 2 ? 3 : 1), 0) % 10)) % 10); };
+  for (const [i, x] of own.entries()) await db.s1Item.update({ where: { mtrl: x.mtrl }, data: { barcode: ean(i), factoryCode: `ZT-${100 + i}` } });
+  const made = await R.createRequests({ ...input, batchId: "batch-0006", supplierIds: [Z.id], kinds: ["prices", "content"] }, me); assert.ok(made.ok && made.results[0].id);
+  const rz = made.results[0].id!;
+  const book = async (rows: (string | number | null)[][], name = "Τιμές", more: Record<string, (string | number)[][]> = {}) => { const w = new ExcelJS2.Workbook(); w.addWorksheet(name).addRows(rows); for (const [k, v] of Object.entries(more)) w.addWorksheet(k).addRows(v); return new Uint8Array(await w.xlsx.writeBuffer()); };
+  const rowsOf = (n = 8) => Array.from({ length: n }, (_, i) => [ean(i), `ZT-${100 + i}`, `Ζήτα Πλυντήριο ρούχων ZT-${100 + i}`, "Πλυντήρια ρούχων", 60, 499 + i, 350 + i, null] as (string | number | null)[]);
+  const HEADS = ["Barcode", "Μοντέλο", "Ονομασία", "Κατηγορία", "Πλάτος (cm)", "Λιανική με ΦΠΑ", "Χονδρική", "Φωτογραφία"], dirty = rowsOf();
+  dirty[1][0] = Number(ean(1).slice(0, 6) + "0000000"); dirty[2][4] = 595; dirty[3][5] = 300; dirty[4][0] = ean(5); dirty[6][7] = "http://127.0.0.1/secret.jpg";
+  const file1 = await book([HEADS, ...dirty], "Τιμές", { "Όροι πληρωμής": [["Παράδοση σε 5 ημέρες"]] });
+  for (const x of [await T.startTrial(ub, { requestId: rz, kind: "prices", name: "x.xlsx", data: file1 })]) assert.deepEqual(x, { ok: false, error: "Το αίτημα δεν βρέθηκε." });
+  const [s1a, s1b] = await Promise.all([T.startTrial(uz, { requestId: rz, kind: "prices", name: "Τιμές Δεκεμβρίου.xlsx", data: file1 }), T.startTrial(uz, { requestId: rz, kind: "prices", name: "Τιμές Δεκεμβρίου.xlsx", data: file1 })]);
+  assert.ok(s1a.ok && s1b.ok && s1a.id === s1b.id); const tid = s1a.id; step("δοκιμή: διπλό ανέβασμα του ίδιου αρχείου ανοίγει μία δοκιμή, ο Β δεν ανοίγει στο αίτημα του Ζ");
+  const view = async () => (await T.loadTrial(uz, rz, tid))!;
+  const one = async (rule: string) => { const g = (await view()).groups.find((x) => x.rule === rule); assert.ok(g, `λείπει το εύρημα ${rule}`); return g; };
+  let v = await view(); assert.deepEqual([v.sheet, v.total, v.known, v.sheets.length], ["Τιμές", 8, 8, 2]);
+  assert.deepEqual(v.groups.map((g) => g.rule).sort(), ["barcode", "price", "same-barcode", "size"]); assert.equal(v.ready, 4); step("ευρήματα: αλλοιωμένο και διπλό barcode, χιλιοστά, λιανική κάτω από χονδρική");
+  assert.equal(await T.loadTrial(ub, rz, tid), null); assert.equal(await T.loadPreview(ub, rz, tid, 2), null); assert.equal(await T.trialExcel(ub, tid), null); assert.equal(await T.loadTrial(uz, ra.id, tid), null);
+  for (const x of [await T.answerTrial(ub, tid, { sure: true }, "take"), await T.undoAnswers(ub, tid, ["x"]), await T.setColumn(ub, tid, 0, "ignore"), await T.setHeader(ub, tid, 1), await T.submitTrial(ub, tid, ""), await T.openSheet(ub, tid, "Τιμές")]) assert.deepEqual(x, { ok: false, error: "Το αίτημα δεν βρέθηκε." });
+  assert.equal((await T.checkPhotos(ub, tid)).left, 0); assert.equal((await view()).ready, 4); step("ο Β δεν βλέπει, δεν απαντά, δεν κατεβάζει και δεν υποβάλλει τη δοκιμή του Ζ");
+  await T.checkPhotos(uz, tid); assert.equal((await one("photo")).level, "ask"); step("σύνδεσμος φωτογραφίας προς εσωτερική διεύθυνση: δεν τον ανοίγουμε");
+  const [p1, p2] = await Promise.all([T.answerTrial(uz, tid, { sure: true }, "take"), T.answerTrial(uz, tid, { ids: [(await one("price")).lines[0].id] }, "own", "549,00")]);
+  assert.ok(p1.ok && p2.ok); v = await view(); assert.equal(v.answered, 3); assert.equal(v.ready, 5 + 1); step("δύο συνάδελφοι απαντούν μαζί: δεν χάνεται απάντηση");
+  assert.ok((await T.undoAnswers(uz, tid, [v.answers.find((a) => a.after === "549")!.id])).ok); assert.equal((await view()).ready, 5); assert.ok((await T.answerTrial(uz, tid, { ids: [(await one("price")).lines[0].id] }, "keep")).ok); step("αναίρεση, και «κρατήστε το δικό μου»");
+  const xl = new ExcelJS2.Workbook(); await xl.xlsx.load((await T.trialExcel(uz, tid))!.data.slice().buffer as ArrayBuffer);
+  assert.equal(xl.getWorksheet("Τιμές")!.getCell("A3").value, ean(1)); assert.equal(xl.getWorksheet("Τιμές")!.getCell("E4").value, 59.5); assert.ok(xl.getWorksheet("Τι άλλαξε")); assert.equal(xl.getWorksheet("Όροι πληρωμής")!.getCell("A1").value, "Παράδοση σε 5 ημέρες"); step("διορθωμένο Excel: το δικό του αρχείο με τις αλλαγές και φύλλο «Τι άλλαξε»");
+  const before2 = mails.length, sub = await Promise.all([T.submitTrial(uz, tid, "Τα υπόλοιπα αύριο"), T.submitTrial(uz, tid, "")]);
+  assert.equal(sub.filter((x) => x.ok).length, 1); assert.equal(mails.length, before2 + 1); const f1 = await db.supplierFile.findMany({ where: { requestId: rz } }); assert.deepEqual(f1.map((x) => [x.rows, x.testId]), [[6, tid]]); assert.equal((await db.supplierRequest.findUniqueOrThrow({ where: { id: rz } })).status, "submitted"); step("υποβολή μόνο των έτοιμων, με διπλό πάτημα: ένα αρχείο, μία ειδοποίηση");
+  assert.ok((await T.answerTrial(uz, tid, { ids: [(await one("same-barcode")).lines[0].id] }, "own", ean(4))).ok); const sub2 = await T.submitTrial(uz, tid, ""); assert.ok(sub2.ok); assert.equal(sub2.count, 1); step("δεύτερη υποβολή: φεύγει μόνο ό,τι δεν είχε φύγει");
+  // προσωπικό
+  const closed = (await T.staffTrials(rz, false))[0], full = (await T.staffTrials(rz, true))[0]; assert.ok(!JSON.stringify(closed).includes("300")); assert.ok(closed.answers.some((a) => a.hidden)); assert.ok(JSON.stringify(full).includes("300")); step("χωρίς το δικαίωμα των τιμών: τα ευρήματα τιμών φαίνονται χωρίς ποσά");
+  assert.equal((await T.propose(tid, { cell: "F2", after: "450", why: "Παλιά τιμή" }, me, false)).ok, false); assert.equal((await T.propose(tid, { cell: "A99", after: "x", why: "Δεν υπάρχει" }, me, true)).ok, false);
+  assert.ok((await T.propose(tid, { cell: "c2", after: "Ζήτα Πλυντήριο ρούχων ZT-100, 9 κιλά", why: "Να φαίνονται τα κιλά" }, me, false)).ok); const mineG = await one("ours"); assert.equal(mineG.lines[0].by, me.name); assert.ok((await T.answerTrial(uz, tid, { ids: [mineG.lines[0].id] }, "take")).ok); const sub3 = await T.submitTrial(uz, tid, ""); assert.equal(sub3.count, 1); step("δική μας πρόταση: τη δέχεται, και η γραμμή ξαναφεύγει διορθωμένη");
+  const last = await db.supplierFile.findFirstOrThrow({ where: { requestId: rz }, orderBy: { createdAt: "asc" } }), hub = await T.openInHub(last.id, staff.id), hub2 = await T.openInHub(last.id, staff.id); assert.ok(hub.ok && hub2.ok && hub.id === hub2.id);
+  const { loadDraft, draftFile } = await import("../lib/catalog/import-hub/drafts"), { readWorkbook } = await import("../lib/catalog/foreign-import/read"), { decodeTarget } = await import("../lib/catalog/foreign-import/ui-core"), { toRows } = await import("../lib/catalog/foreign-import/core");
+  const dr = (await loadDraft(hub.id))!, st = dr.state as { sheetIdx: number; headerRow: number; cols: Record<string, string>; labels: Record<string, string> }, df = (await draftFile(hub.id))!, m = (await readWorkbook(new Uint8Array(df.fileData).buffer as ArrayBuffer, df.fileName)).sheets[st.sheetIdx].matrix;
+  const got = toRows(m, st.headerRow, { columns: Object.fromEntries(Object.entries(st.cols).map(([c, k]) => [c, decodeTarget(k, st.labels[c])])), brandMap: {}, categoryMap: {} }).filter((r) => r.fields.barcode);
+  assert.equal(got.length, 6); assert.equal(got.find((r) => r.fields.factoryCode === "ZT-101")?.fields.barcode, ean(1)); assert.equal(got.find((r) => r.fields.factoryCode === "ZT-102")?.fields.widthCm, "59,5"); step("Κέντρο εισαγωγής: ανοίγει με τις στήλες έτοιμες και διαβάζει τις διορθωμένες τιμές, μία φορά ανά αρχείο");
+  await db.importDraft.deleteMany({ where: { id: hub.id } });
+  // στήλες που θυμάται, όρια, καθάρισμα
+  const odd = (n: number) => book([["EAN", "Κωδ", "ABC"], ...rowsOf(n).map((r) => [r[0], r[1], r[5]])]), o1 = await T.startTrial(uz, { requestId: rz, kind: "prices", name: "άλλο.xlsx", data: await odd(7) }); assert.ok(o1.ok);
+  assert.equal((await T.setColumn(uz, o1.id, 2, "<b>")).ok, false); assert.ok((await T.setColumn(uz, o1.id, 2, "rrp")).ok); const o2 = await T.startTrial(uz, { requestId: rz, kind: "prices", name: "άλλο 2.xlsx", data: await odd(6) }); assert.ok(o2.ok);
+  const c2 = (await T.loadTrial(uz, rz, o2.id))!.columns[2]; assert.deepEqual([c2.key, c2.unsure], ["rrp", false]); assert.equal(await db.importMapping.count({ where: { headerSignature: { contains: "abc" } } }), 0); assert.equal(columnKey({ kind: "rrp" }), "rrp"); step("θυμάται τι είναι κάθε στήλη για αυτόν τον προμηθευτή, όχι για όλους");
+  const bad1 = await T.startTrial(uz, { requestId: rz, kind: "prices", name: "χαλασμένο.xlsx", data: new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3]) }); assert.ok(!bad1.ok && bad1.plain); const bad2 = await T.startTrial(uz, { requestId: rz, kind: "prices", name: "παλιό.xls", data: new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]) }); assert.ok(!bad2.ok && bad2.plain); step("αρχείο που δεν διαβάζεται: το λέει, και μπορεί να σταλεί χωρίς έλεγχο");
+  for (let i = 0; i < 2; i++) await T.startTrial(uz, { requestId: rz, kind: "prices", name: `μικρό ${i}.csv`, data: new TextEncoder().encode(`Barcode;Μοντέλο\n${ean(i)};ZT-${i}\n`) });
+  assert.equal(await db.supplierTest.count({ where: { requestId: rz, data: { not: null } } }), 3); assert.ok(await T.trialExcel(uz, tid)); step("κρατάμε το αρχείο μόνο στις τρεις τελευταίες δοκιμές, το διορθωμένο Excel βγαίνει πάντα");
+  await db.supplierTest.createMany({ data: Array.from({ length: 30 }, (_, i) => ({ requestId: rz, kind: "prices", name: "x", size: 1, hash: `h${i}`, sheet: "x", sheets: [], headerRow: 0, cells: [], columns: {}, byName: "x" })) }); const over = await T.startTrial(uz, { requestId: rz, kind: "prices", name: "n.csv", data: new TextEncoder().encode("Barcode;b\n1;2\n") }); assert.ok(!over.ok && /πολλές δοκιμές/.test(over.error)); step("έως 30 δοκιμές την ώρα");
+  await db.supplierTest.deleteMany({ where: { requestId: rz, name: "x" } }); await T.pruneTrials(); assert.ok((await db.supplierTest.count({ where: { requestId: rz } })) > 0); await T.pruneTrials(new Date(Date.now() + 91 * 864e5)); assert.equal(await db.supplierTest.count({ where: { requestId: rz } }), 0); assert.ok((await db.supplierFile.count({ where: { requestId: rz } })) > 0); step("μετά από 90 ημέρες σβήνονται οι δοκιμές, όχι τα αρχεία που υπέβαλε");
+
   // ---------- Excel ----------
   const ExcelJS = (await import("exceljs")).default, wb = new ExcelJS.Workbook();
   await wb.xlsx.load(xlsx.buffer as ArrayBuffer);

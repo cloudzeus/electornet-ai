@@ -9,7 +9,7 @@ import { field, small } from "./ui";
 
 type Out = { ok: boolean; error?: string; warning?: string };
 /** Μία κίνηση τη φορά, με το αποτέλεσμά της γραμμένο δίπλα της. */
-function useRun() {
+export function useRun() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, start] = useTransition();
   const run = (fn: () => Promise<Out>, done: string, after?: () => void) => start(async () => {
@@ -20,8 +20,8 @@ function useRun() {
   });
   return { msg, setMsg, busy, start, run };
 }
-const Msg = ({ m }: { m: { ok: boolean; text: string } | null }) => <p role="status" className={`m-0 font-bold text-[length:var(--fs-14)] empty:hidden ${m?.ok ? "text-eu-green" : "text-[#b3261e]"}`}>{m?.text}</p>;
-const label = "grid gap-1 font-bold text-eu-ink-2 text-[length:var(--fs-14)]";
+export const Msg = ({ m }: { m: { ok: boolean; text: string } | null }) => <p role="status" className={`m-0 font-bold text-[length:var(--fs-14)] empty:hidden ${m?.ok ? "text-eu-green" : "text-[#b3261e]"}`}>{m?.text}</p>;
+export const label = "grid gap-1 font-bold text-eu-ink-2 text-[length:var(--fs-14)]";
 
 /** Το κύριο βήμα της καρτέλας: ό,τι πρέπει να γίνει τώρα, με το κουμπί του. */
 export function TurnActions({ id, status, turn, canRemind, minDay, startDay }: { id: string; status: string; turn: "us" | "supplier" | "none"; canRemind: boolean; minDay: string; startDay: string }) {

@@ -7,12 +7,12 @@ import { checkFile, KINDS, type NeedKind } from "./core";
 const sha = (b: Uint8Array | string) => createHash("sha256").update(b).digest("hex");
 const MAX_FILES = 80;
 
-export interface NewFile { requestId: string; kind: string; byName: string; staffId?: string; file?: { name: string; data: Uint8Array }; url?: string }
+export interface NewFile { requestId: string; kind: string; byName: string; staffId?: string; file?: { name: string; data: Uint8Array }; url?: string; /** από δοκιμή: ποια, και πόσα προϊόντα */ testId?: string; rows?: number }
 
 /** Κοινό για προμηθευτή και προσωπικό. Ο καλών έχει ήδη ελέγξει ότι ο χρήστης μπορεί να γράψει σε αυτό το αίτημα. */
 export async function storeFile(f: NewFile): Promise<{ ok: true; id: string; name: string } | { ok: false; error: string }> {
   if (!KINDS.includes(f.kind as NeedKind)) return { ok: false, error: "Διαλέξτε τι περιέχει το αρχείο." };
-  const base = { requestId: f.requestId, kind: f.kind, byName: f.byName, staffId: f.staffId ?? null };
+  const base = { requestId: f.requestId, kind: f.kind, byName: f.byName, staffId: f.staffId ?? null, testId: f.testId ?? null, rows: f.rows ?? null };
   let data: Prisma.SupplierFileUncheckedCreateInput;
   if (f.file) {
     const used = await db.supplierFile.aggregate({ where: { requestId: f.requestId }, _sum: { size: true }, _count: { _all: true } });

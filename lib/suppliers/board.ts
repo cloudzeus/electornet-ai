@@ -4,11 +4,14 @@ import { swr } from "@/lib/cache/swr";
 import { dayOf, needsCall, nextReminder, turnOf, type Need } from "./core";
 import { supplierGaps } from "./gaps";
 import { stateOf } from "./requests";
+import { stuckRequests } from "./trials";
 
 /** Ό,τι διαβάζουν οι οθόνες της Διαχείρισης Προμηθειών. Τα περιεχόμενα των αρχείων δεν διαβάζονται ποτέ εδώ. */
 export const gapsCached = swr(() => supplierGaps(), 5 * 60_000, { maxStaleMs: 60 * 60_000 });
 
-export type Why = "draft" | "submitted" | "wrote" | "call" | "unsent-files" | null;
+export type Why = "draft" | "submitted" | "wrote" | "call" | "stuck" | "unsent-files" | null;
+/** Γιατί βρίσκεται εκεί που βρίσκεται το αίτημα, με τη σειρά που πιέζει εμάς. */
+export const whyOf = (r: { status: string; wrote: boolean; call: boolean; uploaded: boolean; stuck: boolean }): Why => r.status === "draft" ? "draft" : r.status === "submitted" ? "submitted" : turnOf(r.status) === "none" ? null : r.wrote ? "wrote" : r.call ? "call" : r.stuck ? "stuck" : r.uploaded ? "unsent-files" : null;
 export async function loadBoard() {
   const today = dayOf(new Date());
   const [rows, gaps, staff] = await Promise.all([
@@ -19,10 +22,10 @@ export async function loadBoard() {
     }),
     gapsCached(), db.staff.findMany({ select: { id: true, name: true } }),
   ]);
-  const name = new Map(staff.map((s) => [s.id, s.name]));
+  const name = new Map(staff.map((s) => [s.id, s.name])), stuck = await stuckRequests(rows.filter((r) => ["sent", "opened", "needs-fix"].includes(r.status)).map((r) => r.id));
   return rows.map((r) => {
     const st = stateOf(r), closed = turnOf(r.status) === "none", wrote = !closed && !!r.messages[0]?.fromSupplier;
-    const why: Why = r.status === "draft" ? "draft" : r.status === "submitted" ? "submitted" : wrote ? "wrote" : needsCall(st, today) ? "call" : st.uploadedSinceAsk && !closed ? "unsent-files" : null;
+    const why = whyOf({ status: r.status, wrote, call: needsCall(st, today), uploaded: st.uploadedSinceAsk, stuck: stuck.has(r.id) });
     const g = gaps.get(r.supplier.s1Trdr);
     return {
       id: r.id, number: r.number, status: r.status, needs: r.needs as unknown as Need[], supplier: r.supplier.name, phone: r.supplier.phone, hasContact: r.supplier.contacts.length > 0, brands: g?.brands ?? [], products: g?.products ?? 0,
@@ -39,7 +42,7 @@ export const loadProjectAsks = () => db.rfpSupplierRequest.findMany({ orderBy: {
 export async function loadCard(id: string) {
   const r = await db.supplierRequest.findUnique({
     where: { id },
-    include: { supplier: { include: { contacts: { orderBy: [{ active: "desc" }, { createdAt: "asc" }] } } }, files: { orderBy: { createdAt: "desc" }, select: { id: true, kind: true, name: true, size: true, url: true, byName: true, staffId: true, createdAt: true } }, messages: { orderBy: { createdAt: "asc" } } },
+    include: { supplier: { include: { contacts: { orderBy: [{ active: "desc" }, { createdAt: "asc" }] } } }, files: { orderBy: { createdAt: "desc" }, select: { id: true, kind: true, name: true, size: true, url: true, byName: true, staffId: true, rows: true, createdAt: true } }, messages: { orderBy: { createdAt: "asc" } } },
   });
   if (!r) return null;
   const [gaps, history, owner] = await Promise.all([supplierGaps(r.supplier.s1Trdr), db.auditLog.findMany({ where: { entity: "SupplierRequest", entityId: id }, orderBy: { createdAt: "desc" }, take: 60, select: { id: true, action: true, after: true, createdAt: true } }), r.ownerId ? db.staff.findUnique({ where: { id: r.ownerId }, select: { name: true } }) : null]);

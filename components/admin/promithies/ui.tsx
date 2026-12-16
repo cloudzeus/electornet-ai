@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Ban, BellRing, Check, CircleDashed, Eye, FileText, Images, Inbox, MailX, MailQuestionMark, Pencil, PhoneCall, Receipt, type LucideIcon } from "lucide-react";
+import { Ban, BellRing, Check, CircleDashed, Eye, FileText, Images, Inbox, LifeBuoy, MailX, MailQuestionMark, Pencil, PhoneCall, Receipt, type LucideIcon } from "lucide-react";
 import { Callout, focusRing } from "@/components/synergaton/ui";
 import { KIND_LABEL, STATUS_LABEL, type Need, type NeedKind } from "@/lib/suppliers/core";
 import type { Why } from "@/lib/suppliers/board";
@@ -28,7 +28,7 @@ export function Head({ title, sub, action }: { title: string; sub: ReactNode; ac
 
 const TONE = { warn: "bg-[#fdf3e1] text-[#8a5a0f]", bad: "bg-[#fdecea] text-[#b3261e]", good: "bg-[#e8f4ec] text-eu-green", info: "bg-eu-chip text-eu-blue", mute: "bg-eu-surface-2 text-eu-ink-2" };
 const BY_STATUS: Record<string, [keyof typeof TONE, LucideIcon]> = { draft: ["bad", MailX], sent: ["warn", CircleDashed], opened: ["info", Eye], submitted: ["warn", Inbox], "needs-fix": ["info", Pencil], done: ["good", Check], cancelled: ["mute", Ban] };
-const BY_WHY: Partial<Record<NonNullable<Why>, [keyof typeof TONE, LucideIcon, string]>> = { wrote: ["warn", MailQuestionMark, "Σας έγραψε"], call: ["bad", PhoneCall, "Δεν απαντά"], "unsent-files": ["info", BellRing, "Ανέβασε, δεν υπέβαλε"] };
+const BY_WHY: Partial<Record<NonNullable<Why>, [keyof typeof TONE, LucideIcon, string]>> = { wrote: ["warn", MailQuestionMark, "Σας έγραψε"], call: ["bad", PhoneCall, "Δεν απαντά"], stuck: ["warn", LifeBuoy, "Κόλλησε στη δοκιμή"], "unsent-files": ["info", BellRing, "Ανέβασε, δεν υπέβαλε"] };
 
 export function StatusBadge({ status, why }: { status: string; why?: Why }) {
   const [tone, Icon, text] = (why && BY_WHY[why]) ?? [...(BY_STATUS[status] ?? BY_STATUS.sent), STATUS_LABEL[status] ?? status];

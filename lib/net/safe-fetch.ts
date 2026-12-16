@@ -29,7 +29,7 @@ export async function assertPublicUrl(raw: string | URL): Promise<URL> {
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 EuronicsMediaImport/1.0";
 
-export async function fetchPublicBytes(url: string, opts: { max: number; accept: string; timeoutMs?: number }): Promise<{ bytes: Buffer; mime: string; url: string }> {
+export async function fetchPublicBytes(url: string, opts: { max: number; accept: string; timeoutMs?: number; /** σταματά μόλις διαβάσει τόσα bytes: αρκεί για να δούμε αν είναι εικόνα */ peek?: number }): Promise<{ bytes: Buffer; mime: string; url: string }> {
   let u = await assertPublicUrl(url);
   for (let hop = 0; hop < 5; hop++) {
     if (hop) u = await assertPublicUrl(u);
@@ -37,11 +37,11 @@ export async function fetchPublicBytes(url: string, opts: { max: number; accept:
     if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { u = new URL(r.headers.get("location")!, u); continue; }
     if (!r.ok) throw new Error(`Ο server απάντησε ${r.status}${r.status === 403 ? " (δεν επιτρέπει λήψη)" : r.status === 404 ? " (δεν υπάρχει)" : ""}.`);
     const len = Number(r.headers.get("content-length") ?? 0);
-    if (len > opts.max) throw new Error(`Το αρχείο είναι ${Math.round(len / 1048576)} MB (έως ${Math.round(opts.max / 1048576)} MB).`);
+    if (len > opts.max && !opts.peek) throw new Error(`Το αρχείο είναι ${Math.round(len / 1048576)} MB (έως ${Math.round(opts.max / 1048576)} MB).`);
     const reader = r.body?.getReader();
     if (!reader) throw new Error("Κενή απάντηση.");
     const chunks: Uint8Array[] = []; let size = 0;
-    for (;;) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > opts.max) { await reader.cancel(); throw new Error(`Το αρχείο ξεπερνά τα ${Math.round(opts.max / 1048576)} MB.`); } chunks.push(value); }
+    for (;;) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > opts.max) { await reader.cancel(); throw new Error(`Το αρχείο ξεπερνά τα ${Math.round(opts.max / 1048576)} MB.`); } chunks.push(value); if (opts.peek && size >= opts.peek) { await reader.cancel(); break; } }
     return { bytes: Buffer.concat(chunks), mime: (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase(), url: u.toString() };
   }
   throw new Error("Πάρα πολλές ανακατευθύνσεις.");
