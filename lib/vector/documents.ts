@@ -32,21 +32,43 @@ export interface DocContext {
   shop: Map<string, { facets: string[]; dims: string | null; label: string[]; cls: string | null; /** επίσημα χαρακτηριστικά από Icecat / ιστότοπο κατασκευαστή */ official: string[]; /** κείμενο των banners του κατασκευαστή (απόδελτίωση) */ story: string[] }>;
 }
 
-export async function loadDocContext(): Promise<DocContext> {
-  const [brands, cats, groups, eprel, shopRows] = await Promise.all([
+/**
+ * Τα κοινά για όλον τον κατάλογο (μικρά: μάρκες, κατηγορίες, ομάδες χαρακτηριστικών, EPREL).
+ * Τα βαριά ανά προϊόν (χαρακτηριστικά, κείμενα κατασκευαστή, φίλτρα) τα φέρνει το `loadShopContext`
+ * ανά σελίδα ειδών — μαζεμένα είναι ~90MB ωμά δεδομένα και γέμιζαν ένα γιγαμπάιτ μνήμης σε κάθε πέρασμα.
+ */
+export async function loadDocContext(): Promise<Omit<DocContext, "shop">> {
+  const [brands, cats, groups, eprel] = await Promise.all([
     db.brand.findMany({ where: { s1Id: { not: null } }, select: { s1Id: true, name: true } }),
     db.s1WebCategory.findMany({ where: { missing: false } }),
     db.s1SpecGroup.findMany({ where: { missing: false }, include: { specs: { where: { missing: false, active: true }, orderBy: { code: "asc" }, select: { name: true } } } }),
+    // Το EPREL μένει ολόκληρο: το κλειδί είναι ο κανονικοποιημένος κωδικός μοντέλου, οπότε δεν γίνεται
+    // να το φιλτράρουμε με ακριβή αντιστοίχιση χωρίς να χαθούν γραμμές. Είναι και το μικρότερο (4,5MB).
     db.eprelProduct.findMany({ select: { modelIdentifier: true, energyClass: true, annualKwh: true, data: true } }),
-    db.product.findMany({ where: { source: "softone" }, select: {
-      erpCode: true, energy: { select: { class: true } },
-      facetValues: { orderBy: { facet: { sortNo: "asc" } }, select: { value: true, facet: { select: { label: true } } } },
-      dimensions: { select: { source: true, w: true, h: true, d: true } },
-      specs: { where: { source: { in: ["eprel", "icecat", "web"] } }, orderBy: { sortNo: "asc" }, select: { key: true, value: true, source: true } },
-      sections: { where: { hidden: false }, orderBy: { sortNo: "asc" }, select: { title: true, subtitle: true, body: true, features: true } },
-    } }),
   ]);
+  return {
+    brands: new Map(brands.map((b) => [Number(b.s1Id), b.name])),
+    cat: new Map(cats.map((c) => [c.key, c.name])),
+    groups: new Map(groups.map((g) => [g.s1Id, { name: g.name, specs: g.specs.map((s) => s.name) }])),
+    eprel: new Map(eprel.map((e) => [normalizeModel(e.modelIdentifier), { cls: e.energyClass, kwh: e.annualKwh, lines: specLines(e.data).slice(0, 14).map((l) => `${l.label}: ${l.value}${l.unit ? ` ${l.unit}` : ""}`) }])),
+  };
+}
+
+/**
+ * Ό,τι ξέρει η βιτρίνα, ΜΟΝΟ για τα είδη που ζητήθηκαν. Διαβάζει πάντα τις ζωντανές γραμμές, χωρίς
+ * ημερομηνίες και χωρίς «τι άλλαξε»: έτσι πιάνονται και οι αλλαγές που δεν περνούν από το SoftOne
+ * (iSite, XML, χειροκίνητες). Το κλειδί `erpCode` είναι το MTRL, οπότε η αντιστοίχιση είναι ακριβής.
+ */
+export async function loadShopContext(mtrls: number[]): Promise<DocContext["shop"]> {
   const shop: DocContext["shop"] = new Map();
+  if (!mtrls.length) return shop;
+  const shopRows = await db.product.findMany({ where: { source: "softone", erpCode: { in: mtrls.map(String) } }, select: {
+    erpCode: true, energy: { select: { class: true } },
+    facetValues: { orderBy: { facet: { sortNo: "asc" } }, select: { value: true, facet: { select: { label: true } } } },
+    dimensions: { select: { source: true, w: true, h: true, d: true } },
+    specs: { where: { source: { in: ["eprel", "icecat", "web"] } }, orderBy: { sortNo: "asc" }, select: { key: true, value: true, source: true } },
+    sections: { where: { hidden: false }, orderBy: { sortNo: "asc" }, select: { title: true, subtitle: true, body: true, features: true } },
+  } });
   for (const p of shopRows) {
     if (!p.erpCode) continue;
     const byFacet = new Map<string, string[]>();
@@ -60,13 +82,7 @@ export async function loadDocContext(): Promise<DocContext> {
       story: p.sections.map((s) => [s.title, s.subtitle, s.body, ...(Array.isArray(s.features) ? (s.features as { label?: string }[]).map((f) => f.label) : [])].filter(Boolean).join(" — ")),
     });
   }
-  return {
-    brands: new Map(brands.map((b) => [Number(b.s1Id), b.name])),
-    cat: new Map(cats.map((c) => [c.key, c.name])),
-    groups: new Map(groups.map((g) => [g.s1Id, { name: g.name, specs: g.specs.map((s) => s.name) }])),
-    shop,
-    eprel: new Map(eprel.map((e) => [normalizeModel(e.modelIdentifier), { cls: e.energyClass, kwh: e.annualKwh, lines: specLines(e.data).slice(0, 14).map((l) => `${l.label}: ${l.value}${l.unit ? ` ${l.unit}` : ""}`) }])),
-  };
+  return shop;
 }
 
 type Item = Awaited<ReturnType<typeof db.s1Item.findMany>>[number];

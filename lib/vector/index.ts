@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { embedTexts, embedModel, toVector, EMBED_DIMS } from "./embed";
-import { loadDocContext, productDoc } from "./documents";
+import { loadDocContext, loadShopContext, productDoc } from "./documents";
 
 /**
  * Διανυσματικό ευρετήριο (pgvector) για τον Ερμή και την αναζήτηση.
@@ -17,7 +17,7 @@ import { loadDocContext, productDoc } from "./documents";
 const BATCH = 64;
 
 export async function refreshProductDocs(): Promise<{ total: number; created: number; changed: number; removed: number }> {
-  const [ctx, model] = await Promise.all([loadDocContext(), embedModel()]);
+  const [base, model] = await Promise.all([loadDocContext(), embedModel()]);
   const existing = new Map((await db.vectorDoc.findMany({ where: { kind: "product" }, select: { id: true, refId: true, hash: true } })).map((d) => [d.refId, d]));
   let created = 0, changed = 0, cursor = -2147483648; // από το ελάχιστο Int, όχι από το 0
   const seen = new Set<string>();
@@ -27,6 +27,8 @@ export async function refreshProductDocs(): Promise<{ total: number; created: nu
     const items = await db.s1Item.findMany({ where: { mtrl: { gt: cursor }, missing: false, active: true }, orderBy: { mtrl: "asc" }, take: 150 });
     if (!items.length) break;
     cursor = items[items.length - 1].mtrl;
+    // Τα βαριά της βιτρίνας μόνο για αυτή τη σελίδα· βγαίνουν από τη μνήμη μόλις τελειώσει.
+    const ctx = { ...base, shop: await loadShopContext(items.map((i) => i.mtrl)) };
     // Μαζικά: μία εγγραφή για όλα τα νέα της σελίδας και μία συναλλαγή για τα αλλαγμένα —
     // γραμμή-γραμμή, η απομακρυσμένη βάση θέλει πάνω από 10 λεπτά για 9.000 είδη.
     const fresh: Prisma.VectorDocCreateManyInput[] = [];
