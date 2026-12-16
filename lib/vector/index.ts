@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { embedTexts, embedModel, toVector, EMBED_DIMS } from "./embed";
 import { loadDocContext, loadShopContext, productDoc, type BuiltDoc } from "./documents";
+import { loadSalesText } from "./sales-text";
 import { LISTED } from "@/lib/data/db-catalog";
 
 /**
@@ -45,7 +46,8 @@ export async function refreshProductDocs(): Promise<{ total: number; created: nu
     if (!items.length) break;
     cursor = items[items.length - 1].mtrl;
     // Τα βαριά της βιτρίνας μόνο για αυτή τη σελίδα· βγαίνουν από τη μνήμη μόλις τελειώσει.
-    const ctx = { ...base, shop: await loadShopContext(items.map((i) => String(i.mtrl))) };
+    const codes = items.map((i) => String(i.mtrl));
+    const ctx = { ...base, shop: await loadShopContext(codes), sales: await loadSalesText(codes) };
     await write(items.map((it) => productDoc(it, ctx, model)));
   }
 
@@ -59,7 +61,8 @@ export async function refreshProductDocs(): Promise<{ total: number; created: nu
     const page = sets.slice(i, i + 150).filter((x) => x.erpCode && mainOf.has(spcsOf.get(x.erpCode)!));
     if (!page.length) continue;
     const mains = new Map((await db.s1Item.findMany({ where: { mtrl: { in: page.map((x) => mainOf.get(spcsOf.get(x.erpCode!)!)!) } } })).map((it) => [it.mtrl, it]));
-    const ctx = { ...base, shop: await loadShopContext(page.map((x) => x.erpCode!), "softone-set") };
+    const setCodes = page.map((x) => x.erpCode!);
+    const ctx = { ...base, shop: await loadShopContext(setCodes, "softone-set"), sales: await loadSalesText(setCodes) };
     await write(page.flatMap((x) => {
       const it = mains.get(mainOf.get(spcsOf.get(x.erpCode!)!)!);
       return it ? [productDoc(it, ctx, model, { refId: x.erpCode!, title: x.title, price: x.price === null ? null : Number(x.price) })] : [];

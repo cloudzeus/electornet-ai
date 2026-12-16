@@ -30,6 +30,8 @@ export interface DocContext {
   eprel: Map<string, { cls: string | null; kwh: number | null; lines: string[] }>;
   /** ανά MTRL: ό,τι ξέρει η βιτρίνα για το προϊόν (φίλτρα με τιμές, διαστάσεις, γραμμές ενεργειακής ετικέτας) */
   shop: Map<string, { facets: string[]; dims: string | null; label: string[]; cls: string | null; /** επίσημα χαρακτηριστικά από Icecat / ιστότοπο κατασκευαστή */ official: string[]; /** κείμενο των banners του κατασκευαστή (απόδελτίωση) */ story: string[] }>;
+  /** ανά κωδικό: οι τρεις προτάσεις «για ποιον είναι» (lib/vector/sales-text.ts)· λείπει όσο δεν έχουν γραφτεί */
+  sales?: Map<string, string>;
 }
 
 /**
@@ -100,10 +102,14 @@ export function productDoc(it: Item, ctx: DocContext, model: string, as?: { refI
   const path = [c1, c2, group?.name].filter(Boolean).join(" › ");
   const ep = it.factoryCode ? ctx.eprel.get(normalizeModel(it.factoryCode)) ?? null : null;
   const sh = ctx.shop.get(as?.refId ?? String(it.mtrl)) ?? null;
+  // «Για ποιον είναι» (lib/vector/sales-text.ts): μπαίνει ΑΜΕΣΩΣ μετά τον τίτλο, γιατί εκεί ταιριάζει
+  // η ερώτηση του πελάτη — το υπόλοιπο έγγραφο είναι δελτίο κατασκευαστή.
+  const pitch = ctx.sales?.get(as?.refId ?? String(it.mtrl)) ?? null;
   // Ο τίτλος που βλέπει ο πελάτης στο site (WEBNAME)· χωρίς αυτόν, μάρκα + όνομα ERP όπως πριν
   const title = as?.title?.trim() || it.webName?.trim() || [brand, it.name].filter(Boolean).join(" ");
   const lines = [
     title,
+    pitch,
     path && `Κατηγορία: ${path}`,
     `Κωδικός: ${it.code}${it.factoryCode ? ` · μοντέλο κατασκευαστή ${it.factoryCode}` : ""}${it.barcode ? ` · barcode ${it.barcode}` : ""}`,
     it.webName?.trim() ? it.name : null, // το όνομα ERP κρατά κωδικούς και λέξεις (ίντσες, Smart, χρώμα) που δεν έχει η Περιγραφή για Web

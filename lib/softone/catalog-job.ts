@@ -2,6 +2,7 @@ import { syncCatalog, syncPrices, type Trigger } from "@/lib/softone/catalog";
 import { projectCatalog, projectOffers } from "@/lib/softone/project";
 import { projectSetStock, syncSets } from "@/lib/softone/sets";
 import { refreshProductDocs, embedStale } from "@/lib/vector/index";
+import { refreshSalesText } from "@/lib/vector/sales-text";
 
 const STEP: Record<string, string> = { "cat-webcat": "κατηγορίες web", "cat-specs": "ομάδες χαρακτηριστικών", "cat-items": "είδη", "cat-offers": "προσφορές / Εξαίρεση Web" };
 
@@ -22,6 +23,11 @@ export async function runCatalogJob(mode: "delta" | "full", trigger: Trigger) {
   // Διακόπτης ανάγκης όταν τα embeddings σκάνε ή η μνήμη του server τρέχει — ο κατάλογος και το κατάστημα συνεχίζουν κανονικά.
   const skipIndex = process.env.ADVISOR_INDEX === "off";
   if (skipIndex) console.warn("[vector] ευρετήριο Ερμή κλειστό (ADVISOR_INDEX=off) — ο κατάλογος συνεχίζει χωρίς αυτό");
+  // «Για ποιον είναι»: λίγα ανά πέρασμα, ώστε ένα τρέξιμο να μη γεμίσει ποτέ με κλήσεις AI. Το πρώτο
+  // γέμισμα όλου του καταλόγου γίνεται χειροκίνητα (scripts/sales-text.ts) — εδώ μένουν τα αλλαγμένα.
+  // ADVISOR_SALES_TEXT=off το κλείνει χωρίς να σταματήσει τίποτε άλλο.
+  const sales = skipIndex || process.env.ADVISOR_SALES_TEXT === "off" ? null
+    : await refreshSalesText(Number(process.env.ADVISOR_SALES_TEXT_LIMIT ?? 150)).catch((e) => ({ error: String(e) }) as const);
   const index = skipIndex
     ? { docs: null, emb: { embedded: 0, remaining: 0, tokens: 0, costUsd: 0, error: undefined as string | undefined }, skipped: true as const }
     : { docs: await refreshProductDocs(), emb: await embedStale(3000) };
@@ -34,6 +40,7 @@ export async function runCatalogJob(mode: "delta" | "full", trigger: Trigger) {
     `${mode === "full" ? "Πλήρης" : "Σύντομος"} συγχρονισμός: ${items?.fetched ?? 0} είδη διαβάστηκαν (${items?.created ?? 0} νέα, ${items?.updated ?? 0} αλλαγμένα${items?.missing ? `, ${items.missing} λείπουν` : ""})`,
     project.ok ? `κατάστημα: ${p?.created ?? 0} νέα, ${p?.updated ?? 0} ενημερώθηκαν, ${p?.deactivated ?? 0} αποσύρθηκαν` : `η προβολή στο κατάστημα απέτυχε: ${project.error}`,
     "skipped" in index ? "ευρετήριο Ερμή: κλειστό" : index.emb.error ? `ευρετήριο Ερμή: ${index.emb.error}` : null,
+    sales && "error" in sales ? `«για ποιον είναι»: ${sales.error}` : sales && sales.written ? `«για ποιον είναι»: ${sales.written} νέα${sales.remaining ? `, μένουν τουλάχιστον ${sales.remaining}` : ""}` : null,
     sets.ok === false ? `set ειδών: ${sets.error ?? "σφάλμα"}` : null,
   ].filter(Boolean);
   return { ok, mode, sync, project, index, sets, message: parts.join(" · ") };
