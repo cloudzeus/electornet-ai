@@ -59,10 +59,10 @@ export async function loadDocContext(): Promise<Omit<DocContext, "shop">> {
  * ημερομηνίες και χωρίς «τι άλλαξε»: έτσι πιάνονται και οι αλλαγές που δεν περνούν από το SoftOne
  * (iSite, XML, χειροκίνητες). Το κλειδί `erpCode` είναι το MTRL, οπότε η αντιστοίχιση είναι ακριβής.
  */
-export async function loadShopContext(mtrls: number[]): Promise<DocContext["shop"]> {
+export async function loadShopContext(codes: string[], source: "softone" | "softone-set" = "softone"): Promise<DocContext["shop"]> {
   const shop: DocContext["shop"] = new Map();
-  if (!mtrls.length) return shop;
-  const shopRows = await db.product.findMany({ where: { source: "softone", erpCode: { in: mtrls.map(String) } }, select: {
+  if (!codes.length) return shop;
+  const shopRows = await db.product.findMany({ where: { source, erpCode: { in: codes } }, select: {
     erpCode: true, energy: { select: { class: true } },
     facetValues: { orderBy: { facet: { sortNo: "asc" } }, select: { value: true, facet: { select: { label: true } } } },
     dimensions: { select: { source: true, w: true, h: true, d: true } },
@@ -87,16 +87,21 @@ export async function loadShopContext(mtrls: number[]): Promise<DocContext["shop
 
 type Item = Awaited<ReturnType<typeof db.s1Item.findMany>>[number];
 
-export function productDoc(it: Item, ctx: DocContext, model: string): BuiltDoc {
+/**
+ * `as`: όταν το προϊόν που πουλάμε ΔΕΝ είναι το ίδιο το είδος αλλά ένα σετ του (κλιματιστικά: εσωτερική +
+ * εξωτερική μονάδα, κωδικός «SET-626»). Το κείμενο βγαίνει από το κύριο είδος του σετ — όνομα, κατηγορία,
+ * περιγραφές — με τα χαρακτηριστικά και την τιμή του ΣΕΤ, γιατί αυτό βλέπει και αγοράζει ο πελάτης.
+ */
+export function productDoc(it: Item, ctx: DocContext, model: string, as?: { refId: string; title: string; price: number | null }): BuiltDoc {
   const brand = it.manufacturerS1Id ? ctx.brands.get(it.manufacturerS1Id) ?? null : null;
   const c1 = it.webCat1 ? ctx.cat.get(`1:${it.webCat1}`) ?? null : null;
   const c2 = it.webCat1 && it.webCat2 ? ctx.cat.get(`2:${it.webCat1}:${it.webCat2}`) ?? null : null;
   const group = it.specGroupS1Id ? ctx.groups.get(it.specGroupS1Id) ?? null : null;
   const path = [c1, c2, group?.name].filter(Boolean).join(" › ");
   const ep = it.factoryCode ? ctx.eprel.get(normalizeModel(it.factoryCode)) ?? null : null;
-  const sh = ctx.shop.get(String(it.mtrl)) ?? null;
+  const sh = ctx.shop.get(as?.refId ?? String(it.mtrl)) ?? null;
   // Ο τίτλος που βλέπει ο πελάτης στο site (WEBNAME)· χωρίς αυτόν, μάρκα + όνομα ERP όπως πριν
-  const title = it.webName?.trim() || [brand, it.name].filter(Boolean).join(" ");
+  const title = as?.title?.trim() || it.webName?.trim() || [brand, it.name].filter(Boolean).join(" ");
   const lines = [
     title,
     path && `Κατηγορία: ${path}`,
@@ -114,7 +119,7 @@ export function productDoc(it: Item, ctx: DocContext, model: string): BuiltDoc {
     it.guaranteeMonths ? `Εγγύηση ${it.guaranteeMonths} μήνες${it.extWarranty ? ", με δυνατότητα επέκτασης εγγύησης" : ""}.` : it.extWarranty ? "Με δυνατότητα επέκτασης εγγύησης." : null,
   ].filter(Boolean) as string[];
   const text = lines.join("\n");
-  const meta = { mtrl: it.mtrl, code: it.code, brand, brandS1Id: it.manufacturerS1Id, cat1: it.webCat1, cat2: it.webCat2, group: it.specGroupS1Id, price: it.priceRetail, active: it.active && !it.missing, hasEprel: !!ep };
+  const meta = { mtrl: it.mtrl, code: as?.refId ?? it.code, brand, brandS1Id: it.manufacturerS1Id, cat1: it.webCat1, cat2: it.webCat2, group: it.specGroupS1Id, price: as ? as.price : it.priceRetail, active: as ? true : it.active && !it.missing, hasEprel: !!ep, set: !!as };
   const hash = createHash("sha256").update(`${DOC_VERSION}|${model}|${text}`).digest("hex");
-  return { kind: "product", refId: String(it.mtrl), title, text, meta, hash };
+  return { kind: "product", refId: as?.refId ?? String(it.mtrl), title, text, meta, hash };
 }

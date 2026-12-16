@@ -2,7 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { embedTexts, embedModel, toVector, EMBED_DIMS } from "./embed";
-import { loadDocContext, loadShopContext, productDoc } from "./documents";
+import { loadDocContext, loadShopContext, productDoc, type BuiltDoc } from "./documents";
+import { LISTED } from "@/lib/data/db-catalog";
 
 /**
  * Διανυσματικό ευρετήριο (pgvector) για τον Ερμή και την αναζήτηση.
@@ -21,20 +22,12 @@ export async function refreshProductDocs(): Promise<{ total: number; created: nu
   const existing = new Map((await db.vectorDoc.findMany({ where: { kind: "product" }, select: { id: true, refId: true, hash: true } })).map((d) => [d.refId, d]));
   let created = 0, changed = 0, cursor = -2147483648; // από το ελάχιστο Int, όχι από το 0
   const seen = new Set<string>();
-  for (;;) {
-    // 150 και όχι 500 ανά σελίδα: με 500 είδη μαζί (περιγραφές + κείμενα εγγράφων) η μνήμη της διεργασίας
-    // πηδούσε ~840MB σε κάθε πέρασμα και δεν επέστρεφε. Μικρότερη κορυφή = λιγότερος κατακερματισμός.
-    const items = await db.s1Item.findMany({ where: { mtrl: { gt: cursor }, missing: false, active: true }, orderBy: { mtrl: "asc" }, take: 150 });
-    if (!items.length) break;
-    cursor = items[items.length - 1].mtrl;
-    // Τα βαριά της βιτρίνας μόνο για αυτή τη σελίδα· βγαίνουν από τη μνήμη μόλις τελειώσει.
-    const ctx = { ...base, shop: await loadShopContext(items.map((i) => i.mtrl)) };
-    // Μαζικά: μία εγγραφή για όλα τα νέα της σελίδας και μία συναλλαγή για τα αλλαγμένα —
-    // γραμμή-γραμμή, η απομακρυσμένη βάση θέλει πάνω από 10 λεπτά για 9.000 είδη.
+  // Μαζικά: μία εγγραφή για όλα τα νέα της σελίδας και μία συναλλαγή για τα αλλαγμένα —
+  // γραμμή-γραμμή, η απομακρυσμένη βάση θέλει πάνω από 10 λεπτά για 9.000 είδη.
+  const write = async (docs: BuiltDoc[]) => {
     const fresh: Prisma.VectorDocCreateManyInput[] = [];
     const updates: Prisma.PrismaPromise<unknown>[] = [];
-    for (const it of items) {
-      const d = productDoc(it, ctx, model);
+    for (const d of docs) {
       seen.add(d.refId);
       const e = existing.get(d.refId);
       const data = { title: d.title, text: d.text, meta: d.meta as Prisma.InputJsonObject, hash: d.hash, stale: true };
@@ -43,6 +36,34 @@ export async function refreshProductDocs(): Promise<{ total: number; created: nu
     }
     if (fresh.length) created += (await db.vectorDoc.createMany({ data: fresh, skipDuplicates: true })).count;
     if (updates.length) { await db.$transaction(updates); changed += updates.length; }
+  };
+
+  for (;;) {
+    // 150 και όχι 500 ανά σελίδα: με 500 είδη μαζί (περιγραφές + κείμενα εγγράφων) η μνήμη της διεργασίας
+    // πηδούσε ~840MB σε κάθε πέρασμα και δεν επέστρεφε. Μικρότερη κορυφή = λιγότερος κατακερματισμός.
+    const items = await db.s1Item.findMany({ where: { mtrl: { gt: cursor }, missing: false, active: true }, orderBy: { mtrl: "asc" }, take: 150 });
+    if (!items.length) break;
+    cursor = items[items.length - 1].mtrl;
+    // Τα βαριά της βιτρίνας μόνο για αυτή τη σελίδα· βγαίνουν από τη μνήμη μόλις τελειώσει.
+    const ctx = { ...base, shop: await loadShopContext(items.map((i) => String(i.mtrl))) };
+    await write(items.map((it) => productDoc(it, ctx, model)));
+  }
+
+  // Τα σετ είναι ΑΥΤΟ που πουλάμε εκεί που το σκέτο είδος κρύβεται: στα κλιματιστικά 113 από τα 114
+  // πωλήσιμα είναι σετ (εσωτερική + εξωτερική μονάδα). Έχουν δικό τους κωδικό «SET-626», οπότε η σάρωση
+  // των ειδών δεν τα έπιανε καθόλου — ο Ερμής είχε στο ευρετήριο μόνο τα κρυμμένα είδη.
+  const sets = await db.product.findMany({ where: { AND: [LISTED, { source: "softone-set" }] }, select: { erpCode: true, title: true, price: true } });
+  const spcsOf = new Map(sets.filter((x) => x.erpCode).map((x) => [x.erpCode!, Number(x.erpCode!.replace(/^SET-/, ""))]));
+  const mainOf = new Map((await db.s1Set.findMany({ where: { spcs: { in: [...spcsOf.values()] } }, select: { spcs: true, mtrl: true } })).map((x) => [x.spcs, x.mtrl]));
+  for (let i = 0; i < sets.length; i += 150) {
+    const page = sets.slice(i, i + 150).filter((x) => x.erpCode && mainOf.has(spcsOf.get(x.erpCode)!));
+    if (!page.length) continue;
+    const mains = new Map((await db.s1Item.findMany({ where: { mtrl: { in: page.map((x) => mainOf.get(spcsOf.get(x.erpCode!)!)!) } } })).map((it) => [it.mtrl, it]));
+    const ctx = { ...base, shop: await loadShopContext(page.map((x) => x.erpCode!), "softone-set") };
+    await write(page.flatMap((x) => {
+      const it = mains.get(mainOf.get(spcsOf.get(x.erpCode!)!)!);
+      return it ? [productDoc(it, ctx, model, { refId: x.erpCode!, title: x.title, price: x.price === null ? null : Number(x.price) })] : [];
+    }));
   }
   // Είδη που έφυγαν από το site ή απενεργοποιήθηκαν: βγαίνουν από το ευρετήριο
   const gone = [...existing.values()].filter((e) => !seen.has(e.refId)).map((e) => e.id);
@@ -73,7 +94,7 @@ export async function embedStale(limit = 2000): Promise<{ embedded: number; rema
   return { embedded, remaining: await db.vectorDoc.count({ where: { stale: true } }), tokens, costUsd };
 }
 
-export interface VectorFilters { kind?: string; cat1?: number; cat2?: number; group?: number; groups?: number[]; refIds?: string[]; brandS1Id?: number; maxPrice?: number; minPrice?: number; activeOnly?: boolean }
+export interface VectorFilters { kind?: string; cat1?: number; cat2?: number; group?: number; groups?: number[]; refIds?: string[]; brandS1Id?: number; maxPrice?: number; minPrice?: number; activeOnly?: boolean; /** μόνο προϊόντα που πουλιούνται στο site (σετ συμπεριλαμβανομένων) */ listedOnly?: boolean }
 export interface VectorHit { id: string; kind: string; refId: string; title: string; text: string; meta: Record<string, unknown> | null; score: number }
 
 /** `vector`: έτοιμο διάνυσμα της ερώτησης, όταν ο ίδιος γύρος κάνει πολλές αναζητήσεις (μία κλήση embedding αντί για τρεις). */
@@ -93,6 +114,9 @@ export async function searchVector(query: string, filters: VectorFilters = {}, k
   if (filters.maxPrice != null) add(`(meta->>'price')::float <= ?`, filters.maxPrice);
   if (filters.minPrice != null) add(`(meta->>'price')::float >= ?`, filters.minPrice);
   if (filters.activeOnly !== false) where.push(`(meta->>'active')::boolean IS TRUE`);
+  // shortcut: το LISTED (lib/data/db-catalog.ts) γραμμένο σε SQL — αν αλλάξουν οι όροι εκεί, άλλαξέ τους κι εδώ.
+  // Χωρίς αυτό, 7 στα 8 αποτελέσματα είναι προϊόντα που ο πελάτης δεν μπορεί να αγοράσει.
+  if (filters.listedOnly) where.push(`EXISTS (SELECT 1 FROM "Product" p WHERE p."erpCode" = "VectorDoc"."refId" AND p.source IN ('softone','import','softone-set') AND p.active AND p."publishReady" AND p."soldAlone" AND p.price > 0 AND EXISTS (SELECT 1 FROM "Media" m WHERE m."productId" = p.id AND m.kind = 'image' AND NOT m.hidden))`);
   params.push(Math.min(50, Math.max(1, k)));
   const rows = await db.$queryRawUnsafe<{ id: string; kind: string; refId: string; title: string; text: string; meta: Record<string, unknown> | null; score: number }[]>(
     `SELECT id, kind, "refId", title, text, meta, (1 - (embedding <=> $1::vector))::float8 AS score FROM "VectorDoc" WHERE ${where.join(" AND ")} ORDER BY embedding <=> $1::vector LIMIT $${params.length}`, ...params);
