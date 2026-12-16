@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, Loader2, MailX, Send } from "lucide-react";
 import { create, previewInvite } from "@/app/admin/(shell)/promithies/actions";
 import { btn, focusRing, Meter } from "@/components/synergaton/ui";
 import { KIND_LABEL, KINDS, needsFor, products, type Gaps, type NeedKind } from "@/lib/suppliers/core";
-import { stylesToClasses } from "@/lib/ui/inline-styles";
+import { MailFrame } from "./MailFrame";
 import { box, field, h3, KIND_ICON, small } from "./ui";
 
 export interface Pick { id: string; name: string; brands: string[]; gaps: Gaps | null; emails: string[]; open: { id: string; number: string } | null }
@@ -101,9 +101,7 @@ export function NewRequest({ suppliers, minDay, startDay, startPick, nonce, live
 
       <section data-help="suppliers.new.preview" className={box}>
         <h3 className={h3}>3. Το email που θα λάβει</h3>
-        {mail ? <><p className={`m-0 ${small}`}>Θέμα: <b className="text-eu-ink">{mail.subject}</b></p>
-          {/* ύψος όσο το email: μία μόνο κάθετη κύλιση στη σελίδα */}
-          <iframe title="Το email όπως θα το δει ο προμηθευτής" srcDoc={stylesToClasses(mail.html, nonce)} sandbox="allow-same-origin" scrolling="no" onLoad={(e) => { const d = e.currentTarget.contentDocument; if (d) e.currentTarget.style.height = `${d.documentElement.scrollHeight}px`; }} className="h-[60rem] w-full rounded-xl border border-eu-line bg-white" /></>
+        {mail ? <MailFrame mail={mail} nonce={nonce} />
           : <p className={`m-0 rounded-xl bg-eu-surface p-4 ${small}`}>{kinds.length ? "Διάλεξε έναν προμηθευτή για να δεις το email με τους δικούς του αριθμούς." : "Διάλεξε πρώτα τι ζητάμε."}</p>}
       </section>
 

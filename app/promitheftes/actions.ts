@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { finishSupplierLogin, startSupplierLogin } from "@/lib/suppliers/auth";
 import { addPortalFile, messagePortal, removePortalFile, submitPortal, suggestColleague } from "@/lib/suppliers/portal";
-import { answerTrial, checkPhotos, openSheet, sendPlain, setColumn, setHeader, submitTrial, undoAnswers, type Which } from "@/lib/suppliers/trials";
+import { answerTrial, checkPhotos, openSheet, sendPlain, setColumn, setEvery, setHeader, submitTrial, undoAnswers, type Which } from "@/lib/suppliers/trials";
+import { placePhotos, removePhotos, submitPhotos } from "@/lib/suppliers/photos";
+import { startFromLink } from "@/lib/suppliers/feed";
 import type { Act } from "@/lib/suppliers/check";
 import { destroySupplierSession, requireSupplierUser, supplierBase } from "@/lib/suppliers/session";
 
@@ -30,3 +32,12 @@ export async function testSheet(id: string, sheet: string) { return openSheet(aw
 export async function testPhotos(id: string) { return checkPhotos(await requireSupplierUser(), String(id)); }
 export async function testSubmit(id: string, note: string) { return refresh(await submitTrial(await requireSupplierUser(), String(id), String(note))); }
 export async function testPlain(id: string) { return refresh(await sendPlain(await requireSupplierUser(), String(id))); }
+/** Σύνδεσμος για XML ή Excel: τον διαβάζουμε εμείς και ανοίγει η ίδια δοκιμή. Αν δεν είναι αρχείο με προϊόντα, η απάντηση έχει `plain`. */
+export async function testLink(requestId: string, kind: string, url: string) { return refresh(await startFromLink(await requireSupplierUser(), { requestId: String(requestId), kind: String(kind), url: String(url) })); }
+export async function testEvery(id: string, every: string) { return refresh(await setEvery(await requireSupplierUser(), String(id), String(every))); }
+
+// φωτογραφίες: κάθε συνάρτηση του lib/suppliers/photos ελέγχει ότι το αίτημα είναι του προμηθευτή
+const list = (ids: unknown) => [ids].flat().map(String);
+export async function photoPlace(requestId: string, ids: string[], to: { item?: string; model?: string }) { return refresh(await placePhotos(await requireSupplierUser(), String(requestId), list(ids), to?.item ? { item: String(to.item) } : { model: String(to?.model ?? "") })); }
+export async function photoRemove(requestId: string, ids: string[]) { return refresh(await removePhotos(await requireSupplierUser(), String(requestId), list(ids))); }
+export async function photoSubmit(requestId: string, note: string) { return refresh(await submitPhotos(await requireSupplierUser(), String(requestId), String(note ?? ""))); }

@@ -11,8 +11,8 @@ export type Answerer = (which: Which, act: Act, text?: string) => void;
 interface Props { g: Group; go: Answerer; busy: boolean; doing: string | null; readOnly: boolean }
 
 const CLEAR: Record<string, string> = { barcode: "Δεν έχω barcode", "same-barcode": "Χωρίς barcode", amount: "Χωρίς τιμή ακόμη", photo: "Χωρίς φωτογραφία", size: "Χωρίς αυτή τη διάσταση" };
-const actText = (act: Act, g: Group) => act === "keep" ? (g.rule === "name-col" ? "Στείλτε τα χωρίς όνομα" : g.level === "ask" ? "Είναι σωστό έτσι" : "Κρατώ το δικό μου") : act === "clear" ? CLEAR[g.rule] ?? "Αφήστε το κενό" : "Αφήστε έξω τη γραμμή";
-export const CellTag = ({ children }: { children: string }) => <span className="inline-flex min-h-7 items-center rounded-lg border border-eu-line bg-eu-surface px-2 font-bold tabular-nums text-eu-ink-2 text-[length:var(--fs-14)]">{children}</span>;
+const actText = (act: Act, g: Group) => act === "keep" ? (g.rule === "name-col" ? "Στείλτε τα χωρίς όνομα" : g.level === "ask" ? "Είναι σωστό έτσι" : "Κρατώ το δικό μου") : act === "clear" ? CLEAR[g.rule] ?? "Αφήστε το κενό" : "Αφήστε έξω το προϊόν";
+export const CellTag = ({ children }: { children: string }) => <span className="inline-flex min-h-7 items-center rounded-lg border border-eu-line bg-eu-surface px-2 py-0.5 font-bold tabular-nums [overflow-wrap:anywhere] text-eu-ink-2 text-[length:var(--fs-14)]">{children}</span>;
 
 /** Πριν και μετά, στοιχισμένα. Μεγάλα κείμενα σπάνε γραμμή αντί να κόβονται. */
 export function Change({ before, after }: { before: string; after: string | null }) {
@@ -65,7 +65,7 @@ export function GroupCard(p: Props) {
   const all = (a: Act) => `${g.key}:${a}`, spin = (a: Act) => doing === all(a) && <Loader2 className="size-4 animate-spin" aria-hidden />;
   return (
     <li className="grid gap-3 border-t border-eu-line px-4 py-5 first:border-t-0 sm:px-6">
-      <div className="grid gap-1"><p className="m-0 flex flex-wrap items-center gap-2"><CellTag>{`${g.n.toLocaleString("el-GR")} κελιά`}</CellTag><b className="text-eu-ink text-[length:var(--fs-16)]">{g.title}</b></p>{!open && <p className="m-0 max-w-[65ch] text-eu-ink-2 text-[length:var(--fs-15)]">Για παράδειγμα στο {g.lines[0].cell}: {g.lines[0].why}</p>}</div>
+      <div className="grid gap-1"><p className="m-0 flex flex-wrap items-center gap-2"><CellTag>{`${g.n.toLocaleString("el-GR")} φορές`}</CellTag><b className="text-eu-ink text-[length:var(--fs-16)]">{g.title}</b></p>{!open && <p className="m-0 max-w-[65ch] text-eu-ink-2 text-[length:var(--fs-15)]">Για παράδειγμα στο {g.lines[0].cell}: {g.lines[0].why}</p>}</div>
       {!open && <Change before={g.lines[0].before} after={g.lines[0].after} />}
       <div className="flex flex-wrap gap-2">
         {!readOnly && g.takeAll && <button type="button" disabled={busy} onClick={() => go({ group: g.key }, "take")} className={btn("secondary")}>{spin("take") || <Check className="size-5" aria-hidden />}Δέχομαι και τις {g.n.toLocaleString("el-GR")}</button>}

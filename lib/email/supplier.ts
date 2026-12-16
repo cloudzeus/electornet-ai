@@ -1,4 +1,4 @@
-import { renderEmail, h1, p, button, note, otp, kv, esc, type Block, type EmailCtx } from "./layout-core";
+import { renderEmail, h1, p, button, note, otp, kv, esc, products as productRows, type Block, type EmailCtx } from "./layout-core";
 import { KIND_LABEL, products, type Need } from "@/lib/suppliers/core";
 import type { EmailTemplate } from "./templates";
 
@@ -8,6 +8,7 @@ export interface RequestMail extends Base { number: string; due: string; needs: 
 export interface OtpMail extends Base { code: string; minutes: number }
 export interface ReminderMail extends Base { number: string; due: string; late: boolean; asked: string; needs: Need[]; text?: string | null; /** τι ζητήσαμε να διορθωθεί, όταν έχει ήδη στείλει αρχείο */ fix?: string | null; sender: string; url: string }
 export interface MessageMail extends Base { number: string; text: string; sender: string; url: string; fix?: { due: string } | null }
+export interface UpdatedMail extends Base { number: string; /** πόσα προϊόντα επιβεβαίωσε δικός μας άνθρωπος ότι ενημερώθηκαν */ count: number; /** «τιμές και φωτογραφίες» */ what: string; items: { title: string; brand: string; image?: string | null; price: number; href: string }[]; left?: { count: number; due: string } | null; sender: string; url: string }
 export interface ActivityMail { supplier: string; number: string; title: string; text: string; url: string; test?: string | null }
 
 const testNote = (d: { test?: string | null }): Block[] => (d.test ? [note(`<b>Δοκιμή.</b> Κανονικά θα πήγαινε: ${esc(d.test)}. Ο προμηθευτής δεν το έλαβε.`, "warning")] : []);
@@ -67,6 +68,20 @@ export const SUPPLIER_TEMPLATES: EmailTemplate[] = [
     render: (d, ctx) => renderEmail(ctx, {
       subject: subject(d, d.fix ? `Μία διόρθωση στο αρχείο σας (${d.number})` : `Μήνυμα από την Euronics (${d.number})`), preheader: d.text.slice(0, 90),
       blocks: [...testNote(d), h1(d.fix ? "Χρειαζόμαστε μία διόρθωση" : "Σας γράψαμε"), hello(d), ...(d.fix ? [p("ευχαριστούμε για το αρχείο. Πριν το χρησιμοποιήσουμε:")] : []), note(multi(d.text)), ...(d.fix ? [p(`Στείλτε μας το διορθωμένο μέχρι την <b>${esc(d.fix.due)}</b>.`)] : []), button(d.fix ? "Ανεβάστε το διορθωμένο" : "Απαντήστε", d.url), sign(d)],
+    }),
+  }),
+  t<UpdatedMail>({
+    key: "supplier-updated", name: "Προμηθευτής: τα προϊόντα ενημερώθηκαν", description: "Το ευχαριστούμε στο τέλος: πόσα προϊόντα του ενημερώθηκαν στο euronics.gr, δύο παραδείγματα και, αν υπάρχουν, πόσα τον περιμένουν ακόμη.", trigger: "«Ολοκληρώθηκε» στο αίτημα, με επιλογή για email",
+    sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", contact: null, number: "ΑΠ-2026-001", count: 28, what: "τιμές και φωτογραφίες", items: [{ title: "Alpha WM8014 Πλυντήριο ρούχων 8 kg", brand: "Alpha", price: 399, href: "/" }], left: { count: 4, due: "Τετάρτη 23 Δεκεμβρίου" }, sender: "Ελένη", url: URL_ }),
+    render: (d, ctx) => renderEmail(ctx, {
+      subject: subject(d, d.count === 1 ? "Ένα προϊόν σας ενημερώθηκε στο euronics.gr" : `${products(d.count)} σας ενημερώθηκαν στο euronics.gr`), preheader: d.left ? `Μένουν ${products(d.left.count)}.` : "Ευχαριστούμε για τα στοιχεία που στείλατε.",
+      blocks: [
+        ...testNote(d), h1("Τα προϊόντα σας ενημερώθηκαν"), hello(d),
+        p(`ευχαριστούμε. Ελέγξαμε όσα στείλατε και <b>${products(d.count)} σας</b> είναι πλέον στο euronics.gr με τις νέες ${esc(d.what)}.`),
+        ...(d.items.length ? [productRows(ctx, d.items)] : []),
+        ...(d.left ? [note(`<b>${products(d.left.count)} ${d.left.count === 1 ? "περιμένει" : "περιμένουν"} εσάς.</b> Στη σελίδα σας θα βρείτε τι λείπει από το καθένα. Μπορείτε να τα συμπληρώσετε μέχρι την ${esc(d.left.due)}.`), button(d.left.count === 1 ? "Δείτε το ένα που μένει" : `Δείτε τα ${d.left.count.toLocaleString("el-GR")} που μένουν`, d.url)] : [p("Αν αλλάξει τιμή ή βγει νέο μοντέλο, απαντήστε σε αυτό το email.")]),
+        sign(d), p(`Αναφορά: ${esc(d.number)}`, { small: true, muted: true }),
+      ],
     }),
   }),
   t<ActivityMail>({

@@ -62,7 +62,9 @@ const date = (s: string | null) => (s ? new Date(s).toLocaleString("el-GR", { da
  * Ένας προμηθευτής που έχει ήδη τρέξει **δεν περνά από την αντιστοίχιση**: είναι αποθηκευμένη, άρα το «Νέο τρέξιμο»
  * πηδά στη λίστα χωρίς καμία κλήση AI.
  */
-export function XmlImportWizard({ suppliers, brands, categories, units, marks, writeOn, canErp, source = "xml", settings }: {
+export function XmlImportWizard({ suppliers, brands, categories, units, marks, writeOn, canErp, source = "xml", settings, start }: {
+  /** από δοκιμή προμηθευτή: ο προμηθευτής διαλεγμένος και η διεύθυνση γραμμένη, χωρίς τίποτα αποθηκευμένο ακόμη */
+  start?: { supplierId: string; url: string };
   /** οι ρυθμίσεις του site, για την προεπισκόπηση της κάρτας προϊόντος */
   settings: Settings;
   suppliers: SupplierCard[];
@@ -82,8 +84,8 @@ export function XmlImportWizard({ suppliers, brands, categories, units, marks, w
   const [step, setStep] = useState<Step>("supplier");
   const [list, setList] = useState(suppliers);
   const [q, setQ] = useState("");
-  const [picked, setPicked] = useState<SupplierCard | null>(null);
-  const [url, setUrl] = useState("");
+  const [picked, setPicked] = useState<SupplierCard | null>(() => suppliers.find((s) => s.id === start?.supplierId) ?? null);
+  const [url, setUrl] = useState(start?.url ?? "");
   const [seen, setSeen] = useState<InspectDTO | null>(null);
   const [mapping, setMapping] = useState<SuggestDTO | null>(null);
   /** Το πρόχειρο: ό,τι είχε διαλέξει ο χρήστης σε προηγούμενη επίσκεψη, και πότε σώθηκε τελευταία. */

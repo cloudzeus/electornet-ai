@@ -4,7 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getBunny } from "@/lib/media/cdn";
 import { bareKey, modelKey } from "./image-files";
-import { dHash, hamming } from "./image-hash";
+import { dHash } from "./image-hash";
+import { dedupeShots } from "./image-same";
 
 /**
  * Φωτογραφίες προϊόντων από τον φάκελο του παλιού site, σε δύο ανεξάρτητα βήματα:
@@ -80,31 +81,6 @@ export async function matchKeys(groups: { key: string; model: string }[]): Promi
     if (m.length >= 6) { const hit = names.filter((x) => x.n.includes(m)); if (hit.length >= 1 && hit.length <= 2) out.set(g.key, { mtrls: hit.map((h) => h.mtrl), by: "model" }); }
   }
   return out;
-}
-
-/**
- * Η ίδια φωτογραφία σε περισσότερα μεγέθη (το παλιό site είχε συχνά το ίδιο πλάνο ως -001 στα 600px και
- * ως -002 στα 800px): κρατάμε τη **μεγαλύτερη**, στη θέση της πρώτης εμφάνισης. Κατώφλια από μέτρηση σε
- * 4.402 αρχεία — απόσταση αποτυπώματος ≤ 6 (στα 256 bit) είναι πάντα η ίδια λήψη· 7–12 είναι η ίδια λήψη
- * μόνο όταν διαφέρουν οι διαστάσεις (άλλο μέγεθος / κόψιμο), αλλιώς είναι δύο παρόμοια αλλά διαφορετικά πλάνα.
- */
-export const SAME_SHOT = 6, SAME_SHOT_RESIZED = 12;
-interface Hashed { sourceFile: string; seq: number; phash: string | null; width: number | null; height: number | null; srcBytes: number }
-export function dedupeShots<T extends Hashed>(list: T[]): { keep: T[]; dropped: Map<string, string> } {
-  const sorted = list.slice().sort((a, b) => a.seq - b.seq || a.sourceFile.localeCompare(b.sourceFile));
-  const clusters: T[][] = [];
-  for (const f of sorted) {
-    const c = f.phash ? clusters.find((cl) => cl.some((o) => { if (!o.phash) return false; const d = hamming(f.phash!, o.phash); return d <= SAME_SHOT || (d <= SAME_SHOT_RESIZED && (f.width !== o.width || f.height !== o.height)); })) : undefined;
-    if (c) c.push(f); else clusters.push([f]);
-  }
-  const area = (x: T) => (x.width ?? 0) * (x.height ?? 0);
-  const keep: T[] = [], dropped = new Map<string, string>();
-  for (const cl of clusters) {
-    const best = cl.slice().sort((a, b) => area(b) - area(a) || b.srcBytes - a.srcBytes || a.seq - b.seq)[0];
-    keep.push(best); // τα clusters είναι ήδη στη σειρά της πρώτης εμφάνισης
-    for (const o of cl) if (o !== best) dropped.set(o.sourceFile, best.sourceFile);
-  }
-  return { keep, dropped };
 }
 
 export interface AssociateResult { files: number; keys: number; unmatchedKeys: number; products: number; created: number; updated: number; removed: number; duplicates: number }

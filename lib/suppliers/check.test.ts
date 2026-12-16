@@ -118,6 +118,7 @@ test("βάρος σε γραμμάρια", () => {
 
 test("τιμές: κείμενο, αμφίσημο, λιανική κάτω από χονδρική, στήλες ανάποδα", () => {
   assert.equal(one(run(sheet({ 1: { 5: "τηλεφωνήστε" } })), "amount").level, "ask");
+  const zero = run(sheet({ 1: { 5: "0" } })); assert.deepEqual([one(zero, "no-price").level, zero.ready], ["tip", 6], "το μηδέν σημαίνει «χωρίς τιμή»: η εισαγωγή δεν το κάνει ποτέ τιμή");
   const cells = sheet({ 1: { 5: "1.299" } }), amb = run(cells); assert.equal(amb.findings.length, 0, "η τελεία διαβάζεται ήδη ως χιλιάδες, καμία πρόταση");
   const low = one(run(sheet({ 2: { 5: "300" } })), "price"); assert.deepEqual([low.level, low.cell], ["ask", "F3"]);
   assert.equal(run(sheet({ 2: { 5: "300" } }), { answers: take(low, "keep") }).ready, 6);

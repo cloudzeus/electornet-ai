@@ -5,6 +5,7 @@ import { BellRing, Check, FileUp, Loader2, NotebookPen, Pencil, Send } from "luc
 import { close, note, plan, remindOne, resend, write } from "@/app/admin/(shell)/promithies/actions";
 import { btn } from "@/components/synergaton/ui";
 import { ACCEPT, FILE_MB, KIND_LABEL, KINDS, TYPES_TEXT } from "@/lib/suppliers/core";
+import { Finish } from "./Finish";
 import { field, small } from "./ui";
 
 type Out = { ok: boolean; error?: string; warning?: string };
@@ -24,9 +25,9 @@ export const Msg = ({ m }: { m: { ok: boolean; text: string } | null }) => <p ro
 export const label = "grid gap-1 font-bold text-eu-ink-2 text-[length:var(--fs-14)]";
 
 /** Το κύριο βήμα της καρτέλας: ό,τι πρέπει να γίνει τώρα, με το κουμπί του. */
-export function TurnActions({ id, status, turn, canRemind, minDay, startDay }: { id: string; status: string; turn: "us" | "supplier" | "none"; canRemind: boolean; minDay: string; startDay: string }) {
+export function TurnActions({ id, status, turn, canRemind, minDay, startDay, nonce }: { id: string; status: string; turn: "us" | "supplier" | "none"; canRemind: boolean; minDay: string; startDay: string; nonce?: string }) {
   const { msg, busy, run } = useRun();
-  const [open, setOpen] = useState<"fix" | "remind" | null>(null);
+  const [open, setOpen] = useState<"fix" | "remind" | "done" | null>(null);
   const [text, setText] = useState("");
   const [day, setDay] = useState(startDay);
   const done = () => { setOpen(null); setText(""); };
@@ -34,12 +35,13 @@ export function TurnActions({ id, status, turn, canRemind, minDay, startDay }: {
     <div className="grid gap-3">
       <div className="flex flex-wrap gap-2">
         {status === "draft" && <button type="button" disabled={busy} onClick={() => run(() => resend(id), "Στάλθηκε.")} className={btn("primary")}><Send className="size-4" aria-hidden />Στείλε το αίτημα</button>}
-        {status === "submitted" && <button type="button" disabled={busy} onClick={() => run(() => close(id, "done"), "Ολοκληρώθηκε.")} className={btn("primary")}><Check className="size-4" aria-hidden />Όλα καλά, ολοκληρώθηκε</button>}
+        {status === "submitted" && <button type="button" aria-expanded={open === "done"} onClick={() => setOpen(open === "done" ? null : "done")} className={btn("primary")}><Check className="size-4" aria-hidden />Όλα καλά, ολοκλήρωσέ το</button>}
         {["submitted", "done"].includes(status) && <button type="button" aria-expanded={open === "fix"} onClick={() => setOpen(open === "fix" ? null : "fix")} className={btn("secondary")}><Pencil className="size-4" aria-hidden />Ζήτα διόρθωση</button>}
         {turn === "supplier" && canRemind && <button type="button" aria-expanded={open === "remind"} onClick={() => setOpen(open === "remind" ? null : "remind")} className={btn("primary")}><BellRing className="size-4" aria-hidden />Στείλε υπενθύμιση</button>}
         {["sent", "opened", "needs-fix"].includes(status) && <button type="button" disabled={busy} onClick={() => run(() => close(id, "done"), "Ολοκληρώθηκε.")} className={btn("ghost")}>Κλείσε το ως ολοκληρωμένο</button>}
         {turn !== "none" && <button type="button" disabled={busy} onClick={() => { if (window.confirm("Να ακυρωθεί το αίτημα; Ο προμηθευτής δεν θα το βλέπει πια στη σελίδα του.")) run(() => close(id, "cancelled"), "Ακυρώθηκε."); }} className={btn("ghost")}>Ακύρωση αιτήματος</button>}
       </div>
+      {open === "done" && <Finish id={id} minDay={minDay} startDay={startDay} nonce={nonce} />}
       {open === "fix" && (
         <form className="grid gap-3 rounded-xl bg-white p-3" onSubmit={(e) => { e.preventDefault(); run(() => write(id, text, day), "Στάλθηκε. Περιμένουμε τη διόρθωση.", done); }}>
           <label className={label}>Τι θέλει διόρθωση<textarea required autoFocus rows={3} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder="π.χ. Λείπει η λιανική σε 4 μοντέλα, γραμμές 12 έως 15." className={`${field} py-2`} /></label>

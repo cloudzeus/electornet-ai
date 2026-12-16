@@ -10,11 +10,12 @@ import { txt } from "@/lib/data-import/values";
 import { fetchPublicBytes } from "@/lib/net/safe-fetch";
 import { audit } from "@/lib/rbac/audit";
 import { applyAnswers, assignColumn, bestRows, cellName, checkTable, columnKey, columnTarget, decide, directImage, guessColumns, inputOf, isStuck, ownValue, parseCell, previewRow, productRows, rememberColumns, urlsOf, type Act, type Answer, type Columns, type Finding, type Links, type Proposal, type Ref } from "./check";
-import { checkFile, KINDS, products, type Need, type NeedKind } from "./core";
+import { checkFile, EVERY, KINDS, products, type Need, type NeedKind } from "./core";
 import { storeFile } from "./files";
 import { addPortalFile, CLOSED, GONE, scope, submitPortal, TAKES_FILES, type Out, type Who } from "./portal";
 import type { Actor } from "./requests";
 import { correctedExcel, freshExcel, LOG_SHEET, XLSX_MIME } from "./sheet";
+import { FeedError, feedColumns, feedSheet, isFeedName } from "./xml";
 
 /**
  * Δοκιμή αρχείου από τον προμηθευτή (SupplierTest). Στη βάση μένει το αρχείο όπως ήρθε και μόνο οι αποφάσεις του· τα ευρήματα
@@ -34,7 +35,7 @@ const of = (t: Row) => ({ cells: t.cells as unknown as string[][], columns: t.co
 const sentOf = (t: Pick<Row, "sentRows" | "sentAt" | "request">) => new Set(t.request.askedAt && t.sentAt && t.request.askedAt > t.sentAt ? [] : (t.sentRows as unknown as number[]));
 
 /** Τα προϊόντα του προμηθευτή όπως τα ξέρουμε. Η χονδρική μας δεν διαβάζεται καν. */
-async function refsOf(trdr: number): Promise<Ref[]> {
+export async function refsOf(trdr: number): Promise<Ref[]> {
   const items = await db.s1Item.findMany({ where: { supplierTrdr: trdr, missing: false }, select: { mtrl: true, code: true, barcode: true, factoryCode: true, name: true, webName: true, widthCm: true, heightCm: true, lengthCm: true, weightKg: true } });
   const shop = new Map((await db.product.findMany({ where: { erpCode: { in: items.map((i) => String(i.mtrl)) } }, select: { erpCode: true, title: true, price: true, brand: { select: { name: true } } } })).map((p) => [p.erpCode, p]));
   return items.map((i) => { const p = shop.get(String(i.mtrl)); return { id: String(i.mtrl), code: i.code, barcode: i.barcode, model: i.factoryCode, title: p?.title ?? i.webName ?? i.name, brand: p?.brand?.name ?? null, price: p?.price || null, widthCm: i.widthCm || null, heightCm: i.heightCm || null, lengthCm: i.lengthCm || null, weightKg: i.weightKg || null }; });
@@ -42,7 +43,7 @@ async function refsOf(trdr: number): Promise<Ref[]> {
 
 function look(t: Row, refs: Ref[], patch: Partial<Pick<Row, "columns" | "answers" | "proposals" | "links" | "headerRow">> = {}) {
   const x = { ...t, ...patch }, d = of(x), p = applyAnswers(d.cells, d.columns, d.answers);
-  return { ...d, p, headerRow: x.headerRow, rep: checkTable({ ...p, headerRow: x.headerRow, refs, links: d.links, proposals: d.proposals }) };
+  return { ...d, p, headerRow: x.headerRow, rep: checkTable({ ...p, headerRow: x.headerRow, refs, links: d.links, proposals: d.proposals, feed: isFeedName(t.name) }) };
 }
 type Look = ReturnType<typeof look>;
 
@@ -77,43 +78,48 @@ async function remember(supplierId: string, heads: string[][], columns: Columns)
 }
 
 // ---------- Άνοιγμα ----------
-function pick(sheets: Sheet[], refs: Ref[], maps: Maps | null) {
+function pick(sheets: Sheet[], refs: Ref[], maps: Maps | null, feed = false) {
   return sheets.filter((s) => s.name !== LOG_SHEET).slice(0, MAX_SHEETS).map((s) => {
-    const headerRow = inspectSheet(s.matrix).headerRow ?? 0, g = guessColumns(s.matrix, headerRow, refs, maps?.[headerSignature(s.matrix[headerRow] ?? [])]);
+    const headerRow = feed ? 0 : inspectSheet(s.matrix).headerRow ?? 0, g = guessColumns(s.matrix, headerRow, refs, maps?.[headerSignature(s.matrix[headerRow] ?? [])], feed ? feedColumns(s.matrix[0]) : {});
     const keyed = Object.values(g.columns).some((t) => ["field:barcode", "field:factoryCode", "field:code"].includes(columnKey(t)));
     return { name: s.name, cells: s.matrix, headerRow, ...g, rows: keyed ? productRows(s.matrix, headerRow, g.columns).length : 0 };
   });
 }
 
 export type Started = { ok: true; id: string } | { ok: false; error: string; /** μπορεί να το στείλει όπως είναι */ plain?: boolean };
-export async function startTrial(u: Who, f: { requestId: string; kind: string; name: string; data: Uint8Array; sheet?: string }): Promise<Started> {
+export async function startTrial(u: Who, f: { requestId: string; kind: string; name: string; data: Uint8Array; sheet?: string; /** από πού διαβάστηκε */ url?: string }): Promise<Started> {
   const r = await db.supplierRequest.findFirst({ where: scope(u, f.requestId), select: { status: true, needs: true, supplier: { select: { s1Trdr: true, columnMaps: true } } } });
   if (!r) return GONE;
   if (!TAKES_FILES.includes(r.status)) return CLOSED;
   if (!KINDS.includes(f.kind as NeedKind)) return { ok: false, error: "Διαλέξτε τι περιέχει το αρχείο." };
   const name = f.name.normalize("NFC").replace(/[\\/\u0000-\u001f]/g, " ").trim().slice(-160), c = checkFile(name, f.data, 0);
   if (!c.ok) return c;
-  if (!["xlsx", "csv"].includes(c.ext)) return { ok: false, error: "Ελέγχουμε μόνο αρχεία .xlsx και .csv.", plain: true };
+  if (!["xlsx", "csv", "xml"].includes(c.ext)) return { ok: false, error: "Ελέγχουμε μόνο αρχεία .xlsx, .csv και .xml.", plain: true };
+  const feed = c.ext === "xml";
   const hash = createHash("sha256").update(f.data).digest("hex");
   const same = await db.supplierTest.findFirst({ where: { requestId: f.requestId, hash, ...(f.sheet ? { sheet: f.sheet } : {}) }, orderBy: { updatedAt: "desc" }, select: { id: true } });
-  if (same) return { ok: true, id: same.id };
+  if (same) {
+    if (f.url) await db.supplierTest.update({ where: { id: same.id }, data: { url: f.url } });
+    return { ok: true, id: same.id };
+  }
   if ((await db.supplierTest.count({ where: { requestId: f.requestId, createdAt: { gte: new Date(Date.now() - 3600_000) } } })) >= PER_HOUR) return { ok: false, error: "Κάνατε πολλές δοκιμές μέσα στην τελευταία ώρα. Δοκιμάστε ξανά σε λίγο." };
 
   let sheets: Sheet[];
-  try { sheets = (await readWorkbook(f.data.slice().buffer, name)).sheets; }
+  try { sheets = feed ? [feedSheet(Buffer.from(f.data))] : (await readWorkbook(f.data.slice().buffer, name)).sheets; }
   catch (e) {
+    if (e instanceof FeedError) return { ok: false, plain: true, error: e.message };
     if (!(e instanceof UserError)) console.error("[suppliers] ανάγνωση δοκιμής", e);
     return { ok: false, plain: true, error: (e as Error).message.includes("10.000") ? "Το αρχείο έχει πάνω από 10.000 γραμμές. Χωρίστε το σε δύο αρχεία, ή στείλτε το χωρίς έλεγχο." : "Δεν μπορέσαμε να το διαβάσουμε. Αποθηκεύστε το ξανά ως .xlsx, χωρίς κωδικό, ή στείλτε το χωρίς έλεγχο." };
   }
-  const refs = await refsOf(r.supplier.s1Trdr), all = pick(sheets, refs, r.supplier.columnMaps as Maps | null);
+  const refs = await refsOf(r.supplier.s1Trdr), all = pick(sheets, refs, r.supplier.columnMaps as Maps | null, feed);
   const best = f.sheet ? all.find((s) => s.name === f.sheet) : all.reduce<(typeof all)[number] | undefined>((a, b) => (a && a.rows >= b.rows ? a : b), undefined);
   if (!best) return { ok: false, plain: true, error: f.sheet ? "Αυτό το φύλλο δεν υπάρχει στο αρχείο." : "Το αρχείο δεν έχει γραμμές. Αν είναι σωστό, στείλτε το χωρίς έλεγχο." };
-  const rep = checkTable({ ...best, refs }), l = { rep, p: { columns: best.columns } } as Look;
+  const rep = checkTable({ ...best, refs, feed }), l = { rep, p: { columns: best.columns } } as Look;
   let id: string;
   try {
     id = (await db.$transaction(async (tx) => {
       const t = await tx.supplierTest.create({
-        data: { requestId: f.requestId, kind: f.kind, name, size: f.data.length, hash, data: Buffer.from(f.data), sheet: best.name, sheets: json(all.map((s) => ({ name: s.name, rows: s.rows }))), headerRow: best.headerRow, cells: json(best.cells), columns: json(best.columns), unsure: json(best.unsure), findings: json(summary(l)), total: rep.total, ready: rep.ready, byName: u.name },
+        data: { requestId: f.requestId, kind: f.kind, name, size: f.data.length, hash, data: Buffer.from(f.data), sheet: best.name, sheets: json(all.map((s) => ({ name: s.name, rows: s.rows }))), headerRow: best.headerRow, cells: json(best.cells), columns: json(best.columns), unsure: json(best.unsure), findings: json(summary(l)), total: rep.total, ready: rep.ready, byName: u.name, url: f.url ?? null },
         select: { id: true },
       });
       await tx.supplierRequest.update({ where: { id: f.requestId }, data: { lastFileAt: new Date() } });
@@ -218,6 +224,12 @@ export async function checkPhotos(u: Who, id: string): Promise<{ left: number }>
   return { left: out.ok ? left : 0 };
 }
 
+/** Κάθε πότε αλλάζει το XML του: το χρειάζεται όποιος από εμάς ρυθμίσει τη μόνιμη ανάγνωση. */
+export async function setEvery(u: Who, id: string, every: string): Promise<Out> {
+  if (!(every in EVERY)) return { ok: false, error: "Διαλέξτε κάθε πότε αλλάζει." };
+  return (await db.supplierTest.updateMany({ where: { AND: [mine(u, id), { url: { not: null } }] }, data: { every } })).count ? { ok: true } : GONE;
+}
+
 // ---------- Υποβολή και Excel ----------
 const base = (name: string) => name.replace(/\.[^.]+$/, "");
 export async function submitTrial(u: Who, id: string, note: string): Promise<Out & { count?: number }> {
@@ -275,10 +287,10 @@ async function photosOf(ids: string[]) {
 async function open(u: Who, requestId: string, id: string) {
   const t = await load(mine(u, id, requestId));
   if (!t) return null;
-  const l = look(t, await refsOf(t.request.supplier.s1Trdr)), ids = l.rep.rows.map((x) => x.r), rows = bestRows({ ...l.p, links: l.links }, ids, 12);
+  const feed = isFeedName(t.name), l = look(t, await refsOf(t.request.supplier.s1Trdr)), ids = l.rep.rows.map((x) => x.r), rows = bestRows({ ...l.p, links: l.links }, ids, 12);
   /** πρώτο το προϊόν που φαίνεται πιο ολοκληρωμένο στο κατάστημα, με δική του φωτογραφία αν έχει */
-  const show = async (r: number) => { const ref = l.rep.rows.find((x) => x.r === r)?.ref ?? null; return { ...previewRow({ ...l.p, headerRow: t.headerRow, links: l.links }, r, ref), known: !!ref, shopPhoto: ref?.id ? (await photosOf([ref.id])).get(ref.id) ?? null : null }; };
-  return { t, l, rows, show };
+  const show = async (r: number) => { const ref = l.rep.rows.find((x) => x.r === r)?.ref ?? null; return { ...previewRow({ ...l.p, headerRow: t.headerRow, links: l.links, feed }, r, ref), known: !!ref, shopPhoto: ref?.id ? (await photosOf([ref.id])).get(ref.id) ?? null : null }; };
+  return { t, l, rows, show, feed };
 }
 
 export async function loadTrial(u: Who, requestId: string, id: string) {
@@ -290,11 +302,11 @@ export async function loadTrial(u: Who, requestId: string, id: string) {
   const shownRows = l.rep.rows.length ? l.rep.rows.slice(0, 200).map((x) => x.r) : l.p.cells.slice(t.headerRow + 1, t.headerRow + 200).map((_, i) => t.headerRow + 1 + i);
   const samples = (c: number) => [...new Set(shownRows.map((r) => txt(l.p.cells[r]?.[c])).filter(Boolean))].slice(0, 3);
   return {
-    id: t.id, requestId, number: need.number, needs: need.needs as unknown as Need[], name: t.name, kind: t.kind, sheet: t.sheet, sheets: t.sheets as unknown as { name: string; rows: number }[], headerRow: t.headerRow, open: TAKES_FILES.includes(t.request.status),
+    id: t.id, requestId, number: need.number, needs: need.needs as unknown as Need[], name: t.name, kind: t.kind, sheet: t.sheet, sheets: t.sheets as unknown as { name: string; rows: number }[], headerRow: t.headerRow, open: TAKES_FILES.includes(t.request.status), feed: o.feed, /** ήρθε από σύνδεσμο, όχι από αρχείο */ live: !!t.url, every: t.every,
     problem: l.rep.problem, total: l.rep.total, ready: l.rep.ready, fix: l.rep.fix, ask: l.rep.ask, known: l.rep.known, squares: l.rep.rows.map(({ r, s }) => ({ r, s: sent.has(r) && s === "ready" ? ("sent" as const) : s })),
     sent: l.rep.rows.filter((x) => sent.has(x.r)).length, toSend: l.rep.rows.filter((x) => x.s === "ready" && !sent.has(x.r)).length, sure: l.rep.findings.filter(isSure).length,
     groups: groups(l.rep.findings, nameOf), answers: l.answers.slice(-60).reverse().map((a) => ({ id: a.id, act: a.act, title: a.title, cell: a.cell, before: a.before, after: a.after, by: a.by, from: a.from })), answered: l.answers.length, changed: l.p.changes.length,
-    columns: Object.keys(l.p.columns).map(Number).map((c) => ({ c, cell: cellName(t.headerRow, c), head: txt(heads[c]), key: columnKey(l.p.columns[c]), samples: samples(c), unsure: l.unsure.includes(c) })).filter((c) => c.head || c.samples.length),
+    columns: Object.keys(l.p.columns).map(Number).map((c) => ({ c, cell: o.feed ? "" : cellName(t.headerRow, c).replace(/\d+$/, ""), head: txt(heads[c]), key: columnKey(l.p.columns[c]), samples: samples(c), unsure: l.unsure.includes(c) })).filter((c) => c.head || c.samples.length),
     preview: rows.length ? await o.show(rows[0]) : null, photosLeft: unchecked(l).length, photosBad: Object.values(l.links).filter((x) => !x.ok).length,
   };
 }
@@ -304,27 +316,35 @@ export async function loadPreview(u: Who, requestId: string, id: string, row: nu
   const o = await open(u, requestId, id);
   if (!o || !o.rows.length) return null;
   const { t, l } = o, r = row != null && l.rep.rows.some((x) => x.r === row - 1) ? row - 1 : o.rows[0];
-  const label = (x: number) => { const p = previewRow({ ...l.p, headerRow: t.headerRow, links: l.links }, x, l.rep.rows.find((y) => y.r === x)?.ref); return { row: x + 1, title: p.name?.value ?? p.model?.value ?? p.barcode?.value ?? `Γραμμή ${x + 1}` }; };
-  return { requestId, id, name: t.name, total: l.rep.total, list: [...new Set([...o.rows, r])].map(label), row: r + 1, p: await o.show(r), open: l.rep.findings.filter((f) => f.level !== "tip" && f.rows.includes(r)).length };
+  const label = (x: number) => { const p = previewRow({ ...l.p, headerRow: t.headerRow, links: l.links }, x, l.rep.rows.find((y) => y.r === x)?.ref); return { row: x + 1, title: p.name?.value ?? p.model?.value ?? p.barcode?.value ?? (o.feed ? `Προϊόν ${x}` : `Γραμμή ${x + 1}`) }; };
+  return { requestId, id, name: t.name, feed: o.feed, total: l.rep.total, list: [...new Set([...o.rows, r])].map(label), row: r + 1, p: await o.show(r), open: l.rep.findings.filter((f) => f.level !== "tip" && f.rows.includes(r)).length };
 }
 export type PreviewView = NonNullable<Awaited<ReturnType<typeof loadPreview>>>;
 
 // ---------- Προσωπικό ----------
 /** Πλήθη και ευρήματα, ποτέ το αρχείο. Ό,τι αφορά τιμές, μόνο με το δικαίωμα των τιμών. */
 export async function staffTrials(requestId: string, prices: boolean) {
-  const rows = await db.supplierTest.findMany({ where: { requestId }, orderBy: { createdAt: "asc" }, select: { id: true, kind: true, name: true, sheet: true, total: true, ready: true, byName: true, createdAt: true, updatedAt: true, sentRows: true, columns: true, findings: true, answers: true, proposals: true } });
+  const rows = await db.supplierTest.findMany({ where: { requestId }, orderBy: { createdAt: "asc" }, select: { id: true, kind: true, name: true, url: true, every: true, sheet: true, total: true, ready: true, byName: true, createdAt: true, updatedAt: true, sentRows: true, columns: true, findings: true, answers: true, proposals: true } });
   return rows.map(({ columns, ...t }) => {
     const hide = <T extends { before: string; after: string; money: boolean }>(x: T): T & { hidden: boolean } => (x.money && !prices ? { ...x, before: "", after: "", hidden: true } : { ...x, hidden: false });
     const proposals = t.proposals as unknown as Proposal[], answers = t.answers as unknown as Answer[], done = new Set(answers.map((a) => a.id)), open = t.findings as unknown as Summary, inColumn = new Map(proposals.map((p) => [p.id, p.c]));
     const money = (id: string) => isMoney(columns as unknown as Columns, id.split(":")[0], inColumn.get(id) ?? -1);
     return {
-      ...t, sentRows: undefined, sent: (t.sentRows as unknown as number[]).length, proposals: undefined, mine: proposals.filter((p) => !done.has(p.id)).map((p) => p.id),
+      ...t, /** μόνο ότι υπάρχει: η διεύθυνση μπορεί να έχει κλειδί μέσα της */ url: !!t.url, feed: isFeedName(t.name), sentRows: undefined, sent: (t.sentRows as unknown as number[]).length, proposals: undefined, mine: proposals.filter((p) => !done.has(p.id)).map((p) => p.id),
       open: open.filter((f) => f.level !== "tip").map(hide), tips: open.filter((f) => f.level === "tip").length,
       answers: answers.slice(-100).reverse().map((a) => hide({ id: a.id, act: a.act, title: a.title, cell: a.cell, before: a.before, after: a.after, by: a.by, from: a.from, money: money(a.id) })), findings: undefined,
     };
   });
 }
 export type StaffTrial = Awaited<ReturnType<typeof staffTrials>>[number];
+
+/** Ποια γνωστά προϊόντα μας έχει στείλει από τα αρχεία του, και πόσα μένουν στο πιο πρόσφατο. */
+export async function sentProducts(requestId: string): Promise<{ ids: string[]; left: number; kinds: string[] }> {
+  const rows = await db.supplierTest.findMany({ where: { requestId, sentAt: { not: null } }, omit: { data: true }, include: withSupplier, orderBy: { createdAt: "desc" }, take: 6 });
+  if (!rows.length) return { ids: [], left: 0, kinds: [] };
+  const refs = await refsOf(rows[0].request.supplier.s1Trdr), gone = (t: Row) => new Set(t.sentRows as unknown as number[]);
+  return { ids: [...new Set(rows.flatMap((t) => look(t, refs).rep.rows.flatMap((r) => (gone(t).has(r.r) && r.ref?.id ? [r.ref.id] : []))))], left: Math.max(0, rows[0].total - gone(rows[0]).size), kinds: [...new Set(rows.map((t) => t.kind))] };
+}
 
 type Done = { ok: true } | { ok: false; error: string };
 const informal = (o: Out): Done => (o.ok ? o : { ok: false, error: o === GONE ? "Η δοκιμή δεν υπάρχει πια." : o === CLOSED ? "Το αίτημα έχει κλείσει." : o.error });
@@ -335,6 +355,7 @@ export async function propose(id: string, x: { cell: string; after: string; why:
   if (why.length < 3) return { ok: false, error: "Γράψε γιατί, για να καταλάβει ο προμηθευτής την αλλαγή." };
   let requestId = "";
   const out = await change({ id }, (t, l) => {
+    if (isFeedName(t.name)) return { error: "Το XML διαβάζεται από τον server του. Γράψ’ του στη συνομιλία τι να διορθώσει." };
     const key = columnKey(l.p.columns[at.c]);
     if (!l.rep.rows.some((r) => r.r === at.r)) return { error: `Η γραμμή ${at.r + 1} δεν είναι προϊόν του αρχείου.` };
     if (key === "ignore") return { error: "Αυτή τη στήλη δεν τη διαβάζουμε, οπότε η αλλαγή δεν θα είχε αποτέλεσμα." };

@@ -23,7 +23,7 @@ export async function probeImage(url: string): Promise<{ probe: PhotoProbe | nul
 }
 
 /** Μερίδιο της περιμέτρου (εικόνα 48×48) με λευκό / ανοιχτό γκρι / διάφανο φόντο. */
-async function plainEdge(bytes: Buffer): Promise<number | null> {
+export async function plainEdge(bytes: Buffer): Promise<number | null> {
   try {
     const N = 48;
     const { data } = await sharp(bytes).resize(N, N, { fit: "fill" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });

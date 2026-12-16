@@ -12,11 +12,11 @@ import { supplierUrl } from "./url";
 export interface Actor { id: string; name: string }
 export type Result = { ok: true; warning?: string } | { ok: false; error: string };
 const ENTITY = "SupplierRequest";
-const fail = (error: string): Result => ({ ok: false, error });
+export const fail = (error: string): Result => ({ ok: false, error });
 
 export const dueDate = (day: string) => new Date(`${day}T12:00:00Z`);
 export const longDay = (d: Date) => d.toLocaleDateString("el-GR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Athens" });
-const goodDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(dueDate(day).getTime()) && day > dayOf(new Date());
+export const goodDay = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(dueDate(day).getTime()) && day > dayOf(new Date());
 
 export function stateOf(r: { status: string; remindersOn: boolean; dueAt: Date; askedAt: Date | null; autoReminders: number; lastReminderAt: Date | null; lastFileAt: Date | null }): ReminderState {
   return {
@@ -25,13 +25,13 @@ export function stateOf(r: { status: string; remindersOn: boolean; dueAt: Date; 
   };
 }
 
-const full = { supplier: { include: { contacts: true } } } as const;
+export const full = { supplier: { include: { contacts: true } } } as const;
 type Full = Prisma.SupplierRequestGetPayload<{ include: typeof full }>;
 const needsOf = (r: { needs: Prisma.JsonValue }) => r.needs as unknown as Need[];
 const ownerName = async (r: { ownerId: string | null }) => (r.ownerId ? (await db.staff.findUnique({ where: { id: r.ownerId }, select: { name: true } }))?.name : null) ?? "Τμήμα προϊόντων";
 
 /** Στέλνει το ίδιο email σε όσους αφορά. Επιτυχία = έφυγε τουλάχιστον ένα. */
-async function toContacts(r: Full, send: (c: { name: string | null; email: string }, url: string) => Promise<{ ok: true } | { ok: false; error: string }>): Promise<Result> {
+export async function toContacts(r: Full, send: (c: { name: string | null; email: string }, url: string) => Promise<{ ok: true } | { ok: false; error: string }>): Promise<Result> {
   const to = recipientsFor(r.supplier.contacts, needsOf(r).map((n) => n.kind));
   if (!to.length) return fail("Ο προμηθευτής δεν έχει ενεργή επαφή με email. Πρόσθεσέ την και ξαναστείλε.");
   const out = await Promise.all(to.map(async (c) => ({ c, r: await send(c, supplierUrl(`/eisodos?k=${await linkToken(c.id, r.id)}`)) })));

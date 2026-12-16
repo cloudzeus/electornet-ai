@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-16T17:33:13.435Z",
+ "generatedAt": "2026-12-16T18:38:42.726Z",
  "routes": [
   {
    "route": "/admin",
@@ -1641,6 +1641,11 @@
    ],
    "changes": [
     {
+     "hash": "09c1e14d",
+     "date": "2026-12-16T19:50:37+02:00",
+     "text": "Διαχείριση Προμηθειών: έλεγχος αρχείου και προτάσεις διόρθωσης"
+    },
+    {
      "hash": "209b09ac",
      "date": "2026-12-11T17:39:48+02:00",
      "text": "Εισαγωγή από άλλο Excel: το δικό μας αρχείο φωτογραφιών πάει μόνο του στον οδηγό πολυμέσων"
@@ -1684,14 +1689,9 @@
      "hash": "1cd477a7",
      "date": "2026-12-03T09:13:25+02:00",
      "text": "Επαναφορά παραγωγής στην έκδοση 80eec789 (πριν το Κέντρο εισαγωγής): ο server κόλλησε μετά το deploy"
-    },
-    {
-     "hash": "9a534b02",
-     "date": "2026-12-03T08:31:58+02:00",
-     "text": "Κέντρο εισαγωγής: το XML του scheduler χωρίς τα βαριά βήματα της οθόνης, όρια σώματος σε inspect/spec-ai, seen στην αντικατάσταση φωτογραφιών"
     }
    ],
-   "updatedAt": "2026-12-11T17:39:48+02:00",
+   "updatedAt": "2026-12-16T19:50:37+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates.import-d.jpg",
     "mobile": "/api/help-shot/catalog.templates.import-m.jpg"
@@ -3634,12 +3634,17 @@
    ],
    "changes": [
     {
+     "hash": "09c1e14d",
+     "date": "2026-12-16T19:50:37+02:00",
+     "text": "Διαχείριση Προμηθειών: έλεγχος αρχείου και προτάσεις διόρθωσης"
+    },
+    {
      "hash": "90b9b067",
      "date": "2026-12-16T16:39:51+02:00",
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-16T16:39:51+02:00",
+   "updatedAt": "2026-12-16T19:50:37+02:00",
    "shots": {}
   },
   {
@@ -3659,16 +3664,22 @@
     "suppliers.contacts",
     "suppliers.history",
     "suppliers.gaps",
+    "suppliers.photos",
     "suppliers.tests"
    ],
    "changes": [
+    {
+     "hash": "09c1e14d",
+     "date": "2026-12-16T19:50:37+02:00",
+     "text": "Διαχείριση Προμηθειών: έλεγχος αρχείου και προτάσεις διόρθωσης"
+    },
     {
      "hash": "90b9b067",
      "date": "2026-12-16T16:39:51+02:00",
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-16T16:39:51+02:00",
+   "updatedAt": "2026-12-16T19:50:37+02:00",
    "shots": {}
   },
   {
@@ -3713,19 +3724,25 @@
    "dynamic": false,
    "helpKeys": [
     "suppliers.guide.share",
+    "suppliers.guide.steps",
     "suppliers.guide.ways",
     "suppliers.guide.fields",
     "suppliers.guide.photos",
-    "suppliers.guide.mistakes"
+    "suppliers.guide.special"
    ],
    "changes": [
+    {
+     "hash": "09c1e14d",
+     "date": "2026-12-16T19:50:37+02:00",
+     "text": "Διαχείριση Προμηθειών: έλεγχος αρχείου και προτάσεις διόρθωσης"
+    },
     {
      "hash": "90b9b067",
      "date": "2026-12-16T16:39:51+02:00",
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-16T16:39:51+02:00",
+   "updatedAt": "2026-12-16T19:50:37+02:00",
    "shots": {}
   },
   {
@@ -3747,12 +3764,17 @@
    ],
    "changes": [
     {
+     "hash": "09c1e14d",
+     "date": "2026-12-16T19:50:37+02:00",
+     "text": "Διαχείριση Προμηθειών: έλεγχος αρχείου και προτάσεις διόρθωσης"
+    },
+    {
      "hash": "90b9b067",
      "date": "2026-12-16T16:39:51+02:00",
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-16T16:39:51+02:00",
+   "updatedAt": "2026-12-16T19:50:37+02:00",
    "shots": {}
   },
   {
@@ -5608,6 +5630,11 @@
    ],
    "changes": [
     {
+     "hash": "09c1e14d",
+     "date": "2026-12-16T19:50:37+02:00",
+     "text": "Διαχείριση Προμηθειών: έλεγχος αρχείου και προτάσεις διόρθωσης"
+    },
+    {
      "hash": "90b9b067",
      "date": "2026-12-16T16:39:51+02:00",
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
@@ -5651,14 +5678,9 @@
      "hash": "df39c752",
      "date": "2026-12-03T09:36:58+02:00",
      "text": "Καταγραφή υγείας του server στα logs: μνήμη, καθυστέρηση και εργασίες scheduler κάθε λεπτό, και άμεση γραμμή όταν ο server παγώσει > 2″"
-    },
-    {
-     "hash": "0001bf90",
-     "date": "2026-12-02T08:09:28+02:00",
-     "text": "Ερμής: «Για ποια χρήση;» όταν η ερώτηση ταιριάζει σε πολλά είδη, αλλαγή είδους όταν ο πελάτης το απορρίπτει, μνήμη ειδικού από τα χαρακτηριστικά (τι σημαίνει το καθένα + συνδυασμοί)"
     }
    ],
-   "updatedAt": "2026-12-16T16:39:51+02:00",
+   "updatedAt": "2026-12-16T19:50:37+02:00",
    "shots": {
     "desktop": "/api/help-shot/softone.sync-d.jpg",
     "mobile": "/api/help-shot/softone.sync-m.jpg"
@@ -6234,6 +6256,16 @@
  ],
  "recent": [
   {
+   "hash": "09c1e14d",
+   "date": "2026-12-16T19:50:37+02:00",
+   "text": "Διαχείριση Προμηθειών: έλεγχος αρχείου και προτάσεις διόρθωσης",
+   "routes": [
+    "/admin",
+    "/admin/promithies",
+    "/admin/promithies/[id]"
+   ]
+  },
+  {
    "hash": "90b9b067",
    "date": "2026-12-16T16:39:51+02:00",
    "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών",
@@ -6515,12 +6547,6 @@
    "hash": "ae5c5e4d",
    "date": "2026-12-08T10:08:57+02:00",
    "text": "Νέα είδη: κουμπί «Φωτογραφίες από το web» μετά τη δημιουργία",
-   "routes": []
-  },
-  {
-   "hash": "8c8f035c",
-   "date": "2026-12-08T09:55:01+02:00",
-   "text": "Κέντρο εισαγωγής: σήμα «Εκτελέστηκε ήδη» στα «Σε εξέλιξη» + το autosave δεν μηδενίζει τη σύνοψη προόδου",
    "routes": []
   }
  ],
@@ -8495,6 +8521,9 @@
   "suppliers.new.send": [
    "components/admin/promithies/NewRequest.tsx"
   ],
+  "suppliers.photos": [
+   "components/admin/promithies/Photos.tsx"
+  ],
   "suppliers.refresh": [
    "components/admin/promithies/Refresh.tsx"
   ],
@@ -9240,6 +9269,9 @@
   "hub.policy": [
    "components/data-import/WritePolicy.tsx"
   ],
+  "suppliers.guide.steps": [
+   "components/promitheftes/Guide.tsx"
+  ],
   "suppliers.guide.ways": [
    "components/promitheftes/Guide.tsx"
   ],
@@ -9249,7 +9281,7 @@
   "suppliers.guide.photos": [
    "components/promitheftes/Guide.tsx"
   ],
-  "suppliers.guide.mistakes": [
+  "suppliers.guide.special": [
    "components/promitheftes/Guide.tsx"
   ],
   "live-tracking": [

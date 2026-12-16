@@ -23,8 +23,14 @@ export interface Need { kind: NeedKind; count?: number }
 export const KIND_LABEL: Record<NeedKind, string> = { prices: "Τιμοκατάλογος", photos: "Φωτογραφίες", content: "Περιγραφές και χαρακτηριστικά" };
 export const SENDS_LABEL: Record<string, string> = { all: "Όλα", prices: "Τιμές", photos: "Φωτογραφίες και κείμενα" };
 
+/** κάθε πότε αλλάζει το XML του προμηθευτή */
+export const EVERY: Record<string, string> = { day: "Κάθε ημέρα", week: "Κάθε εβδομάδα", month: "Κάθε μήνα", rare: "Πιο σπάνια" };
 /** «8 προϊόντα» / «1 προϊόν» */
 export const products = (n: number) => `${n.toLocaleString("el-GR")} ${n === 1 ? "προϊόν" : "προϊόντα"}`;
+export const photosText = (n: number) => `${n.toLocaleString("el-GR")} ${n === 1 ? "φωτογραφία" : "φωτογραφίες"}`;
+
+/** Γιατί δεν μπήκε μια φωτογραφία. Το διαβάζει ο προμηθευτής. */
+export const PHOTO_NO = ["Έχει λόγια ή λογότυπα πάνω", "Είναι μικρή ή θολή", "Δεν είναι αυτό το προϊόν", "Την έχουμε ήδη"];
 
 /** Μία πρόταση ανά ανάγκη, στα λόγια του προμηθευτή. */
 export function needText(n: Need): string {

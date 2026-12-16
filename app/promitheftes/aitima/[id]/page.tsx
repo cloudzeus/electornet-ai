@@ -7,6 +7,7 @@ import { StatePill } from "@/components/promitheftes/StatePill";
 import { ColleagueForm, MessageForm } from "@/components/promitheftes/Talk";
 import { btn, Callout, Card, fmtDateTime, focusRing, PageHead } from "@/components/synergaton/ui";
 import { fixText, SENDS_LABEL } from "@/lib/suppliers/core";
+import { photoCounts } from "@/lib/suppliers/photos";
 import { portalRequest } from "@/lib/suppliers/portal";
 import { longDay } from "@/lib/suppliers/requests";
 import { requireSupplierUser, supplierBase } from "@/lib/suppliers/session";
@@ -20,6 +21,7 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
   const [u, base, { id }] = await Promise.all([requireSupplierUser(), supplierBase(), params]);
   const r = await portalRequest(u, id);
   if (!r) notFound();
+  const photos = await photoCounts(r.id);
   const sent = r.status === "submitted";
   const fix = fixText(r.status, r.askedAt, r.messages);
   return (
@@ -32,7 +34,7 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
       {sent && <Callout tone="good" title="Ευχαριστούμε, τα λάβαμε">Τα ελέγχουμε και θα σας γράψουμε αν λείπει κάτι. Έχετε κι άλλο αρχείο; Ανεβάστε το από κάτω και υποβάλετε ξανά.</Callout>}
       {r.message && r.canUpload && !sent && !fix && <Callout tone="info" title={r.owner ? `Μήνυμα από ${r.owner}` : "Μήνυμα από την Euronics"}><p className="whitespace-pre-wrap break-words">{r.message}</p></Callout>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <RequestBox id={r.id} base={base} tests={r.tests.map((t) => ({ id: t.id, kind: t.kind, name: t.name, sheet: r.tests.filter((x) => x.name === t.name).length > 1 ? t.sheet : null, total: t.total, ready: t.ready, sent: (t.sentRows as number[]).length }))} needs={r.needs} canUpload={r.canUpload} sent={sent} fresh={r.fresh} files={r.files.map((f) => ({ id: f.id, kind: f.kind, name: f.name, size: f.size, url: f.url, byName: f.byName, rows: f.rows, mine: r.canRemove && !f.staffId }))} />
+        <RequestBox id={r.id} base={base} photos={photos} tests={r.tests.map((t) => ({ id: t.id, kind: t.kind, name: t.name, sheet: r.tests.filter((x) => x.name === t.name).length > 1 ? t.sheet : null, total: t.total, ready: t.ready, sent: (t.sentRows as number[]).length }))} needs={r.needs} canUpload={r.canUpload} sent={sent} fresh={r.fresh} files={r.files.map((f) => ({ id: f.id, kind: f.kind, name: f.name, size: f.size, url: f.url, byName: f.byName, rows: f.rows, mine: r.canRemove && !f.staffId }))} />
         <div className="grid gap-6">
           <Card className="grid gap-4 p-4 sm:p-5">
             <h2 className={h2}>Μηνύματα</h2>

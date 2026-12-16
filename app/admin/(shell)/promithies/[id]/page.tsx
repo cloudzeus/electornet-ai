@@ -1,16 +1,19 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, Download, ExternalLink, Lock, Phone } from "lucide-react";
 import { Note, Plan, Reply, StaffUpload, TurnActions } from "@/components/admin/promithies/CardActions";
 import { Contacts } from "@/components/admin/promithies/Contacts";
+import { Photos } from "@/components/admin/promithies/Photos";
 import { OpenInHub, Tests } from "@/components/admin/promithies/Tests";
 import { box, day, h3, Head, KIND_ICON, ModeBanner, Needs, small, StatusBadge, when } from "@/components/admin/promithies/ui";
 import { btn, focusRing, Meter } from "@/components/synergaton/ui";
 import { can } from "@/lib/rbac/permissions";
 import { requirePermission } from "@/lib/rbac/guard";
 import { loadCard, whyOf, type Card, type Why } from "@/lib/suppliers/board";
-import { addDays, addWorkingDays, dayOf, KIND_LABEL, mb, products, turnOf, type NeedKind } from "@/lib/suppliers/core";
+import { addDays, addWorkingDays, dayOf, KIND_LABEL, mb, photosText, products, turnOf, type NeedKind } from "@/lib/suppliers/core";
 import { mailMode } from "@/lib/suppliers/mail";
+import { staffPhotos } from "@/lib/suppliers/photos";
 import { staffTrials, stuckRequests } from "@/lib/suppliers/trials";
 
 export const metadata = { title: "Αίτημα προμηθευτή" };
@@ -23,11 +26,12 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
   const canWrite = can(user.permissions, "suppliers.write"), canPrices = can(user.permissions, "suppliers.prices"), canImport = can(user.permissions, "catalog.products.write");
   const [r, mode, tests, stuckNow] = await Promise.all([loadCard(id), mailMode(), staffTrials(id, canPrices), stuckRequests([id])]);
   if (!r) notFound();
+  const [photos, h] = await Promise.all([staffPhotos(id, r.supplier.s1Trdr), headers()]);
   const today = dayOf(new Date()), dueDay = dayOf(r.dueAt), turn = turnOf(r.status), open = turn !== "none";
   const wrote = open && !!r.messages.at(-1)?.fromSupplier;
   const stuck = turn === "supplier" && stuckNow.has(id), why = whyOf({ status: r.status, wrote, call: r.call, uploaded: r.uploaded, stuck });
   const canRemind = turn === "supplier" && !(r.lastReminderAt && new Date().getTime() - r.lastReminderAt.getTime() < 46 * 3600_000);
-  const testsBox = tests.length > 0 && <Tests id={r.id} tests={tests} stuck={stuck} canWrite={canWrite} open={open} />; // όσο δουλεύει εκείνος πάνω πάνω, μόλις υποβάλει προηγούνται τα αρχεία
+  const testsBox = tests.length > 0 && <Tests id={r.id} tests={tests} stuck={stuck} canWrite={canWrite} canImport={canImport} canPrices={canPrices} open={open} />; // όσο δουλεύει εκείνος πάνω πάνω, μόλις υποβάλει προηγούνται τα αρχεία
   const t = turnText(r, why, dueDay < today);
   return (
     <>
@@ -38,7 +42,7 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
       <section data-help="suppliers.turn" className={`grid gap-3 rounded-2xl border-2 p-4 ${t.us ? "border-[#f1dcb0] bg-[#fdf3e1]" : "border-eu-line bg-white"}`}>
         <div><h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-20)]">{t.title}</h3><p className="m-0 mt-1 max-w-[80ch] text-eu-ink-2 text-[length:var(--fs-15)]">{t.text}</p></div>
         {why === "call" && r.supplier.phone && <div><a href={`tel:${r.supplier.phone.replace(/[^\d+]/g, "")}`} className={btn("primary")}><Phone className="size-4" aria-hidden />{r.supplier.phone}</a></div>}
-        {canWrite && <TurnActions id={r.id} status={r.status} turn={turn} canRemind={canRemind} minDay={addDays(today, 1)} startDay={addWorkingDays(today, 3)} />}
+        {canWrite && <TurnActions id={r.id} status={r.status} turn={turn} canRemind={canRemind} minDay={addDays(today, 1)} startDay={addWorkingDays(today, 3)} nonce={h.get("x-nonce") ?? undefined} />}
       </section>
 
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -60,10 +64,11 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
               })}
               {!r.files.length && <li className="text-eu-muted text-[length:var(--fs-15)]">Δεν ήρθε ακόμη αρχείο.</li>}
             </ul>
-            {r.files.length > 0 && <p className={`m-0 ${small}`}>Τα Excel και τα CSV ανοίγουν κατευθείαν στον οδηγό εισαγωγής. Για φωτογραφίες και τα υπόλοιπα, κατέβασέ τα και πήγαινε στο <Link href="/admin/catalog/templates/kentro" className="font-bold text-eu-blue underline">Κέντρο εισαγωγής</Link>.</p>}
+            {r.files.length > 0 && <p className={`m-0 ${small}`}>Τα Excel και τα CSV ανοίγουν κατευθείαν στον οδηγό εισαγωγής. Τα υπόλοιπα κατέβασέ τα και πήγαινε στο <Link href="/admin/catalog/templates/kentro" className="font-bold text-eu-blue underline">Κέντρο εισαγωγής</Link>.</p>}
             {canWrite && open && <StaffUpload id={r.id} />}
           </section>
 
+          <Photos id={r.id} data={photos} canWrite={canWrite} canUse={canImport} />
           {turn !== "supplier" && testsBox}
           <section data-help="suppliers.talk" className={box}>
             <h3 className={h3}>Συνομιλία</h3>
@@ -142,7 +147,10 @@ function historyText(action: string, a: Record<string, unknown>): string {
     case "file": return `${by}: πρόσθεσε «${s("file")}»`;
     case "file-removed": return `${by}: αφαίρεσε «${s("file")}»`;
     case "download": return `${by}: κατέβασε «${s("file")}»`;
-    case "submitted": return `${by}: υπέβαλε`;
+    case "submitted": return `${by}: ${s("title") ? s("title").replace(/^Υ/, "υ") : "υπέβαλε"}`;
+    case "updated": return `${by}: ενημέρωσε τον προμηθευτή για ${products(Number(a.products) || 0)}${a.due ? ` και ζήτησε τα υπόλοιπα` : " και το έκλεισε"}`;
+    case "photos-used": return `${by}: έβαλε ${photosText(Number(a.files) || 0)} στο «${s("product")}»`;
+    case "photos-rejected": return `${by}: δεν δέχτηκε ${photosText(Number(a.files) || 0)}. ${s("why")}`;
     case "test": return `${by}: δοκίμασε «${s("file")}»${a.total ? `, ${a.ready} από ${a.total} έτοιμα` : ", δεν βρέθηκαν προϊόντα"}`;
     case "proposal": return `${by}: πρότεινε διόρθωση στο ${s("cell")}`;
     case "import": return `${by}: άνοιξε «${s("file")}» στον οδηγό εισαγωγής`;

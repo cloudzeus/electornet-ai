@@ -10,6 +10,9 @@ import { gapsCached } from "@/lib/suppliers/board";
 import { EMAIL_RE, KINDS, needsFor, SENDS_LABEL, type NeedKind } from "@/lib/suppliers/core";
 import { addNote, changePlan, closeRequest, createRequests, dueDate, longDay, remind, sendInvite, writeToSupplier, type CreateInput, type Result } from "@/lib/suppliers/requests";
 import { syncSupplierLinks } from "@/lib/suppliers/softone";
+import { finishFacts, finishRequest, previewFinish, type FinishInput } from "@/lib/suppliers/finish";
+import { attachPhotos, movePhotos, rejectPhotos } from "@/lib/suppliers/photos";
+import { PHOTO_NO } from "@/lib/suppliers/core";
 import { openInHub, propose, withdraw } from "@/lib/suppliers/trials";
 
 /** Οι κινήσεις του προσωπικού στη Διαχείριση Προμηθειών. Κάθε μία ελέγχει το δικαίωμα suppliers.write. */
@@ -55,6 +58,24 @@ export async function openHub(id: string, fileId: string): Promise<{ ok: true; i
   if (r.ok) await audit(u.id, "suppliers.import", "SupplierRequest", id, undefined, { by: u.name ?? "Euronics", file: f.name });
   return r;
 }
+
+const strings = (ids: unknown) => [ids].flat().map(String).slice(0, 200);
+/** Οι φωτογραφίες ανεβαίνουν στο CDN και μπαίνουν στο προϊόν. Χρειάζεται και το δικαίωμα επεξεργασίας προϊόντων. */
+export async function photosUse(id: string, item: string, ids: string[], first: boolean) {
+  const a = await actor();
+  if (!can((await requirePermission("suppliers.write")).permissions, "catalog.products.write")) return { ok: false as const, error: "Χρειάζεται δικαίωμα επεξεργασίας προϊόντων." };
+  const r = await attachPhotos(String(id), String(item), strings(ids), first === true, a);
+  revalidatePath(`/admin/promithies/${id}`);
+  return r;
+}
+export async function photosMove(id: string, item: string, ids: string[]) { return run(id, () => movePhotos(String(id), String(item), strings(ids))); }
+/** `why`: κλειδί από το PHOTO_NO· null = αναίρεση της απόρριψης. */
+export async function photosReject(id: string, ids: string[], why: number | null) { return run(id, (a) => rejectPhotos(String(id), strings(ids), why == null ? null : PHOTO_NO[Number(why)] ?? PHOTO_NO[0], a)); }
+
+const finishInput = (x: FinishInput): FinishInput => ({ count: Number(x?.count), keepUntil: x?.keepUntil ? String(x.keepUntil) : null });
+export async function finishStart(id: string) { await actor(); const { count, left, waiting, what } = await finishFacts(String(id)); return { count, left, waiting, what }; }
+export async function finishPreview(id: string, x: FinishInput) { return previewFinish(String(id), finishInput(x), await actor()); }
+export async function finish(id: string, x: FinishInput) { return run(id, (a) => finishRequest(String(id), finishInput(x), a)); }
 
 /** Μαζική υπενθύμιση από τη λίστα: ό,τι δεν γίνεται (π.χ. πήρε χθες) το λέει με το όνομά του. */
 export async function remindMany(ids: string[]): Promise<{ sent: number; skipped: { number: string; why: string }[] }> {

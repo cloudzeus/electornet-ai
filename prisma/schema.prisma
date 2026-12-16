@@ -3590,6 +3590,7 @@ model SupplierRequest {
   updatedAt      DateTime          @updatedAt
   files          SupplierFile[]
   tests          SupplierTest[]
+  photos         SupplierPhoto[]
   messages       SupplierMessage[]
 
   @@unique([supplierId, batchId])
@@ -3658,12 +3659,54 @@ model SupplierTest {
   sentAt    DateTime?
   /// κλείδωμα: δύο συνάδελφοι που απαντούν μαζί δεν χάνουν απάντηση
   rev       Int             @default(0)
+  /// από πού διαβάστηκε, όταν έδωσε σύνδεσμο XML. Μπορεί να έχει κλειδί μέσα του: ποτέ σε διεύθυνση, email ή ιστορικό
+  url       String?
+  /// κάθε πότε αλλάζει το XML του: day | week | month | rare
+  every     String?
   byName    String
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
 
   @@unique([requestId, hash, sheet])
   @@index([updatedAt])
+}
+
+/// Φωτογραφία προμηθευτή. Μένει εδώ, χωρίς δημόσια διεύθυνση, μέχρι να τη βάλει δικός μας άνθρωπος στο προϊόν. Σε ποιο
+/// προϊόν πάει βγαίνει κάθε φορά από το όνομα (lib/suppliers/photo-core.ts)· `itemId` ή `model` μόνο όταν το όρισε άνθρωπος.
+model SupplierPhoto {
+  id        String          @id @default(cuid())
+  requestId String
+  request   SupplierRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// όνομα με τη διαδρομή του μέσα στον φάκελο ή το ZIP
+  path      String
+  /// sha256 του αρχείου όπως ήρθε: ανέβασμα που κόπηκε συνεχίζεται χωρίς διπλές
+  hash      String
+  width     Int
+  height    Int
+  /// bytes μετά τη μετατροπή σε WebP
+  size      Int
+  /// φεύγει μόλις μπει στο προϊόν
+  data      Bytes?
+  thumb     Bytes
+  phash     String
+  /// μερίδιο της περιμέτρου με λευκό φόντο (0–1)
+  plainEdge Float?
+  /// MTRL
+  itemId    String?
+  /// μοντέλο που έγραψε ο ίδιος, για προϊόν που δεν έχουμε ακόμη
+  model     String?
+  /// new | sent | used | rejected
+  status    String          @default("new")
+  sentAt    DateTime?
+  decidedAt DateTime?
+  decidedBy String?
+  /// γιατί δεν μπήκε (το βλέπει και ο προμηθευτής)
+  why       String?
+  byName    String
+  createdAt DateTime        @default(now())
+
+  @@unique([requestId, hash])
+  @@index([status, createdAt])
 }
 
 model SupplierMessage {

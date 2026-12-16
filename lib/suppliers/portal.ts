@@ -59,30 +59,34 @@ export async function addPortalFile(u: Who, f: Omit<NewFile, "byName" | "staffId
   return out.ok ? { ok: true } : out;
 }
 
+/** Μετά από αφαίρεση: αν δεν έμεινε κάτι, ούτε αρχείο ούτε δοκιμή ούτε φωτογραφία, ξαναρχίζουν οι υπενθυμίσεις. */
+export async function touchLast(requestId: string) {
+  const latest = { where: { requestId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } } as const;
+  const last = [await db.supplierFile.findFirst(latest), await db.supplierTest.findFirst(latest), await db.supplierPhoto.findFirst(latest)].flatMap((x) => x?.createdAt ?? []).sort((a, b) => b.getTime() - a.getTime())[0];
+  await db.supplierRequest.update({ where: { id: requestId }, data: { lastFileAt: last ?? null } });
+}
+
 export async function removePortalFile(u: Who, fileId: string): Promise<Out> {
   const f = await db.supplierFile.findFirst({ where: { id: fileId, staffId: null, request: { AND: [scope(u), { status: { in: CAN_UPLOAD } }] } }, select: { name: true, requestId: true } });
   if (!f) return GONE;
   await db.supplierFile.delete({ where: { id: fileId } });
-  // αν δεν έμεινε κάτι, ούτε αρχείο ούτε δοκιμή, ξαναρχίζουν οι υπενθυμίσεις
-  const latest = { where: { requestId: f.requestId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } } as const;
-  const last = [await db.supplierFile.findFirst(latest), await db.supplierTest.findFirst(latest)].flatMap((x) => x?.createdAt ?? []).sort((a, b) => b.getTime() - a.getTime())[0];
-  await db.supplierRequest.update({ where: { id: f.requestId }, data: { lastFileAt: last ?? null } });
+  await touchLast(f.requestId);
   await audit(null, "suppliers.file-removed", "SupplierRequest", f.requestId, undefined, { by: u.name, file: f.name });
   return { ok: true };
 }
 
-/** `title`: τι να γράφει το email προς τον υπεύθυνο, όταν δεν αρκεί το «Υπέβαλε 1 αρχείο». */
+/** `title`: τι υπέβαλε, όταν δεν το λέει το «Υπέβαλε 1 αρχείο» (έλεγχος αρχείου, φωτογραφίες). */
 export async function submitPortal(u: Who, id: string, note: string, title?: string): Promise<Out> {
   const text = note.trim().slice(0, 4000);
   const r = await db.supplierRequest.findFirst({ where: scope(u, id), select: { status: true, askedAt: true, submittedAt: true, files: { select: { createdAt: true } } } });
   if (!r) return GONE;
   const fresh = freshFiles(r);
-  if (!fresh && (!text || r.status === "submitted")) return { ok: false, error: "Ανεβάστε ένα αρχείο ή γράψτε μας τι ισχύει." };
+  if (!fresh && !title && (!text || r.status === "submitted")) return { ok: false, error: "Ανεβάστε ένα αρχείο ή γράψτε μας τι ισχύει." };
   const took = await db.supplierRequest.updateMany({ where: { AND: [scope(u, id), { status: { in: TAKES_FILES }, submittedAt: r.submittedAt }] }, data: { status: "submitted", submittedAt: new Date() } });
   if (!took.count) return CLOSED;
   if (text) await db.supplierMessage.create({ data: { requestId: id, fromSupplier: true, authorName: u.name, text } });
   const what = fresh === 1 ? "1 αρχείο" : `${fresh} αρχεία`;
-  await audit(null, "suppliers.submitted", "SupplierRequest", id, undefined, { by: u.name, files: fresh });
+  await audit(null, "suppliers.submitted", "SupplierRequest", id, undefined, { by: u.name, files: fresh, title });
   await tellOwner(id, title ?? (fresh ? `Υπέβαλε ${what}` : "Απάντησε χωρίς αρχείο"), text);
   return { ok: true };
 }

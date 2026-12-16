@@ -17,11 +17,4 @@ export async function dHash(input: Buffer): Promise<string> {
   return hex;
 }
 
-const POP = Array.from({ length: 16 }, (_, i) => i.toString(2).split("1").length - 1);
-/** Πόσα bit διαφέρουν (0–256). */
-export function hamming(a: string, b: string): number {
-  if (a.length !== b.length) return 256;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d += POP[parseInt(a[i], 16) ^ parseInt(b[i], 16)];
-  return d;
-}
+export { hamming } from "./image-same";

@@ -109,11 +109,40 @@ function findProducts(node: unknown): Record<string, unknown>[] {
   return [];
 }
 
-export function parseFeed(bytes: Buffer): ParsedFeed {
+const PAIR_NAME = /^(name|title|label|key|attribute|όνομα|ετικέτα)$/i, PAIR_VALUE = /^(value|val|text|τιμή)$/i;
+/**
+ * Ίσιωμα εμφωλευμένων tags ενός προϊόντος: `<images><image>…` → «images image», `<spec><name>Χρώμα</name><value>Λευκό</value></spec>`
+ * → «Χρώμα: Λευκό» (που μετά γίνεται στήλη ανά ετικέτα). Χωρίς αυτό, ό,τι έχει παιδιά διαβάζεται ως κενό.
+ */
+function flatten(product: Record<string, unknown>): Record<string, unknown> {
+  const out = new Map<string, unknown[]>(), put = (k: string, v: unknown) => out.set(k, [...(out.get(k) ?? []), v]);
+  const walk = (tag: string, v: unknown, depth: number) => {
+    if (!v || typeof v !== "object") return put(tag, v);
+    const o = v as Record<string, unknown>, keys = Object.keys(o), name = keys.find((k) => PAIR_NAME.test(k)), value = keys.find((k) => PAIR_VALUE.test(k));
+    if (name && value) return put(tag, `${txt(o[name])}: ${txt(o[value])}`);
+    if (depth < 4) for (const k of keys) for (const x of arr(o[k])) walk(k === "#text" ? tag : `${tag} ${k}`, x, depth + 1);
+  };
+  for (const [tag, v] of Object.entries(product)) for (const x of arr(v)) walk(tag, x, 0);
+  return Object.fromEntries([...out].map(([k, v]) => [k, v.length > 1 ? v : v[0]]));
+}
+/** Όταν τα προϊόντα δεν λέγονται product, item ή entry: η μεγαλύτερη λίστα από όμοια tags με παιδιά. */
+function biggestList(node: unknown, depth = 0): Record<string, unknown>[] {
+  if (!node || typeof node !== "object" || depth > 5) return [];
+  let best: Record<string, unknown>[] = [];
+  for (const v of Array.isArray(node) ? node : Object.values(node)) {
+    const own = Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
+    for (const list of own.length > 1 ? [own] : [biggestList(v, depth + 1)]) if (list.length > best.length) best = list;
+  }
+  return best;
+}
+
+/** `deep`: για XML που δεν το ξέρουμε (πύλη προμηθευτών). Τα αποθηκευμένα feeds μένουν όπως ήταν, για να μην αλλάξουν οι στήλες τους. */
+export function parseFeed(bytes: Buffer, opts: { deep?: boolean } = {}): ParsedFeed {
   // Η ίδια διαδρομή εξυπηρετεί και το Keyvoto PIM: το πακέτο του είναι JSON και γίνεται ο ίδιος εικονικός πίνακας.
   if (isKeyvotoBytes(bytes)) return parseKeyvotoRows(bytes);
   const parser = new XMLParser({ ignoreAttributes: true, parseTagValue: false, trimValues: true, processEntities: true });
-  const products = findProducts(parser.parse(decode(bytes)));
+  const doc = parser.parse(decode(bytes)), listed = findProducts(doc);
+  const products = opts.deep ? (listed.length ? listed : biggestList(doc)).map(flatten) : listed;
 
   // ---- 1ο πέρασμα: ποια tags υπάρχουν, πόσες φορές το πολύ, και ποια έχουν τιμές «Ετικέτα: τιμή» ----
   const order: string[] = [];

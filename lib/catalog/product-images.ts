@@ -74,7 +74,8 @@ export async function uploadProductImage(productId: string, file: { bytes: Buffe
 export async function reorderImages(productId: string, ids: string[]) {
   const mine = new Set((await db.media.findMany({ where: { productId }, select: { id: true } })).map((m) => m.id));
   const ordered = ids.filter((id, i) => mine.has(id) && ids.indexOf(id) === i);
-  await db.$transaction(ordered.map((id, i) => db.media.update({ where: { id }, data: { sortNo: i + 1 } })));
+  // πάντα με την ίδια σειρά κλειδώματος (id): δύο που αλλάζουν μαζί το ίδιο προϊόν δεν μπλοκάρουν ο ένας τον άλλον
+  await db.$transaction(ordered.map((id, i) => ({ id, sortNo: i + 1 })).sort((a, b) => (a.id < b.id ? -1 : 1)).map((m) => db.media.update({ where: { id: m.id }, data: { sortNo: m.sortNo } })));
   await (await import("./eprel-photo")).keepEprelLabelLast(productId);
 }
 

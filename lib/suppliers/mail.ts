@@ -1,10 +1,10 @@
 import "server-only";
 import { sendMail } from "@/lib/email/send";
 import { renderTemplate } from "@/lib/email/templates";
-import type { ActivityMail, MessageMail, OtpMail, ReminderMail, RequestMail } from "@/lib/email/supplier";
+import type { ActivityMail, MessageMail, OtpMail, ReminderMail, RequestMail, UpdatedMail } from "@/lib/email/supplier";
 import { getSetting } from "@/lib/settings/store";
 
-interface Mails { "supplier-request": RequestMail; "supplier-otp": OtpMail; "supplier-reminder": ReminderMail; "supplier-message": MessageMail; "supplier-activity": ActivityMail }
+interface Mails { "supplier-request": RequestMail; "supplier-otp": OtpMail; "supplier-reminder": ReminderMail; "supplier-message": MessageMail; "supplier-updated": UpdatedMail; "supplier-activity": ActivityMail }
 
 /** Κλειστό (προεπιλογή) = κανένας προμηθευτής δεν παίρνει email· όλα πάνε στο email δοκιμών. */
 export async function mailMode(): Promise<{ live: boolean; testEmail: string | null; reminders: boolean }> {

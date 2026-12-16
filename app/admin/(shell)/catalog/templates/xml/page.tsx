@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, FileCode2 } from "lucide-react";
 import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
+import { db } from "@/lib/db";
 import { itemWriteEnabled } from "@/lib/softone/item-write";
 import { brandOptions, categoryOptions, markOptions, unitOptions } from "@/lib/catalog/foreign-import/options";
 import { NO_GROUP_HINT } from "@/lib/catalog/foreign-import/plan-core";
@@ -17,10 +18,12 @@ export const dynamic = "force-dynamic";
  * μάρκες, κατηγορίες, χαρακτηριστικά, τιμές & ERP — με προτάσεις AI μόνο για τα αβέβαια) → λίστα ελέγχου και εισαγωγή. Στα υπάρχοντα είδη συμπληρώνονται ΜΟΝΟ τα κενά· τα νέα είδη πάνε
  * για έγκριση. Οι φωτογραφίες κατεβαίνουν και ανεβαίνουν στη βιβλιοθήκη με τη σειρά που ορίζει ο χρήστης.
  */
-export default async function XmlImportPage() {
-  const user = await requirePermission("catalog.products.write");
+export default async function XmlImportPage({ searchParams }: { searchParams: Promise<{ dokimi?: string | string[] }> }) {
+  const user = await requirePermission("catalog.products.write"), { dokimi } = await searchParams;
+  // «Ρύθμισε μόνιμη ανάγνωση» από τη Διαχείριση Προμηθειών: η διεύθυνση διαβάζεται από τη βάση, ποτέ από το link
+  const test = typeof dokimi === "string" && can(user.permissions, "suppliers.read") ? await db.supplierTest.findUnique({ where: { id: dokimi }, select: { url: true, kind: true, request: { select: { supplier: { select: { id: true, name: true } } } } } }) : null, from = test?.url && (test.kind !== "prices" || can(user.permissions, "suppliers.prices")) ? { supplierId: test.request.supplier.id, url: test.url, name: test.request.supplier.name } : null;
   const [cards, brands, categories, units, marks, writeOn, settings] = await Promise.all([
-    supplierCards(""),
+    supplierCards(from?.name ?? ""),
     brandOptions(),
     categoryOptions(),
     unitOptions(),
@@ -37,6 +40,7 @@ export default async function XmlImportPage() {
         <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)] max-w-[70ch]">Διάλεξε προμηθευτή, δώσε τη διεύθυνση του XML feed του και φόρτωσε όλα τα προϊόντα του σε μια λίστα ελέγχου. Η αντιστοίχιση των πεδίων προτείνεται αυτόματα και αποθηκεύεται, ώστε το επόμενο τρέξιμο να είναι ένα πάτημα. Στα υπάρχοντα είδη συμπληρώνονται μόνο τα κενά· τα νέα πάνε στη λίστα «Νέα είδη» για έγκριση.</p>
       </div>
       <XmlImportWizard
+        start={from ?? undefined}
         suppliers={cards}
         brands={brands.map(({ id, name, s1 }) => ({ id, name, s1 }))}
         categories={categories.map(({ id, path, group }) => ({ id, name: path, ...(group ? {} : { hint: NO_GROUP_HINT }) }))}

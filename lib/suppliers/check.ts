@@ -41,6 +41,8 @@ const ID = ["field:barcode", "field:factoryCode", "field:code"];
 const val = (v: unknown) => { const s = txt(v); return isPlaceholder(s) ? "" : s; };
 const colLetter = (c: number): string => (c < 26 ? "" : colLetter(Math.floor(c / 26) - 1)) + String.fromCharCode(65 + (c % 26));
 export const cellName = (r: number, c: number) => `${colLetter(c)}${r + 1}`;
+/** Η θέση όπως τη βλέπει ο προμηθευτής: «H7» στο Excel, «price, προϊόν 6» στο XML (πρώτη γραμμή του πίνακα είναι πάντα τα πεδία). */
+const placeName = (feed: boolean | undefined, heads: string[] | undefined) => (r: number, c: number) => (feed ? `${txt(heads?.[c])}, προϊόν ${r}` : cellName(r, c));
 export function parseCell(s: string): { r: number; c: number } | null {
   const m = /^([A-Z]{1,2})([1-9]\d{0,4})$/.exec(s.trim().toUpperCase());
   return m ? { r: Number(m[2]) - 1, c: [...m[1]].reduce((n, x) => n * 26 + x.charCodeAt(0) - 64, 0) - 1 } : null;
@@ -103,7 +105,7 @@ const PLAIN_SPEC = /^(χρωμα|colou?r)$/;
  * δεν υπάρχει άλλη στήλη ονόματος, και μια άγνωστη στήλη με σύντομες τιμές είναι χαρακτηριστικό.
  * `unsure`: στήλες με δεδομένα που δεν αναγνωρίσαμε από τον τίτλο· τις δείχνουμε πρώτες, και στο Κέντρο εισαγωγής ρωτιούνται.
  */
-export function guessColumns(cells: string[][], headerRow: number, refs: Ref[], saved?: SavedConfig | null): { columns: Columns; unsure: number[] } {
+export function guessColumns(cells: string[][], headerRow: number, refs: Ref[], saved?: SavedConfig | null, /** στήλες που τις ξέρουμε ήδη, π.χ. από τα γνωστά πεδία ενός XML */ fixed: Columns = {}): { columns: Columns; unsure: number[] } {
   const raw = (cells[headerRow] ?? []).map(txt), width = Math.max(raw.length, ...cells.map((r) => r?.length ?? 0));
   const heads = Array.from({ length: width }, (_, i) => raw[i] ?? "");
   const known = saved ? configForHeaders(saved, heads).columns : null;
@@ -121,6 +123,7 @@ export function guessColumns(cells: string[][], headerRow: number, refs: Ref[], 
   });
   const smart = smartColumns(sheet, heads, base);
   heads.forEach((h, i) => {
+    if (fixed[i]) { columns[i] = fixed[i]; return; }
     const filled = of(i);
     let t: Target = smart.targets[i] === "pathPart" ? { kind: "category" } : (smart.targets[i] as Target | undefined) ?? base[i];
     if (t.kind === "unit" || t.kind === "mark" || t.kind === "supplierStatus") t = { kind: "ignore" }; // δεν τα ρωτάμε τον προμηθευτή
@@ -135,7 +138,7 @@ export function guessColumns(cells: string[][], headerRow: number, refs: Ref[], 
       if (short && txt(h) && !NOISE.test(fold(h)) && !/^https?:/i.test(filled[0])) t = { kind: "spec", label: txt(h) };
       if (!NOISE.test(fold(h))) unsure.push(i);
     }
-    columns[i] = t;
+    columns[i] = COLUMN_OPTIONS.some((o) => o.key === columnKey(t)) ? t : { kind: "ignore" }; // ό,τι δεν μπορεί να διαλέξει ο ίδιος, δεν του το δείχνουμε ως απόφαση
   });
   // Κωδικοί: δικός μας μόνο όταν το λένε οι τιμές
   const ours = new Set(refs.map((r) => r.code)), models = new Set(refs.map((r) => modelKey(r.model)).filter(Boolean));
@@ -215,7 +218,7 @@ export function decide(answers: Answer[], findings: Finding[], act: Act, by: str
 }
 
 // ---------- Έλεγχος ----------
-export interface Table { cells: string[][]; headerRow: number; columns: Columns; refs: Ref[]; links?: Links; proposals?: Proposal[]; kept?: Set<string>; skipped?: Set<number> }
+export interface Table { cells: string[][]; headerRow: number; columns: Columns; refs: Ref[]; links?: Links; proposals?: Proposal[]; kept?: Set<string>; skipped?: Set<number>; /** ήρθε από XML: δεν έχει κελιά και γραμμές, μόνο πεδία και προϊόντα */ feed?: boolean }
 export type RowState = "ready" | "fix" | "ask";
 export interface Report { /** no-key: καμία στήλη με barcode ή μοντέλο · no-rows: δεν βρέθηκαν προϊόντα */ problem: "no-key" | "no-rows" | null; total: number; ready: number; fix: number; ask: number; /** υπάρχουν ήδη στο eshop */ known: number; rows: { r: number; s: RowState; ref: Ref | null }[]; findings: Finding[] }
 
@@ -265,8 +268,9 @@ export function checkTable(t: Table): Report {
   const rows = productRows(cells, headerRow, columns).filter((r) => !skipped.has(r));
   if (!rows.length) return { ...none, problem: skipped.size ? null : "no-rows" };
   const at = (r: number, c: number) => (c < 0 ? "" : val(cells[r]?.[c])), head = (c: number) => txt(cells[headerRow]?.[c]);
+  const where = placeName(t.feed, cells[headerRow]);
   const found: Finding[] = [], add = (rule: string, level: Level, r: number, c: number, f: Pick<Finding, "title" | "why"> & Partial<Finding>) =>
-    found.push({ id: `${rule}:${f.rows ? colLetter(c) : cellName(r, c)}`, rule, level, cell: f.rows ? `${colLetter(c)}, ${many(f.rows.length, "κελί", "κελιά")}` : cellName(r, c), col: c, rows: [r], before: at(r, c), sure: false, by: "tool", can: level === "ask" ? ["skip"] : ["keep"], ...f });
+    found.push({ id: `${rule}:${f.rows ? colLetter(c) : cellName(r, c)}`, rule, level, cell: f.rows ? (t.feed ? `${head(c)}, ${many(f.rows.length, "προϊόν", "προϊόντα")}` : `${colLetter(c)}, ${many(f.rows.length, "κελί", "κελιά")}`) : where(r, c), col: c, rows: [r], before: at(r, c), sure: false, by: "tool", can: level === "ask" ? ["skip"] : ["keep"], ...f });
   const set = (r: number, c: number, v: string) => ({ after: v, edits: [{ r, c, v }] });
 
   const look = finder(refs), refOf = new Map(rows.map((r) => [r, look.find(at(r, B), at(r, M), at(r, K))]));
@@ -285,11 +289,11 @@ export function checkTable(t: Table): Report {
     if (ok) {
       const g = gtin14(ok)!, first = seen.get(g);
       if (first == null) seen.set(g, r);
-      else add("same-barcode", "ask", r, B, { title: `Ίδιο barcode με τη γραμμή ${first + 1}`, why: "Κάθε προϊόν έχει δικό του barcode. Διορθώστε το, ή αφήστε έξω τη γραμμή αν είναι το ίδιο προϊόν δύο φορές.", input: { r, c: B, type: "barcode", label: "Σωστό barcode" }, can: m ? ["clear", "skip"] : ["skip"] });
+      else add("same-barcode", "ask", r, B, { title: t.feed ? `Ίδιο barcode με το προϊόν ${first}` : `Ίδιο barcode με τη γραμμή ${first + 1}`, why: "Κάθε προϊόν έχει δικό του barcode. Διορθώστε το, ή αφήστε το έξω αν είναι το ίδιο προϊόν δύο φορές.", input: { r, c: B, type: "barcode", label: "Σωστό barcode" }, can: m ? ["clear", "skip"] : ["skip"] });
       continue;
     }
     const broken = cut || brokenBarcode(v), can: Finding["can"] = m ? ["clear"] : [], input = { r, c: B, type: "barcode" as const, label: "Σωστό barcode" }, right = normEan(mine?.barcode ?? "");
-    if (!broken && (digits.length < 8 || /\p{L}/u.test(v))) { if (!m) add("barcode", "ask", r, B, { title: "Αυτό δεν είναι barcode", why: "Το barcode έχει 8, 12 ή 13 ψηφία, και η γραμμή δεν έχει ούτε κωδικό μοντέλου.", input }); continue; }
+    if (!broken && (digits.length < 8 || /\p{L}/u.test(v))) { if (!m) add("barcode", "ask", r, B, { title: "Αυτό δεν είναι barcode", why: "Το barcode έχει 8, 12 ή 13 ψηφία, και το προϊόν δεν έχει ούτε κωδικό μοντέλου.", input }); continue; }
     if (right && (!broken || sciCompatible(sci, right))) add("barcode", "fix", r, B, { title: broken ? "Το Excel αλλοίωσε το barcode" : "Το barcode έχει λάθος ψηφίο", why: broken ? `Το Excel το έκανε αριθμό και έκοψε τα τελευταία ψηφία. Το βρήκαμε από το μοντέλο ${m}.` : `Το τελευταίο ψηφίο δεν βγαίνει σωστό. Αυτό έχουμε για το μοντέλο ${m}.`, sure: broken || apartDigits(digits, right) <= 2, input, can, ...set(r, B, right) });
     else add("barcode", "ask", r, B, { title: broken ? "Το Excel αλλοίωσε το barcode" : "Το barcode έχει λάθος ψηφίο", why: broken ? "Το Excel το έκανε αριθμό και χάθηκαν τα τελευταία ψηφία. Κάντε τη στήλη «Κείμενο» και δεν θα ξαναγίνει." : "Το τελευταίο ψηφίο είναι έλεγχος και δεν βγαίνει σωστό. Κάποιο ψηφίο γράφτηκε λάθος.", input, can: [...can, "skip"] });
   }
@@ -316,7 +320,7 @@ export function checkTable(t: Table): Report {
       const tell = (cm: number, title: string, why: string, sure: boolean) => add("size", "fix", x.r, c, { title, why, sure, input: { r: x.r, c, type: "size", label: `Σωστό, σε ${UNIT_WORD[s.base]}` }, edits: [{ r: x.r, c, v: gr(cm, digits) }], after: `${gr(cm, digits)} ${s.word}` });
       if (x.u && x.u !== s.base && FACTOR[x.u]) {
         const cm = x.n * FACTOR[x.u];
-        if (!m || apart(cm, m) <= 5) tell(cm, `${s.the} είναι σε ${UNIT_WORD[x.u]}`, others ? `Οι υπόλοιπες γραμμές της στήλης είναι σε ${UNIT_WORD[s.base]}.` : `Εμείς τα γράφουμε σε ${UNIT_WORD[s.base]}.`, true);
+        if (!m || apart(cm, m) <= 5) tell(cm, `${s.the} είναι σε ${UNIT_WORD[x.u]}`, others ? `Στα υπόλοιπα προϊόντα του αρχείου είναι σε ${UNIT_WORD[s.base]}.` : `Εμείς τα γράφουμε σε ${UNIT_WORD[s.base]}.`, true);
         else if (apart(x.n, m) <= 5) tell(x.n, `${s.the} γράφει ${gr(x.n)} ${UNIT_WORD[x.u]}, δεν γίνεται`, `Τα άλλα προϊόντα ${same.length >= 4 ? "της ίδιας κατηγορίας" : "του αρχείου"} είναι κοντά στα ${gr(m, 0)} ${s.word}`, true);
         else add("size", "ask", x.r, c, { title: `${s.the} δεν μοιάζει σωστό`, why: `Τα άλλα προϊόντα του αρχείου είναι κοντά στα ${gr(m, 0)} ${s.word}`, input: { r: x.r, c, type: "size", label: `Σωστό, σε ${UNIT_WORD[s.base]}` }, can: ["keep", "clear", "skip"] });
       } else if (!x.u && m && others >= 4) {
@@ -348,21 +352,21 @@ export function checkTable(t: Table): Report {
   }
   if (P >= 0) {
     const rrp = amounts.get(P)!, cost = amounts.get(C), pairs = cost ? rows.filter((r) => rrp.has(r) && cost.has(r)) : [], low = pairs.filter((r) => rrp.get(r)! < cost!.get(r)!);
-    if (low.length >= 3 && low.length * 2 >= pairs.length) add("swap", "fix", headerRow, P, { title: "Λιανική και χονδρική μοιάζουν ανάποδα", why: `Στις ${low.length} από τις ${pairs.length} γραμμές η λιανική βγαίνει μικρότερη από τη χονδρική.`, rows: low, before: `${head(P)}: λιανική · ${head(C)}: χονδρική`, after: `${head(P)}: χονδρική · ${head(C)}: λιανική`, columns: { [P]: { kind: "cost" }, [C]: { kind: "rrp" } } });
-    else for (const r of low) add("price", "ask", r, P, { title: "Η λιανική είναι μικρότερη από τη χονδρική", why: `Στο ${cellName(r, C)} η χονδρική είναι ${gr(cost!.get(r)!)} €. Μάλλον κάποια από τις δύο γράφτηκε λάθος και δεν μπορούμε να μαντέψουμε ποια.`, input: { r, c: P, type: "money", label: "Σωστή λιανική με ΦΠΑ" }, can: ["keep", "skip"] });
+    if (low.length >= 3 && low.length * 2 >= pairs.length) add("swap", "fix", headerRow, P, { title: "Λιανική και χονδρική μοιάζουν ανάποδα", why: `Στα ${low.length} από τα ${pairs.length} προϊόντα η λιανική βγαίνει μικρότερη από τη χονδρική.`, rows: low, before: `${head(P)}: λιανική · ${head(C)}: χονδρική`, after: `${head(P)}: χονδρική · ${head(C)}: λιανική`, columns: { [P]: { kind: "cost" }, [C]: { kind: "rrp" } } });
+    else for (const r of low) add("price", "ask", r, P, { title: "Η λιανική είναι μικρότερη από τη χονδρική", why: `Στο ${t.feed ? `πεδίο ${head(C)}` : cellName(r, C)} η χονδρική είναι ${gr(cost!.get(r)!)} €. Μάλλον κάποια από τις δύο γράφτηκε λάθος και δεν μπορούμε να μαντέψουμε ποια.`, input: { r, c: P, type: "money", label: "Σωστή λιανική με ΦΠΑ" }, can: ["keep", "skip"] });
     // χωρίς ΦΠΑ: το λέει ο τίτλος, ή όλες οι τιμές είναι στο 81% όσων έχει σήμερα το eshop
-    const said = /χωρις (το )?φπα|προ φπα|πλεον φπα|excl|ex\.? ?vat|without vat|\bnet\b/.test(fold(head(P))), now = rows.flatMap((r) => { const o = refOf.get(r)?.price; return o && rrp.has(r) ? [rrp.get(r)! / o] : []; }), near = now.filter((x) => x > 0.79 && x < 0.825).length;
+    const said = /χωρις (το )?φπα|προ φπα|πλεον φπα|excl|ex\.? ?vat|without[ _]?vat|\bnet\b/.test(fold(head(P))), now = rows.flatMap((r) => { const o = refOf.get(r)?.price; return o && rrp.has(r) ? [rrp.get(r)! / o] : []; }), near = now.filter((x) => x > 0.79 && x < 0.825).length;
     if (rrp.size && (said || (near >= 5 && near >= now.length * 0.7))) {
-      const edits = [...rrp].map(([r, n]) => ({ r, c: P, v: gr(n * VAT) })), title = head(P).replace(/(χωρ[ιί]ς (το )?ΦΠΑ|προ ΦΠΑ|πλέον ΦΠΑ|excl\.? ?vat|ex\.? ?vat|without vat)/iu, "με ΦΠΑ");
+      const edits = [...rrp].map(([r, n]) => ({ r, c: P, v: gr(n * VAT) })), title = head(P).replace(/(χωρ[ιί]ς (το )?ΦΠΑ|προ ΦΠΑ|πλέον ΦΠΑ|excl\.? ?vat|ex\.? ?vat|without[ _]?vat)/iu, "με ΦΠΑ");
       add("vat", "fix", headerRow, P, { title: "Οι λιανικές μοιάζουν χωρίς ΦΠΑ", why: said ? "Το λέει ο τίτλος της στήλης. Στο κατάστημα η τιμή φαίνεται με ΦΠΑ 24%." : "Είναι όλες περίπου 19% κάτω από τις σημερινές στο euronics.gr, όσο ακριβώς ο ΦΠΑ.", rows: edits.map((e) => e.r), before: list(edits.map((e) => at(e.r, P))), after: list(edits.map((e) => `${e.v} €`)), edits: [...edits, { r: headerRow, c: P, v: title === head(P) ? `${title} με ΦΠΑ` : title }], sure: said });
     }
     const empty = rows.filter((r) => !at(r, P) || parseNumber(at(r, P), "el") === 0);
-    if (empty.length) add("no-price", "tip", headerRow, P, { title: `${many(empty.length, "προϊόν", "προϊόντα")} χωρίς λιανική`, why: "Περνούν και έτσι. Χωρίς τιμή όμως ένα νέο προϊόν δεν μπορεί να πουληθεί.", rows: empty, before: empty.slice(0, 6).map((r) => cellName(r, P)).join(", ") + (empty.length > 6 ? " …" : ""), can: [] });
+    if (empty.length) add("no-price", "tip", headerRow, P, { title: `${many(empty.length, "προϊόν", "προϊόντα")} χωρίς λιανική`, why: "Περνούν και έτσι. Χωρίς τιμή όμως ένα νέο προϊόν δεν μπορεί να πουληθεί.", rows: empty, before: empty.slice(0, 6).map((r) => (t.feed ? at(r, M) || at(r, B) || `προϊόν ${r}` : cellName(r, P))).join(", ") + (empty.length > 6 ? " …" : ""), can: [] });
   }
 
   // 5. Όνομα, μόνο σε νέα προϊόντα: στα υπόλοιπα κρατάμε αυτό που έχει ήδη το κατάστημα
   const brands = [...new Set(refs.map((x) => x.brand).filter(Boolean))], brandCol = col("brand"), fresh = rows.filter((r) => !refOf.get(r));
-  if (N < 0 && fresh.length) found.push({ id: "name-col", rule: "name-col", level: "ask", title: "Δεν βρήκαμε στήλη με το όνομα", why: `${many(fresh.length, "προϊόν είναι νέο", "προϊόντα είναι νέα")} για το euronics.gr και χρειάζεται όνομα. Δείξτε μας ποια στήλη το έχει, ή προσθέστε την στο αρχείο.`, cell: "στήλες", col: -1, rows: fresh, before: "", sure: false, by: "tool", can: [col("field:descText") >= 0 ? "keep" : "skip"] });
+  if (N < 0 && fresh.length) found.push({ id: "name-col", rule: "name-col", level: "ask", title: t.feed ? "Δεν βρήκαμε πεδίο με το όνομα" : "Δεν βρήκαμε στήλη με το όνομα", why: `${many(fresh.length, "προϊόν είναι νέο", "προϊόντα είναι νέα")} για το euronics.gr και χρειάζεται όνομα. ${t.feed ? "Δείξτε μας ποιο πεδίο το έχει, ή προσθέστε το στο XML." : "Δείξτε μας ποια στήλη το έχει, ή προσθέστε την στο αρχείο."}`, cell: t.feed ? "πεδία" : "στήλες", col: -1, rows: fresh, before: "", sure: false, by: "tool", can: [col("field:descText") >= 0 ? "keep" : "skip"] });
   const odd: number[] = [];
   if (N >= 0) for (const r of fresh) {
     const v = at(r, N), input = { r, c: N, type: "text" as const, label: "Όνομα όπως θα το έλεγε ο πελάτης" };
@@ -403,7 +407,7 @@ export function checkTable(t: Table): Report {
   for (const p of t.proposals ?? []) if (txt(cells[p.r]?.[p.c]) !== p.after && !skipped.has(p.r) && !kept.has(p.id)) {
     // η πρόταση του ανθρώπου παίρνει τη θέση του ευρήματος στο ίδιο κελί· αν δεν τη δεχτεί, το εύρημα ξαναφαίνεται
     const same = found.findIndex((f) => f.level !== "tip" && f.col === p.c && f.rows.length === 1 && f.rows[0] === p.r && f.rule !== "ours"); if (same >= 0) found.splice(same, 1);
-    found.push({ id: p.id, rule: "ours", level: "fix", title: `Πρόταση της Euronics: ${head(p.c) || cellName(p.r, p.c)}`, why: p.why, cell: cellName(p.r, p.c), col: p.c, rows: [p.r], before: at(p.r, p.c), sure: false, by: p.by, input: { r: p.r, c: p.c, type: inputOf(columnKey(columns[p.c])), label: "Δική σας τιμή" }, can: ["keep"], ...set(p.r, p.c, p.after) });
+    found.push({ id: p.id, rule: "ours", level: "fix", title: `Πρόταση της Euronics: ${head(p.c) || cellName(p.r, p.c)}`, why: p.why, cell: where(p.r, p.c), col: p.c, rows: [p.r], before: at(p.r, p.c), sure: false, by: p.by, input: { r: p.r, c: p.c, type: inputOf(columnKey(columns[p.c])), label: "Δική σας τιμή" }, can: ["keep"], ...set(p.r, p.c, p.after) });
   }
 
   const findings = found.filter((f) => !kept.has(f.id)), state = new Map<number, RowState>();
@@ -443,20 +447,20 @@ export interface Shown { value: string; cell: string }
 export interface Preview { r: number; name: Shown | null; model: Shown | null; barcode: Shown | null; price: Shown | null; brand: Shown | null; category: Shown | null; desc: Shown | null; photos: { url: string; cell: string }[]; specs: { label: string; value: string; cell: string }[]; /** όλα τα κελιά της γραμμής που διαβάζουμε */ line: { cell: string; head: string; label: string; value: string }[]; /** τι θα βοηθούσε να πουλήσει */ miss: string[]; /** από 7 βασικά */ have: number; of: number }
 
 /** Ό,τι καταλάβαμε από μία γραμμή, με το κελί από όπου ήρθε κάθε στοιχείο. Στα προϊόντα που έχουμε ήδη, όνομα και φωτογραφία συμπληρώνονται από το κατάστημα με κελί «». */
-export function previewRow(t: Pick<Table, "cells" | "headerRow" | "columns" | "links">, r: number, ref?: Pick<Ref, "title" | "brand"> | null): Preview {
-  const { cells, headerRow, columns } = t, head = (c: number) => txt(cells[headerRow]?.[c]);
+export function previewRow(t: Pick<Table, "cells" | "headerRow" | "columns" | "links" | "feed">, r: number, ref?: Pick<Ref, "title" | "brand"> | null): Preview {
+  const { cells, headerRow, columns } = t, head = (c: number) => txt(cells[headerRow]?.[c]), cellOf = (c: number) => (t.feed ? head(c) : cellName(r, c));
   const cs = Object.keys(columns).map(Number).filter((c) => columns[c].kind !== "ignore").sort((a, b) => a - b), by = (key: string) => cs.filter((c) => columnKey(columns[c]) === key);
-  const show = (c: number | undefined): Shown | null => { const v = c == null ? "" : val(cells[r]?.[c]); return v ? { value: v, cell: cellName(r, c!) } : null; }, one = (key: string) => by(key).map(show).find(Boolean) ?? null;
+  const show = (c: number | undefined): Shown | null => { const v = c == null ? "" : val(cells[r]?.[c]); return v ? { value: v, cell: cellOf(c!) } : null; }, one = (key: string) => by(key).map(show).find(Boolean) ?? null;
   const specs: Preview["specs"] = [], push = (label: string, value: string, cell: string) => { if (value && !specs.some((s) => fold(s.label) === fold(label))) specs.push({ label, value, cell }); };
   for (const [key, label, unit] of [["widthCm", "Πλάτος", "εκ."], ["heightCm", "Ύψος", "εκ."], ["lengthCm", "Βάθος", "εκ."], ["weightKg", "Βάρος", "κιλά"]]) { const x = one(`field:${key}`), n = x && parseMeasure(x.value); if (x) push(label, n && !unitOf(x.value) ? `${gr(n)} ${unit}` : x.value, x.cell); }
   for (const c of cs) {
-    const x = columns[c], v = val(cells[r]?.[c]), cell = cellName(r, c); if (!v) continue;
+    const x = columns[c], v = val(cells[r]?.[c]), cell = cellOf(c); if (!v) continue;
     if (x.kind === "composite" && x.decode) for (const [k, n] of Object.entries(decodeComposite(v, x.decode, { "field:widthCm": "cm", "field:heightCm": "cm", "field:lengthCm": "cm" }).values)) push(AXIS[axisOf(k)]?.[0] ?? "Διάσταση", `${gr(Number(n))} εκ.`, cell);
     if (x.kind === "spec") push(x.label, canonValue(x.label, v).value, cell);
     if (x.kind === "specCell") for (const p of parseSpecCell(v).pairs) push(p.label, canonValue(p.label, p.value).value, cell);
   }
   const months = one("field:guaranteeMonths"); if (months) push("Εγγύηση", /\p{L}/u.test(months.value) ? months.value : `${months.value} μήνες`, months.cell);
-  const photos = by("media:image").flatMap((c) => urlsOf(val(cells[r]?.[c])).filter((u) => t.links?.[u]?.ok !== false).map((url) => ({ url, cell: cellName(r, c) })));
+  const photos = by("media:image").flatMap((c) => urlsOf(val(cells[r]?.[c])).filter((u) => t.links?.[u]?.ok !== false).map((url) => ({ url, cell: cellOf(c) })));
   const name = one("field:name") ?? (ref ? { value: ref.title, cell: "" } : null), desc = one("field:descText"), category = by("category").map(show).filter(Boolean).at(-1) ?? null, price = one("rrp");
   const has = (l: string) => specs.some((s) => s.label === l), energy = !!category && hasEnergyLabel(category.value);
   const want: [boolean, string][] = [
@@ -466,7 +470,7 @@ export function previewRow(t: Pick<Table, "cells" | "headerRow" | "columns" | "l
   ];
   return {
     r, name, model: one("field:factoryCode"), barcode: one("field:barcode"), price, brand: one("brand") ?? (ref?.brand ? { value: ref.brand, cell: "" } : null), category, desc, photos, specs,
-    line: cs.map((c) => ({ cell: cellName(r, c), head: head(c), label: columnLabel(columns[c]), value: val(cells[r]?.[c]) })), miss: want.filter(([ok]) => !ok).map(([, s]) => s), have: want.filter(([ok]) => ok).length, of: want.length,
+    line: cs.map((c) => ({ cell: cellOf(c), head: head(c), label: columnLabel(columns[c]), value: val(cells[r]?.[c]) })), miss: want.filter(([ok]) => !ok).map(([, s]) => s), have: want.filter(([ok]) => ok).length, of: want.length,
   };
 }
 
