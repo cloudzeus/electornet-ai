@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Ban, BellRing, Check, CircleDashed, Eye, FileText, Images, Inbox, LifeBuoy, MailX, MailQuestionMark, Pencil, PhoneCall, Receipt, type LucideIcon } from "lucide-react";
+import { Ban, BellRing, Check, CircleDashed, Eye, FileText, Images, Inbox, LifeBuoy, MailX, MailQuestionMark, PackagePlus, Pencil, PhoneCall, Receipt, type LucideIcon } from "lucide-react";
 import { Callout, focusRing } from "@/components/synergaton/ui";
 import { KIND_LABEL, STATUS_LABEL, type Need, type NeedKind } from "@/lib/suppliers/core";
 import type { Why } from "@/lib/suppliers/board";
 
 /** Κοινά κομμάτια των οθονών της Διαχείρισης Προμηθειών. Χρώμα πάντα μαζί με εικονίδιο και λέξη. */
-export const KIND_ICON: Record<NeedKind, LucideIcon> = { prices: Receipt, photos: Images, content: FileText };
+export const KIND_ICON: Record<NeedKind, LucideIcon> = { prices: Receipt, photos: Images, content: FileText, new: PackagePlus };
 export const field = `rounded-lg border border-eu-line bg-white px-3 min-h-11 text-[length:var(--fs-14)] text-eu-ink w-full ${focusRing}`;
 export const box = "grid content-start gap-3 rounded-2xl border border-eu-line bg-white p-4 min-w-0";
 export const h3 = "m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-17)]";

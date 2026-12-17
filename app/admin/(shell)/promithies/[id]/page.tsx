@@ -11,7 +11,7 @@ import { btn, focusRing, Meter } from "@/components/synergaton/ui";
 import { can } from "@/lib/rbac/permissions";
 import { requirePermission } from "@/lib/rbac/guard";
 import { loadCard, whyOf, type Card, type Why } from "@/lib/suppliers/board";
-import { addDays, addWorkingDays, dayOf, KIND_LABEL, mb, photosText, products, turnOf, type NeedKind } from "@/lib/suppliers/core";
+import { addDays, addWorkingDays, dayOf, hasPrices, KIND_LABEL, mb, photosText, products, turnOf, type NeedKind } from "@/lib/suppliers/core";
 import { mailMode } from "@/lib/suppliers/mail";
 import { staffPhotos } from "@/lib/suppliers/photos";
 import { staffTrials, stuckRequests } from "@/lib/suppliers/trials";
@@ -52,7 +52,7 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
             <h3 className={h3}>Αρχεία</h3>
             <ul className="m-0 grid list-none gap-2 p-0">
               {r.files.map((f) => {
-                const Icon = KIND_ICON[f.kind as NeedKind] ?? KIND_ICON.content, locked = f.kind === "prices" && !canPrices;
+                const Icon = KIND_ICON[f.kind as NeedKind] ?? KIND_ICON.content, locked = hasPrices(f.kind) && !canPrices;
                 return (
                   <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-eu-line p-3">
                     <Icon className="size-5 text-eu-blue" aria-hidden />

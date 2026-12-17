@@ -22,7 +22,7 @@ export async function finishFacts(id: string) {
   const what = [sent.kinds.includes("prices") ? "τιμές" : "", withPhotos.length ? "φωτογραφίες" : "", sent.kinds.includes("content") ? "περιγραφές" : ""].filter(Boolean);
   return {
     count: shown.length, left: sent.left, /** φωτογραφίες που δεν έχουμε αποφασίσει */ waiting: counts.sent,
-    what: what.length > 1 ? `${what.slice(0, -1).join(", ")} και ${what.at(-1)}` : what[0] ?? "τιμές",
+    what: what.length > 1 ? `${what.slice(0, -1).join(", ")} και ${what.at(-1)}` : what[0] ?? (sent.kinds.includes("new") ? "" : "τιμές"),
     items: pics.map((p) => ({ title: p.title, brand: p.brand?.name ?? "", image: p.media[0].emailUrl ?? p.media[0].thumbUrl ?? p.media[0].url, price: Number(p.price), href: `/proion/${p.slug}` })),
   };
 }

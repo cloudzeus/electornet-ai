@@ -3568,7 +3568,7 @@ model SupplierRequest {
   supplier       Supplier          @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   /// ίδιο για όσα αιτήματα στάλθηκαν μαζί· με τον προμηθευτή μοναδικό → το διπλό πάτημα δεν στέλνει δεύτερη πρόσκληση
   batchId        String
-  /// [{ kind: prices | photos | content, count? }]
+  /// [{ kind: prices | photos | content | new, count? }]
   needs          Json
   message        String?
   dueAt          DateTime

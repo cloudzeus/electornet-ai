@@ -14,11 +14,12 @@ import { dropped, PhotoButtons, UploadResult, UploadState, usePhotoUpload } from
 
 export interface PortalFile { id: string; kind: string; name: string; size: number | null; url: string | null; byName: string; mine: boolean; /** προϊόντα, όταν βγήκε από έλεγχο */ rows: number | null }
 export interface PortalTest { id: string; kind: string; name: string; sheet: string | null; total: number; ready: number; sent: number }
-const ASK: Record<NeedKind, string> = { prices: "Ανεβάστε τον τιμοκατάλογο", photos: "", content: "Ανεβάστε το αρχείο" };
+const ASK: Record<NeedKind, string> = { prices: "Ανεβάστε τον τιμοκατάλογο", photos: "", content: "Ανεβάστε το αρχείο", new: "Ανεβάστε λίστα ή κατάλογο" };
 const TIP: Record<NeedKind, string> = {
   prices: "Το δικό σας Excel ή XML, όπως είναι. Σας δείχνουμε τι καταλάβαμε και πώς θα φαίνονται τα προϊόντα, πριν μας το στείλετε.",
   photos: "Ολόκληρο φάκελο ή ZIP, όσο μεγάλος κι αν είναι. Βρίσκουμε μόνοι μας σε ποιο προϊόν πάει η καθεμία.",
   content: "Κατεβάστε το Excel μας με τα προϊόντα σας ήδη γραμμένα. Κίτρινα είναι μόνο όσα λείπουν.",
+  new: "Κωδικοί σας που λείπουν από τη γκάμα μας ή μοντέλα που έρχονται. Τα βλέπουμε για τα καταστήματά μας και για το euronics.gr. Αρκεί μια λίστα με κωδικό, όνομα και τιμή, ή ο κατάλογος που έχετε έτοιμο.",
 };
 
 /** Excel, CSV και XML περνούν πρώτα από έλεγχο· τα υπόλοιπα μπαίνουν κατευθείαν στο αίτημα. */
@@ -108,7 +109,7 @@ function NeedRow({ requestId, base, need, files, tests, photos, canUpload }: { r
           {shots.at ? <UploadState up={shots} /> : up ? <div role="status" className="grid gap-2"><p className="m-0 flex items-center gap-2 break-all font-bold text-eu-ink text-[length:var(--fs-15)]"><Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />{up.pct < 100 ? `Ανεβαίνει: ${up.name}, ${up.pct}%` : `Διαβάζουμε: ${up.name}`}</p><ProgressLine pct={up.pct} /></div> : (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               {pics ? <PhotoButtons up={shots} primary={!given && !files.length} /> : <button type="button" onClick={() => input.current?.click()} className={btn(files.length || tests.length ? "secondary" : "primary")}><FileUp className="size-5" aria-hidden />{files.length || tests.length ? "Προσθέστε κι άλλο" : ASK[need.kind]}</button>}
-              {need.kind !== "photos" && <a href={`/api/promitheftes/excel?id=${requestId}`} className={btn("ghost")}><Download className="size-5" aria-hidden />Excel με τα προϊόντα σας</a>}
+              {!pics && need.kind !== "new" && <a href={`/api/promitheftes/excel?id=${requestId}`} className={btn("ghost")}><Download className="size-5" aria-hidden />Excel με τα προϊόντα σας</a>}
               <button type="button" aria-expanded={url !== null} onClick={() => setUrl(url === null ? "" : null)} className={btn("ghost")}><Link2 className="size-5" aria-hidden />Στείλτε σύνδεσμο</button>
             </div>
           )}

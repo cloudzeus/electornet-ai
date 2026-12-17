@@ -17,10 +17,13 @@ export const fixText = (status: string, askedAt: Date | null, messages: { fromSu
   (status === "needs-fix" && askedAt ? messages.find((m) => !m.fromSupplier && m.createdAt >= askedAt)?.text : null) ?? null;
 export const turnOf = (status: string): "us" | "supplier" | "none" => (["draft", "submitted"].includes(status) ? "us" : CAN_UPLOAD.includes(status) ? "supplier" : "none");
 
-export const KINDS = ["prices", "photos", "content"] as const;
+/** «new»: προϊόντα που δεν έχουμε ακόμη, για τα καταστήματα και το eshop */
+export const KINDS = ["prices", "photos", "content", "new"] as const;
 export type NeedKind = (typeof KINDS)[number];
 export interface Need { kind: NeedKind; count?: number }
-export const KIND_LABEL: Record<NeedKind, string> = { prices: "Τιμοκατάλογος", photos: "Φωτογραφίες", content: "Περιγραφές και χαρακτηριστικά" };
+export const KIND_LABEL: Record<NeedKind, string> = { prices: "Τιμοκατάλογος", photos: "Φωτογραφίες", content: "Περιγραφές και χαρακτηριστικά", new: "Νέα προϊόντα" };
+/** Έχει χονδρικές μέσα: το ανοίγει μόνο όποιος βλέπει χονδρικές τιμές, και το στέλνει όποιος στέλνει τιμές. */
+export const hasPrices = (kind: string) => kind === "prices" || kind === "new";
 export const SENDS_LABEL: Record<string, string> = { all: "Όλα", prices: "Τιμές", photos: "Φωτογραφίες και κείμενα" };
 
 /** κάθε πότε αλλάζει το XML του προμηθευτή */
@@ -36,15 +39,16 @@ export const PHOTO_NO = ["Έχει λόγια ή λογότυπα πάνω", "Ε
 export function needText(n: Need): string {
   if (n.kind === "prices") return n.count ? `Τιμές και διαθεσιμότητα για ${products(n.count)} σας` : "Τιμές και διαθεσιμότητα για τα προϊόντα σας";
   if (n.kind === "photos") return n.count ? `Καθαρές φωτογραφίες για ${products(n.count)} που έχουν λίγες ή μικρές` : "Καθαρές φωτογραφίες των προϊόντων σας";
+  if (n.kind === "new") return "Νέα προϊόντα σας που δεν έχουμε ακόμη";
   return n.count ? `Περιγραφή ή χαρακτηριστικά για ${products(n.count)} που έχουν ελλιπή` : "Περιγραφές και χαρακτηριστικά των προϊόντων σας";
 }
 
 export interface Gaps { products: number; fewPhotos: number; smallPhotos: number; weakText: number; fewSpecs: number }
-/** Ό,τι δεν λείπει από τον προμηθευτή δεν του το ζητάμε. Χωρίς μέτρηση (gaps = null) ζητάμε χωρίς αριθμό. */
+/** Ό,τι δεν λείπει από τον προμηθευτή δεν του το ζητάμε. Χωρίς μέτρηση (gaps = null) και για τα νέα προϊόντα ζητάμε χωρίς αριθμό. */
 export function needsFor(kinds: NeedKind[], g: Gaps | null): Need[] {
   if (!g) return kinds.map((kind) => ({ kind }));
   const count = { prices: g.products, photos: Math.max(g.fewPhotos, g.smallPhotos), content: Math.max(g.weakText, g.fewSpecs) };
-  return kinds.filter((k) => count[k] > 0).map((kind) => ({ kind, count: count[kind] }));
+  return kinds.flatMap((kind): Need[] => (kind === "new" ? [{ kind }] : count[kind] > 0 ? [{ kind, count: count[kind] }] : []));
 }
 
 export const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
@@ -111,7 +115,7 @@ export const needsCall = (s: ReminderState, today: string) => waits(s) && s.remi
 // ---------- Παραλήπτες ----------
 export function recipientsFor<T extends { sends: string; active: boolean }>(contacts: T[], kinds: string[]): T[] {
   const live = contacts.filter((c) => c.active);
-  const hit = live.filter((c) => c.sends === "all" || (c.sends === "prices" ? kinds.includes("prices") : kinds.some((k) => k !== "prices")));
+  const hit = live.filter((c) => c.sends === "all" || kinds.some((k) => hasPrices(k) === (c.sends === "prices")));
   return hit.length ? hit : live;
 }
 

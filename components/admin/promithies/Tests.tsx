@@ -7,7 +7,7 @@ import { openHub, suggest, unsuggest } from "@/app/admin/(shell)/promithies/acti
 import { btn, focusRing } from "@/components/synergaton/ui";
 import { sx } from "@/components/ui/sx";
 import type { StaffTrial } from "@/lib/suppliers/trials";
-import { EVERY } from "@/lib/suppliers/core";
+import { EVERY, hasPrices } from "@/lib/suppliers/core";
 import { label, Msg, useRun } from "./CardActions";
 import { box, field, h3, small, when } from "./ui";
 
@@ -52,7 +52,7 @@ export function Tests({ id, tests, stuck, canWrite, canImport, canPrices, open }
     <section data-help="suppliers.tests" className={box}>
       <div><h3 className={h3}>Δοκιμές αρχείου</h3><p className={`m-0 ${stuck ? "font-bold text-[#8a5a0f] text-[length:var(--fs-15)]" : small}`}>{headline(tests, stuck)}</p></div>
       <Bars tests={tests} on={t.id} pick={(x) => { pick(x); setAll(false); setForm(false); }} />
-      {t.url && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-eu-chip p-3"><CodeXml className="size-5 shrink-0 text-eu-blue" aria-hidden /><p className="m-0 min-w-0 flex-[1_1_18rem] text-eu-ink-2 text-[length:var(--fs-14)]"><b className="text-eu-ink">Το διαβάσαμε από σύνδεσμο.</b> {t.every ? `Λέει ότι αλλάζει ${EVERY[t.every]?.toLowerCase()}. ` : ""}Όταν είναι σωστό, ρύθμισέ το μία φορά και θα διαβάζεται μόνο του.</p>{canImport && t.feed && (t.kind !== "prices" || canPrices) && <Link href={`/admin/catalog/templates/xml?dokimi=${t.id}`} className={btn("secondary", "sm")}>Ρύθμισε μόνιμη ανάγνωση</Link>}</div>}
+      {t.url && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-eu-chip p-3"><CodeXml className="size-5 shrink-0 text-eu-blue" aria-hidden /><p className="m-0 min-w-0 flex-[1_1_18rem] text-eu-ink-2 text-[length:var(--fs-14)]"><b className="text-eu-ink">Το διαβάσαμε από σύνδεσμο.</b> {t.every ? `Λέει ότι αλλάζει ${EVERY[t.every]?.toLowerCase()}. ` : ""}Όταν είναι σωστό, ρύθμισέ το μία φορά και θα διαβάζεται μόνο του.</p>{canImport && t.feed && (!hasPrices(t.kind) || canPrices) && <Link href={`/admin/catalog/templates/xml?dokimi=${t.id}`} className={btn("secondary", "sm")}>Ρύθμισε μόνιμη ανάγνωση</Link>}</div>}
       {t.open.length > 0 ? (
         <div>
           <table className="w-full table-fixed border-collapse text-[length:var(--fs-14)]">

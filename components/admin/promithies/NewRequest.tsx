@@ -9,11 +9,11 @@ import { MailFrame } from "./MailFrame";
 import { box, field, h3, KIND_ICON, small } from "./ui";
 
 export interface Pick { id: string; name: string; brands: string[]; gaps: Gaps | null; emails: string[]; open: { id: string; number: string } | null }
-const HINT: Record<NeedKind, string> = { prices: "Χονδρική, λιανική, διαθεσιμότητα", photos: "Σε όσα έχουν λιγότερες από 3 ή κάτω από 800 pixel", content: "Σε όσα έχουν μικρή περιγραφή ή λιγότερα από 5 χαρακτηριστικά" };
+const HINT: Record<NeedKind, string> = { prices: "Χονδρική, λιανική, διαθεσιμότητα", photos: "Σε όσα έχουν λιγότερες από 3 ή κάτω από 800 pixel", content: "Σε όσα έχουν μικρή περιγραφή ή λιγότερα από 5 χαρακτηριστικά", new: "Κωδικοί που δεν έχουμε, για τα καταστήματα και το eshop" };
 type Done = { supplier: string; id?: string; error?: string }[];
 
 export function NewRequest({ suppliers, minDay, startDay, startPick, nonce, live, testEmail, reminders }: { suppliers: Pick[]; minDay: string; startDay: string; startPick: string | null; nonce?: string; live: boolean; testEmail: string | null; reminders: boolean }) {
-  const [kinds, setKinds] = useState<NeedKind[]>(["prices"]);
+  const [kinds, setKinds] = useState<NeedKind[]>(["prices", "new"]);
   const [dueDay, setDue] = useState(startDay);
   const [auto, setAuto] = useState(true);
   const [message, setMessage] = useState("");
@@ -57,7 +57,7 @@ export function NewRequest({ suppliers, minDay, startDay, startPick, nonce, live
       <div className="grid gap-4">
         <section data-help="suppliers.new.what" className={box}>
           <h3 className={h3}>1. Τι ζητάμε και μέχρι πότε</h3>
-          <div className="grid gap-2 @3xl:grid-cols-3">
+          <div className="grid gap-2 @3xl:grid-cols-2">
             {KINDS.map((k) => { const Icon = KIND_ICON[k], on = kinds.includes(k); return (
               <label key={k} className={`grid cursor-pointer grid-cols-[auto_1fr] gap-x-3 rounded-xl border-2 p-3 transition-colors duration-150 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-eu-blue/40 ${on ? "border-eu-blue bg-eu-chip" : "border-eu-line hover:border-eu-blue/50"}`}>
                 <input type="checkbox" className="mt-0.5 size-5 accent-eu-blue" checked={on} onChange={(e) => setKinds((p) => (e.target.checked ? KINDS.filter((x) => x === k || p.includes(x)) : p.filter((x) => x !== k)))} />
@@ -69,7 +69,7 @@ export function NewRequest({ suppliers, minDay, startDay, startPick, nonce, live
             <label className={label}>Προθεσμία<input type="date" value={dueDay} min={minDay} onChange={(e) => setDue(e.target.value)} className={field} /></label>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-eu-ink-2 text-[length:var(--fs-14)]"><input type="checkbox" className="size-5 shrink-0 accent-eu-blue" checked={auto} onChange={(e) => setAuto(e.target.checked)} /><span>Υπενθύμιση μόνη της, τρεις ημέρες πριν, την ημέρα και τρεις μετά.{auto && !reminders && <b className="block text-[#8a5a0f]">Είναι κλειστή για όλους στις Ρυθμίσεις αποστολής.</b>}</span></label>
           </div>
-          <label className={label}>Δικό σου μήνυμα (προαιρετικό)<textarea value={message} maxLength={2000} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder="π.χ. Θα θέλαμε και τις τιμές των νέων μοντέλων του Ιανουαρίου." className={`${field} py-2`} /></label>
+          <label className={label}>Δικό σου μήνυμα (προαιρετικό)<textarea value={message} maxLength={2000} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder="π.χ. Μας ενδιαφέρουν ιδιαίτερα τα στενά πλυντήρια, έως 45 εκ." className={`${field} py-2`} /></label>
         </section>
 
         <section data-help="suppliers.new.who" className={box}>
@@ -90,7 +90,7 @@ export function NewRequest({ suppliers, minDay, startDay, startPick, nonce, live
                     {no ? <p className="m-0 text-[length:var(--fs-14)]">{s.open ? <Link href={`/admin/promithies/${s.open.id}`} className="font-bold text-eu-blue underline">{no} ({s.open.number})</Link> : no === "Λείπει email" ? <Link href={`/admin/promithies/promitheutes?q=${encodeURIComponent(s.name)}`} className="font-bold text-[#b3261e] underline">Λείπει email, συμπλήρωσέ το</Link> : <span className="text-eu-muted">{no}</span>}</p>
                       : on && <button type="button" onClick={() => setFocus(s.id)} className={`min-h-9 font-bold text-eu-blue text-[length:var(--fs-14)] underline ${focusRing}`}>{sample === s.id ? "Βλέπεις το email του δεξιά" : "Δες το email του"}</button>}
                   </div>
-                  {!no && g && <dl className="m-0 col-start-2 grid content-center gap-1.5 @3xl:col-start-3">{need.map((n) => <div key={n.kind} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-[length:var(--fs-14)]"><dt className="text-eu-ink-3">{KIND_LABEL[n.kind]}</dt><dd className="m-0 font-bold text-eu-ink tabular-nums">{n.kind === "prices" ? g.products : `${n.count} από ${g.products}`}</dd>{n.kind !== "prices" && <div className="col-span-2"><Meter size="sm" value={n.count ?? 0} max={g.products} tone="blue" label={`${KIND_LABEL[n.kind]}: λείπουν σε ${n.count} από ${g.products}`} /></div>}</div>)}</dl>}
+                  {!no && g && <dl className="m-0 col-start-2 grid content-center gap-1.5 @3xl:col-start-3">{need.filter((n) => n.count).map((n) => <div key={n.kind} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-[length:var(--fs-14)]"><dt className="text-eu-ink-3">{KIND_LABEL[n.kind]}</dt><dd className="m-0 font-bold text-eu-ink tabular-nums">{n.kind === "prices" ? g.products : `${n.count} από ${g.products}`}</dd>{n.kind !== "prices" && <div className="col-span-2"><Meter size="sm" value={n.count ?? 0} max={g.products} tone="blue" label={`${KIND_LABEL[n.kind]}: λείπουν σε ${n.count} από ${g.products}`} /></div>}</div>)}</dl>}
                 </li>
               );
             })}

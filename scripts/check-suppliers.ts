@@ -258,6 +258,16 @@ async function main() {
   assert.equal(ws.rowCount, 13); assert.equal(head[0], "Κωδικός είδους"); assert.ok(head.includes("Λιανική με ΦΠΑ (€)"));
   assert.ok(String(ws.getCell("B2").value).startsWith("0"), "το barcode κρατά το μηδέν μπροστά"); assert.equal(ws.getRow(2).getCell(head.indexOf("Χονδρική χωρίς ΦΠΑ (€)") + 1).value, null); step("Excel: όλα τα προϊόντα του, καμία δική μας τιμή, barcode ως κείμενο");
 
+  // ---------- νέα προϊόντα, από προμηθευτή που δεν του λείπει τίποτα ----------
+  const sentBefore = mails.length, mn = await R.createRequests({ ...input, batchId: "batch-0008", supplierIds: [D.id], kinds: ["photos", "new"] }, me); assert.ok(mn.ok && mn.results[0].id);
+  const rn = mn.results[0].id!, ud = { name: "Επαφή 4", email: "d@example.test", supplierIds: [D.id] }, { hasPrices } = await import("../lib/suppliers/core");
+  assert.deepEqual((await db.supplierRequest.findUniqueOrThrow({ where: { id: rn } })).needs, [{ kind: "new" }]); assert.equal(mails.length, sentBefore + 1);
+  const tn = await T.startTrial(ud, { requestId: rn, kind: "new", name: "Νέα μοντέλα.xlsx", data: await book([["Barcode", "Μοντέλο", "Ονομασία", "Χονδρική"], [ean(700), "NEO-700", "Πλυντήριο ρούχων NEO-700", 310], [ean(701), "NEO-701", "Πλυντήριο ρούχων NEO-701", 330]]) }); assert.ok(tn.ok);
+  const vn = (await T.loadTrial(ud, rn, tn.id))!; assert.deepEqual([vn.total, vn.known, vn.ready], [2, 0, 2]); assert.ok((await T.submitTrial(ud, tn.id, "")).ok);
+  const fn = await db.supplierFile.findFirstOrThrow({ where: { requestId: rn } }); assert.deepEqual([fn.kind, fn.rows, hasPrices(fn.kind)], ["new", 2, true]);
+  assert.equal((await K.finishFacts(rn)).what, ""); // όχι «με τις νέες τιμές» για προϊόντα που μόλις μπήκαν
+  step("νέα προϊόντα: ζητιούνται και όταν δεν λείπει τίποτα, οι άγνωστοι κωδικοί περνούν, το αρχείο μένει κλειδωμένο όπως ο τιμοκατάλογος");
+
   // ---------- συγχρονισμός SoftOne, με ψεύτικες απαντήσεις (Windows-1253, όπως οι πραγματικές) ----------
   Object.assign(process.env, { S1_URL: "http://s1.test/s1services", S1_APP_ID: "1", S1_USERNAME: "dokimi", S1_PASSWORD: "dokimi" });
   const iconv = (await import("iconv-lite")).default, realFetch = globalThis.fetch, asked: string[] = [];

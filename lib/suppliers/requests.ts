@@ -28,7 +28,7 @@ export function stateOf(r: { status: string; remindersOn: boolean; dueAt: Date; 
 export const full = { supplier: { include: { contacts: true } } } as const;
 type Full = Prisma.SupplierRequestGetPayload<{ include: typeof full }>;
 const needsOf = (r: { needs: Prisma.JsonValue }) => r.needs as unknown as Need[];
-const ownerName = async (r: { ownerId: string | null }) => (r.ownerId ? (await db.staff.findUnique({ where: { id: r.ownerId }, select: { name: true } }))?.name : null) ?? "Τμήμα προϊόντων";
+export const ownerName = async (r: { ownerId: string | null }) => (r.ownerId ? (await db.staff.findUnique({ where: { id: r.ownerId }, select: { name: true } }))?.name : null) ?? "Τμήμα προϊόντων";
 
 /** Στέλνει το ίδιο email σε όσους αφορά. Επιτυχία = έφυγε τουλάχιστον ένα. */
 export async function toContacts(r: Full, send: (c: { name: string | null; email: string }, url: string) => Promise<{ ok: true } | { ok: false; error: string }>): Promise<Result> {

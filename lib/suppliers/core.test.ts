@@ -80,6 +80,8 @@ test("needsFor: μόνο ό,τι λείπει, με αριθμούς", () => {
   assert.deepEqual(needsFor(["prices", "photos", "content"], g), [{ kind: "prices", count: 36 }, { kind: "photos", count: 8 }, { kind: "content", count: 4 }]);
   assert.deepEqual(needsFor(["photos"], { ...g, fewPhotos: 0, smallPhotos: 0 }), []);
   assert.deepEqual(needsFor(["prices"], null), [{ kind: "prices" }]);
+  // τα νέα προϊόντα δεν μετριούνται: ζητιούνται και από όποιον δεν του λείπει τίποτα
+  assert.deepEqual(needsFor(["photos", "new"], { ...g, fewPhotos: 0, smallPhotos: 0 }), [{ kind: "new" }]);
 });
 
 test("recipientsFor: τιμές στις πωλήσεις, φωτογραφίες στο marketing, αλλιώς όλοι", () => {
@@ -87,6 +89,7 @@ test("recipientsFor: τιμές στις πωλήσεις, φωτογραφίε�
   assert.deepEqual(recipientsFor(c, ["prices"]).map((x) => x.email), ["a"]);
   assert.deepEqual(recipientsFor(c, ["prices", "photos"]).map((x) => x.email), ["a", "b"]);
   assert.deepEqual(recipientsFor([c[1]], ["prices"]).map((x) => x.email), ["b"]);
+  assert.deepEqual(recipientsFor(c, ["new"]).map((x) => x.email), ["a"]); // έχει τιμές μέσα
 });
 
 const bytes = (...b: number[]) => Uint8Array.from([...b, ...new Array(16).fill(0)]);

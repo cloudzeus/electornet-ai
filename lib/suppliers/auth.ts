@@ -13,7 +13,7 @@ import { readLink } from "./token";
 export const OTP_MIN = 10;
 const TRIES = 5, PER_EMAIL = 5, PER_IP = 30, WINDOW = 15 * 60_000;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-const EXPIRED = "Ο κωδικός έληξε ή χρησιμοποιήθηκε. Ζητήστε νέο.";
+const EXPIRED = "Αυτός ο κωδικός δεν ισχύει πια. Πατήστε το κουμπί και θα σας στείλουμε αμέσως καινούργιο.";
 
 type Start = { ok: true; challengeId: string; masked: string } | { ok: false; error: string };
 
@@ -22,7 +22,7 @@ export async function startSupplierLogin(input: { email?: string; link?: string 
   const typed = (input.email ?? "").trim().toLowerCase();
   const where = link ? { id: link.contactId, active: true } : typed ? { email: typed, active: true } : null;
   const contact = where && (await db.supplierContact.findFirst({ where, include: { supplier: { select: { name: true } } } }));
-  if (input.link && !contact) return { ok: false, error: "Ο σύνδεσμος δεν ισχύει πια. Γράψτε το email σας για να σας στείλουμε κωδικό." };
+  if (input.link && !contact) return { ok: false, error: "Ο σύνδεσμος της πρόσκλησης δεν ισχύει πια, αλλά μπορείτε να μπείτε κανονικά με το email σας." };
   const email = contact?.email ?? typed;
   if (!email) return { ok: false, error: "Γράψτε το email σας." };
 
@@ -30,7 +30,7 @@ export async function startSupplierLogin(input: { email?: string; link?: string 
   const ip = ((await headers()).get("x-forwarded-for") ?? "").split(",").at(-1)?.trim() || null;
   const since = { gte: new Date(Date.now() - WINDOW) };
   const [mine, fromIp] = await Promise.all([db.supplierToken.count({ where: { email, createdAt: since } }), ip ? db.supplierToken.count({ where: { ip, createdAt: since } }) : 0]);
-  if (mine >= PER_EMAIL || fromIp >= PER_IP) return { ok: false, error: "Ζητήθηκαν πολλοί κωδικοί. Δοκιμάστε ξανά σε 15 λεπτά." };
+  if (mine >= PER_EMAIL || fromIp >= PER_IP) return { ok: false, error: "Σας έχουμε στείλει ήδη αρκετούς κωδικούς. Κοιτάξτε τον τελευταίο στο email σας, ή δοκιμάστε ξανά σε 15 λεπτά." };
 
   const challengeId = randomBytes(24).toString("base64url"), code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   // άγνωστο email: ίδια γραμμή, ίδια απάντηση, κανένα email — δεν φαίνεται ποιοι είναι προμηθευτές μας
@@ -57,7 +57,7 @@ export async function finishSupplierLogin(challengeId: string, code: string): Pr
   const t = await db.supplierToken.findUniqueOrThrow({ where: { tokenHash } });
   if (!/^\d{6}$/.test(code) || !(await bcrypt.compare(code, t.codeHash))) {
     const left = TRIES - t.attempts;
-    return left > 0 ? { ok: false, error: `Λάθος κωδικός. ${left === 1 ? "Μένει 1 προσπάθεια" : `Μένουν ${left} προσπάθειες`}.` } : { ok: false, error: "Πολλές λάθος προσπάθειες. Ζητήστε νέο κωδικό.", restart: true };
+    return left > 0 ? { ok: false, error: `Ο κωδικός δεν ταιριάζει με αυτόν που σας στείλαμε. Κοιτάξτε τον ξανά στο email, έχετε ακόμη ${left === 1 ? "1 προσπάθεια" : `${left} προσπάθειες`}.` } : { ok: false, error: "Πολλές λάθος προσπάθειες. Ζητήστε νέο κωδικό.", restart: true };
   }
   const used = await db.supplierToken.updateMany({ where: live, data: { usedAt: new Date() } });
   const known = used.count ? await db.supplierContact.updateMany({ where: { email: t.email, active: true }, data: { lastLoginAt: new Date() } }) : used;

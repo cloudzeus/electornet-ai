@@ -7,7 +7,7 @@ import Image from "@/components/ui/Image";
 import { getSupplierUser, supplierBase } from "@/lib/suppliers/session";
 
 /** Επάνω μπάρα και περιεχόμενο. Ο οδηγός ανοίγει και χωρίς είσοδο, γι’ αυτό ο χρήστης είναι προαιρετικός. */
-export async function Shell({ on, children }: { on: "aitimata" | "odigos"; children: ReactNode }) {
+export async function Shell({ on, children }: { on: "aitimata" | "odigos" | "eisodos"; children: ReactNode }) {
   const [u, base] = await Promise.all([getSupplierUser(), supplierBase()]);
   const item = (active: boolean) => `inline-flex min-h-11 items-center gap-2 rounded-full px-3 font-bold text-[length:var(--fs-14)] sm:px-4 ${focusRing} ${active ? "bg-white text-eu-navy" : "text-white hover:bg-white/10"}`;
   return (
@@ -22,7 +22,7 @@ export async function Shell({ on, children }: { on: "aitimata" | "odigos"; child
           <nav aria-label="Μενού" className="flex flex-wrap items-center gap-1">
             {u && <Link href={base || "/"} aria-current={on === "aitimata" ? "page" : undefined} className={item(on === "aitimata")}><ListChecks className="size-4" aria-hidden />Αιτήματα</Link>}
             <Link href={`${base}/odigos`} aria-current={on === "odigos" ? "page" : undefined} className={item(on === "odigos")}><BookOpen className="size-4" aria-hidden />Οδηγός</Link>
-            {u ? <form action={logout}><button type="submit" className={`${item(false)} cursor-pointer`}><LogOut className="size-4" aria-hidden />Έξοδος</button></form> : <Link href={`${base}/eisodos`} className={item(false)}><LogIn className="size-4" aria-hidden />Είσοδος</Link>}
+            {u ? <form action={logout}><button type="submit" className={`${item(false)} cursor-pointer`}><LogOut className="size-4" aria-hidden />Έξοδος</button></form> : on !== "eisodos" && <Link href={`${base}/eisodos`} className={item(false)}><LogIn className="size-4" aria-hidden />Είσοδος</Link>}
           </nav>
         </div>
       </header>

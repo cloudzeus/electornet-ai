@@ -8,6 +8,7 @@ import { brandOptions, categoryOptions, markOptions, unitOptions } from "@/lib/c
 import { NO_GROUP_HINT } from "@/lib/catalog/foreign-import/plan-core";
 import { supplierCards } from "@/lib/catalog/xml-import/suppliers";
 import { getSettings } from "@/lib/cms/settings-server";
+import { hasPrices } from "@/lib/suppliers/core";
 import { XmlImportWizard } from "@/components/admin/catalog/xml/XmlImportWizard";
 
 export const metadata = { title: "XML προμηθευτές" };
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 export default async function XmlImportPage({ searchParams }: { searchParams: Promise<{ dokimi?: string | string[] }> }) {
   const user = await requirePermission("catalog.products.write"), { dokimi } = await searchParams;
   // «Ρύθμισε μόνιμη ανάγνωση» από τη Διαχείριση Προμηθειών: η διεύθυνση διαβάζεται από τη βάση, ποτέ από το link
-  const test = typeof dokimi === "string" && can(user.permissions, "suppliers.read") ? await db.supplierTest.findUnique({ where: { id: dokimi }, select: { url: true, kind: true, request: { select: { supplier: { select: { id: true, name: true } } } } } }) : null, from = test?.url && (test.kind !== "prices" || can(user.permissions, "suppliers.prices")) ? { supplierId: test.request.supplier.id, url: test.url, name: test.request.supplier.name } : null;
+  const test = typeof dokimi === "string" && can(user.permissions, "suppliers.read") ? await db.supplierTest.findUnique({ where: { id: dokimi }, select: { url: true, kind: true, request: { select: { supplier: { select: { id: true, name: true } } } } } }) : null, from = test?.url && (!hasPrices(test.kind) || can(user.permissions, "suppliers.prices")) ? { supplierId: test.request.supplier.id, url: test.url, name: test.request.supplier.name } : null;
   const [cards, brands, categories, units, marks, writeOn, settings] = await Promise.all([
     supplierCards(from?.name ?? ""),
     brandOptions(),

@@ -7,7 +7,7 @@ import { audit } from "@/lib/rbac/audit";
 import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { gapsCached } from "@/lib/suppliers/board";
-import { EMAIL_RE, KINDS, needsFor, SENDS_LABEL, type NeedKind } from "@/lib/suppliers/core";
+import { EMAIL_RE, hasPrices, KINDS, needsFor, SENDS_LABEL, type NeedKind } from "@/lib/suppliers/core";
 import { addNote, changePlan, closeRequest, createRequests, dueDate, longDay, remind, sendInvite, writeToSupplier, type CreateInput, type Result } from "@/lib/suppliers/requests";
 import { syncSupplierLinks } from "@/lib/suppliers/softone";
 import { finishFacts, finishRequest, previewFinish, type FinishInput } from "@/lib/suppliers/finish";
@@ -53,7 +53,7 @@ export async function openHub(id: string, fileId: string): Promise<{ ok: true; i
   if (!can(u.permissions, "catalog.products.write")) return { ok: false, error: "Η εισαγωγή προϊόντων χρειάζεται δικαίωμα επεξεργασίας προϊόντων." };
   const f = await db.supplierFile.findFirst({ where: { id: String(fileId), requestId: String(id) }, select: { kind: true, name: true } });
   if (!f) return { ok: false, error: "Το αρχείο δεν βρέθηκε." };
-  if (f.kind === "prices" && !can(u.permissions, "suppliers.prices")) return { ok: false, error: "Έχει χονδρικές τιμές. Χρειάζεται το δικαίωμα «χονδρικές τιμές»." };
+  if (hasPrices(f.kind) && !can(u.permissions, "suppliers.prices")) return { ok: false, error: "Έχει χονδρικές τιμές. Χρειάζεται το δικαίωμα «χονδρικές τιμές»." };
   const r = await openInHub(String(fileId), u.id);
   if (r.ok) await audit(u.id, "suppliers.import", "SupplierRequest", id, undefined, { by: u.name ?? "Euronics", file: f.name });
   return r;

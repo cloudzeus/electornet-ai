@@ -8,7 +8,7 @@ export interface RequestMail extends Base { number: string; due: string; needs: 
 export interface OtpMail extends Base { code: string; minutes: number }
 export interface ReminderMail extends Base { number: string; due: string; late: boolean; asked: string; needs: Need[]; text?: string | null; /** τι ζητήσαμε να διορθωθεί, όταν έχει ήδη στείλει αρχείο */ fix?: string | null; sender: string; url: string }
 export interface MessageMail extends Base { number: string; text: string; sender: string; url: string; fix?: { due: string } | null }
-export interface UpdatedMail extends Base { number: string; /** πόσα προϊόντα επιβεβαίωσε δικός μας άνθρωπος ότι ενημερώθηκαν */ count: number; /** «τιμές και φωτογραφίες» */ what: string; items: { title: string; brand: string; image?: string | null; price: number; href: string }[]; left?: { count: number; due: string } | null; sender: string; url: string }
+export interface UpdatedMail extends Base { number: string; /** πόσα προϊόντα επιβεβαίωσε δικός μας άνθρωπος ότι ενημερώθηκαν */ count: number; /** «τιμές και φωτογραφίες», κενό αν έστειλε μόνο νέα προϊόντα */ what: string; items: { title: string; brand: string; image?: string | null; price: number; href: string }[]; left?: { count: number; due: string } | null; sender: string; url: string }
 export interface ActivityMail { supplier: string; number: string; title: string; text: string; url: string; test?: string | null }
 
 const testNote = (d: { test?: string | null }): Block[] => (d.test ? [note(`<b>Δοκιμή.</b> Κανονικά θα πήγαινε: ${esc(d.test)}. Ο προμηθευτής δεν το έλαβε.`, "warning")] : []);
@@ -18,7 +18,7 @@ const sign = (d: { sender: string }) => p(`Με εκτίμηση,<br>${esc(d.sen
 const multi = (s: string) => esc(s).replace(/\n/g, "<br>");
 const brandText = (d: { brands: string[]; supplier: string }) => (d.brands.length && d.brands.length <= 3 ? d.brands.join(", ") : d.supplier);
 /** «2 από 36» δεν χωρά στον πίνακα του email· η πρόταση λέει ήδη τον αριθμό. */
-const needRows = (needs: Need[]) => kv(needs.map((n) => [KIND_LABEL[n.kind], n.count ? products(n.count) : "Όλα"]));
+const needRows = (needs: Need[]) => kv(needs.map((n) => [KIND_LABEL[n.kind], n.count ? products(n.count) : n.kind === "new" ? "Όσα προτείνετε" : "Όλα"]));
 
 const t = <D,>(x: Omit<EmailTemplate<D>, "group">) => ({ ...x, group: "suppliers" }) as unknown as EmailTemplate;
 const URL_ = "https://www.euronics.gr/promitheftes";
@@ -26,22 +26,26 @@ const URL_ = "https://www.euronics.gr/promitheftes";
 export const SUPPLIER_TEMPLATES: EmailTemplate[] = [
   t<RequestMail>({
     key: "supplier-request", name: "Προμηθευτής: τι χρειαζόμαστε", description: "Η πρόσκληση: τι πουλάμε από εκείνον, τι λείπει, μέχρι πότε, και ο σύνδεσμος για τη σελίδα του.", trigger: "Διαχείριση Προμηθειών → Νέο αίτημα",
-    sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", contact: null, number: "ΑΠ-2026-001", due: "Παρασκευή 18 Δεκεμβρίου", needs: [{ kind: "prices", count: 36 }, { kind: "photos", count: 8 }, { kind: "content", count: 14 }], products: 36, brands: ["Alpha"], message: "Θα θέλαμε και τις τιμές των νέων μοντέλων του Ιανουαρίου.", sender: "Ελένη", url: URL_ }),
-    render: (d, ctx: EmailCtx) => renderEmail(ctx, {
-      subject: subject(d, `Τα προϊόντα ${brandText(d)} στο euronics.gr: τι χρειαζόμαστε έως ${d.due}`), preheader: `${d.needs.map((n) => KIND_LABEL[n.kind]).join(", ")}. Ανεβάζετε το αρχείο που έχετε ήδη.`,
-      blocks: [
-        ...testNote(d), h1(`Τα προϊόντα ${brandText(d)} στο euronics.gr`), hello(d),
-        p(`${d.products ? `πουλάμε σήμερα <b>${products(d.products)} σας</b> στο euronics.gr. ` : ""}Θέλουμε ο πελάτης να τα βρίσκει εύκολα και να βλέπει όσα θα ρωτούσε στο κατάστημα, ώστε να πουλάνε περισσότερο. Γι’ αυτό χρειαζόμαστε από εσάς, μέχρι την <b>${esc(d.due)}</b>:`),
-        needRows(d.needs), ...(d.message ? [p(multi(d.message))] : []),
-        p("<b>Στείλτε τα όπως σας βολεύει.</b> Δεχόμαστε το δικό σας Excel, το δικό μας έτοιμο αρχείο με τα προϊόντα σας, XML, φωτογραφίες ή έναν σύνδεσμο σε κοινό φάκελο."),
-        button("Ανοίξτε τη σελίδα σας", d.url), p("Δεν χρειάζεται λογαριασμός. Θα λάβετε έναν κωδικό μίας χρήσης σε αυτό το email.", { small: true }),
-        note("<b>Τι αλλάζει για τα προϊόντα σας.</b> Με πλήρη στοιχεία εμφανίζονται στα φίλτρα, μπαίνουν στη σύγκριση και ο πελάτης ξέρει αν χωρούν στον χώρο του."),
-        sign(d), p(`Αναφορά: ${esc(d.number)}`, { small: true, muted: true }),
-      ],
-    }),
+    sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", contact: null, number: "ΑΠ-2026-001", due: "Παρασκευή 18 Δεκεμβρίου", needs: [{ kind: "prices", count: 36 }, { kind: "photos", count: 8 }, { kind: "content", count: 14 }, { kind: "new" }], products: 36, brands: ["Alpha"], message: "Μας ενδιαφέρουν ιδιαίτερα τα στενά πλυντήρια, έως 45 εκ.", sender: "Ελένη", url: URL_ }),
+    render: (d, ctx: EmailCtx) => {
+      const now = d.needs.filter((n) => n.kind !== "new"), fresh = now.length < d.needs.length;
+      return renderEmail(ctx, {
+        subject: subject(d, !fresh ? `Τα προϊόντα ${brandText(d)} στο euronics.gr` : now.length ? `${brandText(d)}: τα σημερινά και τα νέα προϊόντα σας στην Euronics` : `${brandText(d)}: θα θέλαμε να δούμε νέα προϊόντα σας`), preheader: `Μέχρι την ${d.due}. Στέλνετε ό,τι έχετε ήδη έτοιμο.`,
+        blocks: [
+          ...testNote(d), h1(fresh ? `Περισσότερα προϊόντα ${brandText(d)} στην Euronics` : `Τα προϊόντα ${brandText(d)} στο euronics.gr`), hello(d),
+          p(`${d.products ? `πουλάμε σήμερα <b>${products(d.products)} σας</b> στο euronics.gr${fresh ? " και θα θέλαμε να βρίσκει ο πελάτης περισσότερα, και εκεί και στα καταστήματά μας" : " και θα θέλαμε να πουλάνε περισσότερο"}` : "θα θέλαμε να βρίσκει ο πελάτης τα προϊόντα σας στα καταστήματά μας και στο euronics.gr"}. Σας γράφουμε για να ζητήσουμε τη βοήθειά σας, αν γίνεται μέχρι την <b>${esc(d.due)}</b>.`),
+          ...(now.length ? [p(d.products ? "<b>Για όσα πουλάμε ήδη.</b> Θέλουμε ο πελάτης να βρίσκει στη σελίδα τους ό,τι θα ρωτούσε στο κατάστημα. Με πλήρη στοιχεία τα βλέπει στα φίλτρα και στη σύγκριση, και ξέρει αν χωρούν στον χώρο του. Χρειαζόμαστε:" : "Για να ξεκινήσουμε, χρειαζόμαστε:"), needRows(now)] : []),
+          ...(fresh ? [p("<b>Για όσα δεν έχουμε ακόμη.</b> Θα χαρούμε να δούμε κωδικούς σας που λείπουν από τη γκάμα μας και μοντέλα που έρχονται, για τα καταστήματά μας και για το euronics.gr. Αρκεί μια λίστα με κωδικό, όνομα και τιμή, ή ο κατάλογος που έχετε ήδη έτοιμο.")] : []),
+          ...(d.message ? [note(multi(d.message))] : []),
+          p("<b>Στείλτε τα όπως σας βολεύει.</b> Δεχόμαστε το δικό σας Excel, XML, PDF, φωτογραφίες ή έναν σύνδεσμο σε κοινό φάκελο. Αν δεν έχετε κάτι έτοιμο, στη σελίδα σας θα βρείτε ένα Excel με τα προϊόντα σας ήδη γραμμένα."),
+          button("Ανοίξτε τη σελίδα σας", d.url), p(`Δεν χρειάζεται να φτιάξετε λογαριασμό: θα σας στείλουμε έναν κωδικό μίας χρήσης σε αυτό το email. Αν κάτι σας δυσκολέψει, τηλεφωνήστε μας στο ${esc(ctx.phone)}.`, { small: true }),
+          sign(d), p(`Αναφορά: ${esc(d.number)}`, { small: true, muted: true }),
+        ],
+      });
+    },
   }),
   t<OtpMail>({
-    key: "supplier-otp", name: "Προμηθευτής: κωδικός μίας χρήσης", description: "Τα έξι ψηφία για την είσοδο στη σελίδα του προμηθευτή.", trigger: "«Στείλτε μου κωδικό» στη σελίδα προμηθευτών",
+    key: "supplier-otp", name: "Προμηθευτής: κωδικός μίας χρήσης", description: "Τα έξι ψηφία για την είσοδο στη σελίδα του προμηθευτή.", trigger: "«Στείλτε μου τον κωδικό» στη σελίδα προμηθευτών",
     sample: () => ({ supplier: "ALPHA HELLAS ΑΕ", code: "481902", minutes: 10 }),
     render: (d, ctx) => renderEmail(ctx, {
       subject: subject(d, `${d.code} είναι ο κωδικός σας για την Euronics`), preheader: `Ισχύει για ${d.minutes} λεπτά.`,
@@ -77,7 +81,7 @@ export const SUPPLIER_TEMPLATES: EmailTemplate[] = [
       subject: subject(d, d.count === 1 ? "Ένα προϊόν σας ενημερώθηκε στο euronics.gr" : `${products(d.count)} σας ενημερώθηκαν στο euronics.gr`), preheader: d.left ? `Μένουν ${products(d.left.count)}.` : "Ευχαριστούμε για τα στοιχεία που στείλατε.",
       blocks: [
         ...testNote(d), h1("Τα προϊόντα σας ενημερώθηκαν"), hello(d),
-        p(`ευχαριστούμε. Ελέγξαμε όσα στείλατε και <b>${products(d.count)} σας</b> είναι πλέον στο euronics.gr με τις νέες ${esc(d.what)}.`),
+        p(`ευχαριστούμε. Ελέγξαμε όσα στείλατε και <b>${products(d.count)} σας</b> είναι πλέον στο euronics.gr${d.what ? ` με τις νέες ${esc(d.what)}` : ""}.`),
         ...(d.items.length ? [productRows(ctx, d.items)] : []),
         ...(d.left ? [note(`<b>${products(d.left.count)} ${d.left.count === 1 ? "περιμένει" : "περιμένουν"} εσάς.</b> Στη σελίδα σας θα βρείτε τι λείπει από το καθένα. Μπορείτε να τα συμπληρώσετε μέχρι την ${esc(d.left.due)}.`), button(d.left.count === 1 ? "Δείτε το ένα που μένει" : `Δείτε τα ${d.left.count.toLocaleString("el-GR")} που μένουν`, d.url)] : [p("Αν αλλάξει τιμή ή βγει νέο μοντέλο, απαντήστε σε αυτό το email.")]),
         sign(d), p(`Αναφορά: ${esc(d.number)}`, { small: true, muted: true }),
