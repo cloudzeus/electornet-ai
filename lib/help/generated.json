@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-18T14:44:44.511Z",
+ "generatedAt": "2026-12-18T16:13:26.649Z",
  "routes": [
   {
    "route": "/admin",
@@ -3707,7 +3707,7 @@
    "slug": "promithies.neo",
    "file": "app/admin/(shell)/promithies/neo/page.tsx",
    "title": "Νέο αίτημα · Προμήθειες",
-   "doc": "Νέο αίτημα: τι ζητάμε, σε ποιους, και το email όπως θα το δει ο καθένας.",
+   "doc": "Νέο αίτημα: διαλέγεις μόνο σε ποιον. Τι ζητάμε και μέχρι πότε είναι ήδη συμπληρωμένα και φαίνονται πριν φύγει.",
    "perm": "suppliers.write",
    "nav": {
     "group": "Διαχείριση Προμηθειών",
@@ -3715,8 +3715,8 @@
    },
    "dynamic": false,
    "helpKeys": [
-    "suppliers.new.what",
     "suppliers.new.who",
+    "suppliers.new.what",
     "suppliers.new.preview",
     "suppliers.new.send"
    ],
@@ -5624,6 +5624,11 @@
    ],
    "changes": [
     {
+     "hash": "11747cce",
+     "date": "2026-12-18T16:46:01+02:00",
+     "text": "SoftOne: μια ανάγνωση χωρίς απάντηση ξαναδοκιμάζεται μία φορά"
+    },
+    {
      "hash": "1cd477a7",
      "date": "2026-12-03T09:13:25+02:00",
      "text": "Επαναφορά παραγωγής στην έκδοση 80eec789 (πριν το Κέντρο εισαγωγής): ο server κόλλησε μετά το deploy"
@@ -5644,7 +5649,7 @@
      "text": "SoftOne iSite: χαρακτηριστικά ανά είδος και υποκατηγορίες web γράφονται μέσω του custom JS iSite"
     }
    ],
-   "updatedAt": "2026-12-03T09:13:25+02:00",
+   "updatedAt": "2026-12-18T16:46:01+02:00",
    "shots": {}
   },
   {
@@ -6291,6 +6296,12 @@
  ],
  "recent": [
   {
+   "hash": "11747cce",
+   "date": "2026-12-18T16:46:01+02:00",
+   "text": "SoftOne: μια ανάγνωση χωρίς απάντηση ξαναδοκιμάζεται μία φορά",
+   "routes": []
+  },
+  {
    "hash": "865be953",
    "date": "2026-12-17T05:05:23+02:00",
    "text": "Προμηθευτές: «Νέα προϊόντα» στην πρόσκληση και πιο φιλική σελίδα εισόδου",
@@ -6586,16 +6597,6 @@
    "routes": [
     "/admin",
     "/admin/synergates"
-   ]
-  },
-  {
-   "hash": "c693143e",
-   "date": "2026-12-08T12:28:46+02:00",
-   "text": "BOX NOW: τιμή ανά θυρίδα, όρια δέματος, έκδοση voucher",
-   "routes": [
-    "/admin",
-    "/admin/apostoles",
-    "/admin/apostoles/vouchers"
    ]
   }
  ],
@@ -8558,10 +8559,10 @@
   "suppliers.bulk": [
    "components/admin/promithies/Board.tsx"
   ],
-  "suppliers.new.what": [
+  "suppliers.new.who": [
    "components/admin/promithies/NewRequest.tsx"
   ],
-  "suppliers.new.who": [
+  "suppliers.new.what": [
    "components/admin/promithies/NewRequest.tsx"
   ],
   "suppliers.new.preview": [

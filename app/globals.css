@@ -780,6 +780,8 @@ button.rounded-full:active, a.rounded-full:active {
    ανεβαίνουν στα 14/15px. Όλα σε rem: η ρύθμιση γραμματοσειράς του browser
    εξακολουθεί να μετράει. */
 .eu-admin {
+  --fs-8: 0.5rem;                                             /* 8: μόνο για σήματα τύπου (XLSX, XML, PIM) */
+  --fs-10: clamp(0.6875rem, 0.6161rem + 0.1116vw, 0.75rem);   /* 11 → 12: δεύτερη γραμμή σε πυκνή λίστα */
   --fs-11: clamp(0.75rem, 0.6786rem + 0.1116vw, 0.8125rem);   /* 12 → 13 */
   --fs-11-5: var(--fs-12);
   --fs-12: clamp(0.75rem, 0.6786rem + 0.1116vw, 0.8125rem);   /* 12 → 13 */
@@ -808,6 +810,8 @@ button.rounded-full:active, a.rounded-full:active {
    iOS να μην κάνει zoom στο focus. */
 @media (max-width: 1023px) {
   .eu-admin {
+    --fs-8: 0.75rem;
+    --fs-10: 0.875rem;
     --fs-11: 0.875rem;
     --fs-12: 0.875rem;
     --fs-13: 0.875rem;

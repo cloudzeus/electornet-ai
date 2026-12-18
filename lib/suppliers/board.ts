@@ -51,13 +51,17 @@ export async function loadCard(id: string) {
 }
 export type Card = NonNullable<Awaited<ReturnType<typeof loadCard>>>;
 
-/** Όσοι δίνουν προϊόντα που πουλάμε, και όσοι έχουν ήδη επαφή. */
+/** Πώς μας στέλνει ένας προμηθευτής: μόνος του με XML feed, περιεχόμενο από Keyvoto PIM, ή αρχεία όταν του τα ζητάμε. */
+export type Via = "xml" | "pim" | "xlsx";
+export const viaOf = (formats: string[]): Via => (formats.includes("xml") ? "xml" : formats.includes("keyvoto") ? "pim" : "xlsx");
+
+/** Όσοι δίνουν προϊόντα που πουλάμε, όσοι έχουν ήδη επαφή και όσοι στέλνουν μόνοι τους με feed. `via`: πώς μας στέλνει. */
 export async function loadSuppliers() {
   const gaps = await gapsCached();
   const rows = await db.supplier.findMany({
-    where: { OR: [{ s1Trdr: { in: [...gaps.keys()] } }, { contacts: { some: { source: { not: "softone" } } } }] },
-    select: { id: true, name: true, code: true, s1Trdr: true, phone: true, contacts: { orderBy: [{ active: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, email: true, phone: true, sends: true, source: true, active: true, lastLoginAt: true } }, requests: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, number: true, status: true } } },
+    where: { OR: [{ s1Trdr: { in: [...gaps.keys()] } }, { contacts: { some: { source: { not: "softone" } } } }, { feeds: { some: { active: true } } }] },
+    select: { id: true, name: true, code: true, s1Trdr: true, phone: true, contacts: { orderBy: [{ active: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, email: true, phone: true, sends: true, source: true, active: true, lastLoginAt: true } }, requests: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, number: true, status: true } }, feeds: { where: { active: true }, select: { format: true, _count: { select: { items: true } } } } },
   });
-  return rows.map((s) => ({ ...s, gaps: gaps.get(s.s1Trdr) ?? null, requests: undefined, last: s.requests[0] ?? null })).sort((a, b) => (b.gaps?.products ?? 0) - (a.gaps?.products ?? 0) || a.name.localeCompare(b.name, "el"));
+  return rows.map((s) => ({ ...s, gaps: gaps.get(s.s1Trdr) ?? null, requests: undefined, feeds: undefined, last: s.requests[0] ?? null, via: viaOf(s.feeds.map((f) => f.format)), feedItems: s.feeds.reduce((n, f) => n + f._count.items, 0) })).sort((a, b) => (b.gaps?.products ?? 0) - (a.gaps?.products ?? 0) || a.name.localeCompare(b.name, "el"));
 }
 export type SupplierRow = Awaited<ReturnType<typeof loadSuppliers>>[number];
