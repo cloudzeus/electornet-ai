@@ -11,10 +11,12 @@ test("feedCounts: είδος με λόγο που το μπλοκάρει δεν
   const c = feedCounts({ review: 2701, error: 3, done: 10, waiting: 2, queued: 1, skipped: 5 }, 260);
   assert.deepEqual(c, { total: 2722, review: 2441, problems: 263, queued: 3, done: 10, skipped: 5 });
   const { flow, split } = feedFlow(c, "XML");
-  assert.deepEqual(flow.map((s) => s.kind), ["done", "now", "stuck", "now", "done"]);
-  assert.equal(flow[2].value, "263");
+  assert.deepEqual(flow.map((s) => s.kind), ["done", "todo", "now", "stuck", "now", "done"]);
+  assert.deepEqual([flow[1].label, flow[1].value, flow[3].value], ["Τα αφήσαμε εκτός", "5", "263"]);
+  // τα στάδια μετά το σύνολο αθροίζουν στο σύνολο
+  assert.equal(c.skipped + c.review + c.problems + c.queued + c.done, c.total);
   assert.deepEqual(split, [[10, "done"], [2444, "now"], [263, "stuck"], [5, "todo"]]);
-  assert.deepEqual(feedFlow(feedCounts({ done: 47 }, 0), "PIM").flow.map((s) => s.kind), ["done", "todo", "todo", "todo", "done"]);
+  assert.deepEqual(feedFlow(feedCounts({ done: 47 }, 0), "PIM").flow.map((s) => s.kind), ["done", "todo", "todo", "todo", "todo", "done"]);
 });
 
 test("requestFlow: σταματά στο πρώτο βήμα που δεν έγινε", () => {

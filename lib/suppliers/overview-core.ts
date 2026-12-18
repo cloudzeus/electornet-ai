@@ -36,7 +36,7 @@ export function feedCounts(byStatus: Record<string, number>, blockedInReview: nu
 export function feedFlow(c: FeedCounts, name: "XML" | "PIM"): { flow: Stage[]; split: [number, Kind][] } {
   const st = (label: string, v: number, kind: Kind): Stage => ({ label, value: n(v), kind: v ? kind : "todo" });
   return {
-    flow: [st(`Στο ${name}`, c.total, "done"), st("Για πέρασμα", c.review, "now"), st("Με πρόβλημα", c.problems, "stuck"), st("Περιμένουν SoftOne", c.queued, "now"), st("Στο site", c.done, "done")],
+    flow: [st(`Στο ${name}`, c.total, "done"), st("Τα αφήσαμε εκτός", c.skipped, "todo"), st("Για πέρασμα", c.review, "now"), st("Με πρόβλημα", c.problems, "stuck"), st("Περιμένουν SoftOne", c.queued, "now"), st("Στο site", c.done, "done")],
     split: ([[c.done, "done"], [c.review + c.queued, "now"], [c.problems, "stuck"], [c.skipped, "todo"]] as [number, Kind][]).filter(([v]) => v > 0),
   };
 }

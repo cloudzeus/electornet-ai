@@ -95,8 +95,8 @@ export function Suppliers({ rows, canWrite, find }: { rows: OverviewRow[]; canWr
                 <button type="button" aria-expanded={on} onClick={() => toggle(r.id)} className={`col-span-5 grid min-h-10 grid-cols-subgrid items-center py-1 text-left ${focusRing}`}>
                   <Tag via={r.via} />
                   <span className="grid min-w-0">
-                    <span className="truncate"><span className="font-semibold text-eu-ink text-[length:var(--fs-12)]">{r.name}</span>{r.brands.length > 0 && <span className={tiny}> {r.brands.slice(0, 3).join(", ")}{r.brands.length > 3 ? "…" : ""}</span>}</span>
-                    {r.under && <span className={`truncate tabular-nums ${tiny}`}>{r.under}</span>}
+                    <span className={on ? "break-words" : "truncate"} title={r.name}><span className="font-semibold text-eu-ink text-[length:var(--fs-12)]">{r.name}</span>{r.brands.length > 0 && <span className={tiny}> {r.brands.slice(0, 3).join(", ")}{r.brands.length > 3 ? "…" : ""}</span>}</span>
+                    {r.under && <span className={`${on ? "break-words" : "truncate"} tabular-nums ${tiny}`} title={r.under}>{r.under}</span>}
                   </span>
                   <Now row={r} />
                   {r.problems > 0 ? <span className="inline-flex items-center gap-1 justify-self-start rounded-full bg-[#fdecea] py-0.5 pl-1.5 pr-2 font-bold tabular-nums text-[#b3261e] text-[length:var(--fs-10)]"><CircleAlert className="size-3" aria-hidden />{num(r.problems)}</span> : <span className={tiny}>Κανένα</span>}
