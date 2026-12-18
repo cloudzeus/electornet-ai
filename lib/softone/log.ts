@@ -49,7 +49,7 @@ export async function mailS1Error(e: S1Entry, o: { id?: string | null; extra?: [
 }
 
 /** Μία κλήση που τελείωσε: `data` = η απάντηση αν διαβάστηκε, `thrown` = το μήνυμα αν δεν ήρθε έγκυρη απάντηση. */
-export function recordS1(c: { body: Record<string, unknown>; path: string; http: number | null; ms: number; text: string; data?: unknown; thrown?: string }): void {
+export function recordS1(c: { body: Record<string, unknown>; path: string; http: number | null; ms: number; text: string; data?: unknown; thrown?: string; /** ακολουθεί δεύτερη προσπάθεια: καταγραφή χωρίς email */ quiet?: boolean }): void {
   try {
     const call = describeCall(c.body, c.path), s = scope.getStore();
     const failed = c.thrown != null || isErrorResponse(c.data);
@@ -63,7 +63,7 @@ export function recordS1(c: { body: Record<string, unknown>; path: string; http:
     const row = { service: e.service, object: e.object, key: e.key, write: e.write, ok: e.ok, errorCode: e.errorCode, error: e.error, http: e.http, ms: e.ms, source: e.source, request: e.request as Prisma.InputJsonValue, response: e.response, bytes: e.bytes };
     void db.s1Log.create({ data: row, select: { id: true } })
       .then((r) => r.id, () => null)
-      .then((id) => { if (failed && s?.mail !== false) return mailS1Error(e, { id }); })
+      .then((id) => { if (failed && !c.quiet && s?.mail !== false) return mailS1Error(e, { id }); })
       .catch(() => null);
     // shortcut: καθάρισμα «στην τύχη» αντί για προγραμματισμένη εργασία — αναγνώσεις 30 ημέρες, εγγραφές και σφάλματα 1 χρόνο
     if (Math.random() < 0.002) {

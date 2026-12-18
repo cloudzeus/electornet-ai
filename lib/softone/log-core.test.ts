@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeCall, redact, isErrorResponse, isSessionExpired, storedResponse, errorSignature, errorMail, HEAD_MAX, type S1Entry } from "./log-core";
+import { describeCall, retriesOnce, redact, isErrorResponse, isSessionExpired, storedResponse, errorSignature, errorMail, HEAD_MAX, type S1Entry } from "./log-core";
 
 test("είδος κλήσης: υπηρεσία, αντικείμενο, κλειδί, εγγραφή ή ανάγνωση", () => {
   assert.deepEqual(describeCall({ service: "setData", OBJECT: "SALDOC", KEY: "" }), { service: "setData", object: "SALDOC", key: null, write: true, full: true });
@@ -43,4 +43,13 @@ test("email σφάλματος: θέμα, όλα τα στοιχεία, ολόκ
   assert.match(m.subject, /^Σφάλμα SoftOne: setData SALDOC · Το είδος 141700/);
   for (const x of ["Αποστολή παραγγελίας EUR-20261126-8883", "840 ms", "παραγωγή", "\"SERIES\": 7005", "https://example.test/admin/softone/log?id=1"]) assert.ok(m.text.includes(x), x);
   assert.ok(m.html.includes("&lt;1000&gt;") && !m.html.includes("<1000>"));
+});
+
+test("δεύτερη προσπάθεια: μόνο αναγνώσεις με το προεπιλεγμένο όριο χρόνου, ποτέ εγγραφές", () => {
+  assert.equal(retriesOnce("GetTable"), true);
+  assert.equal(retriesOnce("getData"), true);
+  assert.equal(retriesOnce("calculate"), true); // δεν αποθηκεύει
+  assert.equal(retriesOnce("setData"), false); // εγγραφή χωρίς απάντηση μπορεί να έχει γίνει: δεύτερη = διπλή καταχώριση
+  assert.equal(retriesOnce("delData"), false);
+  assert.equal(retriesOnce("GetTable", 90_000), false); // δικό του όριο χρόνου = δικός του προϋπολογισμός
 });

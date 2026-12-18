@@ -3,6 +3,7 @@ import iconv from "iconv-lite";
 import { db } from "@/lib/db";
 import { getSetting } from "@/lib/settings/store";
 import { recordS1 } from "@/lib/softone/log";
+import { retriesOnce } from "@/lib/softone/log-core";
 
 /**
  * SoftOne ERP client over the official s1services (softone.gr/ws).
@@ -42,7 +43,7 @@ const baseUrl = (c: S1Config) => (/^https?:\/\//.test(c.url) ? c.url.replace(/\/
 
 // Κάθε κλήση προς το SoftOne περνά από εδώ και καταγράφεται (lib/softone/log.ts): αίτημα, απάντηση, διάρκεια, σφάλμα.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function s1Fetch(c: S1Config, body: object, path = "", timeoutMs = 20000): Promise<any> {
+async function s1Fetch(c: S1Config, body: object, path = "", timeoutMs = 20000, quiet = false): Promise<any> {
   const t0 = Date.now(), b = body as Record<string, unknown>;
   let http: number | null = null, text = "";
   try {
@@ -61,7 +62,7 @@ async function s1Fetch(c: S1Config, body: object, path = "", timeoutMs = 20000):
     return data;
   } catch (e) {
     // ό,τι πετάχτηκε πριν διαβαστεί έγκυρη απάντηση (δίκτυο, timeout, άδειο σώμα, μη έγκυρο JSON)· το recordS1 δεν πετάει ποτέ
-    recordS1({ body: b, path, http, ms: Date.now() - t0, text, thrown: e instanceof Error ? e.message : String(e) });
+    recordS1({ body: b, path, http, ms: Date.now() - t0, text, thrown: e instanceof Error ? e.message : String(e), quiet });
     throw e;
   }
 }
@@ -110,7 +111,9 @@ export async function s1(service: string, params: Record<string, unknown> = {}, 
   const c = await getS1Config();
   if (!c) throw new Error("SoftOne: δεν έχουν οριστεί στοιχεία σύνδεσης (Ρυθμίσεις → SoftOne ERP)");
   const clientID = await getClientId(c);
-  const data = await s1Fetch(c, { service, clientID, appId: c.appId, VERSION: "2", ...params }, "", opts.timeoutMs);
+  const call = (quiet = false) => s1Fetch(c, { service, clientID, appId: c.appId, VERSION: "2", ...params }, "", opts.timeoutMs, quiet);
+  // η πρώτη αποτυχία ανάγνωσης γράφεται στην καταγραφή χωρίς email· email μόνο αν αποτύχει και η δεύτερη προσπάθεια
+  const data = retriesOnce(service, opts.timeoutMs) ? await call(true).catch(() => new Promise((r) => setTimeout(r, 2000)).then(() => call())) : await call();
   if (!data.success && (data.errorcode === -101 || data.errorcode === -100)) {
     await saveSession(c.url, null);
     const fresh = await authenticate(c);

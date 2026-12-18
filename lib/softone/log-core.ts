@@ -28,6 +28,13 @@ export function redact(body: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+/**
+ * Ανάγνωση που δεν πήρε έγκυρη απάντηση (δίκτυο, timeout, 404) ξαναδοκιμάζεται μία φορά: ~1 στις 30.000 κλήσεις μένει
+ * αναπάντητη και η επόμενη περνά (S1Log, 18/12/2026). Εγγραφές ποτέ — μπορεί να έχουν γίνει. Κλήση με δικό της όριο
+ * χρόνου κρατά τον προϋπολογισμό της.
+ */
+export const retriesOnce = (service: string, timeoutMs?: number) => timeoutMs == null && !WRITES.has(service.toLowerCase());
+
 /** -100 / -101 = έληξε η σύνδεση: ο client ξανασυνδέεται μόνος του, δεν είναι σφάλμα. */
 export const isSessionExpired = (data: unknown) => { const c = (data as { errorcode?: unknown } | null)?.errorcode; return c === -100 || c === -101; };
 /** Σφάλμα = το SoftOne απάντησε success:false (εκτός λήξης σύνδεσης). Η κλήση που «έσκασε» (δίκτυο, timeout) μετρά χωριστά. */
