@@ -28,7 +28,7 @@ export async function loadBoard() {
     const why = whyOf({ status: r.status, wrote, call: needsCall(st, today), uploaded: st.uploadedSinceAsk, stuck: stuck.has(r.id) });
     const g = gaps.get(r.supplier.s1Trdr);
     return {
-      id: r.id, number: r.number, status: r.status, needs: r.needs as unknown as Need[], supplier: r.supplier.name, phone: r.supplier.phone, hasContact: r.supplier.contacts.length > 0, brands: g?.brands ?? [], products: g?.products ?? 0,
+      id: r.id, supplierId: r.supplierId, number: r.number, status: r.status, needs: r.needs as unknown as Need[], supplier: r.supplier.name, phone: r.supplier.phone, hasContact: r.supplier.contacts.length > 0, brands: g?.brands ?? [], products: g?.products ?? 0,
       files: r._count.files, why, turn: closed ? ("none" as const) : why && why !== "unsent-files" ? ("us" as const) : ("supplier" as const), late: !closed && st.dueDay < today,
       dueAt: r.dueAt, sentAt: r.sentAt, openedAt: r.openedAt, submittedAt: r.submittedAt, closedAt: r.closedAt, lastReminderAt: r.lastReminderAt, askedAt: r.askedAt, createdAt: r.createdAt,
       lastText: wrote ? r.messages[0].text : null, next: nextReminder(st, today), owner: r.ownerId ? name.get(r.ownerId) ?? null : null,

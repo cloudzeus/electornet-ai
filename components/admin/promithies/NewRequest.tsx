@@ -8,7 +8,7 @@ import { btn, focusRing, Meter } from "@/components/synergaton/ui";
 import { KIND_LABEL, KINDS, needsFor, products, recipientsFor, type Gaps, type NeedKind } from "@/lib/suppliers/core";
 import type { Via } from "@/lib/suppliers/board";
 import { MailFrame } from "./MailFrame";
-import { box } from "./ui";
+import { box, Tag, VIA } from "./ui";
 
 export interface Pick { id: string; name: string; brands: string[]; gaps: Gaps | null; gapCount: number; contacts: { name: string | null; email: string; sends: string; active: boolean }[]; open: { id: string; number: string } | null; via: Via; feedItems: number }
 /** Μία επιλογή προθεσμίας: η ημέρα, πώς τη λέμε («Σε δύο εβδομάδες») και πώς γράφεται («Δευτέρα 4 Ιανουαρίου»). */
@@ -28,13 +28,6 @@ const link = `font-semibold text-eu-blue text-[length:var(--fs-11)] underline un
 // όχι το κοινό field: τα δικά του ύψος και μέγεθος θα νικούσαν τα εδώ
 const input = `w-full rounded-lg border border-eu-line bg-white px-3 text-eu-ink text-[length:var(--fs-12)] ${focusRing}`;
 const cols = "grid grid-cols-[1rem_1.75rem_minmax(0,1fr)_7.5rem] items-center gap-x-2.5 px-3";
-/** Πώς μας στέλνει ο καθένας: το χρώμα είναι ίδιο παντού για τον ίδιο τρόπο. */
-const VIA: Record<Via, { tag: string; text: string; color: string }> = {
-  xlsx: { tag: "XLSX", text: "αρχεία όταν του τα ζητάμε", color: "bg-[#e8f4ec] text-eu-green" },
-  xml: { tag: "XML", text: "στέλνει μόνος του", color: "bg-[#fdf1dc] text-[#8a5a0f]" },
-  pim: { tag: "PIM", text: "περιεχόμενο από το Keyvoto", color: "bg-eu-chip text-eu-blue" },
-};
-const Tag = ({ via }: { via: Via }) => <span title={`${VIA[via].tag}: ${VIA[via].text}`} className={`inline-grid h-3.5 min-w-7 place-items-center rounded-[3px] px-1 font-bold leading-none tracking-wide text-[length:var(--fs-8)] ${VIA[via].color}`}>{VIA[via].tag}</span>;
 /** Στη γραμμή «Ελλείψεις» χωρά μόνο η σύντομη λέξη· αλλού ισχύει το KIND_LABEL. */
 const SHORT: Partial<Record<NeedKind, string>> = { photos: "Φωτογραφίες", content: "Περιγραφές" };
 

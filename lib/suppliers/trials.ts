@@ -196,7 +196,7 @@ export async function setHeader(u: Who, id: string, row: number): Promise<Out> {
 
 // ---------- Φωτογραφίες ----------
 const IMAGE = [[0xff, 0xd8, 0xff], [0x89, 0x50, 0x4e, 0x47], [0x47, 0x49, 0x46, 0x38], [0x52, 0x49, 0x46, 0x46]];
-async function opens(url: string): Promise<{ ok: boolean; why?: string }> {
+export async function opens(url: string): Promise<{ ok: boolean; why?: string }> {
   try {
     const r = await fetchPublicBytes(url, { max: 25 * 1024 * 1024, accept: "image/*", timeoutMs: 7000, peek: 1024 });
     const ok = IMAGE.some((m) => m.every((b, i) => r.bytes[i] === b)) || (/^image\/(avif|svg\+xml|heic)/.test(r.mime) && r.bytes.length > 0);
@@ -210,8 +210,16 @@ const photoUrls = (l: Look) => { const cs = Object.keys(l.p.columns).map(Number)
 const unchecked = (l: Look) => { const room = LINKS_MAX - Object.keys(l.links).length; return room > 0 ? photoUrls(l).filter((u) => !l.links[u]).slice(0, room) : []; };
 
 /** Ένα πακέτο συνδέσμων τη φορά· η σελίδα το ξανακαλεί όσο μένουν. */
-export async function checkPhotos(u: Who, id: string): Promise<{ left: number }> {
-  const t = await load(mine(u, id));
+export const checkPhotos = (u: Who, id: string) => checkLinks(mine(u, id));
+/** Προσωπικό, «Έλεγξε ξανά»: ξαναβγάζει τα ευρήματα με όσα ξέρουμε σήμερα για τα προϊόντα και ξαναδοκιμάζει τους συνδέσμους φωτογραφιών. `again`: μηδενίζει και μετρά· μετά, ένα πακέτο συνδέσμων τη φορά. */
+export async function recheckTrial(id: string, again: boolean): Promise<{ left: number }> {
+  if (!again) return checkLinks({ id });
+  let left = 0;
+  const out = await change({ id }, (_t, l) => { left = unchecked({ ...l, links: {} }).length; return { links: {} }; });
+  return { left: out.ok ? left : 0 };
+}
+async function checkLinks(where: Prisma.SupplierTestWhereInput): Promise<{ left: number }> {
+  const t = await load(where);
   if (!t || !TAKES_FILES.includes(t.request.status)) return { left: 0 };
   const todo = unchecked(look(t, [])).slice(0, LINKS_STEP), got: Links = {};
   for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map(async (url) => {
@@ -220,7 +228,7 @@ export async function checkPhotos(u: Who, id: string): Promise<{ left: number }>
   }));
   if (!todo.length) return { left: 0 };
   let left = 0;
-  const out = await change(mine(u, id), (x, l) => { const links = { ...l.links, ...got }; left = unchecked({ ...l, links }).length; return { links: links as unknown as Prisma.JsonValue }; });
+  const out = await change(where, (x, l) => { const links = { ...l.links, ...got }; left = unchecked({ ...l, links }).length; return { links: links as unknown as Prisma.JsonValue }; });
   return { left: out.ok ? left : 0 };
 }
 

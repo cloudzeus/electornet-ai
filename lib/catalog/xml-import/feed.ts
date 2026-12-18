@@ -122,7 +122,7 @@ const EMPTY_CFG: FeedConfig = {
 };
 
 /** Η αντιστοίχιση όπως τη βρίσκει ο υπόλοιπος κώδικας: ποτέ `undefined` πεδία, ακόμη κι αν το feed δεν έχει ρυθμιστεί. */
-function cfgOf(raw: unknown): FeedConfig {
+export function cfgOf(raw: unknown): FeedConfig {
   const c = (raw ?? {}) as Partial<FeedConfig>;
   return {
     ...EMPTY_CFG,
@@ -141,6 +141,12 @@ export async function loadFeed(feedId: string) {
 
 /** Έχει περάσει ο χρήστης την αντιστοίχιση; (feed που σώθηκε μόνο ως διεύθυνση, όχι) */
 export const isMapped = (cfg: FeedConfig) => (cfg.headers ?? []).length > 0;
+
+/** Η επικεφαλίδα της στήλης με έναν ρόλο (κόστος, λιανική, όνομα), ή null αν καμία στήλη δεν έχει οριστεί έτσι. */
+export function headerFor(cfg: FeedConfig, is: (t: Target) => boolean): string | null {
+  const headers = cfg.headers ?? [], hit = Object.entries(configForHeaders(cfg.saved, headers).columns).find(([, t]) => is(t));
+  return hit ? headers[Number(hit[0])] ?? null : null;
+}
 
 /**
  * Βήμα ①: αποθήκευση **μόνο της διεύθυνσης** ενός προμηθευτή, χωρίς να περάσει ο χρήστης την αντιστοίχιση. Η

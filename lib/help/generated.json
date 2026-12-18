@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-18T16:13:26.649Z",
+ "generatedAt": "2026-12-18T16:45:53.476Z",
  "routes": [
   {
    "route": "/admin",
@@ -3634,6 +3634,11 @@
    ],
    "changes": [
     {
+     "hash": "1a689cdc",
+     "date": "2026-12-18T18:16:34+02:00",
+     "text": "Προμήθειες: το «Νέο αίτημα» σε μία πυκνή οθόνη, με τύπο προμηθευτή"
+    },
+    {
      "hash": "865be953",
      "date": "2026-12-17T05:05:23+02:00",
      "text": "Προμηθευτές: «Νέα προϊόντα» στην πρόσκληση και πιο φιλική σελίδα εισόδου"
@@ -3654,7 +3659,7 @@
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-17T05:05:23+02:00",
+   "updatedAt": "2026-12-18T18:16:34+02:00",
    "shots": {}
   },
   {
@@ -3722,6 +3727,11 @@
    ],
    "changes": [
     {
+     "hash": "1a689cdc",
+     "date": "2026-12-18T18:16:34+02:00",
+     "text": "Προμήθειες: το «Νέο αίτημα» σε μία πυκνή οθόνη, με τύπο προμηθευτή"
+    },
+    {
      "hash": "865be953",
      "date": "2026-12-17T05:05:23+02:00",
      "text": "Προμηθευτές: «Νέα προϊόντα» στην πρόσκληση και πιο φιλική σελίδα εισόδου"
@@ -3737,7 +3747,7 @@
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-17T05:05:23+02:00",
+   "updatedAt": "2026-12-18T18:16:34+02:00",
    "shots": {}
   },
   {
@@ -3784,32 +3794,32 @@
    "route": "/admin/promithies/promitheutes",
    "slug": "promithies.promitheutes",
    "file": "app/admin/(shell)/promithies/promitheutes/page.tsx",
-   "title": "Προμηθευτές & επαφές",
-   "doc": "Κάθε προμηθευτής: σε ποιον γράφουμε και τι λείπει από τα προϊόντα του.",
+   "title": "Προμηθευτές",
+   "doc": "Όλοι οι προμηθευτές σε μία λίστα, όπως κι αν μας στέλνουν: τι γίνεται τώρα, πού κολλάει, ποιο είναι το επόμενο βήμα.",
    "perm": "suppliers.read",
    "nav": {
     "group": "Διαχείριση Προμηθειών",
-    "label": "Προμηθευτές & επαφές"
+    "label": "Προμηθευτές"
    },
    "dynamic": false,
    "helpKeys": [
     "suppliers.contacts",
-    "suppliers.reach",
-    "suppliers.filter"
+    "suppliers.list",
+    "suppliers.refresh",
+    "suppliers.summary",
+    "suppliers.filter",
+    "suppliers.stages",
+    "suppliers.problems",
+    "suppliers.recheck"
    ],
    "changes": [
-    {
-     "hash": "09c1e14d",
-     "date": "2026-12-16T19:50:37+02:00",
-     "text": "Διαχείριση Προμηθειών: έλεγχος αρχείου και προτάσεις διόρθωσης"
-    },
     {
      "hash": "90b9b067",
      "date": "2026-12-16T16:39:51+02:00",
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-16T19:50:37+02:00",
+   "updatedAt": "2026-12-16T16:39:51+02:00",
    "shots": {}
   },
   {
@@ -6296,6 +6306,16 @@
  ],
  "recent": [
   {
+   "hash": "1a689cdc",
+   "date": "2026-12-18T18:16:34+02:00",
+   "text": "Προμήθειες: το «Νέο αίτημα» σε μία πυκνή οθόνη, με τύπο προμηθευτή",
+   "routes": [
+    "/admin",
+    "/admin/promithies",
+    "/admin/promithies/neo"
+   ]
+  },
+  {
    "hash": "11747cce",
    "date": "2026-12-18T16:46:01+02:00",
    "text": "SoftOne: μια ανάγνωση χωρίς απάντηση ξαναδοκιμάζεται μία φορά",
@@ -6589,15 +6609,6 @@
    "date": "2026-12-08T16:12:39+02:00",
    "text": "B2B Φάση 2: πλάνο για 150 συνεργάτες (χρονισμοί, εγκυρότητα, πύλη ελέγχου, refill, οθόνες πύλης)",
    "routes": []
-  },
-  {
-   "hash": "b4f007d2",
-   "date": "2026-12-08T14:12:32+02:00",
-   "text": "Συνεργάτες: προβολή απαντήσεων ερωτηματολογίου στη λίστα + διόρθωση οριζόντιας κύλισης wizard",
-   "routes": [
-    "/admin",
-    "/admin/synergates"
-   ]
   }
  ],
  "helpKeys": {
@@ -7153,7 +7164,7 @@
   ],
   "suppliers.contacts": [
    "app/admin/(shell)/promithies/[id]/page.tsx",
-   "app/admin/(shell)/promithies/promitheutes/page.tsx"
+   "components/admin/promithies/Suppliers.tsx"
   ],
   "suppliers.history": [
    "app/admin/(shell)/promithies/[id]/page.tsx"
@@ -7172,12 +7183,6 @@
   ],
   "suppliers.projects": [
    "app/admin/(shell)/promithies/page.tsx"
-  ],
-  "suppliers.reach": [
-   "app/admin/(shell)/promithies/promitheutes/page.tsx"
-  ],
-  "suppliers.filter": [
-   "app/admin/(shell)/promithies/promitheutes/page.tsx"
   ],
   "promo.campaign-link": [
    "app/admin/(shell)/prosfores/[id]/page.tsx"
@@ -8554,7 +8559,8 @@
    "components/admin/partners/RestockList.tsx"
   ],
   "suppliers.list": [
-   "components/admin/promithies/Board.tsx"
+   "components/admin/promithies/Board.tsx",
+   "components/admin/promithies/Suppliers.tsx"
   ],
   "suppliers.bulk": [
    "components/admin/promithies/Board.tsx"
@@ -8576,6 +8582,21 @@
   ],
   "suppliers.refresh": [
    "components/admin/promithies/Refresh.tsx"
+  ],
+  "suppliers.summary": [
+   "components/admin/promithies/Suppliers.tsx"
+  ],
+  "suppliers.filter": [
+   "components/admin/promithies/Suppliers.tsx"
+  ],
+  "suppliers.stages": [
+   "components/admin/promithies/Suppliers.tsx"
+  ],
+  "suppliers.problems": [
+   "components/admin/promithies/Suppliers.tsx"
+  ],
+  "suppliers.recheck": [
+   "components/admin/promithies/Suppliers.tsx"
   ],
   "suppliers.tests": [
    "components/admin/promithies/Tests.tsx"

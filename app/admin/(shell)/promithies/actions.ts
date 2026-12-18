@@ -14,6 +14,7 @@ import { finishFacts, finishRequest, previewFinish, type FinishInput } from "@/l
 import { attachPhotos, movePhotos, rejectPhotos } from "@/lib/suppliers/photos";
 import { PHOTO_NO } from "@/lib/suppliers/core";
 import { openInHub, propose, withdraw } from "@/lib/suppliers/trials";
+import { recheckFeeds, recheckFiles, recheckPhotos } from "@/lib/suppliers/recheck";
 
 /** Οι κινήσεις του προσωπικού στη Διαχείριση Προμηθειών. Κάθε μία ελέγχει το δικαίωμα suppliers.write. */
 async function actor() {
@@ -131,5 +132,23 @@ export async function refreshFromSoftone(): Promise<{ ok: boolean; message: stri
   } catch (e) {
     console.error("[suppliers] softone", e);
     return { ok: false, message: "Το SoftOne δεν απάντησε. Δοκίμασε ξανά σε λίγο." };
+  }
+}
+
+/**
+ * «Έλεγξε ξανά» για έναν προμηθευτή. Η σελίδα καλεί τα βήματα με τη σειρά: feed → files → links (όσο μένουν) → photos.
+ * Δεν γράφει σε προϊόν ή στο SoftOne και δεν στέλνει email. Το feed το ξαναδιαβάζει μόνο όποιος αλλάζει και τον κατάλογο.
+ */
+export async function recheck(supplierId: string, step: "feed" | "files" | "links" | "photos"): Promise<{ text: string; left: number }> {
+  const u = await requirePermission("suppliers.write"), id = String(supplierId);
+  try {
+    if (step === "feed") return { text: can(u.permissions, "catalog.products.write") ? (await recheckFeeds(id)).join(" · ") : "Το XML το ξαναδιαβάζει όποιος έχει δικαίωμα στον κατάλογο.", left: 0 };
+    if (step === "files" || step === "links") { const r = await recheckFiles(id, step === "files"); return { text: r.files ? `${r.files} ${r.files === 1 ? "αρχείο ελέγχθηκε" : "αρχεία ελέγχθηκαν"} ξανά` : "", left: r.left }; }
+    const r = await recheckPhotos(id, u.id);
+    revalidatePath("/admin/promithies", "layout");
+    return { text: r.checked ? `${r.checked} φωτογραφίες δοκιμάστηκαν, ${r.broken} δεν ανοίγουν` : "", left: 0 };
+  } catch (e) {
+    console.error("[suppliers] recheck", e);
+    return { text: "Αυτό το βήμα δεν ολοκληρώθηκε. Δοκίμασε ξανά σε λίγο.", left: 0 };
   }
 }

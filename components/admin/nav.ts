@@ -80,9 +80,9 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     label: "Διαχείριση Προμηθειών",
     items: [
-      { href: "/admin/promithies", label: "Ποιος έστειλε", icon: ListTodo, perm: "suppliers.read" },
+      { href: "/admin/promithies/promitheutes", label: "Προμηθευτές", icon: Contact, perm: "suppliers.read" },
       { href: "/admin/promithies/neo", label: "Νέο αίτημα", icon: Send, perm: "suppliers.write" },
-      { href: "/admin/promithies/promitheutes", label: "Προμηθευτές & επαφές", icon: Contact, perm: "suppliers.read" },
+      { href: "/admin/promithies", label: "Ποιος έστειλε", icon: ListTodo, perm: "suppliers.read" },
       { href: "/admin/promithies/odigos", label: "Οδηγός αρχείων", icon: BookOpenCheck, perm: "suppliers.read" },
       { href: "/admin/settings/suppliers", label: "Ρυθμίσεις αποστολής", icon: MailCheck, perm: "settings.read" },
     ],

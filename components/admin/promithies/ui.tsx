@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Ban, BellRing, Check, CircleDashed, Eye, FileText, Images, Inbox, LifeBuoy, MailX, MailQuestionMark, PackagePlus, Pencil, PhoneCall, Receipt, type LucideIcon } from "lucide-react";
 import { Callout, focusRing } from "@/components/synergaton/ui";
 import { KIND_LABEL, STATUS_LABEL, type Need, type NeedKind } from "@/lib/suppliers/core";
-import type { Why } from "@/lib/suppliers/board";
+import type { Via, Why } from "@/lib/suppliers/board";
 
 /** Κοινά κομμάτια των οθονών της Διαχείρισης Προμηθειών. Χρώμα πάντα μαζί με εικονίδιο και λέξη. */
 export const KIND_ICON: Record<NeedKind, LucideIcon> = { prices: Receipt, photos: Images, content: FileText, new: PackagePlus };
@@ -13,6 +13,14 @@ export const h3 = "m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-
 export const small = "text-eu-ink-3 text-[length:var(--fs-14)]";
 export const day = (d: Date | string) => new Date(d).toLocaleDateString("el-GR", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Athens" });
 export const when = (d: Date | string) => new Date(d).toLocaleString("el-GR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" });
+
+/** Πώς μας στέλνει ο καθένας: το χρώμα είναι ίδιο παντού για τον ίδιο τρόπο. */
+export const VIA: Record<Via, { tag: string; text: string; color: string }> = {
+  xlsx: { tag: "XLSX", text: "αρχεία όταν του τα ζητάμε", color: "bg-[#e8f4ec] text-eu-green" },
+  xml: { tag: "XML", text: "στέλνει μόνος του", color: "bg-[#fdf1dc] text-[#8a5a0f]" },
+  pim: { tag: "PIM", text: "περιεχόμενο από το Keyvoto", color: "bg-eu-chip text-eu-blue" },
+};
+export const Tag = ({ via }: { via: Via }) => <span title={`${VIA[via].tag}: ${VIA[via].text}`} className={`inline-grid h-3.5 min-w-7 place-items-center rounded-[3px] px-1 font-bold leading-none tracking-wide text-[length:var(--fs-8)] ${VIA[via].color}`}>{VIA[via].tag}</span>;
 
 export function Head({ title, sub, action }: { title: string; sub: ReactNode; action?: ReactNode }) {
   return (

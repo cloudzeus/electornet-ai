@@ -293,6 +293,18 @@ async function main() {
   globalThis.fetch = realFetch;
   await db.setting.deleteMany({ where: { section: "softone.session" } });
 
+  // η σελίδα «Προμηθευτές» και το «Έλεγξε ξανά»: στάδια και επόμενο βήμα για όλους, και ο νέος έλεγχος δεν πειράζει ό,τι απάντησε ο προμηθευτής
+  const { loadOverview } = await import("../lib/suppliers/overview"), { recheckFiles, recheckPhotos } = await import("../lib/suppliers/recheck"), { gapsCached } = await import("../lib/suppliers/board");
+  gapsCached.reset();
+  const overviewRows = await loadOverview(true);
+  assert.ok(overviewRows.length >= 6 && overviewRows.every((r) => r.flow.length === 6 && r.now && ["us", "them", "ok"].includes(r.state) && r.problems === r.probs.reduce((n, p) => n + p.n, 0)));
+  if (process.env.SHOW) console.log(overviewRows.map((r) => [r.name, r.state, r.now, r.problems, r.flow.map((f) => f.kind).join(",")].join(" | ")).join("\n"));
+  const kept = () => db.supplierTest.findMany({ where: { request: { supplierId: H.id } }, orderBy: { id: "asc" }, select: { id: true, answers: true, sentRows: true, columns: true } }), keptBefore = await kept();
+  const rfiles = await recheckFiles(H.id, true); for (let i = 0, left = rfiles.left; left > 0 && i < 10; i++) left = (await recheckFiles(H.id, false)).left;
+  assert.deepEqual(await kept(), keptBefore); assert.deepEqual(await recheckPhotos(H.id, me.id), { checked: 0, broken: 0 });
+  assert.ok(overviewRows.some((r) => r.id === H.id) && (await loadOverview(true)).find((r) => r.id === H.id)!.checked);
+  step("σελίδα «Προμηθευτές»: στάδια και επόμενο βήμα για όλους· το «Έλεγξε ξανά» κρατά τις απαντήσεις του προμηθευτή");
+
   if (!process.argv.includes("--keep")) await wipe();
   await db.$disconnect(); smtp.close();
   console.log("\nΌλα σωστά.");
