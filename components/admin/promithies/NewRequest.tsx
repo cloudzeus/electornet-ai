@@ -189,7 +189,7 @@ export function NewRequest({ suppliers, days, startPick, nonce, live, testEmail,
         {first && (
           <Dialog open={open && !!mail} onOpenChange={setOpen}>
             {/* ο τίτλος και το «Κλείσιμο» μένουν στη θέση τους· κυλά μόνο το email, μέσα στις στρογγυλές γωνίες */}
-            <DialogContent showCloseButton={false} className="flex max-h-[92dvh] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-white p-0 text-eu-ink sm:max-w-[44rem]">
+            <DialogContent showCloseButton={false} className="eu-admin flex max-h-[92dvh] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-white p-0 text-eu-ink sm:max-w-[44rem]">
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-eu-line px-4 py-3">
                 <div className="min-w-0"><DialogTitle className={head}>Το email προς {first.name}</DialogTitle><DialogDescription className={`m-0 ${quiet}`}>Έτσι ακριβώς θα το δει</DialogDescription></div>
                 <DialogClose className={btn("secondary", "sm")}>Κλείσιμο</DialogClose>

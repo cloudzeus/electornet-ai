@@ -141,9 +141,14 @@ const fromPath = (value: string, nodes: CatNode[]): Ev[] => {
     + new Set(n.path.slice(0, -1).flatMap(wordsOf).filter((w) => w.length >= 4 && pw.some((x) => wordEq(w, x)))).size;
   const scored = cands.map((n) => ({ n, s: score(n) })).sort((a, b) => b.s - a.s);
   if (scored.length > 1 && scored[0].s === scored[1].s) return []; // ισοβαθμία: δεν μαντεύουμε
-  const n = scored[0].n, strong = tier === "exact" && cands.length === 1;
-  if (tier === "synonym") return [{ categoryId: n.id, how: "synonym", w: W.synonym, why: `«${segs[segs.length - 1]}» = «${leafOf(n)}» στο λεξικό συνωνύμων (έλεγξέ το)` }];
-  return [{ categoryId: n.id, how: "path", w: strong ? W.path : W.pathWeak, strong, why: tier === "exact" ? `Ο φάκελος «${segs[segs.length - 1]}» έχει το ίδιο όνομα με την κατηγορία μας «${leafOf(n)}»` : `Ο φάκελος «${segs[segs.length - 1]}» μοιάζει με την κατηγορία μας «${leafOf(n)}»${n.path.length > 1 && segs.length > 1 && n.path.slice(0, -1).some((a) => segs.slice(0, -1).some((x) => sameWords(wordsOf(a), wordsOf(x), true))) ? " και οι φάκελοι πάνω της ταιριάζουν" : ""}` }];
+  const top = scored[0].n, strong = tier === "exact" && cands.length === 1;
+  // Γονική κατηγορία χωρίς ομάδα χαρακτηριστικών δεν δέχεται νέα είδη: το είδος πάει στη μοναδική υποκατηγορία της που έχει ομάδα
+  // («Απορροφητήρες» → «Όλοι οι απορροφητήρες»)· με περισσότερες («Air Condition») προτείνονται όλες, ποτέ βέβαιο.
+  const kids = top.groupS1Id == null ? nodes.filter((k) => k.groupS1Id != null && k.path.length === top.path.length + 1 && top.path.every((p, i) => k.path[i] === p)) : [];
+  if (kids.length > 1) return kids.map((k) => ({ categoryId: k.id, how: "path" as const, w: W.pathWeak, why: `Ο φάκελος «${segs[segs.length - 1]}» είναι η κατηγορία μας «${leafOf(top)}», που έχει ${kids.length} υποκατηγορίες` }));
+  const n = kids[0] ?? top, via = kids.length ? ` (τα είδη της μπαίνουν στο «${leafOf(n)}»)` : "";
+  if (tier === "synonym") return [{ categoryId: n.id, how: "synonym", w: W.synonym, why: `«${segs[segs.length - 1]}» = «${leafOf(top)}» στο λεξικό συνωνύμων (έλεγξέ το)${via}` }];
+  return [{ categoryId: n.id, how: "path", w: strong ? W.path : W.pathWeak, strong, why: tier === "exact" ? `Ο φάκελος «${segs[segs.length - 1]}» έχει το ίδιο όνομα με την κατηγορία μας «${leafOf(top)}»${via}` : `Ο φάκελος «${segs[segs.length - 1]}» μοιάζει με την κατηγορία μας «${leafOf(top)}»${top.path.length > 1 && segs.length > 1 && top.path.slice(0, -1).some((a) => segs.slice(0, -1).some((x) => sameWords(wordsOf(a), wordsOf(x), true))) ? " και οι φάκελοι πάνω της ταιριάζουν" : ""}${via}` }];
 };
 
 /** Μοντέλο χωρίς κενά/«-»/«/», κεφαλαία, κάθε ψηφίο → «#»: WW90T554DAW και WW80T554DAW έχουν το ίδιο σχήμα. */

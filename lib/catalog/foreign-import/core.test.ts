@@ -785,6 +785,29 @@ test("κατηγορία: η επιλογή διαδρομής κερδίζει 
   assert.deepEqual(pickRowCategories(once, { 2: "cZ", 4: "cX" }, new Set(["cX"])).map((r) => r.categoryId), ["cHP", "cSP", "cAI2"]);
 });
 
+test("μνήμη κατηγορίας από την προεπισκόπηση: μόνο επιλογές σε γραμμές που δεν είχαν κατηγορία· αλλαγή σε είδος που είχε ήδη δεν γίνεται κανόνας", async () => {
+  const { picksToRemember } = await import("./core");
+  const rows = [
+    { rowNo: 2, categoryId: null, categoryRaw: "Εντοιχιζόμενα" },       // χωρίς κατηγορία: ο χρήστης διάλεξε από πρόταση ή δέντρο → μνήμη
+    { rowNo: 3, categoryId: null, categoryRaw: "Πλυντήρια ρούχων" },    // είχε κατηγορία από τη διαδρομή (καταρράκτης): αλλαγή μόνο για το είδος
+    { rowNo: 4, categoryId: "cWM", categoryRaw: "Πλυντήρια ρούχων" },   // είχε κατηγορία από τη στήλη (βήμα 2)
+    { rowNo: 5, categoryId: null, categoryRaw: "Άλλα" },                // άγνωστη κατηγορία: τίποτα
+  ];
+  const picks = { 2: "cOV", 3: "cWD", 4: "cWD", 5: "cZ" };
+  assert.deepEqual(picksToRemember(rows, picks, new Set(["cOV", "cWD"]), new Set([3, 4])), [{ value: "Εντοιχιζόμενα", categoryId: "cOV" }]);
+});
+
+test("διόρθωση κλειδιών επί τόπου: αλλάζει μόνο τη γραμμή και τα κλειδιά που δόθηκαν· κενό = το κλειδί αγνοείται", async () => {
+  const { editRowKeys, rowKeys } = await import("./core");
+  const rows = [{ rowNo: 2, fields: { code: "A-1", name: "Ένα" } }, { rowNo: 3, fields: { mtrl: "1", code: " A-1 ", barcode: "5201234500017", name: "Δύο" } }] as unknown as import("./core").ForeignRow[];
+  assert.deepEqual(rowKeys(rows[1]), { mtrl: "1", code: "A-1", barcode: "5201234500017" });
+  const out = editRowKeys(rows, 3, { mtrl: "  ", code: " A-2 " });
+  assert.equal(out[0], rows[0]); // η άλλη γραμμή μένει η ίδια
+  assert.deepEqual(out[1].fields, { code: "A-2", barcode: "5201234500017", name: "Δύο" }); // MTRL έφυγε, κωδικός άλλαξε, τα υπόλοιπα έμειναν
+  assert.deepEqual(rows[1].fields.mtrl, "1"); // δεν πειράζει το αρχικό
+  assert.deepEqual(editRowKeys(rows, 9, { code: "X" }), rows); // άγνωστη γραμμή: τίποτα
+});
+
 // ---------- Task 14c: «Μόνο στο site» ----------
 test("toRows: ετικέτα «site» και στήλη-χαρακτηριστικό site → siteSpecs, ΠΟΤΕ στα specs (που πάνε στο SoftOne)", () => {
   const m = [["Κωδικός", "Υλικό θήκης", "Χαρακτηριστικά"], ["AX-410-B", "Σιλικόνη", "Χρώμα: Μαύρο; Συμβατό μοντέλο: NOVA A55; Διαστάσεις: 10x20x30"]];

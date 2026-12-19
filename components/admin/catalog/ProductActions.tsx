@@ -72,7 +72,7 @@ export function ProductActions({ productId, title, modals, siteHref, canPromo, c
         {msg && <span role="status" className={`text-[length:var(--fs-13)] font-semibold ${msg.ok ? "text-eu-green" : "text-eu-red"}`}>{msg.text}</span>}
       </div>
       {pos && createPortal(
-        <div ref={menu} role="menu" aria-label={`Ενέργειες: ${title}`} onKeyDown={keyNav} className="fixed z-[70] w-[20rem] max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-lg border border-eu-line bg-white p-1 shadow-[var(--shadow-raised)] grid" style={{ top: pos.top, right: Math.max(8, pos.right) }}>
+        <div ref={menu} role="menu" aria-label={`Ενέργειες: ${title}`} onKeyDown={keyNav} className="eu-dense fixed z-[70] w-[20rem] max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-lg border border-eu-line bg-white p-1 shadow-[var(--shadow-raised)] grid" style={{ top: pos.top, right: Math.max(8, pos.right) }}>
           <span className="px-2 pt-1 pb-0.5 font-bold text-eu-muted text-[length:var(--fs-12)]">Σε παράθυρο</span>
           {(Object.keys(MODALS) as ProductModal[]).filter((k) => modals[k]).map((k) => { const m = MODALS[k]; return (
             <button key={k} type="button" role="menuitem" onClick={() => { close(); setOpen(k); }} className={item}><m.Icon className="size-4 mt-0.5 text-eu-blue shrink-0" aria-hidden /><span className="grid"><b>{m.label}</b><span className="text-eu-muted text-[length:var(--fs-12)]">{m.hint}</span></span></button>

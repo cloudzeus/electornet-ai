@@ -200,6 +200,8 @@ export const suggestTarget = (header: string, /** δείγματα κελιών 
 const CONTENT: Partial<Record<ValueGuess, { target: Target; over: string[] }>> = {
   barcode: { target: { kind: "field", key: "barcode" }, over: ["field:code", "field:factoryCode"] }, // «PartNumber» με EAN
   "url-image": { target: { kind: "media", type: "image" }, over: [] },
+  // σελίδες προϊόντων αντί για φωτογραφίες: στην προεπισκόπηση ανοίγουμε τη σελίδα και παίρνουμε τις φωτογραφίες της (`page-photos`)
+  "url-page": { target: { kind: "media", type: "image" }, over: [] },
   "spec-cell": { target: { kind: "specCell" }, over: [] }, // όχι πάνω από «Περιγραφή»: το κείμενο εκτός ζευγών θα χανόταν
   status: { target: { kind: "supplierStatus" }, over: ["availability"] },
   // «a x b x c»: ποια διάσταση είναι ποια (και σε ποια μονάδα) το λέει ο χρήστης — ένα αριθμητικό πεδίο δεν χωρά τρεις τιμές
@@ -397,10 +399,33 @@ function applySpecCells(row: ForeignRow, cells: string[], map: SpecCellMap | und
 
 /**
  * Κατηγορία «μόνο για αυτό το είδος» από την προεπισκόπηση: σε γραμμές χωρίς κατηγορία ή με κατηγορία από στήλη / διαδρομή / φύλλο /
- * προηγούμενη τέτοια επιλογή («row», ώστε να ξαναλλάζει)· όχι πάνω σε πρόταση του καταρράκτη. `valid` = υπαρκτές κατηγορίες.
+ * προηγούμενη τέτοια επιλογή («row», ώστε να ξαναλλάζει)· όχι πάνω σε πρόταση AI του βήματος 2. `valid` = υπαρκτές κατηγορίες.
  */
 export const pickRowCategories = (rows: ForeignRow[], picks: Record<number, string>, valid: Set<string>): ForeignRow[] =>
   rows.map((r) => (picks[r.rowNo] && valid.has(picks[r.rowNo]) && (!r.categoryId || r.categorySrc) ? { ...r, categoryId: picks[r.rowNo], categorySrc: "row" as const } : r));
+
+/**
+ * Ποιες επιλογές της προεπισκόπησης γίνονται μνήμη (τιμή στήλης → κατηγορία): μόνο σε γραμμές που ΔΕΝ είχαν κατηγορία (`hadCategory`:
+ * όσες είχαν ήδη στην προεπισκόπηση, από οπουδήποτε). Αλλαγή σε είδος που είχε κατηγορία ισχύει μόνο για αυτό το είδος: ένα
+ * πλυντήριο-στεγνωτήριο μέσα στα «Πλυντήρια ρούχων» δεν πρέπει να στείλει όλα τα επόμενα «Πλυντήρια ρούχων» αλλού.
+ */
+export const picksToRemember = (rows: Pick<ForeignRow, "rowNo" | "categoryId" | "categoryRaw">[], picks: Record<number, string>, valid: Set<string>, hadCategory: Set<number>): { value?: string; categoryId: string }[] =>
+  rows.filter((r) => picks[r.rowNo] && valid.has(picks[r.rowNo]) && !r.categoryId && !hadCategory.has(r.rowNo)).map((r) => ({ value: r.categoryRaw, categoryId: picks[r.rowNo] }));
+
+/** Τα κλειδιά με τα οποία μια γραμμή βρίσκει το είδος της: διορθώνονται επί τόπου στην προεπισκόπηση, χωρίς νέο ανέβασμα. */
+export const FIX_KEYS = ["mtrl", "code", "barcode", "factoryCode"] as const;
+export type FixKey = (typeof FIX_KEYS)[number];
+/** Τα κλειδιά μιας γραμμής όπως ήρθαν από το αρχείο (όσα έχει). */
+export const rowKeys = (r: Pick<ForeignRow, "fields">): Partial<Record<FixKey, string>> =>
+  Object.fromEntries(FIX_KEYS.map((k) => [k, r.fields[k]?.trim()] as const).filter(([, v]) => v)) as Partial<Record<FixKey, string>>;
+/** Διόρθωση κλειδιών ΜΙΑΣ γραμμής: κενή τιμή = το κλειδί αγνοείται (π.χ. MTRL που δεν υπάρχει). Τίποτα άλλο της γραμμής δεν αλλάζει. */
+export const editRowKeys = (rows: ForeignRow[], rowNo: number, patch: Partial<Record<FixKey, string>>): ForeignRow[] =>
+  rows.map((r) => {
+    if (r.rowNo !== rowNo) return r;
+    const fields = { ...r.fields };
+    for (const k of FIX_KEYS) if (k in patch) { const v = String(patch[k] ?? "").trim().slice(0, 120); if (v) fields[k] = v; else delete fields[k]; }
+    return { ...r, fields };
+  });
 
 /** Η κατηγορία βγήκε μετά το toRows (καταρράκτης): τα κελιά της γραμμής περνούν τώρα στην ομάδα της — σε αντίγραφο της γραμμής. */
 export function applyCellsLater(row: ForeignRow, groupS1Id: number, map: Record<string, string>, decodes?: Record<string, CompositeDecode>, words?: Record<string, string[]>): ForeignRow {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NO_WEB_CATEGORY, SECTION_TITLE } from "@/lib/catalog/foreign-import/plan-core";
-import { autoOf, draftStops, missingCols, needsOf, prodOf, stopsOf, type Plan, type Row } from "./file-detail-core";
+import { autoOf, draftStops, missingCols, needsOf, prodOf, rowFix, stopsOf, type Plan, type Row } from "./file-detail-core";
 
 const row = (rowNo: number, x: Partial<Row> & { name?: string; desc?: string } = {}): Row => ({
   rowNo, fields: { ...(x.name === undefined ? { name: `Είδος ${rowNo}` } : x.name ? { name: x.name } : {}), ...(x.desc ? { descText: x.desc } : {}) }, specs: {}, media: { image: [], banner: [], video: [] },
@@ -76,4 +76,13 @@ test("προϊόν από τη γραμμή: τιμή από τον κανόνα
   const c = prodOf(r, undefined, name);
   assert.deepEqual([c.price, c.priceFrom, c.fresh], [199.9, "προτεινόμενη λιανική του αρχείου", null]);
   assert.equal(prodOf(row(3, { cost: "80" }), undefined, name).price, null);
+});
+
+test("λύση επί τόπου ανά γραμμή: κατηγορία, «κράτα αυτή» για επαναλήψεις, «αγνόησε το MTRL»· αλλιώς μόνο «άφησέ τη έξω»", () => {
+  assert.deepEqual(rowFix(`Το είδος ${NO_WEB_CATEGORY} — αντιστοίχισε την κατηγορία του feed στο βήμα «Κατηγορίες» για να την πάρει.`), { category: true, group: null, noMtrl: false });
+  assert.deepEqual(rowFix("Ο κωδικός «INV-N6» υπάρχει σε περισσότερες νέες γραμμές: 8, 9"), { category: false, group: [8, 9], noMtrl: false });
+  assert.deepEqual(rowFix("Το ίδιο είδος (MTRL 77) βρέθηκε σε περισσότερες γραμμές: 4, 12, 30"), { category: false, group: [4, 12, 30], noMtrl: false });
+  assert.deepEqual(rowFix("Το MTRL 1 δεν υπάρχει στο SoftOne"), { category: false, group: null, noMtrl: true });
+  assert.deepEqual(rowFix(SECTION_TITLE), { category: false, group: null, noMtrl: false });
+  assert.deepEqual(rowFix("Τα κλειδιά δείχνουν σε διαφορετικά είδη: κωδικός A → 1, EAN 520 → 2"), { category: false, group: null, noMtrl: false });
 });

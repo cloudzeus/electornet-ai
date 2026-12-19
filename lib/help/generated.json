@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-19T09:24:19.711Z",
+ "generatedAt": "2026-12-19T11:02:59.785Z",
  "routes": [
   {
    "route": "/admin",
@@ -1024,11 +1024,6 @@
      "hash": "d589f079",
      "date": "2026-11-11T05:01:06+02:00",
      "text": "Εισαγωγή από Excel: κατηγορίες και χαρακτηριστικά ανά κατηγορία (AI ή «όλα στην ίδια»), ορατές οι συμπληρωμένες στήλες που αγνοούνται, «Λείπουν από το αρχείο» με επιλογή και απενεργοποίηση σε eshop + SoftOne (Εξαίρεση…"
-    },
-    {
-     "hash": "97e50a45",
-     "date": "2026-10-30T16:42:53+02:00",
-     "text": "Αυτόματες εργασίες, σελίδα Κατηγορίες, έλεγχος XML με SoftOne"
     }
    ],
    "updatedAt": "2026-11-11T12:57:14+02:00",
@@ -1426,11 +1421,6 @@
      "hash": "f6e14b2d",
      "date": "2026-10-31T07:29:29+02:00",
      "text": "Κατάλογος: πληρότητα, διαθεσιμότητα με κανόνες, XML με πρόγραμμα και «Εφαρμογή αλλαγών»"
-    },
-    {
-     "hash": "97e50a45",
-     "date": "2026-10-30T16:42:53+02:00",
-     "text": "Αυτόματες εργασίες, σελίδα Κατηγορίες, έλεγχος XML με SoftOne"
     }
    ],
    "updatedAt": "2026-11-23T17:10:34+02:00",
@@ -1455,6 +1445,7 @@
     "templates.hub",
     "templates.foreign",
     "templates.elsewhere",
+    "hub.category-tree",
     "hub.summary",
     "hub.rows",
     "hub.diff",
@@ -1463,6 +1454,11 @@
     "hub.policy"
    ],
    "changes": [
+    {
+     "hash": "c7b22e51",
+     "date": "2026-12-19T11:31:53+02:00",
+     "text": "Προμηθευτές & εισαγωγή: προσπάθειες αρχείων, παράθυρο αρχείου, πυκνός οδηγός, εξυπνότερες προτάσεις"
+    },
     {
      "hash": "945bd974",
      "date": "2026-12-11T14:13:57+02:00",
@@ -1507,14 +1503,9 @@
      "hash": "02ba856e",
      "date": "2026-12-02T18:21:27+02:00",
      "text": "Κέντρο εισαγωγής"
-    },
-    {
-     "hash": "68d8a6c2",
-     "date": "2026-12-02T18:10:22+02:00",
-     "text": "Κέντρο εισαγωγής: σημείο εισόδου (ανέβασμα → αναγνώριση → «Τι θέλεις να κάνεις» → σωστός οδηγός) με γενικά components"
     }
    ],
-   "updatedAt": "2026-12-11T14:13:57+02:00",
+   "updatedAt": "2026-12-19T11:31:53+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates-d.jpg",
     "mobile": "/api/help-shot/catalog.templates-m.jpg"
@@ -1603,6 +1594,7 @@
     "foreign.compose",
     "foreign.compose-suggest",
     "foreign.live",
+    "foreign.page-photos",
     "foreign.steps",
     "foreign.upload",
     "foreign.media-file",
@@ -1631,6 +1623,8 @@
     "foreign.missing-action",
     "foreign.columns.hierarchy",
     "foreign.columns.content",
+    "foreign.stops",
+    "foreign.row-fix",
     "foreign.speccell",
     "foreign.specs.group",
     "foreign.specs.rest",
@@ -1638,6 +1632,7 @@
     "foreign.specs.overview",
     "foreign.specs.sources",
     "foreign.specs.values",
+    "hub.category-tree",
     "hub.summary",
     "hub.rows",
     "hub.diff",
@@ -1646,6 +1641,11 @@
     "foreign.specs.meaning"
    ],
    "changes": [
+    {
+     "hash": "c7b22e51",
+     "date": "2026-12-19T11:31:53+02:00",
+     "text": "Προμηθευτές & εισαγωγή: προσπάθειες αρχείων, παράθυρο αρχείου, πυκνός οδηγός, εξυπνότερες προτάσεις"
+    },
     {
      "hash": "09c1e14d",
      "date": "2026-12-16T19:50:37+02:00",
@@ -1690,14 +1690,9 @@
      "hash": "1d1b1921",
      "date": "2026-12-03T09:51:56+02:00",
      "text": "Κέντρο εισαγωγής: φραγμένο ιστορικό, καταγραφή πίνακα χαρακτηριστικών, χωρίς «Επαναφορά» στο XML (Task 16, διορθώσεις 1)"
-    },
-    {
-     "hash": "cc3a831b",
-     "date": "2026-12-03T09:21:23+02:00",
-     "text": "Κέντρο εισαγωγής: ιστορικό εκτελέσεων και «Επαναφορά» (Task 16)"
     }
    ],
-   "updatedAt": "2026-12-16T19:50:37+02:00",
+   "updatedAt": "2026-12-19T11:31:53+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates.import-d.jpg",
     "mobile": "/api/help-shot/catalog.templates.import-m.jpg"
@@ -3640,6 +3635,11 @@
    ],
    "changes": [
     {
+     "hash": "c7b22e51",
+     "date": "2026-12-19T11:31:53+02:00",
+     "text": "Προμηθευτές & εισαγωγή: προσπάθειες αρχείων, παράθυρο αρχείου, πυκνός οδηγός, εξυπνότερες προτάσεις"
+    },
+    {
      "hash": "9f733bb6",
      "date": "2026-12-18T22:58:05+02:00",
      "text": "Προμηθευτές: τα στάδια του feed αθροίζουν στο σύνολο, μακρύ όνομα φαίνεται ολόκληρο"
@@ -3675,7 +3675,7 @@
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-18T22:58:05+02:00",
+   "updatedAt": "2026-12-19T11:31:53+02:00",
    "shots": {}
   },
   {
@@ -3841,6 +3841,11 @@
    ],
    "changes": [
     {
+     "hash": "c7b22e51",
+     "date": "2026-12-19T11:31:53+02:00",
+     "text": "Προμηθευτές & εισαγωγή: προσπάθειες αρχείων, παράθυρο αρχείου, πυκνός οδηγός, εξυπνότερες προτάσεις"
+    },
+    {
      "hash": "9f733bb6",
      "date": "2026-12-18T22:58:05+02:00",
      "text": "Προμηθευτές: τα στάδια του feed αθροίζουν στο σύνολο, μακρύ όνομα φαίνεται ολόκληρο"
@@ -3856,7 +3861,7 @@
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-18T22:58:05+02:00",
+   "updatedAt": "2026-12-19T11:31:53+02:00",
    "shots": {}
   },
   {
@@ -5481,11 +5486,6 @@
      "hash": "59b755b0",
      "date": "2026-11-06T10:12:55+02:00",
      "text": "Παραγγελίες: καρτέλα «Πορεία στο SoftOne» (React Flow) + τύποι παραστατικών πώλησης"
-    },
-    {
-     "hash": "97e50a45",
-     "date": "2026-10-30T16:42:53+02:00",
-     "text": "Αυτόματες εργασίες, σελίδα Κατηγορίες, έλεγχος XML με SoftOne"
     }
    ],
    "updatedAt": "2026-11-11T17:03:05+02:00",
@@ -6338,6 +6338,19 @@
  ],
  "recent": [
   {
+   "hash": "c7b22e51",
+   "date": "2026-12-19T11:31:53+02:00",
+   "text": "Προμηθευτές & εισαγωγή: προσπάθειες αρχείων, παράθυρο αρχείου, πυκνός οδηγός, εξυπνότερες προτάσεις",
+   "routes": [
+    "/admin",
+    "/admin/catalog",
+    "/admin/catalog/templates",
+    "/admin/catalog/templates/import",
+    "/admin/promithies",
+    "/admin/promithies/promitheutes"
+   ]
+  },
+  {
    "hash": "9f733bb6",
    "date": "2026-12-18T22:58:05+02:00",
    "text": "Προμηθευτές: τα στάδια του feed αθροίζουν στο σύνολο, μακρύ όνομα φαίνεται ολόκληρο",
@@ -6630,16 +6643,6 @@
    "hash": "7b158d92",
    "date": "2026-12-09T05:34:26+02:00",
    "text": "B2B Φάση 2 (βήμα 3): σκιώδης προβολή αποθέματος συνεργατών → StoreAvailability",
-   "routes": [
-    "/admin",
-    "/admin/synergates",
-    "/admin/synergates/antistoixisi"
-   ]
-  },
-  {
-   "hash": "f39929ae",
-   "date": "2026-12-09T05:23:25+02:00",
-   "text": "B2B Φάση 2: κεντρικός πίνακας συσχετίσεων κωδικών (PartnerProductLink) + οθόνη αντιστοίχισης στη διαχείριση",
    "routes": [
     "/admin",
     "/admin/synergates",
@@ -7670,6 +7673,9 @@
   "foreign.live": [
    "components/admin/catalog/ForeignColumns.tsx"
   ],
+  "foreign.page-photos": [
+   "components/admin/catalog/ForeignColumns.tsx"
+  ],
   "foreign.steps": [
    "components/admin/catalog/ForeignImportWizard.tsx"
   ],
@@ -7754,6 +7760,12 @@
   ],
   "foreign.columns.content": [
    "components/admin/catalog/ForeignImportWizard.tsx"
+  ],
+  "foreign.stops": [
+   "components/admin/catalog/ImportFixes.tsx"
+  ],
+  "foreign.row-fix": [
+   "components/admin/catalog/ImportFixes.tsx"
   ],
   "catalog.price-change": [
    "components/admin/catalog/KotDialogs.tsx"
@@ -9366,6 +9378,9 @@
   ],
   "periodiko": [
    "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "hub.category-tree": [
+   "components/data-import/CategoryTreePicker.tsx"
   ],
   "foreign.pathcats.coverage": [
    "components/data-import/PathCategoryMapper.tsx"

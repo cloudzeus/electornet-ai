@@ -202,7 +202,7 @@ function UndoDialog({ run, undo, onClose }: { run: RunSummary; undo: Actions["un
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) close(); }}>
-      <DialogContent data-help="hub.undo" showCloseButton={false} className="p-6 gap-4 sm:max-w-[620px] max-w-[calc(100%-1.5rem)] max-h-[92dvh] overflow-y-auto rounded-2xl bg-white text-eu-ink">
+      <DialogContent data-help="hub.undo" showCloseButton={false} className="eu-dense p-6 gap-4 sm:max-w-[620px] max-w-[calc(100%-1.5rem)] max-h-[92dvh] overflow-y-auto rounded-2xl bg-white text-eu-ink">
         {phase !== "done" ? (
           <>
             <DialogTitle className="m-0 font-semibold text-eu-ink text-[length:var(--fs-20)] leading-snug [overflow-wrap:anywhere]">Επαναφορά της εκτέλεσης «{run.fileName ?? "χωρίς όνομα"}»;</DialogTitle>

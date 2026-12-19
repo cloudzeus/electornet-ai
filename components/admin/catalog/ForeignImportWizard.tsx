@@ -9,7 +9,8 @@ import { proposeNameCompose } from "@/lib/catalog/foreign-import/compose-suggest
 import { encodeTarget, decodeTarget, smartColumns, samplesOf, type ColWhy, valuesAfter, countsAfter, autoMatch, codeQuestion, answerCodes, categoryMapFor, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { detectComposite, suggestDecode, type CompositeDecode } from "@/lib/data-import/composite";
 import { brokenBarcode } from "@/lib/data-import/health";
-import { statusValues } from "@/lib/data-import/columns";
+import { statusValues, isPageUrl } from "@/lib/data-import/columns";
+import { withPagePhotos, pageHints, pageIds, dropShared, NOT_ABOUT, type PageHit } from "@/lib/catalog/foreign-import/page-photos-core";
 import { OneOfQuestion, ValueMapQuestion, OrderQuestion, Notice } from "@/components/data-import/ColumnQuestions";
 import { CompositeDecoder } from "@/components/data-import/CompositeDecoder";
 import { HierarchyHint, ContentHint } from "@/components/data-import/ColumnHints";
@@ -22,7 +23,8 @@ import type { SourcePicks } from "@/lib/data-import/target-view";
 import type { CellGroup } from "@/components/data-import/TargetGroup";
 import type { ForeignPlanRow, RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { PriceOptions, type PriceOpts } from "@/components/admin/catalog/PriceOptions";
-import { lookupMapping, liveCardInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, saveSpecCellMap, saveSpecValueMap, rememberPathCats, rememberImportDecisions, rememberLabelChoices, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
+import { lookupMapping, liveCardInfo, pagePhotosInfo, categorySpecsInfo, runForeignBatch, replanJob, saveDraftMapping, saveSpecCellMap, saveSpecValueMap, rememberPathCats, rememberImportDecisions, rememberLabelChoices, finishData, deactivateMissingProducts, suggestJobCategories, applyJobCategories, applyJobWebFlags, fixJobRows, type FinishData, type JobCategoryAi, type ReplanResult } from "@/app/admin/(shell)/catalog/templates/import/actions";
+import { ImportStops, RowFix } from "@/components/admin/catalog/ImportFixes";
 import type { WebExcludedChoice, WebExcludedOpts } from "@/lib/catalog/foreign-import/plan-core";
 import { retryKeys, seenSig, summarize, type PreviewRow, type RunOutcome } from "@/lib/data-import/diff";
 import { WEB_FLAG_OFF } from "@/lib/softone/web-price-core";
@@ -46,9 +48,9 @@ import type { Decision } from "@/lib/catalog/import-hub/decision-memory-core";
 import { draftProgress, resumeStep, toArr, toSet, recToArr, recToSet, type DraftState } from "@/lib/catalog/import-hub/draft-core";
 
 type Brand = { id: string; name: string; s1: boolean };
-type Category = { id: string; name: string; path: string };
+type Category = { id: string; name: string; path: string; /** έχει ομάδα χαρακτηριστικών του SoftOne: μόνο εκεί μπαίνει νέο είδος */ group?: boolean };
 /** reopened = όνομα αρχείου όταν η προεπισκόπηση άνοιξε από τις «Πρόσφατες εισαγωγές» (χωρίς αρχείο στον browser) */
-type Plan = { jobId: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; reopened?: string; /** «Μόνο συμπλήρωση» (από το Κέντρο ή από την αποθηκευμένη εισαγωγή) */ noCreate?: boolean; /** δεύτερο αρχείο φωτογραφιών: πόσες γραμμές του βρήκαν προϊόν */ mediaMatch?: { matched: number; total: number; file: string }; /** αποθηκευμένη «Εξαίρεση Web»: αρχείο + παρακάμψεις ανά γραμμή */ webExcluded?: WebExcludedOpts };
+type Plan = { jobId: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; reopened?: string; /** «Μόνο συμπλήρωση» (από το Κέντρο ή από την αποθηκευμένη εισαγωγή) */ noCreate?: boolean; /** δεύτερο αρχείο φωτογραφιών: πόσες γραμμές του βρήκαν προϊόν */ mediaMatch?: { matched: number; total: number; file: string }; /** αποθηκευμένη «Εξαίρεση Web»: αρχείο + παρακάμψεις ανά γραμμή */ webExcluded?: WebExcludedOpts; /** γραμμές που ο χρήστης άφησε έξω από την προεπισκόπηση */ ignored?: number };
 type Step = 1 | 2 | 3 | 4 | 5;
 
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
@@ -58,6 +60,7 @@ const input = "w-full min-w-0 rounded-lg border border-eu-line bg-white px-3 min
 const chip = "rounded-full px-2 py-0.5 font-bold text-[length:var(--fs-12)] tabular-nums";
 const card = "rounded-xl border border-eu-line bg-white p-3 md:p-4 grid gap-3 min-w-0";
 const BATCH = 50;
+const PAGE_HELP = "Σελίδες προϊόντων, όχι φωτογραφίες: ανοίγουμε κάθε σελίδα και παίρνουμε τις φωτογραφίες της.";
 const colName = (i: number) => { let s = "", n = i + 1; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
 
 /** Οι στόχοι μιας στήλης, με μία γραμμή εξήγησης ο καθένας (φαίνεται κάτω από την επιλογή). */
@@ -124,7 +127,7 @@ const JOB_STATUS: Record<string, string> = { draft: "Προεπισκόπηση"
 const when = new Intl.DateTimeFormat("el-GR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Athens" }); // ίδια ώρα σε server και browser (hydration)
 
 /** Οδηγός εισαγωγής από ξένο Excel: 1 αρχείο · 2 στήλες (με ερωτήσεις για ό,τι δεν αναγνωρίστηκε) · 3 τιμή & τιμές μάρκας/κατηγορίας · 4 προεπισκόπηση & εκτέλεση · 5 δημιουργία νέων ειδών & όσα λείπουν από το αρχείο. */
-export function ForeignImportWizard({ brands, categories, writeOn, canSync, flagOn = false, recent, settings, hub, draftId, jobId }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; /** S1_WEB_FLAG_WRITE: γράφεται η «Εξαίρεση Web» */ flagOn?: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null; /** «Συνέχεια» δουλειάς σε εξέλιξη (?draft=…) */ draftId?: string | null; /** αποθηκευμένη εισαγωγή που ανοίγει κατευθείαν στην προεπισκόπηση (?job=…) */ jobId?: string | null }) {
+export function ForeignImportWizard({ brands, categories, writeOn, canSync, flagOn = false, aiOn = true, recent, settings, hub, draftId, jobId }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; /** S1_WEB_FLAG_WRITE: γράφεται η «Εξαίρεση Web» */ flagOn?: boolean; /** το AI είναι ρυθμισμένο (Ρυθμίσεις → AI): αλλιώς τα κουμπιά του δεν προσφέρονται */ aiOn?: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null; /** «Συνέχεια» δουλειάς σε εξέλιξη (?draft=…) */ draftId?: string | null; /** αποθηκευμένη εισαγωγή που ανοίγει κατευθείαν στην προεπισκόπηση (?job=…) */ jobId?: string | null }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(1);
   const [file, setFile] = useState<File | null>(null);
@@ -160,6 +163,9 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const [compose, setCompose] = useState<ComposeField[]>([]);
   /** ποια γραμμή δείχνει η ζωντανή κάρτα του eshop */
   const [liveIdx, setLiveIdx] = useState(0);
+  // σελίδες προϊόντων που έδωσε ο προμηθευτής αντί για φωτογραφίες → τι βρέθηκε στην καθεμία (για τη ζωντανή κάρτα)
+  const [pageHits, setPageHits] = useState<Record<string, PageHit>>({});
+  const pageAsked = useRef(new Set<string>());
   /** απάντηση του server για την κάρτα, με το κλειδί της γραμμής/επιλογών που τη ζήτησαν */
   const [liveRes, setLiveRes] = useState<{ key: string; info: Exclude<LiveInfo, "loading" | null> } | null>(null);
   /** καρτέλα του βήματος 2: στήλες ή κατηγορίες και χαρακτηριστικά */
@@ -218,6 +224,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const brandOpts: PickOpt[] = useMemo(() => brands.map((b) => ({ id: b.id, name: b.name, hint: b.s1 ? undefined : "χωρίς σύνδεση με SoftOne" })), [brands]);
   const catOpts: PickOpt[] = useMemo(() => categories.map((c) => ({ id: c.id, name: c.path })), [categories]);
   const catChoices: Choice[] = useMemo(() => categories.map((c) => ({ key: c.id, label: c.path })), [categories]);
+  // για νέο είδος: μόνο οι κατηγορίες με ομάδα χαρακτηριστικών (εκεί μπορεί να μπει) — το δέντρο της προεπισκόπησης
+  const newCatChoices: Choice[] = useMemo(() => categories.filter((c) => c.group !== false).map((c) => ({ key: c.id, label: c.path })), [categories]);
 
   /** Κάθε αλλαγή σε βήματα 1–3 ακυρώνει την προεπισκόπηση (θέλει νέο έλεγχο). */
   const touch = () => { if (plan) setPlan(null); };
@@ -501,6 +509,26 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     return { hit: rows.filter((r, i) => r.media.image.length > before[i]).length, of: rows.length };
   })();
   const liveAt = Math.min(liveIdx, Math.max(0, liveRows.length - 1)), liveRow = liveRows[liveAt];
+  // Η γραμμή της κάρτας έχει σελίδα προϊόντος αντί για φωτογραφία: τη διαβάζει ο server (μία φορά ανά διεύθυνση) και η κάρτα δείχνει ό,τι βρέθηκε
+  const livePages = liveRow ? liveRow.media.image.filter(isPageUrl).slice(0, 3) : [], livePagesKey = livePages.join("\n");
+  useEffect(() => {
+    for (const u of livePagesKey ? livePagesKey.split("\n") : []) {
+      if (pageAsked.current.has(u)) continue;
+      pageAsked.current.add(u);
+      const put = (h: PageHit) => setPageHits((x) => ({ ...x, [u]: h }));
+      void pagePhotosInfo(u, { rowNo: liveRow?.rowNo ?? 0, hints: liveRow ? pageHints(liveRow) : [], ids: liveRow ? pageIds(liveRow) : [] }).then(put, () => put({ reason: "δεν διαβάστηκε" }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [livePagesKey]);
+  const liveHits = livePages.length ? dropShared(new Map(Object.entries(pageHits))) : null;
+  const liveShown = liveHits ? liveRows.map((r) => (r === liveRow ? withPagePhotos(r, liveHits) : r)) : liveRows;
+  const livePageNote = liveHits && liveRow ? (() => {
+    const hits = livePages.map((u) => liveHits.get(u)), wrong = (h: PageHit | undefined) => !!h && "images" in h && !!h.notFor?.includes(liveRow.rowNo);
+    return {
+      loading: hits.some((h) => !h), got: hits.reduce((n, h) => n + (h && "images" in h && !wrong(h) ? h.images.length : 0), 0),
+      failed: hits.map((h) => (h && "reason" in h ? h.reason : wrong(h) ? `${NOT_ABOUT}, άρα ίσως είναι άλλο προϊόν` : "")).find(Boolean),
+    };
+  })() : undefined;
   // Τιμή και χαρακτηριστικά κατηγορίας από τον server, μόνο για τη γραμμή που φαίνεται (με μικρή καθυστέρηση στις αλλαγές)
   const liveKey = liveRow ? JSON.stringify({ b: liveRow.brandId, c: liveRow.categoryId, cost: liveRow.cost, rrp: liveRow.rrp, s: liveRow.specs, p: priceOpts }) : "";
   useEffect(() => {
@@ -514,7 +542,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
   const liveInfo: LiveInfo = !liveKey ? null : liveRes?.key === liveKey ? liveRes.info : "loading";
   const livePanel = sheet && (
     <aside aria-label="Πώς θα φαίνεται στο eshop" className="rounded-xl border border-eu-line bg-white p-3 md:p-4 min-w-0">
-      <LivePreview mediaFile={mediaExtra && mediaExtra !== "loading" && "rows" in mediaExtra ? mediaFile?.name : undefined} rows={liveRows} idx={liveAt} onIdx={setLiveIdx} brandOf={brandOf} settings={settings} total={sheet.rowCount - headerRow - 1} info={liveInfo} />
+      <LivePreview mediaFile={mediaExtra && mediaExtra !== "loading" && "rows" in mediaExtra ? mediaFile?.name : undefined} rows={liveShown} pages={livePageNote} idx={liveAt} onIdx={setLiveIdx} brandOf={brandOf} settings={settings} total={sheet.rowCount - headerRow - 1} info={liveInfo} />
     </aside>
   );
   const composeLine = (f: ComposeField, r: ForeignRow) => composeValue(f.parts, lineOf(r), brandOf(r), f.target.kind === "field" && f.target.key === "name");
@@ -614,7 +642,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       const r = await replanJob(job.id);
       if ("error" in r) throw new Error(r.error);
       setFile(null); setSheets(null); setSaveAs("");
-      setPlan({ jobId: r.jobId, rows: r.rows, preview: r.preview, writeOn: r.writeOn, webExcluded: r.webExcluded, reopened: r.fileName, ...(r.noCreate ? { noCreate: true } : {}) });
+      setPlan({ jobId: r.jobId, rows: r.rows, preview: r.preview, writeOn: r.writeOn, webExcluded: r.webExcluded, reopened: r.fileName, ignored: r.ignored ?? 0, ...(r.noCreate ? { noCreate: true } : {}) });
       setStep(4);
       router.refresh(); // οι μετρητές της λίστας
     } catch (e) { setErr((e as Error).message || "Η νέα προεπισκόπηση απέτυχε."); } finally { setBusy(null); }
@@ -789,7 +817,10 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 {usedInCompose.has(c.i) && <span className="inline-flex items-center gap-1 text-eu-blue text-[length:var(--fs-12)]"><Link2 className="size-3" aria-hidden />μέρος του σύνθετου: {usedInCompose.get(c.i)}</span>}
                 {inCats.has(c.i) && v === "ignore" && <span className="inline-flex items-center gap-1 text-eu-blue text-[length:var(--fs-12)]"><ListChecks className="size-3" aria-hidden />χαρακτηριστικό ανά κατηγορία</span>}
                 {/* μία γραμμή: ολόκληρη η εξήγηση φαίνεται όταν σταθείς πάνω της, το αποτέλεσμα φαίνεται δεξιά */}
-                {!ask && t && v !== "ignore" && !colWhy[c.i] && <span className="truncate text-eu-muted text-[length:var(--fs-12)]" title={t.help}>{t.help}</span>}
+                {!ask && t && v !== "ignore" && !colWhy[c.i] && (v === "media:image" && c.ex.some(isPageUrl)
+                  // ο προμηθευτής έδωσε τη σελίδα του προϊόντος αντί για φωτογραφίες: το λέμε, γιατί αλλιώς η στήλη μοιάζει λάθος
+                  ? <span className="flex items-center gap-1 min-w-0 text-eu-blue text-[length:var(--fs-12)]"><Link2 className="size-3 shrink-0" aria-hidden /><span className="truncate" title={PAGE_HELP}>{PAGE_HELP}</span></span>
+                  : <span className="truncate text-eu-muted text-[length:var(--fs-12)]" title={t.help}>{t.help}</span>)}
                 {(() => {
                   const w = colWhy[c.i];
                   if (w?.kind === "hier") return <HierarchyHint help="foreign.columns.hierarchy" parent={(headers[w.link.parent] ?? "").trim() || colName(w.link.parent)} childValues={w.link.childValues} level={w.level} top={w.link.top} paths={w.link.paths} before={w.link.parentValues} />;
@@ -850,7 +881,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
               </div>
               {catTab === "cats" ? (<>
                 <CategorySpecsTab mode={catMode} onMode={(m) => { setCatMode(m); touch(); }} sheetCategoryId={sheetCategoryId} onSheetCategory={(v) => { setSheetCategoryId(v); touch(); }} catOpts={catOpts}
-                  columnCats={columnCats} ai={ai} onAsk={askAi} aiDisabled={!file ? "Χρειάζεται το αρχείο στον browser — ανέβασέ το ξανά στο βήμα 1." : null}
+                  columnCats={columnCats} ai={ai} onAsk={askAi} aiDisabled={!aiOn ? AI_OFF : !file ? "Χρειάζεται το αρχείο στον browser — ανέβασέ το ξανά στο βήμα 1." : null}
                   rowCats={rowCats} onRowCat={(rowNos, id) => { setRowCats((m) => { const x = { ...m }; for (const n of rowNos) { if (id) x[n] = id; else delete x[n]; } return x; }); touch(); }}
                   specInfo={specInfo} cols={catCols(all)} catSpecs={catSpecs} onCatSpec={setCatSpec} usedCols={usedCols}
                   // παραδείγματα ανά κατηγορία από τα είδη των διαδρομών της (όχι από τις πρώτες γραμμές του φύλλου)
@@ -1052,8 +1083,8 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
         </>
       )}
 
-      {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} plan={plan} catChoices={catChoices} canSync={canSync} flagOn={flagOn} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => { draft.finish(); setStep(5); }}
-        onReplanned={(r) => setPlan((p) => (p ? { ...p, rows: r.rows, preview: r.preview, writeOn: r.writeOn, webExcluded: r.webExcluded ?? p.webExcluded } : p))} />}
+      {step === 4 && plan && <Preview key={`${plan.jobId}:${plan.rows.length}:${plan.reopened ?? ""}`} plan={plan} catChoices={newCatChoices} canSync={canSync} flagOn={flagOn} aiOn={aiOn} settings={settings} backLabel={sheet ? "Τιμή & κατηγορία" : "Αρχείο"} onBack={() => { if (sheet) setStep(3); else { setPlan(null); setStep(1); } }} onNext={() => { draft.finish(); setStep(5); }}
+        onReplanned={(r) => setPlan((p) => (p ? { ...p, rows: r.rows, preview: r.preview, writeOn: r.writeOn, webExcluded: r.webExcluded ?? p.webExcluded, ignored: r.ignored ?? 0 } : p))} />}
       {step === 5 && plan && <Finish jobId={plan.jobId} brands={brandOpts} settings={settings} onBack={() => setStep(4)} />}
     </div>
   );
@@ -1062,10 +1093,14 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
 // ======================= 4. Προεπισκόπηση & εκτέλεση =======================
 
 /** note = εκτελέστηκε χωρίς σφάλμα αλλά με δικό της μήνυμα (π.χ. ήδη στη λίστα «Νέα είδη») */
+/** το AI δεν είναι ρυθμισμένο εδώ: τα κουμπιά του δεν προσφέρονται, αντί να αποτυγχάνουν μετά το κλικ */
+const AI_OFF = "Το AI δεν είναι ρυθμισμένο εδώ (Ρυθμίσεις → AI). Όλα γίνονται και με το χέρι.";
 type RowResult = RunOutcome & { note?: boolean };
+/** εδώ οι γραμμές με πρόβλημα λύνονται επί τόπου (ImportFixes), όχι με νέο ανέβασμα του αρχείου */
+const FIX_LABELS = { ...LABELS_EL, statuses: { ...LABELS_EL.statuses, problem: { name: LABELS_EL.statuses.problem.name, say: "Δεν γράφονται ακόμη. Λύνονται εδώ, πάνω από τον πίνακα" } } };
 const FLAG_ROW: { value: WebExcludedChoice; label: string }[] = [{ value: "keep", label: "Καμία αλλαγή" }, { value: "hide", label: "Κρύψ' το" }, { value: "show", label: "Εμφάνισέ το" }];
 
-function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned, backLabel, catChoices }: { plan: Plan; canSync: boolean; flagOn: boolean; settings: Settings; /** για την επιλογή κατηγορίας ανά είδος */ catChoices: Choice[]; onBack: () => void; onNext: () => void; /** κατηγορίες ή «Εξαίρεση Web» μπήκαν στις γραμμές — νέο σχέδιο */ onReplanned: (r: { rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; webExcluded?: WebExcludedOpts }) => void; backLabel: string }) {
+function Preview({ plan, canSync, flagOn, aiOn, settings, onBack, onNext, onReplanned, backLabel, catChoices }: { plan: Plan; canSync: boolean; flagOn: boolean; aiOn: boolean; settings: Settings; /** για την επιλογή κατηγορίας ανά είδος */ catChoices: Choice[]; onBack: () => void; onNext: () => void; /** κατηγορίες ή «Εξαίρεση Web» μπήκαν στις γραμμές — νέο σχέδιο */ onReplanned: (r: { rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; webExcluded?: WebExcludedOpts; ignored?: number }) => void; backLabel: string }) {
   /** νέα είδη χωρίς κατηγορία eshop: γι' αυτά προτείνει το AI, όταν το ζητήσει ο χρήστης */
   const noCategory = plan.rows.filter((r) => r.status === "new" && r.card && !r.card.category).length;
   const [ai, setAi] = useState<Exclude<JobCategoryAi, { error: string }> | null>(null);
@@ -1142,8 +1177,15 @@ function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned,
     if ("error" in r) { setErr(r.error); return; }
     // νέα προεπισκόπηση: όσες αρνήθηκαν ως «άλλαξαν» τις ξαναβλέπει ο χρήστης τώρα, άρα ξαναμπαίνουν στην «Εκτέλεση»
     setResults((prev) => Object.fromEntries(Object.entries(prev).filter(([, x]) => !x.stale)));
+    // όσες είχαν πρόβλημα και λύθηκαν εδώ μπαίνουν στην «Εκτέλεση» χωρίς δεύτερο κλικ
+    const solved = r.rows.filter((x) => (x.status === "update" || x.status === "new" || x.status === "waiting") && !x.webExcluded && byNo.get(String(x.rowNo))?.status === "problem").map((x) => String(x.rowNo));
+    if (solved.length) setSel((p) => new Set([...p, ...solved]));
     onReplanned(r);
   };
+  // «άφησέ τη έξω» μόνο πριν από την πρώτη εκτέλεση (μετά, η γραμμή με πρόβλημα απλώς δεν γράφεται)
+  const fixLocked = running ? "Περίμενε να τελειώσει η εκτέλεση." : Object.keys(results).length ? "Η εκτέλεση έχει ξεκινήσει: οι γραμμές δεν βγαίνουν πια. Όσες έχουν πρόβλημα απλώς δεν γράφονται." : undefined;
+  const leaveOut = (key: string, rows: number[]) => void replanWith(key, () => fixJobRows(plan.jobId, { out: rows }));
+  const giveCategory = (key: string, rows: number[], id: string) => void replanWith(key, () => applyJobCategories(plan.jobId, rows.map((rowNo) => ({ rowNo, categoryId: id }))));
   // όσες δεν έτρεξαν ακόμη (νέες επιλογές, μετά από διακοπή)· οι αποτυχημένες πάνε από το «Ξανατρέξε»
   const fresh = todo.filter((r) => !results[r.rowNo]);
 
@@ -1179,8 +1221,8 @@ function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned,
       )}
       {noCategory > 0 && (
         <div data-help="foreign.category-ai" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-eu-yellow/20 px-3 py-2 min-w-0">
-          <span className="flex gap-2 items-start text-eu-ink text-[length:var(--fs-13)] min-w-0"><FolderTree className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden /><span className="min-w-0"><strong>{noCategory} νέα {noCategory === 1 ? "είδος δεν έχει" : "είδη δεν έχουν"} κατηγορία eshop.</strong> Άνοιξε μια γραμμή για τις προτάσεις με τα τεκμήριά τους, ή ζήτα από το AI πρόταση για όλα· εσύ διαλέγεις ποιες μπαίνουν.</span></span>
-          <button type="button" className={secondary} disabled={!!aiBusy || running} onClick={askAi}>{aiBusy === "ask" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />} {aiBusy === "ask" ? "Ρωτάω το AI…" : "Πρότεινε κατηγορία"}</button>
+          <span className="flex gap-2 items-start text-eu-ink text-[length:var(--fs-13)] min-w-0"><FolderTree className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden /><span className="min-w-0"><strong>{noCategory} {noCategory === 1 ? "νέο είδος δεν έχει" : "νέα είδη δεν έχουν"} κατηγορία eshop.</strong> Άνοιξε μια γραμμή: βλέπεις τις προτάσεις με τα τεκμήριά τους και όλο το δέντρο κατηγοριών.{aiOn ? " Ή ζήτα από το AI πρόταση για όλα· εσύ διαλέγεις ποιες μπαίνουν." : ""}</span></span>
+          {aiOn && <button type="button" className={secondary} disabled={!!aiBusy || running} onClick={askAi}>{aiBusy === "ask" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />} {aiBusy === "ask" ? "Ρωτάω το AI…" : "Πρότεινε κατηγορία"}</button>}
         </div>
       )}
       {aiErr && <p role="alert" className="m-0 flex gap-2 items-start rounded-xl bg-eu-red/10 px-3 py-2 text-eu-ink text-[length:var(--fs-14)]"><CircleAlert className="size-4 text-eu-red shrink-0 mt-0.5" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{aiErr}</span></p>}
@@ -1193,14 +1235,18 @@ function Preview({ plan, canSync, flagOn, settings, onBack, onNext, onReplanned,
         </p>
       )}
 
-      <PreviewSummary counts={counts} filter={filter} onFilter={setFilter} />
-      <PreviewTable rows={plan.preview} counts={counts} filter={filter} onFilter={setFilter} results={results}
+      <ImportStops rows={plan.rows} ignored={plan.ignored ?? 0} busy={rowBusy} locked={fixLocked} catChoices={catChoices} onShow={() => setFilter("problem")}
+        onOut={leaveOut} onCategory={giveCategory} onBack={() => void replanWith("back", () => fixJobRows(plan.jobId, { back: true }))} />
+      <PreviewSummary counts={counts} filter={filter} onFilter={setFilter} labels={FIX_LABELS} />
+      <PreviewTable rows={plan.preview} counts={counts} filter={filter} onFilter={setFilter} results={results} labels={FIX_LABELS}
         selected={sel} onSelect={(n) => { if (!running) setSel(new Set([...n].filter((k) => byNo.get(k)?.status !== "problem"))); }}
         renderDrawer={(p) => {
           const r = byNo.get(p.key);
           const existing = !!r?.mtrl && r.status !== "problem";
           return (
-            <RowDiffDrawer row={p} picking={rowBusy} override={r?.status === "new" && (r.categoryHow === "column" || r.categoryHow === "sheet" || r.categoryHow === "row") ? catChoices : undefined}
+            <RowDiffDrawer row={p} picking={rowBusy} override={r?.status === "new" ? catChoices : undefined}
+              fix={r?.problem ? <RowFix row={r} busy={rowBusy} locked={fixLocked} catChoices={catChoices} onOut={(rows) => leaveOut(`out:${p.key}`, rows)} onCategory={(id) => giveCategory(id, [p.rowNo], id)}
+                onKeys={(keys) => void replanWith(`keys:${p.key}`, () => fixJobRows(plan.jobId, { edit: { rowNo: p.rowNo, keys } }))} /> : undefined}
               onPickCategory={running ? undefined : (id) => void replanWith(id, () => applyJobCategories(plan.jobId, [{ rowNo: p.rowNo, categoryId: id }]))}
               choice={existing ? {
                 legend: "«Εξαίρεση Web» για αυτό το είδος", options: FLAG_ROW,

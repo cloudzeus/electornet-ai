@@ -30,7 +30,7 @@ export default async function SuppliersBoardPage({ searchParams }: { searchParam
   const view = VIEWS.find((v) => v.key === sp.view);
   const shown = rows.filter((r) => (view ? view.has(r) : r.status !== "cancelled" && r.status !== "done")).sort((a, b) => Number(b.turn === "us") - Number(a.turn === "us") || a.dueAt.getTime() - b.dueAt.getTime());
   return (
-    <>
+    <div className="eu-dense grid min-w-0 content-start gap-4">
       {head}
       <ModeBanner mode={mode} canSettings={canSettings} />
       <Tabs on="katalogos" />
@@ -52,7 +52,7 @@ export default async function SuppliersBoardPage({ searchParams }: { searchParam
           <Board rows={shown} canWrite={canWrite} now={new Date().getTime()} />
         </>
       )}
-    </>
+    </div>
   );
 }
 

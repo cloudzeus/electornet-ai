@@ -155,7 +155,7 @@ function Field({ label, children, empty }: { label: string; children?: React.Rea
  * WEBNAME, περιγραφές, τιμή (από τον κανόνα, στον server) και τα χαρακτηριστικά της ομάδας της κατηγορίας, συμπληρωμένα
  * ή κενά. Αλλάζει αμέσως με κάθε επιλογή.
  */
-export function LivePreview({ rows, idx, onIdx, brandOf, settings, total, info, mediaFile }: { /** όνομα του δεύτερου αρχείου φωτογραφιών, όταν υπάρχει */ mediaFile?: string; rows: ForeignRow[]; idx: number; onIdx: (i: number) => void; brandOf: (r: ForeignRow) => string; settings: Settings; /** όλες οι γραμμές του φύλλου */ total: number; info: LiveInfo }) {
+export function LivePreview({ rows, idx, onIdx, brandOf, settings, total, info, mediaFile, pages }: { /** όνομα του δεύτερου αρχείου φωτογραφιών, όταν υπάρχει */ mediaFile?: string; /** η γραμμή είχε σελίδα προϊόντος αντί για φωτογραφία: τι βρέθηκε εκεί */ pages?: { loading: boolean; got: number; failed?: string }; rows: ForeignRow[]; idx: number; onIdx: (i: number) => void; brandOf: (r: ForeignRow) => string; settings: Settings; /** όλες οι γραμμές του φύλλου */ total: number; info: LiveInfo }) {
   const r = rows[idx];
   if (!r) return <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Καμία γραμμή με δεδομένα στις αντιστοιχισμένες στήλες.</p>;
   const title = r.fields.name ?? "";
@@ -165,7 +165,7 @@ export function LivePreview({ rows, idx, onIdx, brandOf, settings, total, info, 
   const keys = [["Κωδικός", r.fields.code], ["Κωδ. κατασκευαστή", r.fields.factoryCode], ["EAN", r.fields.barcode]].filter((x): x is [string, string] => !!x[1]);
   const fileSpecs = Object.entries(r.specs);
   const filled = live?.group?.specs.filter((s) => s.value).length ?? 0;
-  const missing = [!title && "όνομα", !r.media.image.length && (mediaFile ? `φωτογραφία (ούτε στο «${mediaFile}» δεν υπάρχει για αυτόν τον κωδικό / barcode)` : "φωτογραφία"), !brand && "μάρκα"].filter(Boolean) as string[];
+  const missing = [!title && "όνομα", !r.media.image.length && !pages?.loading && (mediaFile ? `φωτογραφία (ούτε στο «${mediaFile}» δεν υπάρχει για αυτόν τον κωδικό / barcode)` : "φωτογραφία"), !brand && "μάρκα"].filter(Boolean) as string[];
   return (
     <div data-help="foreign.live" className="grid gap-3 min-w-0">
       <span className="inline-flex items-center gap-1.5 font-semibold text-eu-ink text-[length:var(--fs-14)]"><Store className="size-4 text-eu-blue" aria-hidden /> Πώς θα φαίνεται στο eshop</span>
@@ -181,6 +181,15 @@ export function LivePreview({ rows, idx, onIdx, brandOf, settings, total, info, 
         <div className="grid gap-1 min-w-0">
           <span className="text-eu-ink-3 text-[length:var(--fs-12)]">{r.media.image.length === 1 ? "1 φωτογραφία" : `${r.media.image.length} φωτογραφίες — η πρώτη είναι η κύρια`}</span>
           <ul className="m-0 p-0 list-none flex flex-wrap gap-1.5">{r.media.image.slice(0, 8).map((u, i) => <li key={u}><ProductImage src={u} alt={`Φωτογραφία ${i + 1}`} sizes="48px" className="w-12" rounded="rounded-md" cutout={false} /></li>)}{r.media.image.length > 8 && <li className="self-center text-eu-muted text-[length:var(--fs-12)]">+{r.media.image.length - 8}</li>}</ul>
+        </div>
+      )}
+      {pages && (
+        <div data-help="foreign.page-photos" className="min-w-0" aria-live="polite">
+          {pages.loading
+            ? <p className="m-0 flex gap-1.5 items-center text-eu-muted text-[length:var(--fs-12)]"><Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />Ανοίγω τη σελίδα του προϊόντος για τις φωτογραφίες…</p>
+            : pages.got > 0
+              ? <p className="m-0 flex gap-1.5 items-start text-eu-ink-2 text-[length:var(--fs-12)]"><Check className="size-3.5 shrink-0 mt-0.5 text-eu-green" aria-hidden /><span>Ο προμηθευτής έδωσε τη σελίδα του προϊόντος, όχι φωτογραφίες: πήραμε {pages.got === 1 ? "τη φωτογραφία" : `τις ${pages.got} φωτογραφίες`} της.</span></p>
+              : pages.failed && <p className="m-0 flex gap-1.5 items-start rounded-lg bg-eu-yellow/20 px-2.5 py-1.5 text-eu-ink text-[length:var(--fs-12)]"><AlertTriangle className="size-3.5 shrink-0 mt-0.5 text-eu-navy" aria-hidden /><span>Δεν πήραμε φωτογραφίες από τη σελίδα του προϊόντος: {pages.failed}.</span></p>}
         </div>
       )}
       {missing.length > 0 && <p className="m-0 flex gap-1.5 items-start rounded-lg bg-eu-yellow/20 px-2.5 py-1.5 text-eu-ink text-[length:var(--fs-12)]"><CircleAlert className="size-3.5 shrink-0 mt-0.5 text-eu-navy" aria-hidden /><span>Λείπει: {missing.join(", ")}.</span></p>}

@@ -878,15 +878,21 @@ button.rounded-full:active, a.rounded-full:active {
 .eu-pane-grip { display: none; }
 /* Πυκνές σελίδες εργασίας (οδηγός εισαγωγής): η κλίμακα της «Διαχείρισης Προμηθειών» χωρίς να ξαναγραφτεί κάθε κοινό
    κομμάτι. Μέσα στο .eu-dense κάθε μέγεθος πέφτει ένα σκαλί στις τιμές του admin (14→12, 13→11, 12→10, τίτλοι→13/15)
-   και τα κενά, τα ύψη και τα εικονίδια στο 80 %. Μόνο σε υπολογιστή, όπως το .eu-studio. */
+   και τα κενά, τα ύψη και τα εικονίδια στο 80 %. Μόνο σε υπολογιστή, όπως το .eu-studio. Τα παράθυρα και τα μενού που
+   ανοίγουν έξω από τη σελίδα (portal στο body) παίρνουν την ίδια κλίμακα βάζοντας κι αυτά την κλάση. */
 @media (min-width: 1024px) {
-  .eu-admin .eu-dense {
+  .eu-admin .eu-dense, [data-slot="dialog-content"].eu-dense, [data-slot="sheet-content"].eu-dense, body > .eu-dense {
     --spacing: 0.2rem;
+    /* 8–11: έξω από το .eu-admin (portal) θα έπεφταν στα 14px του καταστήματος */
+    --fs-8: 0.5rem; --fs-10: clamp(0.6875rem, 0.6161rem + 0.1116vw, 0.75rem); --fs-11: clamp(0.6875rem, 0.6161rem + 0.1116vw, 0.75rem);
     --fs-12: clamp(0.6875rem, 0.6161rem + 0.1116vw, 0.75rem);
     --fs-13: clamp(0.75rem, 0.6786rem + 0.1116vw, 0.8125rem); --fs-14: clamp(0.75rem, 0.6786rem + 0.1116vw, 0.8125rem);
     --fs-15: clamp(0.8125rem, 0.7411rem + 0.1116vw, 0.875rem); --fs-16: clamp(0.8125rem, 0.7411rem + 0.1116vw, 0.875rem);
     --fs-17: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem); --fs-18: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem);
-    --fs-20: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem); --fs-24: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem);
+    --fs-20: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem); --fs-22: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem); --fs-24: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem);
+    /* τίτλοι σελίδας και μεγάλοι αριθμοί: ένα σκαλί πάνω από τους τίτλους ενότητας, όχι 28–32px */
+    --fs-26: clamp(1.0625rem, 0.9911rem + 0.1116vw, 1.125rem); --fs-28: clamp(1.0625rem, 0.9911rem + 0.1116vw, 1.125rem);
+    --fs-30: clamp(1.0625rem, 0.9911rem + 0.1116vw, 1.125rem); --fs-32: clamp(1.0625rem, 0.9911rem + 0.1116vw, 1.125rem);
     font-size: var(--fs-13);
   }
 }

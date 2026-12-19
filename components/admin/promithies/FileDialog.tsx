@@ -49,7 +49,7 @@ export function FileDialog({ file, view, canImport, onView, onClose }: { file: F
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent showCloseButton={false} data-help="suppliers.file" className="flex max-h-[92dvh] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-white p-0 text-eu-ink sm:max-w-[58rem]">
+      <DialogContent showCloseButton={false} data-help="suppliers.file" className="eu-admin flex max-h-[92dvh] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-white p-0 text-eu-ink sm:max-w-[58rem]">
         <div className="flex shrink-0 items-center gap-3 border-b border-eu-line px-3 py-1.5">
           <div className="grid min-w-0 flex-1">
             <DialogTitle className="m-0 flex min-w-0 items-center gap-1.5 font-semibold text-eu-ink text-[length:var(--fs-13)]"><span className={`inline-grid h-3.5 min-w-7 shrink-0 place-items-center rounded-[3px] px-1 font-bold leading-none tracking-wide text-[length:var(--fs-8)] ${file.ext === "CSV" ? "bg-eu-surface-2 text-eu-ink-2" : VIA.xlsx.color}`}>{file.ext}</span><span className="truncate" title={file.name}>{file.name}</span></DialogTitle>

@@ -4,6 +4,7 @@ import { parseDescription, toPlainText } from "@/lib/softone/describe";
 import { db } from "@/lib/db";
 import { planImport, applyImport, WEB_GROUP_LABEL, FIELD_LABELS, type ExtraItem } from "@/lib/catalog/supplier-import";
 import { planMedia, applyMedia, type MediaRow } from "@/lib/catalog/supplier-media";
+import { pagesToImages } from "./page-photos";
 import { loadGroups, groupOfCategory, plain, FIELDS, type FieldKey, type ParsedRow } from "@/lib/catalog/supplier-sheet";
 import { itemWriteEnabled, writeWebPrice, webPriceWriteEnabled, writeItem, writeWebExcluded, webFlagWriteEnabled, WEB_FLAG_OFF } from "@/lib/softone/item-write";
 import { syncItem } from "@/lib/softone/catalog";
@@ -14,7 +15,7 @@ import { OPEN, pendingFields, pendingFieldsJson, mergePendingSite, pendingMedia,
 import { applySiteSpecWrites } from "@/lib/catalog/foreign-import/site-specs";
 import { recordWrites, itemWrites, normWrite, type RunRef } from "@/lib/catalog/import-hub/history";
 import { parseMoney, pickRule, type Rounding } from "@/lib/catalog/pricing/markup";
-import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, fieldLabelDefs, moreSuggestions, meaningSuggestions, nameWordSuggestions, isNameLabel, NAME_WORD, autoSpecSource, columnFedFields, icecatFieldsInto, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
+import { labelKey, toRows, enrichIdsOf, resolveMatches, buildMatchIndex, normEan, barcodeKey, mergeMedia, picksToRemember, editRowKeys, rowKeys, type FixKey, fieldLabelDefs, moreSuggestions, meaningSuggestions, nameWordSuggestions, isNameLabel, NAME_WORD, autoSpecSource, columnFedFields, icecatFieldsInto, applyCellsLater, autoCellMap, cellLabels, pickRowCategories, type ForeignRow, type MappingConfig, type SpecValueMap } from "@/lib/catalog/foreign-import/core";
 import { foreignRowPreview, priceApplies, wantedWebExcluded, mergeRowFlags, type WebExcludedOpts, type WebExcludedChoice, rowStatus, skipNewNote, newDuplicates, rekeySpecs, ruleLabel, planPrice, mostCommon, matchChanged, sameItemRows, chunks, sectionTitle, namesDiffer, openDuplicates, SECTION_TITLE, PRICE_OFF_NOTE, NO_WEB_CATEGORY, OBSOLETE_EXISTING, SITE_SPECS_LATER, SITE_SPECS_NEW, siteSkipNote, siteSpecWrites, pickLostBarcodes, LOST_BARCODE, type SiteSpecWrites, type ForeignPlanRow, type ForeignPrice, type RowStatus } from "@/lib/catalog/foreign-import/plan-core";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { configIds, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
@@ -54,6 +55,8 @@ const DEFAULT_OPTS: EngineOpts = { policy: DEFAULT_POLICY, priceMode: "cost" };
 const VALUES_TTL = 10 * 60_000;
 const specValuesCached = cacheByName(specValuesByKey, labelNorm, VALUES_TTL), siteValuesCached = cacheByName(siteSpecValues, (k) => k, VALUES_TTL);
 type Stored = { foreign: ForeignRow[]; plan: ForeignPlanRow[]; headerRow: number; config: MappingConfig; writeOn?: boolean; priceOn?: boolean; results?: Record<number, string>; opts?: EngineOpts;
+  /** γραμμές που ο χρήστης άφησε έξω από την προεπισκόπηση (lib/suppliers/file-detail `ignoreRows`): μένουν εδώ για επαναφορά */
+  ignored?: ForeignRow[];
   /** ό,τι βρήκαν Icecat / EPREL στην προεπισκόπηση, ανά γραμμή: η εκτέλεση γράφει αυτό (δεν ξαναψάχνει)· `later` = ψάχνεται στην εκτέλεση */
   enriched?: Record<number, Enriched> };
 /** `parsed` = πεδία «μόνο κενά», `parsedOver` = πεδία προς αντικατάσταση (ίδια γραμμή, δύο περάσματα της μηχανής) */
@@ -349,7 +352,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     const skip = !it && !m.problem ? skipNewNote(row.supplierStatus, opts.noCreate) : null;
     if (skip) { plan.warnings = []; plan.notes = [skip]; c.obsolete = true; return c; }
     if (it && row.supplierStatus === "obsolete") plan.warnings.push(OBSOLETE_EXISTING);
-    if (problem) { plan.problem = problem; return c; }
+    if (problem) { plan.problem = problem; plan.keys = rowKeys(row); return c; }
     if (!it && row.siteSpecs && Object.keys(row.siteSpecs).length) plan.notes = [...(plan.notes ?? []), SITE_SPECS_NEW];
     if (it) {
       const fields: Partial<Record<FieldKey, string>> = { ...row.fields, mtrl: String(it.mtrl) };
@@ -500,7 +503,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
       if (!r) continue;
       c.plan.changes = [...c.plan.changes, ...r.changes.map((x) => (over ? { ...x, label: `${x.label} (αντικατάσταση)` } : c.from?.[x.label] ? { ...x, source: c.from[x.label] } : x))]; c.plan.warnings.push(...r.warnings);
       c.plan.warnings.push(...(r.eshopFill ?? []).filter((t) => t.note).map((t) => `${t.label}: ${t.note}`));
-      if (r.action === "error") { c.plan.problem = r.errors.join(" ") || "Σφάλμα στη γραμμή."; c.parsed = undefined; c.parsedOver = undefined; c.media = undefined; c.plan.price = undefined; }
+      if (r.action === "error") { c.plan.problem = r.errors.join(" ") || "Σφάλμα στη γραμμή."; c.plan.keys = rowKeys(c.row); c.parsed = undefined; c.parsedOver = undefined; c.media = undefined; c.plan.price = undefined; }
     }
   }
   const media = ctx.filter((c) => c.media).map((c) => c.media!);
@@ -773,6 +776,8 @@ export async function planForeign(
   const foreign = toRows(input.sheet, input.headerRow, input.config, await brandNamesFor(input.config), await groupOfFor(input.config));
   // Πριν από το σχέδιο: έτσι οι φωτογραφίες του δεύτερου αρχείου αποθηκεύονται με τις γραμμές και ακολουθούν ό,τι και οι δικές τους
   const mediaMatch = input.extraMedia ? mergeMedia(foreign, input.extraMedia) : undefined;
+  // Σελίδα προϊόντος αντί για φωτογραφία → οι φωτογραφίες της. Εδώ και μόνο εδώ: αποθηκεύονται με τις γραμμές, άρα η εκτέλεση περνά ό,τι είδε ο χρήστης
+  await pagesToImages(foreign);
   const writeOn = await itemWriteEnabled(), priceOn = webPriceWriteEnabled();
   const ctx = await compute(foreign, writeOn, priceOn, undefined, input.opts, undefined, input.config);
   const rows = ctx.map((c) => c.plan);
@@ -809,7 +814,7 @@ export async function recentForeignJobs(take = 10): Promise<RecentJob[]> {
  * τωρινά δεδομένα (π.χ. οι «Σε αναμονή» όταν άνοιξε η εγγραφή στο SoftOne) και ενημερώνει το σχέδιο, τον αποθηκευμένο διακόπτη
  * και τους μετρητές. Το ιστορικό εκτέλεσης (results) μένει. Καμία εγγραφή εκτός από το ImportJob.
  */
-export async function replanForeign(jobId: string): Promise<{ jobId: string; fileName: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; /** «Μόνο συμπλήρωση» της αρχικής προεπισκόπησης */ noCreate?: boolean; /** «Εξαίρεση Web» αρχείου και παρακάμψεις ανά γραμμή, όπως αποθηκεύτηκαν */ webExcluded: WebExcludedOpts }> {
+export async function replanForeign(jobId: string): Promise<{ jobId: string; fileName: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; /** «Μόνο συμπλήρωση» της αρχικής προεπισκόπησης */ noCreate?: boolean; /** «Εξαίρεση Web» αρχείου και παρακάμψεις ανά γραμμή, όπως αποθηκεύτηκαν */ webExcluded: WebExcludedOpts; /** πόσες γραμμές έχει αφήσει έξω ο χρήστης */ ignored?: number }> {
   const job = await db.importJob.findUnique({ where: { id: jobId } });
   if (!job) throw new UserError("Η εισαγωγή δεν βρέθηκε.");
   const stored = job.rows as unknown as Stored;
@@ -824,7 +829,20 @@ export async function replanForeign(jobId: string): Promise<{ jobId: string; fil
   const rows = ctx.map((c) => c.plan);
   const prev = (job.counts ?? {}) as { applied?: unknown };
   await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, plan: rows, writeOn, priceOn, enriched: enrichedOf(ctx) } as object, counts: { ...countStatus(rows), ...(prev.applied ? { applied: prev.applied } : {}) } as object } });
-  return { jobId, fileName: job.fileName, rows, preview: toPreview(rows, { priceOn, flagOn: webFlagWriteEnabled() }), writeOn, webExcluded: stored.opts?.webExcluded ?? { file: "keep" }, ...(stored.opts?.noCreate ? { noCreate: true } : {}) };
+  return { jobId, fileName: job.fileName, rows, preview: toPreview(rows, { priceOn, flagOn: webFlagWriteEnabled() }), writeOn, webExcluded: stored.opts?.webExcluded ?? { file: "keep" }, ...(stored.opts?.noCreate ? { noCreate: true } : {}), ...(stored.ignored?.length ? { ignored: stored.ignored.length } : {}) };
+}
+
+/**
+ * Διόρθωση επί τόπου, από την προεπισκόπηση: τα κλειδιά ΜΙΑΣ γραμμής (κωδικός, barcode, κωδικός κατασκευαστή, MTRL· κενό =
+ * αγνοείται) μπαίνουν στην αποθηκευμένη γραμμή και το σχέδιο ξαναϋπολογίζεται. Το αρχείο δεν ξανανεβαίνει, τίποτα δεν γράφεται.
+ */
+export async function setRowKeys(jobId: string, rowNo: number, patch: Partial<Record<FixKey, string>>): ReturnType<typeof replanForeign> {
+  const job = await db.importJob.findUnique({ where: { id: jobId } });
+  const stored = job?.rows as unknown as Stored | undefined;
+  if (!job || !stored || !Array.isArray(stored.foreign)) throw new UserError("Η εισαγωγή δεν βρέθηκε — ξανακάνε προεπισκόπηση.");
+  if (!stored.foreign.some((r) => r.rowNo === rowNo)) throw new UserError("Η γραμμή δεν υπάρχει πια σε αυτή την εισαγωγή.");
+  await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, foreign: editRowKeys(stored.foreign, rowNo, patch) } as object } });
+  return replanForeign(jobId);
 }
 
 /**
@@ -1121,7 +1139,7 @@ export async function setRowCategories(jobId: string, picks: Record<number, stri
   const valid = new Set((await db.category.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id));
   const foreign = pickRowCategories(stored.foreign, picks, valid);
   // Επιβεβαιωμένες από τον χρήστη: θυμόμαστε την τιμή της στήλης κατηγορίας (όχι τις προτάσεις AI που δεν επιβεβαιώθηκαν)
-  await rememberCategories(agreedCategories(stored.foreign.filter((r) => picks[r.rowNo] && valid.has(picks[r.rowNo]) && !r.categoryId).map((r) => ({ value: r.categoryRaw, categoryId: picks[r.rowNo] }))));
+  await rememberCategories(agreedCategories(picksToRemember(stored.foreign, picks, valid, new Set((stored.plan ?? []).filter((p) => p.categoryHow).map((p) => p.rowNo)))));
   await db.importJob.update({ where: { id: jobId }, data: { rows: { ...stored, foreign } as object } });
   // shortcut: ξαναϋπολογίζει όλη την εισαγωγή ακόμη και για μία γραμμή — αργό σε χιλιάδες γραμμές· αν ενοχλήσει, replan μόνο των γραμμών που άλλαξαν
   return replanForeign(jobId);

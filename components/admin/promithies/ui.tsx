@@ -24,7 +24,7 @@ export const Tag = ({ via }: { via: Via }) => <span title={`${VIA[via].tag}: ${V
 
 export function Head({ title, sub, action }: { title: string; sub: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="eu-dense flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h2 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-28)]">{title}</h2>
         <p className="m-0 mt-1 max-w-[72ch] text-eu-ink-3 text-[length:var(--fs-15)]">{sub}</p>

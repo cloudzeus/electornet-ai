@@ -226,7 +226,7 @@ export function ProductRowActions({ r, can, onToast }: { r: RowCtx; can: RowCan;
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MoreHorizontal className="size-4" aria-hidden />}
       </button>
       {pos && createPortal(
-        <div ref={menu} role="menu" aria-label={`Ενέργειες: ${r.title}`} onKeyDown={keyNav} className="fixed z-[70] w-64 max-w-[calc(100vw-1rem)] max-h-[min(70dvh,30rem)] overflow-y-auto rounded-lg border border-eu-line bg-white p-1 shadow-[var(--shadow-raised)] grid" style={{ ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), right: Math.max(8, pos.right) }}>
+        <div ref={menu} role="menu" aria-label={`Ενέργειες: ${r.title}`} onKeyDown={keyNav} className="eu-dense fixed z-[70] w-64 max-w-[calc(100vw-1rem)] max-h-[min(70dvh,30rem)] overflow-y-auto rounded-lg border border-eu-line bg-white p-1 shadow-[var(--shadow-raised)] grid" style={{ ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), right: Math.max(8, pos.right) }}>
           <span className={head}>Γρήγορα</span>
           {can.price && r.fromS1 && r.hasPrice && <button type="button" role="menuitem" onClick={() => { close(); setDlg("price"); }} className={item}><Euro className="size-4 text-eu-blue" aria-hidden />Αλλαγή τιμής…</button>}
           {can.write && (r.kotMatch === "suggested" || r.kotMatch === "variant") && <button type="button" role="menuitem" onClick={() => { close(); setDlg("kot"); }} className={item}><Scale className="size-4 text-eu-amber" aria-hidden />Έλεγχος Κωτσόβολου…</button>}

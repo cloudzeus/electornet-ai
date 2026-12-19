@@ -4,7 +4,8 @@ import { ArrowRight, Check, CircleAlert, Clock, ExternalLink, Info, TriangleAler
 import type { DiffGroup, PreviewRow } from "@/lib/data-import/diff";
 import { LABELS_EL, fmt, type ImportLabels } from "./labels.el";
 import { di } from "./tokens";
-import { ChoiceSelect, type Choice } from "./ChoiceSelect";
+import type { Choice } from "./ChoiceSelect";
+import { CategoryTreePicker } from "./CategoryTreePicker";
 
 /** Επιλογή ανά γραμμή που δίνει το project (π.χ. «Εξαίρεση Web»): `disabled` = ο λόγος που δεν αλλάζει, φαίνεται πάντα. */
 export type RowChoice = { legend: string; hint?: string; options: { value: string; label: string }[]; value: string; onChange: (v: string) => void; disabled?: string };
@@ -16,9 +17,10 @@ const STATE_ICON = { fill: Check, skip: Info, pending: Clock, info: Info } as co
  * γράφονται (skip / pending) είναι γκρι με τον λόγο. Προαιρετικά: υποψήφιες κατηγορίες με τεκμήρια (`onPickCategory`),
  * μία επιλογή ανά γραμμή (`choice`) και ό,τι άλλο δώσει το project (`extra`). Στο στενό πλάτος κάθε πεδίο γίνεται κάρτα.
  */
-export function RowDiffDrawer({ row, onPickCategory, picking, choice, extra, override, labels = LABELS_EL }: {
+export function RowDiffDrawer({ row, onPickCategory, picking, choice, extra, fix, override, labels = LABELS_EL }: {
   row: PreviewRow; onPickCategory?: (id: string) => void; /** id που εφαρμόζεται τώρα */ picking?: string | null; choice?: RowChoice; extra?: ReactNode;
-  /** άλλη κατηγορία μόνο για αυτό το είδος (π.χ. όταν ήρθε από τη διαδρομή) — μέσω του `onPickCategory` */ override?: Choice[]; labels?: ImportLabels;
+  /** λύση επί τόπου για γραμμή με πρόβλημα: μπαίνει ακριβώς κάτω από το πρόβλημα */ fix?: ReactNode;
+  /** όλες οι κατηγορίες που διαλέγονται («Ρίζα › Φάκελος › Κατηγορία»): ανοίγουν σε δέντρο όταν καμία πρόταση δεν ταιριάζει, ή για άλλη κατηγορία μόνο σε αυτό το είδος — μέσω του `onPickCategory` */ override?: Choice[]; labels?: ImportLabels;
 }) {
   const L = labels.drawer;
   const cands = row.category?.pending ? row.category.candidates ?? [] : [];
@@ -30,6 +32,7 @@ export function RowDiffDrawer({ row, onPickCategory, picking, choice, extra, ove
       </div>
 
       {row.errors.map((e, i) => <Line key={`e${i}`} tone="bad">{e}</Line>)}
+      {fix}
 
       {cands.length > 0 && (
         <fieldset className="m-0 grid gap-2 rounded-[10px] border p-3 min-w-0" style={{ background: di.why, borderColor: di.whyLine }}>
@@ -51,14 +54,20 @@ export function RowDiffDrawer({ row, onPickCategory, picking, choice, extra, ove
               </li>
             ))}
           </ul>
+          {override && onPickCategory && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-foreground/80 text-[length:var(--fs-14)]">{L.noneFits}</span>
+              <CategoryTreePicker choices={override} onPick={onPickCategory} disabled={!!picking} start={cands[0]?.label} labels={labels} />
+            </div>
+          )}
         </fieldset>
       )}
 
       {override && onPickCategory && !cands.length && (
         <fieldset className="m-0 grid gap-2 rounded-[10px] border bg-background p-3 min-w-0" disabled={!!picking}>
-          <legend className="px-1 font-semibold text-foreground text-[length:var(--fs-15)]">{L.override}</legend>
-          <ChoiceSelect label={L.override} value="" onChange={onPickCategory} choices={override} placeholder={labels.pick.choose} />
-          <p className="m-0 text-muted-foreground text-[length:var(--fs-13)]">{L.overrideHint}</p>
+          <legend className="px-1 font-semibold text-foreground text-[length:var(--fs-15)]">{row.category?.pending ? L.candidates : L.override}</legend>
+          <p className="m-0 text-muted-foreground text-[length:var(--fs-13)]">{row.category?.pending ? L.noCandidates : L.overrideHint}</p>
+          <div><CategoryTreePicker choices={override} onPick={onPickCategory} disabled={!!picking} start={row.category?.pending ? undefined : row.category?.label} labels={labels} /></div>
         </fieldset>
       )}
 

@@ -292,7 +292,7 @@ function ManualDialog({ row, seed, busy, onClose, onSave }: { row: MissingRow; s
   );
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent showCloseButton={false} className="p-0 gap-0 sm:max-w-[520px] max-w-[calc(100%-1.5rem)] max-h-[92dvh] overflow-y-auto rounded-2xl text-eu-ink bg-white">
+      <DialogContent showCloseButton={false} className="eu-dense p-0 gap-0 sm:max-w-[520px] max-w-[calc(100%-1.5rem)] max-h-[92dvh] overflow-y-auto rounded-2xl text-eu-ink bg-white">
         <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-eu-line">
           <div className="min-w-0">
             <DialogTitle className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-17)] break-words">{row.title}</DialogTitle>

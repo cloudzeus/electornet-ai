@@ -111,6 +111,7 @@ export function PreviewTable({ rows, counts, filter, onFilter, renderDrawer, sel
                   </span>
                   <span className="min-w-0 text-[length:var(--fs-14)] text-foreground/80 @max-3xl:col-start-1">
                     <span className="[overflow-wrap:anywhere]">{found}</span>
+                    {r.ref && r.errors[0] && <span className="block font-medium text-destructive [overflow-wrap:anywhere]">{r.errors[0]}</span>}
                     {r.category && (
                       <span className="block text-muted-foreground" style={r.category.pending ? { color: di.warnInk } : undefined}>
                         {r.category.pending && <TriangleAlert className="inline size-3.5 mr-1 -mt-0.5" aria-hidden />}

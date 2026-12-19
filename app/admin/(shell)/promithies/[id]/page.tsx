@@ -34,7 +34,7 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
   const testsBox = tests.length > 0 && <Tests id={r.id} tests={tests} stuck={stuck} canWrite={canWrite} canImport={canImport} canPrices={canPrices} open={open} />; // όσο δουλεύει εκείνος πάνω πάνω, μόλις υποβάλει προηγούνται τα αρχεία
   const t = turnText(r, why, dueDay < today);
   return (
-    <>
+    <div className="eu-dense grid min-w-0 content-start gap-4">
       <Link href="/admin/promithies" className={`inline-flex min-h-11 items-center gap-1 self-start font-bold text-eu-blue text-[length:var(--fs-14)] ${focusRing}`}><ChevronLeft className="size-4" aria-hidden />Ποιος έστειλε</Link>
       <Head title={r.supplier.name} sub={<><span className="font-mono">{r.number}</span>{r.gaps ? `, ${products(r.gaps.products)} στο eshop` : ""}{r.owner ? `. Το έστειλε: ${r.owner}` : ""}</>} action={<StatusBadge status={r.status} why={why} />} />
       <ModeBanner mode={mode} canSettings={can(user.permissions, "settings.read")} />
@@ -97,7 +97,7 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
           </section>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

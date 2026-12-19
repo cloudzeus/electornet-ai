@@ -17,7 +17,7 @@ async function robotsFor(origin: string): Promise<string | null> {
   return txt;
 }
 
-export type PageCheck = { ok: true; images: string[]; text: string; labelUrl: string | null; url: string } | { ok: false; reason: string };
+export type PageCheck = { ok: true; images: string[]; text: string; labelUrl: string | null; url: string; /** ο κώδικας της σελίδας, για έλεγχο ότι αναφέρει το προϊόν (μοντέλο / barcode) */ html: string } | { ok: false; reason: string };
 
 /** Η σελίδα, με όλους τους κανόνες: όχι συγκριτικά, robots.txt, όχι προστασία bot. */
 async function fetchPage(url: string): Promise<{ html: string; url: string } | { reason: string }> {
@@ -43,7 +43,7 @@ async function fetchPage(url: string): Promise<{ html: string; url: string } | {
 export async function readProductPage(url: string, hints: string[] = []): Promise<PageCheck> {
   const r = await fetchPage(url);
   if ("reason" in r) return { ok: false, reason: r.reason };
-  return { ok: true, images: pageImages(r.html, r.url, 12, hints), text: pageText(r.html), labelUrl: energyLabelLink(r.html, r.url), url: r.url };
+  return { ok: true, images: pageImages(r.html, r.url, 12, hints), text: pageText(r.html), labelUrl: energyLabelLink(r.html, r.url), url: r.url, html: r.html };
 }
 
 /**

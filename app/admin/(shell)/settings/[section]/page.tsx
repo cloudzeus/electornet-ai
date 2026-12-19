@@ -33,7 +33,7 @@ export default async function SettingsSection({ params, searchParams }: { params
   const shell = (children: ReactNode) => (
     <div className="grid gap-4 items-start @5xl:grid-cols-[15rem_minmax(0,1fr)] @5xl:gap-6">
       <SettingsRail current={section} states={states} markup={isSuper} />
-      <div className="grid gap-4 min-w-0">{children}</div>
+      <div className={`grid gap-4 min-w-0${section === "suppliers" ? " eu-dense" : ""}`}>{children}</div>
     </div>
   );
   if (section === "ai-markup") {

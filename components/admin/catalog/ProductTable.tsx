@@ -339,7 +339,7 @@ function CategoryCell({ r }: { r: ProductRow }) {
     <>
       <span ref={ref} tabIndex={0} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide} aria-label={`Κατηγορία: ${path.join(" › ")}`} className="truncate text-eu-ink-3 cursor-default rounded outline-none focus-visible:ring-2 focus-visible:ring-eu-blue">{r.category}</span>
       {at && createPortal(
-        <div role="tooltip" style={{ left: at.left, top: at.top }} className="fixed z-[80] max-w-[18rem] rounded-lg bg-eu-ink text-white shadow-lg px-3 py-2 pointer-events-none">
+        <div role="tooltip" style={{ left: at.left, top: at.top }} className="eu-dense fixed z-[80] max-w-[18rem] rounded-lg bg-eu-ink text-white shadow-lg px-3 py-2 pointer-events-none">
           <div className="text-white/70 text-[length:var(--fs-11)] font-bold mb-0.5">Διαδρομή κατηγορίας</div>
           <ol className="m-0 p-0 list-none grid gap-0.5 text-[length:var(--fs-13)]">
             {path.map((c, i) => <li key={i} style={{ paddingLeft: `${i * 0.75}rem` }} className={i === path.length - 1 ? "font-bold" : "text-white/85"}>{i ? "› " : ""}{c}</li>)}

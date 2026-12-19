@@ -503,3 +503,25 @@ test("ομάδα χαρακτηριστικών: όνομα ομάδας ως ό
   assert.equal(r.candidates[0]?.categoryId, "spk");
   assert.deepEqual(pathCoverage(["Μέγιστη ισχύς σε WATT", "Τύπος σύνδεσης", "Χρώμα"], gl[1]), { hit: 2, of: 2 });
 });
+
+test("γονική κατηγορία χωρίς ομάδα χαρακτηριστικών: το είδος πάει στη μοναδική υποκατηγορία με ομάδα· με περισσότερες προτείνονται όλες, ποτέ βέβαιο", () => {
+  const n: CatNode[] = [
+    { id: "hoods", path: ["Λευκές Συσκευές", "Απορροφητήρες"], groupS1Id: null },
+    { id: "hoods-all", path: ["Λευκές Συσκευές", "Απορροφητήρες", "Όλοι οι απορροφητήρες"], groupS1Id: 7 },
+    { id: "ac", path: ["Κλιματισμός", "Air Condition"], groupS1Id: null },
+    { id: "ac-inv", path: ["Κλιματισμός", "Air Condition", "Κλιματιστικά Inverter"], groupS1Id: 8 },
+    { id: "ac-port", path: ["Κλιματισμός", "Air Condition", "Φορητά Κλιματιστικά"], groupS1Id: 9 },
+    { id: "misc", path: ["Διάφορα"], groupS1Id: null },
+  ];
+  const c = { nodes: n, memory: {}, siblings: [] };
+  const one = scoreCategories({ value: "Απορροφητήρες", name: "Απορροφητήρας 90cm" }, c);
+  assert.equal(one.pick?.categoryId, "hoods-all");
+  assert.equal(one.pick?.sure, true);
+  assert.match(one.pick!.why, /«Απορροφητήρες».*μπαίνουν στο «Όλοι οι απορροφητήρες»/);
+  const many = scoreCategories({ value: "Air Condition", name: "Κλιματιστικό Inverter 12000 BTU" }, c);
+  assert.deepEqual(many.candidates.map((x) => x.categoryId).sort(), ["ac-inv", "ac-port"]);
+  assert.equal(many.pick?.categoryId, "ac-inv"); // το όνομα του είδους λέει «Κλιματιστικό Inverter»
+  assert.equal(many.pick?.sure, false);
+  // γονική χωρίς υποκατηγορίες με ομάδα: όπως πριν
+  assert.equal(scoreCategories({ value: "Διάφορα", name: "κάτι" }, c).pick?.categoryId, "misc");
+});

@@ -198,7 +198,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         </div>
       </header>
 
-      <div className="grid gap-2.5 @5xl:grid-cols-[minmax(0,1fr)_15rem] @5xl:items-start">
+      <div className={`grid gap-2.5 ${shop ? "@5xl:grid-cols-[minmax(0,1fr)_15rem] @5xl:items-start" : ""}`}>
         <div className="grid gap-2.5 min-w-0">
           <ReadinessBar r={r} href={href} />
           <WorkspaceTabs active={tab} states={r.tabs} href={href} hide={sets.length || isSetProduct || p.soldAloneMode !== "auto" ? [] : ["set"]} />

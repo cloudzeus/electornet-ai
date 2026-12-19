@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { findMapping, autosaveMapping } from "@/lib/catalog/foreign-import/read";
-import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowWebFlags, liveCard, categorySpecs, saveSpecCellMemory, saveSpecValueMemory, rememberPathCategories, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
+import { applyForeign, replanForeign, assertConfigIds, missingFromJob, deactivateMissing, rowsWithoutCategory, setRowCategories, setRowKeys, setRowWebFlags, liveCard, categorySpecs, saveSpecCellMemory, saveSpecValueMemory, rememberPathCategories, type LiveCard, type CategorySpecs, type ForeignPlanRow, type MissingProduct } from "@/lib/catalog/foreign-import/server";
 import { suggestProductCategories, type CatGuess } from "@/lib/catalog/category-ai";
 import { pendingViews } from "@/lib/catalog/foreign-import/pending";
 import { groupOptions, unitOptions, erpOptions, categoryOptions, type ErpOpt } from "@/lib/catalog/foreign-import/options";
@@ -12,7 +12,11 @@ import type { PendingView } from "@/components/admin/catalog/PendingItems";
 import { ensureFreshSpecGroups } from "@/lib/catalog/supplier-sheet";
 import { itemWriteEnabled, webFlagWriteEnabled } from "@/lib/softone/item-write";
 import { resetCatalogCache } from "@/lib/data/db-catalog";
-import { UserError, type SavedConfig } from "@/lib/catalog/foreign-import/core";
+import { UserError, FIX_KEYS, type SavedConfig } from "@/lib/catalog/foreign-import/core";
+import { ignoreRows, restoreRows } from "@/lib/suppliers/file-detail";
+import { pagePhotos } from "@/lib/catalog/foreign-import/page-photos";
+import type { PageHit } from "@/lib/catalog/foreign-import/page-photos-core";
+import { isPageUrl } from "@/lib/data-import/columns";
 
 const SWITCH_CHANGED = "Ο διακόπτης του SoftOne άλλαξε από την προεπισκόπηση — ξανακάνε προεπισκόπηση.";
 import { parseConfig, parsePrice, parseSpecCellMap, parseSpecValueMap, type SavedMappingRef } from "@/lib/catalog/foreign-import/ui-core";
@@ -50,7 +54,7 @@ export async function saveDraftMapping(headers: string[], rawConfig: unknown, ra
 
 export type RunResult = { done: number; waiting: number; pending: number; errors: { rowNo: number; error: string }[]; notes: { rowNo: number; note: string }[]; /** δεν εκτελέστηκαν: άλλαξαν από την προεπισκόπηση */ stale: number[] } | { error: string };
 
-export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; noCreate?: boolean; /** αποθηκευμένη «Εξαίρεση Web» (αρχείο + ανά γραμμή) */ webExcluded?: WebExcludedOpts } | { error: string };
+export type ReplanResult = { jobId: string; fileName: string; rows: ForeignPlanRow[]; preview: PreviewRow[]; writeOn: boolean; noCreate?: boolean; /** αποθηκευμένη «Εξαίρεση Web» (αρχείο + ανά γραμμή) */ webExcluded?: WebExcludedOpts; /** γραμμές που ο χρήστης άφησε έξω */ ignored?: number } | { error: string };
 
 /**
  * «Νέα προεπισκόπηση» μιας εισαγωγής από τις «Πρόσφατες εισαγωγές»: ξαναϋπολογίζει όλες τις γραμμές της με τον τωρινό
@@ -165,6 +169,39 @@ export async function applyJobCategories(jobId: string, picks: { rowNo: number; 
   }
 }
 
+export type RowsFix = { /** γραμμές που μένουν έξω */ out?: number[]; /** όσες έμειναν έξω γυρίζουν πίσω */ back?: boolean; /** διόρθωση κλειδιών μίας γραμμής (κενό = αγνοείται) */ edit?: { rowNo: number; keys: Record<string, string> } };
+
+/**
+ * Λύση επί τόπου στην προεπισκόπηση, χωρίς να ξανανεβεί το αρχείο: γραμμές που μένουν έξω (ή γυρίζουν πίσω) και διόρθωση
+ * των κλειδιών μίας γραμμής. Το σχέδιο ξαναϋπολογίζεται· τίποτα δεν εκτελείται και τίποτα δεν γράφεται στο SoftOne.
+ */
+export async function fixJobRows(jobId: string, fix: RowsFix): Promise<ReplanResult> {
+  const user = await requirePermission("catalog.products.write"), id = String(jobId);
+  try {
+    await ensureFreshSpecGroups();
+    if (fix?.edit) {
+      const rowNo = Number(fix.edit.rowNo), raw = fix.edit.keys && typeof fix.edit.keys === "object" ? fix.edit.keys : {};
+      const keys = Object.fromEntries(FIX_KEYS.filter((k) => typeof raw[k] === "string").map((k) => [k, raw[k]]));
+      if (!Number.isInteger(rowNo) || !Object.keys(keys).length) return { error: "Δεν δόθηκε διόρθωση." };
+      const res = await setRowKeys(id, rowNo, keys);
+      await audit(user.id, "catalog.foreign-import.row-keys", "ImportJob", id, null, { rowNo, keys: Object.keys(keys) });
+      return res;
+    }
+    let res: ReplanResult | undefined;
+    const replan = async () => { try { res = await replanForeign(id); return {}; } catch (e) { if (e instanceof UserError) return { error: e.message }; console.error("[foreign-import/fix]", e); return { error: "Η προεπισκόπηση δεν ξαναϋπολογίστηκε — οι γραμμές έμειναν όπως ήταν." }; } };
+    const rows = (Array.isArray(fix?.out) ? fix.out : []).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 10_000);
+    const r = fix?.back ? await restoreRows(id, replan) : rows.length ? await ignoreRows(id, rows, user.id, replan) : { n: 0 };
+    if ("error" in r && r.error) return { error: r.error };
+    if (!r.n || !res) return { error: "Δεν άλλαξε τίποτα — ξανακάνε προεπισκόπηση." };
+    await audit(user.id, fix?.back ? "catalog.foreign-import.rows-back" : "catalog.foreign-import.rows-out", "ImportJob", id, null, { n: r.n });
+    return res;
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    console.error("[foreign-import/fix]", e);
+    return { error: "Κάτι πήγε στραβά στη διόρθωση — ξαναδοκίμασε." };
+  }
+}
+
 /** Ζωντανή κάρτα (βήματα 2–3): τιμή από τον κανόνα και τα χαρακτηριστικά της κατηγορίας για μία γραμμή. Μόνο ανάγνωση. */
 export async function liveCardInfo(input: { brandId: string | null; categoryId: string | null; cost: string | null; rrp: string | null; specs: Record<string, string>; price: unknown }): Promise<LiveCard | { error: string }> {
   await requirePermission("catalog.products.write");
@@ -177,6 +214,22 @@ export async function liveCardInfo(input: { brandId: string | null; categoryId: 
   } catch (e) {
     console.error("[foreign-import/live-card]", e);
     return { error: "Η τιμή και τα χαρακτηριστικά δεν φορτώθηκαν." };
+  }
+}
+
+/**
+ * Βήμα 2, ζωντανή κάρτα: οι φωτογραφίες που δηλώνει η σελίδα προϊόντος μιας γραμμής, όταν ο προμηθευτής έδωσε σελίδα αντί για
+ * φωτογραφία, και αν η σελίδα αναφέρει το μοντέλο / barcode της γραμμής (`notFor`). Μόνο ανάγνωση.
+ */
+export async function pagePhotosInfo(url: string, row: { rowNo: number; hints: string[]; ids: string[] }): Promise<PageHit> {
+  await requirePermission("catalog.products.write");
+  if (typeof url !== "string" || url.length > 2000 || !isPageUrl(url)) return { reason: "μη έγκυρη διεύθυνση" };
+  const list = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === "string" && !!x).slice(0, 4).map((x) => x.slice(0, 80));
+  try {
+    return await pagePhotos(url, { hints: list(row?.hints), rows: [{ rowNo: Number(row?.rowNo) || 0, ids: list(row?.ids) }] });
+  } catch (e) {
+    console.error("[foreign-import/page-photos]", e);
+    return { reason: "δεν διαβάστηκε" };
   }
 }
 

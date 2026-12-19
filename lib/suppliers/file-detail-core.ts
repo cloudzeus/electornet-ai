@@ -87,6 +87,16 @@ export function stopsOf(plan: Plan[]): Stop[] {
   ];
 }
 
+/**
+ * Τι λύνει ΜΙΑ γραμμή με πρόβλημα επί τόπου, στην προεπισκόπηση του οδηγού: `category` = της λείπει μόνο κατηγορία site·
+ * `group` = όλες οι γραμμές του ίδιου είδους (κρατώντας μία, οι άλλες μένουν έξω)· `noMtrl` = το MTRL του αρχείου δεν
+ * υπάρχει (αγνοώντας το, το είδος ψάχνεται με τα άλλα κλειδιά ή γίνεται νέο). Το «άφησέ τη έξω» ισχύει πάντα.
+ */
+export function rowFix(problem: string): { category: boolean; group: number[] | null; noMtrl: boolean } {
+  const group = [...new Set([...problem.matchAll(/γραμμές: ([\d, ]+)/g)].flatMap((m) => m[1].split(",").map(Number)).filter((n) => Number.isInteger(n) && n > 0))];
+  return { category: problem.includes(NO_WEB_CATEGORY), group: group.length > 1 ? group : null, noMtrl: /^Το MTRL .+ δεν υπάρχει στο SoftOne/.test(problem) };
+}
+
 const AUTO: [RegExp, string][] = [
   [/δεν είναι αριθμός — το πεδίο δεν θα περάσει/, "με πεδίο που δεν ήταν αριθμός (π.χ. εγγύηση «60-120»): άφησε έξω μόνο το πεδίο"],
   [/δεν είναι στις επιλογές του φίλτρου/, "με τιμή χαρακτηριστικού εκτός των επιλογών του φίλτρου: περνά όπως είναι"],

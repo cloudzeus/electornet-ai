@@ -20,6 +20,10 @@ test("«Obsolete/Active» → status (κενά δεν μετρούν)", () => {
 test("0/1 → flag01, εικόνες → url-image, ποσά → price, αριθμοί → number, αλλιώς text", () => {
   assert.equal(guessFromValues(["0", "1", "1"]).guess, "flag01");
   assert.equal(guessFromValues(["https://x.gr/a.jpg", "https://x.gr/b.PNG?v=2"]).guess, "url-image");
+  // σελίδες προϊόντων αντί για φωτογραφίες, και ανάμικτα· τα βίντεο δεν είναι σελίδες
+  assert.equal(guessFromValues(["https://shop.example.test/proion/wm-800a", "https://shop.example.test/p/1234?ref=xls"]).guess, "url-page");
+  assert.equal(guessFromValues(["https://shop.example.test/proion/wm-800a", "https://x.gr/a.jpg"]).guess, "url-page");
+  assert.equal(guessFromValues(["https://youtu.be/abc", "https://vimeo.com/123"]).guess, "text");
   assert.equal(guessFromValues(["111,22", "80,00", "12,5"]).guess, "price");
   assert.equal(guessFromValues(["3", "12", "7.5"]).guess, "number");
   assert.deepEqual(guessFromValues(["GS-100", "Κάτι"]), { guess: "text", share: 1 });
