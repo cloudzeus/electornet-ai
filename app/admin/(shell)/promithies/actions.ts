@@ -199,3 +199,18 @@ export async function fileRestore(ref: FileRef): Promise<{ detail: FileDetail; n
   revalidatePath("/admin/promithies/promitheutes");
   return { detail: await loadFileDetail(f), ...r };
 }
+
+/**
+ * «Δώσ’ το σε προμηθευτή»: ένα αρχείο εισαγωγής που το σύστημα δεν μπόρεσε να δέσει μόνο του, το δένει ο χρήστης.
+ * shortcut: η σύνδεση ζει ως εγγραφή AuditLog (όπως τα αποτελέσματα του «Έλεγξε ξανά»), χωρίς νέο πίνακα· αν χρειαστεί
+ * αναίρεση ή λίστα συνδέσεων, θέλει δικό της πίνακα. Νέα σύνδεση στο ίδιο αρχείο υπερισχύει της προηγούμενης.
+ */
+export async function fileLink(name: string, supplierId: string): Promise<{ ok: true; supplier: string } | { ok: false; error: string }> {
+  const u = await requirePermission("suppliers.write");
+  const file = String(name ?? "").slice(0, 300).trim(), sid = String(supplierId ?? "");
+  const s = sid ? await db.supplier.findUnique({ where: { id: sid }, select: { name: true } }) : null;
+  if (!file || !s) return { ok: false, error: "Διάλεξε προμηθευτή από τη λίστα." };
+  await db.auditLog.create({ data: { staffId: u.id, action: "suppliers.file-link", entity: "Supplier", entityId: sid, after: { file, by: u.name ?? "Euronics" } } });
+  revalidatePath("/admin/promithies", "layout");
+  return { ok: true, supplier: s.name };
+}

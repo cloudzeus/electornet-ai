@@ -11,6 +11,7 @@ import type { FileRow, OverviewRow } from "@/lib/suppliers/overview";
 import type { Kind, Stage } from "@/lib/suppliers/overview-core";
 import { Contacts } from "./Contacts";
 import { FileDialog, type FileView } from "./FileDialog";
+import { LinkSupplier, type PickOne } from "./LinkSupplier";
 import { Tag, VIA } from "./ui";
 
 /** Η λίστα «Προμηθευτές»: μία γραμμή ο καθένας· με ένα κλικ, πού κολλάει η εισαγωγή του και ποια προβλήματα έχει. */
@@ -44,7 +45,7 @@ function Split({ parts, text, thick }: { parts: [number, string][]; text: string
   return <div role="img" aria-label={text} className={`flex gap-0.5 ${thick ? "h-2" : "h-1.5"}`}>{parts.filter(([n]) => n > 0).map(([n, fill], i) => { const s = sx({ flexGrow: n }); return <span key={i} className={`min-w-1 basis-0 rounded-[3px] ${fill} ${s.className}`}>{s.node}</span>; })}</div>;
 }
 
-export function Suppliers({ rows, loose, canWrite, canImport, find }: { rows: OverviewRow[]; loose: FileRow[]; canWrite: boolean; canImport: boolean; find: string }) {
+export function Suppliers({ rows, loose, all, canWrite, canImport, find }: { rows: OverviewRow[]; loose: FileRow[]; all: { id: string; name: string; code: string }[]; canWrite: boolean; canImport: boolean; find: string }) {
   const count = (k: State) => rows.filter((r) => r.state === k).length;
   const [state, setState] = useState<State | "all">(find || !count("us") ? "all" : "us");
   const [via, setVia] = useState<Via | "all">("all");
@@ -57,6 +58,8 @@ export function Suppliers({ rows, loose, canWrite, canImport, find }: { rows: Ov
   const stray = useMemo(() => { const k = plain(q.trim()); return loose.filter((f) => (k ? plain(f.name).includes(k) : state === "all" || state === "us") && (via === "all" || via === "xlsx") && (!only || f.kind === "stuck")); }, [loose, q, state, via, only]);
   const stuck = stray.filter((f) => f.kind === "stuck").length;
   const types = (Object.keys(VIA) as Via[]).filter((v) => rows.some((r) => r.via === v));
+  // για το παράθυρο σύνδεσης: κάθε προμηθευτής με τις μάρκες του, όπου τις ξέρουμε
+  const pickList = useMemo(() => all.map((s) => ({ ...s, brands: rows.find((r) => r.id === s.id)?.brands ?? [] })), [all, rows]);
 
   return (
     <>
@@ -106,7 +109,7 @@ export function Suppliers({ rows, loose, canWrite, canImport, find }: { rows: Ov
             </div>
             {open.has("loose") && (
               <div className="grid gap-1.5 border-t border-eu-line bg-eu-surface py-3 pl-[3.125rem] pr-3">
-                <Files files={stray} canImport={canImport} />
+                <Files files={stray} canImport={canImport} link={canWrite ? pickList : undefined} />
                 <p className={`m-0 ${tiny}`}>Μόλις ένα αρχείο φτάσει στην προεπισκόπηση, το σύστημα βλέπει τα είδη του και το βάζει μόνο του στον προμηθευτή του.</p>
               </div>
             )}
@@ -214,8 +217,11 @@ function Detail({ row, canWrite, canImport }: { row: OverviewRow; canWrite: bool
   );
 }
 
-/** Τα αρχεία του Κέντρου εισαγωγής: ποιο, πότε και από ποιον, σε ποιο από τα έξι βήματα έμεινε και τι το προχωρά. */
-function Files({ files, canImport }: { files: FileRow[]; canImport: boolean }) {
+/**
+ * Τα αρχεία του Κέντρου εισαγωγής: ποιο, πότε και από ποιον, σε ποιο από τα έξι βήματα έμεινε και τι το προχωρά.
+ * `link`: οι προμηθευτές προς επιλογή· όταν δίνονται, κάθε γραμμή έχει ενέργειες για να δεθεί το αρχείο με έναν.
+ */
+function Files({ files, canImport, link }: { files: FileRow[]; canImport: boolean; link?: PickOne[] }) {
   // το παράθυρο ανοίγει με το όνομα του αρχείου: μετά από «αγνόησε» η λίστα ξαναφορτώνει και το ίδιο αρχείο μένει ανοιχτό
   const [sel, setSel] = useState<{ name: string; view: FileView } | null>(null), file = sel && files.find((f) => f.name === sel.name);
   const icon = `grid size-6 shrink-0 place-items-center rounded-full border border-eu-line bg-white text-eu-ink-2 transition-colors duration-150 hover:border-eu-blue hover:text-eu-blue ${focusRing}`;
@@ -223,7 +229,7 @@ function Files({ files, canImport }: { files: FileRow[]; canImport: boolean }) {
     <>
     <ul className="m-0 list-none overflow-hidden rounded-lg border border-eu-line bg-white p-0">
       {files.map((f) => { const k = KIND[f.kind], Icon = k.icon; return (
-        <li key={f.key} className="grid min-h-9 grid-cols-[minmax(0,1.15fr)_5.5rem_minmax(0,1.5fr)_12rem] items-center gap-3 border-t border-eu-line px-2.5 py-1 first:border-t-0">
+        <li key={f.key} className={`grid min-h-9 items-center gap-3 border-t border-eu-line px-2.5 py-1 first:border-t-0 ${link ? "grid-cols-[minmax(0,1.15fr)_5.5rem_minmax(0,1.5fr)_18.5rem]" : "grid-cols-[minmax(0,1.15fr)_5.5rem_minmax(0,1.5fr)_12rem]"}`}>
           <span className="grid min-w-0">
             <span className="flex min-w-0 items-center gap-1.5"><span className={`inline-grid h-3.5 min-w-7 shrink-0 place-items-center rounded-[3px] px-1 font-bold leading-none tracking-wide text-[length:var(--fs-8)] ${f.ext === "CSV" ? "bg-eu-surface-2 text-eu-ink-2" : VIA.xlsx.color}`}>{f.ext}</span><span className="truncate font-semibold text-eu-ink text-[length:var(--fs-11)]" title={f.name}>{f.name}</span></span>
             <span className={`truncate ${tiny}`} title={f.meta}>{f.meta}</span>
@@ -231,11 +237,12 @@ function Files({ files, canImport }: { files: FileRow[]; canImport: boolean }) {
           <Split parts={f.bar.map((b) => [1, b === "todo" ? "bg-eu-line" : KIND[b].fill])} text={`Βήμα ${f.bar.filter((b) => b === "done").length} από ${f.bar.length}`} />
           <span className={`flex min-w-0 items-center gap-1.5 text-[length:var(--fs-11)] ${k.ink}`}><Icon className="size-3.5 shrink-0" aria-hidden /><span className="line-clamp-2 leading-tight text-eu-ink">{f.text}</span></span>
           {/* σταθερές στήλες: το μάτι, το «Ιστορικό» και το «Συνέχισε» πέφτουν το ένα κάτω από το άλλο σε όλες τις γραμμές */}
-          <span className="grid grid-cols-[1.5rem_auto_4.75rem] items-center justify-end gap-1.5">
+          <span className={`grid items-center justify-end gap-1.5 ${link ? "grid-cols-[1.5rem_auto_4.75rem_auto]" : "grid-cols-[1.5rem_auto_4.75rem]"}`}>
             {f.ref.jobId || f.ref.draftId ? <button type="button" title="Δες ένα προϊόν όπως βγαίνει από το αρχείο" aria-label={`Δες ένα προϊόν από το ${f.name}`} onClick={() => setSel({ name: f.name, view: "product" })} className={icon}><Eye className="size-3.5" aria-hidden /></button> : <span />}
             <button type="button" onClick={() => setSel({ name: f.name, view: "history" })} className={`${pill} min-h-6 gap-1 border-eu-line px-2 text-eu-ink-2 text-[length:var(--fs-10)]`}><History className="size-3" aria-hidden />Ιστορικό</button>
             {/* ό,τι τελείωσε δεν έχει επόμενο βήμα εδώ: το Κέντρο εισαγωγής ανοίγει από το παράθυρο */}
             {canImport && f.act.href?.includes("/templates/import") ? <Link href={f.act.href} className={`${pill} min-h-6 px-2.5 text-[length:var(--fs-10)]`}>{f.act.label}</Link> : <span />}
+            {link && <Actions file={f.name} suppliers={link} />}
           </span>
         </li>
       ); })}
@@ -286,5 +293,19 @@ function Recheck({ row, canWrite, canImport }: { row: OverviewRow; canWrite: boo
         </div>
       )}
     </div>
+  );
+}
+
+/** Οι ενέργειες μιας γραμμής αρχείου, σε λίστα επιλογής: προς το παρόν μόνο η σύνδεση με προμηθευτή. */
+function Actions({ file, suppliers }: { file: string; suppliers: PickOne[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <select aria-label={`Ενέργειες για το ${file}`} value="" onChange={(e) => { if (e.target.value === "link") setOpen(true); }} className={`min-h-6 w-[6rem] rounded-lg border border-eu-line bg-white px-1.5 font-semibold text-eu-ink-2 text-[length:var(--fs-10)] ${focusRing}`}>
+        <option value="">Ενέργειες…</option>
+        <option value="link">Δώσ’ το σε προμηθευτή…</option>
+      </select>
+      {open && <LinkSupplier file={file} suppliers={suppliers} onClose={() => setOpen(false)} />}
+    </>
   );
 }

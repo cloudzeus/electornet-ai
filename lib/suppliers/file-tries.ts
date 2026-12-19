@@ -8,7 +8,8 @@ import type { FileTry } from "./overview-core";
 /**
  * Οι εισαγωγές από αρχείο του Κέντρου εισαγωγής (ξένο Excel/CSV και δικά μας templates) των τελευταίων 90 ημερών, ένα
  * στοιχείο ανά όνομα αρχείου, δεμένες με προμηθευτή. Το Κέντρο δεν ρωτά ποιανού είναι το αρχείο, άρα το βρίσκουμε εμείς:
- * από τα είδη του (συνήθης προμηθευτής στο SoftOne), αλλιώς από μάρκα που έχει ένας μόνο προμηθευτής. Μόνο ανάγνωση.
+ * από τα είδη του (συνήθης προμηθευτής στο SoftOne), αλλιώς από μάρκα που έχει ένας μόνο προμηθευτής. Ό,τι έδεσε ο
+ * χρήστης στο χέρι από τη σελίδα «Προμηθευτές» υπερισχύει της εικασίας. Μόνο ανάγνωση.
  */
 const DAYS = 90, DAY = 86_400_000;
 export interface Who { id: string; s1Trdr: number | null; brands: string[] }
@@ -21,7 +22,7 @@ export async function loadFileTries(suppliers: Who[], now = new Date()): Promise
   const by = new Map<string, FileTry[]>(), loose: FileTry[] = [];
   try {
     const since = new Date(now.getTime() - DAYS * DAY);
-    const [jobs, drafts, linked, own] = await Promise.all([
+    const [jobs, drafts, linked, own, links] = await Promise.all([
       db.importJob.findMany({ where: { createdAt: { gt: since }, NOT: { fileName: { startsWith: XML_JOB_PREFIX } } }, orderBy: { createdAt: "asc" }, select: { id: true, fileName: true, status: true, counts: true, createdAt: true, updatedAt: true, createdById: true } }),
       // όχι το στιγμιότυπο ούτε το αρχείο: μόνο η μάρκα που δήλωσε ο χρήστης για όλο το φύλλο
       db.$queryRaw<{ id: string; fileName: string; step: number; createdAt: Date; updatedAt: Date; updatedById: string | null; brandId: string | null }[]>`SELECT "id", "fileName", "step", "createdAt", "updatedAt", "updatedById", nullif("state"->>'sheetBrandId', '') AS "brandId" FROM "ImportDraft"`,
@@ -30,6 +31,8 @@ export async function loadFileTries(suppliers: Who[], now = new Date()): Promise
       db.$queryRaw<{ id: string; name: string | null; staff: string | null; at: Date; trdr: number | null; n: number }[]>`SELECT w."jobId" AS id, max(w."fileName") AS name, max(w."staffId") AS staff, max(w."createdAt") AS at, i."supplierTrdr" AS trdr, count(DISTINCT w."mtrl")::int AS n
         FROM "ImportWrite" w LEFT JOIN "S1Item" i ON i."mtrl" = w."mtrl"
         WHERE w."createdAt" > ${since} AND w."undoneAt" IS NULL AND (w."jobId" LIKE 'tpl-%' OR w."jobId" LIKE 'deact-%') GROUP BY w."jobId", i."supplierTrdr"`,
+      // χειροκίνητες συνδέσεις αρχείου → προμηθευτή, από τη σελίδα «Προμηθευτές»
+      db.auditLog.findMany({ where: { action: "suppliers.file-link", entity: "Supplier" }, orderBy: { createdAt: "desc" }, take: 500, select: { entityId: true, after: true } }),
     ]);
 
     const byTrdr = new Map(suppliers.flatMap((s) => (s.s1Trdr == null ? [] : [[s.s1Trdr, s.id] as const])));
@@ -57,7 +60,14 @@ export async function loadFileTries(suppliers: Who[], now = new Date()): Promise
       staffNames([...jobs.map((j) => j.createdById), ...drafts.map((d) => d.updatedById), ...own.map((o) => o.staff)]),
       db.brand.findMany({ where: { id: { in: drafts.flatMap((d) => (d.brandId ? [d.brandId] : [])) } }, select: { id: true, name: true } }),
     ]);
-    const put = (sid: string | null, t: FileTry) => { if (sid) by.set(sid, [...(by.get(sid) ?? []), t]); else loose.push(t); };
+    // ό,τι έδεσε ο χρήστης στο χέρι υπερισχύει της εικασίας· νεότερη εγγραφή ανά αρχείο, άρα διορθώνεται με νέα σύνδεση
+    const known = new Set(suppliers.map((s) => s.id)), manual = new Map<string, string>();
+    for (const l of links) { const f = (l.after as { file?: string } | null)?.file; if (f && l.entityId && known.has(l.entityId) && !manual.has(f)) manual.set(f, l.entityId); }
+    const put = (sid: string | null, t: FileTry) => {
+      const mine = manual.get(t.name);
+      if (mine) { sid = mine; t = { ...t, hint: "το έδεσες εσύ" }; }
+      if (sid) by.set(sid, [...(by.get(sid) ?? []), t]); else loose.push(t);
+    };
 
     for (const { name, js, eff, live } of pick) {
       const rows = eff ? items.filter((x) => x.id === eff.id) : [], perTrdr = new Map<number, number>();
