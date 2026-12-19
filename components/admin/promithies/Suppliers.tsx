@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Eye, FileQuestionMark, History, Inbox, Loader2, MailX, RefreshCw, Search, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
-import { recheck } from "@/app/admin/(shell)/promithies/actions";
+import { useMemo, useState, useTransition } from "react";
+import { ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Eye, FileQuestionMark, History, Inbox, Loader2, MailX, RefreshCw, Search, Trash2, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import { fileDelete, recheck } from "@/app/admin/(shell)/promithies/actions";
 import { focusRing, Meter } from "@/components/synergaton/ui";
 import { sx } from "@/components/ui/sx";
 import type { Via } from "@/lib/suppliers/board";
@@ -223,10 +223,19 @@ function Detail({ row, canWrite, canImport }: { row: OverviewRow; canWrite: bool
  */
 function Files({ files, canImport, link }: { files: FileRow[]; canImport: boolean; link?: PickOne[] }) {
   // το παράθυρο ανοίγει με το όνομα του αρχείου: μετά από «αγνόησε» η λίστα ξαναφορτώνει και το ίδιο αρχείο μένει ανοιχτό
+  const router = useRouter();
   const [sel, setSel] = useState<{ name: string; view: FileView } | null>(null), file = sel && files.find((f) => f.name === sel.name);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null), [ask, setAsk] = useState<string | null>(null), [busy, start] = useTransition();
+  // η διαγραφή δεν γυρίζει πίσω: ρωτάμε σε πλατιά γραμμή κάτω από τη λίστα· ό,τι έχει ήδη γραφτεί σε είδη το αρνείται ο server
+  const drop = (name: string) => start(async () => {
+    setAsk(null); setMsg(null);
+    const r = await fileDelete(name).catch(() => ({ ok: false as const, error: "Δεν έγινε. Δοκίμασε ξανά." }));
+    setMsg(r.ok ? { ok: true, text: r.text } : { ok: false, text: r.error });
+    if (r.ok) router.refresh();
+  });
   const icon = `grid size-6 shrink-0 place-items-center rounded-full border border-eu-line bg-white text-eu-ink-2 transition-colors duration-150 hover:border-eu-blue hover:text-eu-blue ${focusRing}`;
   return (
-    <>
+    <div className="grid gap-1.5">
     <ul className="m-0 list-none overflow-hidden rounded-lg border border-eu-line bg-white p-0">
       {files.map((f) => { const k = KIND[f.kind], Icon = k.icon; return (
         <li key={f.key} className={`grid min-h-9 items-center gap-3 border-t border-eu-line px-2.5 py-1 first:border-t-0 ${link ? "grid-cols-[minmax(0,1.15fr)_5.5rem_minmax(0,1.5fr)_18.5rem]" : "grid-cols-[minmax(0,1.15fr)_5.5rem_minmax(0,1.5fr)_12rem]"}`}>
@@ -242,13 +251,21 @@ function Files({ files, canImport, link }: { files: FileRow[]; canImport: boolea
             <button type="button" onClick={() => setSel({ name: f.name, view: "history" })} className={`${pill} min-h-6 gap-1 border-eu-line px-2 text-eu-ink-2 text-[length:var(--fs-10)]`}><History className="size-3" aria-hidden />Ιστορικό</button>
             {/* ό,τι τελείωσε δεν έχει επόμενο βήμα εδώ: το Κέντρο εισαγωγής ανοίγει από το παράθυρο */}
             {canImport && f.act.href?.includes("/templates/import") ? <Link href={f.act.href} className={`${pill} min-h-6 px-2.5 text-[length:var(--fs-10)]`}>{f.act.label}</Link> : <span />}
-            {link && <Actions file={f.name} suppliers={link} />}
+            {link && <Actions file={f.name} suppliers={link} canImport={canImport} busy={busy} onDrop={() => { setMsg(null); setAsk(f.name); }} />}
           </span>
         </li>
       ); })}
     </ul>
+    {ask && (
+      <div role="alertdialog" data-help="suppliers.file-delete" aria-label="Επιβεβαίωση διαγραφής" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-[#b3261e] bg-[#fdecea] px-2.5 py-1.5">
+        <p className="m-0 min-w-0 flex-1 text-eu-ink text-[length:var(--fs-11)]"><b className="font-semibold">Να σβηστεί το «{ask}»;</b> Χάνονται το αρχείο και η δουλειά του οδηγού πάνω του, και δεν γυρίζουν πίσω. Κανένα προϊόν δεν αλλάζει.</p>
+        <button type="button" autoFocus disabled={busy} onClick={() => drop(ask)} className={`inline-flex min-h-7 items-center gap-1.5 rounded-full bg-[#b3261e] px-3 font-semibold text-white text-[length:var(--fs-11)] hover:bg-[#8f1e18] disabled:opacity-60 ${focusRing}`}>{busy ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Trash2 className="size-3.5" aria-hidden />}Σβήσε το οριστικά</button>
+        <button type="button" disabled={busy} onClick={() => setAsk(null)} className={`${pill} min-h-7`}>Άκυρο</button>
+      </div>
+    )}
+    {msg && <p role="status" className={`m-0 font-semibold text-[length:var(--fs-11)] ${msg.ok ? "text-eu-ink" : "text-[#b3261e]"}`}>{msg.text}</p>}
     {sel && file && <FileDialog key={file.name} file={file} view={sel.view} canImport={canImport} onView={(view) => setSel({ name: file.name, view })} onClose={() => setSel(null)} />}
-    </>
+    </div>
   );
 }
 
@@ -296,14 +313,15 @@ function Recheck({ row, canWrite, canImport }: { row: OverviewRow; canWrite: boo
   );
 }
 
-/** Οι ενέργειες μιας γραμμής αρχείου, σε λίστα επιλογής: προς το παρόν μόνο η σύνδεση με προμηθευτή. */
-function Actions({ file, suppliers }: { file: string; suppliers: PickOne[] }) {
+/** Οι ενέργειες μιας γραμμής αρχείου, σε λίστα επιλογής: σύνδεση με προμηθευτή και διαγραφή του αρχείου. */
+function Actions({ file, suppliers, canImport, onDrop, busy }: { file: string; suppliers: PickOne[]; canImport: boolean; onDrop: () => void; busy: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <select aria-label={`Ενέργειες για το ${file}`} value="" onChange={(e) => { if (e.target.value === "link") setOpen(true); }} className={`min-h-6 w-[6rem] rounded-lg border border-eu-line bg-white px-1.5 font-semibold text-eu-ink-2 text-[length:var(--fs-10)] ${focusRing}`}>
+      <select aria-label={`Ενέργειες για το ${file}`} disabled={busy} value="" onChange={(e) => { if (e.target.value === "link") setOpen(true); if (e.target.value === "delete") onDrop(); }} className={`min-h-6 w-[6rem] rounded-lg border border-eu-line bg-white px-1.5 font-semibold text-eu-ink-2 text-[length:var(--fs-10)] disabled:opacity-50 ${focusRing}`}>
         <option value="">Ενέργειες…</option>
         <option value="link">Δώσ’ το σε προμηθευτή…</option>
+        {canImport && <option value="delete">Διάγραψε το αρχείο…</option>}
       </select>
       {open && <LinkSupplier file={file} suppliers={suppliers} onClose={() => setOpen(false)} />}
     </>

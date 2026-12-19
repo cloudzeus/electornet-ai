@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-19T16:11:58.537Z",
+ "generatedAt": "2026-12-19T16:38:00.718Z",
  "routes": [
   {
    "route": "/admin",
@@ -1642,6 +1642,11 @@
    ],
    "changes": [
     {
+     "hash": "c10a5184",
+     "date": "2026-12-19T18:03:42+02:00",
+     "text": "Κάθετος κατάλογος προμηθευτή: γυρίζει μόνος του σε πίνακα"
+    },
+    {
      "hash": "62229313",
      "date": "2026-12-19T17:33:20+02:00",
      "text": "Εισαγωγή: λύση επί τόπου, φωτογραφίες από σελίδα προϊόντος, δέντρο κατηγοριών"
@@ -1685,14 +1690,9 @@
      "hash": "a5982b7f",
      "date": "2026-12-04T05:43:59+02:00",
      "text": "Εισαγωγή από άλλο Excel: πρόχειρο με αυτόματη αποθήκευση, μνήμη αποφάσεων (RAG), έλεγχος νοήματος χαρακτηριστικών και λέξεις από το όνομα"
-    },
-    {
-     "hash": "c3bfecd9",
-     "date": "2026-12-03T15:59:22+02:00",
-     "text": "Εισαγωγή: barcode σε κάθε μορφή του Excel με όλα τα ψηφία, και ανάκτηση από το Icecat για νέα είδη όταν ταιριάζει με τα ψηφία που έμειναν"
     }
    ],
-   "updatedAt": "2026-12-19T17:33:20+02:00",
+   "updatedAt": "2026-12-19T18:03:42+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates.import-d.jpg",
     "mobile": "/api/help-shot/catalog.templates.import-m.jpg"
@@ -1733,6 +1733,11 @@
     "hub.undo"
    ],
    "changes": [
+    {
+     "hash": "c10a5184",
+     "date": "2026-12-19T18:03:42+02:00",
+     "text": "Κάθετος κατάλογος προμηθευτή: γυρίζει μόνος του σε πίνακα"
+    },
     {
      "hash": "62229313",
      "date": "2026-12-19T17:33:20+02:00",
@@ -1777,14 +1782,9 @@
      "hash": "52c2577e",
      "date": "2026-12-02T18:22:19+02:00",
      "text": "Κέντρο εισαγωγής: όριο αρχείου 15 MB, όσο το αυστηρότερο όριο των οδηγών που ακολουθούν (ξένο Excel, απενεργοποίηση)"
-    },
-    {
-     "hash": "02ba856e",
-     "date": "2026-12-02T18:21:27+02:00",
-     "text": "Κέντρο εισαγωγής"
     }
    ],
-   "updatedAt": "2026-12-19T17:33:20+02:00",
+   "updatedAt": "2026-12-19T18:03:42+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates.kentro-d.jpg",
     "mobile": "/api/help-shot/catalog.templates.kentro-m.jpg"
@@ -3868,6 +3868,7 @@
     "suppliers.stages",
     "suppliers.imports",
     "suppliers.problems",
+    "suppliers.file-delete",
     "suppliers.recheck"
    ],
    "changes": [
@@ -6373,6 +6374,12 @@
  ],
  "recent": [
   {
+   "hash": "c10a5184",
+   "date": "2026-12-19T18:03:42+02:00",
+   "text": "Κάθετος κατάλογος προμηθευτή: γυρίζει μόνος του σε πίνακα",
+   "routes": []
+  },
+  {
    "hash": "412140a5",
    "date": "2026-12-19T17:58:38+02:00",
    "text": "Αρχεία χωρίς προμηθευτή: τα δένεις εσύ, ψάχνοντας τον προμηθευτή σε παράθυρο",
@@ -6685,12 +6692,6 @@
    "hash": "54b6a56f",
    "date": "2026-12-09T06:00:18+02:00",
    "text": "B2B Φάση 2 (βήμα 6, eshop): μέθοδος engine.liveCheck για ζωντανό έλεγχο κωδικού",
-   "routes": []
-  },
-  {
-   "hash": "20173080",
-   "date": "2026-12-09T05:49:42+02:00",
-   "text": "B2B Φάση 2 (βήμα 5): εμφάνιση αποθέματος συνεργατών στο eshop, πίσω από τον υπάρχοντα διακόπτη",
    "routes": []
   }
  ],
@@ -8709,6 +8710,9 @@
    "components/admin/promithies/Suppliers.tsx"
   ],
   "suppliers.problems": [
+   "components/admin/promithies/Suppliers.tsx"
+  ],
+  "suppliers.file-delete": [
    "components/admin/promithies/Suppliers.tsx"
   ],
   "suppliers.recheck": [

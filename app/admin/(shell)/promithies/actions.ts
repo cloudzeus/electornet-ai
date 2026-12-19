@@ -16,6 +16,7 @@ import { PHOTO_NO } from "@/lib/suppliers/core";
 import { openInHub, propose, withdraw } from "@/lib/suppliers/trials";
 import { recheckFeeds, recheckFiles, recheckPhotos } from "@/lib/suppliers/recheck";
 import { replanJob } from "@/app/admin/(shell)/catalog/templates/import/actions";
+import { XML_JOB_PREFIX } from "@/lib/catalog/import-hub/history-core";
 import { ignoreCols, ignoreRows, loadFileDetail, restoreRows, type FileRef } from "@/lib/suppliers/file-detail";
 import type { FileDetail } from "@/lib/suppliers/file-detail-core";
 
@@ -213,4 +214,32 @@ export async function fileLink(name: string, supplierId: string): Promise<{ ok: 
   await db.auditLog.create({ data: { staffId: u.id, action: "suppliers.file-link", entity: "Supplier", entityId: sid, after: { file, by: u.name ?? "Euronics" } } });
   revalidatePath("/admin/promithies", "layout");
   return { ok: true, supplier: s.name };
+}
+
+/**
+ * «Διάγραψε το αρχείο»: σβήνει τις προσπάθειες εισαγωγής ενός αρχείου — το πρόχειρο του οδηγού (μαζί με το ίδιο το
+ * αρχείο) και τις προεπισκοπήσεις που δεν εκτελέστηκαν ποτέ. Δεν αγγίζει προϊόντα ούτε το SoftOne: αν από το αρχείο
+ * έχει γραφτεί έστω μία αλλαγή, δεν σβήνεται, για να μείνει το ιστορικό και η αναίρεσή της.
+ */
+export async function fileDelete(name: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  const u = await requirePermission("catalog.products.write");
+  const file = String(name ?? "").slice(0, 300).trim();
+  if (!file || file.startsWith(XML_JOB_PREFIX)) return { ok: false, error: "Αυτό δεν είναι αρχείο που σβήνεται από εδώ." };
+  const [jobs, drafts] = await Promise.all([
+    db.importJob.findMany({ where: { fileName: file }, select: { id: true, status: true } }),
+    db.importDraft.findMany({ where: { fileName: file }, select: { id: true } }),
+  ]);
+  const wrote = await db.importWrite.count({ where: { OR: [{ jobId: { in: jobs.map((j) => j.id) } }, { fileName: file }] } });
+  if (wrote) return { ok: false, error: `Από αυτό το αρχείο έχ${wrote === 1 ? "ει ήδη γραφτεί 1 αλλαγή" : `ουν ήδη γραφτεί ${wrote.toLocaleString("el-GR")} αλλαγές`} σε είδη: δεν σβήνεται, για να μείνει το ιστορικό τους.` };
+  if (jobs.some((j) => j.status === "applied" || j.status === "partial")) return { ok: false, error: "Το αρχείο έχει ήδη εκτελεστεί: δεν σβήνεται, για να μείνει το ιστορικό του." };
+  if (!jobs.length && !drafts.length) return { ok: false, error: "Το αρχείο δεν υπάρχει πια." };
+  const held = drafts.length ? await db.supplierFile.count({ where: { draftId: { in: drafts.map((d) => d.id) } } }) : 0;
+  if (held) return { ok: false, error: "Το αρχείο ήρθε με αίτημα προμηθευτή: σβήνεται από την καρτέλα του αιτήματος." };
+  await db.$transaction([
+    db.importJob.deleteMany({ where: { id: { in: jobs.map((j) => j.id) } } }),
+    db.importDraft.deleteMany({ where: { id: { in: drafts.map((d) => d.id) } } }),
+  ]);
+  await audit(u.id, "suppliers.file-delete", "ImportDraft", null, { file, jobs: jobs.length, drafts: drafts.length }, { by: u.name ?? "Euronics" });
+  revalidatePath("/admin/promithies", "layout");
+  return { ok: true, text: `Το «${file}» σβήστηκε. Δεν άλλαξε κανένα προϊόν.` };
 }
