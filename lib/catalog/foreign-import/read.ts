@@ -4,6 +4,7 @@ import iconv from "iconv-lite";
 import { db } from "@/lib/db";
 import { cellText } from "@/lib/catalog/supplier-sheet";
 import { zipFits } from "@/lib/catalog/foreign-import/zip-size";
+import { foldVertical, type VerticalFold } from "@/lib/data-import/vertical";
 import { configToSaved, headerSignature, parseCsv, numCell, UserError, type MappingConfig, type SavedConfig, type SavedPrice } from "@/lib/catalog/foreign-import/core";
 
 export { UserError };
@@ -12,7 +13,8 @@ export { UserError };
  * Ανάγνωση ξένου αρχείου (xlsx / csv) σε πίνακα κειμένων και αποθηκευμένες αντιστοιχίσεις στηλών ανά υπογραφή επικεφαλίδων.
  * Ο πίνακας κρατά τους αριθμούς γραμμών του Excel (index 0 = γραμμή 1): οι κενές γραμμές είναι [].
  */
-export type Sheet = { name: string; matrix: string[][] };
+/** `vertical`: το φύλλο ήταν κάθετος κατάλογος και γύρισε σε οριζόντιο — τότε ο `matrix` ΔΕΝ κρατά τους αριθμούς γραμμών του Excel (γραμμή 1 = επικεφαλίδες, μετά ένα προϊόν ανά γραμμή). */
+export type Sheet = { name: string; matrix: string[][]; vertical?: Omit<VerticalFold, "matrix"> };
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const MAX_ROWS = 10000;
@@ -65,6 +67,12 @@ export async function readWorkbook(buf: ArrayBuffer, fileName: string): Promise<
   if (buf.byteLength > MAX_BYTES) throw new UserError("Το αρχείο ξεπερνά τα 15 MB.");
   const { sheets, meta } = ext === "xlsx" ? await readXlsx(buf) : { sheets: readCsv(buf, fileName), meta: null };
   checkRows(sheets);
+  // Κάθετος κατάλογος → οριζόντιος εδώ, μία φορά: όλα τα βήματα (αναγνώριση, στήλες, προεπισκόπηση, εκτέλεση) περνούν από εδώ
+  const fold = (s: Sheet, known?: Set<string>) => { const f = foldVertical(s.matrix, { known }); if (f) { s.matrix = f.matrix; s.vertical = { products: f.products, labels: f.labels }; } };
+  for (const s of sheets) fold(s);
+  // Δεύτερο πέρασμα με τις ετικέτες όσων αναγνωρίστηκαν: πιάνει και τα φύλλα που μόνα τους δεν ξεχώριζαν (ένα προϊόν, ή ανόμοια χαρακτηριστικά)
+  const known = new Set(sheets.filter((s) => s.vertical).flatMap((s) => s.matrix[0]?.slice(1) ?? []));
+  if (known.size) for (const s of sheets) if (!s.vertical) fold(s, known);
   return { sheets, meta };
 }
 

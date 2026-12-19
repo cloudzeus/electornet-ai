@@ -31,7 +31,8 @@ export type RecentJob = { id: string; fileName: string; status: string; createdA
  * `links`: στήλες-υποκατηγορίες (γονιός → παιδί) · `profiles`: σύνοψη περιεχομένου ανά στήλη · `same`: [a, b, μερίδιο] ζεύγη στηλών με ίδιες
  * τιμές (≥ 50% των γραμμών της a). Από ΟΛΕΣ τις γραμμές κάτω από την προτεινόμενη επικεφαλίδα· προαιρετικά (παλιές απαντήσεις).
  */
-export type InspectSheet = { name: string; rowCount: number; headerRow: number; preview: string[][]; cols: ColValues[]; mapping: SavedMappingRef | null; links?: HierLink[]; profiles?: ColProfile[]; same?: [number, number, number][] };
+/** `vertical`: το φύλλο ήταν κάθετος κατάλογος (ένα προϊόν ανά μπλοκ «χαρακτηριστικό | τιμή») και γύρισε σε πίνακα πριν διαβαστεί. */
+export type InspectSheet = { name: string; rowCount: number; headerRow: number; preview: string[][]; cols: ColValues[]; mapping: SavedMappingRef | null; links?: HierLink[]; profiles?: ColProfile[]; same?: [number, number, number][]; vertical?: { products: number; labels: number } };
 
 const txt = (v: unknown) => (v == null ? "" : String(v)).trim();
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);

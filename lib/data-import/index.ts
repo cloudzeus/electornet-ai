@@ -18,3 +18,4 @@ export * from "./value-canon";
 export * from "./value-evidence";
 export * from "./value-uniform";
 export * from "./target-view";
+export * from "./vertical";

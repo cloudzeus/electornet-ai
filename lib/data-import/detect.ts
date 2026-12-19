@@ -4,14 +4,15 @@ import { detectHeaderRow } from "./values";
 export type FileKind =
   | { kind: "template"; sub: "existing" | "new" | "media"; brand: string; groups: string[]; rows: number; generatedAt: string }
   | { kind: "keys"; rows: number; keyColumn: string }
-  | { kind: "foreign"; rows: number; headerRow: number; sheets: string[] };
+  /** `vertical`: το (πρώτο) φύλλο ήταν κάθετος κατάλογος και γύρισε σε οριζόντιο πριν διαβαστεί. */
+  | { kind: "foreign"; rows: number; headerRow: number; sheets: string[]; vertical?: { products: number; labels: number } };
 
 const KEY_HEADER = /^(κωδικ|code|sku|ean|barcode|mtrl|γραμμωτ|αρ\.?\s*είδους)/i;
 const SUBS = ["existing", "new", "media"] as const;
 const RESERVED = new Set(["Οδηγίες", "_meta", "_lists"]);
 
 /** `meta`: το περιεχόμενο του `_meta` (αντικείμενο, ή κείμενο JSON· ό,τι δεν διαβάζεται = null/χαλασμένο → ξένο αρχείο). `totalRows` προαιρετικό: γραμμές όλων των φύλλων ενός template. */
-export function detectKind(input: { sheetNames: string[]; meta: unknown | null; firstSheet: string[][]; totalRows?: number }): FileKind {
+export function detectKind(input: { sheetNames: string[]; meta: unknown | null; firstSheet: string[][]; totalRows?: number; /** από το `readWorkbook`, όταν το φύλλο γύρισε από κάθετο σε οριζόντιο */ vertical?: { products: number; labels: number } }): FileKind {
   let m: unknown = input.meta;
   if (typeof m === "string") { try { m = JSON.parse(m); } catch { m = null; } }
   const mo = m && typeof m === "object" ? (m as { kind?: unknown; brand?: unknown; generatedAt?: unknown; sheets?: unknown }) : null;
@@ -26,7 +27,7 @@ export function detectKind(input: { sheetNames: string[]; meta: unknown | null; 
   const cols = head.filter(Boolean);
   const rows = sheet.slice(headerRow + 1).filter(filled).length;
   if (cols.length >= 1 && cols.length <= 3 && cols.every((c) => KEY_HEADER.test(c))) return { kind: "keys", rows, keyColumn: cols[0] };
-  return { kind: "foreign", rows, headerRow, sheets: input.sheetNames.filter((n) => !RESERVED.has(n)) };
+  return { kind: "foreign", rows, headerRow, sheets: input.sheetNames.filter((n) => !RESERVED.has(n)), ...(input.vertical ? { vertical: input.vertical } : {}) };
 }
 
 /** Τι προτείνουμε: λίστα κλειδιών → απενεργοποίηση, αλλιώς ενημέρωση/δημιουργία («fill» το επιλέγει ο χρήστης). */

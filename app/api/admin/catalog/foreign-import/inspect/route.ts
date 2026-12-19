@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     for (const s of sheets) {
       const info = inspectSheet(s.matrix);
       const m = await findMapping(info.preview[info.headerRow] ?? []);
-      out.push({ name: s.name, ...info, mapping: m ? { id: m.id, name: m.name, config: m.config as SavedConfig } : null });
+      out.push({ name: s.name, ...info, mapping: m ? { id: m.id, name: m.name, config: m.config as SavedConfig } : null, ...(s.vertical ? { vertical: s.vertical } : {}) });
     }
     return NextResponse.json({ fileName: file.name, sheets: out });
   } catch (e) {

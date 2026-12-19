@@ -52,6 +52,7 @@ export function detectedCard(k: FileKind, saved: { name: string } | null): { tit
     meta: `${n(k.rows, "γραμμή", "γραμμές")} · ${sheet}`,
     ...(saved ? { memory: `Το έχω ξαναδεί: θα εφαρμόσω την αντιστοίχιση «${saved.name}».` } : {}),
     checks: [
+      ...(k.vertical ? [{ tone: "ok" as const, text: `Κάθετος κατάλογος: κάθε προϊόν ήταν μια λίστα «χαρακτηριστικό — τιμή». Το γύρισα σε πίνακα: ${n(k.vertical.products, "προϊόν", "προϊόντα")}, ${n(k.vertical.labels, "χαρακτηριστικό", "χαρακτηριστικά")} ως στήλες` }] : []),
       { tone: "ok", text: `Οι τίτλοι των στηλών είναι στη γραμμή ${k.headerRow + 1}` },
       ...(saved ? [] : [{ tone: "info" as const, text: "Πρώτη φορά με αυτές τις στήλες: θα σου προτείνω τι είναι η καθεμία στο βήμα «Στήλες»" }]),
     ],

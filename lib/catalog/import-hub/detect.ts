@@ -24,7 +24,7 @@ export async function inspectUpload(file: File): Promise<{ kind: FileKind; saved
   }
   const { sheets } = await readWorkbook(buf, file.name);
   const first = sheets[0]?.matrix ?? [];
-  const kind = detectKind({ sheetNames: sheets.map((s) => s.name), meta: null, firstSheet: first });
+  const kind = detectKind({ sheetNames: sheets.map((s) => s.name), meta: null, firstSheet: first, vertical: sheets[0]?.vertical });
   if (kind.kind !== "foreign") return { kind, savedMapping: null };
   const m = await findMapping(first[kind.headerRow] ?? []);
   return { kind, savedMapping: m ? { id: m.id, name: m.name } : null };

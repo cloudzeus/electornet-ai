@@ -722,9 +722,15 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
               <label className="grid gap-1 max-w-md">
                 <span className="text-eu-ink-2 font-bold text-[length:var(--fs-13)]">Φύλλο</span>
                 <select value={sheetIdx} onChange={(e) => { const i = Number(e.target.value); choose(sheets[i], i, sheets[i].headerRow, sheets[i].mapping); }} className={input}>
-                  {sheets.map((s, i) => <option key={i} value={i}>{s.name} · {s.rowCount} γραμμές</option>)}
+                  {sheets.map((s, i) => <option key={i} value={i}>{s.name} · {s.vertical ? `${s.vertical.products} προϊόντα` : `${s.rowCount} γραμμές`}</option>)}
                 </select>
               </label>
+            )}
+            {sheet?.vertical && (
+              <p className="m-0 flex gap-2 items-start text-eu-ink-2 text-[length:var(--fs-13)]">
+                <Check className="size-4 text-eu-green shrink-0 mt-0.5" aria-hidden />
+                <span className="min-w-0">Κάθετος κατάλογος: κάθε προϊόν ήταν μια λίστα «χαρακτηριστικό — τιμή», το ένα κάτω από το άλλο. Το γύρισα σε πίνακα — {sheet.vertical.products === 1 ? "1 προϊόν" : `${sheet.vertical.products} προϊόντα`}, {sheet.vertical.labels} χαρακτηριστικά ως στήλες — και συνεχίζεις κανονικά. Οι αριθμοί γραμμών από εδώ και κάτω μετράνε προϊόντα, όχι γραμμές του Excel.</span>
+              </p>
             )}
           </section>
 
