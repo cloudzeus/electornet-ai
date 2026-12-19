@@ -4,6 +4,8 @@
  * Με --keep αφήνει τα δοκιμαστικά δεδομένα, για να δει κανείς τις οθόνες.
  */
 import assert from "node:assert/strict";
+import { SECTION_TITLE } from "@/lib/catalog/foreign-import/plan-core";
+import { ignoreCols, ignoreRows, loadFileDetail, restoreRows } from "@/lib/suppliers/file-detail";
 import net from "node:net";
 
 const url = new URL(process.env.DATABASE_URL ?? "postgresql://x/x");
@@ -51,6 +53,7 @@ async function main() {
     await db.category.deleteMany({ where: { slug: "dokimi-cat" } });
     await db.auditLog.deleteMany({ where: { entity: { in: ["SupplierRequest", "Supplier"] } } });
     await db.staff.deleteMany({ where: { email: "agores@example.test" } });
+    await db.importJob.deleteMany({ where: { fileName: { contains: "dokimi-" } } }); await db.importDraft.deleteMany({ where: { fileName: { contains: "dokimi-" } } }); await db.importWrite.deleteMany({ where: { jobId: "tpl-dokimi" } });
   };
   await wipe();
   await saveSetting("email", { fromName: "Euronics", fromEmail: "test@example.test", transport: "smtp", smtpHost: "127.0.0.1", smtpPort: port }, {}, null);
@@ -296,14 +299,64 @@ async function main() {
   // η σελίδα «Προμηθευτές» και το «Έλεγξε ξανά»: στάδια και επόμενο βήμα για όλους, και ο νέος έλεγχος δεν πειράζει ό,τι απάντησε ο προμηθευτής
   const { loadOverview } = await import("../lib/suppliers/overview"), { recheckFiles, recheckPhotos } = await import("../lib/suppliers/recheck"), { gapsCached } = await import("../lib/suppliers/board");
   gapsCached.reset();
-  const overviewRows = await loadOverview(true);
+  const overviewRows = (await loadOverview(true)).rows;
   assert.ok(overviewRows.length >= 6 && overviewRows.every((r) => r.flow.length === 6 && r.now && ["us", "them", "ok"].includes(r.state) && r.problems === r.probs.reduce((n, p) => n + p.n, 0)));
   if (process.env.SHOW) console.log(overviewRows.map((r) => [r.name, r.state, r.now, r.problems, r.flow.map((f) => f.kind).join(",")].join(" | ")).join("\n"));
   const kept = () => db.supplierTest.findMany({ where: { request: { supplierId: H.id } }, orderBy: { id: "asc" }, select: { id: true, answers: true, sentRows: true, columns: true } }), keptBefore = await kept();
   const rfiles = await recheckFiles(H.id, true); for (let i = 0, left = rfiles.left; left > 0 && i < 10; i++) left = (await recheckFiles(H.id, false)).left;
   assert.deepEqual(await kept(), keptBefore); assert.deepEqual(await recheckPhotos(H.id, me.id), { checked: 0, broken: 0 });
-  assert.ok(overviewRows.some((r) => r.id === H.id) && (await loadOverview(true)).find((r) => r.id === H.id)!.checked);
+  assert.ok(overviewRows.some((r) => r.id === H.id) && (await loadOverview(true)).rows.find((r) => r.id === H.id)!.checked);
   step("σελίδα «Προμηθευτές»: στάδια και επόμενο βήμα για όλους· το «Έλεγξε ξανά» κρατά τις απαντήσεις του προμηθευτή");
+
+  // εισαγωγές από αρχείο του Κέντρου εισαγωγής: δένονται με προμηθευτή από τα είδη τους, αλλιώς από τη μάρκα στο όνομα
+  const hItem = (await db.s1Item.findFirstOrThrow({ where: { supplierTrdr: H.s1Trdr }, orderBy: { mtrl: "asc" } })).mtrl, bytes = Buffer.from("x");
+  const planRow = (rowNo: number, status: string, more: object = {}) => ({ rowNo, title: `Γραμμή ${rowNo}`, code: `KOD-${rowNo}`, status, changes: [], media: 0, warnings: [], ...more });
+  const job = (fileName: string, status: string, plan: object[], counts: object) => db.importJob.create({ data: { fileName, status, rows: { foreign: [], plan } as object, counts: counts as object, createdById: staff.id } });
+  const half = await job("dokimi-ita.xlsx", "draft", [planRow(1, "update", { mtrl: hItem }), planRow(2, "update", { mtrl: hItem }), planRow(3, "problem", { problem: "Δεν βρέθηκε κατηγορία" })], { update: 2, new: 0, problem: 1 });
+  await job("dokimi-perase.xlsx", "applied", [planRow(1, "update", { mtrl: hItem })], { update: 1, applied: { done: 1, waiting: 0, pending: 0, errors: 0 } });
+  await job("XML · dokimi-feed", "applied", [planRow(1, "update", { mtrl: hItem })], { update: 1, applied: { done: 1 } });
+  const draft = (fileName: string, step: number) => db.importDraft.create({ data: { fileName, fileType: "xlsx", fileSize: 1, fileHash: fileName, fileData: bytes, state: { v: 1, sheetIdx: 0, headerRow: 0 }, step, updatedById: staff.id } });
+  await draft("dokimi-agnosto.csv", 2); const named = await draft("dokimi- Ήτα τιμοκατάλογος.xlsx", 3);
+  await db.importWrite.create({ data: { jobId: "tpl-dokimi", mtrl: hItem, field: "name", before: "α", after: "β", staffId: staff.id, fileName: "dokimi-template.xlsx" } });
+  const withFiles = await loadOverview(true), hRow = withFiles.rows.find((r) => r.id === H.id)!, fileOf = (n: string) => hRow.files.find((f) => f.name === n);
+  assert.deepEqual([fileOf("dokimi-ita.xlsx")?.kind, fileOf("dokimi-ita.xlsx")?.act.href, fileOf("dokimi-ita.xlsx")?.jobId], ["stuck", `/admin/catalog/templates/import?job=${half.id}`, half.id]);
+  assert.ok(hRow.probs.some((p) => p.n === 1 && p.text === "γραμμή του «dokimi-ita.xlsx» δεν περνά" && p.rows[0]?.[2] === "Δεν βρέθηκε κατηγορία"));
+  assert.deepEqual([fileOf("dokimi-perase.xlsx")?.kind, fileOf("dokimi-perase.xlsx")?.text, fileOf("dokimi-template.xlsx")?.text], ["done", "πέρασε 1 είδος", "δικό μας αρχείο, άλλαξε 1 είδος"]);
+  assert.deepEqual([fileOf(named.fileName)?.act.href, fileOf(named.fileName)?.meta.includes("όνομα του αρχείου")], [`/admin/catalog/templates/import?draft=${named.id}`, true]);
+  assert.ok(!hRow.files.some((f) => f.name.startsWith("XML · ")) && hRow.under.includes("Αρχεία εισαγωγής: 4") && hRow.problems === hRow.probs.reduce((n, p) => n + p.n, 0));
+  assert.deepEqual(withFiles.loose.filter((f) => f.name.includes("dokimi-")).map((f) => [f.name, f.ext, f.text]), [["dokimi-agnosto.csv", "CSV", "είναι στο βήμα 2 από 5 (Στήλες)"]]);
+  if (process.env.SHOW) console.log(hRow.now, "|", hRow.files.map((f) => `${f.name}: ${f.text} [${f.bar.join(",")}] ${f.meta}`).join("\n"));
+  step("σελίδα «Προμηθευτές»: οι εισαγωγές από αρχείο φαίνονται στον προμηθευτή τους, οι υπόλοιπες χωριστά, τα αυτόματα XML όχι");
+
+  // ---- το παράθυρο ενός αρχείου: τι δίνει, τι το σταματά, «αγνόησέ το» και επαναφορά ----
+  const csv = Buffer.from("Κωδικός;Ονομασία;Περιγραφή;Τιμή;Χρώμα;XREF;Σημείωση\nD-1;Δοκιμή ένα;Κείμενο;10,00;Λευκό;a;x\nD-2;Δοκιμή δύο;;12,00;;b;\n", "utf8");
+  const dState = { v: 1, sheetIdx: 0, headerRow: 0, cols: { 0: "field:code", 1: "field:name", 2: "field:descText", 3: "rrp", 4: "spec", 5: "ignore", 6: "ignore" }, labels: { 4: "Χρώμα" }, unsure: [5, 6], decoded: [], pathOrder: [], sheetCategoryId: "x" };
+  const halfFile = await db.importDraft.create({ data: { fileName: "dokimi-stiles.csv", fileType: "csv", fileSize: csv.length, fileHash: `dokimi-${Date.now()}`, fileData: csv, state: dState, step: 2 } });
+  const dRef = { name: halfFile.fileName, jobId: null, draftId: halfFile.id };
+  const d1 = await loadFileDetail(dRef);
+  assert.deepEqual([d1.mode, d1.total, d1.open, d1.ready, d1.prods.length, d1.prods[0].title, d1.prods[0].price, d1.prods[1].missing], ["draft", 2, true, null, 2, "Δοκιμή ένα", 10, ["Περιγραφή", "Χαρακτηριστικά", "Φωτογραφίες"]]);
+  assert.deepEqual(d1.needs.map((x) => x.have), [2, 1, 2, 2, 1, 0]); // η κατηγορία όλου του φύλλου μετρά για κάθε γραμμή
+  assert.deepEqual(d1.stops.map((x) => [x.id, x.cols, x.pre, x.samples]), [["unknown", [5, 6], true, ["«XREF»", "«Σημείωση»"]]]);
+  assert.deepEqual([(await ignoreCols(halfFile.id, [5, 6, 1], "dokimi")).n, (await loadFileDetail(dRef)).stops.length], [2, 0]);
+  assert.deepEqual([(await ignoreCols(halfFile.id, [5], "dokimi")).n, ((await db.importDraft.findUnique({ where: { id: halfFile.id } }))!.state as { cols: Record<string, string> }).cols[1]], [0, "field:name"]);
+
+  const fr = (rowNo: number, name: string, code?: string) => ({ rowNo, fields: { name, ...(code ? { code } : {}) }, specs: {}, media: { image: [], banner: [], video: [] }, brandId: null, categoryId: null, unitId: null, markId: null, cost: code ? "5" : null, rrp: null });
+  const dupText = "Ο κωδικός «D-9» υπάρχει σε περισσότερες νέες γραμμές: 3, 4";
+  const pr = (rowNo: number, problem?: string) => ({ rowNo, title: `Γραμμή ${rowNo}`, status: problem ? "problem" : "new", changes: [], media: 0, warnings: [], ...(problem ? { problem } : {}) });
+  const run = await db.importJob.create({ data: { fileName: "dokimi-grammes.xlsx", status: "draft", counts: { new: 1, problem: 3 }, rows: { foreign: [fr(2, "ΤΙΤΛΟΣ"), fr(3, "Ένα", "D-9"), fr(4, "Ένα ξανά", "D-9"), fr(5, "Δύο", "D-5")], plan: [pr(2, SECTION_TITLE), pr(3, dupText), pr(4, dupText), pr(5)] } } });
+  const jRef = { name: run.fileName, jobId: run.id, draftId: null }, stored = async () => (await db.importJob.findUnique({ where: { id: run.id } }))!.rows as { foreign: { rowNo: number }[]; ignored?: unknown[] };
+  const j1 = await loadFileDetail(jRef);
+  assert.deepEqual([j1.mode, j1.open, j1.ready, j1.total, j1.prods.map((x) => x.rowNo)], ["job", true, 1, 3, [3, 4, 5]]);
+  assert.deepEqual(j1.stops.map((x) => [x.id, x.rows, x.pre]), [["titles", [2], true], ["dup", [4], true]]);
+  // ο νέος υπολογισμός απέτυχε (π.χ. δεν απάντησε το SoftOne): η προσπάθεια μένει όπως ήταν
+  assert.deepEqual([(await ignoreRows(run.id, [2, 4], "dokimi", async () => ({ error: "δεν απάντησε" }))).error, (await stored()).foreign.length, (await stored()).ignored], ["δεν απάντησε", 4, undefined]);
+  assert.deepEqual([(await ignoreRows(run.id, [2, 4, 99], "dokimi", async () => ({}))).n, (await stored()).foreign.map((r) => r.rowNo), (await loadFileDetail(jRef)).ignored?.n], [2, [3, 5], 2]);
+  assert.ok((await loadFileDetail(jRef)).history.some((h) => h.text === "Αγνοήθηκαν από εδώ 2 γραμμές"));
+  assert.deepEqual([(await restoreRows(run.id, async () => ({}))).n, (await stored()).foreign.map((r) => r.rowNo), (await loadFileDetail(jRef)).ignored], [2, [2, 3, 4, 5], null]);
+  // ό,τι εκτελέστηκε δεν αλλάζει από εδώ
+  await db.importJob.update({ where: { id: run.id }, data: { status: "partial" } });
+  assert.deepEqual([(await ignoreRows(run.id, [2], "dokimi", async () => ({}))).n, (await loadFileDetail(jRef)).open, (await loadFileDetail({ name: "dokimi-template.xlsx", jobId: null, draftId: null })).mode], [0, false, "own"]);
+  step("παράθυρο αρχείου: τι δίνει για κάθε είδος, τι το σταματά, «αγνόησέ το» για στήλες και γραμμές, επαναφορά, και καμία αλλαγή σε ό,τι εκτελέστηκε");
 
   if (!process.argv.includes("--keep")) await wipe();
   await db.$disconnect(); smtp.close();

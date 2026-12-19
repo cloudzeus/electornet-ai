@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UserError } from "@/lib/catalog/foreign-import/core";
-import { parseSpecAiAsk, readSpecAi, specAiUser, type SpecAiAsk } from "./spec-ai-core";
+import { parseSpecAiAsk, readSpecAi, specAiUser, withDoubts, type SpecAiAsk } from "./spec-ai-core";
 
 // Επινοημένα δεδομένα: ομάδα «Τηλεοράσεις AX», ετικέτες τύπου AX-410-B
 const ASK: SpecAiAsk = {
@@ -51,4 +51,14 @@ test("14f: ετικέτες Icecat με source «icecat», έως 60 ανά πη
   assert.equal(specAiUser(a).labels[0].source, undefined);
   // επιλογή ετικέτας Icecat: το κλειδί της επιστρέφει όπως δόθηκε
   assert.deepEqual(readSpecAi({ pairs: [{ t: 1, l: 61, why: "Wi-Fi πρότυπα = WiFi", c: 0.8 }] }, a), [{ target: "WiFi", label: "icecat:l0", reason: "Wi-Fi πρότυπα = WiFi", confidence: 0.8 }]);
+});
+
+test("withDoubts: δική μας αβέβαιη πρόταση που το AI είδε και δεν έδωσε γίνεται σημάδι, όχι πρόταση", () => {
+  const picks = [{ target: "Smart TV", label: "smart platform", reason: "πλατφόρμα = Smart TV", confidence: 0.9 }];
+  const out = withDoubts(picks, [{ target: "Smart TV", label: "smart platform" }, { target: "Ανάλυση Οθόνης", label: "tuner" }]);
+  // το ζεύγος που επιβεβαίωσε μένει όπως ήταν· το άλλο μπαίνει ως αμφιβολία χωρίς εμπιστοσύνη
+  assert.deepEqual(out, [picks[0], { target: "Ανάλυση Οθόνης", label: "tuner", reason: "", confidence: 0, doubt: true }]);
+  // ίδιος στόχος με ΑΛΛΗ ετικέτα δεν είναι επιβεβαίωση
+  assert.equal(withDoubts(picks, [{ target: "Smart TV", label: "tuner" }]).filter((p) => p.doubt).length, 1);
+  assert.deepEqual(withDoubts(picks, []), picks);
 });

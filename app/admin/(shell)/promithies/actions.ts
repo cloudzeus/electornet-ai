@@ -15,6 +15,9 @@ import { attachPhotos, movePhotos, rejectPhotos } from "@/lib/suppliers/photos";
 import { PHOTO_NO } from "@/lib/suppliers/core";
 import { openInHub, propose, withdraw } from "@/lib/suppliers/trials";
 import { recheckFeeds, recheckFiles, recheckPhotos } from "@/lib/suppliers/recheck";
+import { replanJob } from "@/app/admin/(shell)/catalog/templates/import/actions";
+import { ignoreCols, ignoreRows, loadFileDetail, restoreRows, type FileRef } from "@/lib/suppliers/file-detail";
+import type { FileDetail } from "@/lib/suppliers/file-detail-core";
 
 /** Οι κινήσεις του προσωπικού στη Διαχείριση Προμηθειών. Κάθε μία ελέγχει το δικαίωμα suppliers.write. */
 async function actor() {
@@ -139,9 +142,21 @@ export async function refreshFromSoftone(): Promise<{ ok: boolean; message: stri
  * «Έλεγξε ξανά» για έναν προμηθευτή. Η σελίδα καλεί τα βήματα με τη σειρά: feed → files → links (όσο μένουν) → photos.
  * Δεν γράφει σε προϊόν ή στο SoftOne και δεν στέλνει email. Το feed το ξαναδιαβάζει μόνο όποιος αλλάζει και τον κατάλογο.
  */
-export async function recheck(supplierId: string, step: "feed" | "files" | "links" | "photos"): Promise<{ text: string; left: number }> {
+export async function recheck(supplierId: string, step: "feed" | "files" | "links" | "photos" | "import", jobId?: string): Promise<{ text: string; left: number }> {
   const u = await requirePermission("suppliers.write"), id = String(supplierId);
   try {
+    if (step === "import") {
+      // η ίδια «Νέα προεπισκόπηση» του οδηγού εισαγωγής (ελέγχει το δικαίωμα καταλόγου): γράφει μόνο το ImportJob
+      if (!can(u.permissions, "catalog.products.write")) return { text: "Το αρχείο το ξαναϋπολογίζει όποιος έχει δικαίωμα στον κατάλογο.", left: 0 };
+      const jid = String(jobId ?? ""), was = await db.importJob.findUnique({ where: { id: jid }, select: { updatedAt: true } });
+      const r = await replanJob(jid);
+      // ο έλεγχος δεν είναι δουλειά πάνω στο αρχείο: η τελευταία κίνηση μένει όπως ήταν, αλλιώς ό,τι κόλλησε θα φαινόταν φρέσκο
+      if (was) await db.importJob.update({ where: { id: jid }, data: { updatedAt: was.updatedAt } }).catch(() => {});
+      revalidatePath("/admin/promithies", "layout");
+      if ("error" in r) return { text: r.error, left: 0 };
+      const bad = r.rows.filter((x) => x.status === "problem").length;
+      return { text: `«${r.fileName}»: ${r.rows.length} γραμμές, ${bad ? `${bad} με πρόβλημα` : "καμία με πρόβλημα"}`, left: 0 };
+    }
     if (step === "feed") return { text: can(u.permissions, "catalog.products.write") ? (await recheckFeeds(id)).join(" · ") : "Το XML το ξαναδιαβάζει όποιος έχει δικαίωμα στον κατάλογο.", left: 0 };
     if (step === "files" || step === "links") { const r = await recheckFiles(id, step === "files"); return { text: r.files ? `${r.files} ${r.files === 1 ? "αρχείο ελέγχθηκε" : "αρχεία ελέγχθηκαν"} ξανά` : "", left: r.left }; }
     const r = await recheckPhotos(id, u.id);
@@ -151,4 +166,36 @@ export async function recheck(supplierId: string, step: "feed" | "files" | "link
     console.error("[suppliers] recheck", e);
     return { text: "Αυτό το βήμα δεν ολοκληρώθηκε. Δοκίμασε ξανά σε λίγο.", left: 0 };
   }
+}
+
+const ID = /^[a-z0-9]{10,40}$/i;
+const fileRef = (r: FileRef): FileRef => ({ name: String(r?.name ?? "").slice(0, 300), jobId: typeof r?.jobId === "string" && ID.test(r.jobId) ? r.jobId : null, draftId: typeof r?.draftId === "string" && ID.test(r.draftId) ? r.draftId : null });
+const ints = (x: unknown) => (Array.isArray(x) ? x.map(Number).filter((i) => Number.isInteger(i) && i >= 0).slice(0, 5000) : []);
+
+/** Το παράθυρο ενός αρχείου εισαγωγής στη σελίδα «Προμηθευτές»: ιστορικό, τι δίνει για κάθε είδος, τι το σταματά. Μόνο ανάγνωση. */
+export async function fileDetail(ref: FileRef): Promise<FileDetail> {
+  await requirePermission("suppliers.read");
+  return loadFileDetail(fileRef(ref));
+}
+
+/**
+ * «Αγνόησέ το»: βγάζει τις γραμμές που διάλεξε ο χρήστης από μια προεπισκόπηση που δεν έχει εκτελεστεί, ή σημειώνει ως
+ * «Αγνόηση» τις στήλες που περίμεναν απάντηση σε μια μισή δουλειά. Δεν εκτελεί εισαγωγή και δεν γράφει στο SoftOne.
+ */
+export async function fileIgnore(ref: FileRef, pick: { rows?: number[]; cols?: number[] }): Promise<{ detail: FileDetail; n: number; error?: string }> {
+  const u = await requirePermission("catalog.products.write"), f = fileRef(ref), rows = ints(pick?.rows), cols = ints(pick?.cols);
+  const replan = async () => { const r = await replanJob(f.jobId!); return "error" in r ? { error: r.error } : {}; };
+  const r: { n: number; error?: string } = f.draftId && cols.length ? await ignoreCols(f.draftId, cols, u.id) : f.jobId && rows.length ? await ignoreRows(f.jobId, rows, u.id, replan) : { n: 0 };
+  if (r.n) await audit(u.id, "suppliers.file-ignore", f.draftId ? "ImportDraft" : "ImportJob", (f.draftId ?? f.jobId)!, undefined, { by: u.name, file: f.name, n: r.n });
+  revalidatePath("/admin/promithies/promitheutes");
+  return { detail: await loadFileDetail(f), ...r };
+}
+
+/** «Επανάφερέ τες»: ξαναβάζει στην προεπισκόπηση όσες γραμμές αγνοήθηκαν από εδώ. */
+export async function fileRestore(ref: FileRef): Promise<{ detail: FileDetail; n: number; error?: string }> {
+  const u = await requirePermission("catalog.products.write"), f = fileRef(ref);
+  const r = f.jobId ? await restoreRows(f.jobId, async () => { const x = await replanJob(f.jobId!); return "error" in x ? { error: x.error } : {}; }) : { n: 0 };
+  if (r.n) await audit(u.id, "suppliers.file-restore", "ImportJob", f.jobId!, undefined, { by: u.name, file: f.name, n: r.n });
+  revalidatePath("/admin/promithies/promitheutes");
+  return { detail: await loadFileDetail(f), ...r };
 }

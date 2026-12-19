@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide, feedCounts, feedFlow, feedReason, group, requestFlow, type Facts, type Req } from "./overview-core";
+import { decide, feedCounts, feedFlow, feedReason, fileFlow, fileNow, fileOpen, fileProblem, fileState, group, requestFlow, type Facts, type FileTry, type Req } from "./overview-core";
 
 const day = (d: Date) => d.toISOString().slice(5, 10);
 const req = (x: Partial<Req>): Req => ({ id: "r1", number: "ΑΠ-2026-001", status: "sent", why: null, turn: "supplier", sentAt: new Date("2026-12-01"), openedAt: null, submittedAt: null, closedAt: null, askedAt: null, dueAt: new Date("2026-12-20"), files: 0, open: 0, hubStep: null, lateDays: 0, ...x });
@@ -66,4 +66,47 @@ test("ομάδες προβλημάτων ανά αιτία, με έως τρί�
   assert.equal(feedReason({ problem: "Η κατηγορία δεν αντιστοιχεί.", error: null, status: "review" }), "· Η κατηγορία δεν αντιστοιχεί.");
   assert.equal(group([1, 2, 3, 4, 5], () => "x", (x) => [String(x), "", ""], (x) => x)[0].rows.length, 3);
   assert.equal(group([1, 2, 3, 4, 5], () => "x", (x) => [String(x), "", ""], (x) => x)[0].n, 15);
+});
+
+const file = (x: Partial<FileTry>): FileTry => ({ name: "timokatalogos.xlsx", own: false, tries: 1, at: new Date("2026-12-10"), by: "Μαρία", idleDays: 0, step: null, draftId: null, jobId: null, status: null, ready: 0, bad: 0, waiting: 0, done: 0, pending: 0, errors: 0, rows: [], ...x });
+test("εισαγωγή από αρχείο: πού έμεινε και τι την προχωρά", () => {
+  const half = file({ step: 2, draftId: "d1", idleDays: 9 });
+  assert.deepEqual(fileState(half), { kind: "stuck", text: "έμεινε στο βήμα 2 από 5 (Στήλες)", act: { label: "Συνέχισε", href: "/admin/catalog/templates/import?draft=d1" } });
+  assert.deepEqual(fileFlow(half, day).map((s) => s.kind), ["done", "stuck", "todo", "todo", "todo", "todo"]);
+  assert.deepEqual([fileState(file({ step: 2, draftId: "d1", idleDays: 1 })).kind, fileState(file({ step: 2, draftId: "d1", idleDays: 1 })).text], ["now", "είναι στο βήμα 2 από 5 (Στήλες)"]);
+  const ready = fileState(file({ status: "draft", jobId: "j1", ready: 56, bad: 8 }));
+  assert.deepEqual([ready.kind, ready.text, ready.act], ["stuck", "η προεπισκόπηση δεν εκτελέστηκε · 56 γραμμές έτοιμες, 8 με πρόβλημα", { label: "Συνέχισε", href: "/admin/catalog/templates/import?job=j1" }]);
+  assert.equal(fileState(file({ status: "partial", done: 40, waiting: 6, errors: 1 })).text, "πέρασαν 40, 6 περιμένουν το SoftOne, 1 γραμμή δεν πέρασε");
+  const done = file({ status: "applied", done: 56, pending: 8 });
+  assert.deepEqual([fileState(done).kind, fileState(done).text, fileOpen(done)], ["done", "πέρασαν 56 είδη, 8 νέα περιμένουν έγκριση", false]);
+  assert.deepEqual(fileFlow(done, day).map((s) => s.kind), ["done", "done", "done", "done", "done", "done"]);
+  // εκτελέστηκε αλλά άφησε γραμμές πίσω: τελείωσε, και το δείχνει κόκκινο
+  assert.equal(fileState(file({ status: "applied", done: 50, errors: 6 })).kind, "stuck");
+  assert.equal(fileState(file({ status: "applied", own: true, done: 34 })).text, "δικό μας αρχείο, άλλαξε 34 είδη");
+});
+
+test("εισαγωγή από αρχείο: τι μετρά ως πρόβλημα και πότε παύει να μετρά", () => {
+  const half = file({ step: 2, draftId: "d1", idleDays: 9 }), bad = file({ status: "draft", jobId: "j1", ready: 56, bad: 8, rows: [["K-1", "Ψυγείο", "Δεν βρέθηκε κατηγορία"]] });
+  assert.deepEqual(fileProblem(half, "f0"), { key: "f0", n: 1, text: "αρχείο: το «timokatalogos.xlsx» έμεινε στο βήμα 2 από 5 (Στήλες)", act: { label: "Συνέχισε", href: "/admin/catalog/templates/import?draft=d1" }, rows: [] });
+  assert.deepEqual([fileProblem(bad, "f1")?.n, fileProblem(bad, "f1")?.text, fileProblem(bad, "f1")?.rows.length], [8, "γραμμές του «timokatalogos.xlsx» δεν περνούν", 1]);
+  // σε εξέλιξη χθες, ή τελειωμένο: κανένα πρόβλημα
+  assert.equal(fileProblem(file({ step: 3, draftId: "d2", idleDays: 1 }), "f"), null);
+  assert.equal(fileProblem(file({ status: "applied", done: 12 }), "f"), null);
+  // 30 μέρες χωρίς κίνηση: εγκαταλείφθηκε, γκρι, ούτε πρόβλημα ούτε «τώρα»
+  const old = file({ step: 2, draftId: "d3", idleDays: 39 });
+  assert.deepEqual([fileState(old).kind, fileState(old).text, fileProblem(old, "f")], ["todo", "εγκαταλείφθηκε στο βήμα 2 από 5 (Στήλες)", null]);
+  assert.equal(fileNow([old, file({ status: "applied", done: 3, at: new Date("2026-12-18") }), { ...half, at: new Date("2026-12-09") }, { ...bad, at: new Date("2026-12-12") }])?.jobId, "j1");
+  // ό,τι κόλλησε προηγείται από κάτι νεότερο που απλώς προχωρά
+  assert.equal(fileNow([{ ...bad, at: new Date("2026-12-12") }, file({ step: 3, draftId: "d9", idleDays: 0, at: new Date("2026-12-19") })])?.jobId, "j1");
+  assert.equal(fileState(file({ status: "applied", done: 1 })).text, "πέρασε 1 είδος");
+  assert.equal(fileNow([old]), null);
+});
+
+test("decide: μισή εισαγωγή από αρχείο περνά μπροστά από το «δεν του ζητήσαμε τίποτα»", () => {
+  const v = decide(facts({ file: file({ step: 2, draftId: "d1", idleDays: 9 }) }), day);
+  assert.deepEqual(v, { state: "us", tone: "late", now: "Αρχείο εισαγωγής: έμεινε στο βήμα 2 από 5 (Στήλες)", act: { label: "Συνέχισε την εισαγωγή", href: "/admin/catalog/templates/import?draft=d1" } });
+  assert.equal(decide(facts({ file: file({ status: "draft", jobId: "j1", ready: 56, bad: 8 }) }), day).now, "Αρχείο εισαγωγής: 8 γραμμές δεν περνούν");
+  assert.equal(decide(facts({ file: file({ status: "partial", jobId: "j1", done: 40, waiting: 6 }) }), day).now, "Αρχείο εισαγωγής: 6 περιμένουν το SoftOne");
+  // αίτημα που περιμένει εμάς μένει πρώτο
+  assert.equal(decide(facts({ file: file({ step: 2 }), req: req({ status: "submitted", turn: "us", files: 2 }) }), day).act?.label, "Έλεγξε τα αρχεία");
 });

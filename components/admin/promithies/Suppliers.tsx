@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Inbox, Loader2, MailX, RefreshCw, Search, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import { ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Eye, FileQuestionMark, History, Inbox, Loader2, MailX, RefreshCw, Search, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { recheck } from "@/app/admin/(shell)/promithies/actions";
 import { focusRing, Meter } from "@/components/synergaton/ui";
 import { sx } from "@/components/ui/sx";
 import type { Via } from "@/lib/suppliers/board";
-import type { OverviewRow } from "@/lib/suppliers/overview";
+import type { FileRow, OverviewRow } from "@/lib/suppliers/overview";
 import type { Kind, Stage } from "@/lib/suppliers/overview-core";
 import { Contacts } from "./Contacts";
+import { FileDialog, type FileView } from "./FileDialog";
 import { Tag, VIA } from "./ui";
 
 /** Η λίστα «Προμηθευτές»: μία γραμμή ο καθένας· με ένα κλικ, πού κολλάει η εισαγωγή του και ποια προβλήματα έχει. */
@@ -43,7 +44,7 @@ function Split({ parts, text, thick }: { parts: [number, string][]; text: string
   return <div role="img" aria-label={text} className={`flex gap-0.5 ${thick ? "h-2" : "h-1.5"}`}>{parts.filter(([n]) => n > 0).map(([n, fill], i) => { const s = sx({ flexGrow: n }); return <span key={i} className={`min-w-1 basis-0 rounded-[3px] ${fill} ${s.className}`}>{s.node}</span>; })}</div>;
 }
 
-export function Suppliers({ rows, canWrite, find }: { rows: OverviewRow[]; canWrite: boolean; find: string }) {
+export function Suppliers({ rows, loose, canWrite, canImport, find }: { rows: OverviewRow[]; loose: FileRow[]; canWrite: boolean; canImport: boolean; find: string }) {
   const count = (k: State) => rows.filter((r) => r.state === k).length;
   const [state, setState] = useState<State | "all">(find || !count("us") ? "all" : "us");
   const [via, setVia] = useState<Via | "all">("all");
@@ -51,7 +52,10 @@ export function Suppliers({ rows, canWrite, find }: { rows: OverviewRow[]; canWr
   const [q, setQ] = useState(find);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setOpen((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; });
-  const shown = useMemo(() => { const k = plain(q.trim()); return rows.filter((r) => (k ? plain(`${r.name} ${r.brands.join(" ")}`).includes(k) : state === "all" || r.state === state) && (via === "all" || r.via === via) && (!only || r.problems > 0)); }, [rows, q, state, via, only]);
+  const shown = useMemo(() => { const k = plain(q.trim()); return rows.filter((r) => (k ? plain(`${r.name} ${r.brands.join(" ")} ${r.files.map((f) => f.name).join(" ")}`).includes(k) : state === "all" || r.state === state) && (via === "all" || r.via === via) && (!only || r.problems > 0)); }, [rows, q, state, via, only]);
+  // αρχεία που δεν δέθηκαν με προμηθευτή: δική μας δουλειά, άρα φαίνονται στο «Θέλουν κάτι από εμάς» και στο «Όλοι»
+  const stray = useMemo(() => { const k = plain(q.trim()); return loose.filter((f) => (k ? plain(f.name).includes(k) : state === "all" || state === "us") && (via === "all" || via === "xlsx") && (!only || f.kind === "stuck")); }, [loose, q, state, via, only]);
+  const stuck = stray.filter((f) => f.kind === "stuck").length;
   const types = (Object.keys(VIA) as Via[]).filter((v) => rows.some((r) => r.via === v));
 
   return (
@@ -81,13 +85,33 @@ export function Suppliers({ rows, canWrite, find }: { rows: OverviewRow[]; canWr
               </div>
             )}
             <label className="relative block w-52">
-              <span className="sr-only">Αναζήτηση προμηθευτή</span>
+              <span className="sr-only">Αναζήτηση προμηθευτή ή αρχείου</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-eu-muted" aria-hidden />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Όνομα ή μάρκα" autoComplete="off" className={`min-h-7 w-full rounded-lg border border-eu-line bg-white pl-8 pr-2.5 text-eu-ink text-[length:var(--fs-12)] ${focusRing}`} />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Όνομα, μάρκα ή αρχείο" autoComplete="off" className={`min-h-7 w-full rounded-lg border border-eu-line bg-white pl-8 pr-2.5 text-eu-ink text-[length:var(--fs-12)] ${focusRing}`} />
             </label>
           </div>
         </div>
         <div aria-hidden className={`${cols} border-b border-eu-line bg-eu-surface py-1.5 font-semibold text-eu-ink-3 text-[length:var(--fs-10)]`}><span /><span>Προμηθευτής</span><span>Τι γίνεται τώρα</span><span>Προβλήματα</span><span>Προϊόντα με κενά</span><span className="justify-self-end">Επόμενο βήμα</span></div>
+        {stray.length > 0 && (
+          <div data-help="suppliers.loose" className="border-b border-eu-line">
+            <div className={`${cols} transition-colors duration-150 ${open.has("loose") ? "bg-eu-surface" : "bg-white hover:bg-eu-surface"}`}>
+              <button type="button" aria-expanded={open.has("loose")} onClick={() => toggle("loose")} className={`col-span-5 grid min-h-10 grid-cols-subgrid items-center py-1 text-left ${focusRing}`}>
+                <FileQuestionMark className="size-4 text-[#c9861a]" aria-hidden />
+                <span className="grid min-w-0"><span className="font-semibold text-eu-ink text-[length:var(--fs-12)]">Αρχεία εισαγωγής χωρίς προμηθευτή</span><span className={`truncate ${tiny}`}>{stray.slice(0, 3).map((f) => f.name).join(", ")}{stray.length > 3 ? "…" : ""}</span></span>
+                <span className="flex min-w-0 items-center gap-1.5 text-eu-ink text-[length:var(--fs-11)]"><Inbox className="size-3.5 shrink-0 text-[#c9861a]" aria-hidden /><span className="line-clamp-2 leading-tight">{num(stray.length)} {stray.length === 1 ? "αρχείο ανέβηκε" : "αρχεία ανέβηκαν"} στο Κέντρο εισαγωγής και δεν ξέρουμε ποιανού {stray.length === 1 ? "είναι" : "είναι"}</span></span>
+                {stuck > 0 ? <span className="inline-flex items-center gap-1 justify-self-start rounded-full bg-[#fdecea] py-0.5 pl-1.5 pr-2 font-bold tabular-nums text-[#b3261e] text-[length:var(--fs-10)]"><CircleAlert className="size-3" aria-hidden />{num(stuck)}</span> : <span className={tiny}>Κανένα</span>}
+                <span />
+              </button>
+              <span className="justify-self-end"><button type="button" onClick={() => toggle("loose")} className={pill}>Δες τα αρχεία<ChevronDown className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${open.has("loose") ? "rotate-180" : ""}`} aria-hidden /></button></span>
+            </div>
+            {open.has("loose") && (
+              <div className="grid gap-1.5 border-t border-eu-line bg-eu-surface py-3 pl-[3.125rem] pr-3">
+                <Files files={stray} canImport={canImport} />
+                <p className={`m-0 ${tiny}`}>Μόλις ένα αρχείο φτάσει στην προεπισκόπηση, το σύστημα βλέπει τα είδη του και το βάζει μόνο του στον προμηθευτή του.</p>
+              </div>
+            )}
+          </div>
+        )}
         <ul data-help="suppliers.list" className="m-0 list-none p-0">
           {shown.slice(0, SHOWN).map((r) => { const on = open.has(r.id); return (
             <li key={r.id} className="border-t border-eu-line first:border-t-0">
@@ -108,10 +132,10 @@ export function Suppliers({ rows, canWrite, find }: { rows: OverviewRow[]; canWr
                     : <button type="button" onClick={() => setOpen((was) => new Set(was).add(r.id))} className={pill}>{r.act.label}<ChevronDown className="size-3.5" aria-hidden /></button>}
                 </span>
               </div>
-              {on && <Detail row={r} canWrite={canWrite} />}
+              {on && <Detail row={r} canWrite={canWrite} canImport={canImport} />}
             </li>
           ); })}
-          {!shown.length && <li className="px-3 py-4 text-eu-ink-3 text-[length:var(--fs-12)]">Κανένας προμηθευτής εδώ με αυτά τα φίλτρα.</li>}
+          {!shown.length && !stray.length && <li className="px-3 py-4 text-eu-ink-3 text-[length:var(--fs-12)]">Κανένας προμηθευτής εδώ με αυτά τα φίλτρα.</li>}
         </ul>
         <p className={`m-0 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-eu-line px-3 py-2 ${tiny}`}>
           {types.map((v) => <span key={v} className="inline-flex items-center gap-1.5"><Tag via={v} />{VIA[v].text}</span>)}
@@ -141,7 +165,7 @@ function Stages({ flow }: { flow: Stage[] }) {
   );
 }
 
-function Detail({ row, canWrite }: { row: OverviewRow; canWrite: boolean }) {
+function Detail({ row, canWrite, canImport }: { row: OverviewRow; canWrite: boolean; canImport: boolean }) {
   const [seen, setSeen] = useState<Set<string>>(new Set());
   return (
     <div className="grid gap-3 border-t border-eu-line bg-eu-surface py-3 pl-[3.125rem] pr-3">
@@ -150,6 +174,12 @@ function Detail({ row, canWrite }: { row: OverviewRow; canWrite: boolean }) {
         {row.split && row.split.length > 0 && <div className="mb-1.5"><Split parts={row.split.map(([n, k]) => [n, KIND[k].fill])} text={row.flow.map((s) => `${s.label} ${s.value}`).join(", ")} /></div>}
         <Stages flow={row.flow} />
       </div>
+      {row.files.length > 0 && (
+        <div data-help="suppliers.imports">
+          <p className={label}>Αρχεία που ανεβάσαμε στο Κέντρο εισαγωγής · {num(row.files.length)}</p>
+          <Files files={row.files} canImport={canImport} />
+        </div>
+      )}
       <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div data-help="suppliers.problems">
           <p className={label}>Προβλήματα{row.problems > 0 && ` · ${num(row.problems)}`}</p>
@@ -172,7 +202,7 @@ function Detail({ row, canWrite }: { row: OverviewRow; canWrite: boolean }) {
             ); })}
             {!row.probs.length && <li className="flex items-center gap-1.5 px-2.5 py-2 text-eu-ink-3 text-[length:var(--fs-11)]"><CircleCheck className="size-3.5 text-eu-green" aria-hidden />Κανένα πρόβλημα.</li>}
           </ul>
-          <Recheck row={row} canWrite={canWrite} />
+          <Recheck row={row} canWrite={canWrite} canImport={canImport} />
         </div>
         <div className="grid gap-2.5">
           <div data-help="suppliers.contacts"><p className={label}>Επαφές{row.phone ? ` · ${row.phone}` : ""}</p><Contacts supplierId={row.id} contacts={row.contacts} canWrite={canWrite} /></div>
@@ -184,19 +214,51 @@ function Detail({ row, canWrite }: { row: OverviewRow; canWrite: boolean }) {
   );
 }
 
+/** Τα αρχεία του Κέντρου εισαγωγής: ποιο, πότε και από ποιον, σε ποιο από τα έξι βήματα έμεινε και τι το προχωρά. */
+function Files({ files, canImport }: { files: FileRow[]; canImport: boolean }) {
+  // το παράθυρο ανοίγει με το όνομα του αρχείου: μετά από «αγνόησε» η λίστα ξαναφορτώνει και το ίδιο αρχείο μένει ανοιχτό
+  const [sel, setSel] = useState<{ name: string; view: FileView } | null>(null), file = sel && files.find((f) => f.name === sel.name);
+  const icon = `grid size-6 shrink-0 place-items-center rounded-full border border-eu-line bg-white text-eu-ink-2 transition-colors duration-150 hover:border-eu-blue hover:text-eu-blue ${focusRing}`;
+  return (
+    <>
+    <ul className="m-0 list-none overflow-hidden rounded-lg border border-eu-line bg-white p-0">
+      {files.map((f) => { const k = KIND[f.kind], Icon = k.icon; return (
+        <li key={f.key} className="grid min-h-9 grid-cols-[minmax(0,1.15fr)_5.5rem_minmax(0,1.5fr)_12rem] items-center gap-3 border-t border-eu-line px-2.5 py-1 first:border-t-0">
+          <span className="grid min-w-0">
+            <span className="flex min-w-0 items-center gap-1.5"><span className={`inline-grid h-3.5 min-w-7 shrink-0 place-items-center rounded-[3px] px-1 font-bold leading-none tracking-wide text-[length:var(--fs-8)] ${f.ext === "CSV" ? "bg-eu-surface-2 text-eu-ink-2" : VIA.xlsx.color}`}>{f.ext}</span><span className="truncate font-semibold text-eu-ink text-[length:var(--fs-11)]" title={f.name}>{f.name}</span></span>
+            <span className={`truncate ${tiny}`} title={f.meta}>{f.meta}</span>
+          </span>
+          <Split parts={f.bar.map((b) => [1, b === "todo" ? "bg-eu-line" : KIND[b].fill])} text={`Βήμα ${f.bar.filter((b) => b === "done").length} από ${f.bar.length}`} />
+          <span className={`flex min-w-0 items-center gap-1.5 text-[length:var(--fs-11)] ${k.ink}`}><Icon className="size-3.5 shrink-0" aria-hidden /><span className="line-clamp-2 leading-tight text-eu-ink">{f.text}</span></span>
+          {/* σταθερές στήλες: το μάτι, το «Ιστορικό» και το «Συνέχισε» πέφτουν το ένα κάτω από το άλλο σε όλες τις γραμμές */}
+          <span className="grid grid-cols-[1.5rem_auto_4.75rem] items-center justify-end gap-1.5">
+            {f.ref.jobId || f.ref.draftId ? <button type="button" title="Δες ένα προϊόν όπως βγαίνει από το αρχείο" aria-label={`Δες ένα προϊόν από το ${f.name}`} onClick={() => setSel({ name: f.name, view: "product" })} className={icon}><Eye className="size-3.5" aria-hidden /></button> : <span />}
+            <button type="button" onClick={() => setSel({ name: f.name, view: "history" })} className={`${pill} min-h-6 gap-1 border-eu-line px-2 text-eu-ink-2 text-[length:var(--fs-10)]`}><History className="size-3" aria-hidden />Ιστορικό</button>
+            {/* ό,τι τελείωσε δεν έχει επόμενο βήμα εδώ: το Κέντρο εισαγωγής ανοίγει από το παράθυρο */}
+            {canImport && f.act.href?.includes("/templates/import") ? <Link href={f.act.href} className={`${pill} min-h-6 px-2.5 text-[length:var(--fs-10)]`}>{f.act.label}</Link> : <span />}
+          </span>
+        </li>
+      ); })}
+    </ul>
+    {sel && file && <FileDialog key={file.name} file={file} view={sel.view} canImport={canImport} onView={(view) => setSel({ name: file.name, view })} onClose={() => setSel(null)} />}
+    </>
+  );
+}
+
 /** «Έλεγξε ξανά»: ξανατρέχει το XML, τα αρχεία και τις φωτογραφίες του, και δείχνει τα προβλήματα πριν και μετά. */
-function Recheck({ row, canWrite }: { row: OverviewRow; canWrite: boolean }) {
+function Recheck({ row, canWrite, canImport }: { row: OverviewRow; canWrite: boolean; canImport: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<{ before: number; notes: string[] } | null>(null);
-  const name = row.via === "pim" ? "PIM" : "XML", can = row.hasFeed || row.hasFiles;
+  const name = row.via === "pim" ? "PIM" : "XML", job = canImport ? row.files.find((f) => f.jobId) : undefined, can = row.hasFeed || row.hasFiles || !!job;
 
   async function go() {
     const before = row.problems, notes = new Set<string>();
-    const step = async (text: string, s: Parameters<typeof recheck>[1]) => { setBusy(text); const r = await recheck(row.id, s).catch(() => ({ text: "Ένα βήμα δεν ολοκληρώθηκε. Δοκίμασε ξανά σε λίγο.", left: 0 })); if (r.text) notes.add(r.text); return r.left; };
+    const step = async (text: string, s: Parameters<typeof recheck>[1], jobId?: string) => { setBusy(text); const r = await recheck(row.id, s, jobId).catch(() => ({ text: "Ένα βήμα δεν ολοκληρώθηκε. Δοκίμασε ξανά σε λίγο.", left: 0 })); if (r.text) notes.add(r.text); return r.left; };
     setDone(null);
     if (row.hasFeed) await step(`Διαβάζω ξανά το ${name}…`, "feed");
     if (row.hasFiles) { let left = await step("Ελέγχω ξανά τα αρχεία του…", "files"); for (let i = 0; left > 0 && i < 40; i++) left = await step(`Δοκιμάζω τους συνδέσμους φωτογραφιών, μένουν ${left}…`, "links"); }
+    if (job?.jobId) await step(`Υπολογίζω ξανά το «${job.name}»…`, "import", job.jobId);
     await step("Δοκιμάζω αν ανοίγουν οι φωτογραφίες…", "photos");
     router.refresh();
     setBusy(null); setDone({ before, notes: [...notes] });
@@ -208,7 +270,7 @@ function Recheck({ row, canWrite }: { row: OverviewRow; canWrite: boolean }) {
     <div data-help="suppliers.recheck" className="mt-2 grid gap-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {canWrite && can && <button type="button" disabled={!!busy} onClick={go} className={`${pill} disabled:cursor-not-allowed disabled:opacity-60`}>{busy ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />}Έλεγξε ξανά</button>}
-        <span role="status" className={tiny}>{busy ?? (can ? `Ξανατρέχει ${[row.hasFeed && `το ${name}`, row.hasFiles && "τα αρχεία του"].filter(Boolean).join(" και ")} και δοκιμάζει τις φωτογραφίες. ${row.checked ? `Τελευταίος έλεγχος ${row.checked}` : "Δεν έχει γίνει ακόμη."}` : "Δεν έχει XML ή αρχεία για έλεγχο ακόμη.")}</span>
+        <span role="status" className={tiny}>{busy ?? (can ? `Ξανατρέχει ${[row.hasFeed && `το ${name}`, (row.hasFiles || job) && "τα αρχεία του"].filter(Boolean).join(" και ")} και δοκιμάζει τις φωτογραφίες. ${row.checked ? `Τελευταίος έλεγχος ${row.checked}` : "Δεν έχει γίνει ακόμη."}` : "Δεν έχει XML ή αρχεία για έλεγχο ακόμη.")}</span>
       </div>
       {done && !busy && (
         <div className="grid gap-1.5 rounded-lg border border-eu-line bg-white p-2.5">

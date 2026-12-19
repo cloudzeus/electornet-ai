@@ -17,7 +17,7 @@ export type TargetView = {
   /** η ετικέτα του αρχείου (κείμενο) */ label?: string; /** από πού, όταν είναι αυτόματο */ autoText?: string;
   tag?: { tone: Tone; text: string }; /** «τιμή αρχείου» → «τι θα γραφτεί» */ example?: string; /** τι θα γραφτεί (πρώτο δείγμα), μεγάλο */ write?: string;
   /** μία επιλογή για όλα τα είδη μέσα στη γραμμή (σειρά αξόνων διαστάσεων, μονάδα) */ axes?: { ask: string; options: AxisOption[]; unit?: { ask: string; options: AxisOption[] } };
-  /** τεκμήρια που δεν αρκούν μόνα τους (π.χ. «1 από 15»): ουδέτερα, όχι πράσινο ✓ */ weakWhy?: string[]; /** πρόταση του ελέγχου νοήματος */ meaning?: boolean; /** η «ετικέτα» είναι λέξη του ονόματος/της περιγραφής, όχι ετικέτα του αρχείου */ fromName?: boolean; /** η τιμή δεν διαβάζεται: τίποτα δεν γράφεται (προειδοποίηση) */ exampleWarn?: boolean; /** τεκμήρια σε απλά ελληνικά */ why: string[];
+  /** τεκμήρια που δεν αρκούν μόνα τους (π.χ. «1 από 15»): ουδέτερα, όχι πράσινο ✓ */ weakWhy?: string[]; /** σημειώσεις ΚΑΤΑ της πρότασης (π.χ. «το AI δεν το επιβεβαιώνει»): προειδοποίηση */ warnWhy?: string[]; /** πρόταση του ελέγχου νοήματος */ meaning?: boolean; /** η «ετικέτα» είναι λέξη του ονόματος/της περιγραφής, όχι ετικέτα του αρχείου */ fromName?: boolean; /** η τιμή δεν διαβάζεται: τίποτα δεν γράφεται (προειδοποίηση) */ exampleWarn?: boolean; /** τεκμήρια σε απλά ελληνικά */ why: string[];
   /** τρέχουσα ετικέτα (κλειδί) ή "" */ value: string; options: Choice[]; /** πρόταση που θέλει «Δέξου» */ proposalKey?: string;
 };
 export type AxisOption = { key: string; label: string; on: boolean; pick: () => void };
@@ -79,7 +79,7 @@ export function TargetGroup({ help, restHelp, title, meta, rows, counts, checked
           </div>
         ))}
         {r.why.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-eu-muted text-[length:var(--fs-13)]">{r.why.map((w) => (
-          <span key={w} className="inline-flex items-center gap-1">{r.weakWhy?.includes(w) ? <Info className="size-3.5 text-eu-muted" aria-label={L.weak} /> : <Check className="size-3.5 text-eu-green" aria-hidden />}{w}</span>
+          <span key={w} className={`inline-flex items-center gap-1 ${r.warnWhy?.includes(w) ? "font-semibold text-eu-ink" : ""}`}>{r.warnWhy?.includes(w) ? <AlertTriangle className="size-3.5 text-eu-amber" aria-hidden /> : r.weakWhy?.includes(w) ? <Info className="size-3.5 text-eu-muted" aria-label={L.weak} /> : <Check className="size-3.5 text-eu-green" aria-hidden />}{w}</span>
         ))}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2 min-w-0">

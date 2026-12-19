@@ -876,6 +876,20 @@ button.rounded-full:active, a.rounded-full:active {
   .eu-admin .eu-studio-frame > .eu-stage { border: 0; border-radius: 0; background: transparent; padding: 0.75rem; }
 }
 .eu-pane-grip { display: none; }
+/* Πυκνές σελίδες εργασίας (οδηγός εισαγωγής): η κλίμακα της «Διαχείρισης Προμηθειών» χωρίς να ξαναγραφτεί κάθε κοινό
+   κομμάτι. Μέσα στο .eu-dense κάθε μέγεθος πέφτει ένα σκαλί στις τιμές του admin (14→12, 13→11, 12→10, τίτλοι→13/15)
+   και τα κενά, τα ύψη και τα εικονίδια στο 80 %. Μόνο σε υπολογιστή, όπως το .eu-studio. */
+@media (min-width: 1024px) {
+  .eu-admin .eu-dense {
+    --spacing: 0.2rem;
+    --fs-12: clamp(0.6875rem, 0.6161rem + 0.1116vw, 0.75rem);
+    --fs-13: clamp(0.75rem, 0.6786rem + 0.1116vw, 0.8125rem); --fs-14: clamp(0.75rem, 0.6786rem + 0.1116vw, 0.8125rem);
+    --fs-15: clamp(0.8125rem, 0.7411rem + 0.1116vw, 0.875rem); --fs-16: clamp(0.8125rem, 0.7411rem + 0.1116vw, 0.875rem);
+    --fs-17: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem); --fs-18: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem);
+    --fs-20: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem); --fs-24: clamp(0.9375rem, 0.8661rem + 0.1116vw, 1rem);
+    font-size: var(--fs-13);
+  }
+}
 .eu-admin[data-density="compact"] {
   --fs-13: clamp(0.75rem, 0.6786rem + 0.1116vw, 0.8125rem);
   --fs-14: clamp(0.8125rem, 0.7411rem + 0.1116vw, 0.875rem);

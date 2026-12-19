@@ -7,7 +7,8 @@ import { UserError } from "@/lib/catalog/foreign-import/core";
  */
 /** `source: "icecat"`: ετικέτα του Icecat (μετά το «Ψάξε τώρα») — η πρότασή της γεμίζει μόνο όπου το αρχείο είναι κενό */
 export interface SpecAiAsk { group: string; targets: { key: string; values: string[] }[]; labels: { key: string; label: string; samples: string[]; source?: "icecat" }[] }
-export interface SpecAiPick { target: string; label: string; reason: string; confidence: number }
+/** `doubt`: δεύτερη γνώμη — το AI είδε μια δική μας αβέβαιη πρόταση (στόχος ← ετικέτα) και δεν την έδωσε. Σημάδι, όχι πρόταση. */
+export interface SpecAiPick { target: string; label: string; reason: string; confidence: number; doubt?: true }
 
 const MAX_TARGETS = 80, MAX_LABELS = 60 /* ανά πηγή */, MAX_VALUES = 8, MAX_SAMPLES = 5, MAX_TEXT = 120, MIN_CONF = 0.3, MAX_REASON = 160;
 
@@ -42,6 +43,15 @@ export function readSpecAi(json: unknown, a: SpecAiAsk): SpecAiPick[] {
   }
   return out;
 }
+
+/**
+ * Δεύτερη γνώμη: από τις αβέβαιες προτάσεις των κανόνων που στάλθηκαν στο AI (και ο στόχος και η ετικέτα μέσα στο ερώτημα),
+ * όσες ΔΕΝ γύρισαν ως ζεύγος του μπαίνουν δίπλα στις προτάσεις του ως `doubt`: «δες το πριν το δεχτείς».
+ */
+export const withDoubts = (picks: SpecAiPick[], checks: { target: string; label: string }[]): SpecAiPick[] => [
+  ...picks,
+  ...checks.filter((c) => !picks.some((p) => p.target === c.target && p.label === c.label)).map((c) => ({ ...c, reason: "", confidence: 0, doubt: true as const })),
+];
 
 const texts = (raw: unknown, max: number) => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && !!x.trim() && x.length <= MAX_TEXT).slice(0, max) : []);
 const str = (raw: unknown) => (typeof raw === "string" && raw.trim() && raw.length <= 200 ? raw.trim() : null);

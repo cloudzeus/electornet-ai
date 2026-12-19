@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, ArrowRight, Link2, Loader2, Plus, Store, Tag, Trash2, X, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lightbulb, Link2, Loader2, Plus, Store, Tag, Trash2, X, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
 import type { ComposeField, ComposePart, ForeignRow } from "@/lib/catalog/foreign-import/core";
+import type { ComposeProposal } from "@/lib/catalog/foreign-import/compose-suggest";
 import type { Settings } from "@/lib/cms/settings";
 import type { LiveCard } from "@/lib/catalog/foreign-import/server";
 import { webNameOf } from "@/lib/catalog/foreign-import/pending-core";
@@ -30,11 +31,12 @@ type Col = { i: number; letter: string; title: string };
  * Σύνθετα πεδία: ένα πεδίο του προϊόντος φτιάχνεται από κομμάτια — στήλες του αρχείου, τη μάρκα, σταθερό κείμενο —
  * ενωμένα με κενό. Ο χρήστης βλέπει αμέσως το αποτέλεσμα στις πρώτες γραμμές, πριν από κάθε προεπισκόπηση.
  */
-export function ComposeBuilder({ compose, onChange, columns, rows, line, suggest }: {
+export function ComposeBuilder({ compose, onChange, columns, rows, line, suggest, proposal }: {
   compose: ComposeField[]; onChange: (c: ComposeField[]) => void; columns: Col[];
   /** οι γραμμές του αρχείου όπως θα εισαχθούν (για το «Αποτέλεσμα») */ rows: ForeignRow[];
   /** τιμή σύνθετου πεδίου για μια γραμμή */ line: (f: ComposeField, row: ForeignRow) => string;
   /** πρώτη πρόταση: όνομα + μάρκα + μοντέλο, από ό,τι υπάρχει */ suggest: () => ComposeField;
+  /** πρόταση του συστήματος από τις πρώτες γραμμές (null = το όνομα βγαίνει ήδη πλήρες, ή υπάρχει ήδη σύνθετο όνομα) */ proposal?: ComposeProposal | null;
 }) {
   const set = (k: number, f: ComposeField) => onChange(compose.map((x, j) => (j === k ? f : x)));
   const setParts = (k: number, parts: ComposePart[]) => set(k, { ...compose[k], parts });
@@ -44,12 +46,27 @@ export function ComposeBuilder({ compose, onChange, columns, rows, line, suggest
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="grid gap-0.5 min-w-0">
           <h3 id="f-compose" className="m-0 flex items-center gap-1.5 font-heading font-semibold text-eu-ink text-[length:var(--fs-16)]"><Link2 className="size-4 text-eu-blue" aria-hidden /> Σύνθετα πεδία</h3>
-          <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)] max-w-[70ch]">Φτιάξε ένα πεδίο από πολλές στήλες μαζί και τη μάρκα, π.χ. όνομα «Περιγραφή + Μάρκα + Μοντέλο». Τα κομμάτια ενώνονται με κενό· όσα είναι κενά σε μια γραμμή παραλείπονται. Το σύνθετο πεδίο υπερισχύει της απλής στήλης για το ίδιο πεδίο.</p>
+          <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)] max-w-[70ch]">Ένα πεδίο από πολλές στήλες μαζί, π.χ. όνομα «Περιγραφή + Μάρκα + Μοντέλο». Υπερισχύει της απλής στήλης για το ίδιο πεδίο.</p>
         </div>
         {compose.length > 0 && compose.length < 10 && <button type="button" className={ghost} onClick={() => onChange([...compose, { target: { kind: "field", key: "shortDesc" }, parts: [] }])}><Plus className="size-4" aria-hidden /> Νέο σύνθετο πεδίο</button>}
       </div>
 
-      {compose.length === 0 && (
+      {proposal && (
+        <div data-help="foreign.compose-suggest" className="grid gap-1 rounded-lg border border-eu-blue/40 bg-eu-blue/5 px-3 py-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <p className="m-0 flex items-start gap-1.5 font-semibold text-eu-ink text-[length:var(--fs-13)] min-w-0"><Lightbulb className="size-4 shrink-0 mt-0.5 text-eu-blue" aria-hidden />
+              <span className="min-w-0 [overflow-wrap:anywhere]">Πρόταση: {destLabel(proposal.field)} = {proposal.field.parts.map((p) => (p.kind === "col" ? `«${colOf.get(p.col)?.title ?? "στήλη"}»` : p.kind === "brand" ? "Μάρκα" : `«${p.text}»`)).join(" + ")}</span></p>
+            <button type="button" className={`${ghost} border-eu-navy! text-eu-navy!`} onClick={() => onChange([...compose, proposal.field])}><Check className="size-4" aria-hidden /> Δέξου</button>
+          </div>
+          <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[length:var(--fs-13)] min-w-0">
+            {proposal.before && <><span className="text-eu-ink-3 [overflow-wrap:anywhere]">Σήμερα «{proposal.before}»</span><ArrowRight className="size-3.5 shrink-0 text-eu-ink-3" aria-label="θα γίνει" /></>}
+            <strong className="font-semibold text-eu-ink [overflow-wrap:anywhere]">«{proposal.after}»</strong>
+          </p>
+          <p className="m-0 text-eu-ink-3 text-[length:var(--fs-12)]">{proposal.why}</p>
+        </div>
+      )}
+
+      {compose.length === 0 && !proposal && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-eu-surface px-3 py-3">
           <p className="m-0 text-eu-ink-2 text-[length:var(--fs-13)] min-w-0">Κανένα σύνθετο πεδίο. Τα ονόματα θα έρθουν όπως είναι στη στήλη «Όνομα».</p>
           <button type="button" className={ghost} onClick={() => onChange([suggest()])}><Plus className="size-4" aria-hidden /> Φτιάξε σύνθετο όνομα</button>

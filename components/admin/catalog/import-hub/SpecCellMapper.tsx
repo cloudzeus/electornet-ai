@@ -10,7 +10,7 @@ import { LABELS_EL, fmt } from "@/components/data-import/labels.el";
 import type { Choice, Tone } from "@/components/data-import/ChoiceSelect";
 import { SPEC_VALUE_IGNORE } from "@/lib/data-import/value-uniform";
 import type { SpecCellGroup, EnrichFound } from "@/lib/catalog/foreign-import/server";
-import type { SpecAiPick } from "@/lib/catalog/import-hub/spec-ai-core";
+import { withDoubts, type SpecAiPick } from "@/lib/catalog/import-hub/spec-ai-core";
 import type { SpecValueMap } from "@/lib/catalog/foreign-import/core";
 import { COMPOSITE_UNITS, labelExample, nameLabelTarget } from "@/lib/catalog/foreign-import/core";
 import { labelNorm } from "@/lib/data-import/label-match";
@@ -93,7 +93,7 @@ const withAi = (g: CellGroup, picks: SpecAiPick[] | undefined, map: Record<strin
  * Πρόταση AI δεν κρύβει ρητή αποδοχή του Icecat στον ίδιο στόχο.
  */
 export function screenRows(g0: CellGroup, map: Record<string, string>, dismissed: Set<string> | undefined, src: GroupSources, picks: SourcePicks, ai: SpecAiPick[] | undefined) {
-  const open = ai?.filter((p) => !picks[p.target] || picks[p.target] === "none") ?? [];
+  const open = ai?.filter((p) => !p.doubt && (!picks[p.target] || picks[p.target] === "none")) ?? [];
   const g = withAi(g0, open.filter((p) => !p.label.startsWith(ICE_AI)), map);
   // πρόταση AI σε ετικέτα του Icecat: «θέλει ματιά» με πηγή Icecat (μόνο όπου το αρχείο είναι κενό), ποτέ πάνω σε βέβαιη
   const ice = open.filter((p) => p.label.startsWith(ICE_AI)), s = !ice.length || !src.icecat ? src : { ...src, icecat: { ...src.icecat, labels: src.icecat.labels.map((l) => {
@@ -104,6 +104,8 @@ export function screenRows(g0: CellGroup, map: Record<string, string>, dismissed
 }
 /** Κλειδί ετικέτας Icecat προς το AI (χωριστό από τις ετικέτες του αρχείου). */
 const ICE_AI = "icecat:";
+/** Πόσες ομάδες ρωτά μόνο του το AI όταν ανοίγει το βήμα (μία κλήση η καθεμία). */
+const AUTO_AI = 12;
 
 /** Ομάδα → ετικέτες που ο χρήστης άγγιξε ρητά (επιλογή, «Κανένα», αλλαγή): η προσυμπλήρωση δεν τις ξαναμετακινεί ποτέ. */
 export type Touched = Record<string, Set<string>>;
@@ -125,7 +127,8 @@ const afterArrow = (x: string | null) => (x ? x.split(" → ").pop()! : undefine
 /** Τεκμήριο τιμών κάτω από 0,7 (π.χ. «1 από 15»): δείχνεται ουδέτερα, όχι σαν πράσινο ✓. */
 const weakOf = (e?: { score: number; reason: string }) => (e && e.score < 0.7 ? [e.reason] : []);
 
-function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>, extra: string[] = []): TargetView {
+/** `warn`: σημειώσεις ΚΑΤΑ της πρότασης (π.χ. «το AI δεν το επιβεβαιώνει»): προειδοποίηση, όχι πράσινο ✓. */
+function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>, extra: string[] = [], warn: string[] = []): TargetView {
   const t = g.targets.find((x) => x.key === r.target.key)!;
   const options = r.options.map((o) => ({ key: o.key, label: `${o.label} · ${fmt(L.group.items, { n: n(o.count) })}${o.used ? ` · ${fmt(L.group.used, { t: o.used })}` : ""}` }));
   if (r.source) {
@@ -170,8 +173,8 @@ function toView(g: CellGroup, r: TargetRow, choice: Record<string, string>, extr
     key: t.key, name: t.label, kind: t.kind === "field" ? "field" : "spec", status: bad && r.status === "ready" ? "look" : r.status,
     source: r.status === "ready" || r.status === "look" ? "file" : r.status === "auto" ? "auto" : "empty",
     ...(l ? { label: l.label } : {}), ...(r.status === "auto" ? { autoText: t.auto } : {}), ...(tag ? { tag } : {}), ...(example ? { example } : {}), ...(bad ? { exampleWarn: true } : {}),
-    why: [...(s?.evidence ? [s.how === "ai" ? `κατά το AI: ${s.evidence.reason}` : s.evidence.reason, ...(s.evidence.transform ? [s.evidence.transform] : [])] : []), ...(r.alsoIcecat ? [fmt(L.group.alsoIcecat, { n: n(r.alsoIcecat) })] : []), ...(r.status === "auto" && r.label ? [fmt(L.group.colFirst, { l: r.label.label })] : []), ...(l?.only ? [L.group.fromNameOnly] : []), ...extra].filter(Boolean),
-    ...(write && (r.status === "ready" || r.status === "look") ? { write } : {}), weakWhy: s?.how === "ai" ? [] : weakOf(s?.evidence), ...(s?.how === "meaning" ? { meaning: true } : {}), ...(l?.only ? { fromName: true } : {}),
+    why: [...(s?.evidence ? [s.how === "ai" ? `κατά το AI: ${s.evidence.reason}` : s.evidence.reason, ...(s.evidence.transform ? [s.evidence.transform] : [])] : []), ...(r.alsoIcecat ? [fmt(L.group.alsoIcecat, { n: n(r.alsoIcecat) })] : []), ...(r.status === "auto" && r.label ? [fmt(L.group.colFirst, { l: r.label.label })] : []), ...(l?.only ? [L.group.fromNameOnly] : []), ...extra, ...warn].filter(Boolean),
+    ...(write && (r.status === "ready" || r.status === "look") ? { write } : {}), weakWhy: s?.how === "ai" ? [] : weakOf(s?.evidence), ...(warn.length ? { warnWhy: warn } : {}), ...(s?.how === "meaning" ? { meaning: true } : {}), ...(l?.only ? { fromName: true } : {}),
     value: r.label?.key ?? (r.status === "auto" && r.alsoIcecatKey ? `icecat:${r.alsoIcecatKey}` : ""), ...(r.status === "look" && r.proposal ? { proposalKey: r.proposal.key } : {}),
     // «Κανένα» σε Icecat: η ετικέτα του μένει επιλογή, για να ξαναγυρίσει
     options: [...(r.sourceLabel ? [{ key: `icecat:${r.sourceLabel.key}`, label: fmt(L.group.icecatOpt, { l: r.sourceLabel.label, n: n(r.sourceLabel.count) }) }] : []), ...options],
@@ -331,6 +334,8 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
   /** «Ψάξε τώρα» σε εξέλιξη / σφάλμα · προτάσεις AI ανά ομάδα (τοπικά: πρόταση, ποτέ απόφαση) */
   const [searching, setSearching] = useState(false), [searchErr, setSearchErr] = useState<string | undefined>();
   const [ai, setAi] = useState<Record<string, { busy?: boolean; note?: string }>>({});
+  /** ομάδες που περιμένουν ακόμη την αυτόματη πρόταση AI (0 = δεν τρέχει) */
+  const [autoLeft, setAutoLeft] = useState(0);
   const fnd = search && found?.key === search.key ? found.data : null, src = sourcesOf(fnd);
   // αποτέλεσμα για άλλες κατηγορίες (άλλαξαν όσο έψαχνε ή μετά): δεν εφαρμόζεται — «Άλλαξαν οι κατηγορίες· ψάξε ξανά»
   const stale = !!(search && found && found.key !== search.key);
@@ -356,7 +361,57 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
     setSearching(false);
     if ("error" in r) setSearchErr(r.error); else onFound({ key: search.key, data: r });
   });
-  const lines = [...(sum.look ? [fmt(L.overview.look, { n: n(sum.look) })] : []), ...(restAll.length ? [fmt(L.overview.rest, { n: n(restAll.length), parts: restParts.join(", ") })] : [])];
+  const lines = [...(autoLeft ? [fmt(L.overview.aiAuto, { n: autoLeft })] : []), ...(sum.look ? [fmt(L.overview.look, { n: n(sum.look) })] : []), ...(restAll.length ? [fmt(L.overview.rest, { n: n(restAll.length), parts: restParts.join(", ") })] : [])];
+
+  // ---- πρόταση AI ----
+  /** Τι ρωτιέται το AI για μια ομάδα: τα κενά / «θέλει ματιά» δικά μας, με τις ετικέτες που δεν έχουν θέση (αρχείου· Icecat μετά το «Ψάξε τώρα»). */
+  const aiPlan = ({ g, rows }: (typeof all)[number]) => {
+    const map = value[g.key] ?? {};
+    const open4ai = rows.filter((r) => r.target.kind !== "field" && (r.status === "empty" || r.status === "look"));
+    const free = restOf(g, map).filter((l) => l.suggestion?.key !== "ignore");
+    const usedIce = new Set(rows.flatMap((r) => (r.source === "icecat" && r.status === "ready" && r.sourceLabel ? [r.sourceLabel.key] : r.alsoIcecatKey ? [r.alsoIcecatKey] : [])));
+    const iceFree = [...(src[g.key]?.icecat?.labels ?? [])].filter((l) => !usedIce.has(l.key)).sort((a, b) => b.count - a.count);
+    return { open4ai, free, iceFree, ask: {
+      group: g.title,
+      targets: open4ai.map((r) => { const t = g.targets.find((x) => x.key === r.target.key)!; return { key: t.key, values: (t.existing ?? []).slice(0, 8).map((e) => e.value) }; }),
+      // έως 60 ανά πηγή, κατά πλήθος ειδών· του Icecat μόνο αφού έτρεξε το «Ψάξε τώρα» και μόνο όσες δεν γεμίζουν ήδη βέβαια
+      labels: [...[...free].sort((a, b) => b.count - a.count).slice(0, 60).map((l) => ({ key: l.key, label: l.label, samples: l.samples.slice(0, 5) })),
+        ...iceFree.slice(0, 60).map((l) => ({ key: ICE_AI + l.key, label: l.label, samples: l.samples.slice(0, 5), source: "icecat" as const }))],
+    } };
+  };
+  const runAi = async (x: (typeof all)[number]) => {
+    if (!askAi) return;
+    const { g } = x, map = value[g.key] ?? {}, { open4ai, ask } = aiPlan(x);
+    setAi((m) => ({ ...m, [g.key]: { ...m[g.key], busy: true, note: undefined } }));
+    const r = await askAi(ask);
+    // μετρά μόνο όσες φαίνονται: πρόταση AI πάνω σε ετικέτα Icecat δεν περνά πάνω από πρόταση του αρχείου στον ίδιο στόχο
+    const g0 = groups.find((o) => o.key === g.key)!;
+    const shown = "error" in r ? 0 : screenRows(g0, map, dismissed[g.key], src[g.key] ?? {}, sourcePicks[g.key] ?? {}, r).rows
+      .filter((o) => o.status === "look" && (o.source === "icecat" ? o.sourceLabel : o.proposal)?.suggestion?.how === "ai").length;
+    // δεύτερη γνώμη: οι δικές μας αβέβαιες προτάσεις (όχι λέξεις του ονόματος) που είχε μπροστά του το AI
+    const sent = new Set(ask.labels.map((l) => l.key));
+    const checks = open4ai.flatMap((o) => (o.status === "look" && !o.source && o.proposal && !o.proposal.only && o.proposal.suggestion?.how !== "ai" && sent.has(o.proposal.key) ? [{ target: o.target.key, label: o.proposal.key }] : []));
+    const picks = "error" in r ? [] : withDoubts(r, checks), doubts = picks.filter((p) => p.doubt).length;
+    const note = "error" in r ? r.error : [shown ? fmt(L.group.aiDone, { n: shown }) : L.group.aiNone, ...(doubts ? [fmt(L.group.aiDoubts, { n: doubts })] : [])].join(" ");
+    setAi((m) => ({ ...m, [g.key]: { note } }));
+    // οι προτάσεις AI περνούν πάνω από παλιό «Κανένα» (targetRows), χωρίς να το σβήνουν
+    if (!("error" in r)) onAiPicks(g.key, picks);
+  };
+  // Μόνη της, μία φορά ανά ομάδα: μόλις περάσει η προσυμπλήρωση, όπου μένουν κενά και ετικέτες χωρίς θέση. Πάντα πρόταση που θέλει «Δέξου».
+  // Οι ομάδες με τα περισσότερα είδη πρώτες, έως AUTO_AI· οι υπόλοιπες έχουν το κουμπί.
+  const autoSeen = useRef(new Set<string>());
+  useEffect(() => {
+    if (!askAi || aiOff) return;
+    const next = prefillCells(groups, value, touched);
+    if (groups.some((g) => JSON.stringify(next[g.key]) !== JSON.stringify(value[g.key] ?? {}))) return;
+    const fresh = all.filter((x) => !autoSeen.current.has(x.g.key));
+    if (!fresh.length) return;
+    for (const x of fresh) autoSeen.current.add(x.g.key);
+    const todo = fresh.filter((x) => { if (aiPicks[x.g.key] !== undefined) return false; const { ask } = aiPlan(x); return ask.targets.length > 0 && ask.labels.length > 0; })
+      .sort((a, b) => (b.g.items ?? 0) - (a.g.items ?? 0)).slice(0, AUTO_AI);
+    void (async () => { for (let i = 0; i < todo.length; i++) { setAutoLeft(todo.length - i); await runAi(todo[i]); } setAutoLeft(0); })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, value, aiOff, askAi]);
 
   // ---- ανοιχτή ομάδα ----
   const cur = all.find((x) => x.g.key === open);
@@ -382,39 +437,18 @@ export function SpecCellView({ groups, memoryOn, labelMemoryOn, notes, touched: 
       const next = all.find((x) => !nextChecked.has(x.g.key) && x.rows.some((r) => r.status === "look")) ?? all.find((x) => !nextChecked.has(x.g.key));
       if (next) setOpen(next.g.key);
     };
-    // «Πρόταση AI»: μόνο για κενά / «θέλει ματιά» χαρακτηριστικά, με τις ετικέτες του αρχείου που δεν έχουν θέση
-    const open4ai = rows.filter((r) => r.target.kind !== "field" && (r.status === "empty" || r.status === "look"));
-    const free = restOf(g, map).filter((l) => l.suggestion?.key !== "ignore");
-    const usedIce = new Set(rows.flatMap((r) => (r.source === "icecat" && r.status === "ready" && r.sourceLabel ? [r.sourceLabel.key] : r.alsoIcecatKey ? [r.alsoIcecatKey] : [])));
-    const iceFree = [...(src[g.key]?.icecat?.labels ?? [])].filter((l) => !usedIce.has(l.key)).sort((a, b) => b.count - a.count);
-    const aiState = ai[g.key] ?? {};
-    const askAiNow = async () => {
-      if (!askAi) return;
-      setAi((m) => ({ ...m, [g.key]: { ...m[g.key], busy: true, note: undefined } }));
-      const r = await askAi({
-        group: g.title,
-        targets: open4ai.map((r) => { const t = g.targets.find((x) => x.key === r.target.key)!; return { key: t.key, values: (t.existing ?? []).slice(0, 8).map((e) => e.value) }; }),
-        // έως 60 ανά πηγή, κατά πλήθος ειδών· του Icecat μόνο αφού έτρεξε το «Ψάξε τώρα» και μόνο όσες δεν γεμίζουν ήδη βέβαια
-        labels: [...[...free].sort((a, b) => b.count - a.count).slice(0, 60).map((l) => ({ key: l.key, label: l.label, samples: l.samples.slice(0, 5) })),
-          ...iceFree.slice(0, 60).map((l) => ({ key: ICE_AI + l.key, label: l.label, samples: l.samples.slice(0, 5), source: "icecat" as const }))],
-      });
-      // μετρά μόνο όσες φαίνονται: πρόταση AI πάνω σε ετικέτα Icecat δεν περνά πάνω από πρόταση του αρχείου στον ίδιο στόχο
-      const g0 = groups.find((x) => x.key === g.key)!;
-      const shown = "error" in r ? 0 : screenRows(g0, map, dismissed[g.key], src[g.key] ?? {}, sourcePicks[g.key] ?? {}, r).rows
-        .filter((x) => x.status === "look" && (x.source === "icecat" ? x.sourceLabel : x.proposal)?.suggestion?.how === "ai").length;
-      const note = "error" in r ? r.error : shown ? fmt(L.group.aiDone, { n: shown }) : L.group.aiNone;
-      setAi((m) => ({ ...m, [g.key]: { note } }));
-      // οι προτάσεις AI περνούν πάνω από παλιό «Κανένα» (targetRows), χωρίς να το σβήνουν
-      if (!("error" in r)) onAiPicks(g.key, r);
-    };
+    const { open4ai, free, iceFree } = aiPlan(cur), aiState = ai[g.key] ?? {};
+    // δεύτερη γνώμη: δική μας αβέβαιη πρόταση που το AI είδε και δεν έδωσε
+    const doubts = (aiPicks[g.key] ?? []).filter((p) => p.doubt);
+    const doubted = (r: TargetRow) => r.status === "look" && !r.source && r.proposal?.suggestion?.how !== "ai" && doubts.some((d) => d.target === r.target.key && d.label === r.proposal?.key);
     const c = viewCounts(rows);
     return (
       <TargetGroup help="foreign.specs.group" restHelp="foreign.specs.rest" title={g.title} meta={fmt(L.overview.groupMeta, { items: n(g.items ?? 0), n: counted(rows).length })}
-        rows={axesFromDims(rows.map((r) => withAxes(toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}, dimsNotes(rows, r)), r, r.label ? decodes[r.label.key] : undefined,
+        rows={axesFromDims(rows.map((r) => withAxes(toView(g, r, valueMap[g.key]?.[r.target.key] ?? {}, dimsNotes(rows, r), doubted(r) ? [L.group.aiDoubt] : []), r, r.label ? decodes[r.label.key] : undefined,
           (d) => r.label && onDecode(r.label.key, d),
           // «Δεν γράφεται»: όπως το «Αγνόησέ τη» του αναλυτικού πίνακα
           () => { if (!r.label) return; onDecode(r.label.key, null); for (const x of groups) if (value[x.key]?.[r.label.key]) onChange(x.key, r.label.key, "ignore"); })))} counts={{ ...c, ready: c.ready + c.icecat + c.eprel }} checked={checked.has(g.key)} onAccept={accept}
-        aiHelp="foreign.specs.ai" ai={askAi ? { asks: open4ai.length, busy: !!aiState.busy, off: aiOff ?? (open4ai.length && !free.length && !iceFree.length ? L.group.aiFree : null), note: aiState.note, onAsk: () => void askAiNow() } : undefined}
+        aiHelp="foreign.specs.ai" ai={askAi ? { asks: open4ai.length, busy: !!aiState.busy, off: aiOff ?? (open4ai.length && !free.length && !iceFree.length ? L.group.aiFree : null), note: aiState.note, onAsk: () => void runAi(cur) } : undefined}
         onPick={(t, l) => {
           // πηγές: «Δέξου» / επιλογή Icecat = ρητή αποδοχή · EPREL δεν αλλάζει από εδώ · «Κανένα» σε γραμμή Icecat = καμία πηγή
           if (l === "eprel") return;

@@ -1,0 +1,3543 @@
+{
+"cats": [
+{
+"slug": "tileoraseis",
+"name": "Τηλεοράσεις",
+"defs": [
+{
+"name": "Εταιρία",
+"options": null
+},
+{
+"name": "Εύρος τιμής",
+"options": null
+},
+{
+"name": "Εύρος Οθόνης",
+"options": null
+},
+{
+"name": "Τεχνολογία Panel",
+"options": null
+},
+{
+"name": "Ανάλυση Οθόνης",
+"options": null
+},
+{
+"name": "Ρυθμός Ανανέωσης Εικόνας",
+"options": null
+},
+{
+"name": "Smart TV",
+"options": null
+},
+{
+"name": "Σχεδιασμός Panel",
+"options": null
+},
+{
+"name": "WiFi",
+"options": null
+},
+{
+"name": "Ενδείκνυται για",
+"options": null
+},
+{
+"name": "Λειτουργία ξενοδοχείου",
+"options": null
+},
+{
+"name": "Bluetooth Music Player",
+"options": null
+},
+{
+"name": "USB Cloning",
+"options": null
+},
+{
+"name": "Δέκτης DVB-T2",
+"options": null
+},
+{
+"name": "Δορυφορικός Δέκτης",
+"options": null
+}
+],
+"labels": [
+{
+"label": "Βήμα εικονοστοιχείων",
+"samples": [
+"0,2854 x 0,2854 mm",
+"1920 x 1080 εικονοστοιχεία",
+"3840 x 2160 εικονοστοιχεία"
+]
+},
+{
+"label": "Εγκατεστημένο λειτουργικό σύστημα",
+"samples": [
+"Android 10",
+"Google TV",
+"HomeOS",
+"Tizen",
+"VIDAA"
+]
+},
+{
+"label": "RMS ονομαστική ισχύς",
+"samples": [
+"20 W",
+"30 W",
+"40 W",
+"50 W",
+"60 W"
+]
+},
+{
+"label": "Τύπος HD",
+"samples": [
+"4K Ultra HD",
+"Full HD"
+]
+},
+{
+"label": "Σχήμα οθόνης",
+"samples": [
+"Επίπεδη"
+]
+},
+{
+"label": "Μέγεθος οθόνης",
+"samples": [
+"106,7 cm (42\")",
+"109,2 cm (43\")",
+"121,9 cm (48\")",
+"125,7 cm (49.5\")",
+"127 cm (50\")"
+]
+},
+{
+"label": "Κλάση ενεργειακής απόδοσης (SDR)",
+"samples": [
+"B",
+"C",
+"D",
+"E",
+"F"
+]
+},
+{
+"label": "Κατανάλωση ισχύος, ενεργό",
+"samples": [
+"0,5 W"
+]
+},
+{
+"label": "Τεχνολογία οθόνης",
+"samples": [
+"DLED",
+"LED",
+"Micro RGB",
+"NanoCell",
+"Neo QLED"
+]
+},
+{
+"label": "Κατανάλωση ενέργειας (HDR) ανά 1000 ώρες",
+"samples": [
+"100 kWh",
+"101 kWh",
+"105 kWh",
+"107 kWh",
+"110 kWh"
+]
+},
+{
+"label": "Κλάση ενεργειακής απόδοσης (HDR)",
+"samples": [
+"G"
+]
+},
+{
+"label": "Κατανάλωση ενέργειας (SDR) ανά 1000 ώρες",
+"samples": [
+"100 kWh",
+"102 kWh",
+"103 kWh",
+"106 kWh",
+"107 kWh"
+]
+},
+{
+"label": "Βάθος συσκευασίας",
+"samples": [
+"1000 mm",
+"1125 mm",
+"114 mm",
+"118 mm",
+"119 mm"
+]
+},
+{
+"label": "Ύψος συσκευασίας",
+"samples": [
+"1000 mm",
+"1057 mm",
+"1075 mm",
+"1080 mm",
+"1085 mm"
+]
+},
+{
+"label": "Wi-Fi πρότυπα",
+"samples": [
+"802.11a, 802.11b, 802.11g, Wi-Fi 4 (802.11n), Wi-Fi 5 (802.1",
+"802.11a, 802.11b, Wi-Fi 4 (802.11n), 802.11g, Wi-Fi 5 (802.1",
+"802.11g, Wi-Fi 4 (802.11n), Wi-Fi 5 (802.11ac)",
+"Wi-Fi 5 (802.11ac)",
+"Wi-Fi 6 (802.11ax)"
+]
+},
+{
+"label": "Πλάτος συσκευασίας",
+"samples": [
+"1051 mm",
+"1065 mm",
+"1085 mm",
+"1202 mm",
+"1215 mm"
+]
+},
+{
+"label": "Βάρος πακέτου",
+"samples": [
+"10,9 kg",
+"11,6 kg",
+"11,9 kg",
+"12,2 kg",
+"12,5 kg"
+]
+},
+{
+"label": "Ύψος (με τη βάση)",
+"samples": [
+"1007,9 mm",
+"1017,5 mm",
+"1019,2 mm",
+"1024 mm",
+"1026 mm"
+]
+},
+{
+"label": "Βάθος (με τη βάση)",
+"samples": [
+"157 mm",
+"178 mm",
+"198,4 mm",
+"199 mm",
+"200,5 mm"
+]
+},
+{
+"label": "Βάρος (με βάση)",
+"samples": [
+"10 kg",
+"10,3 kg",
+"10,5 kg",
+"11,4 kg",
+"11,5 kg"
+]
+},
+{
+"label": "Πλάτος (με τη βάση)",
+"samples": [
+"1069,3 mm",
+"1110,2 mm",
+"1110,8 mm",
+"1118,3 mm",
+"1119 mm"
+]
+},
+{
+"label": "Χρώμα προϊόντος",
+"samples": [
+"Γκρι",
+"Γκρι, Μαύρος (Μαύρο)",
+"Γκρι, Τιτάνιο",
+"Καστανός (Καφέ)",
+"Μαύρος (Μαύρο)"
+]
+},
+{
+"label": "Διεπαφή τοποθέτησης πάνελ",
+"samples": [
+"100 x 100 mm",
+"200 x 200 mm",
+"200 x 300 mm",
+"200 x 400 mm",
+"300 x 200 mm"
+]
+},
+{
+"label": "Ποσότητα θυρών HDMI",
+"samples": [
+"2",
+"3",
+"4"
+]
+},
+{
+"label": "Τεχνολογία Υψηλής Δυναμικής Εμβέλειας (HDR)",
+"samples": [
+"Dolby Vision",
+"Dolby Vision IQ, High Dynamic Range 10 (HDR10), High Dynamic",
+"Dolby Vision, Dolby Vision IQ, High Dynamic Range 10 (HDR10)",
+"Dolby Vision, Filmmaker Mode, High Dynamic Range 10 (HDR10),",
+"Dolby Vision, Filmmaker Mode, High Dynamic Range 10 Pro (HDR"
+]
+},
+{
+"label": "Τάση εισόδου AC",
+"samples": [
+"100 - 240 V",
+"100-240 V",
+"220 - 240 V",
+"220-240 V"
+]
+},
+{
+"label": "Εμφάνιση διαγωνίου (μετρικό)",
+"samples": [
+"100 cm",
+"106,68 cm",
+"108 cm",
+"121,92 cm",
+"125 cm"
+]
+},
+{
+"label": "Σύστημα μορφής ψηφιακού σήματος",
+"samples": [
+"DVB-C, DVB-S, DVB-S2, DVB-T, DVB-T2",
+"DVB-C, DVB-S2, DVB-T, DVB-T2",
+"DVB-C, DVB-S2, DVB-T2",
+"DVB-C, DVB-T2",
+"DVB-C, DVB-T2, DVB-S2"
+]
+},
+{
+"label": "Πλάτος βάσης",
+"samples": [
+"100,3 cm",
+"100,5 cm",
+"103,5 cm",
+"108,5 cm",
+"110,5 cm"
+]
+},
+{
+"label": "Τύπος επιλογέα συντονισμού",
+"samples": [
+"Αναλογικά & ψηφιακά",
+"Ψηφιακός"
+]
+},
+{
+"label": "Βάθος stand",
+"samples": [
+"15,7 cm",
+"17,8 cm",
+"19,9 cm",
+"20,6 cm",
+"21,8 cm"
+]
+},
+{
+"label": "Φυσικός ρυθμός ανανέωσης",
+"samples": [
+"100 Hz",
+"120 Hz",
+"144 Hz",
+"165 Hz",
+"170 Hz"
+]
+},
+{
+"label": "Αριθμός θυρών ethernet LAN (RJ-45)",
+"samples": [
+"1"
+]
+},
+{
+"label": "Εγγενής αναλογία εικόνας",
+"samples": [
+"16:10",
+"16:9"
+]
+},
+{
+"label": "Ύψος (χωρίς βάση)",
+"samples": [
+"1049,6 mm",
+"1062,8 mm",
+"1083,2 mm",
+"1083,5 mm",
+"1086 mm"
+]
+},
+{
+"label": "Πλάτος (χωρίς βάση)",
+"samples": [
+"1069,3 mm",
+"1110,2 mm",
+"1110,8 mm",
+"1118,3 mm",
+"1119 mm"
+]
+},
+{
+"label": "Βάθος (χωρίς βάση)",
+"samples": [
+"11 mm",
+"117,3 mm",
+"25,7 mm",
+"26,6 mm",
+"26,9 mm"
+]
+},
+{
+"label": "Βάρος (χωρίς βάση)",
+"samples": [
+"10 kg",
+"10,3 kg",
+"10,6 kg",
+"11,1 kg",
+"11,5 kg"
+]
+},
+{
+"label": "Έκδοση Κοινής Διασύνδεσης + (Common interface Plus (CI+))",
+"samples": [
+"1.4",
+"2.0"
+]
+},
+{
+"label": "Πλήθος θυρών USB 2.0",
+"samples": [
+"1",
+"2",
+"3"
+]
+},
+{
+"label": "Κανάλια εξόδου ήχου",
+"samples": [
+"2.0 κανάλια",
+"2.1 κανάλια",
+"2.1.2 κανάλια",
+"4.1.2 κανάλια",
+"4.2.2 κανάλια"
+]
+},
+{
+"label": "Έκδοση Bluetooth",
+"samples": [
+"5.0",
+"5.1",
+"5.2",
+"5.3",
+"5.4"
+]
+},
+{
+"label": "Χαρακτηριστικά παιχνιδιού",
+"samples": [
+"4K HFR (High Frame Rate), Λειτουργία αυτόματου χαμηλού λανθά",
+"AI Auto Game Mode, Game Bar, AI Gaming Optimizer, Mini Map Z",
+"Dolby Vision Game, Λειτουργία αυτόματου χαμηλού λανθάνοντα χ",
+"Dynamic Black EQ, Game Bar, Mini Map Zoom, AI Auto Game Mode",
+"Dynamic Black EQ, Game Motion Plus, HGiG, Mini Map Zoom, Sup"
+]
+},
+{
+"label": "Συχνότητα εισόδου AC",
+"samples": [
+"50 - 60 Hz",
+"50 Hz",
+"50/60 Hz"
+]
+},
+{
+"label": "Σειρά ενεργειακής απόδοσης",
+"samples": [
+"A to F",
+"A έως G"
+]
+}
+]
+},
+{
+"slug": "foyrnoi",
+"name": "Φούρνοι",
+"defs": [
+{
+"name": "Εταιρία",
+"options": [
+"SAMSUNG"
+]
+},
+{
+"name": "Εύρος τιμής",
+"options": null
+},
+{
+"name": "Ενεργειακή Κλάση",
+"options": null
+},
+{
+"name": "Χωρητικότητα Φούρνου",
+"options": null
+},
+{
+"name": "Τρόποι Ψησίματος",
+"options": null
+},
+{
+"name": "Πυρόλυση",
+"options": null
+},
+{
+"name": "Διακόπτες",
+"options": null
+},
+{
+"name": "Πρόγραμμα Ατμού",
+"options": null
+},
+{
+"name": "Αυτόματη Απενεργοποίηση Φούρνου",
+"options": null
+},
+{
+"name": "Ασφάλεια κλειδώματος",
+"options": null
+},
+{
+"name": "Συνδεσιμότητα",
+"options": null
+},
+{
+"name": "Ρολόι",
+"options": null
+},
+{
+"name": "Πλάτος",
+"options": null
+},
+{
+"name": "Συνδυάζεται με εστίες",
+"options": null
+}
+],
+"labels": [
+{
+"label": "Χρώμα προϊόντος",
+"samples": [
+"Ανοξείδωτο ατσάλι",
+"Λευκός (Άσπρος)",
+"Μαύρος (Μαύρο)",
+"Μαύρος (Μαύρο), Άργυρος",
+"Μαύρος (Μαύρο), Ανοξείδωτο ατσάλι"
+]
+},
+{
+"label": "Ύψος",
+"samples": [
+"589 mm",
+"590 mm",
+"594 mm",
+"595 mm",
+"596 mm"
+]
+},
+{
+"label": "Ύψος χώρου εγκατάστασης",
+"samples": [
+"58,5 cm",
+"59 cm",
+"60 cm"
+]
+},
+{
+"label": "Αριθμός των φούρνων",
+"samples": [
+"1"
+]
+},
+{
+"label": "Βάθος",
+"samples": [
+"560 mm",
+"564 mm",
+"566 mm",
+"567 mm",
+"568 mm"
+]
+},
+{
+"label": "Βάθος διαμερίσματος εγκατάστασης",
+"samples": [
+"55 cm",
+"55,6 cm",
+"56 cm"
+]
+},
+{
+"label": "Καθαρή χωρητικότητα φούρνου",
+"samples": [
+"65 L",
+"71 L",
+"72 L",
+"73 L",
+"76 L"
+]
+},
+{
+"label": "Κατανάλωση ενέργειας ( εξαναγκασμένη αγωγιμότητα )",
+"samples": [
+"0,52 kWh",
+"0,57 kWh",
+"0,69 kWh",
+"0,71 kWh",
+"0,78 kWh"
+]
+},
+{
+"label": "Κατανάλωση ενέργειας ( συμβατικές )",
+"samples": [
+"0,52 kWh",
+"0,64 kWh",
+"0,65 kWh",
+"0,67 kWh",
+"0,89 kWh"
+]
+},
+{
+"label": "Μέγεθος φούρνου",
+"samples": [
+"Μεγάλο",
+"Μεσαίο"
+]
+},
+{
+"label": "Πλάτος",
+"samples": [
+"505 mm",
+"564 mm",
+"592 mm",
+"594 mm",
+"595 mm"
+]
+},
+{
+"label": "Πλάτος διαμερίσματος εγκατάστασης",
+"samples": [
+"55 cm",
+"56 cm",
+"56,8 cm"
+]
+},
+{
+"label": "Τοποθέτηση συσκευής",
+"samples": [
+"Ενσωματωμένο"
+]
+},
+{
+"label": "Συμμόρφωση εξοικονόμησης ενέργειας",
+"samples": [
+"A",
+"A+",
+"A++"
+]
+},
+{
+"label": "Τύπος φούρνου",
+"samples": [
+"Ηλεκτρικός φούρνος"
+]
+},
+{
+"label": "Τύπος ελέγχου",
+"samples": [
+"Αφής",
+"Κουμπιά",
+"Κουμπιά, Αφής",
+"Κουμπιά, Περιστροφικός",
+"Περιστροφικός"
+]
+},
+{
+"label": "Βάρος",
+"samples": [
+"26,4 kg",
+"28,1 kg",
+"28,8 kg",
+"29 kg",
+"29,3 kg"
+]
+},
+{
+"label": "Συνολική χωρητικότητα εσωτερικού/ών φούρνου/ων",
+"samples": [
+"65 L",
+"71 L",
+"72 L",
+"73 L",
+"76 L"
+]
+},
+{
+"label": "Τύπος λαμπτήρα",
+"samples": [
+"Αλογόνο"
+]
+},
+{
+"label": "Τάση εισόδου AC",
+"samples": [
+"220 - 240 V",
+"220-240 V",
+"230 V"
+]
+},
+{
+"label": "Τύπος καθαρισμού",
+"samples": [
+"Ατμού",
+"Καταλυτικός",
+"Πυρολυτικό",
+"Υδρολυτικό + Πυρολυτικό",
+"Υδρολυτικός"
+]
+},
+{
+"label": "Χρώμα λαβής",
+"samples": [
+"Άργυρος",
+"Ανοξείδωτο ατσάλι",
+"Μαύρος (Μαύρο)",
+"Μαύρος (Μαύρο), Ανοξείδωτο ατσάλι"
+]
+},
+{
+"label": "Σειρά ενεργειακής απόδοσης",
+"samples": [
+"A+++ έως D"
+]
+},
+{
+"label": "Τύπος χρονοδιακόπτη",
+"samples": [
+"Ψηφιακός"
+]
+},
+{
+"label": "Δείκτης ενεργειακής απόδοσης (EEI)",
+"samples": [
+"61,2",
+"65,6",
+"75,3",
+"81,2",
+"81,6"
+]
+},
+{
+"label": "Ισχύς Grill",
+"samples": [
+"1300 W",
+"1600 W",
+"1700 W",
+"2090 W",
+"2200 W"
+]
+},
+{
+"label": "Συχνότητα εισόδου AC",
+"samples": [
+"50 - 60 Hz",
+"50 Hz",
+"50-60 Hz"
+]
+},
+{
+"label": "Μήκος καλωδίου",
+"samples": [
+"1 m",
+"1,1 m",
+"1,5 m",
+"1,6 m"
+]
+},
+{
+"label": "Ρεύμα",
+"samples": [
+"13 A",
+"16 A"
+]
+},
+{
+"label": "Άνοιγμα πόρτας φούρνου",
+"samples": [
+"Άνοιγμα μέχρι κάτω"
+]
+},
+{
+"label": "Εσωτερικό υλικό",
+"samples": [
+"Σμάλτο"
+]
+}
+]
+},
+{
+"slug": "psygeiokatapsyktes",
+"name": "Ψυγειοκαταψύκτες",
+"defs": [
+{
+"name": "Εταιρία",
+"options": [
+"SAMSUNG"
+]
+},
+{
+"name": "Εύρος τιμής",
+"options": null
+},
+{
+"name": "Τύπος Ψύξης",
+"options": null
+},
+{
+"name": "Ενεργειακή Κλάση",
+"options": null
+},
+{
+"name": "Χρώμα",
+"options": null
+},
+{
+"name": "Οθόνη Ενδείξεων",
+"options": null
+},
+{
+"name": "Ύψος σε (m)",
+"options": null
+},
+{
+"name": "Πλάτος",
+"options": null
+},
+{
+"name": "Συνδεσιμότητα",
+"options": null
+},
+{
+"name": "Αντιβακτηριδιακό",
+"options": null
+},
+{
+"name": "Αυτόματη Ρύθμιση Θερμοκρασίας",
+"options": null
+},
+{
+"name": "Μηχανισμός για Παγάκια",
+"options": null
+},
+{
+"name": "Παγομηχανή",
+"options": null
+},
+{
+"name": "Βρυσάκι Νερού",
+"options": null
+},
+{
+"name": "Δυνατότητα Αλλαγής Φοράς Πόρτας",
+"options": null
+}
+],
+"labels": [
+{
+"label": "Θέση κατάψυξης",
+"samples": [
+"Τοποθετήσιμο στην οροφή",
+"Τοποθετήσιμο στον πάτο"
+]
+},
+{
+"label": "Επίπεδο θορύβου",
+"samples": [
+"33 dB",
+"35 dB",
+"36 dB",
+"37 dB",
+"38 dB"
+]
+},
+{
+"label": "Τοποθέτηση συσκευής",
+"samples": [
+"Ελεύθερο"
+]
+},
+{
+"label": "Κλιματική κλάση",
+"samples": [
+"N-ST",
+"SN-N",
+"SN-ST",
+"SN-T",
+"Ν-Τ"
+]
+},
+{
+"label": "Χρώμα προϊόντος",
+"samples": [
+"Άργυρος",
+"Ανοξείδωτο ατσάλι",
+"Γκρι",
+"Γκρι, Ανοξείδωτο ατσάλι",
+"Γκρι, Μεταλλικός"
+]
+},
+{
+"label": "Κατάταξη αστέρων",
+"samples": [
+"4*"
+]
+},
+{
+"label": "Χωρητικότητα κατάψυξης",
+"samples": [
+"10 kg/24h",
+"11 kg/24h",
+"12 kg/24h",
+"3 kg/24h",
+"3,2 kg/24h"
+]
+},
+{
+"label": "Βάθος",
+"samples": [
+"576 mm",
+"579 mm",
+"589 mm",
+"590 mm",
+"592 mm"
+]
+},
+{
+"label": "Ετήσια κατανάλωση ενέργειας",
+"samples": [
+"108 kWh",
+"109 kWh",
+"137 kWh",
+"139 kWh",
+"162 kWh"
+]
+},
+{
+"label": "Κλάση εκπομπών θορύβου",
+"samples": [
+"B",
+"C",
+"D"
+]
+},
+{
+"label": "Πλάτος",
+"samples": [
+"540 mm",
+"595 mm",
+"597 mm",
+"600 mm",
+"697 mm"
+]
+},
+{
+"label": "Συμμόρφωση εξοικονόμησης ενέργειας",
+"samples": [
+"A",
+"B",
+"C",
+"D",
+"E"
+]
+},
+{
+"label": "Συνολική καθαρή χωρητικότητα",
+"samples": [
+"250 L",
+"291 L",
+"300 L",
+"301 L",
+"304 L"
+]
+},
+{
+"label": "Ύψος",
+"samples": [
+"1796 mm",
+"1800 mm",
+"1810 mm",
+"1850 mm",
+"1851 mm"
+]
+},
+{
+"label": "καθαρή χωρητικότητα καταψύκτη",
+"samples": [
+"101 L",
+"106 L",
+"107 L",
+"109 L",
+"110 L"
+]
+},
+{
+"label": "καθαρή χωρητικότητα ψυγείου",
+"samples": [
+"178 L",
+"180 L",
+"204 L",
+"205 L",
+"207 L"
+]
+},
+{
+"label": "αριθμός ραφιών / καλαθιών ψυγείου",
+"samples": [
+"2",
+"3",
+"4",
+"5",
+"6"
+]
+},
+{
+"label": "Βάρος",
+"samples": [
+"103 kg",
+"111 kg",
+"52 kg",
+"57 kg",
+"59 kg"
+]
+},
+{
+"label": "Τύπος λαμπτήρα",
+"samples": [
+"LED"
+]
+},
+{
+"label": "Μεντεσές",
+"samples": [
+"δεξιά (δεξής)"
+]
+},
+{
+"label": "Σειρά ενεργειακής απόδοσης",
+"samples": [
+"A έως G"
+]
+},
+{
+"label": "Αριθμός συρταριών λαχανικών",
+"samples": [
+"1",
+"2"
+]
+},
+{
+"label": "Χρόνος φύλαξης κατά τη διάρκεια της διακοπής ρεύματος",
+"samples": [
+"0 h",
+"10 h",
+"11 h",
+"12 h",
+"13,5 h"
+]
+},
+{
+"label": "Υλικό ραφιών",
+"samples": [
+"Γυαλί",
+"Γυαλί ασφαλείας",
+"Σκληρυμένο γυαλί/Μέταλλο",
+"Σκληρυμένο γυαλί/Πλαστικό"
+]
+},
+{
+"label": "Βάρος πακέτου",
+"samples": [
+"102 kg",
+"104 kg",
+"106 kg",
+"59 kg",
+"62,7 kg"
+]
+},
+{
+"label": "Ύψος συσκευασίας",
+"samples": [
+"1850 mm",
+"1890 mm",
+"1892 mm",
+"1903 mm",
+"1910 mm"
+]
+},
+{
+"label": "Μπαλκόνια πόρτας ψυγείου",
+"samples": [
+"2",
+"3",
+"4",
+"5"
+]
+},
+{
+"label": "Πλάτος συσκευασίας",
+"samples": [
+"634 mm",
+"637 mm",
+"640 mm",
+"642 mm",
+"645 mm"
+]
+},
+{
+"label": "Βάθος συσκευασίας",
+"samples": [
+"628 mm",
+"680 mm",
+"700 mm",
+"725 mm",
+"738 mm"
+]
+},
+{
+"label": "Μέγιστη θερμοκρασία λειτουργίας",
+"samples": [
+"38 °C",
+"43 °C"
+]
+},
+{
+"label": "Ελάχιστη θερμοκρασία λειτουργίας",
+"samples": [
+"10 °C",
+"16 °C"
+]
+},
+{
+"label": "αριθμός ραφιών / καλαθιών καταψύκτη",
+"samples": [
+"1",
+"2",
+"3",
+"5"
+]
+},
+{
+"label": "Δείκτης ενεργειακής απόδοσης (EEI)",
+"samples": [
+"100",
+"124",
+"41",
+"51",
+"64"
+]
+},
+{
+"label": "μέσο ψύξης",
+"samples": [
+"R-600a",
+"R600A",
+"R600a",
+"b300"
+]
+},
+{
+"label": "Θέση οθόνης",
+"samples": [
+"Εσωτερικό",
+"Στην πόρτα"
+]
+},
+{
+"label": "Ποσότητα συρταριών καταψύκτη",
+"samples": [
+"2",
+"3"
+]
+},
+{
+"label": "Είδος οθόνης",
+"samples": [
+"LCD",
+"LED"
+]
+},
+{
+"label": "Τάση εισόδου AC",
+"samples": [
+"220 - 240 V",
+"220 - 240 ~ V",
+"220-240 V"
+]
+},
+{
+"label": "Συχνότητα εισόδου AC",
+"samples": [
+"50 Hz"
+]
+},
+{
+"label": "Σύστημα ψύξης",
+"samples": [
+"Linear Cooling™",
+"Total No Frost",
+"Αεριζόμενος",
+"Δυναμική (υποβοηθούμενη από ανεμιστήρα)",
+"Στατικός"
+]
+},
+{
+"label": "Αριθμός συμπιεστών",
+"samples": [
+"1"
+]
+}
+]
+},
+{
+"slug": "kinita-smartphones",
+"name": "Κινητά - Smartphones",
+"defs": [
+{
+"name": "Εταιρία",
+"options": null
+},
+{
+"name": "Εύρος τιμής",
+"options": null
+},
+{
+"name": "Μνήμη Ram",
+"options": null
+},
+{
+"name": "Μέγεθος Οθόνης",
+"options": null
+},
+{
+"name": "Βασική Κάμερα",
+"options": null
+},
+{
+"name": "Πλήθος Πυρήνων",
+"options": null
+},
+{
+"name": "Χωρητικότητα",
+"options": null
+},
+{
+"name": "Dual Sim",
+"options": null
+},
+{
+"name": "Ανάλυση Οθόνης",
+"options": null
+},
+{
+"name": "Εύρος Οθόνης",
+"options": null
+},
+{
+"name": "4G/5G",
+"options": null
+},
+{
+"name": "Χρώμα",
+"options": null
+},
+{
+"name": "Λειτουργικό",
+"options": null
+}
+],
+"labels": [
+{
+"label": "Χρώμα προϊόντος",
+"samples": [
+"Kάρβουνο",
+"Navy",
+"Άργυρος",
+"Βιολέτα (Ιόχρους)",
+"Γκρι"
+]
+},
+{
+"label": "Βάθος",
+"samples": [
+"4,1 mm",
+"4,5 mm",
+"6 mm",
+"6,9 mm",
+"7,2 mm"
+]
+},
+{
+"label": "Βάρος",
+"samples": [
+"162 g",
+"167 g",
+"179 g",
+"18 g",
+"187 g"
+]
+},
+{
+"label": "Πλάτος",
+"samples": [
+"143,2 mm",
+"161,4 mm",
+"70,5 mm",
+"71,7 mm",
+"71,9 mm"
+]
+},
+{
+"label": "Ύψος",
+"samples": [
+"123,9 mm",
+"146,9 mm",
+"149,6 mm",
+"156,5 mm",
+"158,4 mm"
+]
+},
+{
+"label": "Wi-Fi πρότυπα",
+"samples": [
+"802.11a, 802.11b, 802.11g, Wi-Fi 4 (802.11n), Wi-Fi 5 (802.1"
+]
+},
+{
+"label": "Πρότυπα 3G",
+"samples": [
+"HSDPA, HSUPA",
+"UMTS, WCDMA",
+"WCDMA",
+"WCDMA, UMTS"
+]
+},
+{
+"label": "Πλατφόρμα",
+"samples": [
+"Android"
+]
+},
+{
+"label": "Μέγιστο ποσοστό ανανέωσης",
+"samples": [
+"120 Hz",
+"144 Hz",
+"90 Hz"
+]
+},
+{
+"label": "Ανάλυση δεύτερης οπίσθιας κάμερας (αριθμητική)",
+"samples": [
+"10 MP",
+"12 MP",
+"200 MP",
+"5 MP",
+"50 MP"
+]
+},
+{
+"label": "Αριθμός διαφράγματος δεύτερης οπίσθιας κάμερας",
+"samples": [
+"1,9",
+"2,2",
+"2,4",
+"2,6"
+]
+},
+{
+"label": "Αριθμός διαφράγματος οπίσθιας κάμερας",
+"samples": [
+"1,4",
+"1,6",
+"1,7",
+"1,8"
+]
+},
+{
+"label": "Τύπος σταθεροποιητή εικόνας",
+"samples": [
+"Electronic Image Stabilization (EIS), Optical Image Stabiliz",
+"Optical Image Stabilization (OIS)"
+]
+},
+{
+"label": "Τύπος οπίσθιας κάμερας",
+"samples": [
+"Διπλή κάμερα",
+"Τετραπλή κάμερα",
+"Τριπλή κάμερα"
+]
+},
+{
+"label": "Βήμα εικονοστοιχείων",
+"samples": [
+"1080 x 2340 εικονοστοιχεία",
+"1848 x 2448 εικονοστοιχεία",
+"2340 x 1080 εικονοστοιχεία",
+"2504 x 2256 εικονοστοιχεία",
+"2640 x 1080 εικονοστοιχεία"
+]
+},
+{
+"label": "Γενιά κινητού δικτύου",
+"samples": [
+"5G"
+]
+},
+{
+"label": "Τύπος μορφής",
+"samples": [
+"Flip",
+"Fold",
+"Ράβδος (Μπαρ)"
+]
+},
+{
+"label": "Τύπος κάρτας SIM",
+"samples": [
+"NanoSIM",
+"NanoSIM + eSIM"
+]
+},
+{
+"label": "Τύπος εμπρόσθιας κάμερας",
+"samples": [
+"Μονή κάμερα"
+]
+},
+{
+"label": "Ανάλυση εμπρόσθιας κάμερας (αριθμητικά)",
+"samples": [
+"10 MP",
+"12 MP",
+"13 MP",
+"50 MP"
+]
+},
+{
+"label": "Ανάλυση οπίσθιας κάμερας (αριθμητικά)",
+"samples": [
+"12 MP",
+"200 MP",
+"50 MP"
+]
+},
+{
+"label": "Σύνδεσμος USB",
+"samples": [
+"USB Type-C"
+]
+},
+{
+"label": "Πρότυπο Top Wi-Fi",
+"samples": [
+"Wi-Fi 5 (802.11ac)",
+"Wi-Fi 6 (802.11ax)",
+"Wi-Fi 6E (802.11ax)",
+"Wi-Fi 7 (802.11be)"
+]
+},
+{
+"label": "Διεθνής Κωδικός Προστασίας (IP)",
+"samples": [
+"IP48",
+"IP54",
+"IP68",
+"IPX8"
+]
+},
+{
+"label": "Πρότυπα 4G",
+"samples": [
+"LTE",
+"LTE-TDD & LTE-FDD"
+]
+},
+{
+"label": "Χωρητικότητα κάρτας SIM",
+"samples": [
+"Διπλή SIM",
+"Υβριδική διπλή SIM"
+]
+},
+{
+"label": "Εμπορική ονομασία τεχνολογίας οθόνης",
+"samples": [
+"Dynamic AMOLED 2X",
+"ProXDR",
+"Super AMOLED",
+"Super AMOLED Plus"
+]
+},
+{
+"label": "Επεξεργαστής αριθμό των πυρήνων",
+"samples": [
+"10",
+"8"
+]
+},
+{
+"label": "Επιδόσεις μπαταρίας",
+"samples": [
+"3700 mAh",
+"4000 mAh",
+"4300 mAh",
+"4800 mAh",
+"4900 mAh"
+]
+},
+{
+"label": "Εσωτερική μνήμη RAM",
+"samples": [
+"12 GB",
+"16 GB",
+"4 GB",
+"6 GB",
+"8 GB"
+]
+},
+{
+"label": "Εσωτερική χωρητικότητα αποθήκευσης",
+"samples": [
+"1 TB",
+"128 GB",
+"256 GB",
+"512 GB"
+]
+},
+{
+"label": "Ψηφιακή εστίαση (Ψηφιακό zoom)",
+"samples": [
+"100x",
+"10x",
+"30x"
+]
+},
+{
+"label": "Έκδοση Bluetooth",
+"samples": [
+"5.2",
+"5.3",
+"5.4",
+"6.0"
+]
+},
+{
+"label": "Έκδοση USB",
+"samples": [
+"2.0",
+"3.2 Gen 1 (3.1 Gen 1)"
+]
+},
+{
+"label": "Ανάλυση τρίτης οπίσθιας κάμερας (αριθμητική)",
+"samples": [
+"10 MP",
+"12 MP",
+"2 MP",
+"5 MP",
+"50 MP"
+]
+},
+{
+"label": "Απαιτούμενη ισχύς φόρτισης (ελ)",
+"samples": [
+"10 W"
+]
+},
+{
+"label": "Απαιτούμενη ισχύς φόρτισης (μέγ)",
+"samples": [
+"25 W",
+"45 W",
+"60 W",
+"80 W"
+]
+},
+{
+"label": "Διάρκεια μπαταρίας ανά κύκλο",
+"samples": [
+"2236 λεπτά",
+"2632 λεπτά",
+"2950 λεπτά",
+"3060 λεπτά",
+"3070 λεπτά"
+]
+},
+{
+"label": "Διάρκεια μπαταρίας σε κύκλους",
+"samples": [
+"1200",
+"2000"
+]
+},
+{
+"label": "Ενίσχυση συχνότητας επεξεργαστή",
+"samples": [
+"2,4 GHz",
+"2,75 GHz",
+"2,9 GHz",
+"3,18 GHz",
+"3,8 GHz"
+]
+},
+{
+"label": "Κατηγορία αξιοπιστίας για επαναλαμβανόμενη πτώση",
+"samples": [
+"A",
+"B",
+"C"
+]
+},
+{
+"label": "Κατηγορία επισκευασιμότητας",
+"samples": [
+"B",
+"C"
+]
+},
+{
+"label": "Μέγεθος οθόνης",
+"samples": [
+"15,8 cm (6.2\")",
+"16 cm (6.3\")",
+"17 cm (6.7\")",
+"17,5 cm (6.9\")",
+"19,3 cm (7.6\")"
+]
+},
+{
+"label": "Πρότυπο 5G",
+"samples": [
+"Sub6 FDD, Sub6 SDL, Sub6 TDD",
+"Sub6 FDD, Sub6 TDD",
+"Sub6 FDD, Sub6 TDD, Sub6 SDL",
+"Sub6 SDL, Sub6 TDD",
+"Sub6 TDD"
+]
+},
+{
+"label": "Ρυθμός αργής κίνησης",
+"samples": [
+"120fps",
+"120fps @HD",
+"240fps @FHD, 120fps @FHD, 120fps @UHD",
+"240fps in FHD, 120fps in FHD, 120fps in UHD",
+"240fps in HD"
+]
+}
+]
+}
+],
+"existing": {
+"Λειτουργία ξενοδοχείου": [
+{
+"value": "Ναι",
+"count": 51
+},
+{
+"value": "Όχι",
+"count": 40
+},
+{
+"value": "ΟΧΙ",
+"count": 8
+},
+{
+"value": "ΝΑΙ",
+"count": 3
+}
+],
+"Βασική Κάμερα": [
+{
+"value": "200 MP",
+"count": 4
+},
+{
+"value": "50 MP",
+"count": 4
+}
+],
+"Δέκτης DVB-T2": [
+{
+"value": "Ναι",
+"count": 131
+},
+{
+"value": "ΝΑΙ",
+"count": 13
+},
+{
+"value": "Διαθέτει",
+"count": 8
+},
+{
+"value": "DVB-T/T2/C, DVB-S/S2",
+"count": 5
+},
+{
+"value": "ATV/DVB-T/C/T2/S2",
+"count": 2
+},
+{
+"value": "DVB-T/T2/C,DVB-S/S2",
+"count": 1
+},
+{
+"value": "ΟΧΙ",
+"count": 1
+}
+],
+"Δορυφορικός Δέκτης": [
+{
+"value": "Ναι",
+"count": 131
+},
+{
+"value": "ΝΑΙ",
+"count": 13
+},
+{
+"value": "ΟΧΙ",
+"count": 1
+}
+],
+"Αυτόματη Απενεργοποίηση Φούρνου": [],
+"Δυνατότητα Αλλαγής Φοράς Πόρτας": [
+{
+"value": "Ναι",
+"count": 34
+},
+{
+"value": "Όχι",
+"count": 4
+}
+],
+"Ενδείκνυται για": [
+{
+"value": "Οικιακή Χρήση",
+"count": 83
+},
+{
+"value": "ΓΕΝΙΑ",
+"count": 1
+}
+],
+"Ενεργειακή Κλάση": [
+{
+"value": "E",
+"count": 33
+},
+{
+"value": "A",
+"count": 11
+},
+{
+"value": "D",
+"count": 6
+},
+{
+"value": "A+",
+"count": 4
+},
+{
+"value": "C",
+"count": 2
+}
+],
+"Ρολόι": [
+{
+"value": "Αναλογικό",
+"count": 8
+},
+{
+"value": "Ναι",
+"count": 6
+},
+{
+"value": "Ένδειξη ώρας",
+"count": 5
+},
+{
+"value": "ΔΙΑΘΕΤΕΙ",
+"count": 3
+},
+{
+"value": "Ψηφιακό Αφής",
+"count": 3
+},
+{
+"value": "ΟΧΙ",
+"count": 3
+},
+{
+"value": "Ψηφιακό",
+"count": 2
+},
+{
+"value": "ΔΕΝ ΔΙΑΘΕΤΕΙ",
+"count": 2
+},
+{
+"value": "Ηλεκτρονικό με προγραμματιστή",
+"count": 2
+},
+{
+"value": "ΝΑΙ",
+"count": 1
+},
+{
+"value": "Διαθέτει",
+"count": 1
+}
+],
+"Πλάτος": [
+{
+"value": "595 mm",
+"count": 306
+},
+{
+"value": "600 mm",
+"count": 200
+},
+{
+"value": "596 mm",
+"count": 88
+},
+{
+"value": "60 cm",
+"count": 49
+},
+{
+"value": "700 mm",
+"count": 47
+},
+{
+"value": "912 mm",
+"count": 42
+},
+{
+"value": "375 mm",
+"count": 41
+},
+{
+"value": "590 mm",
+"count": 26
+},
+{
+"value": "260 mm",
+"count": 25
+},
+{
+"value": "400 mm",
+"count": 24
+},
+{
+"value": "598 mm",
+"count": 24
+},
+{
+"value": "90 cm",
+"count": 23
+},
+{
+"value": "550 mm",
+"count": 22
+},
+{
+"value": "540 mm",
+"count": 21
+},
+{
+"value": "250 mm",
+"count": 21
+},
+{
+"value": "594 mm",
+"count": 21
+},
+{
+"value": "300 mm",
+"count": 19
+},
+{
+"value": "275 mm",
+"count": 19
+},
+{
+"value": "240 mm",
+"count": 19
+},
+{
+"value": "77,5 mm",
+"count": 19
+},
+{
+"value": "145 mm",
+"count": 19
+},
+{
+"value": "597 mm",
+"count": 18
+},
+{
+"value": "140 mm",
+"count": 18
+},
+{
+"value": "75,6 mm",
+"count": 18
+},
+{
+"value": "359,8 mm",
+"count": 18
+},
+{
+"value": "78,2 mm",
+"count": 17
+},
+{
+"value": "210 mm",
+"count": 17
+},
+{
+"value": "113 mm",
+"count": 17
+},
+{
+"value": "320 mm",
+"count": 16
+},
+{
+"value": "75,1 mm",
+"count": 16
+},
+{
+"value": "270 mm",
+"count": 16
+},
+{
+"value": "850 mm",
+"count": 16
+},
+{
+"value": "580 mm",
+"count": 15
+},
+{
+"value": "576 mm",
+"count": 15
+},
+{
+"value": "110 mm",
+"count": 15
+},
+{
+"value": "130 mm",
+"count": 14
+},
+{
+"value": "830 mm",
+"count": 14
+},
+{
+"value": "233 mm",
+"count": 14
+},
+{
+"value": "913 mm",
+"count": 14
+},
+{
+"value": "446 mm",
+"count": 14
+}
+],
+"Σχεδιασμός Panel": [
+{
+"value": "FLAT",
+"count": 49
+},
+{
+"value": "VA",
+"count": 42
+},
+{
+"value": "ADS",
+"count": 12
+}
+],
+"Πυρόλυση": [
+{
+"value": "Διαθέτει",
+"count": 4
+},
+{
+"value": "Όχι",
+"count": 3
+},
+{
+"value": "Εντατικός καθαρισμός φούρνου",
+"count": 3
+},
+{
+"value": "Ναι",
+"count": 3
+},
+{
+"value": "Δεν διαθέτει",
+"count": 1
+}
+],
+"Αυτόματη Ρύθμιση Θερμοκρασίας": [
+{
+"value": "Ναι",
+"count": 28
+},
+{
+"value": "Όχι",
+"count": 12
+}
+],
+"USB Cloning": [
+{
+"value": "Όχι",
+"count": 91
+},
+{
+"value": "ΟΧΙ",
+"count": 6
+},
+{
+"value": "2",
+"count": 1
+}
+],
+"Συνδεσιμότητα": [
+{
+"value": "Όχι",
+"count": 36
+},
+{
+"value": "Wi-Fi",
+"count": 36
+},
+{
+"value": "WiFi, App",
+"count": 28
+},
+{
+"value": "None",
+"count": 24
+},
+{
+"value": "USB & WiFi",
+"count": 18
+},
+{
+"value": "ΔΕΝ ΔΙΑΘΕΤΕΙ",
+"count": 17
+},
+{
+"value": "Καμία",
+"count": 16
+},
+{
+"value": "WiFi",
+"count": 15
+},
+{
+"value": "ΟΧΙ",
+"count": 12
+},
+{
+"value": "Προηγμένος τηλεχειρισμός και έξυπνο περιεχόμενο (Wi-Fi + BLE)",
+"count": 11
+},
+{
+"value": "Wi‑Fi",
+"count": 8
+},
+{
+"value": "Οχι",
+"count": 6
+},
+{
+"value": "USB",
+"count": 6
+},
+{
+"value": "Έξυπνο περιεχόμενο και απομακρυσμένος έλεγχος (NFC)",
+"count": 6
+},
+{
+"value": "Bluetooth 4.0, micro USB 2.0, Wi-Fi 802.11, A-GPS",
+"count": 5
+},
+{
+"value": "Bluetooth 4.2, micro USB 2.0, Wi-Fi 802.11, A-GPS",
+"count": 5
+},
+{
+"value": "Bluetooth 5.3, A2DP, LE, Wi-Fi 802.11 a/b/g/n/ac, dual-band",
+"count": 4
+},
+{
+"value": "WebCam, WiFi, Bluetooth, 1 USB Type-C, 2 USB Type-A, HDMI",
+"count": 4
+},
+{
+"value": "USB & WiFi & Ethernet",
+"count": 4
+},
+{
+"value": "WebCam, WiFi, Bluetooth, 1xUSB-C, 2xUSB 2.0, 1 x HDMI",
+"count": 3
+},
+{
+"value": "4G",
+"count": 3
+},
+{
+"value": "Wi-Fi, Bluetooth, GPS, 3.5mm Jack, USB Type – C",
+"count": 3
+},
+{
+"value": "GPS (L1+L5), GLONASS, GALILEO, BDS, NFC",
+"count": 3
+},
+{
+"value": "GPS,Glonass,Beidou,Galileo, NFC",
+"count": 3
+},
+{
+"value": "Bluetooth",
+"count": 3
+},
+{
+"value": "Έξυπνο περιεχόμενο",
+"count": 3
+},
+{
+"value": "WiFi 6 (2.4GHz + 5GHz), Bluetooth 5.2",
+"count": 3
+},
+{
+"value": "Bluetooth 5.0 | Micro USB for Printer",
+"count": 3
+},
+{
+"value": "Bluetooth 5.0, NFC, USB-C, Wi-Fi 802.11, A-GPS",
+"count": 3
+},
+{
+"value": "Wi-Fi, Bluetooth",
+"count": 2
+},
+{
+"value": "GPS, Bluetooth 5.1, BLE / BR / EDR",
+"count": 2
+},
+{
+"value": "Bluetooth 5.0, Wi-Fi 802.11a/b/g/n/ac, dual-band, GPS, GLONASS, GALILEO",
+"count": 2
+},
+{
+"value": "WI-FI READY",
+"count": 2
+},
+{
+"value": "WebCam, WiFi , Ethernet, Bluetooth 4.2, USB-C, USB 3.2, HDMI",
+"count": 2
+},
+{
+"value": "Bluetooth 4.2, 3.5mm jack, USB Type-C, Wi-Fi 802.11b/g/n, GPS",
+"count": 2
+},
+{
+"value": "Wi-Fi, USB, κάρτα SD",
+"count": 2
+},
+{
+"value": "Bluetooth 5.0, LE, USB Type-C 2.0, Wi-Fi 802.11, A-GPS",
+"count": 2
+},
+{
+"value": "Bluetooth, USB Type-C 2.0, Wi-Fi, A-GPS, 3.5mm Jack",
+"count": 2
+},
+{
+"value": "Bluetooth 4.2, A2DP, LE, microUSB 2.0, Wi-Fi 802.11, A-GPS, GLONASS",
+"count": 2
+},
+{
+"value": "Bluetooth 5.0, A2DP, LE, Wi-Fi 802.11 a/b/g/n/ac, dual-band, Wi-Fi Direct",
+"count": 2
+}
+],
+"Οθόνη Ενδείξεων": [
+{
+"value": "Ναι",
+"count": 18
+},
+{
+"value": "ΟΧΙ",
+"count": 6
+},
+{
+"value": "Όχι",
+"count": 2
+},
+{
+"value": "ΝΑΙ",
+"count": 1
+}
+],
+"Ανάλυση Οθόνης": [
+{
+"value": "3840x2160",
+"count": 85
+},
+{
+"value": "4K",
+"count": 47
+},
+{
+"value": "1920x1080",
+"count": 5
+},
+{
+"value": "2772 x 1272",
+"count": 4
+},
+{
+"value": "4K 3840x2160",
+"count": 3
+},
+{
+"value": "4K UHD 3840 X 2160",
+"count": 3
+},
+{
+"value": "2768 x 1272",
+"count": 2
+},
+{
+"value": "2372 x 1080",
+"count": 2
+},
+{
+"value": "1366x768",
+"count": 1
+},
+{
+"value": "QHD",
+"count": 1
+},
+{
+"value": "8K",
+"count": 1
+}
+],
+"Dual Sim": [
+{
+"value": "Ναι",
+"count": 664
+},
+{
+"value": "Οχι",
+"count": 7
+},
+{
+"value": "Όχι",
+"count": 5
+},
+{
+"value": "ΝΑΙ",
+"count": 1
+}
+],
+"Εταιρία": [
+{
+"value": "IZZY",
+"count": 150
+},
+{
+"value": "HISENSE",
+"count": 26
+},
+{
+"value": "ESKIMO",
+"count": 16
+},
+{
+"value": "WINSTAR",
+"count": 1
+},
+{
+"value": "METZ",
+"count": 1
+}
+],
+"Μηχανισμός για Παγάκια": [
+{
+"value": "Όχι",
+"count": 37
+},
+{
+"value": "Ναι",
+"count": 5
+}
+],
+"Τύπος Ψύξης": [
+{
+"value": "TOTAL No Frost",
+"count": 24
+},
+{
+"value": "Στατικός",
+"count": 12
+},
+{
+"value": "No Frost",
+"count": 6
+}
+],
+"Μέγεθος Οθόνης": [
+{
+"value": "17,2 cm (6.78\")",
+"count": 4
+},
+{
+"value": "16,7 cm (6.57\")",
+"count": 2
+},
+{
+"value": "16,7 cm (6.59\")",
+"count": 2
+}
+],
+"Εύρος Οθόνης": [
+{
+"value": "65\"",
+"count": 28
+},
+{
+"value": "75\"",
+"count": 25
+},
+{
+"value": "55\"",
+"count": 24
+},
+{
+"value": "85\"",
+"count": 17
+},
+{
+"value": "50\"",
+"count": 14
+},
+{
+"value": "100\"",
+"count": 8
+},
+{
+"value": "77\"",
+"count": 7
+},
+{
+"value": "43\"",
+"count": 7
+},
+{
+"value": "48\"",
+"count": 6
+},
+{
+"value": "32\"",
+"count": 3
+},
+{
+"value": "42\"",
+"count": 2
+},
+{
+"value": "83\"",
+"count": 2
+},
+{
+"value": "40\"",
+"count": 2
+},
+{
+"value": "27\"",
+"count": 1
+}
+],
+"Χωρητικότητα": [
+{
+"value": "9 kg",
+"count": 154
+},
+{
+"value": "8 kg",
+"count": 129
+},
+{
+"value": "10 kg",
+"count": 91
+},
+{
+"value": "7 kg",
+"count": 65
+},
+{
+"value": "13 kg",
+"count": 44
+},
+{
+"value": "14 kg",
+"count": 40
+},
+{
+"value": "1000 ml",
+"count": 40
+},
+{
+"value": "12 kg",
+"count": 33
+},
+{
+"value": "6 kg",
+"count": 22
+},
+{
+"value": "10,5 kg",
+"count": 22
+},
+{
+"value": "11 kg",
+"count": 22
+},
+{
+"value": "1500 ml",
+"count": 18
+},
+{
+"value": "1 L",
+"count": 18
+},
+{
+"value": "200 ml",
+"count": 16
+},
+{
+"value": "360 ml",
+"count": 16
+},
+{
+"value": "500 ml",
+"count": 14
+},
+{
+"value": "256 GB",
+"count": 13
+},
+{
+"value": "9,0 kg",
+"count": 13
+},
+{
+"value": "1,7 L",
+"count": 12
+},
+{
+"value": "512 GB",
+"count": 12
+},
+{
+"value": "8,0 kg",
+"count": 11
+},
+{
+"value": "15 kg",
+"count": 9
+},
+{
+"value": "1,5 L",
+"count": 8
+},
+{
+"value": "20 lt",
+"count": 8
+},
+{
+"value": "700ml",
+"count": 8
+},
+{
+"value": "7.0 kg",
+"count": 7
+},
+{
+"value": "1.5",
+"count": 7
+},
+{
+"value": "256GB",
+"count": 6
+},
+{
+"value": "72lt",
+"count": 6
+},
+{
+"value": "7,2 L",
+"count": 6
+},
+{
+"value": "512GB",
+"count": 6
+},
+{
+"value": "73L",
+"count": 6
+},
+{
+"value": "128 GB",
+"count": 6
+},
+{
+"value": "8 κιλά",
+"count": 5
+},
+{
+"value": "1TB",
+"count": 5
+},
+{
+"value": "8,5 kg",
+"count": 5
+},
+{
+"value": "6,2 L",
+"count": 5
+},
+{
+"value": "0,6 L",
+"count": 5
+},
+{
+"value": "14 σερβίτσια",
+"count": 5
+},
+{
+"value": "9kg",
+"count": 5
+}
+],
+"Χρώμα": [
+{
+"value": "Λευκό",
+"count": 433
+},
+{
+"value": "Μαύρο",
+"count": 220
+},
+{
+"value": "Inox",
+"count": 166
+},
+{
+"value": "Black",
+"count": 54
+},
+{
+"value": "White",
+"count": 45
+},
+{
+"value": "Ασημί",
+"count": 37
+},
+{
+"value": "Κόκκινο",
+"count": 32
+},
+{
+"value": "Silver",
+"count": 31
+},
+{
+"value": "INOX",
+"count": 27
+},
+{
+"value": "ΜΑΥΡΟ",
+"count": 21
+},
+{
+"value": "Γκρι",
+"count": 18
+},
+{
+"value": "Μπλε",
+"count": 17
+},
+{
+"value": "Πράσινο",
+"count": 15
+},
+{
+"value": "Ανοξείδωτο με επίστρωση antifingerprint",
+"count": 13
+},
+{
+"value": "Ροζ",
+"count": 11
+},
+{
+"value": "ΛΕΥΚΟ",
+"count": 11
+},
+{
+"value": "Ανθρακί",
+"count": 11
+},
+{
+"value": "Μπεζ",
+"count": 10
+},
+{
+"value": "Blue",
+"count": 10
+},
+{
+"value": "ΓΚΡΙ / INOX",
+"count": 8
+},
+{
+"value": "Ανοξείδωτο ατσάλι",
+"count": 8
+},
+{
+"value": "Μαύρο γυαλί",
+"count": 8
+},
+{
+"value": "Μωβ",
+"count": 7
+},
+{
+"value": "Μαύρο γυαλί/ Ασημί φινίρισμα",
+"count": 7
+},
+{
+"value": "Midnight Blue",
+"count": 6
+},
+{
+"value": "Μαύρη",
+"count": 6
+},
+{
+"value": "μαύρο",
+"count": 6
+},
+{
+"value": "Μαύρο κρύσταλλο με inox λεπτομέρειες",
+"count": 5
+},
+{
+"value": "Burgundy",
+"count": 5
+},
+{
+"value": "Midnight",
+"count": 5
+},
+{
+"value": "Inox Look",
+"count": 5
+},
+{
+"value": "ΓΚΡΙ",
+"count": 5
+},
+{
+"value": "Ουδέτερο (3.500 K)",
+"count": 4
+},
+{
+"value": "Βαθύ μαύρο",
+"count": 4
+},
+{
+"value": "Καφέ",
+"count": 4
+},
+{
+"value": "Orange",
+"count": 4
+},
+{
+"value": "Prinpia",
+"count": 4
+},
+{
+"value": "Pink",
+"count": 4
+},
+{
+"value": "Μαύρο γυαλί με inox στο κάτω μέρος",
+"count": 3
+},
+{
+"value": "Μαύρο/Μπλε",
+"count": 3
+}
+],
+"Συνδυάζεται με εστίες": [],
+"Ύψος σε (m)": [
+{
+"value": "1,43",
+"count": 6
+},
+{
+"value": "0,858 m",
+"count": 5
+},
+{
+"value": "2 m",
+"count": 5
+},
+{
+"value": "1,79 m",
+"count": 4
+},
+{
+"value": "1,436 m",
+"count": 3
+},
+{
+"value": "1,70",
+"count": 3
+},
+{
+"value": "0,847 m",
+"count": 2
+},
+{
+"value": "1,696 m",
+"count": 2
+},
+{
+"value": "1,434 m",
+"count": 2
+},
+{
+"value": "1,856 m",
+"count": 2
+},
+{
+"value": "1,676 m",
+"count": 2
+},
+{
+"value": "1,724",
+"count": 2
+},
+{
+"value": "1,265 m",
+"count": 2
+},
+{
+"value": "1,86 m",
+"count": 2
+},
+{
+"value": "1,78",
+"count": 2
+},
+{
+"value": "0,837",
+"count": 2
+},
+{
+"value": "2,1 m",
+"count": 2
+},
+{
+"value": "1,786 m",
+"count": 2
+},
+{
+"value": "1,852 m",
+"count": 1
+},
+{
+"value": "1,76",
+"count": 1
+},
+{
+"value": "1,59",
+"count": 1
+},
+{
+"value": "1,85 m",
+"count": 1
+}
+],
+"Παγομηχανή": [
+{
+"value": "Όχι",
+"count": 38
+},
+{
+"value": "Ναι",
+"count": 4
+},
+{
+"value": "Αυτόματος διανομέας πάγου (στην πόρτα)",
+"count": 2
+},
+{
+"value": "ΟΧΙ",
+"count": 1
+}
+],
+"Bluetooth Music Player": [
+{
+"value": "Ναι",
+"count": 40
+},
+{
+"value": "ΝΑΙ",
+"count": 3
+}
+],
+"Μνήμη Ram": [
+{
+"value": "12 GB",
+"count": 4
+},
+{
+"value": "6 GB",
+"count": 4
+}
+],
+"Πλήθος Πυρήνων": [
+{
+"value": "8",
+"count": 8
+}
+],
+"Τρόποι Ψησίματος": [
+{
+"value": "19",
+"count": 3
+},
+{
+"value": "13",
+"count": 2
+},
+{
+"value": "20",
+"count": 1
+}
+],
+"Χωρητικότητα Φούρνου": [
+{
+"value": "77 L",
+"count": 5
+}
+],
+"Πρόγραμμα Ατμού": [
+{
+"value": "Ναι",
+"count": 10
+},
+{
+"value": "Όχι",
+"count": 1
+}
+],
+"Αντιβακτηριδιακό": [
+{
+"value": "Όχι",
+"count": 36
+}
+],
+"4G/5G": [
+{
+"value": "5G",
+"count": 9
+},
+{
+"value": "4G",
+"count": 1
+}
+],
+"Τεχνολογία Panel": [
+{
+"value": "Mini LED",
+"count": 40
+},
+{
+"value": "OLED",
+"count": 28
+},
+{
+"value": "LED",
+"count": 22
+},
+{
+"value": "QLED",
+"count": 17
+},
+{
+"value": "Neo QLED",
+"count": 15
+},
+{
+"value": "RGB Mini LED",
+"count": 13
+},
+{
+"value": "Micro RGB",
+"count": 8
+},
+{
+"value": "DLED",
+"count": 4
+},
+{
+"value": "MINI RGB",
+"count": 3
+},
+{
+"value": "LED LCD",
+"count": 2
+},
+{
+"value": "MINI LED",
+"count": 2
+},
+{
+"value": "LCD / Direct LED",
+"count": 1
+},
+{
+"value": "DLED 4k",
+"count": 1
+},
+{
+"value": "MICRO RGB",
+"count": 1
+},
+{
+"value": "QNED",
+"count": 1
+},
+{
+"value": "Direct LED",
+"count": 1
+}
+],
+"Smart TV": [
+{
+"value": "Ναι",
+"count": 134
+},
+{
+"value": "ΝΑΙ",
+"count": 17
+},
+{
+"value": "GoogleTV (59 languages)",
+"count": 4
+},
+{
+"value": "webOS Smart TV",
+"count": 2
+},
+{
+"value": "ΟΧΙ",
+"count": 1
+},
+{
+"value": "Android TV",
+"count": 1
+},
+{
+"value": "Yes",
+"count": 1
+},
+{
+"value": "Google TV με Chromecast και φωνητικό έλεγχο",
+"count": 1
+}
+],
+"Διακόπτες": [
+{
+"value": "Σταθεροί",
+"count": 19
+},
+{
+"value": "Αφής",
+"count": 9
+},
+{
+"value": "Βυθιζόμενοι – POP",
+"count": 8
+},
+{
+"value": "Ρετρό",
+"count": 8
+},
+{
+"value": "Βυθιζόμενοι",
+"count": 7
+},
+{
+"value": "Οχι",
+"count": 6
+},
+{
+"value": "Χωνευτοί",
+"count": 6
+},
+{
+"value": "1 σταθερός περιστροφικός",
+"count": 4
+},
+{
+"value": "Κουμπιά χειρισμού & λειτουργίας",
+"count": 2
+},
+{
+"value": "Razer™ Mecha-Membrane Switches",
+"count": 1
+},
+{
+"value": "POP-IN/OUT",
+"count": 1
+},
+{
+"value": "Πιεζόμενοι",
+"count": 1
+},
+{
+"value": "Περιστροφικοί, βυθιζόμενοι",
+"count": 1
+}
+],
+"WiFi": [
+{
+"value": "Ναι",
+"count": 134
+},
+{
+"value": "ΝΑΙ",
+"count": 11
+},
+{
+"value": "Τηλεχειρισμός (Wi-Fi)",
+"count": 8
+},
+{
+"value": "Τηλεχειρισμός",
+"count": 5
+},
+{
+"value": "Ναι (802.11ac)",
+"count": 5
+},
+{
+"value": "Realtek Wi-Fi 6 (2x2)",
+"count": 5
+},
+{
+"value": "WiFi 5",
+"count": 4
+},
+{
+"value": "Όχι",
+"count": 2
+},
+{
+"value": "WI-FI 5",
+"count": 2
+},
+{
+"value": "Διαθέτει WiFi Συνδεσιμότητα",
+"count": 2
+},
+{
+"value": "WiFi 6",
+"count": 2
+},
+{
+"value": "Wi-Fi + Bluetooth",
+"count": 2
+},
+{
+"value": "WiFi 6E. 802.11 a/ b/ g/ n/ ac/ ax",
+"count": 2
+},
+{
+"value": "Προαιρετικό (απαιτείται WiFi module)",
+"count": 2
+},
+{
+"value": "2.4GHz",
+"count": 1
+},
+{
+"value": "Wi-Fi 6E Realtek (1x1)",
+"count": 1
+},
+{
+"value": "WI-FI 6E",
+"count": 1
+},
+{
+"value": "Wi-Fi 6E. 802.11 a/ b/ g/ n/ ac/ ax",
+"count": 1
+},
+{
+"value": "2.4 GHz",
+"count": 1
+},
+{
+"value": "Intel Wi-Fi 6 AX201 (2x2)",
+"count": 1
+},
+{
+"value": "2.4/5 GHz",
+"count": 1
+},
+{
+"value": "Προηγμένος τηλεχειρισμός και έξυπνο περιεχόμενο (Wi-Fi + BLE)",
+"count": 1
+},
+{
+"value": "Διαθέτει",
+"count": 1
+}
+],
+"Ασφάλεια κλειδώματος": [
+{
+"value": "Ναι",
+"count": 8
+},
+{
+"value": "Διαθέτει",
+"count": 2
+},
+{
+"value": "ΔΙΑΘΕΤΕΙ",
+"count": 2
+}
+],
+"Ρυθμός Ανανέωσης Εικόνας": [
+{
+"value": "120 Hz",
+"count": 26
+},
+{
+"value": "60 Hz",
+"count": 14
+},
+{
+"value": "120 HZ",
+"count": 2
+},
+{
+"value": "50 Hz",
+"count": 1
+},
+{
+"value": "50Hz",
+"count": 1
+},
+{
+"value": "60 HZ",
+"count": 1
+}
+],
+"Λειτουργικό": [
+{
+"value": "Android 15",
+"count": 96
+},
+{
+"value": "Android 11",
+"count": 93
+},
+{
+"value": "Android 14",
+"count": 92
+},
+{
+"value": "Android 13",
+"count": 86
+},
+{
+"value": "Android 16",
+"count": 65
+},
+{
+"value": "Android 11.0",
+"count": 52
+},
+{
+"value": "Android 12",
+"count": 50
+},
+{
+"value": "Android 10.0",
+"count": 44
+},
+{
+"value": "Android 10",
+"count": 44
+},
+{
+"value": "Android 9.0",
+"count": 29
+},
+{
+"value": "IOS 26",
+"count": 21
+},
+{
+"value": "IOS 18",
+"count": 17
+},
+{
+"value": "Android 17",
+"count": 14
+},
+{
+"value": "IOS 17",
+"count": 13
+},
+{
+"value": "MS Windows 10 Home 64bit",
+"count": 10
+},
+{
+"value": "Android 7.0",
+"count": 7
+},
+{
+"value": "MS Windows 11 Home 64bit",
+"count": 7
+},
+{
+"value": "MIUI 13",
+"count": 6
+},
+{
+"value": "IOS 18.3.1",
+"count": 6
+},
+{
+"value": "WINDOWS 10 HOME 64 BIT",
+"count": 6
+},
+{
+"value": "Android 8.1",
+"count": 5
+},
+{
+"value": "iPadOS 14",
+"count": 4
+},
+{
+"value": "Android 8.0",
+"count": 4
+},
+{
+"value": "Windows 10 Home 64bit, Ελληνικά",
+"count": 4
+},
+{
+"value": "Android 9",
+"count": 3
+},
+{
+"value": "Android",
+"count": 3
+},
+{
+"value": "DokeOS_P 4.0 (Android 14)",
+"count": 3
+},
+{
+"value": "webOS 26",
+"count": 2
+},
+{
+"value": "IOS 15",
+"count": 2
+},
+{
+"value": "MS Windows 11 Home 64-Bit",
+"count": 2
+},
+{
+"value": "EMUI 9.1",
+"count": 2
+},
+{
+"value": "Android 9.1",
+"count": 1
+},
+{
+"value": "EMUI 10.1",
+"count": 1
+},
+{
+"value": "Google TV™",
+"count": 1
+},
+{
+"value": "Tizen",
+"count": 1
+},
+{
+"value": "Google TV",
+"count": 1
+},
+{
+"value": "Android 12.0",
+"count": 1
+},
+{
+"value": "Σύστημα Google TV",
+"count": 1
+},
+{
+"value": "Android 10.0.1",
+"count": 1
+},
+{
+"value": "Tizen OS",
+"count": 1
+}
+],
+"Βρυσάκι Νερού": [
+{
+"value": "Όχι",
+"count": 6
+},
+{
+"value": "Ναι",
+"count": 3
+}
+],
+"Εύρος τιμής": [
+{
+"value": "29.9",
+"count": 7
+},
+{
+"value": "30.9",
+"count": 5
+},
+{
+"value": "39.9",
+"count": 5
+},
+{
+"value": "49.9",
+"count": 5
+},
+{
+"value": "34.9",
+"count": 4
+},
+{
+"value": "27.9",
+"count": 4
+},
+{
+"value": "35.9",
+"count": 4
+},
+{
+"value": "33.9",
+"count": 4
+},
+{
+"value": "43.9",
+"count": 4
+},
+{
+"value": "28.9",
+"count": 3
+},
+{
+"value": "32.9",
+"count": 3
+},
+{
+"value": "99.9",
+"count": 3
+},
+{
+"value": "74.9",
+"count": 3
+},
+{
+"value": "26.9",
+"count": 3
+},
+{
+"value": "21.9",
+"count": 2
+},
+{
+"value": "129.9",
+"count": 2
+},
+{
+"value": "33",
+"count": 2
+},
+{
+"value": "39",
+"count": 2
+},
+{
+"value": "79.99",
+"count": 2
+},
+{
+"value": "42.9",
+"count": 2
+},
+{
+"value": "20.9",
+"count": 2
+},
+{
+"value": "22.9",
+"count": 2
+},
+{
+"value": "139.99",
+"count": 2
+},
+{
+"value": "29.99",
+"count": 2
+},
+{
+"value": "169.9",
+"count": 2
+},
+{
+"value": "73.9",
+"count": 2
+},
+{
+"value": "22",
+"count": 2
+},
+{
+"value": "23.9",
+"count": 2
+},
+{
+"value": "89.9",
+"count": 2
+},
+{
+"value": "79.9",
+"count": 2
+},
+{
+"value": "47.9",
+"count": 2
+},
+{
+"value": "31.9",
+"count": 2
+},
+{
+"value": "25.9",
+"count": 2
+},
+{
+"value": "104.9",
+"count": 1
+},
+{
+"value": "120",
+"count": 1
+},
+{
+"value": "16.9",
+"count": 1
+},
+{
+"value": "32",
+"count": 1
+},
+{
+"value": "23.99",
+"count": 1
+},
+{
+"value": "24.9",
+"count": 1
+},
+{
+"value": "61.9",
+"count": 1
+}
+]
+}
+}

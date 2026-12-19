@@ -13,7 +13,7 @@ const missing = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestErro
 
 export const sha256 = (buf: Buffer) => createHash("sha256").update(buf).digest("hex");
 
-const staffNames = async (ids: (string | null)[]) => {
+export const staffNames = async (ids: (string | null)[]) => {
   const list = [...new Set(ids.filter((x): x is string => !!x))];
   return new Map(list.length ? (await db.staff.findMany({ where: { id: { in: list } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]) : []);
 };

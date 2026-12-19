@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, Check, ChevronDown, CircleAlert, Clock, Link2, EyeOff, Columns3, ListChecks, FileSpreadsheet, FolderTree, HelpCircle, History, Images, Info, Loader2, PackagePlus, Sparkles, PowerOff, RefreshCw, Upload } from "lucide-react";
 import { suggestTarget, unknownHeader, configForHeaders, toRows, composeValue, mergeMedia, COMPOSITE_UNITS, type ComposeField, type ForeignRow, type MappingConfig, type SpecCellMap, type SpecValueMap, type Target } from "@/lib/catalog/foreign-import/core";
 import { ComposeBuilder, LivePreview, destLabel, type LiveInfo } from "@/components/admin/catalog/ForeignColumns";
+import { proposeNameCompose } from "@/lib/catalog/foreign-import/compose-suggest";
 import { encodeTarget, decodeTarget, smartColumns, samplesOf, type ColWhy, valuesAfter, countsAfter, autoMatch, codeQuestion, answerCodes, categoryMapFor, PREVIEW_ROWS, type InspectSheet, type SavedMappingRef, type RecentJob } from "@/lib/catalog/foreign-import/ui-core";
 import { detectComposite, suggestDecode, type CompositeDecode } from "@/lib/data-import/composite";
 import { brokenBarcode } from "@/lib/data-import/health";
@@ -123,7 +124,7 @@ const JOB_STATUS: Record<string, string> = { draft: "Προεπισκόπηση"
 const when = new Intl.DateTimeFormat("el-GR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Athens" }); // ίδια ώρα σε server και browser (hydration)
 
 /** Οδηγός εισαγωγής από ξένο Excel: 1 αρχείο · 2 στήλες (με ερωτήσεις για ό,τι δεν αναγνωρίστηκε) · 3 τιμή & τιμές μάρκας/κατηγορίας · 4 προεπισκόπηση & εκτέλεση · 5 δημιουργία νέων ειδών & όσα λείπουν από το αρχείο. */
-export function ForeignImportWizard({ brands, categories, writeOn, canSync, flagOn = false, recent, settings, hub, draftId }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; /** S1_WEB_FLAG_WRITE: γράφεται η «Εξαίρεση Web» */ flagOn?: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null; /** «Συνέχεια» δουλειάς σε εξέλιξη (?draft=…) */ draftId?: string | null }) {
+export function ForeignImportWizard({ brands, categories, writeOn, canSync, flagOn = false, recent, settings, hub, draftId, jobId }: { brands: Brand[]; categories: Category[]; writeOn: boolean; canSync: boolean; /** S1_WEB_FLAG_WRITE: γράφεται η «Εξαίρεση Web» */ flagOn?: boolean; recent: RecentJob[]; settings: Settings; /** ανοίχτηκε από το Κέντρο εισαγωγής: το αρχείο είναι ήδη ανεβασμένο */ hub?: HubHandoff | null; /** «Συνέχεια» δουλειάς σε εξέλιξη (?draft=…) */ draftId?: string | null; /** αποθηκευμένη εισαγωγή που ανοίγει κατευθείαν στην προεπισκόπηση (?job=…) */ jobId?: string | null }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(1);
   const [file, setFile] = useState<File | null>(null);
@@ -516,7 +517,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       <LivePreview mediaFile={mediaExtra && mediaExtra !== "loading" && "rows" in mediaExtra ? mediaFile?.name : undefined} rows={liveRows} idx={liveAt} onIdx={setLiveIdx} brandOf={brandOf} settings={settings} total={sheet.rowCount - headerRow - 1} info={liveInfo} />
     </aside>
   );
-  const composeLine = (f: ComposeField, r: ForeignRow) => composeValue(f.parts, lineOf(r), brandOf(r));
+  const composeLine = (f: ComposeField, r: ForeignRow) => composeValue(f.parts, lineOf(r), brandOf(r), f.target.kind === "field" && f.target.key === "name");
   const usedInCompose = new Map<number, string>();
   for (const f of compose) for (const p of f.parts) if (p.kind === "col" && !usedInCompose.has(p.col)) usedInCompose.set(p.col, destLabel(f));
   const changeCompose = (c: ComposeField[]) => {
@@ -529,6 +530,11 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     const nameCol = colsOf("field:name")[0] ?? colsOf("field:shortDesc")[0] ?? colsOf("field:descText")[0], modelCol = colsOf("field:factoryCode")[0];
     return { target: { kind: "field", key: "name" }, parts: [...(nameCol != null ? [{ kind: "col" as const, col: nameCol }] : []), { kind: "brand" as const }, ...(modelCol != null ? [{ kind: "col" as const, col: modelCol }] : [])] };
   };
+
+  // πρόταση του συστήματος: όνομα που βγαίνει χωρίς μάρκα / μοντέλο στις πρώτες γραμμές (όχι όταν υπάρχει ήδη σύνθετο όνομα)
+  const composeHint = step === 2 && !compose.some((f) => f.target.kind === "field" && f.target.key === "name")
+    ? proposeNameCompose({ nameCol: colsOf("field:name")[0] ?? null, descCol: colsOf("field:shortDesc")[0] ?? null, modelCol: colsOf("field:factoryCode")[0] ?? null, rows: liveRows.map((r) => ({ line: lineOf(r), brand: brandOf(r) })) })
+    : null;
 
   // ---- αυτόματη αποθήκευση της δουλειάς στον server (ImportDraft) ----
   /** Οι επιλογές του οδηγού ως JSON — ό,τι χρειάζεται για να συνεχίσει κάποιος από το ίδιο σημείο (όχι αποτελέσματα AI / «Ψάξε τώρα»). */
@@ -613,6 +619,15 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
       router.refresh(); // οι μετρητές της λίστας
     } catch (e) { setErr((e as Error).message || "Η νέα προεπισκόπηση απέτυχε."); } finally { setBusy(null); }
   };
+
+  /** Από τη σελίδα «Προμηθευτές» (?job=…): η ίδια «Νέα προεπισκόπηση», μία φορά στο άνοιγμα */
+  const jobOpened = useRef(false);
+  useEffect(() => {
+    if (!jobId || draftId || jobOpened.current) return;
+    jobOpened.current = true;
+    void reopen({ id: jobId } as RecentJob);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- μία φορά, στο άνοιγμα
+  }, [jobId]);
 
   // Στο βήμα 3 μπαίνεις μόνο μέσω goValues (αυτόματη προεπιλογή) και μόνο με έγκυρες στήλες· το 4 θέλει προεπισκόπηση
   const composeMissing = compose.some((f) => f.target.kind === "spec" && !f.target.label.trim() && f.parts.length);
@@ -724,13 +739,14 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
             <section data-help="foreign.recent" className={card} aria-labelledby="f-recent">
               <div>
                 <h3 id="f-recent" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)] inline-flex items-center gap-1.5"><History className="size-4 text-eu-blue" aria-hidden /> Πρόσφατες εισαγωγές</h3>
-                <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Οι τελευταίες 10. Η «Νέα προεπισκόπηση» ξαναελέγχει όλες τις γραμμές της εισαγωγής με τα τωρινά δεδομένα και τον τωρινό διακόπτη — π.χ. για τις γραμμές «Σε αναμονή» όταν ανοίξουν οι αλλαγές προς το SoftOne. Δεν χρειάζεται το αρχείο.</p>
+                <p className="m-0 text-eu-muted text-[length:var(--fs-12)]">Οι τελευταίες 10. Η «Νέα προεπισκόπηση» ξαναελέγχει τις γραμμές με τα σημερινά δεδομένα, χωρίς το αρχείο.</p>
               </div>
-              <ul className="m-0 p-0 list-none grid gap-2">
+              {/* γραμμές πίνακα, όχι κάρτες: όνομα και κατάσταση στην ίδια γραμμή */}
+              <ul className="m-0 p-0 list-none border-y border-eu-line">
                 {recent.map((j) => (
-                  <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-eu-line p-2 min-w-0">
-                    <span className="grid gap-0.5 min-w-0 flex-1">
-                      <span className="font-bold text-eu-ink text-[length:var(--fs-14)] min-w-0 break-all">{j.fileName}</span>
+                  <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-eu-line py-1 first:border-t-0 min-w-0">
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0 flex-1">
+                      <span className="font-semibold text-eu-ink text-[length:var(--fs-14)] min-w-0 break-all">{j.fileName}</span>
                       <span className="flex flex-wrap items-center gap-1.5 text-eu-muted text-[length:var(--fs-12)]">
                         <span className="tabular-nums">{when.format(new Date(j.createdAt))}</span>
                         <span className={`${chip} bg-eu-surface text-eu-ink-2`}>{JOB_STATUS[j.status] ?? j.status}</span>
@@ -761,17 +777,19 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
         const colRow = (c: (typeof all)[number]) => {
           const v = cols[c.i] ?? "ignore", t = TARGET_OF.get(v), ask = unsure.has(c.i);
           return (
-            <li key={c.i} className={`grid grid-cols-[1.75rem_minmax(0,1fr)] sm:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,15rem)] gap-x-3 gap-y-2 items-start px-3 py-2.5 min-w-0 ${ask ? "bg-eu-yellow/15" : ""}`}>
+            <li key={c.i} className={`grid grid-cols-[1.75rem_minmax(0,1fr)] sm:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,13rem)] gap-x-3 gap-y-1 items-start px-3 py-1.5 min-w-0 ${ask ? "bg-eu-yellow/15" : ""}`}>
               <span className="font-mono text-eu-ink-3 text-[length:var(--fs-12)] pt-0.5">{colName(c.i)}</span>
               <div className="grid gap-0.5 min-w-0">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-                  {ask && <span className="inline-flex items-center gap-1 rounded-md bg-eu-yellow px-1.5 font-semibold text-eu-navy text-[length:var(--fs-12)]"><HelpCircle className="size-3.5" aria-hidden />Τι είναι;</span>}
-                  <span className="font-semibold text-eu-ink text-[length:var(--fs-14)] [overflow-wrap:anywhere]">{c.h || <span className="text-eu-muted font-normal">(χωρίς τίτλο)</span>}</span>
+                {/* όνομα και παραδείγματα στην ίδια γραμμή: κάθε στήλη πιάνει δύο γραμμές αντί για τέσσερις */}
+                <span className="flex items-baseline gap-x-2 min-w-0">
+                  {ask && <span className="inline-flex shrink-0 items-center gap-1 self-center rounded-md bg-eu-yellow px-1.5 font-semibold text-eu-navy text-[length:var(--fs-12)]"><HelpCircle className="size-3.5" aria-hidden />Τι είναι;</span>}
+                  <span className="max-w-[55%] shrink-0 truncate font-semibold text-eu-ink text-[length:var(--fs-14)]" title={c.h}>{c.h || <span className="text-eu-muted font-normal">(χωρίς τίτλο)</span>}</span>
+                  <span className="min-w-0 truncate text-eu-ink-3 text-[length:var(--fs-12)]" title={c.ex.join(" · ")}>{c.ex.length ? c.ex.join(" · ") : "κενή στις πρώτες γραμμές"}</span>
                 </span>
-                <span className="text-eu-ink-3 text-[length:var(--fs-12)] truncate">{c.ex.length ? c.ex.join(" · ") : "κενή στις πρώτες γραμμές"}</span>
                 {usedInCompose.has(c.i) && <span className="inline-flex items-center gap-1 text-eu-blue text-[length:var(--fs-12)]"><Link2 className="size-3" aria-hidden />μέρος του σύνθετου: {usedInCompose.get(c.i)}</span>}
                 {inCats.has(c.i) && v === "ignore" && <span className="inline-flex items-center gap-1 text-eu-blue text-[length:var(--fs-12)]"><ListChecks className="size-3" aria-hidden />χαρακτηριστικό ανά κατηγορία</span>}
-                {!ask && t && v !== "ignore" && !colWhy[c.i] && <span className="text-eu-muted text-[length:var(--fs-12)] leading-snug">{t.help}</span>}
+                {/* μία γραμμή: ολόκληρη η εξήγηση φαίνεται όταν σταθείς πάνω της, το αποτέλεσμα φαίνεται δεξιά */}
+                {!ask && t && v !== "ignore" && !colWhy[c.i] && <span className="truncate text-eu-muted text-[length:var(--fs-12)]" title={t.help}>{t.help}</span>}
                 {(() => {
                   const w = colWhy[c.i];
                   if (w?.kind === "hier") return <HierarchyHint help="foreign.columns.hierarchy" parent={(headers[w.link.parent] ?? "").trim() || colName(w.link.parent)} childValues={w.link.childValues} level={w.level} top={w.link.top} paths={w.link.paths} before={w.link.parentValues} />;
@@ -779,20 +797,20 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                   return null;
                 })()}
               </div>
-              <div className="col-span-2 sm:col-span-1 grid gap-2 min-w-0">
+              <div className="col-span-2 sm:col-span-1 grid gap-1 min-w-0">
                 <select aria-label={`Στόχος της στήλης ${colName(c.i)} ${c.h}`} value={ask ? "" : v} onChange={(e) => setTarget(c.i, e.target.value)} className={input}>
                   {ask && <option value="" disabled>Διάλεξε τι είναι…</option>}
                   {TARGETS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((o) => <option key={o.value} value={o.value}>{o.value === "ignore" && usedInCompose.has(c.i) ? "Μόνο στο σύνθετο πεδίο" : o.label}</option>)}</optgroup>)}
                 </select>
                 {(v === "spec" || v === "siteSpec") && !ask && <input aria-label={`Ετικέτα χαρακτηριστικού για τη στήλη ${colName(c.i)}`} value={labels[c.i] ?? ""} onChange={(e) => { const nv = e.target.value; setLabels((l) => ({ ...l, [c.i]: nv })); touch(); }} maxLength={80} placeholder="Ετικέτα, π.χ. Χρώμα" className={`${input} ${(labels[c.i] ?? "").trim() ? "" : "border-eu-red"}`} />}
-                {ask && <div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={() => setTarget(c.i, "spec")}>Χαρακτηριστικό</button><button type="button" className={secondary} onClick={() => setTarget(c.i, "ignore")}>Αγνόηση</button></div>}
+                {ask && <div className="grid grid-cols-[1.4fr_1fr] gap-1"><button type="button" className={`${secondary} px-1!`} onClick={() => setTarget(c.i, "spec")}>Χαρακτηριστικό</button><button type="button" className={`${secondary} px-1!`} onClick={() => setTarget(c.i, "ignore")}>Αγνόηση</button></div>}
               </div>
             </li>
           );
         };
         return (
         <>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start min-w-0">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem] items-start min-w-0">
             <div className="grid gap-4 min-w-0">
               <div role="tablist" aria-label="Αντιστοίχιση" data-help="foreign.tabs" className="flex flex-wrap gap-1 border-b border-eu-line min-w-0">
                 {([["cols", "Στήλες", Columns3, String(all.length)], ["cats", "Κατηγορίες και χαρακτηριστικά", ListChecks, catBadge]] as const).map(([k, l, Icon, n]) => (
@@ -840,12 +858,10 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                   specCellCols={colsOf("specCell").map((i) => (headers[i] ?? "").trim() || colName(i))} />
               </>) : (<>
               <section data-help="foreign.columns" className="rounded-xl border border-eu-line bg-white min-w-0" aria-labelledby="f-cols">
-                <div className="grid gap-1 p-3 md:p-4 border-b border-eu-line">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 id="f-cols" className="m-0 font-heading font-semibold text-eu-ink text-[length:var(--fs-16)]">Τι είναι κάθε στήλη</h3>
-                    <span className="text-eu-ink-3 text-[length:var(--fs-13)] tabular-nums">{shown.length} από {all.length} χρησιμοποιούνται</span>
-                  </div>
-                  <p className="m-0 text-eu-ink-3 text-[length:var(--fs-13)] max-w-[70ch]">Η πρόταση βγαίνει από τον τίτλο της στήλης — άλλαξέ τη όπου χρειάζεται. Στα υπάρχοντα είδη γράφονται <strong className="font-semibold text-eu-ink-2">μόνο τα κενά</strong> πεδία. Δεξιά βλέπεις αμέσως πώς θα βγει το προϊόν.</p>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2 border-b border-eu-line">
+                  <h3 id="f-cols" className="m-0 font-heading font-semibold text-eu-ink text-[length:var(--fs-16)]">Τι είναι κάθε στήλη</h3>
+                  <p className="m-0 min-w-0 flex-1 text-eu-ink-3 text-[length:var(--fs-12)]">Άλλαξε μόνο ό,τι δεν ταιριάζει· δεξιά βλέπεις πώς βγαίνει το προϊόν</p>
+                  <span className="text-eu-ink-3 text-[length:var(--fs-12)] tabular-nums">{shown.length} από {all.length} χρησιμοποιούνται</span>
                 </div>
                 {unsure.size > 0 && (
                   <div data-help="foreign.questions" role="status" className="grid gap-2 border-b border-eu-line bg-eu-yellow/15 px-3 py-2.5 text-eu-ink text-[length:var(--fs-13)]">
@@ -907,26 +923,25 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 );
               })}
 
-              <ComposeBuilder compose={compose} onChange={changeCompose} rows={liveRows} line={composeLine} suggest={suggestCompose}
+              <ComposeBuilder compose={compose} onChange={changeCompose} rows={liveRows} line={composeLine} suggest={suggestCompose} proposal={composeHint}
                 columns={all.map((c) => ({ i: c.i, letter: colName(c.i), title: c.h || "(χωρίς τίτλο)" }))} />
               </>)}
-            </div>
-
-            {livePanel}
-          </div>
 
           <section data-help="foreign.sheet-defaults" className={card} aria-labelledby="f-def">
             <div>
               <h3 id="f-def" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Για όλο το φύλλο</h3>
-              <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Όταν το αρχείο δεν έχει στήλη μάρκας (π.χ. τιμοκατάλογος μίας μάρκας) ή το κελί είναι κενό. Η μάρκα βοηθά να βρεθεί το είδος από τον κωδικό κατασκευαστή και ορίζει τη μάρκα των νέων ειδών. Η κατηγορία ορίζεται στο επόμενο βήμα.</p>
+              <p className="m-0 text-eu-muted text-[length:var(--fs-12)]">Για αρχείο χωρίς στήλη μάρκας ή με κενά κελιά. Η μάρκα βρίσκει το είδος από τον κωδικό κατασκευαστή και μπαίνει στα νέα είδη.</p>
             </div>
             {!colsOf("brand").length && !sheetBrandId && <p className="m-0 flex gap-2 items-start rounded-lg bg-eu-yellow/20 px-3 py-2 text-eu-ink text-[length:var(--fs-13)]"><HelpCircle className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Το αρχείο δεν έχει στήλη μάρκας. Διάλεξε εδώ τη μάρκα όλων των προϊόντων του φύλλου — χωρίς αυτήν τα <strong>νέα είδη</strong> δεν δημιουργούνται. Για ενημέρωση υπαρχόντων δεν χρειάζεται.</span></p>}
-            <div className="grid gap-1 content-start min-w-0 max-w-md"><span className="text-eu-ink-2 font-bold text-[length:var(--fs-13)]">Μάρκα για όλο το φύλλο</span><OptionPicker label="Μάρκα για όλο το φύλλο" options={brandOpts} value={sheetBrandId} onChange={(v) => { setSheetBrandId(v); touch(); }} empty="Καμία (από τη στήλη)" /></div>
-            <label className="grid gap-1 max-w-md">
+            {/* τα δύο πεδία δίπλα δίπλα, δίπλα στην προεπισκόπηση: δεν μένει άδεια λωρίδα κάτω από τις στήλες */}
+            <div className="grid gap-3 sm:grid-cols-2 items-start min-w-0">
+            <div className="grid gap-1 content-start min-w-0"><span className="text-eu-ink-2 font-bold text-[length:var(--fs-13)]">Μάρκα για όλο το φύλλο</span><OptionPicker label="Μάρκα για όλο το φύλλο" options={brandOpts} value={sheetBrandId} onChange={(v) => { setSheetBrandId(v); touch(); }} empty="Καμία (από τη στήλη)" /></div>
+            <label className="grid gap-1 min-w-0">
               <span className="text-eu-ink-2 font-bold text-[length:var(--fs-13)]">Αποθήκευση αντιστοίχισης ως… (προαιρετικό)</span>
               <input value={saveAs} onChange={(e) => setSaveAs(e.target.value)} maxLength={80} placeholder={usedMapping ? usedMapping.name : "π.χ. Τιμοκατάλογος Allwan"} className={input} />
               <span className="text-eu-muted text-[length:var(--fs-12)]">Την επόμενη φορά που θα ανεβάσεις αρχείο με τις ίδιες επικεφαλίδες θα σου προταθεί αυτόματα. Αποθηκεύεται με την προεπισκόπηση.</span>
             </label>
+            </div>
           </section>
 
           {catTab !== "cats" && autoSure.length > 0 && (
@@ -947,13 +962,17 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
               <button type="button" className={primary} disabled={!colsOk} onClick={goValues}>Τιμή &amp; κατηγορία <ArrowRight className="size-4" aria-hidden /></button>
             </span>
           </div>
+            </div>
+
+            {livePanel}
+          </div>
         </>
       );
       })()}
 
       {step === 3 && sheet && (
         <>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start min-w-0">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem] items-start min-w-0">
           <div className="grid gap-4 min-w-0">
           <section data-help="foreign.price" className={card} aria-labelledby="f-price">
             <div>
@@ -1001,7 +1020,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
           <section data-help="foreign.values" className={card} aria-labelledby="f-vals">
             <div>
               <h3 id="f-vals" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">Μάρκες και κατηγορίες του αρχείου</h3>
-              <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Κάθε τιμή του αρχείου με δική μας μάρκα / κατηγορία. Όσα έχουν ίδιο όνομα προεπιλέγονται· ό,τι μείνει χωρίς επιλογή παίρνει την τιμή «για όλο το φύλλο» (αν έχεις ορίσει) ή μένει κενό.</p>
+              <p className="m-0 text-eu-muted text-[length:var(--fs-12)]">Όσα έχουν ίδιο όνομα με δικά μας είναι ήδη διαλεγμένα. Ό,τι μείνει χωρίς επιλογή παίρνει την τιμή «για όλο το φύλλο» ή μένει κενό.</p>
             </div>
             {!colsOf("brand").length && !colsOf("category").length && <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">Δεν αντιστοιχίστηκε στήλη μάρκας ή κατηγορίας — δεν χρειάζεται κάτι εδώ.</p>}
             {[{ kind: "brand" as const, title: "Μάρκες", vals: brandVals, map: brandMap, set: setBrandMap, opts: brandOpts }, { kind: "category" as const, title: "Κατηγορίες", vals: { ...catVals, values: catVals.values.filter((v) => !pathRaws.has(v)) }, map: categoryMap, set: setCategoryMap, opts: catOpts }]
@@ -1009,10 +1028,11 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 <div key={g.kind} className="grid gap-2 min-w-0">
                   <h4 className="m-0 font-bold text-eu-ink text-[length:var(--fs-14)]">{g.title} <span className="text-eu-muted font-normal">· {g.vals.values.length} τιμές{g.vals.values.length ? ` · ${g.vals.values.filter((v) => g.map[v]).length} αντιστοιχισμένες` : ""}</span></h4>
                   {g.vals.many && <p className="m-0 flex gap-2 items-start rounded-lg bg-eu-yellow/20 px-3 py-2 text-eu-ink text-[length:var(--fs-13)]"><AlertTriangle className="size-4 text-eu-navy shrink-0 mt-0.5" aria-hidden />Η στήλη έχει πάνω από 300 διαφορετικές τιμές — μάλλον δεν είναι {g.kind === "brand" ? "μάρκα" : "κατηγορία"}. Έλεγξε την αντιστοίχιση στο βήμα 2.</p>}
-                  <ul className="m-0 p-0 list-none grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
+                  {/* γραμμές πίνακα: η τιμή του αρχείου αριστερά, η δική μας δεξιά */}
+                  <ul className="m-0 p-0 list-none border-y border-eu-line">
                     {g.vals.values.map((v) => (
-                      <li key={v} className="grid gap-1 rounded-lg border border-eu-line p-2 min-w-0">
-                        <span className="font-bold text-eu-ink text-[length:var(--fs-13)] min-w-0 [overflow-wrap:anywhere]">{v}</span>
+                      <li key={v} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-3 border-t border-eu-line py-1 first:border-t-0 min-w-0">
+                        <span className="font-semibold text-eu-ink text-[length:var(--fs-14)] min-w-0 [overflow-wrap:anywhere]">{v}</span>
                         <OptionPicker label={`${g.kind === "brand" ? "Μάρκα" : "Κατηγορία"} για «${v}»`} options={g.opts} value={g.map[v] ?? null} onChange={(id) => { g.set((m) => ({ ...m, [v]: id })); if (g.kind === "category") setValTouched((t) => new Set(t).add(v)); touch(); }} empty="Χωρίς αντιστοίχιση" />
                       </li>
                     ))}
@@ -1020,12 +1040,13 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 </div>
               ))}
           </section>
-          </div>
-          {livePanel}
-          </div>
+          {/* τα κουμπιά δίπλα στην προεπισκόπηση: το επόμενο βήμα φαίνεται χωρίς κύλιση ως το τέλος της */}
           <div className="flex flex-wrap justify-between gap-2">
             <button type="button" className={secondary} onClick={() => setStep(2)}><ArrowLeft className="size-4" aria-hidden /> Στήλες</button>
             <button type="button" className={primary} disabled={!!busy} onClick={preview}>{busy === "plan" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileSpreadsheet className="size-4" aria-hidden />} Προεπισκόπηση</button>
+          </div>
+          </div>
+          {livePanel}
           </div>
           {busy === "plan" && <p role="status" className="m-0 text-eu-ink-3 text-[length:var(--fs-13)]">Βρίσκω τα είδη στο SoftOne και υπολογίζω τις αλλαγές — σε μεγάλα αρχεία μπορεί να πάρει λίγο.</p>}
         </>

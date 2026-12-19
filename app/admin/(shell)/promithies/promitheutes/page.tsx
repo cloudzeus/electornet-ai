@@ -14,13 +14,13 @@ export const dynamic = "force-dynamic";
 /** Όλοι οι προμηθευτές σε μία λίστα, όπως κι αν μας στέλνουν: τι γίνεται τώρα, πού κολλάει, ποιο είναι το επόμενο βήμα. */
 export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await requirePermission("suppliers.read");
-  const [sp, rows] = await Promise.all([searchParams, loadOverview(can(user.permissions, "suppliers.prices"))]);
+  const [sp, { rows, loose }] = await Promise.all([searchParams, loadOverview(can(user.permissions, "suppliers.prices"))]);
   const canWrite = can(user.permissions, "suppliers.write");
   return (
     <>
       <Head title="Προμηθευτές" sub="Κάθε προμηθευτής σε μία γραμμή: πώς μας στέλνει, τι του λείπει, πόσα προβλήματα έχει και ποιο είναι το επόμενο βήμα. Πάτα μια γραμμή για να δεις πού κολλάει η εισαγωγή του."
         action={canWrite && <Link href="/admin/promithies/neo" className={btn("primary")}><Send className="size-4" aria-hidden />Νέο αίτημα</Link>} />
-      <Suppliers rows={rows} canWrite={canWrite} find={typeof sp.q === "string" ? sp.q.slice(0, 80) : ""} />
+      <Suppliers rows={rows} loose={loose} canWrite={canWrite} canImport={can(user.permissions, "catalog.products.write")} find={typeof sp.q === "string" ? sp.q.slice(0, 80) : ""} />
       {canWrite && <Refresh />}
     </>
   );

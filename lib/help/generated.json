@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-18T20:56:56.941Z",
+ "generatedAt": "2026-12-19T09:24:19.711Z",
  "routes": [
   {
    "route": "/admin",
@@ -1431,11 +1431,6 @@
      "hash": "97e50a45",
      "date": "2026-10-30T16:42:53+02:00",
      "text": "Αυτόματες εργασίες, σελίδα Κατηγορίες, έλεγχος XML με SoftOne"
-    },
-    {
-     "hash": "d767cebc",
-     "date": "2026-10-30T16:03:47+02:00",
-     "text": "Κατάλογος: στη βιτρίνα μόνο τα είδη χωρίς «Εξαίρεση Web»"
     }
    ],
    "updatedAt": "2026-11-23T17:10:34+02:00",
@@ -1605,6 +1600,9 @@
    "nav": null,
    "dynamic": false,
    "helpKeys": [
+    "foreign.compose",
+    "foreign.compose-suggest",
+    "foreign.live",
     "foreign.steps",
     "foreign.upload",
     "foreign.media-file",
@@ -1633,11 +1631,19 @@
     "foreign.missing-action",
     "foreign.columns.hierarchy",
     "foreign.columns.content",
+    "foreign.speccell",
+    "foreign.specs.group",
+    "foreign.specs.rest",
+    "foreign.specs.ai",
+    "foreign.specs.overview",
+    "foreign.specs.sources",
+    "foreign.specs.values",
     "hub.summary",
     "hub.rows",
     "hub.diff",
     "hub.run",
-    "hub.retry"
+    "hub.retry",
+    "foreign.specs.meaning"
    ],
    "changes": [
     {
@@ -1649,6 +1655,11 @@
      "hash": "209b09ac",
      "date": "2026-12-11T17:39:48+02:00",
      "text": "Εισαγωγή από άλλο Excel: το δικό μας αρχείο φωτογραφιών πάει μόνο του στον οδηγό πολυμέσων"
+    },
+    {
+     "hash": "678fe6bf",
+     "date": "2026-12-11T13:57:39+02:00",
+     "text": "Κέντρο εισαγωγής: ο πίνακας «Τιμές» δεν ξέρει πια τη σήμανση «Αγνόηση»"
     },
     {
      "hash": "ae5c5e4d",
@@ -1684,11 +1695,6 @@
      "hash": "cc3a831b",
      "date": "2026-12-03T09:21:23+02:00",
      "text": "Κέντρο εισαγωγής: ιστορικό εκτελέσεων και «Επαναφορά» (Task 16)"
-    },
-    {
-     "hash": "1cd477a7",
-     "date": "2026-12-03T09:13:25+02:00",
-     "text": "Επαναφορά παραγωγής στην έκδοση 80eec789 (πριν το Κέντρο εισαγωγής): ο server κόλλησε μετά το deploy"
     }
    ],
    "updatedAt": "2026-12-16T19:50:37+02:00",
@@ -3634,6 +3640,11 @@
    ],
    "changes": [
     {
+     "hash": "9f733bb6",
+     "date": "2026-12-18T22:58:05+02:00",
+     "text": "Προμηθευτές: τα στάδια του feed αθροίζουν στο σύνολο, μακρύ όνομα φαίνεται ολόκληρο"
+    },
+    {
      "hash": "3e192a8b",
      "date": "2026-12-18T22:44:50+02:00",
      "text": "Προμηθευτές: μία λίστα για όλους, με προβλήματα ανά προμηθευτή και «Έλεγξε ξανά»"
@@ -3664,7 +3675,7 @@
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-18T22:44:50+02:00",
+   "updatedAt": "2026-12-18T22:58:05+02:00",
    "shots": {}
   },
   {
@@ -3815,14 +3826,25 @@
    "helpKeys": [
     "suppliers.contacts",
     "suppliers.list",
+    "suppliers.file",
+    "suppliers.file.needs",
+    "suppliers.file.stops",
+    "suppliers.file.product",
     "suppliers.refresh",
     "suppliers.summary",
     "suppliers.filter",
+    "suppliers.loose",
     "suppliers.stages",
+    "suppliers.imports",
     "suppliers.problems",
     "suppliers.recheck"
    ],
    "changes": [
+    {
+     "hash": "9f733bb6",
+     "date": "2026-12-18T22:58:05+02:00",
+     "text": "Προμηθευτές: τα στάδια του feed αθροίζουν στο σύνολο, μακρύ όνομα φαίνεται ολόκληρο"
+    },
     {
      "hash": "3e192a8b",
      "date": "2026-12-18T22:44:50+02:00",
@@ -3834,7 +3856,7 @@
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-18T22:44:50+02:00",
+   "updatedAt": "2026-12-18T22:58:05+02:00",
    "shots": {}
   },
   {
@@ -5530,11 +5552,6 @@
      "hash": "05535dd0",
      "date": "2026-11-17T14:56:33+02:00",
      "text": "Συγχρονισμοί SoftOne ανά 10 λεπτά: εργασία «Τιμές SoftOne» (Τιμή Web, MTREXTRA.NUM04"
-    },
-    {
-     "hash": "d767cebc",
-     "date": "2026-10-30T16:03:47+02:00",
-     "text": "Κατάλογος: στη βιτρίνα μόνο τα είδη χωρίς «Εξαίρεση Web»"
     }
    ],
    "updatedAt": "2026-11-17T14:56:33+02:00",
@@ -6321,6 +6338,12 @@
  ],
  "recent": [
   {
+   "hash": "9f733bb6",
+   "date": "2026-12-18T22:58:05+02:00",
+   "text": "Προμηθευτές: τα στάδια του feed αθροίζουν στο σύνολο, μακρύ όνομα φαίνεται ολόκληρο",
+   "routes": []
+  },
+  {
    "hash": "3e192a8b",
    "date": "2026-12-18T22:44:50+02:00",
    "text": "Προμηθευτές: μία λίστα για όλους, με προβλήματα ανά προμηθευτή και «Έλεγξε ξανά»",
@@ -6622,12 +6645,6 @@
     "/admin/synergates",
     "/admin/synergates/antistoixisi"
    ]
-  },
-  {
-   "hash": "d25eafe4",
-   "date": "2026-12-08T16:33:05+02:00",
-   "text": "Πύλη συνεργατών: «Πορεία ενημερώσεων» με Συγχρονισμός τώρα, σελίδα «Το απόθεμά σας», αναπλήρωση χωρίς παραγγελία για manual",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -7647,6 +7664,9 @@
   "foreign.compose": [
    "components/admin/catalog/ForeignColumns.tsx"
   ],
+  "foreign.compose-suggest": [
+   "components/admin/catalog/ForeignColumns.tsx"
+  ],
   "foreign.live": [
    "components/admin/catalog/ForeignColumns.tsx"
   ],
@@ -8584,6 +8604,18 @@
   "suppliers.bulk": [
    "components/admin/promithies/Board.tsx"
   ],
+  "suppliers.file": [
+   "components/admin/promithies/FileDialog.tsx"
+  ],
+  "suppliers.file.needs": [
+   "components/admin/promithies/FileDialog.tsx"
+  ],
+  "suppliers.file.stops": [
+   "components/admin/promithies/FileDialog.tsx"
+  ],
+  "suppliers.file.product": [
+   "components/admin/promithies/FileDialog.tsx"
+  ],
   "suppliers.new.who": [
    "components/admin/promithies/NewRequest.tsx"
   ],
@@ -8608,7 +8640,13 @@
   "suppliers.filter": [
    "components/admin/promithies/Suppliers.tsx"
   ],
+  "suppliers.loose": [
+   "components/admin/promithies/Suppliers.tsx"
+  ],
   "suppliers.stages": [
+   "components/admin/promithies/Suppliers.tsx"
+  ],
+  "suppliers.imports": [
    "components/admin/promithies/Suppliers.tsx"
   ],
   "suppliers.problems": [

@@ -334,7 +334,7 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
       const rawBrand = cells.find(([t, c]) => t.kind === "brand" && c)?.[1] ?? "";
       const brand = (row.brandId && brandName?.(row.brandId)) || rawBrand;
       for (const f of config.compose) {
-        const v = composeValue(f.parts, line, brand);
+        const v = composeValue(f.parts, line, brand, f.target.kind === "field" && f.target.key === "name");
         if (!v) continue;
         if (f.target.kind === "spec") row.specs[f.target.label] = v; else row.fields[f.target.key] = v;
       }
@@ -731,8 +731,24 @@ export function labelExample(target: string, label: string, sample: string): str
 }
 
 /** Η τιμή ενός σύνθετου πεδίου για μία γραμμή: τα μη κενά κομμάτια με ένα κενό ανάμεσα. */
-export function composeValue(parts: ComposePart[], line: string[], brand: string): string {
-  return parts.map((p) => (p.kind === "col" ? txt(line[p.col]) : p.kind === "brand" ? brand.trim() : p.text.trim())).filter(Boolean).join(" ").replace(/\s+/g, " ");
+const plainOf = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/**
+ * Το `text` γράφει ήδη το `part`: ως ολόκληρες λέξεις (το «LG» δεν είναι μέσα στο «Bulgaria») ή, για κωδικούς (4+ χαρακτήρες με
+ * ψηφίο), και με άλλα διαχωριστικά («AX 410B» = «AX-410-B»).
+ */
+export function saysAlready(text: string, part: string): boolean {
+  const words = (s: string) => ` ${plainOf(s).replace(/[^a-z0-9α-ω]+/g, " ").trim()} `, glued = (s: string) => plainOf(s).replace(/[^a-z0-9α-ω]+/g, "");
+  const p = glued(part);
+  return !!p && (words(text).includes(words(part)) || (p.length >= 4 && /\d/.test(p) && glued(text).includes(p)));
+}
+/**
+ * `once` (σύνθετο όνομα): μάρκα ή στήλη που την γράφει ήδη άλλο κομμάτι της ίδιας γραμμής δεν ξαναγράφεται
+ * («Acme Φούρνος AX-71» + Μάρκα + Μοντέλο → «Acme Φούρνος AX-71»). Το σταθερό κείμενο μένει πάντα.
+ */
+export function composeValue(parts: ComposePart[], line: string[], brand: string, once = false): string {
+  const vals = parts.map((p) => (p.kind === "col" ? txt(line[p.col]) : p.kind === "brand" ? brand.trim() : p.text.trim()));
+  const twice = (i: number) => once && parts[i].kind !== "text" && vals.some((o, j) => j !== i && parts[j].kind !== "text" && saysAlready(o, vals[i]) && (o.length > vals[i].length || j < i));
+  return vals.filter((v, i) => v && !twice(i)).join(" ").replace(/\s+/g, " ");
 }
 
 /**

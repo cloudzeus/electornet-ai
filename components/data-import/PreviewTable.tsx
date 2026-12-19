@@ -8,7 +8,7 @@ import { RowDiffDrawer } from "./RowDiffDrawer";
 import { di, statusColor } from "./tokens";
 
 const PAGE = 100;
-const COLS = "grid-cols-[minmax(0,10rem)_minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,6rem)_2.75rem]";
+const COLS = "grid-cols-[minmax(0,10rem)_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,5rem)_2rem]";
 const written = (r: PreviewRow) => r.groups.filter((g) => g.state !== "skip" && g.state !== "pending" && g.state !== "info" && g.diffs.length);
 
 /**
@@ -44,35 +44,35 @@ export function PreviewTable({ rows, counts, filter, onFilter, renderDrawer, sel
   const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const chip = (f: PreviewFilter, label: string, n: number, dot?: string) => (
     <button key={f} type="button" aria-pressed={filter === f} disabled={!n && filter !== f} onClick={() => { onFilter(f); setPage(0); }}
-      className="inline-flex items-center gap-2 min-h-11 rounded-full border px-3.5 text-[length:var(--fs-14)] font-medium transition-colors aria-pressed:border-[var(--di-accent,var(--primary))] aria-pressed:bg-[var(--di-accent-soft,var(--muted))] enabled:hover:bg-muted/60 disabled:opacity-50">
+      className="inline-flex items-center gap-1.5 min-h-8 rounded-full border px-2.5 text-[length:var(--fs-14)] font-medium transition-colors aria-pressed:border-[var(--di-accent,var(--primary))] aria-pressed:bg-[var(--di-accent-soft,var(--muted))] enabled:hover:bg-muted/60 disabled:opacity-50">
       {dot && <span aria-hidden className="size-2.5 rounded-full" style={{ background: dot }} />}{label}<span className="tabular-nums text-muted-foreground">{n}</span>
     </button>
   );
 
   return (
-    <div data-help="hub.rows" className="grid gap-3 min-w-0">
-      <div className="flex flex-wrap gap-2 items-center" aria-label={L.all}>
+    <div data-help="hub.rows" className="grid gap-2 min-w-0">
+      <div className="flex flex-wrap gap-1.5 items-center" aria-label={L.all}>
         {chip("all", L.all, total)}
         {STATUS_ORDER.map((s) => chip(s, S[s].name, counts[s], statusColor[s]))}
         {counts.highlighted > 0 && chip("highlighted", L.highlighted, counts.highlighted)}
-        <label className="relative flex-[1_1_16rem] min-w-0">
+        <label className="relative flex-[1_1_11rem] min-w-0">
           <span className="sr-only">{L.search}</span>
           <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder={L.search}
-            className="w-full min-h-11 rounded-[10px] border bg-background pl-9 pr-3 text-[length:var(--fs-15)]" />
+            className="w-full min-h-8 rounded-[10px] border bg-background pl-9 pr-3 text-[length:var(--fs-14)]" />
         </label>
       </div>
 
       {sel && onSelect && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 items-center text-[length:var(--fs-14)] text-muted-foreground">
           <span>{fmt(L.selected, { n: sel.size })}</span>
-          <button type="button" className="min-h-11 font-semibold text-[var(--di-accent-ink,var(--primary))] hover:underline" onClick={() => onSelect(new Set([...sel, ...shown.map((r) => r.key)]))}>{L.selectAll}</button>
-          <button type="button" className="min-h-11 font-semibold text-[var(--di-accent-ink,var(--primary))] hover:underline" onClick={() => { const n = new Set(sel); shown.forEach((r) => n.delete(r.key)); onSelect(n); }}>{L.selectNone}</button>
+          <button type="button" className="min-h-6 font-semibold text-[var(--di-accent-ink,var(--primary))] hover:underline" onClick={() => onSelect(new Set([...sel, ...shown.map((r) => r.key)]))}>{L.selectAll}</button>
+          <button type="button" className="min-h-6 font-semibold text-[var(--di-accent-ink,var(--primary))] hover:underline" onClick={() => { const n = new Set(sel); shown.forEach((r) => n.delete(r.key)); onSelect(n); }}>{L.selectNone}</button>
         </div>
       )}
 
       <div className="grid rounded-[14px] border bg-background overflow-hidden min-w-0">
-        <div className={`grid ${COLS} gap-3 px-4 py-2.5 bg-muted/60 text-muted-foreground font-medium text-[length:var(--fs-14)] @max-3xl:hidden`}>
+        <div className={`grid ${COLS} gap-3 px-4 py-1.5 bg-muted/60 text-muted-foreground font-medium text-[length:var(--fs-12)] @max-3xl:hidden`}>
           <span>{L.head.status}</span><span>{L.head.item}</span><span>{L.head.found}</span><span>{L.head.fields}</span><span />
         </div>
         {slice.length === 0 && <p className="m-0 px-4 py-6 text-muted-foreground text-[length:var(--fs-15)]">{L.empty}</p>}
@@ -91,7 +91,7 @@ export function PreviewTable({ rows, counts, filter, onFilter, renderDrawer, sel
                   </label>
                 )}
                 <button type="button" aria-expanded={isOpen} onClick={() => toggle(r.key)}
-                  className={`flex-1 min-w-0 grid ${COLS} gap-3 items-center px-4 py-3 text-left hover:bg-muted/40 @max-3xl:grid-cols-[minmax(0,1fr)_2.75rem] @max-3xl:gap-x-2 @max-3xl:gap-y-1.5 ${sel ? "pl-1" : ""}`}>
+                  className={`flex-1 min-w-0 grid ${COLS} gap-3 items-center px-4 py-1.5 text-left hover:bg-muted/40 @max-3xl:grid-cols-[minmax(0,1fr)_2.75rem] @max-3xl:gap-x-2 @max-3xl:gap-y-1.5 ${sel ? "pl-1" : ""}`}>
                   <span className="@max-3xl:col-start-1 flex flex-wrap gap-1.5 items-center">
                     <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-medium text-[length:var(--fs-14)]">
                       <span aria-hidden className="size-2.5 rounded-full" style={{ background: statusColor[r.status] }} />{S[r.status].name}
@@ -100,11 +100,12 @@ export function PreviewTable({ rows, counts, filter, onFilter, renderDrawer, sel
                   </span>
                   <span className="min-w-0 @max-3xl:col-start-1">
                     <b className="block font-semibold text-foreground text-[length:var(--fs-15)] [overflow-wrap:anywhere]">{r.title}</b>
-                    {r.subtitle && <span className="block text-muted-foreground text-[length:var(--fs-14)] [overflow-wrap:anywhere]">{r.subtitle}</span>}
-                    {(r.highlight || lv.length > 0) && (
-                      <span className="mt-1 flex flex-wrap gap-1.5">
+                    {/* κωδικός και σημάνσεις στην ίδια γραμμή: δύο γραμμές ανά είδος αντί για τρεις */}
+                    {(r.subtitle || r.highlight || lv.length > 0) && (
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {r.subtitle && <span className="text-muted-foreground text-[length:var(--fs-14)] [overflow-wrap:anywhere]">{r.subtitle}</span>}
                         {r.highlight && <span className="inline-flex items-center gap-1 rounded-md px-2 font-semibold text-white text-[length:var(--fs-14)]" style={{ background: di.accent }}><ShoppingCart className="size-3.5" aria-hidden />{r.highlight}</span>}
-                        {lv.map((g) => <span key={g.key} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 text-foreground/80 text-[length:var(--fs-14)]"><Check className="size-3.5" style={{ color: di.ok }} aria-hidden />{g.title}</span>)}
+                        {lv.map((g) => <span key={g.key} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 text-foreground/80 text-[length:var(--fs-12)]"><Check className="size-3" style={{ color: di.ok }} aria-hidden />{g.title}</span>)}
                       </span>
                     )}
                   </span>
@@ -119,7 +120,7 @@ export function PreviewTable({ rows, counts, filter, onFilter, renderDrawer, sel
                     )}
                   </span>
                   <span className="text-muted-foreground text-[length:var(--fs-14)] @max-3xl:col-start-1">{nFields === 0 ? L.noFields : nFields === 1 ? L.oneField : fmt(L.fields, { n: nFields })}</span>
-                  <span className="grid place-items-center size-11 @max-3xl:col-start-2 @max-3xl:row-start-1" aria-hidden>
+                  <span className="grid place-items-center size-8 @max-3xl:col-start-2 @max-3xl:row-start-1" aria-hidden>
                     <ChevronDown className={`size-5 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
                   </span>
                   <span className="sr-only">{isOpen ? L.close : L.open}</span>
