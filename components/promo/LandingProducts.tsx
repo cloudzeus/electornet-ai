@@ -12,14 +12,19 @@ const SORTS: { key: Sort; label: string }[] = [
   { key: "price-desc", label: "Ακριβότερα πρώτα" },
 ];
 const pct = (p: Product) => (p.wasPrice && p.wasPrice > p.price ? (p.wasPrice - p.price) / p.wasPrice : 0);
+/** Πόσα προϊόντα δείχνει κάθε φορά το «δείξε περισσότερα» (2 στήλες στο κινητό, 4 σε υπολογιστή). */
+const PAGE = 24;
 
 /**
- * Τα προϊόντα μιας landing page προσφοράς με φίλτρο κατηγορίας και ταξινόμηση — όλα στη σελίδα, χωρίς νέα φόρτωση.
+ * Τα προϊόντα μιας landing page προσφοράς με φίλτρο κατηγορίας και ταξινόμηση — όλα είναι ήδη εδώ, χωρίς νέα φόρτωση:
+ * φαίνονται τα πρώτα 24 και το «Δείξε περισσότερα» ανοίγει τα επόμενα, ώστε το κινητό να μη γίνεται ατελείωτο σκρολ.
  * Τα πλήκτρα κατηγορίας βγαίνουν από τα ίδια τα προϊόντα (με πλήθος) και εμφανίζονται μόνο όταν υπάρχουν τουλάχιστον δύο κατηγορίες.
  */
 export function LandingProducts({ title, products, cats }: { title?: string; products: Product[]; /** slug υποκατηγορίας → όνομα */ cats: Record<string, string> }) {
   const [cat, setCat] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("discount");
+  // πόσα φαίνονται και για ποιο φίλτρο ισχύουν: μόλις αλλάξει κατηγορία ή ταξινόμηση, η λίστα ξαναρχίζει από την αρχή
+  const [more, setMore] = useState({ fkey: "", n: PAGE });
   const groups = useMemo(() => {
     const m = new Map<string, number>();
     for (const p of products) m.set(p.subcategory, (m.get(p.subcategory) ?? 0) + 1);
@@ -29,6 +34,10 @@ export function LandingProducts({ title, products, cats }: { title?: string; pro
     const list = cat ? products.filter((p) => p.subcategory === cat) : [...products];
     return list.sort((a, b) => (sort === "price-asc" ? a.price - b.price : sort === "price-desc" ? b.price - a.price : pct(b) - pct(a) || a.price - b.price));
   }, [products, cat, sort]);
+  const fkey = `${cat}-${sort}`;
+  const n = more.fkey === fkey ? more.n : PAGE;
+  const visible = shown.slice(0, n);
+  const rest = shown.length - visible.length;
   const saved = shown.reduce((n, p) => n + (p.wasPrice && p.wasPrice > p.price ? p.wasPrice - p.price : 0), 0);
   const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border-2 px-4 min-h-11 font-bold text-[length:var(--fs-14)] whitespace-nowrap transition-colors ${on ? "border-eu-navy bg-eu-navy text-white" : "border-eu-line bg-white text-eu-ink-2 hover:border-eu-navy hover:text-eu-navy"}`;
   return (
@@ -56,7 +65,12 @@ export function LandingProducts({ title, products, cats }: { title?: string; pro
         </div>
       )}
       {/* key: νέα λίστα → τα προϊόντα ξαναμπαίνουν με την κίνησή τους */}
-      <ProductGrid key={`${cat}-${sort}`} products={shown} />
+      <ProductGrid key={fkey} products={visible} />
+      {rest > 0 && (
+        <button type="button" onClick={() => setMore({ fkey, n: n + PAGE })} className="justify-self-center inline-flex items-center rounded-full border-2 border-eu-navy bg-white px-6 min-h-12 font-extrabold text-eu-navy text-[length:var(--fs-15)] hover:bg-eu-chip">
+          Δείξε περισσότερα <span className="font-bold text-eu-ink-3">&nbsp;· ακόμη {rest}</span>
+        </button>
+      )}
     </section>
   );
 }
