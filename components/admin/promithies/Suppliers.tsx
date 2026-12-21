@@ -11,6 +11,7 @@ import type { FileRow, OverviewRow } from "@/lib/suppliers/overview";
 import type { Kind, Stage } from "@/lib/suppliers/overview-core";
 import { Contacts } from "./Contacts";
 import { FileDialog, type FileView } from "./FileDialog";
+import { AskPreview } from "./AskPreview";
 import { LinkSupplier, type PickOne } from "./LinkSupplier";
 import { Tag, VIA } from "./ui";
 
@@ -18,6 +19,7 @@ import { Tag, VIA } from "./ui";
 const SHOWN = 120;
 const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const num = (n: number) => n.toLocaleString("el-GR");
+const NEO = "/admin/promithies/neo?gia=";
 const tiny = "text-eu-ink-3 text-[length:var(--fs-10)]";
 const label = "m-0 mb-1 font-bold text-eu-ink-3 text-[length:var(--fs-10)]";
 const pill = `inline-flex min-h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-eu-blue bg-white px-3 font-semibold text-eu-blue text-[length:var(--fs-11)] transition-colors duration-150 hover:bg-eu-chip ${focusRing}`;
@@ -45,7 +47,7 @@ function Split({ parts, text, thick }: { parts: [number, string][]; text: string
   return <div role="img" aria-label={text} className={`flex gap-0.5 ${thick ? "h-2" : "h-1.5"}`}>{parts.filter(([n]) => n > 0).map(([n, fill], i) => { const s = sx({ flexGrow: n }); return <span key={i} className={`min-w-1 basis-0 rounded-[3px] ${fill} ${s.className}`}>{s.node}</span>; })}</div>;
 }
 
-export function Suppliers({ rows, loose, all, canWrite, canImport, find }: { rows: OverviewRow[]; loose: FileRow[]; all: { id: string; name: string; code: string }[]; canWrite: boolean; canImport: boolean; find: string }) {
+export function Suppliers({ rows, loose, all, canWrite, canImport, find, dueDay, nonce }: { rows: OverviewRow[]; loose: FileRow[]; all: { id: string; name: string; code: string }[]; canWrite: boolean; canImport: boolean; find: string; /** η προεπιλεγμένη προθεσμία του αιτήματος, για την προεπισκόπηση */ dueDay: string; nonce?: string }) {
   const count = (k: State) => rows.filter((r) => r.state === k).length;
   const [state, setState] = useState<State | "all">(find || !count("us") ? "all" : "us");
   const [via, setVia] = useState<Via | "all">("all");
@@ -131,11 +133,11 @@ export function Suppliers({ rows, loose, all, canWrite, canImport, find }: { row
                 </button>
                 <span className="justify-self-end">
                   {!r.act ? <span className={`inline-flex items-center gap-1 ${tiny}`}><CircleCheck className="size-3.5 text-eu-green" aria-hidden />Τίποτα να κάνεις</span>
-                    : r.act.href ? <Link href={r.act.href} className={pill}>{r.act.label}</Link>
+                    : r.act.href ? <Act href={r.act.href} label={r.act.label} supplier={r.name} dueDay={dueDay} nonce={nonce} className={pill} />
                     : <button type="button" onClick={() => setOpen((was) => new Set(was).add(r.id))} className={pill}>{r.act.label}<ChevronDown className="size-3.5" aria-hidden /></button>}
                 </span>
               </div>
-              {on && <Detail row={r} canWrite={canWrite} canImport={canImport} />}
+              {on && <Detail row={r} canWrite={canWrite} canImport={canImport} dueDay={dueDay} nonce={nonce} />}
             </li>
           ); })}
           {!shown.length && !stray.length && <li className="px-3 py-4 text-eu-ink-3 text-[length:var(--fs-12)]">Κανένας προμηθευτής εδώ με αυτά τα φίλτρα.</li>}
@@ -168,7 +170,7 @@ function Stages({ flow }: { flow: Stage[] }) {
   );
 }
 
-function Detail({ row, canWrite, canImport }: { row: OverviewRow; canWrite: boolean; canImport: boolean }) {
+function Detail({ row, canWrite, canImport, dueDay, nonce }: { row: OverviewRow; canWrite: boolean; canImport: boolean; dueDay: string; nonce?: string }) {
   const [seen, setSeen] = useState<Set<string>>(new Set());
   return (
     <div className="grid gap-3 border-t border-eu-line bg-eu-surface py-3 pl-[3.125rem] pr-3">
@@ -193,7 +195,7 @@ function Detail({ row, canWrite, canImport }: { row: OverviewRow; canWrite: bool
                   <button type="button" aria-expanded={on} disabled={!p.rows.length} onClick={() => setSeen((was) => { const next = new Set(was); if (!next.delete(p.key)) next.add(p.key); return next; })} className={`grid min-h-8 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-2 py-1 pl-2.5 text-left text-[length:var(--fs-11)] enabled:hover:bg-eu-surface ${focusRing}`}>
                     <b className="tabular-nums text-[#b3261e] text-[length:var(--fs-13)]">{num(p.n)}</b><span className="text-eu-ink">{p.text}</span>{p.rows.length > 0 && <ChevronDown className={`size-3.5 text-eu-muted transition-transform duration-150 motion-reduce:transition-none ${on ? "rotate-180" : ""}`} aria-hidden />}
                   </button>
-                  {p.act?.href && <Link href={p.act.href} className={`${pill} min-h-6 px-2.5 text-[length:var(--fs-10)]`}>{p.act.label}</Link>}
+                  {p.act?.href && <Act href={p.act.href} label={p.act.label} supplier={row.name} dueDay={dueDay} nonce={nonce} className={`${pill} min-h-6 px-2.5 text-[length:var(--fs-10)]`} />}
                 </div>
                 {on && (
                   <ul className="m-0 grid list-none gap-0.5 pb-2 pl-[3.875rem] pr-2.5">
@@ -326,4 +328,10 @@ function Actions({ file, suppliers, canImport, onDrop, busy }: { file: string; s
       {open && <LinkSupplier file={file} suppliers={suppliers} onClose={() => setOpen(false)} />}
     </>
   );
+}
+
+/** Κουμπί επόμενου βήματος: αν είναι αίτημα προς προμηθευτή, δείχνει πρώτα τι θα φύγει· αλλιώς απλός σύνδεσμος. */
+function Act({ href, label, supplier, dueDay, nonce, className }: { href: string; label: string; supplier: string; dueDay: string; nonce?: string; className: string }) {
+  const id = href.startsWith(NEO) ? href.slice(NEO.length) : null;
+  return id ? <AskPreview supplierId={id} supplier={supplier} href={href} label={label} dueDay={dueDay} nonce={nonce} className={className} /> : <Link href={href} className={className}>{label}</Link>;
 }

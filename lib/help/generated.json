@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-21T06:32:41.151Z",
+ "generatedAt": "2026-12-21T06:40:25.152Z",
  "routes": [
   {
    "route": "/admin",
@@ -25,6 +25,11 @@
     "dash.trend"
    ],
    "changes": [
+    {
+     "hash": "6904d74f",
+     "date": "2026-12-21T08:33:23+02:00",
+     "text": "Κάρτες επισκόπησης: η μεγάλη κυλάει μέσα της αντί να τραβάει τη σειρά"
+    },
     {
      "hash": "fb574a18",
      "date": "2026-12-08T06:41:01+02:00",
@@ -56,7 +61,7 @@
      "text": "Service & εγγυήσεις: ουρά service στη διαχείριση, καρτέλα αιτήματος, εγγυήσεις συσκευών, αιτήματα πελάτη με πορεία, προφίλ με επαγγελματικά στοιχεία και αλλαγή email"
     }
    ],
-   "updatedAt": "2026-12-08T06:41:01+02:00",
+   "updatedAt": "2026-12-21T08:33:23+02:00",
    "shots": {
     "desktop": "/api/help-shot/dashboard-d.jpg",
     "mobile": "/api/help-shot/dashboard-m.jpg"
@@ -6370,6 +6375,12 @@
  ],
  "recent": [
   {
+   "hash": "6904d74f",
+   "date": "2026-12-21T08:33:23+02:00",
+   "text": "Κάρτες επισκόπησης: η μεγάλη κυλάει μέσα της αντί να τραβάει τη σειρά",
+   "routes": []
+  },
+  {
    "hash": "63fe2727",
    "date": "2026-12-04T15:27:07+02:00",
    "text": "Εισαγωγή από άλλο Excel: κατάλογος σε μπλοκ με βήμα «Μετατροπή», προτάσεις κατηγορίας από τις διαδρομές του αρχείου με AI και καλύτερο ταίριασμα κατηγοριών",
@@ -6682,16 +6693,6 @@
    "date": "2026-12-09T06:29:29+02:00",
    "text": "Merge: έλεγχος χαρακτηριστικών (ονόματα με διαφορετικά κεφαλαία) στο v2",
    "routes": []
-  },
-  {
-   "hash": "70f49d5d",
-   "date": "2026-12-09T06:14:07+02:00",
-   "text": "B2B Φάση 2 (βήμα 7): αυτόματη αναπλήρωση από τη μαμά εταιρία",
-   "routes": [
-    "/admin",
-    "/admin/synergates",
-    "/admin/synergates/antistoixisi"
-   ]
   }
  ],
  "helpKeys": {
@@ -8673,6 +8674,9 @@
   ],
   "restock.list": [
    "components/admin/partners/RestockList.tsx"
+  ],
+  "suppliers.ask-preview": [
+   "components/admin/promithies/AskPreview.tsx"
   ],
   "suppliers.list": [
    "components/admin/promithies/Board.tsx",

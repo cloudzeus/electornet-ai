@@ -7,7 +7,7 @@ import { audit } from "@/lib/rbac/audit";
 import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { gapsCached } from "@/lib/suppliers/board";
-import { EMAIL_RE, hasPrices, KINDS, needsFor, SENDS_LABEL, type NeedKind } from "@/lib/suppliers/core";
+import { EMAIL_RE, hasPrices, KIND_LABEL, KINDS, needsFor, recipientsFor, SENDS_LABEL, type NeedKind } from "@/lib/suppliers/core";
 import { addNote, changePlan, closeRequest, createRequests, dueDate, longDay, remind, sendInvite, writeToSupplier, type CreateInput, type Result } from "@/lib/suppliers/requests";
 import { syncSupplierLinks } from "@/lib/suppliers/softone";
 import { finishFacts, finishRequest, previewFinish, type FinishInput } from "@/lib/suppliers/finish";
@@ -97,14 +97,17 @@ export async function remindMany(ids: string[]): Promise<{ sent: number; skipped
 }
 
 /** Το email όπως θα το δει ο συγκεκριμένος προμηθευτής, με τους δικούς του αριθμούς. Δεν στέλνει και δεν γράφει τίποτα. */
-export async function previewInvite(input: { supplierId: string; kinds: string[]; dueDay: string; message: string }): Promise<{ subject: string; html: string; needs: number } | null> {
+export async function previewInvite(input: { supplierId: string; kinds: string[]; dueDay: string; message: string }): Promise<{ subject: string; html: string; needs: number; what: string[]; to: { name: string | null; email: string }[]; due: string } | null> {
   const a = await actor();
-  const s = await db.supplier.findUnique({ where: { id: input.supplierId }, select: { name: true, s1Trdr: true, contacts: { where: { active: true }, take: 1, select: { name: true } } } });
+  const s = await db.supplier.findUnique({ where: { id: input.supplierId }, select: { name: true, s1Trdr: true, contacts: { where: { active: true }, select: { name: true, email: true, sends: true, active: true } } } });
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDay)) return null;
   const g = (await gapsCached()).get(s.s1Trdr) ?? null;
   const needs = needsFor(KINDS.filter((k): k is NeedKind => input.kinds.includes(k)), g);
-  const m = await renderTemplate("supplier-request", { supplier: s.name, contact: s.contacts[0]?.name ?? null, number: "ΑΠ-…", due: longDay(dueDate(input.dueDay)), needs, products: g?.products ?? 0, brands: g?.brands ?? [], message: input.message.trim() || null, sender: a.name, url: "#" });
-  return { subject: m.subject, html: m.html, needs: needs.length };
+  const due = longDay(dueDate(input.dueDay));
+  const m = await renderTemplate("supplier-request", { supplier: s.name, contact: s.contacts[0]?.name ?? null, number: "ΑΠ-…", due, needs, products: g?.products ?? 0, brands: g?.brands ?? [], message: input.message.trim() || null, sender: a.name, url: "#" });
+  // ίδιοι παραλήπτες με την πραγματική αποστολή: ο καθένας παίρνει ό,τι στέλνει (τιμές / φωτογραφίες), αλλιώς όλοι
+  const to = recipientsFor(s.contacts, needs.map((n) => n.kind));
+  return { subject: m.subject, html: m.html, needs: needs.length, what: needs.map((n) => `${KIND_LABEL[n.kind]}${n.count ? ` · ${n.count.toLocaleString("el-GR")}` : ""}`), to: to.map((c) => ({ name: c.name, email: c.email })), due };
 }
 
 export async function saveContact(supplierId: string, c: { id?: string; name: string; email: string; phone: string; sends: string; active: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
