@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { finishSupplierLogin, startSupplierLogin } from "@/lib/suppliers/auth";
-import { addPortalFile, messagePortal, removePortalFile, submitPortal, suggestColleague } from "@/lib/suppliers/portal";
+import { addPortalFile, messagePortal, removePortalFile, setGone, submitPortal, suggestColleague } from "@/lib/suppliers/portal";
 import { answerTrial, checkPhotos, openSheet, sendPlain, setColumn, setEvery, setHeader, submitTrial, undoAnswers, type Which } from "@/lib/suppliers/trials";
 import { placePhotos, removePhotos, submitPhotos } from "@/lib/suppliers/photos";
 import { startFromLink } from "@/lib/suppliers/feed";
@@ -20,6 +20,7 @@ export async function addLink(requestId: string, kind: string, url: string) { re
 export async function removeFile(fileId: string) { return refresh(await removePortalFile(await requireSupplierUser(), fileId)); }
 export async function submit(requestId: string, note: string) { return refresh(await submitPortal(await requireSupplierUser(), requestId, note)); }
 export async function message(requestId: string, text: string) { return refresh(await messagePortal(await requireSupplierUser(), requestId, text)); }
+export async function markGone(requestId: string, code: string, gone: boolean) { return refresh(await setGone(await requireSupplierUser(), String(requestId), String(code), gone !== false)); }
 export async function colleague(requestId: string, c: { name: string; email: string; sends: string }) { return refresh(await suggestColleague(await requireSupplierUser(), requestId, c)); }
 
 // δοκιμή αρχείου: κάθε συνάρτηση του lib/suppliers/trials ελέγχει ότι η δοκιμή είναι του προμηθευτή

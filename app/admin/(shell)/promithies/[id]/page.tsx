@@ -13,6 +13,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { loadCard, whyOf, type Card, type Why } from "@/lib/suppliers/board";
 import { addDays, addWorkingDays, dayOf, hasPrices, KIND_LABEL, mb, photosText, products, turnOf, type NeedKind } from "@/lib/suppliers/core";
 import { mailMode } from "@/lib/suppliers/mail";
+import { goneItems } from "@/lib/suppliers/items";
 import { staffPhotos } from "@/lib/suppliers/photos";
 import { staffTrials, stuckRequests } from "@/lib/suppliers/trials";
 
@@ -26,7 +27,7 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
   const canWrite = can(user.permissions, "suppliers.write"), canPrices = can(user.permissions, "suppliers.prices"), canImport = can(user.permissions, "catalog.products.write");
   const [r, mode, tests, stuckNow] = await Promise.all([loadCard(id), mailMode(), staffTrials(id, canPrices), stuckRequests([id])]);
   if (!r) notFound();
-  const [photos, h] = await Promise.all([staffPhotos(id, r.supplier.s1Trdr), headers()]);
+  const [photos, h, gone] = await Promise.all([staffPhotos(id, r.supplier.s1Trdr), headers(), goneItems(id)]);
   const today = dayOf(new Date()), dueDay = dayOf(r.dueAt), turn = turnOf(r.status), open = turn !== "none";
   const wrote = open && !!r.messages.at(-1)?.fromSupplier;
   const stuck = turn === "supplier" && stuckNow.has(id), why = whyOf({ status: r.status, wrote, call: r.call, uploaded: r.uploaded, stuck });
@@ -69,6 +70,15 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
           </section>
 
           <Photos id={r.id} data={photos} canWrite={canWrite} canUse={canImport} />
+          {gone.length > 0 && (
+            <section data-help="suppliers.gone" className={box}>
+              <h3 className={h3}>Δεν βγαίνουν πια</h3>
+              <p className={`m-0 ${small}`}>Ο προμηθευτής τα σήμανε από τη σελίδα του. Ο κατάλογός μας δεν άλλαξε — αποφασίζουμε εμείς αν θα κατέβουν.</p>
+              <ul className="m-0 grid list-none gap-2 p-0">
+                {gone.map((g) => <li key={g.code} className="flex flex-wrap items-baseline gap-2 rounded-xl border border-eu-line p-3"><b className="font-bold text-eu-ink text-[length:var(--fs-14)]">{g.title}</b><span className="text-eu-muted text-[length:var(--fs-12)]">Κωδ. {g.code}</span></li>)}
+              </ul>
+            </section>
+          )}
           {turn !== "supplier" && testsBox}
           <section data-help="suppliers.talk" className={box}>
             <h3 className={h3}>Συνομιλία</h3>

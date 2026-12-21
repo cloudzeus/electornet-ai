@@ -75,6 +75,31 @@ export async function removePortalFile(u: Who, fileId: string): Promise<Out> {
   return { ok: true };
 }
 
+/**
+ * «Δεν βγαίνει πια»: ο προμηθευτής σημαδεύει μοντέλο που σταμάτησε. ΔΕΝ αγγίζει τον κατάλογο — το κλείσιμο ενός είδους
+ * είναι δική μας απόφαση. Γράφεται ως εγγραφή ελέγχου στο αίτημα (χωρίς νέο πίνακα, όπως και η σύνδεση αρχείου με
+ * προμηθευτή) και η νεότερη εγγραφή ανά κωδικό κερδίζει, ώστε να γίνεται και αναίρεση.
+ */
+export async function setGone(u: Who, requestId: string, code: string, gone: boolean): Promise<Out> {
+  const r = await db.supplierRequest.findFirst({ where: scope(u, requestId), select: { status: true } });
+  if (!r) return GONE;
+  if (!TAKES_FILES.includes(r.status)) return CLOSED;
+  const key = code.trim().slice(0, 40);
+  if (!key) return { ok: false, error: "Άγνωστο προϊόν." };
+  // φρένο για φόρμα που πατιέται σε βρόχο
+  if ((await db.auditLog.count({ where: { action: "suppliers.gone", entityId: requestId } })) >= 500) return { ok: false, error: "Σημειώσατε πολλά προϊόντα μαζί. Γράψτε μας στα μηνύματα." };
+  await audit(null, "suppliers.gone", "SupplierRequest", requestId, undefined, { code: key, gone, by: u.name });
+  return { ok: true };
+}
+
+/** Οι κωδικοί που ο προμηθευτής έχει σημαδέψει ως «δεν βγαίνει πια» — η τελευταία του κίνηση ανά κωδικό. */
+export async function goneCodes(requestId: string): Promise<string[]> {
+  const rows = await db.auditLog.findMany({ where: { action: "suppliers.gone", entityId: requestId }, orderBy: { createdAt: "asc" }, select: { after: true } });
+  const state = new Map<string, boolean>();
+  for (const r of rows) { const a = r.after as { code?: string; gone?: boolean } | null; if (a?.code) state.set(a.code, a.gone !== false); }
+  return [...state].filter(([, on]) => on).map(([code]) => code);
+}
+
 /** `title`: τι υπέβαλε, όταν δεν το λέει το «Υπέβαλε 1 αρχείο» (έλεγχος αρχείου, φωτογραφίες). */
 export async function submitPortal(u: Who, id: string, note: string, title?: string): Promise<Out> {
   const text = note.trim().slice(0, 4000);

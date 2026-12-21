@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import type { ItemLine } from "./core";
+import { goneCodes } from "./portal";
 
 /**
  * Ο κατάλογος ενός προμηθευτή, ένα προϊόν ανά γραμμή, για τη σελίδα του: τι έχουμε και τι λείπει. Ίδια όρια και ίδιο
@@ -22,4 +23,16 @@ export async function supplierItems(trdr: number, take = 500): Promise<{ lines: 
     ORDER BY (coalesce(m.n, 0) >= 3 AND coalesce(m.side, 0) >= 800 AND length(coalesce(p."description", '')) >= 120 AND coalesce(s.n, 0) >= 5), b."name" NULLS LAST, p."title"
     LIMIT ${take}`;
   return { lines: rows.map((r) => ({ code: r.code, title: r.title, brand: r.brand, barcode: r.barcode, photos: r.photos, side: r.side, specs: r.specs, text: r.text })), total: rows[0]?.total ?? 0 };
+}
+
+/** Όσα ο προμηθευτής σήμανε «δεν βγαίνει πια», με το όνομά τους — για το προσωπικό, στο αίτημα. */
+export async function goneItems(requestId: string): Promise<{ code: string; title: string }[]> {
+  const codes = await goneCodes(requestId);
+  if (!codes.length) return [];
+  const rows = await db.$queryRaw<{ code: string; title: string }[]>`
+    SELECT i."code", coalesce(p."title", i."name", i."code") AS title
+    FROM "S1Item" i LEFT JOIN "Product" p ON p."erpCode" = i."mtrl"::text
+    WHERE i."code" = ANY(${codes}::text[]) ORDER BY 2`;
+  const known = new Map(rows.map((r) => [r.code, r.title]));
+  return codes.map((code) => ({ code, title: known.get(code) ?? code }));
 }
