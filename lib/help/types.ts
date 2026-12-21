@@ -7,7 +7,7 @@
  */
 
 /** Ένα σημείο της σελίδας (component) — ίδιο κλειδί με το `data-help="…"` στο UI, για «Δείξε μου». */
-/** `shot` = αρχείο στο help-shots/ χωρίς κατάληξη, για σημεία που φαίνονται μόνο σε παράθυρο (δεν τα πιάνει το help:shots). */
+/** `shot` = αρχείο στο help-shots/ χωρίς κατάληξη — πρέπει να τελειώνει σε `-d` ή `-m`, αλλιώς το /api/help-shot το κόβει, για σημεία που φαίνονται μόνο σε παράθυρο (δεν τα πιάνει το help:shots). */
 export interface HelpPart { key: string; title: string; text: string; shot?: string }
 /** Video-ξενάγηση: `file` = όνομα χωρίς κατάληξη. */
 export interface HelpVideo { file: string; title: string; seconds: number }
