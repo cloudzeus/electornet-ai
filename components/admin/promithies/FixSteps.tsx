@@ -20,9 +20,9 @@ const go = `${btn} bg-eu-navy text-white hover:bg-eu-navy/90 disabled:opacity-60
 const soft = `${btn} border border-eu-line bg-white text-eu-ink-2 hover:text-eu-ink disabled:opacity-60`;
 type Msg = { step: number; ok: boolean; text: string };
 
-function Step({ no, title, done, doneText, msg, children }: { no: number; title: string; done: boolean; doneText: string; msg: Msg | null; children?: React.ReactNode }) {
+function Step({ no, title, done, doneText, msg, help, children }: { no: number; title: string; done: boolean; doneText: string; msg: Msg | null; help?: string; children?: React.ReactNode }) {
   return (
-    <section className={`grid gap-1.5 rounded-xl border p-2.5 ${done ? "border-[#bfe0c8] bg-[#f3faf5]" : "border-[#f0d9ab] bg-[#fffaf0]"}`}>
+    <section data-help={help} className={`grid gap-1.5 rounded-xl border p-2.5 ${done ? "border-[#bfe0c8] bg-[#f3faf5]" : "border-[#f0d9ab] bg-[#fffaf0]"}`}>
       <h4 className="m-0 flex items-center gap-1.5 font-bold text-eu-ink text-[length:var(--fs-12)]">
         <span className={`inline-grid size-4 place-items-center rounded-full font-bold text-white text-[length:var(--fs-10)] ${done ? "bg-[#3f9a5e]" : "bg-[#c9861a]"}`}>{done ? <Check className="size-3" aria-hidden /> : no}</span>
         {title}
@@ -96,7 +96,7 @@ export function FixSteps({ productId, canWrite, shots, photosOk, onShotsChanged 
         )}
       </Step>
 
-      <Step no={2} title="Χαρακτηριστικά" done={specsOk} doneText="περασμένα" msg={msg}>
+      <Step no={2} title="Χαρακτηριστικά" done={specsOk} doneText="περασμένα" msg={msg} help="suppliers.fix-specs">
         {!state ? <p className={`m-0 flex items-center gap-1.5 ${tiny}`}><Loader2 className="size-3.5 animate-spin" aria-hidden />Κοιτάζω τι υπάρχει…</p> : (
           <>
             {pend.length > 0 && <>

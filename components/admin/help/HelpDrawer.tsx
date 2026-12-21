@@ -76,6 +76,10 @@ export function HelpDrawer() {
                           <span className="grid gap-0.5 min-w-0">
                             <span className="flex items-center gap-2"><b className="text-eu-ink text-[length:var(--fs-14)] flex-1">{p.title}</b><button type="button" onClick={() => { close(); setTimeout(() => showHelpPart(p), 150); }} className="shrink-0 rounded-full px-2 h-7 font-bold text-eu-blue text-[length:var(--fs-12)] hover:bg-white">Δείξε μου</button></span>
                             <span className="text-eu-ink-2 text-[length:var(--fs-13)] leading-snug">{p.text}</span>
+                            {p.shot && <a href={`/api/help-shot/${p.shot}.jpg`} target="_blank" rel="noreferrer" className="mt-1 block overflow-hidden rounded-lg border border-eu-line">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={`/api/help-shot/${p.shot}.jpg`} alt={p.title} loading="lazy" className="block w-full" />
+                            </a>}
                           </span>
                         </li>
                       ))}
