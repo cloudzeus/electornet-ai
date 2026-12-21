@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Camera, Check, Eye, Loader2, PencilLine, ScanSearch, Sparkles, Wand2 } from "lucide-react";
+import { Camera, Check, Eye, Loader2, PencilLine, ScanSearch, Wand2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FixSteps } from "./FixSteps";
 import { ProductPeek } from "@/components/admin/catalog/ProductPeek";
 import type { ProductImageDTO } from "@/lib/catalog/product-images";
-import { aiCopy, findPhotos, findSpecs, productShots, similarTo } from "@/app/admin/(shell)/promithies/actions";
+import { findPhotos, findSpecs, productShots, similarTo } from "@/app/admin/(shell)/promithies/actions";
 import { focusRing } from "@/components/synergaton/ui";
 import { itemMisses, MISS_LABEL, missCount, type ItemLine, type Miss } from "@/lib/suppliers/core";
 
@@ -86,10 +86,9 @@ export function SupplierProducts({ data, canImport }: { data: { lines: Line[]; t
                 ))}
                 <td className="px-2 py-1.5">
                   <span className="flex flex-wrap items-center justify-end gap-1">
-                    {canImport && m.photos && <button type="button" disabled={!!busy} onClick={() => run(l.id, "ph", "Αναζήτηση φωτογραφιών", () => findPhotos(l.id))} className={act}>{busy === `${l.id}:ph` ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Camera className="size-3" aria-hidden />}Βρες φωτογραφίες</button>}
-                    {canImport && m.specs && <button type="button" disabled={!!busy} onClick={() => run(l.id, "sp", "Αναζήτηση χαρακτηριστικών", () => findSpecs(l.id))} className={act}>{busy === `${l.id}:sp` ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Wand2 className="size-3" aria-hidden />}Βρες χαρακτηριστικά</button>}
-                    {canImport && m.text && <button type="button" disabled={!!busy} onClick={() => run(l.id, "copy", "✦ Περιγραφή από το AI", () => aiCopy(l.id))} className={act}>{busy === `${l.id}:copy` ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Sparkles className="size-3" aria-hidden />}Γράψε περιγραφή</button>}
-                    {canImport && <button type="button" disabled={!!busy} onClick={() => run(l.id, "near", "≈ Όμοια προϊόντα (pgvector)", () => similarTo(l.id))} className={act}>{busy === `${l.id}:near` ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <ScanSearch className="size-3" aria-hidden />}Όμοια</button>}
+                    {canImport && m.photos && <button type="button" disabled={!!busy} onClick={() => run(l.id, "ph", "Αναζήτηση φωτογραφιών — διάλεξέ τες στο «Διόρθωσέ το εδώ»", () => findPhotos(l.id))} className={act}>{busy === `${l.id}:ph` ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Camera className="size-3" aria-hidden />}Βρες φωτογραφίες</button>}
+                    {canImport && m.specs && <button type="button" disabled={!!busy} onClick={() => run(l.id, "sp", "Αναζήτηση χαρακτηριστικών — έγκρινέ τα στο «Διόρθωσέ το εδώ»", () => findSpecs(l.id))} className={act}>{busy === `${l.id}:sp` ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Wand2 className="size-3" aria-hidden />}Βρες χαρακτηριστικά</button>}
+                                        {canImport && <button type="button" disabled={!!busy} onClick={() => run(l.id, "near", "≈ Όμοια προϊόντα (pgvector)", () => similarTo(l.id))} className={act}>{busy === `${l.id}:near` ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <ScanSearch className="size-3" aria-hidden />}Όμοια</button>}
                     {canImport && <button type="button" onClick={() => openFix(l)} className={`${act} border-eu-blue font-bold text-eu-blue`}><PencilLine className="size-3" aria-hidden />Διόρθωσέ το εδώ</button>}
                     <button type="button" onClick={() => setPeek(l)} className={act}><Eye className="size-3" aria-hidden />Προεπισκόπηση</button>
                     <Link href={`/admin/catalog/${l.id}`} className={act}>Άνοιξε το προϊόν</Link>

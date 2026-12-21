@@ -280,10 +280,6 @@ export async function findSpecs(productId: string): Promise<{ ok: boolean; text:
     ? { ok: true, text: `${r.run.suggestions || specs} προτάσεις χαρακτηριστικών${where ? ` από ${where}` : ""}. Τις εγκρίνεις στην καρτέλα του προϊόντος.` }
     : { ok: false, text: "Οι πηγές μας δεν έδωσαν χαρακτηριστικά για αυτό το προϊόν." };
 }
-export async function aiCopy(productId: string): Promise<{ ok: boolean; text: string }> {
-  const r = await draftCopyAction(String(productId));
-  return "error" in r ? { ok: false, text: r.error } : { ok: true, text: `${r.short}\n\n${r.long}` };
-}
 export async function similarTo(productId: string): Promise<{ ok: boolean; text: string }> {
   await requirePermission("catalog.products.read");
   const r = await likeThis(String(productId));
@@ -297,4 +293,11 @@ export async function productShots(productId: string) {
   await requirePermission("catalog.products.read");
   const { listProductImages } = await import("@/lib/catalog/product-images");
   return listProductImages(String(productId));
+}
+
+/** Ποια προτεινόμενα χαρακτηριστικά χωράνε στην ομάδα του είδους στο SoftOne και ποια μένουν μόνο στο site. */
+export async function specFitAction(productId: string, keys: string[]) {
+  await requirePermission("catalog.products.read");
+  const { specFit } = await import("@/lib/suppliers/spec-fit");
+  return specFit(String(productId), keys.slice(0, 120));
 }
