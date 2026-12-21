@@ -26,7 +26,7 @@ export async function Shell({ on, children }: { on: "aitimata" | "odigos" | "eis
           </nav>
         </div>
       </header>
-      <main id="main" className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6 sm:py-10">{children}</main>
+      <main id="main" className="eu-portal mx-auto grid max-w-6xl gap-5 px-4 py-5 sm:px-6 sm:py-7">{children}</main>
     </>
   );
 }

@@ -71,16 +71,16 @@ export function TestBoard({ t, base }: { t: Trial; base: string }) {
 
   const col = t.feed ? "πεδίο" : "στήλη", sheets = t.sheets.filter((s) => s.rows || s.name === t.sheet);
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
       <p role="status" className="sr-only">{said && `${said} ${t.ready} από τα ${t.total} είναι έτοιμα.`}</p>
-      <div className="grid min-w-0 gap-6">
+      <div className="grid min-w-0 gap-4">
         {err && <div ref={errRef} tabIndex={-1} className="outline-none"><Callout tone="bad" title={err} /></div>}
         {t.problem ? (
           <Callout tone="warn" title={t.problem === "no-key" ? `Δεν βρήκαμε ${col} με barcode ή κωδικό μοντέλου` : t.feed ? "Δεν βρήκαμε προϊόντα στο XML" : "Δεν βρήκαμε προϊόντα σε αυτό το φύλλο"} action={<><a href={`/api/promitheftes/excel?id=${t.requestId}`} className={btn("secondary", "sm")}><Download className="size-4" aria-hidden />Excel με τα προϊόντα σας</a>{t.open && <button type="button" disabled={busy} onClick={() => run("plain", () => testPlain(t.id), "Το αρχείο μπήκε στο αίτημα.", () => router.push(`${base}/aitima/${t.requestId}`))} className={btn("ghost", "sm")}>{doing === "plain" && <Loader2 className="size-4 animate-spin" aria-hidden />}Στείλτε το χωρίς έλεγχο</button>}</>}>
             <p>{t.feed ? "Δείξτε μας από κάτω ποιο πεδίο το έχει. Αν δεν υπάρχει στο XML σας, συμπληρώστε το δικό μας Excel." : <>{sheets.length > 1 ? "Διαλέξτε άλλο φύλλο, ή δείξτε μας από κάτω ποια στήλη το έχει." : "Δείξτε μας από κάτω ποια στήλη το έχει, ή σε ποια γραμμή είναι οι τίτλοι."} Χρειαζόμαστε κάθε προϊόν σε μία γραμμή. Αν τα δικά σας είναι σε στήλες, είναι πιο εύκολο να συμπληρώσετε το δικό μας Excel.</>}</p>
           </Callout>
         ) : (
-          <Card className="grid gap-4 p-4 sm:p-6">
+          <Card className="grid gap-4 p-4 sm:p-4">
             <div className="grid gap-1">
               <p className="m-0 font-heading font-extrabold tabular-nums text-eu-ink text-[length:var(--fs-28)] leading-tight">{n(t.ready)} από τα {n(t.total)} έτοιμα</p>
               <p className="m-0 max-w-[65ch] text-eu-ink-2 text-[length:var(--fs-16)]">{t.ready === t.total ? "Όλα μπορούν να ανέβουν." : [t.fix ? `${t.fix === 1 ? "Ένα γίνεται έτοιμο" : `${n(t.fix)} γίνονται έτοιμα`} αν δεχτείτε τις προτάσεις μας.` : "", t.ask ? `${t.ask === 1 ? "Ένα χρειάζεται" : `${n(t.ask)} χρειάζονται`} κάτι που μόνο εσείς ξέρετε.` : ""].filter(Boolean).join(" ")}{t.total > t.known ? ` ${t.total - t.known === 1 ? "Ένα είναι νέο" : `${n(t.total - t.known)} είναι νέα`} για το euronics.gr.` : ""}</p>
@@ -117,10 +117,10 @@ export function TestBoard({ t, base }: { t: Trial; base: string }) {
         </details>
       </div>
 
-      <aside id="ypovoli" className="grid scroll-mt-4 gap-6 lg:sticky lg:top-6">
+      <aside id="ypovoli" className="grid scroll-mt-4 gap-4 lg:sticky lg:top-6">
         {done != null && <Callout tone="good" title={`Στείλατε ${products(done)}`}>Τα ελέγχουμε και θα σας γράψουμε αν λείπει κάτι.{left > 0 ? ` ${left === 1 ? "Το ένα που μένει σας περιμένει εδώ." : `Τα ${n(left)} που μένουν σας περιμένουν εδώ.`}` : ""}</Callout>}
         {t.open && !t.problem && (
-          <Card className="grid gap-4 p-4 sm:p-5">
+          <Card className="grid gap-4 p-4 sm:p-4">
             <div className="grid gap-1"><h2 className={h2}>{t.toSend ? "Στείλτε όσα είναι έτοιμα" : t.sent ? "Τα έτοιμα έφυγαν" : "Δεν υπάρχουν ακόμη έτοιμα"}</h2><p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">{t.toSend ? (left ? `${left === 1 ? "Το ένα που μένει σας περιμένει" : `Τα υπόλοιπα ${n(left)} μένουν`} εδώ και ${left === 1 ? "το" : "τα"} στέλνετε αργότερα.` : "Φεύγουν όλα μαζί.") : t.sent ? `Έχετε στείλει ${products(t.sent)}.` : "Απαντήστε σε όσα ζητούν απόφαση και ξαναδείτε εδώ."}</p></div>
             {t.toSend > 0 && <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); run("submit", () => testSubmit(t.id, note), "Τα προϊόντα στάλθηκαν.", (r) => { setDone(r.count ?? 0); setNote(""); }); }}>
               <label className="grid gap-1.5 font-bold text-eu-ink text-[length:var(--fs-15)]">Μήνυμα (προαιρετικό)<textarea rows={2} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="π.χ. Οι τιμές ισχύουν από 1 Ιανουαρίου." className={`${inputCls()} py-3`} /></label>
@@ -130,9 +130,9 @@ export function TestBoard({ t, base }: { t: Trial; base: string }) {
             <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">{t.feed ? "Με τις διορθώσεις σας μέσα, για να τις περάσετε στο σύστημά σας." : t.changed ? `Το αρχείο σας με ${t.changed === 1 ? "1 αλλαγή χρωματισμένη" : `${n(t.changed)} αλλαγές χρωματισμένες`}, για να το κρατήσετε.` : "Μόλις δεχτείτε διορθώσεις, θα τις βρείτε εκεί χρωματισμένες."}</p>
           </Card>
         )}
-        {t.live && <Card className="grid gap-3 p-4 sm:p-5"><label className="grid gap-1.5 font-bold text-eu-ink text-[length:var(--fs-15)]">Κάθε πότε αλλάζει το XML σας;<select value={t.every ?? ""} disabled={busy || !t.open} onChange={(e) => { const v = e.target.value; if (v) run("every", () => testEvery(t.id, v), "Το σημειώσαμε."); }} className={inputCls()}><option value="" disabled>Διαλέξτε</option>{Object.entries(EVERY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">Μόλις ελέγξουμε την πρώτη αποστολή, θα το διαβάζουμε μόνοι μας.</p></Card>}
+        {t.live && <Card className="grid gap-3 p-4 sm:p-4"><label className="grid gap-1.5 font-bold text-eu-ink text-[length:var(--fs-15)]">Κάθε πότε αλλάζει το XML σας;<select value={t.every ?? ""} disabled={busy || !t.open} onChange={(e) => { const v = e.target.value; if (v) run("every", () => testEvery(t.id, v), "Το σημειώσαμε."); }} className={inputCls()}><option value="" disabled>Διαλέξτε</option>{Object.entries(EVERY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">Μόλις ελέγξουμε την πρώτη αποστολή, θα το διαβάζουμε μόνοι μας.</p></Card>}
         {t.preview && (
-          <Card className="grid gap-4 p-4 sm:p-5">
+          <Card className="grid gap-4 p-4 sm:p-4">
             <h2 className={h2}>Έτσι θα φαίνεται</h2>
             <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-4">
               <div className="grid aspect-square place-items-center overflow-hidden rounded-xl border border-eu-line bg-white p-1.5">{t.preview.photos[0] || t.preview.shopPhoto ? <Photo src={t.preview.photos[0]?.url ?? t.preview.shopPhoto!} alt="" /> : <ImageOff className="size-7 text-eu-muted" aria-label="Χωρίς φωτογραφία" />}</div>

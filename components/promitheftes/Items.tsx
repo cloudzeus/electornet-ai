@@ -37,7 +37,7 @@ export function Items({ lines, total, photosHref }: { lines: ItemLine[]; total: 
   );
 
   return (
-    <Card className="grid gap-4 p-4 sm:p-5" data-help="portal.items">
+    <Card className="grid gap-4 p-4 sm:p-4" data-help="portal.items">
       <div className="grid gap-1">
         <h2 className="m-0 font-heading font-extrabold text-eu-ink text-[length:var(--fs-18)]">Τα προϊόντα σας, ένα‑ένα</h2>
         <p className="m-0 text-eu-ink-3 text-[length:var(--fs-15)]">Ό,τι έχουμε σήμερα στο euronics.gr από εσάς. Τα κίτρινα είναι αυτά που σας ζητάμε — τα ίδια ακριβώς θα βρείτε και στο Excel. Την <b>τιμή χονδρικής και τη διαθεσιμότητα</b> τις ζητάμε για όλα, στο Excel.</p>

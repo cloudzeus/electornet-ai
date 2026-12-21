@@ -36,23 +36,23 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
       {fix && <Callout tone="warn" title={`Χρειάζεται μία διόρθωση μέχρι ${longDay(r.dueAt)}`}><p className="whitespace-pre-wrap break-words">{fix}</p></Callout>}
       {sent && <Callout tone="good" title="Ευχαριστούμε, τα λάβαμε">Τα ελέγχουμε και θα σας γράψουμε αν λείπει κάτι. Έχετε κι άλλο αρχείο; Ανεβάστε το από κάτω και υποβάλετε ξανά.</Callout>}
       {r.message && r.canUpload && !sent && !fix && <Callout tone="info" title={r.owner ? `Μήνυμα από ${r.owner}` : "Μήνυμα από την Euronics"}><p className="whitespace-pre-wrap break-words">{r.message}</p></Callout>}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="grid gap-6">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="grid gap-4">
         <RequestBox id={r.id} base={base} photos={photos} tests={r.tests.map((t) => ({ id: t.id, kind: t.kind, name: t.name, sheet: r.tests.filter((x) => x.name === t.name).length > 1 ? t.sheet : null, total: t.total, ready: t.ready, sent: (t.sentRows as number[]).length }))} needs={r.needs} canUpload={r.canUpload} sent={sent} fresh={r.fresh} files={r.files.map((f) => ({ id: f.id, kind: f.kind, name: f.name, size: f.size, url: f.url, byName: f.byName, rows: f.rows, mine: r.canRemove && !f.staffId }))} />
           {items.total > 0 && <Items lines={items.lines} total={items.total} photosHref={`${base}/aitima/${r.id}/fotografies`} />}
         </div>
-        <div className="grid gap-6">
-          <Card className="grid gap-4 p-4 sm:p-5">
+        <div className="grid gap-4">
+          <Card className="grid gap-4 p-4 sm:p-4">
             <h2 className={h2}>Μηνύματα</h2>
             {r.messages.length > 0 && <ol className="m-0 grid list-none gap-3 p-0">{r.messages.map((m) => <li key={m.id} className={`max-w-[90%] rounded-2xl p-3 ${m.fromSupplier ? "justify-self-end bg-eu-chip" : "bg-eu-surface-2"}`}><p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]"><b className="text-eu-ink">{m.authorName}</b>, {fmtDateTime(m.createdAt)}</p><p className="m-0 mt-1 whitespace-pre-wrap break-words text-[length:var(--fs-16)]">{m.text}</p></li>)}</ol>}
             {r.status !== "done" ? <MessageForm id={r.id} /> : <p className="m-0 text-eu-ink-3 text-[length:var(--fs-15)]">Το αίτημα έκλεισε. Αν αλλάξει κάτι, απαντήστε στο τελευταίο μας email.</p>}
           </Card>
-          <Card className="grid gap-3 p-4 sm:p-5">
+          <Card className="grid gap-3 p-4 sm:p-4">
             <h2 className={h2}>Ποιος στέλνει τι</h2>
             <ul className="m-0 grid list-none gap-2 p-0">{r.colleagues.map((c) => <li key={c.id} className="text-[length:var(--fs-15)]"><b className="break-all">{c.name ?? c.email}</b>: <span className="text-eu-ink-3">{SENDS_LABEL[c.sends]?.toLowerCase()}{c.active ? "" : ", περιμένει έγκριση"}</span></li>)}</ul>
             <ColleagueForm id={r.id} />
           </Card>
-          <Card className="grid gap-3 p-4 sm:p-5">
+          <Card className="grid gap-3 p-4 sm:p-4">
             <h2 className={h2}>Στείλτε τα όπως σας βολεύει</h2>
             <p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">Excel, XML, φάκελος με φωτογραφίες ή PIM. Ο οδηγός λέει τι να κάνετε σε κάθε περίπτωση.</p>
             <Link href={`${base}/odigos`} className={`${btn("secondary")} justify-self-start`}><BookOpen className="size-5" aria-hidden />Οδηγός αρχείων</Link>

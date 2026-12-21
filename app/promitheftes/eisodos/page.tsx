@@ -43,7 +43,7 @@ export default async function SupplierLoginPage({ searchParams }: { searchParams
   return (
     <Shell on="eisodos">
       <div className="mx-auto grid w-full max-w-[40rem] items-start gap-x-14 gap-y-8 lg:max-w-none lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div className="grid gap-6">
+        <div className="grid gap-4">
           <div className="grid gap-3">
             <h1 className="m-0 font-heading font-extrabold text-eu-ink text-[length:var(--fs-36)] leading-tight">Καλώς ήρθατε</h1>
             <p className="m-0 max-w-[56ch] text-eu-ink-2 text-[length:var(--fs-17)] leading-relaxed">

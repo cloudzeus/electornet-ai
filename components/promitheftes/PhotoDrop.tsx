@@ -132,7 +132,7 @@ export function PhotoDrop({ up, compact }: { up: Upload; compact: boolean }) {
   const [over, setOver] = useState(false);
   const drop = { onDragOver: (e: DragEvent) => { e.preventDefault(); setOver(true); }, onDragLeave: () => setOver(false), onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); void up.take(dropped(e.dataTransfer)); } };
   return (
-    <section {...drop} aria-label="Ανέβασμα φωτογραφιών" className={`grid gap-4 rounded-2xl border-2 border-dashed p-4 transition-colors duration-150 sm:p-6 ${focusRing} ${over ? "border-eu-blue bg-eu-chip" : "border-[#b9c9e8] bg-white"}`}>
+    <section {...drop} aria-label="Ανέβασμα φωτογραφιών" className={`grid gap-4 rounded-2xl border-2 border-dashed p-4 transition-colors duration-150 sm:p-4 ${focusRing} ${over ? "border-eu-blue bg-eu-chip" : "border-[#b9c9e8] bg-white"}`}>
       {up.at ? <UploadState up={up} /> : (
         <div className={`grid gap-3 ${compact ? "" : "justify-items-center py-4 text-center sm:py-8"}`}>
           {!compact && <ImagePlus className="size-10 text-eu-blue" aria-hidden />}

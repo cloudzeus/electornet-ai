@@ -23,7 +23,7 @@ export default async function SupplierPhotosPage({ params }: { params: Promise<{
         <PageHead title="Φωτογραφίες" sub="Ανεβάστε έναν ολόκληρο φάκελο. Βρίσκουμε μόνοι μας σε ποιο προϊόν πάει η καθεμία, από το barcode ή το μοντέλο στο όνομα του αρχείου." action={waiting ? <Badge>{photosText(waiting)} χωρίς υποβολή</Badge> : v.groups.length ? <Badge tone="good">Στάλθηκαν</Badge> : undefined} />
       </div>
       <PhotoBoard id={id} v={v} names={
-        <Card className="grid gap-3 p-4 sm:p-5">
+        <Card className="grid gap-3 p-4 sm:p-4">
           <h2 className="m-0 font-heading font-extrabold text-eu-ink text-[length:var(--fs-18)]">Πώς να τις ονομάσετε</h2>
           <p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">Barcode ή μοντέλο, κάτω παύλα και αριθμός. Η πρώτη είναι η κύρια.</p>
           <ul className="m-0 grid list-none gap-2 p-0">{["WM8014_1.jpg", "5200000000016_2.jpg"].map((x) => <li key={x} className="flex items-center gap-2 rounded-lg bg-eu-surface px-3 py-2 font-mono text-eu-ink text-[length:var(--fs-14)]"><FileImage className="size-4 shrink-0 text-eu-blue" aria-hidden />{x}</li>)}</ul>

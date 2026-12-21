@@ -35,7 +35,7 @@ export function ProductPreview({ v, base }: { v: PreviewView; base: string }) {
   const none = (text: string) => <p className="m-0 px-2 py-1.5 font-bold text-[#8a5a0f] text-[length:var(--fs-15)]">{text}</p>;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-4">
       <Card className="flex flex-wrap items-center justify-between gap-3 p-3 sm:px-5">
         <nav aria-label="Άλλο προϊόν" className="flex min-w-0 items-center gap-1">
           {to(at - 1) ? <Link href={to(at - 1)!} aria-label="Προηγούμενο προϊόν" className={btn("ghost", "sm")}><ChevronLeft className="size-5" aria-hidden /></Link> : <span className="size-11" />}
@@ -46,11 +46,11 @@ export function ProductPreview({ v, base }: { v: PreviewView; base: string }) {
       </Card>
       {v.open > 0 && <Callout tone="warn" title={v.open === 1 ? "Αυτό το προϊόν έχει κάτι που περιμένει απάντηση" : `Αυτό το προϊόν έχει ${v.open} σημεία που περιμένουν απάντηση`} action={<Link href={back} className={btn("ghost", "sm")}><Pencil className="size-4" aria-hidden />Στις διορθώσεις</Link>} />}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <section aria-label="Πώς θα φαίνεται στο κατάστημα" className="grid min-w-0 gap-6 lg:order-2">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <section aria-label="Πώς θα φαίνεται στο κατάστημα" className="grid min-w-0 gap-4 lg:order-2">
           <div className="overflow-hidden rounded-2xl border border-eu-line bg-white">
             <div className="flex items-center justify-between gap-3 bg-eu-navy px-4 py-3 text-white"><Image src="/design/logo-on-blue.svg" alt="euronics" width={96} height={25} className="h-6 w-auto" />{p.category && <span className="min-w-0 truncate text-eu-on-dark text-[length:var(--fs-14)]">{p.category.value}</span>}</div>
-            <div className="grid gap-6 p-4 sm:grid-cols-2 sm:p-6">
+            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-4">
               <div className="grid content-start gap-3">
                 <div className="grid aspect-square place-items-center overflow-hidden rounded-xl border border-eu-line p-3">{shown ? <Photo key={shown.url} src={shown.url} alt={p.name?.value ?? "Φωτογραφία προϊόντος"} /> : <span className="grid justify-items-center gap-2 text-center text-eu-ink-3 text-[length:var(--fs-15)]"><ImageOff className="size-10" aria-hidden />Δεν υπάρχει φωτογραφία</span>}</div>
                 {!p.photos.length && p.shopPhoto && <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">Η φωτογραφία που έχουμε ήδη στο euronics.gr.</p>}
@@ -68,7 +68,7 @@ export function ProductPreview({ v, base }: { v: PreviewView; base: string }) {
               {p.specs.length > 0 && <div className="sm:col-span-2"><h3 className="m-0 mb-2 px-2 font-heading font-extrabold text-eu-ink text-[length:var(--fs-18)]">Χαρακτηριστικά</h3><ul className="m-0 grid list-none gap-x-6 p-0 md:grid-cols-2">{p.specs.slice(0, 40).map((s) => <li key={s.label} className="border-t border-eu-line"><Src {...src} cell={s.cell} label={s.label} wide><span className="block text-eu-ink-3 text-[length:var(--fs-14)]">{s.label}</span><b className="text-eu-ink text-[length:var(--fs-15)]">{s.value}</b></Src></li>)}</ul></div>}
             </div>
           </div>
-          <Card className="grid gap-4 p-4 sm:p-6">
+          <Card className="grid gap-4 p-4 sm:p-4">
             <div className="grid gap-1"><h2 className="m-0 font-heading font-extrabold text-eu-ink text-[length:var(--fs-20)]">{p.miss.length ? "Τι θα βοηθούσε να πουλήσει" : "Έχει όσα χρειάζεται"}</h2><p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">{p.have} από {p.of} βασικά στοιχεία συμπληρωμένα{p.known ? " στο αρχείο σας. Όσα έχουμε ήδη στο euronics.gr δεν χάνονται" : ""}.</p></div>
             <Meter value={p.have} max={p.of} tone={p.miss.length > 2 ? "warn" : "good"} label={`${p.have} από ${p.of} βασικά στοιχεία`} />
             {p.miss.length > 0 && <ul className="m-0 grid list-none gap-2 p-0">{p.miss.map((m) => <li key={m} className="flex gap-2 text-eu-ink-2 text-[length:var(--fs-15)]"><Plus className="mt-0.5 size-5 shrink-0 text-[#b27a12]" aria-hidden />{m}</li>)}</ul>}

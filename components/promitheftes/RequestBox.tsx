@@ -76,7 +76,7 @@ function NeedRow({ requestId, base, need, files, tests, photos, canUpload }: { r
   });
   const drag = canUpload ? { onDragOver: (e: DragEvent) => { e.preventDefault(); setOver(true); }, onDragLeave: () => setOver(false), onDrop: drop } : {};
   return (
-    <section {...drag} aria-label={KIND_LABEL[need.kind]} className={`grid gap-4 border-b border-eu-line p-4 last:border-b-0 sm:p-6 ${over ? "bg-eu-chip" : ""}`}>
+    <section {...drag} aria-label={KIND_LABEL[need.kind]} className={`grid gap-4 border-b border-eu-line p-4 last:border-b-0 sm:p-4 ${over ? "bg-eu-chip" : ""}`}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4">
         <Icon className="mt-0.5 size-6 text-eu-blue" aria-hidden />
         <div className="grid gap-1">
@@ -138,7 +138,7 @@ export function RequestBox({ id, base, needs, files, tests, photos, canUpload, s
       {needs.map((n) => <NeedRow key={n.kind} requestId={id} base={base} need={n} files={files.filter((f) => f.kind === n.kind)} tests={tests.filter((t) => t.kind === n.kind)} photos={photos} canUpload={canUpload} />)}
       {canUpload && <p className="m-0 border-t border-eu-line px-4 py-3 text-eu-ink-3 text-[length:var(--fs-14)] sm:px-6">Δεχόμαστε {TYPES_TEXT}, έως {FILE_MB} MB το καθένα. Οι φωτογραφίες έως {PHOTO_MB} MB η μία.</p>}
       {canUpload && (!sent || fresh > 0) && (
-        <form className="grid gap-3 border-t border-eu-line bg-eu-chip p-4 sm:p-6" onSubmit={(e) => { e.preventDefault(); start(async () => { setErr(null); const r = await submit(id, note); if (r.ok) setNote(""); else setErr(r.error); }); }}>
+        <form className="grid gap-3 border-t border-eu-line bg-eu-chip p-4 sm:p-4" onSubmit={(e) => { e.preventDefault(); start(async () => { setErr(null); const r = await submit(id, note); if (r.ok) setNote(""); else setErr(r.error); }); }}>
           <label className="grid gap-1.5 font-bold text-eu-ink text-[length:var(--fs-15)]">Θέλετε να μας πείτε κάτι; (προαιρετικό)<textarea rows={2} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="π.χ. Οι τιμές ισχύουν από 1 Ιανουαρίου." className={`${inputCls()} py-3`} /></label>
           {err && <p role="alert" className="m-0 font-bold text-[#b3261e] text-[length:var(--fs-15)]">{err}</p>}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">

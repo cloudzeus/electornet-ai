@@ -42,20 +42,20 @@ const Photo = ({ src, good, title, why }: { src: string; good: boolean; title: s
 
 export function Guide() {
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-4">
       <ol data-help="suppliers.guide.steps" className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
-        {STEPS.map((s, i) => <li key={s.title}><Card className="grid h-full content-start gap-4 p-4 sm:p-5">
+        {STEPS.map((s, i) => <li key={s.title}><Card className="grid h-full content-start gap-4 p-4 sm:p-4">
           <span aria-hidden className="grid h-36 place-items-center rounded-xl bg-eu-chip">{s.pic}</span>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1"><span aria-hidden className="row-span-2 grid size-9 place-items-center rounded-full bg-eu-navy font-extrabold text-white text-[length:var(--fs-16)]">{i + 1}</span><h2 className="m-0 self-center font-heading font-extrabold text-eu-ink text-[length:var(--fs-18)]">{s.title}</h2><p className={body}>{s.text}</p></div>
         </Card></li>)}
       </ol>
       <section data-help="suppliers.guide.ways" className="grid gap-3"><h2 className={h2}>Τι έχετε στα χέρια σας;</h2>
-        <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">{HAVE.map((w) => <li key={w.title}><Card className="grid h-full grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-1 p-4 sm:p-5"><w.icon className="size-6 text-eu-blue" aria-hidden /><h3 className="m-0 font-bold text-eu-ink text-[length:var(--fs-17)]">{w.title}</h3><p className={`col-start-2 ${body}`}>{w.text}</p></Card></li>)}</ul></section>
+        <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">{HAVE.map((w) => <li key={w.title}><Card className="grid h-full grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-1 p-4 sm:p-4"><w.icon className="size-6 text-eu-blue" aria-hidden /><h3 className="m-0 font-bold text-eu-ink text-[length:var(--fs-17)]">{w.title}</h3><p className={`col-start-2 ${body}`}>{w.text}</p></Card></li>)}</ul></section>
       <div className="grid gap-4 md:grid-cols-2">
-        <Card data-help="suppliers.guide.fields" className="grid content-start gap-4 p-4 sm:p-6"><h2 className={h2}>Κάθε προϊόν θέλει μόνο αυτά</h2>
+        <Card data-help="suppliers.guide.fields" className="grid content-start gap-4 p-4 sm:p-4"><h2 className={h2}>Κάθε προϊόν θέλει μόνο αυτά</h2>
           <dl className="m-0 grid gap-0">{NEED.map(([k, v]) => <div key={k} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-t border-eu-line py-3 first:border-t-0 first:pt-0"><Check className="row-span-2 mt-0.5 size-5 text-eu-green" aria-hidden /><dt className="font-bold text-eu-ink text-[length:var(--fs-16)]">{k}</dt><dd className="m-0 text-eu-ink-3 tabular-nums text-[length:var(--fs-15)]">{v}</dd></div>)}</dl>
           <p className={body}>Έχετε και διαστάσεις ή περιγραφή; Στείλτε τα. Ο πελάτης τα ψάχνει πριν αγοράσει.</p></Card>
-        <Card data-help="suppliers.guide.photos" className="grid content-start gap-4 p-4 sm:p-6"><h2 className={h2}>Η πρώτη φωτογραφία</h2>
+        <Card data-help="suppliers.guide.photos" className="grid content-start gap-4 p-4 sm:p-4"><h2 className={h2}>Η πρώτη φωτογραφία</h2>
           <div className="grid grid-cols-2 gap-4"><Photo src="/promitheftes/p1.webp" good title="Έτσι" why="Όλο το προϊόν, σε λευκό φόντο" /><Photo src="/promitheftes/p5.webp" good={false} title="Όχι έτσι" why="Με λόγια και λογότυπα πάνω" /></div></Card>
       </div>
       <details data-help="suppliers.guide.special" className="group rounded-2xl border border-eu-line bg-white">

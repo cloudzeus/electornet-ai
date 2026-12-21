@@ -45,7 +45,7 @@ function Picker({ items, maybe, busy, many, onPick }: { items: PhotoItem[]; mayb
 function Group({ id, g, items, busy, open, act }: { id: string; g: PhotoGroup; items: PhotoItem[]; busy: boolean; open: boolean; act: (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => void }) {
   const [moving, setMoving] = useState<PhotoView | null>(null);
   return (
-    <Card as="li" className="grid gap-4 p-4 sm:p-5">
+    <Card as="li" className="grid gap-4 p-4 sm:p-4">
       <div className="grid gap-1">
         <h3 className="m-0 break-words font-heading font-extrabold text-eu-ink text-[length:var(--fs-18)] leading-snug">{g.title}</h3>
         <p className="m-0 text-eu-ink-3 text-[length:var(--fs-15)]">{[g.model, g.item ? (g.shop.length ? `Σήμερα στο euronics.gr: ${photosText(g.shop.length)}` : "Σήμερα χωρίς φωτογραφία στο euronics.gr") : "Θα τις κρατήσουμε μέχρι να ανοίξουμε το προϊόν"].filter(Boolean).join(". ")}</p>
@@ -78,16 +78,16 @@ export function PhotoBoard({ id, v, names }: { id: string; v: Data & { canUpload
   const picked = marked.filter((x) => v.ask.some((a) => a.id === x)), on = v.ask.length === 1 ? [v.ask[0].id] : picked, folders = [...new Set(v.ask.map((a) => a.folder))].filter((f) => f && v.ask.filter((a) => a.folder === f).length > 1 && v.ask.some((a) => a.folder !== f));
   const maybe = [...new Set(v.ask.filter((a) => on.includes(a.id)).flatMap((a) => a.maybe))];
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="grid min-w-0 gap-6">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid min-w-0 gap-4">
         {v.canUpload && <PhotoDrop up={up} compact={all > 0} />}
-        {all > 0 && <Card className="grid gap-4 p-4 sm:p-5">
+        {all > 0 && <Card className="grid gap-4 p-4 sm:p-4">
           <div className="grid gap-2"><h2 className={h2}>{v.ask.length ? `${n(placed.length)} από ${n(all)} βρήκαν προϊόν` : all === 1 ? "Η φωτογραφία βρήκε το προϊόν της" : `Και οι ${n(all)} βρήκαν προϊόν`}</h2><Meter value={placed.length} max={all} tone={v.ask.length ? "blue" : "good"} label={`${placed.length} από ${all} φωτογραφίες βρήκαν προϊόν`} /></div>
           {need.all > 0 && <div className="grid gap-2"><p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">Χρειάζονται φωτογραφίες {products(need.all)} σας. Έχετε δώσει για <b className="text-eu-ink">{n(need.all - need.left.length)}</b>.</p><Meter size="sm" value={need.all - need.left.length} max={need.all} tone={need.left.length ? "brand" : "good"} label={`Δώσατε φωτογραφίες για ${need.all - need.left.length} από ${need.all} προϊόντα που τις χρειάζονται`} />
             {need.left.length > 0 && <details><summary className={`min-h-11 cursor-pointer content-center rounded-lg font-bold text-eu-blue text-[length:var(--fs-15)] ${focusRing}`}>Ποια μένουν ({n(need.left.length)})</summary><ul className="m-0 grid list-none gap-1.5 p-0 text-[length:var(--fs-15)] sm:grid-cols-2 sm:gap-x-6">{need.left.slice(0, 60).map((i) => <li key={i.id} className="break-words text-eu-ink-2">{i.title}{i.model ? <span className="text-eu-ink-3">, {i.model}</span> : null}</li>)}</ul>{need.left.length > 60 && <p className="m-0 mt-2 text-eu-ink-3 text-[length:var(--fs-14)]">και άλλα {n(need.left.length - 60)}</p>}</details>}</div>}
         </Card>}
 
-        {v.ask.length > 0 && <Card className="grid gap-4 border-[#cfdaf0] bg-[#f7f9fe] p-4 sm:p-5">
+        {v.ask.length > 0 && <Card className="grid gap-4 border-[#cfdaf0] bg-[#f7f9fe] p-4 sm:p-4">
           <div className="grid gap-1"><h2 className={h2}>{v.ask.length === 1 ? <span className="[overflow-wrap:anywhere]">{v.ask[0].name}: σε ποιο προϊόν πάει;</span> : `${photosText(v.ask.length)} περιμένουν προϊόν`}</h2><p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">{v.ask.length === 1 ? "Δεν το καταλάβαμε από το όνομα του αρχείου." : "Δεν το καταλάβαμε από το όνομά τους. Πατήστε όσες είναι του ίδιου προϊόντος και διαλέξτε το από κάτω."}</p></div>
           {folders.length > 0 && v.canUpload && <div className="flex flex-wrap gap-2">{folders.slice(0, 12).map((f) => <button key={f} type="button" onClick={() => setMarked(v.ask.filter((a) => a.folder === f).map((a) => a.id))} className={`${btn("ghost", "sm")} max-w-full border border-[#cfdaf0]`}><span className="truncate">Όλες από «{f.split("/").at(-1)}»</span></button>)}</div>}
           <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4 xl:grid-cols-5">{v.ask.slice(0, 60).map((a) => { const sel = on.includes(a.id); return (
@@ -102,11 +102,11 @@ export function PhotoBoard({ id, v, names }: { id: string; v: Data & { canUpload
         {msg && <p role="status" className={`m-0 font-bold text-[length:var(--fs-15)] ${msg.ok ? "text-eu-green" : "text-[#b3261e]"}`}>{msg.text}</p>}
         {v.groups.length > 0 && <ul className="m-0 grid list-none gap-4 p-0">{v.groups.slice(0, show).map((g) => <Group key={g.key} id={id} g={g} items={v.items} busy={busy} open={v.canUpload} act={act} />)}</ul>}
         {v.groups.length > show && <button type="button" onClick={() => setShow(show + STEP)} className={`${btn("secondary")} justify-self-center`}>Δείτε κι άλλα προϊόντα ({n(v.groups.length - show)})</button>}
-        {v.rejected.length > 0 && <Card className="grid gap-3 p-4 sm:p-5"><h2 className={h2}>Δεν μπήκαν στο κατάστημα</h2><p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">Στείλτε μας άλλη στη θέση τους, αν έχετε.</p><ul className="m-0 grid list-none gap-3 p-0">{v.rejected.map((p) => <li key={p.id} className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-3"><span className="grid size-16 place-items-center overflow-hidden rounded-lg border border-eu-line bg-white p-1"><Thumb id={p.id} alt="" /></span><span className="min-w-0 text-[length:var(--fs-15)]"><b className="break-all text-eu-ink">{p.name}</b><span className="block text-[#8a5a0f]">{p.why}</span></span></li>)}</ul></Card>}
+        {v.rejected.length > 0 && <Card className="grid gap-3 p-4 sm:p-4"><h2 className={h2}>Δεν μπήκαν στο κατάστημα</h2><p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">Στείλτε μας άλλη στη θέση τους, αν έχετε.</p><ul className="m-0 grid list-none gap-3 p-0">{v.rejected.map((p) => <li key={p.id} className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-3"><span className="grid size-16 place-items-center overflow-hidden rounded-lg border border-eu-line bg-white p-1"><Thumb id={p.id} alt="" /></span><span className="min-w-0 text-[length:var(--fs-15)]"><b className="break-all text-eu-ink">{p.name}</b><span className="block text-[#8a5a0f]">{p.why}</span></span></li>)}</ul></Card>}
       </div>
 
-      <aside className="grid gap-6 lg:sticky lg:top-6">
-        {v.canUpload && all > 0 && <Card className="grid gap-4 p-4 sm:p-5">
+      <aside className="grid gap-4 lg:sticky lg:top-6">
+        {v.canUpload && all > 0 && <Card className="grid gap-4 p-4 sm:p-4">
           <div className="grid gap-1"><h2 className={h2}>{fresh.length ? "Στείλτε τις στην Euronics" : v.ask.length ? "Στάλθηκαν όσες έχουν προϊόν" : "Όλες έχουν σταλεί"}</h2><p className="m-0 text-eu-ink-2 text-[length:var(--fs-15)]">{fresh.length ? `${photosText(fresh.length)} για ${products(forProducts)}.${v.ask.length ? ` ${v.ask.length === 1 ? "Η μία που δεν έχει προϊόν μένει" : `Οι ${n(v.ask.length)} χωρίς προϊόν μένουν`} εδώ.` : ""}` : v.ask.length ? "Για να σταλούν και οι υπόλοιπες, διαλέξτε σε ποιο προϊόν πάνε." : "Ανεβάστε κι άλλες, αν έχετε."}</p></div>
           {fresh.length > 0 && <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); act(() => photoSubmit(id, note), "Τις στείλατε. Θα σας γράψουμε αν λείπει κάτι.", () => { setNote(""); scrollTo({ top: 0 }); }); }}>
             <label className="grid gap-1.5 font-bold text-eu-ink text-[length:var(--fs-15)]">Μήνυμα (προαιρετικό)<textarea rows={2} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} className={`${inputCls()} py-3`} /></label>
