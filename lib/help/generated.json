@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-21T09:36:33.957Z",
+ "generatedAt": "2026-12-21T12:55:12.443Z",
  "routes": [
   {
    "route": "/admin",
@@ -4061,7 +4061,8 @@
     "promo.summary",
     "promo.where",
     "promo.erp",
-    "promo.value"
+    "promo.value",
+    "promo.cart-list"
    ],
    "changes": [
     {
@@ -4533,7 +4534,8 @@
     "promo.summary",
     "promo.where",
     "promo.erp",
-    "promo.value"
+    "promo.value",
+    "promo.cart-list"
    ],
    "changes": [
     {
@@ -6196,11 +6198,6 @@
      "hash": "e3ccf4b5",
      "date": "2026-10-31T15:13:04+02:00",
      "text": "Πύλη συνεργατών synergaton: είσοδος με OTP, αρχική, οδηγοί σύνδεσης με αντιστοίχιση στηλών/καταστημάτων, παραγγελίες, ιστορικό, οδηγός, προφίλ"
-    },
-    {
-     "hash": "4805c624",
-     "date": "2026-10-31T13:50:59+02:00",
-     "text": "Συνεργάτες: καταστήματα από υποκαταστήματα SoftOne (κρυφά) και διακόπτης εμφάνισης στο eshop"
     }
    ],
    "updatedAt": "2026-12-09T06:14:07+02:00",
@@ -6426,6 +6423,12 @@
   }
  ],
  "recent": [
+  {
+   "hash": "ed7d68d1",
+   "date": "2026-12-21T11:37:03+02:00",
+   "text": "Βοήθεια: οι φωτογραφίες των παραθύρων βγαίνουν σπασμένες",
+   "routes": []
+  },
   {
    "hash": "49ee70f3",
    "date": "2026-12-21T11:19:10+02:00",
@@ -6741,12 +6744,6 @@
    "hash": "450487e6",
    "date": "2026-12-11T14:46:31+02:00",
    "text": "Κέντρο εισαγωγής: το αρχείο φωτογραφιών πάει κατευθείαν στον έλεγχο",
-   "routes": []
-  },
-  {
-   "hash": "945bd974",
-   "date": "2026-12-11T14:13:57+02:00",
-   "text": "Φωτογραφίες από αρχείο: η γραμμή δεν χάνεται όταν η στήλη MTRL έχει τον κωδικό είδους",
    "routes": []
   }
  ],
@@ -9237,6 +9234,9 @@
    "components/admin/promos/PromoWizard.tsx"
   ],
   "promo.value": [
+   "components/admin/promos/PromoWizard.tsx"
+  ],
+  "promo.cart-list": [
    "components/admin/promos/PromoWizard.tsx"
   ],
   "promo.segments.editor": [

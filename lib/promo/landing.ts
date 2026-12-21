@@ -27,18 +27,23 @@ export async function getLanding(slug: string, opts: { preview?: boolean } = {})
   return { page, blocks: (page.blocks as unknown as Block[]) ?? [], promo, ended: !!ended, endsAt: promo?.endsAt ?? page.endsAt ?? null };
 }
 
+/** Όσα προϊόντα χωράει μια προσφορά — πάνω από αυτά η σελίδα θέλει σελιδοποίηση. */
+const MAX_BLOCK = 2000;
+
 /** Τα προϊόντα μιας προσφοράς από τις έτοιμες τιμές (ProductOffer) — γρήγορο, χωρίς υπολογισμό. */
-export async function promotionProductIds(promotionId: string, limit = 24, sort: "discount" | "price-asc" | "price-desc" = "discount") {
+export async function promotionProductIds(promotionId: string, limit = MAX_BLOCK, sort: "discount" | "price-asc" | "price-desc" = "discount") {
   const rows = await db.productOffer.findMany({
     where: { OR: [{ promotionId }, { tags: { array_contains: [{ promotionId }] as unknown as Prisma.InputJsonValue } }] },
-    select: { productId: true, price: true, listPrice: true }, take: 500,
+    select: { productId: true, price: true, listPrice: true }, take: MAX_BLOCK,
   });
   const key = (r: (typeof rows)[number]) => (sort === "price-asc" ? Number(r.price) : sort === "price-desc" ? -Number(r.price) : -(Number(r.listPrice) - Number(r.price)) / Number(r.listPrice || 1));
   return rows.sort((a, b) => key(a) - key(b)).slice(0, limit).map((r) => r.productId);
 }
 
 export async function blockProducts(b: Extract<Block, { type: "products" }>["props"], promotionId: string | null) {
-  const limit = Math.min(48, b.limit ?? 24);
+  // Ό,τι έχει διαλέξει ο διαχειριστής μπαίνει ολόκληρο — τα προϊόντα της προσφοράς (με Excel ή ένα-ένα) και η χειροκίνητη λίστα.
+  // Το «πλήθος» ισχύει μόνο όταν η πηγή είναι ολόκληρη κατηγορία, που αλλιώς θα έριχνε χιλιάδες κάρτες στη σελίδα.
+  const limit = b.source === "category" ? Math.min(MAX_BLOCK, b.limit ?? 24) : MAX_BLOCK;
   let ids: string[] = [];
   if (b.source === "promotion" && promotionId) ids = await promotionProductIds(promotionId, limit, b.sort);
   else if (b.source === "manual") ids = (b.ids ?? []).slice(0, limit);

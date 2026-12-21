@@ -588,19 +588,30 @@ export function Picker({ kind, onPick, placeholder }: { kind: "product" | "brand
 }
 
 type SetNames = (f: (n: Record<string, string>) => Record<string, string>) => void;
+/** Πόσα chips φαίνονται πριν το «δείξε όλα». */
+const CHIPS_SHOWN = 12;
 const KIND: Record<PromoTarget["kind"], string> = { product: "Προϊόν", brand: "Μάρκα παντού", category: "Κατηγορία", brandcat: "Μάρκα σε κατηγορία" };
 
-/** Οι στόχοι σε λόγια + chips για αφαίρεση. */
+/** Οι στόχοι σε λόγια + chips για αφαίρεση. Σε μεγάλες λίστες φαίνονται τα πρώτα και το υπόλοιπο ανοίγει με ένα πάτημα, για να μη γεμίζει η οθόνη. */
 export function TargetChips({ list, names, onRemove, tone }: { list: PromoTarget[]; names: Record<string, string>; onRemove: (t: PromoTarget) => void; tone: "in" | "out" }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, CHIPS_SHOWN);
   return (
+    <div className="grid gap-1.5 justify-items-start">
     <ul className="m-0 p-0 list-none flex flex-wrap gap-1.5">
-      {list.map((t) => (
+      {shown.map((t) => (
         <li key={t.kind + t.refId} className={`inline-flex items-center gap-1 rounded-full pl-3 pr-1 min-h-10 text-[length:var(--fs-14)] font-semibold max-w-full ${tone === "out" ? "bg-eu-red/10 text-eu-red" : "bg-eu-chip text-eu-navy"}`}>
           {tone === "out" && <Ban className="size-3.5 shrink-0" aria-hidden />}<span className="text-eu-muted font-normal shrink-0">{KIND[t.kind]}:</span> <span className="truncate">{names[t.refId] ?? t.refId}</span>
           <button type="button" aria-label={`Αφαίρεση ${names[t.refId] ?? t.refId}`} onClick={() => onRemove(t)} className="size-9 shrink-0 grid place-items-center rounded-full hover:bg-black/5"><X className="size-4" aria-hidden /></button>
         </li>
       ))}
     </ul>
+    {list.length > CHIPS_SHOWN && (
+      <button type="button" onClick={() => setAll(!all)} className="inline-flex items-center rounded-full border border-eu-line bg-white px-3 min-h-9 font-bold text-eu-blue text-[length:var(--fs-13)] cursor-pointer hover:border-eu-blue">
+        {all ? "Λιγότερα" : `Φαίνονται ${CHIPS_SHOWN} από ${list.length} · δείξε όλα`}
+      </button>
+    )}
+    </div>
   );
 }
 
@@ -701,7 +712,7 @@ function TargetsStep({ d, set, setReward, names, setNames, services, toErp }: { 
         </div>
       </div>
 
-      <section className="rounded-2xl bg-eu-surface p-4 grid gap-2" aria-live="polite">
+      <section data-help="promo.cart-list" className="rounded-2xl bg-eu-surface p-4 grid gap-2" aria-live="polite">
         <h4 className="m-0 font-extrabold text-eu-navy text-[length:var(--fs-15)]">Η προσφορά ισχύει σε</h4>
         {inc.length ? <TargetChips list={inc} names={names} onRemove={remove} tone="in" /> : <p className="m-0 text-eu-muted text-[length:var(--fs-14)]">{cartWide ? "Χωρίς επιλογή ισχύει σε όλο το καλάθι." : "Δεν έχεις διαλέξει ακόμη — ξεκίνα από την κατηγορία (1)."}</p>}
         {exc.length > 0 && <><h4 className="m-0 mt-1 font-extrabold text-eu-red text-[length:var(--fs-15)]">Εκτός</h4><TargetChips list={exc} names={names} onRemove={remove} tone="out" /></>}
