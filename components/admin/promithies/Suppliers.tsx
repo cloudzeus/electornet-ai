@@ -3,16 +3,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Eye, FileQuestionMark, History, Inbox, Loader2, MailX, RefreshCw, Search, Trash2, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
-import { fileDelete, recheck } from "@/app/admin/(shell)/promithies/actions";
+import { fileDelete, recheck, tabProducts } from "@/app/admin/(shell)/promithies/actions";
 import { focusRing, Meter } from "@/components/synergaton/ui";
 import { sx } from "@/components/ui/sx";
 import type { Via } from "@/lib/suppliers/board";
+import type { ItemLine } from "@/lib/suppliers/core";
 import type { FileRow, OverviewRow } from "@/lib/suppliers/overview";
 import type { Kind, Stage } from "@/lib/suppliers/overview-core";
 import { Contacts } from "./Contacts";
 import { FileDialog, type FileView } from "./FileDialog";
 import { AskPreview } from "./AskPreview";
 import { LinkSupplier, type PickOne } from "./LinkSupplier";
+import { SupplierProducts } from "./SupplierProducts";
 import { Tag, VIA } from "./ui";
 
 /** Η λίστα «Προμηθευτές»: μία γραμμή ο καθένας· με ένα κλικ, πού κολλάει η εισαγωγή του και ποια προβλήματα έχει. */
@@ -170,21 +172,49 @@ function Stages({ flow }: { flow: Stage[] }) {
   );
 }
 
+type Tab = "now" | "items" | "files";
+type Items = { lines: (ItemLine & { id: string })[]; total: number };
+
 function Detail({ row, canWrite, canImport, dueDay, nonce }: { row: OverviewRow; canWrite: boolean; canImport: boolean; dueDay: string; nonce?: string }) {
   const [seen, setSeen] = useState<Set<string>>(new Set());
+  // οι δύο νέες καρτέλες φορτώνουν στο κλικ: η λίστα έχει δεκάδες προμηθευτές και ο κατάλογος του καθενός είναι δικό του ερώτημα
+  const [tab, setTab] = useState<Tab>("now");
+  const [items, setItems] = useState<Items | null>(null);
+  const [, load] = useTransition();
+  const open = (t: Tab) => {
+    setTab(t);
+    if (t === "items" && !items) load(async () => setItems(await tabProducts(row.id).catch(() => ({ lines: [], total: 0 }))));
+  };
+  const tabBtn = (t: Tab, text: string, n?: number) => (
+    <button type="button" role="tab" aria-selected={tab === t} onClick={() => open(t)}
+      className={`-mb-px inline-flex min-h-7 items-center gap-1.5 border-b-2 px-2.5 font-bold text-[length:var(--fs-11)] ${focusRing} ${tab === t ? "border-eu-navy text-eu-navy" : "border-transparent text-eu-ink-3 hover:text-eu-ink"}`}>
+      {text}{n != null && n > 0 && <span className="inline-grid min-w-4 place-items-center rounded-full bg-eu-surface-2 px-1 font-bold text-eu-ink-2 text-[length:var(--fs-10)]">{num(n)}</span>}
+    </button>
+  );
   return (
     <div className="grid gap-3 border-t border-eu-line bg-eu-surface py-3 pl-[3.125rem] pr-3">
+      <div role="tablist" aria-label="Τι βλέπεις για τον προμηθευτή" className="flex flex-wrap gap-1 border-b border-eu-line">
+        {tabBtn("now", "Τι γίνεται τώρα")}
+        {tabBtn("items", "Προϊόντα", row.gap ?? 0)}
+        {tabBtn("files", "Αρχεία", row.files.length)}
+      </div>
+      {tab === "items" && <div data-help="suppliers.tab-items"><SupplierProducts data={items} canImport={canImport} /></div>}
+      {tab === "files" && (
+        <div data-help="suppliers.tab-files" className="grid gap-2">
+          {row.files.length > 0 ? <Files files={row.files} canImport={canImport} /> : <p className={`m-0 ${tiny}`}>Δεν έχουμε αρχείο του στο Κέντρο εισαγωγής.</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            {canImport && <Link href="/admin/catalog/templates/import" className={`${pill} min-h-7`}>Ανέβασε αρχείο στο Κέντρο εισαγωγής</Link>}
+            {row.requestId && <Link href={`/admin/promithies/${row.requestId}`} className={`${pill} min-h-7 border-eu-line text-eu-ink-2`}>Αρχείο που μας έστειλε → στο αίτημά του</Link>}
+          </div>
+          <p className={`m-0 ${tiny}`}>Το «Συνέχισε» κάθε αρχείου ανοίγει το Κέντρο εισαγωγής εκεί που σταμάτησε — δεν ξαναρχίζει από την αρχή. Το Κέντρο προτείνει μόνο του στήλες, κατηγορίες και χαρακτηριστικά με AI.</p>
+        </div>
+      )}
+      <div hidden={tab !== "now"} className="grid gap-3">
       <div data-help="suppliers.stages">
         <p className={label}>Πού κολλάει η εισαγωγή</p>
         {row.split && row.split.length > 0 && <div className="mb-1.5"><Split parts={row.split.map(([n, k]) => [n, KIND[k].fill])} text={row.flow.map((s) => `${s.label} ${s.value}`).join(", ")} /></div>}
         <Stages flow={row.flow} />
       </div>
-      {row.files.length > 0 && (
-        <div data-help="suppliers.imports">
-          <p className={label}>Αρχεία που ανεβάσαμε στο Κέντρο εισαγωγής · {num(row.files.length)}</p>
-          <Files files={row.files} canImport={canImport} />
-        </div>
-      )}
       <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div data-help="suppliers.problems">
           <p className={label}>Προβλήματα{row.problems > 0 && ` · ${num(row.problems)}`}</p>
@@ -214,6 +244,7 @@ function Detail({ row, canWrite, canImport, dueDay, nonce }: { row: OverviewRow;
           <div><p className={label}>Πώς μας στέλνει</p><p className="m-0 text-eu-ink text-[length:var(--fs-11)]">{row.link}</p></div>
           <div><p className={label}>Ιστορικό</p><p className="m-0 text-eu-ink text-[length:var(--fs-11)]">{row.requestId ? <Link href={`/admin/promithies/${row.requestId}`} className={`font-semibold text-eu-blue underline underline-offset-2 ${focusRing}`}>{row.history}</Link> : row.history}</p></div>
         </div>
+      </div>
       </div>
     </div>
   );

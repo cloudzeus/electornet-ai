@@ -8,9 +8,9 @@ import { goneCodes } from "./portal";
  * φιλτράρισμα με το `supplierGaps` (ενεργά προϊόντα που κρέμονται από δικό του είδος), ώστε ο πίνακας να συμφωνεί με
  * τους αριθμούς του αιτήματος. Όσα τους λείπει κάτι μπαίνουν πρώτα: εκεί είναι η δουλειά του.
  */
-export async function supplierItems(trdr: number, take = 500): Promise<{ lines: ItemLine[]; total: number }> {
-  const rows = await db.$queryRaw<(ItemLine & { total: number })[]>`
-    SELECT i."code", p."title", b."name" AS brand, i."barcode",
+export async function supplierItems(trdr: number, take = 500): Promise<{ lines: (ItemLine & { id: string })[]; total: number }> {
+  const rows = await db.$queryRaw<(ItemLine & { id: string; total: number })[]>`
+    SELECT p."id", i."code", p."title", b."name" AS brand, i."barcode",
       coalesce(m.n, 0)::int AS photos, coalesce(m.side, 0)::int AS side,
       coalesce(s.n, 0)::int AS specs, length(coalesce(p."description", ''))::int AS text,
       count(*) OVER ()::int AS total
@@ -22,7 +22,7 @@ export async function supplierItems(trdr: number, take = 500): Promise<{ lines: 
     WHERE p."active" AND i."supplierTrdr" = ${trdr}
     ORDER BY (coalesce(m.n, 0) >= 3 AND coalesce(m.side, 0) >= 800 AND length(coalesce(p."description", '')) >= 120 AND coalesce(s.n, 0) >= 5), b."name" NULLS LAST, p."title"
     LIMIT ${take}`;
-  return { lines: rows.map((r) => ({ code: r.code, title: r.title, brand: r.brand, barcode: r.barcode, photos: r.photos, side: r.side, specs: r.specs, text: r.text })), total: rows[0]?.total ?? 0 };
+  return { lines: rows.map((r) => ({ id: r.id, code: r.code, title: r.title, brand: r.brand, barcode: r.barcode, photos: r.photos, side: r.side, specs: r.specs, text: r.text })), total: rows[0]?.total ?? 0 };
 }
 
 /** Όσα ο προμηθευτής σήμανε «δεν βγαίνει πια», με το όνομά τους — για το προσωπικό, στο αίτημα. */

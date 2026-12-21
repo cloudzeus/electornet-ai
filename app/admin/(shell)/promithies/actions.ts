@@ -18,6 +18,9 @@ import { recheckFeeds, recheckFiles, recheckPhotos } from "@/lib/suppliers/reche
 import { replanJob } from "@/app/admin/(shell)/catalog/templates/import/actions";
 import { XML_JOB_PREFIX } from "@/lib/catalog/import-hub/history-core";
 import { ignoreCols, ignoreRows, loadFileDetail, restoreRows, type FileRef } from "@/lib/suppliers/file-detail";
+import { supplierItems } from "@/lib/suppliers/items";
+import { likeThis } from "@/lib/suppliers/like";
+import { draftCopyAction, enrichNowAction, photoCandidatesAction } from "@/app/admin/(shell)/catalog/enrich-actions";
 import type { FileDetail } from "@/lib/suppliers/file-detail-core";
 
 /** Οι κινήσεις του προσωπικού στη Διαχείριση Προμηθειών. Κάθε μία ελέγχει το δικαίωμα suppliers.write. */
@@ -245,4 +248,46 @@ export async function fileDelete(name: string): Promise<{ ok: true; text: string
   await audit(u.id, "suppliers.file-delete", "ImportDraft", null, { file, jobs: jobs.length, drafts: drafts.length }, { by: u.name ?? "Euronics" });
   revalidatePath("/admin/promithies", "layout");
   return { ok: true, text: `Το «${file}» σβήστηκε. Δεν άλλαξε κανένα προϊόν.` };
+}
+
+/**
+ * Οι καρτέλες της γραμμής του προμηθευτή. Φορτώνουν μόνο όταν τις ανοίξεις: η λίστα έχει 65 προμηθευτές
+ * και ο κατάλογος του καθενός είναι δικό του ερώτημα.
+ */
+export async function tabProducts(supplierId: string) {
+  await requirePermission("suppliers.read");
+  const s = await db.supplier.findUnique({ where: { id: String(supplierId) }, select: { s1Trdr: true } });
+  return s ? supplierItems(s.s1Trdr, 300) : { lines: [], total: 0 };
+}
+
+/**
+ * Οι βοήθειες πάνω σε ένα προϊόν, ίδιες με της καρτέλας προϊόντος — τις καλούμε, δεν τις ξαναγράφουμε.
+ * Καμία δεν αλλάζει μόνη της τον κατάλογο: φωτογραφίες και χαρακτηριστικά μπαίνουν ως προτάσεις προς έγκριση,
+ * η περιγραφή επιστρέφεται για να την περάσει άνθρωπος από την καρτέλα. Το δικαίωμα το ελέγχει η καθεμία.
+ */
+export async function findPhotos(productId: string): Promise<{ ok: boolean; text: string }> {
+  const r = await photoCandidatesAction(String(productId), true);
+  const found = r.steps.reduce((n, s) => n + s.images, 0), where = r.steps.filter((s) => s.images > 0).map((s) => s.sourceName ?? s.source).join(", ");
+  return r.candidates.length
+    ? { ok: true, text: `${r.candidates.length} υποψήφιες φωτογραφίες${where ? ` (${where})` : ""}. Τις διαλέγεις στην καρτέλα του προϊόντος.` }
+    : { ok: false, text: `Καμία νέα φωτογραφία στις πηγές μας.${found ? "" : " Οι πηγές δεν γύρισαν εικόνα."}` };
+}
+export async function findSpecs(productId: string): Promise<{ ok: boolean; text: string }> {
+  const r = await enrichNowAction(String(productId));
+  if (!r) return { ok: false, text: "Δεν βρέθηκε το προϊόν." };
+  const specs = r.run.steps.reduce((n, s) => n + s.specs, 0), where = r.run.steps.filter((s) => s.specs > 0).map((s) => s.sourceName ?? s.source).join(", ");
+  return r.run.suggestions > 0 || specs > 0
+    ? { ok: true, text: `${r.run.suggestions || specs} προτάσεις χαρακτηριστικών${where ? ` από ${where}` : ""}. Τις εγκρίνεις στην καρτέλα του προϊόντος.` }
+    : { ok: false, text: "Οι πηγές μας δεν έδωσαν χαρακτηριστικά για αυτό το προϊόν." };
+}
+export async function aiCopy(productId: string): Promise<{ ok: boolean; text: string }> {
+  const r = await draftCopyAction(String(productId));
+  return "error" in r ? { ok: false, text: r.error } : { ok: true, text: `${r.short}\n\n${r.long}` };
+}
+export async function similarTo(productId: string): Promise<{ ok: boolean; text: string }> {
+  await requirePermission("catalog.products.read");
+  const r = await likeThis(String(productId));
+  return r.ok
+    ? { ok: true, text: (r.missing.length ? `Τα όμοια έχουν και: ${r.missing.join(" · ")}.\n` : "Δεν τους λείπει κάτι σε σχέση με τα όμοια.\n") + `Όμοια: ${r.near.join(" · ")}` }
+    : { ok: false, text: r.text };
 }

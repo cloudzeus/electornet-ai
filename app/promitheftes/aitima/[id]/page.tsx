@@ -56,7 +56,7 @@ export default async function SupplierRequestPage({ params }: { params: Promise<
           </Card>
         </div>
       </div>
-      {items.total > 0 && <Items id={r.id} lines={items.lines} total={items.total} gone={gone} photosHref={`${base}/aitima/${r.id}/fotografies`} />}
+      {items.total > 0 && <Items id={r.id} lines={items.lines.map((l) => ({ code: l.code, title: l.title, brand: l.brand, barcode: l.barcode, photos: l.photos, side: l.side, specs: l.specs, text: l.text }))} total={items.total} gone={gone} photosHref={`${base}/aitima/${r.id}/fotografies`} />}
     </Shell>
   );
 }

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-21T07:27:06.136Z",
+ "generatedAt": "2026-12-21T08:13:50.820Z",
  "routes": [
   {
    "route": "/admin",
@@ -3637,6 +3637,11 @@
    ],
    "changes": [
     {
+     "hash": "3edf9232",
+     "date": "2026-12-21T09:27:34+02:00",
+     "text": "Σελίδα προμηθευτή: ο πίνακας σε όλο το πλάτος, και «δεν βγαίνει πια» ανά γραμμή"
+    },
+    {
      "hash": "daba6738",
      "date": "2026-12-21T09:07:57+02:00",
      "text": "Προμηθευτής: βλέπει τα προϊόντα του ένα-ένα, με τις ελλείψεις μαζεμένες"
@@ -3680,14 +3685,9 @@
      "hash": "1a689cdc",
      "date": "2026-12-18T18:16:34+02:00",
      "text": "Προμήθειες: το «Νέο αίτημα» σε μία πυκνή οθόνη, με τύπο προμηθευτή"
-    },
-    {
-     "hash": "865be953",
-     "date": "2026-12-17T05:05:23+02:00",
-     "text": "Προμηθευτές: «Νέα προϊόντα» στην πρόσκληση και πιο φιλική σελίδα εισόδου"
     }
    ],
-   "updatedAt": "2026-12-21T09:07:57+02:00",
+   "updatedAt": "2026-12-21T09:27:34+02:00",
    "shots": {}
   },
   {
@@ -3712,6 +3712,11 @@
     "suppliers.tests"
    ],
    "changes": [
+    {
+     "hash": "3edf9232",
+     "date": "2026-12-21T09:27:34+02:00",
+     "text": "Σελίδα προμηθευτή: ο πίνακας σε όλο το πλάτος, και «δεν βγαίνει πια» ανά γραμμή"
+    },
     {
      "hash": "e02658c7",
      "date": "2026-12-21T09:16:23+02:00",
@@ -3748,7 +3753,7 @@
      "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών"
     }
    ],
-   "updatedAt": "2026-12-21T09:16:23+02:00",
+   "updatedAt": "2026-12-21T09:27:34+02:00",
    "shots": {}
   },
   {
@@ -3882,8 +3887,9 @@
     "suppliers.summary",
     "suppliers.filter",
     "suppliers.loose",
+    "suppliers.tab-items",
+    "suppliers.tab-files",
     "suppliers.stages",
-    "suppliers.imports",
     "suppliers.problems",
     "suppliers.file-delete",
     "suppliers.recheck"
@@ -6401,6 +6407,16 @@
  ],
  "recent": [
   {
+   "hash": "3edf9232",
+   "date": "2026-12-21T09:27:34+02:00",
+   "text": "Σελίδα προμηθευτή: ο πίνακας σε όλο το πλάτος, και «δεν βγαίνει πια» ανά γραμμή",
+   "routes": [
+    "/admin",
+    "/admin/promithies",
+    "/admin/promithies/[id]"
+   ]
+  },
+  {
    "hash": "e02658c7",
    "date": "2026-12-21T09:16:23+02:00",
    "text": "Πύλη προμηθευτών: μικρότερα γράμματα, περισσότερα δεδομένα στην οθόνη",
@@ -6711,16 +6727,6 @@
    "routes": [
     "/admin",
     "/admin/cms/slides"
-   ]
-  },
-  {
-   "hash": "ddb86d5d",
-   "date": "2026-12-09T09:04:25+02:00",
-   "text": "Banner Design: τρία σχήματα αντί για επτά παραλλαγές, και φαίνεται πού ζει κάθε σχέδιο",
-   "routes": [
-    "/admin",
-    "/admin/prosfores",
-    "/admin/prosfores/banner-design"
    ]
   }
  ],
@@ -8759,10 +8765,13 @@
   "suppliers.loose": [
    "components/admin/promithies/Suppliers.tsx"
   ],
-  "suppliers.stages": [
+  "suppliers.tab-items": [
    "components/admin/promithies/Suppliers.tsx"
   ],
-  "suppliers.imports": [
+  "suppliers.tab-files": [
+   "components/admin/promithies/Suppliers.tsx"
+  ],
+  "suppliers.stages": [
    "components/admin/promithies/Suppliers.tsx"
   ],
   "suppliers.problems": [
