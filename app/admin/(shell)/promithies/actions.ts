@@ -291,3 +291,10 @@ export async function similarTo(productId: string): Promise<{ ok: boolean; text:
     ? { ok: true, text: (r.missing.length ? `Τα όμοια έχουν και: ${r.missing.join(" · ")}.\n` : "Δεν τους λείπει κάτι σε σχέση με τα όμοια.\n") + `Όμοια: ${r.near.join(" · ")}` }
     : { ok: false, text: r.text };
 }
+
+/** Οι φωτογραφίες ενός προϊόντος για το παράθυρο «Διόρθωσέ το εδώ» (ίδιο component με την καρτέλα προϊόντος). */
+export async function productShots(productId: string) {
+  await requirePermission("catalog.products.read");
+  const { listProductImages } = await import("@/lib/catalog/product-images");
+  return listProductImages(String(productId));
+}

@@ -89,7 +89,7 @@ export function Items({ id, lines, total, photosHref, gone: goneAt }: { id: stri
                   {MISSES.map((k) => (
                     <td key={k} className="hidden px-3 py-2 align-middle sm:table-cell">
                       {m[k]
-                        ? <span className="inline-flex items-center rounded-full bg-eu-amber/10 px-2 py-0.5 font-extrabold text-eu-amber text-[length:var(--fs-12)]">{k === "photos" && l.photos ? `${l.photos} από 3` : "Λείπει"}</span>
+                        ? <span className="inline-flex items-center rounded-full bg-eu-amber/10 px-2 py-0.5 font-extrabold text-eu-amber text-[length:var(--fs-12)]">{k === "photos" && l.photos ? `${l.photos} από 2` : "Λείπει"}</span>
                         : <span className="inline-flex items-center gap-1 font-extrabold text-eu-green text-[length:var(--fs-13)]"><Check className="size-4" aria-hidden />{k === "photos" ? l.photos : k === "specs" ? l.specs : ""}</span>}
                     </td>
                   ))}

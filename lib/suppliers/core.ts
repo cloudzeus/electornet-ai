@@ -57,8 +57,8 @@ export interface ItemLine { code: string; title: string; brand: string | null; b
 /** Η τιμή χονδρικής λείπει πρακτικά παντού (δεν την κρατάμε), άρα δεν γίνεται στήλη: τη ζητάμε μία φορά για όλα. */
 export const MISS_LABEL = { photos: "Φωτογραφίες", text: "Περιγραφή", specs: "Χαρακτηριστικά" } as const;
 export type Miss = keyof typeof MISS_LABEL;
-/** Τι λείπει από ένα προϊόν. Φωτογραφίες: λιγότερες από 3 ή μικρές· περιγραφή: κάτω από 120 χαρακτήρες· χαρακτηριστικά: κάτω από 5. */
-export const itemMisses = (l: ItemLine): Record<Miss, boolean> => ({ photos: l.photos < 3 || (l.side > 0 && l.side < 800), text: l.text < 120, specs: l.specs < 5 });
+/** Τι λείπει από ένα προϊόν. Φωτογραφίες: λιγότερες από 2 ή μικρές· περιγραφή: κάτω από 120 χαρακτήρες· χαρακτηριστικά: κάτω από 5. */
+export const itemMisses = (l: ItemLine): Record<Miss, boolean> => ({ photos: l.photos < 2 || (l.side > 0 && l.side < 800), text: l.text < 120, specs: l.specs < 5 });
 export const missCount = (l: ItemLine) => Object.values(itemMisses(l)).filter(Boolean).length;
 
 export const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;

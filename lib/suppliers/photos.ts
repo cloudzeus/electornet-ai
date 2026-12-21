@@ -78,7 +78,7 @@ function place(p: Pick<Row, "path" | "itemId" | "model">, f: PhotoFinder): Place
 export interface PhotoView { id: string; name: string; folder: string; tag: Tag; twinOf?: string; hand: boolean; status: string; width: number; height: number }
 export interface PhotoGroup { key: string; /** MTRL, ή null για προϊόν που δεν έχουμε */ item: string | null; title: string; model: string; /** φωτογραφίες που έχει σήμερα στο κατάστημα */ shop: string[]; inShop: boolean; noMain: boolean; photos: PhotoView[] }
 export interface PhotoAsk { id: string; name: string; folder: string; maybe: string[] }
-export interface PhotoItem { id: string; title: string; model: string; /** έχει λιγότερες από 3 ή μόνο μικρές */ needs: boolean }
+export interface PhotoItem { id: string; title: string; model: string; /** έχει λιγότερες από 2 ή μόνο μικρές */ needs: boolean }
 
 async function view(requestId: string, trdr: number, where: Prisma.SupplierPhotoWhereInput) {
   const [rows, refs] = await Promise.all([db.supplierPhoto.findMany({ where: { AND: [where, { requestId }] }, omit: { data: true, thumb: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }), refsOf(trdr)]);
@@ -97,7 +97,7 @@ async function view(requestId: string, trdr: number, where: Prisma.SupplierPhoto
     const p = g.item ? shop.get(g.item) : undefined, photos = arrange(g.shots);
     return { key, item: g.item, title: g.title, model: g.model, shop: p?.media.map((m) => m.thumbUrl ?? m.url) ?? [], inShop: !!p, noMain: !p?.media.length && !photos.some((x) => x.tag === "main"), photos: photos.map(({ shot, tag, twinOf }) => ({ id: shot.id, name: fileName(shot.path), folder: folderOf(shot.path), tag, twinOf, hand: !!(shot.row.itemId || shot.row.model), status: shot.row.status, width: shot.width, height: shot.height })) };
   }).sort((a, b) => Number(!a.item) - Number(!b.item) || a.title.localeCompare(b.title, "el"));
-  // ίδιο όριο με το gaps.ts: κάτω από 3, ή καμία με μεγάλη πλευρά 800
+  // ίδιο όριο με το gaps.ts: κάτω από 2, ή καμία με μεγάλη πλευρά 800
   const weak = (id: string) => { const p = shop.get(id); if (!p?.active) return false; const sides = p.media.filter((m) => m.width && m.height).map((m) => Math.max(m.width!, m.height!)); return p.media.length < 3 || (sides.length > 0 && Math.max(...sides) < GOOD_PX); };
   const items: PhotoItem[] = refs.map((r) => ({ id: r.id!, title: r.title, model: r.model ?? "", needs: weak(r.id!) })).sort((a, b) => Number(b.needs) - Number(a.needs) || a.title.localeCompare(b.title, "el"));
   return { groups: list, ask, rejected, items };

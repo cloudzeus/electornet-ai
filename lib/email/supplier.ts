@@ -21,7 +21,7 @@ const brandText = (d: { brands: string[]; supplier: string }) => (d.brands.lengt
 const needRows = (needs: Need[]) => kv(needs.map((n) => [KIND_LABEL[n.kind], n.count ? products(n.count) : n.kind === "new" ? "Όσα προτείνετε" : "Όλα"]));
 
 /** Τι ζητάμε, στα λόγια του προμηθευτή — μία γραμμή πίνακα ανά ανάγκη, με τον αριθμό δεξιά. */
-const ASK_LABEL: Record<Need["kind"], string> = { prices: "Τιμή χονδρικής και διαθεσιμότητα", photos: "Φωτογραφίες (τουλάχιστον 3 ανά προϊόν)", content: "Περιγραφή και χαρακτηριστικά", new: "Νέα προϊόντα που δεν έχουμε ακόμη" };
+const ASK_LABEL: Record<Need["kind"], string> = { prices: "Τιμή χονδρικής και διαθεσιμότητα", photos: "Φωτογραφίες (τουλάχιστον 2 ανά προϊόν)", content: "Περιγραφή και χαρακτηριστικά", new: "Νέα προϊόντα που δεν έχουμε ακόμη" };
 const askTable = (needs: Need[]) => table(["Τι μας λείπει", "Σε πόσα προϊόντα"], needs.map((n) => [ASK_LABEL[n.kind], n.count ? n.count.toLocaleString("el-GR") : n.kind === "new" ? "όσα προτείνετε" : "σε όλα"]));
 
 const t = <D,>(x: Omit<EmailTemplate<D>, "group">) => ({ ...x, group: "suppliers" }) as unknown as EmailTemplate;
