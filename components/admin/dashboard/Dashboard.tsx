@@ -282,7 +282,8 @@ function Card({ def, data: d, size, quick, pinned, menuOpen, menu, onDragStart, 
           {menuOpen && menu}
         </span>
       </header>
-      <div className="@container px-3.5 pb-3 pt-2.5 grid gap-3 content-start min-w-0">
+      {/* Κάρτα με πολλές γραμμές: κυλάει μέσα της στις ~26rem, αντί να τραβήξει όλη τη σειρά σε ύψος και να αφήσει τις διπλανές μισοάδειες */}
+      <div className="@container px-3.5 pb-3 pt-2.5 grid gap-3 content-start min-w-0 min-h-0 max-h-[26rem] overflow-y-auto eu-scroll-inset">
         {d === undefined ? <Skeleton /> : def.id === "quick" ? <QuickLinks links={quick} /> : !d ? <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Δεν υπάρχουν δεδομένα.</p> : d.error ? (
           <p className="m-0 flex items-start gap-1.5 rounded-lg bg-eu-red/10 px-2 py-1.5 text-eu-red text-[length:var(--fs-13)]"><CircleAlert className="size-4 mt-px shrink-0" aria-hidden /><span><b>Δεν φόρτωσε:</b> {d.error}</span></p>
         ) : <Body d={d} size={size} />}
