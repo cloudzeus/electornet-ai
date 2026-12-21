@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/rbac/audit";
 import { OPEN, CAN_UPLOAD, dayOf, fixText, KINDS, needsFor, nextNumber, recipientsFor, reminderDue, type Need, type NeedKind, type ReminderState } from "./core";
+import { supplierExcel } from "./excel";
 import { supplierGaps } from "./gaps";
 import { mailMode, sendSupplierMail } from "./mail";
 import { linkToken } from "./token";
@@ -98,7 +99,10 @@ export async function sendInvite(id: string, actor: Actor): Promise<Result> {
     const r = await db.supplierRequest.findUniqueOrThrow({ where: { id }, include: full });
     const [sender, gaps] = await Promise.all([ownerName(r), supplierGaps(r.supplier.s1Trdr)]);
     const g = gaps.get(r.supplier.s1Trdr);
-    const out = await toContacts(r, (c, url) => sendSupplierMail(c.email, "supplier-request", { supplier: r.supplier.name, contact: c.name, number: r.number, due: longDay(r.dueAt), needs: needsOf(r), products: g?.products ?? 0, brands: g?.brands ?? [], message: r.message, sender, url }, r.id));
+    // το Excel του προμηθευτή φεύγει συνημμένο: δεν χρειάζεται να μπει στη σελίδα για να δει τι λείπει (δικές μας τιμές δεν έχει μέσα)
+    const kinds = needsOf(r).map((n) => n.kind).filter((k) => k !== "new");
+    const file = kinds.length ? await supplierExcel(r.supplier.s1Trdr, kinds).then((content) => ({ filename: `Euronics ${r.number}.xlsx`, content, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), (e) => { console.error("[suppliers] excel", e); return null; }) : null;
+    const out = await toContacts(r, (c, url) => sendSupplierMail(c.email, "supplier-request", { supplier: r.supplier.name, contact: c.name, number: r.number, due: longDay(r.dueAt), needs: needsOf(r), products: g?.products ?? 0, missing: g?.any ?? 0, attachment: file?.filename ?? null, brands: g?.brands ?? [], message: r.message, sender, url }, r.id, file ? [file] : undefined));
     if (!out.ok) await undo();
     await audit(actor.id, out.ok ? "suppliers.sent" : "suppliers.send-failed", ENTITY, id, undefined, { by: actor.name, ...(out.ok ? {} : { error: out.error }) });
     return out;

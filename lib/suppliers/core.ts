@@ -43,13 +43,23 @@ export function needText(n: Need): string {
   return n.count ? `Περιγραφή ή χαρακτηριστικά για ${products(n.count)} που έχουν ελλιπή` : "Περιγραφές και χαρακτηριστικά των προϊόντων σας";
 }
 
-export interface Gaps { products: number; fewPhotos: number; smallPhotos: number; weakText: number; fewSpecs: number }
+/** `badPhotos` / `badText`: σε πόσα προϊόντα λείπει έστω ένα από τα δύο μεγέθη — αυτά ζητάμε, και αυτά μετρά ο πίνακας στη σελίδα του προμηθευτή. */
+export interface Gaps { products: number; fewPhotos: number; smallPhotos: number; weakText: number; fewSpecs: number; badPhotos?: number; badText?: number }
 /** Ό,τι δεν λείπει από τον προμηθευτή δεν του το ζητάμε. Χωρίς μέτρηση (gaps = null) και για τα νέα προϊόντα ζητάμε χωρίς αριθμό. */
 export function needsFor(kinds: NeedKind[], g: Gaps | null): Need[] {
   if (!g) return kinds.map((kind) => ({ kind }));
-  const count = { prices: g.products, photos: Math.max(g.fewPhotos, g.smallPhotos), content: Math.max(g.weakText, g.fewSpecs) };
+  const count = { prices: g.products, photos: g.badPhotos ?? Math.max(g.fewPhotos, g.smallPhotos), content: g.badText ?? Math.max(g.weakText, g.fewSpecs) };
   return kinds.flatMap((kind): Need[] => (kind === "new" ? [{ kind }] : count[kind] > 0 ? [{ kind, count: count[kind] }] : []));
 }
+
+/** Μία γραμμή του καταλόγου του προμηθευτή: τι έχουμε σήμερα. Τα όρια είναι ίδια με του `supplierGaps`, ώστε ο πίνακας και τα σύνολα να λένε το ίδιο. */
+export interface ItemLine { code: string; title: string; brand: string | null; barcode: string | null; photos: number; /** μεγαλύτερη πλευρά της μεγαλύτερης φωτογραφίας, 0 όταν δεν ξέρουμε */ side: number; specs: number; /** μήκος περιγραφής σε χαρακτήρες */ text: number }
+/** Η τιμή χονδρικής λείπει πρακτικά παντού (δεν την κρατάμε), άρα δεν γίνεται στήλη: τη ζητάμε μία φορά για όλα. */
+export const MISS_LABEL = { photos: "Φωτογραφίες", text: "Περιγραφή", specs: "Χαρακτηριστικά" } as const;
+export type Miss = keyof typeof MISS_LABEL;
+/** Τι λείπει από ένα προϊόν. Φωτογραφίες: λιγότερες από 3 ή μικρές· περιγραφή: κάτω από 120 χαρακτήρες· χαρακτηριστικά: κάτω από 5. */
+export const itemMisses = (l: ItemLine): Record<Miss, boolean> => ({ photos: l.photos < 3 || (l.side > 0 && l.side < 800), text: l.text < 120, specs: l.specs < 5 });
+export const missCount = (l: ItemLine) => Object.values(itemMisses(l)).filter(Boolean).length;
 
 export const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 /** Το πεδίο email του SoftOne συχνά έχει δύο διευθύνσεις ή και σημειώσεις. */

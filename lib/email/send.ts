@@ -41,34 +41,45 @@ const httpError = (provider: string, status: number, body: string) => Object.ass
  * `headers`: επιπλέον κεφαλίδες (π.χ. List-Unsubscribe) — περνούν σε όλους τους παρόχους.
  * Σε αποτυχία `kind` (βλ. `classifySendError`): «uncertain» = timeout / κοπή σύνδεσης αφού στάλθηκε το αίτημα — ίσως παραδόθηκε.
  */
-export async function sendMail(input: { to: string; subject: string; html: string; text?: string; template: string; meta?: unknown; headers?: Record<string, string> }) {
+export interface MailAttachment { filename: string; content: Uint8Array; type: string }
+
+export async function sendMail(input: { to: string; subject: string; html: string; text?: string; template: string; meta?: unknown; headers?: Record<string, string>; attachments?: MailAttachment[] }) {
   const { data, secrets } = await getSetting("email");
   const from = fromOf(data);
   const transport = String(data.transport || "smtp");
   const headers = input.headers && Object.keys(input.headers).length ? input.headers : undefined;
+  const files = input.attachments?.length ? input.attachments : undefined;
+  const b64 = (a: MailAttachment) => Buffer.from(a.content).toString("base64");
   const log = await db.emailLog.create({ data: { to: input.to, subject: input.subject, template: input.template, provider: transport, meta: (input.meta ?? undefined) as object | undefined } });
   try {
     let messageId: string | null = null;
     if (transport === "resend" && secrets.apiKey) {
-      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${secrets.apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html, text: input.text, ...(headers ? { headers } : {}) }) });
+      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${secrets.apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html, text: input.text, ...(headers ? { headers } : {}), ...(files ? { attachments: files.map((a) => ({ filename: a.filename, content: b64(a) })) } : {}) }) });
       if (!r.ok) throw httpError("Resend", r.status, await r.text().catch(() => ""));
       messageId = ((await r.json()) as { id?: string }).id ?? null;
     } else if (transport === "sendgrid" && secrets.apiKey) {
-      const r = await fetch("https://api.sendgrid.com/v3/mail/send", { method: "POST", headers: { Authorization: `Bearer ${secrets.apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ personalizations: [{ to: [{ email: input.to }] }], from: { email: String(data.fromEmail || "noreply@euronics.gr"), name: String(data.fromName || "Euronics") }, subject: input.subject, content: [{ type: "text/plain", value: input.text ?? "" }, { type: "text/html", value: input.html }], ...(headers ? { headers } : {}) }) });
+      const r = await fetch("https://api.sendgrid.com/v3/mail/send", { method: "POST", headers: { Authorization: `Bearer ${secrets.apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ personalizations: [{ to: [{ email: input.to }] }], from: { email: String(data.fromEmail || "noreply@euronics.gr"), name: String(data.fromName || "Euronics") }, subject: input.subject, content: [{ type: "text/plain", value: input.text ?? "" }, { type: "text/html", value: input.html }], ...(headers ? { headers } : {}), ...(files ? { attachments: files.map((a) => ({ filename: a.filename, content: b64(a), type: a.type, disposition: "attachment" })) } : {}) }) });
       if (!r.ok) throw httpError("SendGrid", r.status, await r.text().catch(() => ""));
       messageId = r.headers.get("x-message-id");
     } else if (transport === "mailgun" && secrets.apiKey) {
       // Mailgun HTTP API
       const mg = mailgunTarget(data, secrets)!;
-      const form = new URLSearchParams({ from, to: input.to, subject: input.subject, html: input.html, ...(input.text ? { text: input.text } : {}) });
-      for (const [k, v] of Object.entries(headers ?? {})) form.append(`h:${k}`, v);
-      const r = await fetch(`${mg.base}/v3/${encodeURIComponent(mg.domain)}/messages`, { method: "POST", headers: { Authorization: mg.auth, "Content-Type": "application/x-www-form-urlencoded" }, body: form });
+      const fields: [string, string][] = [["from", from], ["to", input.to], ["subject", input.subject], ["html", input.html], ...(input.text ? [["text", input.text] as [string, string]] : []), ...Object.entries(headers ?? {}).map(([k, v]): [string, string] => [`h:${k}`, v])];
+      // με συνημμένα το Mailgun θέλει multipart· χωρίς, μένουμε στο urlencoded που δούλευε
+      let body: BodyInit, ctype: Record<string, string>;
+      if (files) {
+        const fd = new FormData();
+        for (const [k, v] of fields) fd.append(k, v);
+        for (const a of files) fd.append("attachment", new Blob([new Uint8Array(a.content)], { type: a.type }), a.filename);
+        body = fd; ctype = {};
+      } else { body = new URLSearchParams(fields); ctype = { "Content-Type": "application/x-www-form-urlencoded" }; }
+      const r = await fetch(`${mg.base}/v3/${encodeURIComponent(mg.domain)}/messages`, { method: "POST", headers: { Authorization: mg.auth, ...ctype }, body });
       if (!r.ok) throw httpError("Mailgun", r.status, await r.text().catch(() => ""));
       messageId = ((await r.json()) as { id?: string }).id ?? null;
     } else if ((transport === "smtp" || transport === "mailgun") && data.smtpHost) {
       const nodemailer = await import("nodemailer");
       const tr = nodemailer.createTransport({ host: String(data.smtpHost), port: Number(data.smtpPort) || 587, secure: Number(data.smtpPort) === 465, auth: data.smtpUser ? { user: String(data.smtpUser), pass: secrets.smtpPass ?? "" } : undefined });
-      const info = await tr.sendMail({ from, to: input.to, subject: input.subject, html: input.html, text: input.text, ...(headers ? { headers } : {}) });
+      const info = await tr.sendMail({ from, to: input.to, subject: input.subject, html: input.html, text: input.text, ...(headers ? { headers } : {}), ...(files ? { attachments: files.map((a) => ({ filename: a.filename, content: Buffer.from(a.content), contentType: a.type })) } : {}) });
       messageId = info.messageId;
     } else {
       console.info(`[email skipped — no transport] to=${input.to} subject=${input.subject}\n${input.text ?? ""}`);

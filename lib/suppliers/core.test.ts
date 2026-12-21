@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, addWorkingDays, checkFile, isWorkingDay, needsCall, needsFor, nextNumber, nextReminder, parseEmails, recipientsFor, reminderDue, turnOf, type ReminderState, fixText } from "./core";
+import { addDays, addWorkingDays, checkFile, isWorkingDay, needsCall, needsFor, nextNumber, nextReminder, parseEmails, recipientsFor, reminderDue, turnOf, type ReminderState, fixText, itemMisses, missCount } from "./core";
 
 test("parseEmails: πολλές διευθύνσεις και σκουπίδια στο ίδιο πεδίο του SoftOne", () => {
   assert.deepEqual(parseEmails("Sales@Alpha.example; marketing@alpha.example , sales@alpha.example"), ["sales@alpha.example", "marketing@alpha.example"]);
@@ -116,4 +116,16 @@ test("fixText: η διόρθωση που ζητήσαμε, όχι ό,τι γρ�
   assert.equal(fixText("needs-fix", at(5), talk), "Λείπει η λιανική");
   assert.equal(fixText("sent", at(5), talk), null);
   assert.equal(fixText("needs-fix", at(9), talk), null);
+});
+
+test("itemMisses: τα όρια είναι ίδια με των συνόλων (3 φωτογραφίες, 800 px, 120 χαρακτήρες, 5 χαρακτηριστικά)", () => {
+  const full = { code: "1", title: "A", brand: null, barcode: null, photos: 3, side: 1200, specs: 5, text: 120 };
+  assert.equal(missCount(full), 0);
+  assert.deepEqual(itemMisses({ ...full, photos: 2 }).photos, true);
+  assert.deepEqual(itemMisses({ ...full, side: 640 }).photos, true);
+  // φωτογραφία χωρίς γνωστή διάσταση δεν μετρά ως μικρή
+  assert.deepEqual(itemMisses({ ...full, side: 0 }).photos, false);
+  assert.deepEqual(itemMisses({ ...full, text: 119 }).text, true);
+  assert.deepEqual(itemMisses({ ...full, specs: 4 }).specs, true);
+  assert.equal(missCount({ ...full, photos: 0, text: 0 }), 2);
 });

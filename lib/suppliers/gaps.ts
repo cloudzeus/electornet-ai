@@ -17,6 +17,8 @@ export async function supplierGaps(trdr?: number): Promise<Map<number, SupplierG
       count(*) FILTER (WHERE m.side < 800)::int AS "smallPhotos",
       count(*) FILTER (WHERE length(coalesce(p."description", '')) < 120)::int AS "weakText",
       count(*) FILTER (WHERE coalesce(s.n, 0) < 5)::int AS "fewSpecs",
+      count(*) FILTER (WHERE coalesce(m.n, 0) < 3 OR m.side < 800)::int AS "badPhotos",
+      count(*) FILTER (WHERE length(coalesce(p."description", '')) < 120 OR coalesce(s.n, 0) < 5)::int AS "badText",
       count(*) FILTER (WHERE coalesce(m.n, 0) < 3 OR m.side < 800 OR length(coalesce(p."description", '')) < 120 OR coalesce(s.n, 0) < 5)::int AS "any",
       array_agg(DISTINCT b."name") FILTER (WHERE b."name" IS NOT NULL) AS brands
     FROM "Product" p

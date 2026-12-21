@@ -104,7 +104,7 @@ export async function previewInvite(input: { supplierId: string; kinds: string[]
   const g = (await gapsCached()).get(s.s1Trdr) ?? null;
   const needs = needsFor(KINDS.filter((k): k is NeedKind => input.kinds.includes(k)), g);
   const due = longDay(dueDate(input.dueDay));
-  const m = await renderTemplate("supplier-request", { supplier: s.name, contact: s.contacts[0]?.name ?? null, number: "ΑΠ-…", due, needs, products: g?.products ?? 0, brands: g?.brands ?? [], message: input.message.trim() || null, sender: a.name, url: "#" });
+  const m = await renderTemplate("supplier-request", { supplier: s.name, contact: s.contacts[0]?.name ?? null, number: "ΑΠ-…", due, needs, products: g?.products ?? 0, missing: g?.any ?? 0, attachment: needs.some((n) => n.kind !== "new") ? "Euronics ΑΠ-….xlsx" : null, brands: g?.brands ?? [], message: input.message.trim() || null, sender: a.name, url: "#" });
   // ίδιοι παραλήπτες με την πραγματική αποστολή: ο καθένας παίρνει ό,τι στέλνει (τιμές / φωτογραφίες), αλλιώς όλοι
   const to = recipientsFor(s.contacts, needs.map((n) => n.kind));
   return { subject: m.subject, html: m.html, needs: needs.length, what: needs.map((n) => `${KIND_LABEL[n.kind]}${n.count ? ` · ${n.count.toLocaleString("el-GR")}` : ""}`), to: to.map((c) => ({ name: c.name, email: c.email })), due };
