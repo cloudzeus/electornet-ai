@@ -3,8 +3,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Camera, Check, Eye, Loader2, PencilLine, ScanSearch, Sparkles, Wand2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { EnrichPanel } from "@/components/admin/catalog/EnrichPanel";
-import { ProductImages } from "@/components/admin/catalog/ProductImages";
+import { FixSteps } from "./FixSteps";
 import { ProductPeek } from "@/components/admin/catalog/ProductPeek";
 import type { ProductImageDTO } from "@/lib/catalog/product-images";
 import { aiCopy, findPhotos, findSpecs, productShots, similarTo } from "@/app/admin/(shell)/promithies/actions";
@@ -114,17 +113,10 @@ export function SupplierProducts({ data, canImport }: { data: { lines: Line[]; t
           <DialogContent data-help="suppliers.fix-here" className="eu-admin flex max-h-[85dvh] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-white p-0 sm:max-w-3xl">
             <div className="shrink-0 border-b border-eu-line px-3 py-1.5">
               <DialogTitle className="m-0 font-semibold text-eu-ink text-[length:var(--fs-13)]">{fix.title}</DialogTitle>
-              <DialogDescription className={`m-0 ${tiny}`}>Κωδ. {fix.code}{fix.brand ? ` · ${fix.brand}` : ""} — ό,τι και στην καρτέλα του προϊόντος: αναζήτηση, έγκριση προτάσεων, περιγραφή. Τα χαρακτηριστικά που εγκρίνεις γράφονται στο SoftOne.</DialogDescription>
+              <DialogDescription className={`m-0 ${tiny}`}>Κωδ. {fix.code}{fix.brand ? ` · ${fix.brand}` : ""} — τρία βήματα. Ό,τι λες «ναι» αποθηκεύεται κατευθείαν στο προϊόν.</DialogDescription>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3 [scrollbar-width:thin]">
-              <div className="grid gap-3">
-                <div>
-                  <p className="m-0 mb-1 font-bold text-eu-ink-3 text-[length:var(--fs-10)]">Φωτογραφίες — σύρε για σειρά, η πρώτη είναι η κύρια</p>
-                  {shots ? <ProductImages productId={fix.id} initial={shots} canWrite={canImport} canUploadToLibrary={false} embedded />
-                    : <p className={`m-0 flex items-center gap-1.5 ${tiny}`}><Loader2 className="size-3.5 animate-spin" aria-hidden />Φέρνω τις φωτογραφίες…</p>}
-                </div>
-                <EnrichPanel productId={fix.id} canWrite={canImport} />
-              </div>
+              <FixSteps productId={fix.id} canWrite={canImport} shots={shots} photosOk={!itemMisses(fix).photos} />
             </div>
           </DialogContent>
         </Dialog>
