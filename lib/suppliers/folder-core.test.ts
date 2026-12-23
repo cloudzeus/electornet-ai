@@ -18,10 +18,10 @@ test("needCols: κάθε ανάγκη παίρνει τις στήλες της,
 test("rowState: λείπει ό,τι δεν έφερε ούτε το αρχείο ούτε ο κατάλογος", () => {
   assert.deepEqual(rowState(row({}), cols).missing, ["category", "price", "specs", "photos"]);
   const full = row({ payload: { "Τιμή web": "299", Κατηγορία: "Ψυγεία", Χρώμα: "Λευκό" }, images: ["https://a/1.jpg"] });
-  assert.deepEqual(rowState(full, cols), { ready: true, sent: false, missing: [] });
+  assert.deepEqual(rowState(full, cols), { ready: true, sent: false, missing: [], s1: null });
   // υπάρχον είδος: ό,τι έχει ήδη ο κατάλογος δεν λείπει — μόνο η νέα τιμή αρκεί
   const onlyPrice = row({ payload: { "Τιμή web": "299" }, has: { category: true, specs: true, photos: true } });
-  assert.deepEqual(rowState(onlyPrice, cols), { ready: true, sent: false, missing: [] });
+  assert.deepEqual(rowState(onlyPrice, cols), { ready: true, sent: false, missing: [], s1: null });
   // κενό κελί δεν είναι τιμή, και η διόρθωση του χρήστη μετρά σαν τιμή
   assert.deepEqual(rowState(row({ payload: { ...full.payload!, "Τιμή web": "  " }, images: ["x"] }), cols).missing, ["price"]);
   assert.deepEqual(rowState(row({ payload: { "Τιμή web": " " }, edits: { "Τιμή web": "199" }, has: { category: true, specs: true, photos: true } }), cols).missing, []);
@@ -30,10 +30,10 @@ test("rowState: λείπει ό,τι δεν έφερε ούτε το αρχεί�
 
 test("rowState: στάλθηκε, μπλοκαρισμένο και στην ουρά δεν είναι «έτοιμο»", () => {
   const full = { payload: { "Τιμή web": "299", Κατηγορία: "Ψυγεία", Χρώμα: "Λευκό" }, images: ["x"] };
-  assert.deepEqual(rowState(row({ ...full, appliedAt: new Date("2026-12-23") }), cols), { ready: false, sent: true, missing: [] });
-  assert.deepEqual(rowState(row({ ...full, status: "done" }), cols), { ready: false, sent: true, missing: [] });
+  assert.deepEqual(rowState(row({ ...full, appliedAt: new Date("2026-12-23") }), cols), { ready: false, sent: true, missing: [], s1: null });
+  assert.deepEqual(rowState(row({ ...full, status: "done" }), cols), { ready: false, sent: true, missing: [], s1: null });
   // …εκτός αν η νέα παράδοση άλλαξε κάτι: τότε ξαναμπαίνει στα έτοιμα
-  assert.deepEqual(rowState(row({ ...full, appliedAt: new Date("2026-12-20"), pendingApply: true }), cols), { ready: true, sent: true, missing: [] });
+  assert.deepEqual(rowState(row({ ...full, appliedAt: new Date("2026-12-20"), pendingApply: true }), cols), { ready: true, sent: true, missing: [], s1: null });
   for (const status of ["queued", "importing", "error", "skipped"]) assert.equal(rowState(row({ ...full, status }), cols).ready, false, status);
   assert.equal(rowState(row({ ...full, problem: "Διπλό SKU" }), cols).ready, false);
   // «review» και «waiting» περιμένουν τον χειριστή, άρα μετρούν
@@ -45,11 +45,22 @@ test("countReady + topMissing: το κουμπί μετρά, και όταν δ�
   const ok = row({ payload: { "Τιμή web": "1", Κατηγορία: "κ", Χρώμα: "λ" }, images: ["x"] });
   const noPhoto = row({ payload: { "Τιμή web": "1", Κατηγορία: "κ", Χρώμα: "λ" } });
   const noPrice = row({ payload: { Κατηγορία: "κ", Χρώμα: "λ" }, images: ["x"] });
-  assert.equal(countReady([ok, ok, noPhoto, noPrice], cols), 2);
-  assert.deepEqual(topMissing([noPhoto, noPhoto, noPrice], cols), { need: "photos", items: 2 });
+  // φωτογραφία που λείπει δεν κρατά το προϊόν πίσω· τιμή που λείπει, ναι
+  assert.equal(countReady([ok, ok, noPhoto, noPrice], cols), 3);
+  assert.deepEqual(topMissing([noPrice, noPrice, noPhoto], cols), { need: "price", items: 2 });
   // έτοιμες γραμμές και γραμμές που δεν περιμένουν τον χειριστή δεν μπαίνουν στη μέτρηση
   assert.equal(topMissing([ok, ok], cols), null);
-  assert.equal(topMissing([{ ...noPhoto, status: "done" }], cols), null);
+  assert.equal(topMissing([{ ...noPrice, status: "done" }], cols), null);
+});
+
+test("rowState: ό,τι δεν θα δεχόταν η ουρά δεν είναι «έτοιμο»", () => {
+  const full = { payload: { "Τιμή web": "1", Κατηγορία: "κ", Χρώμα: "λ" }, images: ["x"] };
+  assert.equal(rowState(row({ ...full, s1Status: "problem" }), cols).ready, false);
+  assert.equal(rowState(row({ ...full, s1Status: "problem" }), cols).s1, "problem");
+  // νέο είδος: μπαίνει μόνο αφού εγκριθεί στα «Νέα είδη»
+  assert.equal(rowState(row({ ...full, s1Status: "new" }), cols).ready, false);
+  assert.equal(rowState(row({ ...full, s1Status: "new", softone: true }), cols).ready, true);
+  assert.equal(rowState(row({ ...full, s1Status: "update" }), cols).ready, true);
 });
 
 test("mergeDelivery: η νεότερη παράδοση νικά, ό,τι δεν φέρνει μένει", () => {

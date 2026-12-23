@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { storeDelivery } from "@/lib/catalog/xml-import/snapshot";
 import { cfgOf, mappedFor, parseSource, runFeed, type RunResult } from "@/lib/catalog/xml-import/feed";
+import { noteSources } from "@/lib/suppliers/folder-core";
 
 /**
  * **Παράδοση αρχείου στον φάκελο του προμηθευτή.** Ο χειριστής ρίχνει ό,τι του έστειλαν· το αρχείο μπαίνει στην ίδια
@@ -45,5 +46,8 @@ export async function addDelivery(supplierId: string, fileName: string, bytes: B
     parsed.headers.forEach((h, i) => { const v = parsed.matrix[1]?.[i]; if (v) sample[h] = v; });
     return { ...head, needsMapping: { headers: parsed.headers, sample } };
   }
+  // Ποιο αρχείο έφερε ποια στήλη: η γραμμή του φακέλου το δείχνει («η τιμή ήρθε από …, 22/12»).
+  const cfg = cfgOf(existing.config);
+  await db.supplierFeed.update({ where: { id: feedId }, data: { config: { ...cfg, sources: noteSources(cfg.sources, parsed.headers, fileName, new Date().toISOString()) } as object } });
   return { ...head, run: await runFeed(feedId) };
 }

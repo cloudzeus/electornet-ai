@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Eye, FileQuestionMark, History, Inbox, Loader2, MailX, RefreshCw, Search, Trash2, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import { ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Eye, FileQuestionMark, FolderOpen, History, Inbox, Loader2, MailX, RefreshCw, Search, Trash2, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { fileDelete, recheck, tabProducts } from "@/app/admin/(shell)/promithies/actions";
 import { focusRing, Meter } from "@/components/synergaton/ui";
 import { sx } from "@/components/ui/sx";
@@ -193,10 +193,14 @@ function Detail({ row, canWrite, canImport, dueDay, nonce }: { row: OverviewRow;
   );
   return (
     <div className="grid gap-3 border-t border-eu-line bg-eu-surface py-3 pl-[3.125rem] pr-3">
-      <div role="tablist" aria-label="Τι βλέπεις για τον προμηθευτή" className="flex flex-wrap gap-1 border-b border-eu-line">
-        {tabBtn("now", "Τι γίνεται τώρα")}
-        {tabBtn("items", "Προϊόντα", row.gap ?? 0)}
-        {tabBtn("files", "Αρχεία", row.files.length)}
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-eu-line">
+        <div role="tablist" aria-label="Τι βλέπεις για τον προμηθευτή" className="flex flex-wrap gap-1">
+          {tabBtn("now", "Τι γίνεται τώρα")}
+          {tabBtn("items", "Προϊόντα", row.gap ?? 0)}
+          {tabBtn("files", "Αρχεία", row.files.length)}
+        </div>
+        {/* Ο φάκελός του: ό,τι μας στέλνει σε μία λίστα που δεν σβήνεται, με ένα κουμπί αποστολής. */}
+        <Link href={`/admin/promithies/promitheutes/${row.id}`} data-help="suppliers.folder" className={`${pill} mb-1 min-h-7 border-eu-navy font-semibold text-eu-navy`}><FolderOpen className="size-3.5" aria-hidden />Ο φάκελός του</Link>
       </div>
       {tab === "items" && <div data-help="suppliers.tab-items"><SupplierProducts data={items} canImport={canImport} /></div>}
       {tab === "files" && (

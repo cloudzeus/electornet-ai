@@ -1,10 +1,10 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { configForHeaders, UserError } from "@/lib/catalog/foreign-import/core";
-import { cfgOf, isMapped } from "@/lib/catalog/xml-import/feed";
+import { cfgOf, headerFor, isMapped } from "@/lib/catalog/xml-import/feed";
 import { deliveryInfo, feedSourceLabel, type FeedFormat } from "@/lib/catalog/xml-import/source-core";
 import { enqueue } from "@/lib/catalog/xml-import/queue";
-import { countReady, missingTally, NEED_LABEL, needCols, pickSend, topOf, type FolderLine, type Need, type NeedCols } from "./folder-core";
+import { countReady, missingTally, NEED_LABEL, needCols, pickSend, rowState, sourceFor, topOf, valueOf, type FolderLine, type Need, type NeedCols } from "./folder-core";
 
 /**
  * **Ο φάκελος του προμηθευτή: τα δεδομένα.** Ένας προμηθευτής μπορεί να έχει ταυτόχρονα αρχεία, XML και PIM — ο φάκελος
@@ -25,6 +25,11 @@ export interface FolderFeed {
   lastRunAt: Date | null;
   toSoftone: boolean;
   cols: NeedCols;
+  /** η στήλη με το όνομα και η στήλη με το barcode — για να διαβάζεται η γραμμή */
+  nameHeader: string | null;
+  barcodeHeader: string | null;
+  /** κατηγορίες του προμηθευτή που είναι ήδη αντιστοιχισμένες: η πρόταση «πήγαινέ το εκεί που πήγαν τα προηγούμενα» */
+  categoryChoices: string[];
 }
 
 /** Οι πηγές του προμηθευτή που μπορούν να στείλουν: ενεργές και με αντιστοίχιση στηλών. */
@@ -46,17 +51,21 @@ async function sendableFeeds(supplierId: string): Promise<FolderFeed[]> {
       lastRunAt: f.lastRunAt,
       toSoftone: f.toSoftone,
       cols: needCols(configForHeaders(cfg.saved, headers).columns, headers),
+      nameHeader: headerFor(cfg, (t) => t.kind === "field" && ["webName", "name"].includes((t as { key: string }).key)),
+      barcodeHeader: headerFor(cfg, (t) => t.kind === "field" && (t as { key: string }).key === "barcode"),
+      categoryChoices: Object.entries(cfg.saved.categoryMap ?? {}).filter(([v, id]) => v.trim() && id).map(([v]) => v).sort((a, b) => a.localeCompare(b, "el")).slice(0, 60),
     }];
   });
 }
 
-/** Τι έχει ήδη ο κατάλογός μας ανά κωδικό — ό,τι έχει, δεν λείπει από τη γραμμή. */
-async function catalogHas(skus: string[]): Promise<Map<string, Partial<Record<Need, boolean>>>> {
-  const out = new Map<string, Partial<Record<Need, boolean>>>();
+/** Τι έχει ήδη ο κατάλογός μας ανά κωδικό — ό,τι έχει, δεν λείπει από τη γραμμή — και το όνομά του, για τη λίστα. */
+type Known = { needs: Partial<Record<Need, boolean>>; name: string | null };
+async function catalogHas(skus: string[]): Promise<Map<string, Known>> {
+  const out = new Map<string, Known>();
   if (!skus.length) return out;
-  const items: { mtrl: number; code: string; webCat1: number | null; webCat2: number | null; eshopPrice: number | null }[] = [];
+  const items: { mtrl: number; code: string; name: string; webName: string | null; webCat1: number | null; webCat2: number | null; eshopPrice: number | null }[] = [];
   for (let i = 0; i < skus.length; i += CHUNK) {
-    items.push(...await db.s1Item.findMany({ where: { code: { in: skus.slice(i, i + CHUNK) }, missing: false }, select: { mtrl: true, code: true, webCat1: true, webCat2: true, eshopPrice: true } }));
+    items.push(...await db.s1Item.findMany({ where: { code: { in: skus.slice(i, i + CHUNK) }, missing: false }, select: { mtrl: true, code: true, name: true, webName: true, webCat1: true, webCat2: true, eshopPrice: true } }));
   }
   const codeOfMtrl = new Map(items.map((i) => [String(i.mtrl), i.code.trim()]));
   const rich = new Map<string, { specs: boolean; photos: boolean }>();
@@ -70,10 +79,8 @@ async function catalogHas(skus: string[]): Promise<Map<string, Partial<Record<Ne
   for (const it of items) {
     const r = rich.get(String(it.mtrl));
     out.set(it.code.trim(), {
-      category: !!(it.webCat2 ?? it.webCat1),
-      price: (it.eshopPrice ?? 0) > 0,
-      specs: !!r?.specs,
-      photos: !!r?.photos,
+      needs: { category: !!(it.webCat2 ?? it.webCat1), price: (it.eshopPrice ?? 0) > 0, specs: !!r?.specs, photos: !!r?.photos },
+      name: (it.webName ?? it.name ?? "").trim() || null,
     });
   }
   return out;
@@ -90,10 +97,11 @@ async function openLines(feeds: FolderFeed[]): Promise<FolderLine[]> {
   if (!feeds.length) return [];
   const rows = await db.supplierFeedItem.findMany({
     where: { feedId: { in: feeds.map((f) => f.id) }, ...OPEN },
-    select: { id: true, feedId: true, sku: true, payload: true, edits: true, images: true, status: true, problem: true, appliedAt: true, pendingApply: true },
+    select: { id: true, feedId: true, sku: true, payload: true, edits: true, images: true, status: true, problem: true, appliedAt: true, pendingApply: true, s1Status: true, softone: true },
   });
   const has = await catalogHas([...new Set(rows.map((r) => r.sku.trim()).filter(Boolean))]);
   return rows.map((r) => ({
+    id: r.id,
     feedId: r.feedId,
     sku: r.sku,
     payload: (r.payload ?? {}) as Record<string, string>,
@@ -103,7 +111,10 @@ async function openLines(feeds: FolderFeed[]): Promise<FolderLine[]> {
     problem: r.problem,
     appliedAt: r.appliedAt,
     pendingApply: r.pendingApply,
-    has: has.get(r.sku.trim()) ?? null,
+    s1Status: r.s1Status,
+    softone: r.softone,
+    has: has.get(r.sku.trim())?.needs ?? null,
+    title: has.get(r.sku.trim())?.name ?? null,
   }));
 }
 
@@ -161,4 +172,154 @@ export async function sendReady(supplierId: string): Promise<{ queued: number; f
     notChosen += r.notChosen;
   }
   return { queued, feeds: groups.length, notChosen };
+}
+
+/* ---------- Η οθόνη: παραδόσεις, γραμμές, μετρητές ---------- */
+
+export interface FolderDelivery {
+  fileName: string;
+  at: Date;
+  products: number | null;
+  /** τι έφερε αυτό το αρχείο, από την προέλευση των στηλών (π.χ. «τιμές, φωτογραφίες») */
+  brought: string[];
+  /** είναι η τρέχουσα πηγή του feed (το τελευταίο που ανέβηκε) */
+  current: boolean;
+}
+
+/** Μία ένδειξη της γραμμής: κουκκίδα + μία λέξη από κάτω. */
+export interface Mark { ok: boolean; text: string }
+
+export interface FolderRowDTO {
+  id: string;
+  feedId: string;
+  sku: string;
+  name: string;
+  barcode: string;
+  price: Mark;
+  category: Mark;
+  specs: Mark;
+  photos: Mark;
+  /** πότε πέρασε σε SoftOne / eshop */
+  softone: Mark;
+  state: { label: string; tone: "good" | "bad" | "warn" | "mute" };
+  missing: Need[];
+  /** "problem" = ο έλεγχος SoftOne δεν το περνά· "new" = νέο είδος που περιμένει έγκριση. */
+  s1: "problem" | "new" | null;
+  ready: boolean;
+  /** οι τιμές των στηλών που αφορούν τον χειριστή, για τη διόρθωση επί τόπου */
+  values: Record<string, string>;
+  /** ΟΛΕΣ οι διορθώσεις και οι φωτογραφίες της γραμμής: η αποθήκευση τις ξαναγράφει ολόκληρες */
+  edits: Record<string, string>;
+  images: string[];
+  /** από ποια παράδοση ήρθε η τιμή κάθε ανάγκης */
+  from: Partial<Record<Need, { file: string; at: string }>>;
+}
+
+export interface FolderData {
+  supplier: { id: string; name: string; code: string | null };
+  feeds: (Omit<FolderFeed, "cols"> & { cols: NeedCols; mapped: true })[];
+  deliveries: FolderDelivery[];
+  rows: FolderRowDTO[];
+  counts: FolderCounts;
+}
+
+/** Πόσες γραμμές δείχνει η λίστα. shortcut: χωρίς σελιδοποίηση — ένα XML feed με χιλιάδες γραμμές δείχνει τις πρώτες. */
+export const LIST_MAX = 200;
+
+const TEXT: Record<Need, string> = { category: "κατηγορία", price: "τιμή", specs: "χαρακτηριστικά", photos: "φωτογραφίες" };
+const el = (d: Date | string) => new Date(d).toLocaleDateString("el-GR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Athens" });
+
+/** Τα αρχεία που έχουν έρθει για αυτόν τον προμηθευτή, νεότερο πρώτο. */
+async function deliveriesOf(supplierId: string, currentUrl: string | null): Promise<FolderDelivery[]> {
+  const snaps = await db.feedSnapshot.findMany({
+    where: { url: { startsWith: `file://${supplierId}/` } },
+    orderBy: { fetchedAt: "desc" },
+    take: 20,
+    select: { url: true, products: true, fetchedAt: true },
+  });
+  return snaps.flatMap((s) => {
+    const info = deliveryInfo(s.url);
+    return info ? [{ fileName: info.fileName, at: s.fetchedAt, products: s.products, brought: [], current: s.url === currentUrl }] : [];
+  });
+}
+
+/** Τι έφερε κάθε αρχείο: από την προέλευση των στηλών του feed, ανά ανάγκη. */
+function brought(deliveries: FolderDelivery[], feeds: FolderFeed[], sources: Record<string, { file: string; at: string }>): void {
+  for (const d of deliveries) {
+    const needs = new Set<string>();
+    for (const f of feeds) {
+      for (const [need, headers] of Object.entries(f.cols) as [Need, string[]][]) {
+        if (headers.some((h) => sources[h]?.file === d.fileName)) needs.add(TEXT[need]);
+      }
+    }
+    d.brought = [...needs];
+  }
+}
+
+export async function loadFolder(supplierId: string): Promise<FolderData> {
+  const supplier = await db.supplier.findUnique({ where: { id: supplierId }, select: { id: true, name: true, code: true } });
+  if (!supplier) throw new UserError("Ο προμηθευτής δεν βρέθηκε.");
+  const feeds = await sendableFeeds(supplierId);
+  const [lines, counts, raw] = await Promise.all([
+    openLines(feeds),
+    folderCounts(supplierId),
+    db.supplierFeed.findMany({ where: { supplierId }, select: { url: true, format: true, config: true } }),
+  ]);
+  const fileFeed = raw.find((f) => f.format === "file");
+  const sources: Record<string, { file: string; at: string }> = Object.assign({}, ...raw.map((f) => cfgOf(f.config).sources ?? {}));
+  const deliveries = await deliveriesOf(supplierId, fileFeed?.url ?? null);
+  brought(deliveries, feeds, sources);
+
+  const byId = new Map(feeds.map((f) => [f.id, f]));
+  const rows = lines.map((l) => dto(l, byId.get(l.feedId)!, sources)).sort((a, b) => Number(a.ready) - Number(b.ready) || a.name.localeCompare(b.name, "el"));
+  return { supplier, feeds: feeds as FolderData["feeds"], deliveries, rows: rows.slice(0, LIST_MAX), counts };
+}
+
+/** Η ετικέτα κατάστασης: μία φράση που λέει τι περιμένει η γραμμή. Χρώμα πάντα μαζί με λέξη. */
+const SHORT: Record<Need, string> = { category: "χωρίς κατηγορία", price: "χωρίς τιμή", specs: "χωρίς χαρακτηριστικά", photos: "χωρίς φωτογραφία" };
+const STATE: Record<Need, { label: string; tone: "bad" | "warn" }> = {
+  category: { label: "Θέλει κατηγορία", tone: "bad" },
+  price: { label: "Θέλει τιμή", tone: "bad" },
+  specs: { label: "Λείπουν χαρακτηριστικά", tone: "warn" },
+  photos: { label: "Χωρίς φωτογραφία", tone: "warn" },
+};
+
+function dto(l: FolderLine, f: FolderFeed, sources: Record<string, { file: string; at: string }>): FolderRowDTO {
+  const st = rowState(l, f.cols);
+  const first = (hs: string[]) => hs.map((h) => valueOf(l, h)).find(Boolean) ?? "";
+  const specs = f.cols.specs.filter((h) => valueOf(l, h)).length;
+  const photos = (l.images ?? []).length;
+  const mark = (need: Need, text: string): Mark => ({ ok: !st.missing.includes(need), text: st.missing.includes(need) ? "λείπει" : text || "✓" });
+  const values: Record<string, string> = {};
+  for (const h of [...f.cols.category, ...f.cols.price, ...f.cols.specs]) values[h] = valueOf(l, h);
+  const from: FolderRowDTO["from"] = {};
+  for (const need of ["category", "price", "specs"] as const) { const s = sourceFor(l, f.cols[need], sources); if (s) from[need] = s; }
+  const sent = l.appliedAt ? el(l.appliedAt) : null;
+  return {
+    id: l.id ?? "",
+    feedId: l.feedId,
+    sku: l.sku,
+    name: (f.nameHeader ? valueOf(l, f.nameHeader) : "") || l.title || l.sku,
+    barcode: f.barcodeHeader ? valueOf(l, f.barcodeHeader) : "",
+    price: mark("price", first(f.cols.price)),
+    category: mark("category", ""),
+    specs: mark("specs", specs ? String(specs) : ""),
+    photos: mark("photos", photos ? String(photos) : ""),
+    softone: { ok: !!sent, text: sent ?? "—" },
+    // Μπλοκάρει μόνο η κατηγορία και η τιμή· τα υπόλοιπα είναι σημείωση πάνω σε ένα προϊόν που φεύγει κανονικά.
+    state: st.s1 === "problem" ? { label: "Ο έλεγχος SoftOne δεν το περνά", tone: "bad" as const }
+      : st.s1 === "new" ? { label: "Νέο είδος — θέλει έγκριση", tone: "warn" as const }
+      : !st.ready && st.missing.length ? STATE[st.missing[0]]
+      : !st.ready ? { label: sent ? `Στάλθηκε ${sent}` : "Στην ουρά", tone: "mute" as const }
+      : st.missing.length ? { label: `Έτοιμο · ${st.missing.map((m) => SHORT[m]).join(", ")}`, tone: "warn" as const }
+      : st.sent ? { label: `Αλλαγή από ${sent}`, tone: "good" as const }
+      : { label: "Έτοιμο για αποστολή", tone: "good" as const },
+    missing: st.missing,
+    s1: st.s1 ?? null,
+    ready: st.ready,
+    values,
+    edits: l.edits ?? {},
+    images: (l.images ?? []) as string[],
+    from,
+  };
 }

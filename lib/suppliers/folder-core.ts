@@ -59,9 +59,14 @@ export interface FolderRow {
   appliedAt?: Date | string | null;
   /** νέα παράδοση ή διόρθωση που δεν έχει περάσει ακόμη σε SoftOne / eshop */
   pendingApply?: boolean | null;
+  /** Τι βρήκε ο έλεγχος SoftOne: "problem" δεν περνά, "new" θέλει έγκριση στα «Νέα είδη» (εκτός αν εγκρίθηκε ήδη). */
+  s1Status?: string | null;
+  softone?: boolean | null;
 }
 
 export interface RowState {
+  /** "problem" = ο έλεγχος SoftOne δεν το περνά· "new" = νέο είδος που περιμένει έγκριση. */
+  s1?: "problem" | "new" | null;
   /** μπορεί να μπει τώρα στην ουρά */
   ready: boolean;
   /** έχει ήδη περάσει σε SoftOne / eshop */
@@ -75,6 +80,12 @@ export const valueOf = (row: FolderRow, header: string): string =>
 
 /** Γραμμές που δεν περιμένουν τον χειριστή: είναι ήδη στην ουρά, πέρασαν, παραλείφθηκαν ή χάλασαν. */
 const BUSY = new Set(["queued", "importing", "done", "error", "skipped"]);
+/**
+ * **Τι μπλοκάρει πραγματικά.** Χωρίς κατηγορία και τιμή το προϊόν δεν στέκει στο site. Τα χαρακτηριστικά και οι
+ * φωτογραφίες λείπουν σχεδόν πάντα από τα αρχεία των προμηθευτών: αν τα κρατούσαμε εμπόδιο, τίποτα δεν θα έφευγε ποτέ.
+ * Φαίνονται ως σημείωση και μπαίνουν όποτε βρεθούν.
+ */
+const BLOCK = new Set<Need>(["category", "price"]);
 
 export function rowState(row: FolderRow, cols: NeedCols): RowState {
   const filled = (hs: string[]) => hs.some((h) => valueOf(row, h) !== "");
@@ -86,7 +97,10 @@ export function rowState(row: FolderRow, cols: NeedCols): RowState {
   const sent = !!row.appliedAt || row.status === "done";
   const busy = BUSY.has(row.status ?? "") || !!row.problem;
   // Γραμμή που έχει ήδη σταλεί ξαναμπαίνει μόνο αν κάτι άλλαξε από τότε (νέα παράδοση ή διόρθωση).
-  return { ready: !busy && !missing.length && (!sent || !!row.pendingApply), sent, missing };
+  const blocked = missing.some((m) => BLOCK.has(m));
+  // Ό,τι δεν θα δεχόταν η ουρά δεν μετριέται «έτοιμο»: το κουμπί δεν λέει ποτέ μεγαλύτερο νούμερο από όσα φεύγουν.
+  const s1 = row.s1Status === "problem" ? "problem" : row.s1Status === "new" && row.softone !== true ? "new" : null;
+  return { ready: !busy && !blocked && !s1 && (!sent || !!row.pendingApply), sent, missing, s1 };
 }
 
 /** Το πλήθος του «Στείλε τα έτοιμα (N)». */
@@ -148,7 +162,9 @@ export function sourceFor(row: FolderRow, headers: string[], from: Sources | nul
 }
 
 /** Γραμμή του φακέλου: ανήκει σε μια πηγή (feed) και έχει το δικό μας κλειδί. */
-export interface FolderLine extends FolderRow { feedId: string; sku: string }
+export interface FolderLine extends FolderRow {
+  /** Το όνομα που ξέρει ο κατάλογός μας, όταν το αρχείο φέρνει μόνο κωδικό και τιμή. */
+  title?: string | null; id?: string; feedId: string; sku: string }
 
 /**
  * **Το ένα τελικό βήμα.** Ποιες γραμμές φεύγουν με το «Στείλε τα έτοιμα», ομαδοποιημένες ανά πηγή — η ουρά δουλεύει

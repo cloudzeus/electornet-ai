@@ -52,6 +52,11 @@ export interface FeedConfig {
    * (παραλείπονται): δεν ανεβαίνουν στο site, άρα φωτογραφίες και περιεχόμενο γι' αυτά είναι δουλειά χωρίς αποτέλεσμα.
    */
   withWebExcluded?: boolean;
+  /**
+   * Από ποια παράδοση ήρθε κάθε στήλη (ανά επικεφαλίδα: αρχείο + ημερομηνία). Ο φάκελος του προμηθευτή το δείχνει στη
+   * γραμμή («η τιμή ήρθε από timokatalogos.xlsx, 22/12») — βλ. `lib/suppliers/folder-core`.
+   */
+  sources?: Record<string, { file: string; at: string }>;
   priceMode: PriceMode;
   toSoftone: boolean;
 }
@@ -124,6 +129,9 @@ export async function saveFeed(
   if (!cfg.saved.availMap && keptAvail && Object.keys(keptAvail).length) cfg.saved.availMap = keptAvail;
   // το ίδιο και η απόφαση για τα είδη με «Εξαίρεση Web» (ορίζεται στη λίστα)
   if (existing && cfgOf(existing.config).withWebExcluded) cfg.withWebExcluded = true;
+  // …και η προέλευση των στηλών: νέα αντιστοίχιση δεν σημαίνει ότι ξεχνάμε ποιο αρχείο έφερε τι
+  const keptSources = existing ? cfgOf(existing.config).sources : undefined;
+  if (keptSources && Object.keys(keptSources).length) cfg.sources = keptSources;
   if (existing) {
     await db.supplierFeed.update({ where: { id: existing.id }, data: { url, config: cfg as object, priceMode: cfg.priceMode, toSoftone: cfg.toSoftone, minFetchMin } });
     return existing.id;
