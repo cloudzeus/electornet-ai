@@ -97,16 +97,23 @@ export const countReady = (rows: FolderRow[], cols: NeedCols): number =>
  * Όταν N = 0: τι λείπει από τα περισσότερα προϊόντα, ώστε η οθόνη να λέει **μία** κίνηση αντί για λίστα ελλείψεων.
  * Μετρά μόνο γραμμές που περιμένουν τον χειριστή.
  */
-export function topMissing(rows: FolderRow[], cols: NeedCols): { need: Need; items: number } | null {
+export function missingTally(rows: FolderRow[], cols: NeedCols): Map<Need, number> {
   const tally = new Map<Need, number>();
   for (const r of rows) {
     const s = rowState(r, cols);
     if (s.ready || BUSY.has(r.status ?? "")) continue;
     for (const m of s.missing) tally.set(m, (tally.get(m) ?? 0) + 1);
   }
+  return tally;
+}
+
+/** Το ίδιο, σε μία πρόταση. Ο φάκελος με πολλές πηγές αθροίζει πρώτα τους πίνακες και μετά παίρνει το `topOf`. */
+export function topOf(tally: Map<Need, number>): { need: Need; items: number } | null {
   const best = [...tally].sort((a, b) => b[1] - a[1])[0];
   return best ? { need: best[0], items: best[1] } : null;
 }
+
+export const topMissing = (rows: FolderRow[], cols: NeedCols) => topOf(missingTally(rows, cols));
 
 /**
  * **Δύο παραδόσεις, μία γραμμή.** Η νεότερη παράδοση νικά σε ό,τι φέρνει· ό,τι δεν φέρνει μένει από την προηγούμενη.
@@ -138,4 +145,23 @@ export function sourceFor(row: FolderRow, headers: string[], from: Sources | nul
     if (s && (!best || s.at > best.at)) best = s;
   }
   return best;
+}
+
+/** Γραμμή του φακέλου: ανήκει σε μια πηγή (feed) και έχει το δικό μας κλειδί. */
+export interface FolderLine extends FolderRow { feedId: string; sku: string }
+
+/**
+ * **Το ένα τελικό βήμα.** Ποιες γραμμές φεύγουν με το «Στείλε τα έτοιμα», ομαδοποιημένες ανά πηγή — η ουρά δουλεύει
+ * ανά feed, ο φάκελος όμως είναι ένας για όλες τις πηγές του προμηθευτή. Ό,τι δεν είναι έτοιμο μένει στον φάκελο.
+ */
+export function pickSend(lines: FolderLine[], cols: Record<string, NeedCols>): { feedId: string; skus: string[] }[] {
+  const by = new Map<string, string[]>();
+  for (const l of lines) {
+    const c = cols[l.feedId];
+    if (!c || !l.sku.trim() || !rowState(l, c).ready) continue;
+    const list = by.get(l.feedId) ?? [];
+    if (!list.includes(l.sku)) list.push(l.sku);
+    by.set(l.feedId, list);
+  }
+  return [...by].map(([feedId, skus]) => ({ feedId, skus }));
 }

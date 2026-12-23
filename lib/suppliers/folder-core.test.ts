@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countReady, mergeDelivery, needCols, noteSources, rowState, sourceFor, topMissing, valueOf, type FolderRow, type NeedCols } from "./folder-core";
+import { countReady, pickSend, mergeDelivery, needCols, noteSources, rowState, sourceFor, topMissing, valueOf, type FolderRow, type NeedCols } from "./folder-core";
 
 const HEADERS = ["Κωδικός", "Όνομα", "Τιμή web", "Κατηγορία", "Χρώμα", "Φωτογραφία"];
 const COLUMNS = { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "name" }, 2: { kind: "webPrice" }, 3: { kind: "category" }, 4: { kind: "spec", label: "Χρώμα" }, 5: { kind: "media", type: "image" } } as const;
@@ -70,4 +70,19 @@ test("sourceFor: κάθε τιμή λέει από ποιο αρχείο ήρθ�
   assert.equal(sourceFor({ ...r, edits: { "Τιμή web": "259" } }, cols.price, from), null);
   // στήλη χωρίς τιμή δεν έχει πηγή
   assert.equal(sourceFor(row({}), cols.price, from), null);
+});
+
+test("pickSend: φεύγουν μόνο τα έτοιμα, ομαδοποιημένα ανά πηγή", () => {
+  const ready = { payload: { "Τιμή web": "1", Κατηγορία: "κ", Χρώμα: "λ" }, images: ["x"] };
+  const lines = [
+    { ...ready, feedId: "f1", sku: "A1" },
+    { ...ready, feedId: "f1", sku: "A1" }, // το ίδιο προϊόν δύο φορές μπαίνει μία
+    { ...ready, feedId: "f2", sku: "B1" },
+    { ...ready, feedId: "f1", sku: "  " }, // χωρίς κλειδί δεν στέλνεται
+    { ...ready, feedId: "f3", sku: "C1" }, // πηγή χωρίς αντιστοίχιση δεν στέλνεται
+    { payload: { "Τιμή web": "1" }, images: [], feedId: "f1", sku: "A2" }, // λείπουν κατηγορία/χαρακτηριστικά/φωτό
+    { ...ready, feedId: "f1", sku: "A3", appliedAt: new Date("2026-12-20") }, // στάλθηκε ήδη
+  ];
+  assert.deepEqual(pickSend(lines, { f1: cols, f2: cols }), [{ feedId: "f1", skus: ["A1"] }, { feedId: "f2", skus: ["B1"] }]);
+  assert.deepEqual(pickSend([], { f1: cols }), []);
 });
