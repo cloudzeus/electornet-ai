@@ -7,7 +7,9 @@ import { clampMinFetch } from "@/lib/catalog/xml-import/cache-core";
 import { UserError, configToSaved, configForHeaders, type MappingConfig, type SavedConfig, type Target } from "@/lib/catalog/foreign-import/core";
 import { parseFeed, CATEGORY_PAIR, type ParsedFeed } from "@/lib/catalog/xml-import/parse-core";
 import { sheetsToFeed } from "@/lib/catalog/xml-import/parse-table";
-import { deliveryInfo, feedFormat } from "@/lib/catalog/xml-import/source-core";
+import { deliveryInfo, feedFormat, isDelivery } from "@/lib/catalog/xml-import/source-core";
+import { resolveKey, rowKeyOf, type KeyCols, type RowKey } from "@/lib/catalog/xml-import/keys-core";
+import { eanVariants } from "@/lib/data-import/values";
 import { readWorkbook } from "@/lib/catalog/foreign-import/read";
 import { applyTransform, type Transform, type PriceMode } from "@/lib/catalog/xml-import/transform-core";
 import { diffItems, type Diff } from "@/lib/catalog/xml-import/diff-core";
@@ -201,13 +203,54 @@ function roles(cfg: FeedConfig, headers: string[]) {
   const config = configForHeaders(cfg.saved, headers);
   const is = (t: Target | undefined, kind: Target["kind"]) => t?.kind === kind;
   const idx = (pred: (t: Target) => boolean) => Object.entries(config.columns).filter(([, t]) => pred(t)).map(([i]) => Number(i)).sort((a, b) => a - b);
+  const field = (key: string) => idx((t) => is(t, "field") && (t as { key: string }).key === key)[0] ?? -1;
+  const keys: KeyCols = {
+    code: field("code") >= 0 ? field("code") : headers.indexOf("SKU"),
+    barcode: field("barcode"),
+    mtrl: field("mtrl"),
+  };
   return {
     config,
-    sku: idx((t) => is(t, "field") && (t as { key: string }).key === "code")[0] ?? headers.indexOf("SKU"),
+    keys,
+    sku: keys.code,
     images: idx((t) => is(t, "media") && (t as { type: string }).type === "image"),
     category: idx((t) => is(t, "category"))[0] ?? headers.indexOf(CATEGORY_PAIR),
     brand: idx((t) => is(t, "brand"))[0] ?? -1,
   };
+}
+
+/**
+ * Προσωρινά κλειδιά (`b:` / `m:`) → ο κωδικός μας, με το πολύ δύο ερωτήσεις στον καθρέφτη. Αρχείο που έχει τον κωδικό
+ * μας σε κάθε γραμμή — η συνηθισμένη περίπτωση — δεν ρωτά τίποτα.
+ */
+async function mirrorKeys(keys: RowKey[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const bars = [...new Set(keys.filter((k) => k.lookup?.kind === "barcode").map((k) => k.lookup!.value))];
+  const mtrls = [...new Set(keys.filter((k) => k.lookup?.kind === "mtrl").map((k) => Number(k.lookup!.value)).filter((n) => n > 0))];
+  for (let i = 0; i < mtrls.length; i += CHUNK * 10) {
+    for (const it of await db.s1Item.findMany({ where: { mtrl: { in: mtrls.slice(i, i + CHUNK * 10) }, missing: false }, select: { mtrl: true, code: true } })) out.set(`m:${it.mtrl}`, it.code.trim());
+  }
+  // Κάθε γραφή του EAN (με ή χωρίς μηδενικά μπροστά) δείχνει στο ίδιο κλειδί: ο προμηθευτής γράφει EAN-13, εμείς ίσως GTIN-14.
+  const spell = new Map<string, string>();
+  for (const b of bars) for (const v of eanVariants(b).length ? eanVariants(b) : [b]) spell.set(v, b);
+  const vals = [...spell.keys()];
+  for (let i = 0; i < vals.length; i += CHUNK * 10) {
+    for (const it of await db.s1Item.findMany({ where: { barcode: { in: vals.slice(i, i + CHUNK * 10) }, missing: false }, select: { barcode: true, code: true } })) {
+      const k = spell.get((it.barcode ?? "").trim());
+      if (k && !out.has(`b:${k}`)) out.set(`b:${k}`, it.code.trim());
+    }
+  }
+  return out;
+}
+
+/**
+ * Μπορεί μια παράδοση να τρέξει μόνη της; Η αποθηκευμένη αντιστοίχιση είναι με κλειδί επικεφαλίδας, οπότε το ερώτημα
+ * είναι αν καλύπτει **αυτές** τις επικεφαλίδες και αν δίνει κλειδί γραμμής. Αλλιώς ο οδηγός ανοίγει το βήμα στηλών.
+ */
+export function mappedFor(cfg: FeedConfig, headers: string[]): boolean {
+  if (!isMapped(cfg)) return false;
+  const k = roles(cfg, headers).keys;
+  return k.code >= 0 || k.barcode >= 0 || k.mtrl >= 0;
 }
 
 export interface RunResult {
@@ -238,11 +281,18 @@ export async function runFeed(feedId: string, source: FeedSource = storedOrDownl
 
   // Μετατροπές μονάδων ανά στήλη, πριν από οτιδήποτε άλλο — η υπάρχουσα μηχανή δεν τις μαθαίνει ποτέ.
   const tr = headers.map((h) => feed.cfg.transforms[h] ?? "none");
+  // Κλειδί ανά γραμμή (κωδικός → barcode → MTRL) πριν από τα payload: έτσι δύο αρχεία του ίδιου προμηθευτή με
+  // διαφορετικό κλειδί πέφτουν στην ίδια γραμμή της λίστας αντί να φτιάχνουν δεύτερη.
+  // ΜΟΝΟ για παραδόσεις αρχείων: ένα υπάρχον XML/PIM feed κρατά το κλειδί που έχει σήμερα, αλλιώς οι φορτωμένες
+  // γραμμές του (με τις διορθώσεις του χρήστη πάνω τους) θα φαίνονταν ξαφνικά «gone» και θα ξαναγράφονταν από την αρχή.
+  const keyCols = isDelivery(feed.url) ? r.keys : { ...r.keys, barcode: -1, mtrl: -1 };
+  const rowKeys = matrix.slice(1).map((row) => rowKeyOf(row, keyCols));
+  const mirrored = await mirrorKeys(rowKeys);
   const incoming = matrix.slice(1).map((row, n) => {
     const payload: Record<string, string> = {};
     headers.forEach((h, i) => { const v = tr[i] === "none" ? row[i] : applyTransform(row[i], tr[i]); if (v) payload[h] = v; });
     return {
-      sku: (r.sku >= 0 ? row[r.sku] : "") ?? "",
+      sku: resolveKey(rowKeys[n], mirrored),
       payload,
       pos: n + 1,
       images: r.images.map((i) => row[i]).filter(Boolean),

@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { downloadFeed, RateLimited } from "@/lib/catalog/xml-import/download";
 import { planFetch, clampMinFetch, waitMinutes, type FetchIntent, type SnapshotInfo } from "@/lib/catalog/xml-import/cache-core";
+import { deliveryUrl, isDelivery } from "@/lib/catalog/xml-import/source-core";
+import { UserError } from "@/lib/catalog/foreign-import/core";
 
 /**
  * Το ακατέργαστο XML κάθε feed, αποθηκευμένο συμπιεσμένο στη βάση (`FeedSnapshot`).
@@ -55,6 +57,16 @@ async function saveSnapshot(url: string, bytes: Buffer): Promise<Date> {
   return fetchedAt;
 }
 
+/**
+ * **Παράδοση αρχείου**: τα bytes μπαίνουν στην ίδια αποθήκη με τα XML, με εικονική διεύθυνση — ίδιο αρχείο δίνει την
+ * ίδια διεύθυνση, άρα ξαναφορτώνεται αντί να διπλασιαστεί. Επιστρέφει τη διεύθυνση, που είναι και το κλειδί της.
+ */
+export async function storeDelivery(supplierId: string, fileName: string, bytes: Buffer): Promise<string> {
+  const url = deliveryUrl(supplierId, sha(bytes), fileName);
+  await saveSnapshot(url, bytes);
+  return url;
+}
+
 /** Πόσα προϊόντα είχε το αποθηκευμένο XML — γράφεται αφού το διαβάσει ο καλών, για να φαίνεται στο UI. */
 export async function setSnapshotProducts(url: string, products: number): Promise<void> {
   await db.feedSnapshot.updateMany({ where: { urlKey: keyOf(url) }, data: { products } });
@@ -83,6 +95,9 @@ export async function feedBytes(url: string, opts: { intent?: FetchIntent; minFe
     // Το στιγμιότυπο μπορεί να χάθηκε ανάμεσα στις δύο αναγνώσεις (καθάρισμα): τότε κατεβάζουμε.
     if (snap) return { bytes: snap.bytes, from: "snapshot", fetchedAt: snap.fetchedAt, waitMin: plan.waitMin, rateLimited: false, bytesLen: snap.bytes.length };
   }
+
+  // Παράδοση αρχείου: δεν κατεβαίνει από πουθενά — αν χάθηκαν τα bytes, το αρχείο ξανανεβαίνει.
+  if (isDelivery(u)) throw new UserError("Το αρχείο αυτής της παράδοσης δεν είναι πια αποθηκευμένο. Ανέβασέ το ξανά στον φάκελο του προμηθευτή.");
 
   try {
     const bytes = await downloadFeed(u);
