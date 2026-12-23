@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Check, FileSpreadsheet, Loader2, Send, Upload } from "lucide-react";
-import { folderAgain, saveManyAction, saveRowAction, sendReadyAction, uploadDelivery } from "@/app/admin/(shell)/promithies/promitheutes/[id]/actions";
+import { Fragment, useMemo, useRef, useState, useTransition } from "react";
+import { AlertTriangle, Check, FileSpreadsheet, Loader2, Send, Sparkles, Upload } from "lucide-react";
+import { folderAgain, mapCategoriesAction, mapCategoryAction, suggestCatsAction, saveManyAction, saveRowAction, sendReadyAction, uploadDelivery } from "@/app/admin/(shell)/promithies/promitheutes/[id]/actions";
 import { focusRing } from "@/components/synergaton/ui";
 import { NEED_LABEL, type Need } from "@/lib/suppliers/folder-core";
-import type { FolderData, FolderRowDTO, Mark } from "@/lib/suppliers/folder";
+import type { FolderData, FolderRowDTO, Mark, StuckCat } from "@/lib/suppliers/folder";
 
 /**
  * **Ο φάκελος του προμηθευτή σε τρεις στήλες:** τι μας έστειλε | τα προϊόντα του | η γραμμή που διορθώνεις.
@@ -24,6 +24,8 @@ const h2 = "m-0 font-semibold text-eu-ink text-[length:var(--fs-12)]";
 const hint = "text-eu-muted text-[length:var(--fs-10)]";
 const label = "m-0 text-eu-muted text-[length:var(--fs-10)]";
 const input = `w-full rounded-lg border border-eu-line bg-white px-2 min-h-8 text-eu-ink text-[length:var(--fs-12)] ${focusRing}`;
+/** Σύγκριση διαδρομών χωρίς τόνους, κεφαλαία και κενά γύρω από το «>». */
+const norm = (s: string) => s.toLocaleLowerCase("el").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s*>\s*/g, ">").replace(/\s+/g, " ").trim();
 const el = (d: Date | string) => new Date(d).toLocaleDateString("el-GR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Athens" });
 const TONE = { good: "bg-[#e8f4ec] text-eu-green", bad: "bg-[#fdecea] text-[#b3261e]", warn: "bg-[#fdf3e1] text-[#8a5a0f]", mute: "bg-eu-surface-2 text-eu-ink-2" };
 
@@ -49,16 +51,23 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
   const todo = useMemo(() => d.rows.filter((r) => !r.ready), [d.rows]);
   const waiting = Math.max(0, d.counts.open - d.counts.ready);
   // Με άδεια λίστα αναμονής δεν έχει νόημα να ανοίγει σε κενή οθόνη.
-  const [view, setView] = useState<"wait" | "ready" | "all">(d.counts.open > d.counts.ready ? "wait" : "all");
-  const shown = view === "all" ? d.rows : view === "ready" ? d.rows.filter((r) => r.ready) : todo;
+  const [view, setView] = useState<"wait" | "ready" | "all" | "cats">(d.counts.open > d.counts.ready ? "wait" : "all");
+  const stuck = d.cats.reduce((n, c) => n + c.items, 0);
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  // Πολλοί προμηθευτές γράφουν ήδη τις δικές μας διαδρομές («Σερβίρισμα > Ποτήρια»): αυτές ταιριάζουν χωρίς ερώτηση.
+  const same = useMemo(() => {
+    const byPath = new Map(d.catOptions.map((o) => [norm(o.path), o.id]));
+    return d.cats.flatMap((c) => { const id = byPath.get(norm(c.value)); return id ? [{ feedId: c.feedId, value: c.value, categoryId: id, items: c.items }] : []; });
+  }, [d.cats, d.catOptions]);
+  const shown = view === "all" ? d.rows : view === "ready" ? d.rows.filter((r) => r.ready) : view === "cats" ? [] : todo;
 
   const reload = async () => { const r = await folderAgain(d.supplier.id); if (!("error" in r)) setD(r); };
-  const run = (what: () => Promise<{ error: string } | { text: string }>) => start(async () => {
+  const run = (what: () => Promise<{ error: string } | { text: string; keep?: boolean }>) => start(async () => {
     setMsg(null);
     const r = await what().catch(() => ({ error: "Η σύνδεση διακόπηκε — ξαναδοκίμασε." }));
     if ("error" in r) { setMsg({ tone: "bad", text: r.error }); return; }
     setMsg({ tone: "good", text: r.text });
-    await reload();
+    if (!r.keep) await reload();
   });
 
   const upload = (f: File) => run(async () => {
@@ -118,6 +127,14 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
             </p>
             {canWrite && d.counts.ready > 0 && <button type="button" className={primary} disabled={busy} onClick={send}>{busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Send className="size-3.5" aria-hidden />}Στείλε τα έτοιμα ({d.counts.ready.toLocaleString("el-GR")})</button>}
           </div>
+          {d.cats.length > 0 && (
+            <div data-help="folder.cats" className="grid gap-1 rounded-lg border border-[#e6c47a] bg-[#fdf3e1] px-2 py-1.5">
+              <p className="m-0 text-[#6b4a0f] text-[length:var(--fs-11)]">
+                <b className={num}>{stuck.toLocaleString("el-GR")} προϊόντα</b> δεν έχουν δική μας κατηγορία: {d.cats.length === 1 ? "μία κατηγορία του προμηθευτή" : `${d.cats.length} κατηγορίες του προμηθευτή`} δεν δείχνουν πουθενά. Χωρίς κατηγορία δεν μπαίνουν στο site — πες το μία φορά ανά κατηγορία και φεύγουν όλα μαζί.
+              </p>
+              <button type="button" onClick={() => setView(view === "cats" ? "wait" : "cats")} className={`justify-self-start rounded-lg border border-[#c9a44c] bg-white px-2 py-0.5 font-semibold text-[#6b4a0f] text-[length:var(--fs-11)] ${focusRing}`}>{view === "cats" ? "Πίσω στη λίστα" : `Δες τις ${d.cats.length} και αντιστοίχισέ τες`}</button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-1">
             {([["wait", `Με περιμένουν (${waiting.toLocaleString("el-GR")})`], ["ready", `Έτοιμα (${d.counts.ready.toLocaleString("el-GR")})`], ["all", "Όλα"]] as const).map(([k, t]) => (
               <button key={k} type="button" onClick={() => setView(k)} className={`rounded-full px-2 py-0.5 text-[length:var(--fs-11)] ${focusRing} ${view === k ? "bg-eu-navy text-white" : "border border-eu-line bg-white text-eu-ink-2 hover:bg-eu-surface"}`}>{t}</button>
@@ -126,7 +143,33 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
           </div>
         </div>
         {msg && <p className={`m-0 flex items-start gap-1.5 border-b border-eu-line-3 px-3 py-2 text-[length:var(--fs-11)] ${msg.tone === "bad" ? "text-[#b3261e]" : "text-eu-green"}`}>{msg.tone === "bad" ? <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> : <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />}{msg.text}</p>}
-        {shown.length ? (
+        {view === "cats" ? (
+          <>
+            {canWrite && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-eu-line-3 px-3 py-2">
+                <p className="m-0 max-w-[60ch] text-eu-ink-3 text-[length:var(--fs-11)]">{same.length ? <><b className={num}>{same.length}</b> από αυτές είναι γραμμένες ακριβώς όπως δικές μας κατηγορίες — μπαίνουν με ένα κουμπί.</> : "Διάλεξε για καθεμία την πιο κοντινή δική μας κατηγορία — ή άσε το AI να προτείνει και κράτα όσες σε βρίσκουν σύμφωνο. Όποια δεν έχει σωστή αντιστοιχία, άφησέ τη: τα προϊόντα της μένουν εδώ και δεν στέλνονται."}</p>
+                <div className="flex flex-wrap gap-2">
+                  {same.length > 0 && (
+                    <button type="button" className={primary} disabled={busy} onClick={() => run(async () => {
+                      const r = await mapCategoriesAction(d.supplier.id, same.map(({ feedId, value, categoryId }) => ({ feedId, value, categoryId })));
+                      if ("error" in r) return r;
+                      return { text: `Μπήκαν ${r.done} κατηγορίες και ξεκόλλησαν ${same.reduce((n, c) => n + c.items, 0).toLocaleString("el-GR")} προϊόντα.` };
+                    })}>{busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Check className="size-3.5" aria-hidden />}Ταίριαξε τις {same.length} ίδιες</button>
+                  )}
+                <button type="button" className={ghost} disabled={busy} onClick={() => run(async () => {
+                  const r = await suggestCatsAction(d.supplier.id, d.cats.map((c) => ({ value: c.value, sample: c.sample })));
+                  if ("error" in r) return r;
+                  setPicks(r.picks);
+                  return { text: `Το AI πρότεινε ${Object.keys(r.picks).length} από ${d.cats.length} κατηγορίες (${r.sure} με σιγουριά). Κοίταξέ τες και πάτα «Ξεκόλλα» σε όσες συμφωνείς.`, keep: true };
+                })}>{busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Sparkles className="size-3.5" aria-hidden />}Πρότεινε με AI και τις {d.cats.length}</button>
+                </div>
+              </div>
+            )}
+            <ul className="m-0 grid list-none gap-0 p-0">
+              {d.cats.map((c) => <CatRow key={`${c.feedId}|${c.value}`} supplierId={d.supplier.id} cat={c} options={d.catOptions} suggested={picks[c.value] ?? ""} canWrite={canWrite} onDone={reload} />)}
+            </ul>
+          </>
+        ) : shown.length ? (
           <div className="min-w-0 overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
@@ -169,6 +212,34 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
   );
 }
 
+/** Μία γραμμή του πίνακα αντιστοίχισης: η κατηγορία του προμηθευτή, πόσα προϊόντα κρατά, και πού τη στέλνουμε. */
+function CatRow({ supplierId, cat, options, suggested, canWrite, onDone }: { supplierId: string; cat: StuckCat; options: { id: string; path: string }[]; suggested: string; canWrite: boolean; onDone: () => Promise<void> }) {
+  const [own, setPick] = useState("");
+  const pick = own || suggested;
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  const save = () => start(async () => {
+    setErr(null);
+    const r = await mapCategoryAction(supplierId, cat.feedId, cat.value, pick).catch(() => ({ error: "Η σύνδεση διακόπηκε — ξαναδοκίμασε." }));
+    if ("error" in r) { setErr(r.error); return; }
+    await onDone();
+  });
+  return (
+    <li className="grid gap-1 border-b border-eu-line-3 px-3 py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_auto] md:items-center">
+      <div className="min-w-0">
+        <p className="m-0 font-medium text-eu-ink-2 text-[length:var(--fs-12)]">{cat.value}</p>
+        <p className={`m-0 ${num} ${hint}`}>{cat.items.toLocaleString("el-GR")} προϊόντα{cat.sample.length ? ` · π.χ. ${cat.sample[0]}` : ""}</p>
+      </div>
+      <select className={`${input} ${!own && suggested ? "border-eu-navy" : ""}`} value={pick} onChange={(e) => setPick(e.target.value)} disabled={!canWrite || busy}>
+        <option value="">Διάλεξε δική μας κατηγορία…</option>
+        {options.map((o) => <option key={o.id} value={o.id}>{o.path}</option>)}
+      </select>
+      <button type="button" className={primary} disabled={!canWrite || busy || !pick} onClick={save}>{busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Check className="size-3.5" aria-hidden />}Ξεκόλλα τα {cat.items.toLocaleString("el-GR")}</button>
+      {err && <p className="m-0 text-[#b3261e] text-[length:var(--fs-11)] md:col-span-3">{err}</p>}
+    </li>
+  );
+}
+
 /** Μία ερώτηση τη φορά: τι λείπει από αυτό το προϊόν, συμπληρώνεται εδώ και η γραμμή φεύγει από τα εκκρεμή. */
 function Fix({ supplierId, row, others, choices, cols, position, canWrite, onSaved }: {
   supplierId: string; row: FolderRowDTO; others: FolderRowDTO[]; choices: string[]; cols: { category: string[]; price: string[]; specs: string[] }; position: string; canWrite: boolean; onSaved: () => Promise<void>;
@@ -187,6 +258,7 @@ function Fix({ supplierId, row, others, choices, cols, position, canWrite, onSav
   const ask: { need: Need; header: string }[] = block.flatMap((need) =>
     (cols[need] ?? []).filter((h) => !row.values[h]).slice(0, 2).map((header) => ({ need, header })));
   const extra = soft.includes("specs") ? cols.specs.filter((h) => !row.values[h]).slice(0, 6) : [];
+  const specList = cols.specs.map((h) => [h, row.values[h] ?? ""] as const).filter(([, v]) => v);
 
   // Οι γραμμές που λείπει το ίδιο και θα πάρουν την ίδια απάντηση — χωρίς να πατηθούν μία-μία.
   const filled = Object.entries(draft).filter(([, v]) => v.trim());
@@ -214,7 +286,7 @@ function Fix({ supplierId, row, others, choices, cols, position, canWrite, onSav
       {row.s1 && (
         <div className="grid gap-1 border-b border-eu-line-3 bg-eu-surface px-3 py-2">
           <p className="m-0 font-semibold text-eu-ink-2 text-[length:var(--fs-12)]">{row.s1 === "problem" ? "Ο έλεγχος SoftOne δεν το περνά" : "Νέο είδος — θέλει έγκριση"}</p>
-          <p className="m-0 text-eu-muted text-[length:var(--fs-10)]">{row.s1 === "problem" ? "Δεν φεύγει με το κουμπί. Ο έλεγχος της πηγής λέει τι φταίει." : "Τα νέα είδη εγκρίνονται μία φορά, στην ίδια οθόνη, και μετά φεύγουν κανονικά."}</p>
+          <p className="m-0 text-eu-ink-3 text-[length:var(--fs-11)]">{row.why || (row.s1 === "problem" ? "Δεν φεύγει με το κουμπί. Ο έλεγχος της πηγής λέει τι φταίει." : "Τα νέα είδη εγκρίνονται μία φορά, στην ίδια οθόνη, και μετά φεύγουν κανονικά.")}</p>
           <a href="/admin/catalog/templates/xml" className={`justify-self-start rounded-lg border border-eu-line bg-white px-2 py-1 font-semibold text-eu-navy text-[length:var(--fs-11)] ${focusRing}`}>Άνοιξε τον έλεγχο της πηγής</a>
         </div>
       )}
@@ -260,6 +332,32 @@ function Fix({ supplierId, row, others, choices, cols, position, canWrite, onSav
             ))}
           </div>
         </details>
+      )}
+
+      {row.images.length > 0 && (
+        <div className="grid gap-1 border-b border-eu-line-3 px-3 py-2">
+          <p className={label}>Φωτογραφίες ({row.images.length})</p>
+          <div className="flex flex-wrap gap-1">
+            {row.images.slice(0, 6).map((u) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={u} src={u} alt="" className="size-12 rounded border border-eu-line object-contain" loading="lazy" />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {specList.length > 0 && (
+        <div className="grid gap-1 border-b border-eu-line-3 px-3 py-2">
+          <p className={label}>Χαρακτηριστικά από το αρχείο ({specList.length})</p>
+          <dl className="m-0 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-0.5">
+            {specList.slice(0, 10).map(([h, v]) => (
+              <Fragment key={h}>
+                <dt className="truncate text-eu-muted text-[length:var(--fs-10)]" title={h}>{h}</dt>
+                <dd className="m-0 truncate text-eu-ink-2 text-[length:var(--fs-11)]" title={v}>{v}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </div>
       )}
 
       {(["price", "category", "specs"] as const).filter((n) => !row.missing.includes(n)).map((n) => (

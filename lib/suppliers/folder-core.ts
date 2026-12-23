@@ -62,6 +62,13 @@ export interface FolderRow {
   /** Τι βρήκε ο έλεγχος SoftOne: "problem" δεν περνά, "new" θέλει έγκριση στα «Νέα είδη» (εκτός αν εγκρίθηκε ήδη). */
   s1Status?: string | null;
   softone?: boolean | null;
+  /** Τι ακριβώς είπε ο έλεγχος — αυτό διαβάζει ο χειριστής, όχι τη λέξη «problem». */
+  s1Problem?: string | null;
+  /**
+   * Η κατηγορία του προμηθευτή δείχνει σε δική μας κατηγορία; `false` σημαίνει «την έχει το αρχείο αλλά δεν ξέρουμε
+   * πού πάει», που είναι η συχνότερη αιτία να μη φεύγει τίποτα. `null` = η πηγή δεν έχει χάρτη κατηγοριών.
+   */
+  catMapped?: boolean | null;
 }
 
 export interface RowState {
@@ -86,11 +93,15 @@ const BUSY = new Set(["queued", "importing", "done", "error", "skipped"]);
  * Φαίνονται ως σημείωση και μπαίνουν όποτε βρεθούν.
  */
 const BLOCK = new Set<Need>(["category", "price"]);
+/** Το κείμενο του ελέγχου SoftOne για την πιο συχνή αιτία (ίδιο με το `NO_WEB_CATEGORY` της μηχανής). */
+export const CATEGORY_PROBLEM = "δεν έχει web κατηγορία στο SoftOne";
 
 export function rowState(row: FolderRow, cols: NeedCols): RowState {
   const filled = (hs: string[]) => hs.some((h) => valueOf(row, h) !== "");
   const missing: Need[] = [];
-  if (!row.has?.category && !filled(cols.category)) missing.push("category");
+  // Κατηγορία που υπάρχει στο αρχείο αλλά δεν δείχνει πουθενά δεν μετράει: το είδος δεν θα πάρει web κατηγορία.
+  const catOk = !!row.has?.category || (filled(cols.category) && row.catMapped !== false);
+  if (!catOk) missing.push("category");
   if (!row.has?.price && !filled(cols.price)) missing.push("price");
   if (!row.has?.specs && !filled(cols.specs)) missing.push("specs");
   if (!row.has?.photos && !(row.images?.length)) missing.push("photos");
@@ -99,7 +110,9 @@ export function rowState(row: FolderRow, cols: NeedCols): RowState {
   // Γραμμή που έχει ήδη σταλεί ξαναμπαίνει μόνο αν κάτι άλλαξε από τότε (νέα παράδοση ή διόρθωση).
   const blocked = missing.some((m) => BLOCK.has(m));
   // Ό,τι δεν θα δεχόταν η ουρά δεν μετριέται «έτοιμο»: το κουμπί δεν λέει ποτέ μεγαλύτερο νούμερο από όσα φεύγουν.
-  const s1 = row.s1Status === "problem" ? "problem" : row.s1Status === "new" && row.softone !== true ? "new" : null;
+  // Το παλιό «πρόβλημα κατηγορίας» του ελέγχου λύνεται εδώ, μόλις αντιστοιχιστεί η κατηγορία — δεν περιμένει νέο έλεγχο.
+  const stale = row.s1Status === "problem" && catOk && !!row.s1Problem?.includes(CATEGORY_PROBLEM);
+  const s1 = row.s1Status === "problem" && !stale ? "problem" : row.s1Status === "new" && row.softone !== true ? "new" : null;
   return { ready: !busy && !blocked && !s1 && (!sent || !!row.pendingApply), sent, missing, s1 };
 }
 

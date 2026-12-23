@@ -7,6 +7,8 @@ import { audit } from "@/lib/rbac/audit";
 import { requirePermission } from "@/lib/rbac/guard";
 import { loadFolder, sendReady, type FolderData } from "@/lib/suppliers/folder";
 import { saveItem } from "@/app/admin/(shell)/catalog/templates/xml/actions";
+import { db } from "@/lib/db";
+import { groupedCategories, suggestProductCategories } from "@/lib/catalog/category-ai";
 
 /**
  * Οι κινήσεις του φακέλου προμηθευτή. Λεπτό στρώμα: δικαίωμα, ίχνος, και οι έτοιμες συναρτήσεις του
@@ -82,6 +84,62 @@ export async function saveManyAction(supplierId: string, rows: { id: string; edi
     await audit(user.id, "suppliers.folder.save-many", "Supplier", supplierId, null, { rows: rows.length, saved, failed });
     fresh(supplierId);
     return { saved, failed };
+  });
+}
+
+/**
+ * **Μία αντιστοίχιση, όλα τα προϊόντα της.** Γράφει στον χάρτη κατηγοριών της πηγής: ισχύει για κάθε προϊόν με
+ * αυτή την τιμή, τώρα και στα επόμενα τρεξίματα. Καμία εγγραφή σε προϊόν και τίποτα προς SoftOne.
+ */
+export async function mapCategoryAction(supplierId: string, feedId: string, value: string, categoryId: string): Promise<{ ok: true } | Fail> {
+  const user = await requirePermission("catalog.products.write");
+  return guard("mapCat", async () => {
+    const feed = await db.supplierFeed.findFirst({ where: { id: feedId, supplierId }, select: { id: true, config: true } });
+    if (!feed) throw new UserError("Η πηγή δεν ανήκει σε αυτόν τον προμηθευτή.");
+    if (!(await groupedCategories()).some((o) => o.id === categoryId)) throw new UserError("Αυτή η κατηγορία δεν έχει ομάδα χαρακτηριστικών — διάλεξε άλλη.");
+    const cfg = (feed.config ?? {}) as { saved?: { categoryMap?: Record<string, string | null> } };
+    await db.supplierFeed.update({ where: { id: feedId }, data: { config: { ...cfg, saved: { ...cfg.saved, categoryMap: { ...cfg.saved?.categoryMap, [value]: categoryId } } } as object } });
+    await audit(user.id, "suppliers.folder.map-category", "SupplierFeed", feedId, null, { value, categoryId });
+    fresh(supplierId);
+    return { ok: true } as const;
+  });
+}
+
+/**
+ * **Πρότεινε τις με AI, όλες μαζί.** Μία ερώτηση ανά κατηγορία του προμηθευτή (με δείγμα ονομάτων), όχι ανά προϊόν.
+ * Δεν αποθηκεύει τίποτα: γεμίζει τις επιλογές και ο χειριστής πατά «Ξεκόλλα» σε όποια τον βρίσκει σύμφωνο.
+ */
+/** Πολλές αντιστοιχίσεις μαζί — για το «ταίριαξε τις ίδιες», όπου η κατηγορία του προμηθευτή είναι ήδη δική μας διαδρομή. */
+export async function mapCategoriesAction(supplierId: string, pairs: { feedId: string; value: string; categoryId: string }[]): Promise<{ done: number } | Fail> {
+  const user = await requirePermission("catalog.products.write");
+  return guard("mapCats", async () => {
+    const ok = new Set((await groupedCategories()).map((o) => o.id));
+    const feeds = new Map((await db.supplierFeed.findMany({ where: { supplierId }, select: { id: true, config: true } })).map((f) => [f.id, f]));
+    const byFeed = new Map<string, Record<string, string>>();
+    for (const p of pairs.slice(0, 500)) if (ok.has(p.categoryId) && feeds.has(p.feedId) && p.value.trim()) byFeed.set(p.feedId, { ...byFeed.get(p.feedId), [p.value]: p.categoryId });
+    let done = 0;
+    for (const [feedId, map] of byFeed) {
+      const cfg = (feeds.get(feedId)!.config ?? {}) as { saved?: { categoryMap?: Record<string, string | null> } };
+      await db.supplierFeed.update({ where: { id: feedId }, data: { config: { ...cfg, saved: { ...cfg.saved, categoryMap: { ...cfg.saved?.categoryMap, ...map } } } as object } });
+      done += Object.keys(map).length;
+    }
+    if (!done) throw new UserError("Καμία από αυτές δεν ταιριάζει σε δική μας κατηγορία με ομάδα χαρακτηριστικών.");
+    await audit(user.id, "suppliers.folder.map-categories", "Supplier", supplierId, null, { done });
+    fresh(supplierId);
+    return { done };
+  });
+}
+
+export async function suggestCatsAction(supplierId: string, cats: { value: string; sample: string[] }[]): Promise<{ picks: Record<string, string>; sure: number } | Fail> {
+  await requirePermission("catalog.products.write");
+  return guard("suggestCats", async () => {
+    const asks = cats.filter((c) => c.sample.length).slice(0, 120).map((c) => ({ key: c.value, name: c.sample.join(" · "), extra: `Κατηγορία προμηθευτή: ${c.value}` }));
+    if (!asks.length) throw new UserError("Δεν υπάρχουν ονόματα προϊόντων για να προταθεί κατηγορία — διάλεξέ τες με το χέρι.");
+    const { guesses } = await suggestProductCategories(asks);
+    const picks: Record<string, string> = {};
+    let sure = 0;
+    for (const g of guesses) if (g.categoryId) { picks[g.key] = g.categoryId; if (g.sure) sure++; }
+    return { picks, sure };
   });
 }
 

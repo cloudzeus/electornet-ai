@@ -63,6 +63,19 @@ test("rowState: ό,τι δεν θα δεχόταν η ουρά δεν είναι
   assert.equal(rowState(row({ ...full, s1Status: "update" }), cols).ready, true);
 });
 
+test("rowState: κατηγορία του προμηθευτή που δεν δείχνει πουθενά δεν μετράει", () => {
+  const base = { payload: { "Τιμή web": "1", Κατηγορία: "Θήκες Κινητού", Χρώμα: "λ" }, images: ["x"] };
+  assert.deepEqual(rowState(row({ ...base, catMapped: false }), cols).missing, ["category"]);
+  assert.equal(rowState(row({ ...base, catMapped: false }), cols).ready, false);
+  assert.equal(rowState(row({ ...base, catMapped: true }), cols).ready, true);
+  // ο παλιός έλεγχος έλεγε «δεν έχει web κατηγορία»· μόλις αντιστοιχιστεί, δεν κρατά άλλο τη γραμμή
+  const old = { ...base, s1Status: "problem", s1Problem: "Το είδος δεν έχει web κατηγορία στο SoftOne — αντιστοίχισε την κατηγορία." };
+  assert.equal(rowState(row({ ...old, catMapped: false }), cols).ready, false);
+  assert.equal(rowState(row({ ...old, catMapped: true }), cols).ready, true);
+  // άλλο πρόβλημα του ελέγχου μένει εμπόδιο
+  assert.equal(rowState(row({ ...base, catMapped: true, s1Status: "problem", s1Problem: "Κάτι άλλο" }), cols).ready, false);
+});
+
 test("mergeDelivery: η νεότερη παράδοση νικά, ό,τι δεν φέρνει μένει", () => {
   const first = { Όνομα: "Ψυγείο", "Τιμή web": "299", Χρώμα: "Λευκό" };
   const prices = { "Τιμή web": "279" };
