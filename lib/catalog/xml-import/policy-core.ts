@@ -39,7 +39,7 @@ export const GROUPS: { key: FieldGroup; label: string; help: string }[] = [
 
 const KEYS = new Set<FieldKey>(["mtrl", "code"]);
 const GROUP_OF: Partial<Record<FieldKey, FieldGroup>> = {
-  name: "content", webName: "content", availText: "content", shortDesc: "content", descText: "content", guaranteeMonths: "content",
+  name: "content", webName: "content", availText: "content", shortDesc: "content", descText: "content", guaranteeMonths: "content", extWarranty: "content",
   barcode: "tech", factoryCode: "tech", weightKg: "tech", grossWeightKg: "tech", widthCm: "tech", heightCm: "tech", lengthCm: "tech",
 };
 export const groupOfField = (k: FieldKey): FieldGroup | null => GROUP_OF[k] ?? null;
@@ -106,8 +106,17 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Το `markupPercent` του χρήστη υπερισχύει του κανόνα τιμολόγησης και κάνει τον κανόνα προαιρετικό.
  * Ίδιο σχήμα αποτελέσματος με το `planPrice`, ώστε η προεπισκόπηση να μην αλλάζει.
  */
-export function policyPrice(i: { mode: "cost" | "retail"; cost: string | null; rrp: string | null; rule: { percent: number; rounding: Rounding } | null; label: string; vat: number; vatIncluded: boolean; markupPercent?: number | null }): { price?: ForeignPrice; warning?: string } {
+export function policyPrice(i: { mode: "cost" | "retail"; cost: string | null; rrp: string | null; rule: { percent: number; rounding: Rounding } | null; label: string; vat: number; vatIncluded: boolean; markupPercent?: number | null; /** στήλη «Τιμή web»: τελική τιμή του αρχείου — υπερισχύει του κανόνα */ webPrice?: string | null }): { price?: ForeignPrice; warning?: string } {
   const k = 1 + i.vat / 100;
+  // Στήλη «Τιμή web»: το αρχείο λέει ρητά την τελική τιμή — κανένας κανόνας, κανένα πλαφόν. Το κόστος, αν υπάρχει, μένει για το περιθώριο.
+  if (i.webPrice?.trim()) {
+    const w = parseMoney(i.webPrice);
+    if (w == null || w <= 0) return { warning: `Η τιμή web «${i.webPrice.trim()}» δεν είναι ποσό.` };
+    const c0 = i.cost ? parseMoney(i.cost) : null;
+    const net = c0 == null ? 0 : i.vatIncluded ? round2(c0 / k) : c0;
+    const price = round2(w);
+    return { price: { cost: net, price, rule: "τιμή web από το αρχείο", capped: false, margin: round2(price / k - net) } };
+  }
   const m = typeof i.markupPercent === "number" ? i.markupPercent : null;
   const pct = (n: number) => `${String(Math.round(n * 100) / 100).replace(".", ",")}%`;
   if (i.mode === "retail") {

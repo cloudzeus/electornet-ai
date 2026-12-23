@@ -8,7 +8,8 @@ import { planImport, applyImport, WEB_GROUP_LABEL, FIELD_LABELS, type ExtraItem 
 import { planMedia, applyMedia, type MediaRow } from "@/lib/catalog/supplier-media";
 import { pagesToImages } from "./page-photos";
 import { loadGroups, groupOfCategory, plain, FIELDS, type FieldKey, type ParsedRow } from "@/lib/catalog/supplier-sheet";
-import { itemWriteEnabled, writeWebPrice, webPriceWriteEnabled, writeItem, writeWebExcluded, webFlagWriteEnabled, WEB_FLAG_OFF } from "@/lib/softone/item-write";
+import { itemWriteEnabled, writeWebPrice, writeInitialWebPrice, webPriceWriteEnabled, writeItem, writeWebExcluded, webFlagWriteEnabled, WEB_FLAG_OFF } from "@/lib/softone/item-write";
+import { initialPrices, saveInitialPrices } from "@/lib/promo/initial-prices";
 import { syncItem } from "@/lib/softone/catalog";
 import { resolveItems } from "@/lib/catalog/import-hub/resolve";
 import { uncheckedWarning, probeFailedWarning } from "@/lib/catalog/import-hub/resolve-core";
@@ -122,7 +123,7 @@ async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => 
 
 const SHEET = "Εισαγωγή";
 const keyOf = (rowNo: number) => `${SHEET}#${rowNo}`;
-const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: "Βάρος συσκευασίας (μικτό, kg)", webName: "Περιγραφή για Web", availText: "Κείμενο διαθεσιμότητας" } as Record<FieldKey, string>;
+const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: "Βάρος συσκευασίας (μικτό, kg)", webName: "Περιγραφή για Web", availText: "Κείμενο διαθεσιμότητας", extWarranty: "Επέκταση εγγύησης" } as Record<FieldKey, string>;
 export const WEB_EXCLUDED_NOTE = "Έχει «Εξαίρεση Web» στο SoftOne: δεν ανεβαίνει στο site, γι' αυτό μένει εκτός εισαγωγής εκτός αν το διαλέξεις.";
 const NUMERIC: FieldKey[] = ["guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
 const ROUNDING = new Set<Rounding>(["none", "int", "90", "99"]);
@@ -277,11 +278,13 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
     const best = vatPairs.filter((v) => v.specGroupS1Id === g && v.vatS1Id != null).sort((a, b) => b._count._all - a._count._all)[0];
     return (best && vatOf.get(String(best.vatS1Id))) ?? 24;
   };
+  // «Αρχική Τιμή Web» (NUM03): ο καθρέφτης της — το ίδιο που διαβάζει η προσφορά «Διαγραμμένες τιμές SoftOne»
+  const initialNow = foreign.some((r) => r.initialPrice?.trim()) ? await initialPrices() : new Map<string, number>();
   const priceOf = (r: ForeignRow, brandId: string | null, categoryId: string | null, vat: number) => {
     const rule = pickRule(rules, brandId, categoryId);
     return policyPrice({
       mode: opts.priceMode, vatIncluded: policy.vatIncluded, markupPercent: policy.markupPercent,
-      cost: r.cost, rrp: r.rrp, vat,
+      cost: r.cost, rrp: r.rrp, webPrice: r.webPrice ?? null, vat,
       rule: rule ? { percent: rule.percent, rounding: ROUNDING.has(rule.rounding as Rounding) ? (rule.rounding as Rounding) : "none" } : null,
       label: rule ? ruleLabel(rule, { brand: rule.brandId ? brandName.get(rule.brandId) : undefined, category: rule.categoryId ? catName.get(rule.categoryId) : undefined }) : "",
     });
@@ -406,6 +409,14 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
           plan.price = it.eshopPrice != null && it.eshopPrice > 0 ? { ...pr.price, was: it.eshopPrice } : pr.price;
           if (pr.warning) plan.warnings.push(pr.warning);
         } else if (!pr.price && pr.warning && !(it.eshopPrice != null && it.eshopPrice > 0)) plan.warnings.push(pr.warning);
+        // «Αρχική Τιμή Web»: κενή → μπαίνει· υπάρχουσα → μόνο με «Αντικατάσταση» (ποτέ σιωπηλά, είναι η διαγραμμένη τιμή των προσφορών)
+        const ip = parseMoney(row.initialPrice ?? "");
+        if (row.initialPrice?.trim() && ip == null) plan.warnings.push(`Η αρχική τιμή web «${row.initialPrice.trim()}» δεν είναι ποσό.`);
+        if (ip != null && ip > 0) {
+          const was = initialNow.get(String(it.mtrl));
+          if (!(was != null && was > 0)) plan.initialPrice = { price: ip };
+          else if (policy.price === "overwrite" && Math.abs(was - ip) >= 0.005) plan.initialPrice = { price: ip, was };
+        }
       }
     } else {
       for (const k of Object.keys(row.fields) as FieldKey[]) { const v = t(row.fields[k]); if (v && k !== "mtrl") plan.changes.push({ label: LABEL[k], from: "—", to: short(v) }); }
@@ -526,7 +537,7 @@ async function compute(all: ForeignRow[], writeOn: boolean, priceOn: boolean, on
   }
   // Τιμή με κλειστή εγγραφή τιμής web: φαίνεται με σημείωση, αλλά δεν μετρά ως αλλαγή (δεν θα γραφτεί)
   for (const c of ctx) if (c.plan.price && !priceOn && !c.plan.problem) c.plan.warnings.unshift(PRICE_OFF_NOTE);
-  for (const c of ctx) c.plan.status = rowStatus({ problem: !!c.plan.problem, mtrl: c.mtrl, changes: c.plan.changes.length, price: (!!c.plan.price && priceOn) || (!!c.plan.webFlag && webFlagWriteEnabled()), photos: c.plan.media, writeOn, shop: c.plan.shop?.length ?? 0, obsolete: c.obsolete });
+  for (const c of ctx) c.plan.status = rowStatus({ problem: !!c.plan.problem, mtrl: c.mtrl, changes: c.plan.changes.length, price: ((!!c.plan.price || !!c.plan.initialPrice) && priceOn) || (!!c.plan.webFlag && webFlagWriteEnabled()), photos: c.plan.media, writeOn, shop: c.plan.shop?.length ?? 0, obsolete: c.obsolete });
   return ctx;
 }
 
@@ -919,6 +930,24 @@ export async function applyForeign(jobId: string, rowNos: number[], staffId: str
       try { await syncItem(c.mtrl!, "manual"); await projectItem(c.mtrl!); }
       catch (e) { console.error("[foreign-import/price-sync]", c.mtrl, e); notes.push({ rowNo: c.row.rowNo, note: "Η τιμή γράφτηκε στο SoftOne· το κατάστημα θα την πάρει στον επόμενο συγχρονισμό." }); }
     }
+    // «Αρχική Τιμή Web» (NUM03, η διαγραμμένη): μετά την τιμή web και μόνο σε γραμμή που πέρασε
+    const initialDone = new Map<number, number>();
+    for (const c of priceOn ? existing.filter((x) => x.plan.initialPrice && !rowErr.has(x.row.rowNo)) : []) {
+      const v = c.plan.initialPrice!.price;
+      const w = await writeInitialWebPrice(c.mtrl!, v, { keepIfSet: stored.opts?.policy.price !== "overwrite" });
+      if (w.stored) await recordWrites(run, [{ mtrl: c.mtrl!, field: "initialWebPrice", before: normWrite("initialWebPrice", w.before), after: normWrite("initialWebPrice", v) }]);
+      if (!w.ok) { fail(c.row.rowNo, `Αρχική τιμή web: ${w.error ?? "δεν γράφτηκε."}`); continue; }
+      if (!w.stored) notes.push({ rowNo: c.row.rowNo, note: "Η αρχική τιμή web δεν άλλαξε (το είδος είχε ήδη τιμή)." });
+      else initialDone.set(c.mtrl!, v);
+    }
+    // ο καθρέφτης της διαγραμμένης τιμής (τον διαβάζει η προσφορά «Διαγραμμένες τιμές SoftOne»)· αλλιώς θα περίμενε το πέρασμα των 10′
+    if (initialDone.size) {
+      try {
+        const next = Object.fromEntries(await initialPrices());
+        for (const [m, v] of initialDone) next[String(m)] = v;
+        if (await saveInitialPrices(next)) await import("@/lib/promo/offers").then((m) => m.recomputeOffers());
+      } catch (e) { console.error("[foreign-import/initial-price-sync]", e); }
+    }
   }
   // «Εξαίρεση Web» (επιλογή του χρήστη): μόνο για γραμμές που άλλαξαν και πέρασαν· κλειστός διακόπτης → σημείωση, όχι σφάλμα
   if (writeOn) for (const c of existing.filter((x) => x.plan.webFlag && !rowErr.has(x.row.rowNo))) {
@@ -1222,7 +1251,7 @@ export async function guessFileCategories(matrix: string[][], headerRow: number,
 }
 
 /** Καμία εγγραφή: ίδιοι κανόνες με το σχέδιο (κανόνας τιμής ανά μάρκα/κατηγορία, ΦΠΑ από αδελφά είδη, ομάδα από την κατηγορία). */
-export async function liveCard(input: { brandId: string | null; categoryId: string | null; cost: string | null; rrp: string | null; specs: Record<string, string>; opts: EngineOpts }): Promise<LiveCard> {
+export async function liveCard(input: { brandId: string | null; categoryId: string | null; cost: string | null; rrp: string | null; webPrice?: string | null; specs: Record<string, string>; opts: EngineOpts }): Promise<LiveCard> {
   const [rules, cat, vats] = await Promise.all([
     db.markupRule.findMany({ where: { active: true }, orderBy: { createdAt: "asc" } }),
     input.categoryId ? db.category.findUnique({ where: { id: input.categoryId }, select: { id: true, name: true, erpCode: true } }) : null,
@@ -1238,11 +1267,11 @@ export async function liveCard(input: { brandId: string | null; categoryId: stri
   const rule = pickRule(rules, input.brandId, input.categoryId);
   const names = rule ? await Promise.all([rule.brandId ? db.brand.findUnique({ where: { id: rule.brandId }, select: { name: true } }) : null, rule.categoryId ? db.category.findUnique({ where: { id: rule.categoryId }, select: { name: true } }) : null]) : [null, null];
   const pr = policyPrice({
-    mode: input.opts.priceMode, vatIncluded: input.opts.policy.vatIncluded, markupPercent: input.opts.policy.markupPercent, cost: input.cost, rrp: input.rrp, vat,
+    mode: input.opts.priceMode, vatIncluded: input.opts.policy.vatIncluded, markupPercent: input.opts.policy.markupPercent, cost: input.cost, rrp: input.rrp, webPrice: input.webPrice ?? null, vat,
     rule: rule ? { percent: rule.percent, rounding: ROUNDING.has(rule.rounding as Rounding) ? (rule.rounding as Rounding) : "none" } : null,
     label: rule ? ruleLabel(rule, { brand: names[0]?.name, category: names[1]?.name }) : "",
   });
-  const noSource = input.opts.priceMode === "retail" ? "Το αρχείο δεν δίνει λιανική για αυτή τη γραμμή." : "Το αρχείο δεν δίνει κόστος για αυτή τη γραμμή.";
+  const noSource = input.webPrice?.trim() ? "Η τιμή web της γραμμής δεν είναι ποσό." : input.opts.priceMode === "retail" ? "Το αρχείο δεν δίνει λιανική για αυτή τη γραμμή." : "Το αρχείο δεν δίνει κόστος για αυτή τη γραμμή.";
   return {
     price: pr.price ?? null, priceNote: pr.price ? null : pr.warning ?? noSource, category: cat?.name ?? null,
     group: g ? { name: g.name, specs: g.specs.map((s) => ({ name: s.name, value: rk.specs[s.name] ?? null })) } : null,

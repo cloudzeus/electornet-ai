@@ -329,6 +329,7 @@ export const TARGETS: { group: string; items: { value: string; label: string; he
   { group: "Κείμενα", items: [
     { value: "field:name", label: "Όνομα", help: "Μπαίνει μόνο αν το είδος δεν έχει όνομα· στα νέα είναι το όνομά τους. Γεμίζει και την «Περιγραφή για Web» (τίτλος στο site), όταν το feed δεν έχει δικό της πεδίο." },
     { value: "field:webName", label: "Περιγραφή για Web (τίτλος στο site)", help: "Το πεδίο «Περιγραφή για Web» του SoftOne (Site Info, έως 64 χαρακτήρες) — αυτό βλέπει ο πελάτης ως τίτλο." },
+    { value: "field:extWarranty", label: "Επέκταση εγγύησης (Ναι / Όχι)", help: "«Ναι» / «Όχι» (ή YES/NO, 1/0, ✓): ανάβει την «Επέκταση εγγύησης» του SoftOne (Site Info). Ό,τι δεν λέει ρητά ναι ή όχι αγνοείται." },
     { value: "field:availText", label: "Κείμενο διαθεσιμότητας", help: "Το «Κείμενο διαθεσιμότητας» του SoftOne (Site Info): ελεύθερο κείμενο, όχι κατάσταση αποθέματος." },
     { value: "field:shortDesc", label: "Σύντομη περιγραφή", help: "Μία–δύο προτάσεις για τη λίστα προϊόντων· μόνο αν λείπει." },
     { value: "field:descText", label: "Αναλυτική περιγραφή", help: "Κείμενο της σελίδας προϊόντος — μόνο αν το είδος δεν έχει ήδη κείμενο." },
@@ -354,6 +355,8 @@ export const TARGETS: { group: string; items: { value: string; label: string; he
   ] },
   { group: "Τιμές", items: [
     { value: "cost", label: "Κόστος (χωρίς ΦΠΑ)", help: "Με τον κανόνα τιμολόγησης βγάζει την τιμή web — μόνο όπου το είδος δεν έχει τιμή." },
+    { value: "webPrice", label: "Τιμή web (τελική, με ΦΠΑ)", help: "Η τιμή που θα δείχνει το site, αυτούσια από το αρχείο — χωρίς κανόνα τιμολόγησης και χωρίς πλαφόν. Γράφεται στο SoftOne (Αρχική σελίδα Site Info)." },
+    { value: "initialPrice", label: "Αρχική τιμή web (διαγραμμένη)", help: "Η παλιά τιμή που φαίνεται διαγραμμένη δίπλα στην τιμή web. Γράφεται μόνο όπου λείπει, εκτός αν διαλέξεις «Αντικατάσταση» στις τιμές." },
     { value: "rrp", label: "Λιανική του προμηθευτή", help: "Πλαφόν στην τιμή από τον κανόνα· με «τιμή από τη λιανική» γίνεται η τιμή μας." },
   ] },
   { group: "Άλλο", items: [{ value: "ignore", label: "Αγνόηση", help: "Η στήλη δεν χρησιμοποιείται." }] },
@@ -365,13 +368,13 @@ export type Section = "fields" | "specs" | "price" | "images" | "ignored";
 export function sectionOf(target: string | undefined): Section {
   if (!target || target === "ignore") return "ignored";
   if (target === "spec") return "specs";
-  if (target === "cost" || target === "rrp") return "price";
+  if (target === "cost" || target === "rrp" || target === "webPrice" || target === "initialPrice") return "price";
   if (target.startsWith("media:")) return "images";
   return "fields";
 }
 
 /** Αριθμητικά πεδία: θέλουν `inputMode="decimal"` στο modal. */
-const DECIMAL = new Set(["field:widthCm", "field:heightCm", "field:lengthCm", "field:weightKg", "field:grossWeightKg", "field:guaranteeMonths", "cost", "rrp"]);
+const DECIMAL = new Set(["field:widthCm", "field:heightCm", "field:lengthCm", "field:weightKg", "field:grossWeightKg", "field:guaranteeMonths", "cost", "rrp", "webPrice", "initialPrice"]);
 export const isDecimal = (target: string | undefined) => !!target && DECIMAL.has(target);
 
 export const PRICE_MODES: { value: PriceMode; label: string; help: string }[] = [

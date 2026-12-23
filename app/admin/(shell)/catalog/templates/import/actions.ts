@@ -203,14 +203,14 @@ export async function fixJobRows(jobId: string, fix: RowsFix): Promise<ReplanRes
 }
 
 /** Ζωντανή κάρτα (βήματα 2–3): τιμή από τον κανόνα και τα χαρακτηριστικά της κατηγορίας για μία γραμμή. Μόνο ανάγνωση. */
-export async function liveCardInfo(input: { brandId: string | null; categoryId: string | null; cost: string | null; rrp: string | null; specs: Record<string, string>; price: unknown }): Promise<LiveCard | { error: string }> {
+export async function liveCardInfo(input: { brandId: string | null; categoryId: string | null; cost: string | null; rrp: string | null; webPrice?: string | null; specs: Record<string, string>; price: unknown }): Promise<LiveCard | { error: string }> {
   await requirePermission("catalog.products.write");
   try {
     const id = (v: unknown) => (typeof v === "string" && v.trim() && v.length <= 64 ? v.trim() : null);
     const money = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : null);
     const specs = Object.fromEntries(Object.entries(input.specs && typeof input.specs === "object" ? input.specs : {}).slice(0, 200).filter((e): e is [string, string] => typeof e[1] === "string").map(([k, v]) => [k.slice(0, 80), v.slice(0, 300)]));
     const p = parsePrice(input.price);
-    return await liveCard({ brandId: id(input.brandId), categoryId: id(input.categoryId), cost: money(input.cost), rrp: money(input.rrp), specs, opts: { policy: normPolicy(input.price), priceMode: p.priceMode } });
+    return await liveCard({ brandId: id(input.brandId), categoryId: id(input.categoryId), cost: money(input.cost), rrp: money(input.rrp), webPrice: money(input.webPrice), specs, opts: { policy: normPolicy(input.price), priceMode: p.priceMode } });
   } catch (e) {
     console.error("[foreign-import/live-card]", e);
     return { error: "Η τιμή και τα χαρακτηριστικά δεν φορτώθηκαν." };

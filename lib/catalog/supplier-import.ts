@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import type { S1Item } from "@prisma/client";
 import { slugify } from "@/lib/slug";
+import { yesNoValue } from "@/lib/data-import/value-canon";
 import { parseDescription } from "@/lib/softone/describe";
 import { syncItem, type mapItem } from "@/lib/softone/catalog";
 import { projectItem, projectFacetValues } from "@/lib/softone/project";
@@ -64,7 +65,7 @@ export interface ImportOptions {
   run?: RunRef;
 }
 export type ExtraItem = NonNullable<ReturnType<typeof mapItem>>;
-type Item = Pick<S1Item, "mtrl" | "code" | "name" | "webName" | "availText" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg" | "grossWeightKg">;
+type Item = Pick<S1Item, "mtrl" | "code" | "name" | "webName" | "availText" | "extWarranty" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg" | "grossWeightKg">;
 /** `source`: από πού ήρθε η τιμή όταν δεν είναι από το αρχείο («από Icecat» / «από EPREL») */
 export interface Change { label: string; from: string; to: string; source?: Source }
 export interface PlanRow {
@@ -84,13 +85,15 @@ export interface PlanRow {
 export interface Plan { brand: { id: string; name: string; s1Id: string | null } | null; kind: "existing" | "new" | "media" | null; rows: PlanRow[]; warnings: string[]; counts: Record<PlanRow["action"], number> }
 
 // το μικτό βάρος δεν έχει στήλη στο template προμηθευτή (FIELDS)· έρχεται μόνο από τον οδηγό εισαγωγής
-const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: ITEM_FIELDS.grossWeightKg.label, webName: ITEM_FIELDS.webName.label, availText: ITEM_FIELDS.availText.label } as Record<FieldKey, string>;
-const KIND = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.kind])), grossWeightKg: "num", webName: "text", availText: "text" } as Record<FieldKey, "text" | "int" | "num">;
-const EDITABLE: FieldKey[] = ["name", "webName", "availText", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
+const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: ITEM_FIELDS.grossWeightKg.label, webName: ITEM_FIELDS.webName.label, availText: ITEM_FIELDS.availText.label, extWarranty: ITEM_FIELDS.extWarranty.label } as Record<FieldKey, string>;
+const KIND = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.kind])), grossWeightKg: "num", webName: "text", availText: "text", extWarranty: "bool" } as Record<FieldKey, "text" | "int" | "num" | "bool">;
+const EDITABLE: FieldKey[] = ["name", "webName", "availText", "extWarranty", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
 const toNum = (s: string) => { const n = Number(s.replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
 const normField = (k: FieldKey, s: string | undefined | null) => {
   const v = (s ?? "").replace(/\r\n?/g, "\n").trim();
   if (!v) return "";
+  // «ΝΑΙ»/«Yes»/«✓»/«1» → Ναι· ό,τι δεν λέει ρητά ναι ή όχι = καμία αλλαγή (ποτέ «Όχι» από άγνωστο κείμενο)
+  if (KIND[k] === "bool") return yesNoValue(v) ?? (/^(1|y)$/i.test(v) ? "Ναι" : /^(0|n)$/i.test(v) ? "Όχι" : "");
   if (KIND[k] === "text") return v.replace(/[ \t]+$/gm, "");
   const n = toNum(v); return Number.isFinite(n) && n !== 0 ? String(Math.round(n * 1000) / 1000) : v;
 };
@@ -232,6 +235,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
         if (blankFields && !Object.hasOwn(blankFields, k)) continue;
         const to = normField(k, r.fields[k]); if (!to) continue; // κενό = καμία αλλαγή
         const from = normField(k, cur.fields[k]);
+        if (KIND[k] === "bool" && to === "Όχι" && !from) continue; // ήδη όχι (κενό = όχι): καμία αλλαγή
         if (to !== from) { out.fieldTo[k] = to; out.changes.push({ label: LABEL[k], from: short(from || "—"), to: short(to) }); }
       }
       for (const d of g.specs) {
@@ -346,7 +350,7 @@ export const toPreview = (plan: Plan, toSoftone: boolean): PreviewRow[] => plan.
 
 export interface ApplyResult { key: string; ok: boolean; message: string; /** δεν εκτελέστηκε: άλλαξε από την προεπισκόπηση */ stale?: boolean; mtrl?: number; /** το είδος υπήρχε ήδη πριν τη δημιουργία (δεν το φτιάξαμε εμείς) */ existing?: boolean; /** η δημιουργία δεν επιχειρήθηκε (κλείδωμα, όριο χρόνου, επανάληψη): τίποτα δεν γράφτηκε, ξαναδοκιμάζεται */ notAttempted?: boolean; productId?: string; warnings?: string[] }
 
-const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", webName: "webName", availText: "availText", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg", grossWeightKg: "grossWeightKg" };
+const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", webName: "webName", availText: "availText", extWarranty: "extWarranty", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg", grossWeightKg: "grossWeightKg" };
 const DIM_KEYS = ["weightKg", "lengthCm", "widthCm", "heightCm"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -455,7 +459,7 @@ async function updateInSoftone(r: Decided, g: { s1Id: number; cat1: number | nul
     if (g.cat1 != null && it.webCat1 == null) changes.webCat1 = { from: null, to: g.cat1 };
     if (g.cat2 != null && it.webCat2 == null) changes.webCat2 = { from: null, to: g.cat2 };
   }
-  for (const [k, f] of Object.entries(FIELD_TO_ITEM) as [FieldKey, ItemField][]) if (r.fieldTo[k] != null) changes[f] = { from: (it as unknown as Record<string, string | number | null>)[f] ?? null, to: KIND[k] === "text" ? r.fieldTo[k]! : toNum(r.fieldTo[k]!) };
+  for (const [k, f] of Object.entries(FIELD_TO_ITEM) as [FieldKey, ItemField][]) if (r.fieldTo[k] != null) changes[f] = { from: (it as unknown as Record<string, string | number | null>)[f] ?? null, to: KIND[k] === "bool" ? r.fieldTo[k] === "Ναι" : KIND[k] === "text" ? r.fieldTo[k]! : toNum(r.fieldTo[k]!) };
   if (r.memo != null) changes.longDesc = { from: it.longDesc, to: r.memo };
   // τυπικά Μάζα / Διάσταση 1-3 ακολουθούν τα CCC (σύμβαση 17/11/2026) — ο καθρέφτης δεν τα κρατά, άρα ζωντανή ανάγνωση
   const ccc = DIM_KEYS.filter((k) => changes[k]);
@@ -521,6 +525,7 @@ async function updateEshopOnly(r: Decided) {
   if (r.fieldTo.factoryCode) skipped.push("κωδικός κατασκευαστή");
   if (r.fieldTo.guaranteeMonths) skipped.push("εγγύηση");
   if (r.fieldTo.availText) skipped.push("κείμενο διαθεσιμότητας");
+  if (r.fieldTo.extWarranty) skipped.push("επέκταση εγγύησης");
   if (r.fieldTo.weightKg) skipped.push("βάρος");
   await db.$transaction(async (tx) => {
     if (Object.keys(data).length) await tx.product.update({ where: { id: p.id }, data });
@@ -548,7 +553,7 @@ async function createInSoftone(r: Decided, brand: { id: string; s1Id: string | n
   if (!sib) return { ok: false, message: "Η κατηγορία δεν έχει κανένα είδος στο SoftOne για να πάρουμε ΦΠΑ / μονάδα / ομάδα — δημιούργησε το πρώτο στο ERP." };
   // Νέο είδος: ΠΑΝΤΑ ανενεργό στη δημιουργία· ενεργοποιείται μόνο μετά από επιβεβαιωμένη «Εξαίρεση Web» (όπως η έγκριση του ξένου Excel)
   const fields: Partial<Record<ItemField, string | number | boolean | null>> = { active: false };
-  for (const [k, f] of Object.entries(FIELD_TO_ITEM) as [FieldKey, ItemField][]) if (r.fieldTo[k] != null) fields[f] = KIND[k] === "text" ? r.fieldTo[k]! : toNum(r.fieldTo[k]!);
+  for (const [k, f] of Object.entries(FIELD_TO_ITEM) as [FieldKey, ItemField][]) if (r.fieldTo[k] != null) fields[f] = KIND[k] === "bool" ? r.fieldTo[k] === "Ναι" : KIND[k] === "text" ? r.fieldTo[k]! : toNum(r.fieldTo[k]!);
   if (r.memo) fields.longDesc = r.memo;
   for (const [k, v] of Object.entries(stdFollowCcc({}, {}, fields))) fields[k as ItemField] = v!.to;
   // Πεδία που η πηγή δεν δίνει αλλά το ERP τα θέλει σε κάθε είδος web: «Περιγραφή για Web» και σύντομη περιγραφή

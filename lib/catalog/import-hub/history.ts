@@ -6,7 +6,7 @@ import { audit } from "@/lib/rbac/audit";
 import { syncItem } from "@/lib/softone/catalog";
 import { projectItem } from "@/lib/softone/project";
 import { parseDescription } from "@/lib/softone/describe";
-import { ITEM_FIELDS, norm, readFields, readExtra, writeItem, writeWebPrice, writeWebExcluded, itemWriteEnabled, webPriceWriteEnabled, webFlagWriteEnabled, WEB_PRICE_OFF, WEB_FLAG_OFF, type ItemChanges, type ItemField, type WriteResult } from "@/lib/softone/item-write";
+import { ITEM_FIELDS, norm, readFields, readExtra, writeItem, writeWebPrice, writeInitialWebPrice, writeWebExcluded, itemWriteEnabled, webPriceWriteEnabled, webFlagWriteEnabled, WEB_PRICE_OFF, WEB_FLAG_OFF, type ItemChanges, type ItemField, type WriteResult } from "@/lib/softone/item-write";
 import { undoPlan, specRowsLeft, isUndoable, CREATED, NOT_UNDOABLE, type Written } from "@/lib/data-import/undo";
 import { UserError } from "@/lib/catalog/foreign-import/core";
 import { isTableMissing } from "./spec-memory-core";
@@ -45,7 +45,7 @@ export function runIdOf(kind: "tpl" | "deact", staffId: string | null, fileName:
 export function normWrite(field: string, v: unknown): string | null {
   const f = ITEM_FIELDS[field as ItemField];
   if (f) return norm(f.kind, v) || null;
-  if (field === "webPrice") { const n = Number(String(v ?? "").replace(",", ".")); return n > 0 ? String(Math.round(n * 100) / 100) : null; }
+  if (field === "webPrice" || field === "initialWebPrice") { const n = Number(String(v ?? "").replace(",", ".")); return n > 0 ? String(Math.round(n * 100) / 100) : null; }
   if (field === "webExcluded") return /^(1|true)$/i.test(String(v ?? "").trim()) ? "1" : "0";
   return v == null ? null : String(v);
 }
@@ -175,7 +175,7 @@ export async function recentRuns(take = 20): Promise<{ enabled: boolean; runs: R
 }
 
 const LABEL: Record<string, string> = {
-  webPrice: "Τιμή web", webExcluded: "Εμφάνιση στο site", [CREATED]: "Δημιουργία",
+  webPrice: "Τιμή web", initialWebPrice: "Αρχική τιμή web (διαγραμμένη)", webExcluded: "Εμφάνιση στο site", [CREATED]: "Δημιουργία",
   media: "Φωτογραφίες, βίντεο", siteSpecs: "«Μόνο στο site»", specTable: "Πίνακας χαρακτηριστικών",
 };
 export const fieldLabel = (f: string) => ITEM_FIELDS[f as ItemField]?.label ?? LABEL[f] ?? f;
@@ -301,9 +301,9 @@ export async function undoRun(jobId: string, staffId: string, opts: { from?: num
       const cur: Record<string, string | null> = {};
       const live = keys.length ? await readFields(mtrl, keys).catch(() => null) : null;
       if (live) for (const k of keys) cur[k] = normWrite(k, live[k]);
-      if (rows.some((r) => r.field === "webPrice" || r.field === "webExcluded")) {
+      if (rows.some((r) => r.field === "webPrice" || r.field === "webExcluded" || r.field === "initialWebPrice")) {
         const x = await readExtra(mtrl).catch(() => null);
-        if (x && !x.error) { cur.webPrice = normWrite("webPrice", x.row?.NUM04); cur.webExcluded = normWrite("webExcluded", x.row?.BOOL04); }
+        if (x && !x.error) { cur.webPrice = normWrite("webPrice", x.row?.NUM04); cur.initialWebPrice = normWrite("initialWebPrice", x.row?.NUM03); cur.webExcluded = normWrite("webExcluded", x.row?.BOOL04); }
       }
       const plan = undoPlan(rows, live || "webPrice" in cur ? { [mtrl]: cur } : {});
       // είχε ήδη την παλιά τιμή: μετρά ως «επανήλθε», χωρίς εγγραφή
@@ -326,10 +326,12 @@ export async function undoRun(jobId: string, staffId: string, opts: { from?: num
         }
       }
       // 2. τιμή web και «Εξαίρεση Web»: ίδιοι διακόπτες με την εισαγωγή
-      for (const r of plan.restore.filter((x) => x.field === "webPrice" || x.field === "webExcluded")) {
-        if (r.field === "webPrice" && !webPriceWriteEnabled()) { skip(r, WEB_PRICE_OFF); continue; }
+      for (const r of plan.restore.filter((x) => x.field === "webPrice" || x.field === "webExcluded" || x.field === "initialWebPrice")) {
+        if ((r.field === "webPrice" || r.field === "initialWebPrice") && !webPriceWriteEnabled()) { skip(r, WEB_PRICE_OFF); continue; }
         if (r.field === "webExcluded" && !webFlagWriteEnabled()) { skip(r, WEB_FLAG_OFF); continue; }
-        const w = r.field === "webPrice" ? await writeWebPrice(mtrl, Number(r.before), { expect: Number(r.after), mode: "any" }) : await writeWebExcluded(mtrl, r.before === "1");
+        const w = r.field === "webPrice" ? await writeWebPrice(mtrl, Number(r.before), { expect: Number(r.after), mode: "any" })
+          : r.field === "initialWebPrice" ? await writeInitialWebPrice(mtrl, Number(r.before))
+          : await writeWebExcluded(mtrl, r.before === "1");
         if (w.stored) wrote = true;
         if (w.ok) { back.push(r.field); restored++; } else skip(r, w.error ?? "Δεν γράφτηκε.");
       }

@@ -22,9 +22,9 @@ export function pickExtraRow(rows: string[][], mtrl: number, company: string): {
 /** 0 / 0.0 / κενό = ίδια (νέα γραμμή MTREXTRA έχει 0 στους αριθμούς και κενό στα κείμενα). */
 const same = (v: string | undefined) => { const s = (v ?? "").trim(); return /^0+(?:[.,]0*)?$/.test(s) ? "" : s; };
 
-/** Ποιες στήλες εκτός από το NUM04 άλλαξαν (πριν null = δεν υπήρχε γραμμή → όλες πρέπει να είναι κενές/0). */
-export function extraDiff(before: ExtraRow | null, after: ExtraRow): { col: string; from: string; to: string }[] {
-  return EXTRA_COLS.filter((c) => c !== "NUM04" && same(before?.[c]) !== same(after[c])).map((c) => ({ col: c, from: before?.[c] ?? "", to: after[c] ?? "" }));
+/** Ποιες στήλες εκτός από αυτή που γράψαμε (`wrote`) άλλαξαν (πριν null = δεν υπήρχε γραμμή → όλες πρέπει να είναι κενές/0). */
+export function extraDiff(before: ExtraRow | null, after: ExtraRow, wrote: string = "NUM04"): { col: string; from: string; to: string }[] {
+  return EXTRA_COLS.filter((c) => c !== wrote && same(before?.[c]) !== same(after[c])).map((c) => ({ col: c, from: before?.[c] ?? "", to: after[c] ?? "" }));
 }
 
 /** Αρχή του μηνύματος όταν η ζωντανή τιμή web δεν είναι αυτή που περιμέναμε (για να το αναγνωρίζει η αναίρεση). */

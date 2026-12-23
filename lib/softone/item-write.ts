@@ -191,7 +191,46 @@ export async function readExtra(mtrl: number): Promise<{ row: ExtraRow | null; e
   const r = pickExtraRow(rows, mtrl, cfg?.company ?? "");
   return r.error ? { row: null, error: r.error } : { row: r.row ?? null };
 }
-const num04 = (row: ExtraRow | null) => { if (!row) return null; const n = Number(String(row.NUM04 ?? "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
+const num04 = (row: ExtraRow | null) => extraNum(row, "NUM04");
+const extraNum = (row: ExtraRow | null, col: string) => { if (!row) return null; const n = Number(String(row[col] ?? "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
+
+/**
+ * «Αρχική Τιμή Web» (MTREXTRA.NUM03): η διαγραμμένη τιμή δίπλα στην τιμή web. Ίδιοι φραγμοί και ίδιος διακόπτης με την τιμή
+ * web (S1_WEB_PRICE_WRITE=1) — ίδιος πίνακας, ίδιος κίνδυνος. Δοκιμάστηκε σε πραγματικό είδος στις 23/12/2026 (MTRL 159091,
+ * κρυφό από το site: γράφτηκε 69,9, διαβάστηκε πίσω, καμία άλλη στήλη του MTREXTRA δεν άλλαξε· καθαρίστηκε με NUM03: 0). `keepIfSet`: υπάρχουσα τιμή δεν αλλάζει (επιστρέφει ok χωρίς
+ * `stored`, όχι σφάλμα — η εισαγωγή «μόνο κενά» δεν είναι αποτυχία γραμμής).
+ */
+export async function writeInitialWebPrice(mtrl: number, price: number, opts?: { keepIfSet?: boolean }): Promise<WriteResult> {
+  const fail = (error: string): WriteResult => ({ ok: false, written: [], conflicts: [], mismatches: [], error });
+  if (!webPriceWriteEnabled()) return fail(WEB_PRICE_OFF);
+  if (!(await itemWriteEnabled())) return fail("Η εγγραφή στο SoftOne είναι κλειστή (Ρυθμίσεις → SoftOne → Αλλαγές προϊόντων προς SoftOne).");
+  if (!Number.isInteger(mtrl) || mtrl <= 0) return fail("Μη έγκυρο είδος.");
+  if (!Number.isFinite(price) || price <= 0) return fail("Η αρχική τιμή web πρέπει να είναι αριθμός μεγαλύτερος από 0.");
+  const value = Math.round(price * 100) / 100;
+  const exists = await itemRow(mtrl, ["CODE"]).then((r) => (r ? 1 : 0)).catch(() => null);
+  if (exists == null) return fail("Δεν ήταν δυνατή η ανάγνωση του είδους από το SoftOne.");
+  if (!exists) return fail("Το είδος δεν βρέθηκε στο SoftOne.");
+  let before: Awaited<ReturnType<typeof readExtra>>;
+  try { before = await readExtra(mtrl); } catch { return fail("Δεν ήταν δυνατή η ανάγνωση της αρχικής τιμής web από το SoftOne."); }
+  if (before.error) return fail(before.error);
+  if (!before.row) return fail(WEB_PRICE_NO_EXTRA);
+  const cur = extraNum(before.row, "NUM03");
+  if (cur != null && cur > 0 && (opts?.keepIfSet || Math.abs(cur - value) < 0.005)) return { ok: true, written: [], conflicts: [], mismatches: [] };
+
+  const r = await s1("setData", { OBJECT: "ITEM", KEY: String(mtrl), data: { ITEEXTRA: [{ NUM03: value }] } }).catch((e: Error) => ({ success: false, error: e.message }));
+  if (!r?.success) return fail(`Το SoftOne αρνήθηκε την εγγραφή της αρχικής τιμής web: ${r?.error ?? "άγνωστο σφάλμα"}`);
+
+  const after = await readExtra(mtrl).catch(() => null);
+  if (!after || after.error || !after.row) return fail(`Το SoftOne απάντησε «επιτυχία» αλλά η γραμμή MTREXTRA δεν διαβάζεται μετά την εγγραφή (${after?.error ?? "καμία γραμμή"}) — έλεγξε στο ERP.`);
+  const diff = extraDiff(before.row, after.row, "NUM03");
+  if (diff.length) {
+    console.error("[writeInitialWebPrice] άλλαξαν και άλλα πεδία του MTREXTRA", mtrl, diff);
+    return fail(`ΠΡΟΣΟΧΗ: η εγγραφή της αρχικής τιμής web άλλαξε και άλλα πεδία του είδους στο SoftOne (MTREXTRA): ${diff.map((d) => `${d.col} «${d.from || "—"}» → «${d.to || "—"}»`).join(", ")}. Έλεγξε και διόρθωσε άμεσα στο ERP.`);
+  }
+  const got = extraNum(after.row, "NUM03");
+  if (got == null || Math.abs(got - value) >= 0.005) return fail(`Το SoftOne απάντησε «επιτυχία» αλλά η αρχική τιμή web δεν γράφτηκε (στάλθηκε ${value}, διαβάστηκε ${got ?? "—"}).`);
+  return { ok: true, written: [], conflicts: [], mismatches: [], stored: true, before: cur == null ? null : String(cur) };
+}
 
 /**
  * Τιμή web ενός είδους στο SoftOne: setData ITEM με τον πίνακα ITEEXTRA (έτσι εμφανίζεται ο MTREXTRA μέσα στο αντικείμενο

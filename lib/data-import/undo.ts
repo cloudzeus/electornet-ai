@@ -40,7 +40,7 @@ export function undoPlan<T extends Written>(writes: T[], current: Record<number,
     if (x.field === CREATED) { if (same(now, "0")) already.push(x); else restore.push({ ...x, before: "0", after: now }); continue; }
     if (same(now, x.before)) { already.push(x); continue; }
     if (!same(now, x.after)) { skipped.push({ ...x, why: CHANGED_BY_OTHER }); continue; }
-    if (x.field === "webPrice" && !(Number(x.before) > 0)) { skipped.push({ ...x, why: NO_PRICE_BEFORE }); continue; }
+    if ((x.field === "webPrice" || x.field === "initialWebPrice") && !(Number(x.before) > 0)) { skipped.push({ ...x, why: NO_PRICE_BEFORE }); continue; }
     restore.push(x);
   }
   return { restore, already, skipped };

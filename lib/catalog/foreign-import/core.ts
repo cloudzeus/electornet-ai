@@ -26,6 +26,10 @@ export type Target =
   | { kind: "mark" }
   | { kind: "cost" }
   | { kind: "rrp" }
+  /** τελική τιμή web (MTREXTRA.NUM04) από το αρχείο: μπαίνει αυτούσια, χωρίς κανόνα τιμολόγησης και χωρίς πλαφόν */
+  | { kind: "webPrice" }
+  /** «Αρχική Τιμή Web» (MTREXTRA.NUM03): η διαγραμμένη τιμή δίπλα στην τιμή web */
+  | { kind: "initialPrice" }
   /** διαθεσιμότητα του προμηθευτή — οι τιμές του αρχείου αντιστοιχίζονται σε κατάσταση (`availMap`) */
   | { kind: "availability" }
   /** κελί με πολλά χαρακτηριστικά μαζί («Χρώμα: Λευκό; Βάρος: 9 kg») — σπάει σε τιμές ανά χαρακτηριστικό μέσω του `specCellMap` */
@@ -63,6 +67,9 @@ export type ForeignRow = {
   markId: string | null;
   cost: string | null; // ακατέργαστο κείμενο — η μετατροπή σε αριθμό γίνεται στο επόμενο στάδιο
   rrp: string | null;
+  /** τιμή web του αρχείου (τελική, με ΦΠΑ) και αρχική/διαγραμμένη τιμή web — ακατέργαστο κείμενο, όπως cost/rrp */
+  webPrice?: string | null;
+  initialPrice?: string | null;
   /** κατάσταση διαθεσιμότητας του προμηθευτή (in-stock | low | order | unavailable) μετά την αντιστοίχιση */
   supplierAvail?: string | null;
   /** κατάσταση του προμηθευτή μετά την αντιστοίχιση (`statusMap`, αλλιώς αυτόματη αναγνώριση) */
@@ -181,9 +188,12 @@ const RULES: { target: Target; w?: string[]; s?: string[] }[] = [
   { target: { kind: "brand" }, w: ["brand", "manufacturer"], s: ["μαρκα", "κατασκευαστη", "εταιρεια", "εταιρια"] },
   { target: { kind: "category" }, w: ["category"], s: ["κατηγορια", "category"] }, // «MainCategory», «SubCategory» → επίπεδα διαδρομής
   { target: { kind: "cost" }, w: ["cost", "net", "dealer", "χονδρικη"], s: ["κοστος", "τιμη αγορας", "τιμη κτησης", "τιμη χονδρικης", "τιμη μοναδος", "unit price"] },
+  { target: { kind: "initialPrice" }, s: ["αρχικη τιμη web", "διαγραμμενη τιμη", "τιμη προ εκπτωσης"] }, // ΠΡΙΝ από την τιμή web: «τιμη web» πιάνει και αυτήν
+  { target: { kind: "webPrice" }, s: ["τιμη web", "τιμη eshop", "τιμη e-shop", "web price", "τελικη τιμη"] }, // ΠΡΙΝ από τη λιανική: είναι η τιμή μας, όχι του προμηθευτή
   { target: { kind: "rrp" }, w: ["rrp", "msrp", "pvp"], s: ["λιανικη", "τιμη πωλησης"] },
   // ΜΕΤΑ τις τιμές: «Unit price» / «Τιμή μονάδος» είναι κόστος, όχι μονάδα μέτρησης
   { target: { kind: "unit" }, w: ["uom", "μοναδα"], s: ["μοναδα μετρησης", "μον μετρησης", "unit of measure"] },
+  { target: { kind: "field", key: "extWarranty" }, s: ["επεκταση εγγυησης", "extended warranty"] }, // ΠΡΙΝ από την εγγύηση: «εγγυηση» πιάνει και αυτή την επικεφαλίδα
   { target: { kind: "field", key: "guaranteeMonths" }, w: ["warranty", "guarantee"], s: ["εγγυηση"] },
   { target: { kind: "field", key: "availText" }, s: ["κειμενο διαθεσιμοτητας", "availability text"] }, // ΠΡΙΝ τη «διαθεσιμότητα»: είναι το κείμενο του site, όχι κατάσταση αποθέματος
   { target: { kind: "availability" }, w: ["availability", "stockstatus"], s: ["διαθεσιμοτητα", "stock status", "κατασταση αποθεματος"] },
@@ -293,7 +303,7 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
   const head = (i: number) => txt(matrix[headerRow]?.[i]) || `Στήλη ${i + 1}`;
   // Μορφή αριθμών ανά στήλη τιμής (1.234,50 ή 1,234.50), από όλες τις γραμμές. Τα αμφίσημα «1.299» / «1,299» ΔΕΝ τα
   // αποφασίζει η μορφή: μένουν όπως ήταν (το parseMoney τα διαβάζει όπως πάντα) και η γραμμή παίρνει προειδοποίηση.
-  const fmt = new Map(cols.filter(([, t]) => t.kind === "cost" || t.kind === "rrp").map(([i]) => [i, detectNumFormat(matrix.slice(headerRow + 1).map((l) => txt(l?.[i])))]));
+  const fmt = new Map(cols.filter(([, t]) => t.kind === "cost" || t.kind === "rrp" || t.kind === "webPrice" || t.kind === "initialPrice").map(([i]) => [i, detectNumFormat(matrix.slice(headerRow + 1).map((l) => txt(l?.[i])))]));
   const money = (row: ForeignRow, c: string, i: number) => {
     if (ambiguousAmount(c)) { warn(row, ambiguousPriceNote(c.trim())); return c; }
     const n = parseNumber(c, fmt.get(i) ?? "el");
@@ -330,6 +340,8 @@ export function toRows(matrix: string[][], headerRow: number, config: MappingCon
         case "specCell": specCells.push(c); break;
         case "cost": row.cost = money(row, c, i); break;
         case "rrp": row.rrp = money(row, c, i); break;
+        case "webPrice": row.webPrice = money(row, c, i); break;
+        case "initialPrice": row.initialPrice = money(row, c, i); break;
         case "supplierStatus": row.supplierStatus = (config.statusMap && Object.hasOwn(config.statusMap, c) ? config.statusMap[c] : guessStatus(c)) ?? null; break;
         // τιμή χωρίς αντιστοίχιση: η αυτόματη πρόταση (Διαθέσιμο / Μικρό απόθεμα / …), αλλιώς τίποτα
         case "availability": row.supplierAvail = (config.availMap && Object.hasOwn(config.availMap, c) ? config.availMap[c] : guessAvail(c)) ?? null; break;

@@ -311,3 +311,16 @@ test("pickLostBarcodes: μόνο ακριβώς ένα EAN, όχι ήδη σε �
     { ean: null, note: LOST_BARCODE.taken },
   ]);
 });
+
+test("foreignRowPreview: η «Αρχική τιμή web» φαίνεται στην ομάδα της τιμής — κενή = συμπλήρωση, υπάρχουσα = αλλαγή", () => {
+  const row = (initialPrice: ForeignPlanRow["initialPrice"]): ForeignPlanRow =>
+    ({ rowNo: 3, title: "Ψυγείο", status: "update", mtrl: 900003, changes: [], media: 0, warnings: [], initialPrice });
+  const g = (r: ForeignPlanRow) => foreignRowPreview(r, new Set(), ON).groups.find((x) => x.key === "webPrice");
+  const fill = g(row({ price: 499 }));
+  assert.deepEqual(fill?.diffs.map((d) => [d.label, d.before, d.after, d.reason]), [["Αρχική τιμή web (διαγραμμένη)", "", "499 €", "blank"]]);
+  assert.deepEqual(g(row({ price: 499, was: 459 }))?.diffs.map((d) => [d.before, d.after, d.reason]), [["459 €", "499 €", "changed"]]);
+  // κλειστός διακόπτης τιμής web: σε αναμονή, όχι σαν να γράφεται
+  assert.equal(foreignRowPreview(row({ price: 499 }), new Set(), { priceOn: false, flagOn: true }).groups.find((x) => x.key === "webPrice")?.state, "pending");
+  // γραμμή μόνο με αρχική τιμή: μετρά ως ενημέρωση, όχι «καμία αλλαγή»
+  assert.equal(rowStatus({ problem: false, mtrl: 900003, changes: 0, price: true, photos: 0, writeOn: true }), "update");
+});

@@ -43,6 +43,8 @@ export type ForeignPlanRow = {
   /** νέα πολυμέσα (υπάρχοντα: όσα δεν έχει ήδη το προϊόν· νέα: όλες οι διευθύνσεις) */
   media: number;
   price?: ForeignPrice;
+  /** «Αρχική Τιμή Web» (MTREXTRA.NUM03, η διαγραμμένη) από στήλη του αρχείου· `was` = αυτή που έχει σήμερα το είδος */
+  initialPrice?: { price: number; was?: number };
   /** «Εξαίρεση Web» υπάρχοντος είδους που θα αλλάξει (επιλογή του χρήστη): true = κρυφό */
   webFlag?: { from: boolean; to: boolean };
   problem?: string;
@@ -52,6 +54,9 @@ export type ForeignPlanRow = {
   /** σημειώσεις Icecat / EPREL («Icecat: 14 χαρακτηριστικά, 6 φωτογραφίες», «EPREL: βρέθηκε (μοντέλο X)», «Icecat/EPREL μετά την εκτέλεση») */
   notes?: string[];
 };
+
+/** Η «Αρχική Τιμή Web» του SoftOne (MTREXTRA.NUM03) στην προεπισκόπηση και στο ιστορικό. */
+export const INITIAL_PRICE_LABEL = "Αρχική τιμή web (διαγραμμένη)";
 
 /** Νέα γραμμή που ο προμηθευτής δηλώνει καταργημένη: δεν γίνεται νέο είδος. */
 export const OBSOLETE_NEW = "Καταργημένο από τον προμηθευτή — δεν δημιουργείται";
@@ -296,6 +301,10 @@ export function foreignRowPreview(r: ForeignPlanRow, fieldLabels: Set<string>, s
   if (r.price) {
     const p = r.price;
     g.get("webPrice").diffs.push({ field: "webPrice", label: PRICE_LABEL, before: p.was != null ? eur(p.was) : "", after: eur(p.price), targets: T.webPrice, reason: isNew ? "new" : p.was != null ? "changed" : "blank", note: `${p.rule} · κόστος ${eur(p.cost)}${p.capped ? " · περιορίστηκε στην ΤΛΤ" : ""}` });
+  }
+  if (r.initialPrice) {
+    const p = r.initialPrice;
+    g.get("webPrice").diffs.push({ field: "initialWebPrice", label: INITIAL_PRICE_LABEL, before: p.was != null ? eur(p.was) : "", after: eur(p.price), targets: T.webPrice, reason: isNew ? "new" : p.was != null ? "changed" : "blank", note: "η διαγραμμένη τιμή δίπλα στην τιμή web" });
   }
   if (r.webFlag) g.get("webFlag").diffs.push({ field: "webFlag", label: FLAG_LABEL, before: yesNo(r.webFlag.from), after: yesNo(r.webFlag.to), targets: T.webFlag, reason: "changed" });
   if (r.media > 0) g.get("photos").diffs.push({ field: "media", label: "Φωτογραφίες και πολυμέσα", before: "", after: `${r.media} νέα`, targets: T.photos, reason: isNew ? "new" : "blank" });

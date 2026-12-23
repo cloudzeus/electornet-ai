@@ -98,7 +98,7 @@ export function valuesAfter(col: ColValues | undefined, headerRow: number): stri
 
 // ---------- Στόχοι ----------
 
-export const FIELD_KEYS: FieldKey[] = ["mtrl", "code", "name", "webName", "availText", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
+export const FIELD_KEYS: FieldKey[] = ["mtrl", "code", "name", "webName", "availText", "extWarranty", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
 
 /** Τιμή <option> για έναν στόχο: "field:name", "spec", "media:image", "brand", … */
 export function encodeTarget(t: Target): string {
@@ -117,7 +117,7 @@ export function decodeTarget(s: string, label = ""): Target {
   if (k === "media" && (sub === "image" || sub === "banner" || sub === "video")) return { kind: "media", type: sub };
   if (k === "spec") return { kind: "spec", label };
   if (k === "siteSpec") return { kind: "spec", label, site: true };
-  if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "availability" || k === "specCell" || k === "supplierStatus" || k === "composite") return { kind: k };
+  if (k === "brand" || k === "category" || k === "unit" || k === "mark" || k === "cost" || k === "rrp" || k === "webPrice" || k === "initialPrice" || k === "availability" || k === "specCell" || k === "supplierStatus" || k === "composite") return { kind: k };
   return { kind: "ignore" };
 }
 

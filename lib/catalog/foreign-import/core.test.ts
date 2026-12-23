@@ -1038,3 +1038,18 @@ test("suggestTarget: «MainCategory» / «SubCategory» → κατηγορία (
   for (const h of ["MainCategory", "SubCategory", "Main Category"]) assert.deepEqual(suggestTarget(h), { kind: "category" }, h);
   assert.equal(unknownHeader("timi"), true);
 });
+
+test("suggestTarget: πεδία Site Info και τιμές web — η σειρά των κανόνων κρίνει", () => {
+  // «Επέκταση εγγύησης» περιέχει «εγγυηση»: χωρίς δικό της κανόνα πρώτα θα γινόταν μήνες εγγύησης
+  assert.deepEqual(suggestTarget("Επέκταση εγγύησης"), { kind: "field", key: "extWarranty" });
+  assert.deepEqual(suggestTarget("Extended warranty"), { kind: "field", key: "extWarranty" });
+  assert.deepEqual(suggestTarget("Εγγύηση (μήνες)"), { kind: "field", key: "guaranteeMonths" });
+  // «Αρχική τιμή web» περιέχει «τιμη web»: πρέπει να προηγείται της τιμής web
+  assert.deepEqual(suggestTarget("Αρχική τιμή web"), { kind: "initialPrice" });
+  assert.deepEqual(suggestTarget("Διαγραμμένη τιμή"), { kind: "initialPrice" });
+  assert.deepEqual(suggestTarget("Τιμή web"), { kind: "webPrice" });
+  assert.deepEqual(suggestTarget("Τιμή eshop"), { kind: "webPrice" });
+  // η λιανική του προμηθευτή μένει πλαφόν, δεν γίνεται τιμή μας
+  assert.deepEqual(suggestTarget("Λιανική"), { kind: "rrp" });
+  assert.deepEqual(suggestTarget("Κόστος"), { kind: "cost" });
+});

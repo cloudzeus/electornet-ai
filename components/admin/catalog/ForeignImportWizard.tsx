@@ -77,6 +77,7 @@ const TARGETS: { group: string; items: { value: string; label: string; help: str
     { value: "field:shortDesc", label: "Σύντομη περιγραφή", help: "Μία–δύο προτάσεις για τη λίστα προϊόντων· μόνο αν λείπει." },
     { value: "field:descText", label: "Αναλυτική περιγραφή", help: "Κείμενο της σελίδας προϊόντος — μπαίνει μόνο αν το είδος δεν έχει ήδη κείμενο." },
     { value: "field:guaranteeMonths", label: "Εγγύηση (μήνες)", help: "Ακέραιος αριθμός μηνών· μόνο αν λείπει." },
+    { value: "field:extWarranty", label: "Επέκταση εγγύησης (Ναι / Όχι)", help: "«Ναι» / «Όχι» (ή YES/NO, 1/0, ✓): ανάβει την «Επέκταση εγγύησης» του SoftOne (Site Info). Ό,τι δεν λέει ρητά ναι ή όχι αγνοείται." },
     { value: "field:availText", label: "Κείμενο διαθεσιμότητας", help: "Το «Κείμενο διαθεσιμότητας» του SoftOne (Site Info) — ελεύθερο κείμενο π.χ. «Παράδοση σε 3-5 ημέρες». Όχι κατάσταση αποθέματος." },
     { value: "field:widthCm", label: "Πλάτος (εκ.)", help: "Διάσταση σε εκατοστά· μόνο αν λείπει." },
     { value: "field:heightCm", label: "Ύψος (εκ.)", help: "Διάσταση σε εκατοστά· μόνο αν λείπει." },
@@ -101,6 +102,8 @@ const TARGETS: { group: string; items: { value: string; label: string; help: str
   ] },
   { group: "Τιμές", items: [
     { value: "cost", label: "Κόστος (χωρίς ΦΠΑ)", help: "Με τον κανόνα τιμολόγησης βγάζει την τιμή web. Γράφεται όπου το είδος δεν έχει τιμή, και διορθώνεται όπου η νέα είναι μεγαλύτερη από αυτήν που έχει." },
+    { value: "webPrice", label: "Τιμή web (τελική, με ΦΠΑ)", help: "Η τιμή που θα δείχνει το site, αυτούσια από το αρχείο — χωρίς κανόνα τιμολόγησης και χωρίς πλαφόν. Γράφεται στο SoftOne (Αρχική σελίδα Site Info)." },
+    { value: "initialPrice", label: "Αρχική τιμή web (διαγραμμένη)", help: "Η παλιά τιμή που φαίνεται διαγραμμένη δίπλα στην τιμή web. Γράφεται μόνο όπου λείπει, εκτός αν διαλέξεις «Αντικατάσταση» στις τιμές." },
     { value: "rrp", label: "Προτεινόμενη λιανική", help: "Πλαφόν: η τιμή από τον κανόνα δεν την ξεπερνά." },
   ] },
   { group: "Άλλο", items: [{ value: "ignore", label: "Αγνόηση", help: "Η στήλη δεν χρησιμοποιείται." }] },
@@ -347,7 +350,7 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     const bad = vals.filter((v) => brokenBarcode(v.value));
     return bad.length ? [{ i, n: bad.reduce((a, v) => a + v.count, 0), ex: bad[0].value }] : [];
   });
-  const costCol = colTitle("cost"), retailCol = colTitle("rrp"), catCol = colTitle("category") ?? (pathCols.length ? pathCols.map((i) => (headers[i] ?? "").trim() || `Στήλη ${colName(i)}`).join(" › ") : null);
+  const costCol = colTitle("cost"), retailCol = colTitle("rrp"), webPriceCol = colTitle("webPrice"), initialCol = colTitle("initialPrice"), catCol = colTitle("category") ?? (pathCols.length ? pathCols.map((i) => (headers[i] ?? "").trim() || `Στήλη ${colName(i)}`).join(" › ") : null);
   const goValues = () => {
     // Αυτόματη αντιστοίχιση μόνο για τιμές που δεν έχουν ήδη επιλογή (π.χ. από αποθηκευμένη αντιστοίχιση) — όχι στις διαδρομές του βήματος 2
     const bm = autoMatch(brandVals.values.filter((v) => !(v in brandMap)), brands);
@@ -539,13 +542,13 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
     };
   })() : undefined;
   // Τιμή και χαρακτηριστικά κατηγορίας από τον server, μόνο για τη γραμμή που φαίνεται (με μικρή καθυστέρηση στις αλλαγές)
-  const liveKey = liveRow ? JSON.stringify({ b: liveRow.brandId, c: liveRow.categoryId, cost: liveRow.cost, rrp: liveRow.rrp, s: liveRow.specs, p: priceOpts }) : "";
+  const liveKey = liveRow ? JSON.stringify({ b: liveRow.brandId, c: liveRow.categoryId, cost: liveRow.cost, rrp: liveRow.rrp, webPrice: liveRow.webPrice ?? null, s: liveRow.specs, p: priceOpts }) : "";
   useEffect(() => {
     if (!liveKey) return;
     const q = JSON.parse(liveKey);
     let off = false;
     const done = (info: Exclude<LiveInfo, "loading" | null>) => { if (!off) setLiveRes({ key: liveKey, info }); };
-    const t = setTimeout(() => { liveCardInfo({ brandId: q.b, categoryId: q.c, cost: q.cost, rrp: q.rrp, specs: q.s, price: q.p }).then(done).catch(() => done({ error: "Η τιμή και τα χαρακτηριστικά δεν φορτώθηκαν." })); }, 350);
+    const t = setTimeout(() => { liveCardInfo({ brandId: q.b, categoryId: q.c, cost: q.cost, rrp: q.rrp, webPrice: q.webPrice, specs: q.s, price: q.p }).then(done).catch(() => done({ error: "Η τιμή και τα χαρακτηριστικά δεν φορτώθηκαν." })); }, 350);
     return () => { off = true; clearTimeout(t); };
   }, [liveKey]);
   const liveInfo: LiveInfo = !liveKey ? null : liveRes?.key === liveKey ? liveRes.info : "loading";
@@ -1045,9 +1048,9 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
           <section data-help="foreign.price" className={card} aria-labelledby="f-price">
             <div>
               <h3 id="f-price" className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-16)]">{shown(3)}. Τιμή πώλησης</h3>
-              {(costCol || retailCol) && <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Από ποια στήλη ξεκινά η τιμή, αν το ποσό του αρχείου έχει ΦΠΑ και αν μπαίνει markup. Η τελική τιμή είναι πάντα με ΦΠΑ.</p>}
+              {(costCol || retailCol) && !webPriceCol && <p className="m-0 text-eu-muted text-[length:var(--fs-13)]">Από ποια στήλη ξεκινά η τιμή, αν το ποσό του αρχείου έχει ΦΠΑ και αν μπαίνει markup. Η τελική τιμή είναι πάντα με ΦΠΑ.</p>}
             </div>
-            {!costCol && !retailCol ? (
+            {!costCol && !retailCol && !webPriceCol && !initialCol ? (
               <div className="grid gap-2 rounded-lg bg-eu-yellow/20 px-3 py-3 text-eu-ink">
                 <p className="m-0 flex gap-2 items-start font-bold text-[length:var(--fs-15)]"><AlertTriangle className="size-5 text-eu-navy shrink-0" aria-hidden />Αυτό το αρχείο δεν έχει τιμές</p>
                 <ul className="m-0 pl-5 grid gap-1 text-[length:var(--fs-14)]">
@@ -1057,6 +1060,10 @@ export function ForeignImportWizard({ brands, categories, writeOn, canSync, flag
                 </ul>
                 <div><button type="button" className={secondary} onClick={() => setStep(2)}><ArrowLeft className="size-4" aria-hidden /> Να ορίσω στήλη τιμής</button></div>
               </div>
+            ) : webPriceCol ? (
+              <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Η τιμή έρχεται έτοιμη από τη στήλη «{webPriceCol}»: μπαίνει αυτούσια, χωρίς κανόνα τιμολόγησης και χωρίς πλαφόν.{initialCol ? ` Η διαγραμμένη τιμή από τη στήλη «${initialCol}».` : ""}</span></p>
+            ) : !costCol && !retailCol ? (
+              <p className="m-0 flex gap-2 items-start rounded-xl bg-eu-chip px-3 py-2 text-eu-navy text-[length:var(--fs-14)]"><Info className="size-4 text-eu-blue shrink-0 mt-0.5" aria-hidden /><span className="min-w-0">Μόνο η διαγραμμένη τιμή έρχεται από το αρχείο (στήλη «{initialCol}») — η τιμή πώλησης μένει όπως είναι στο SoftOne.</span></p>
             ) : <PriceOptions value={priceOpts} onChange={(v) => { setPriceOpts(v); touch(); }} costCol={costCol} retailCol={retailCol} />}
             <div data-help="foreign.webexcluded" className="grid gap-1.5 border-t border-eu-line pt-3">
               <label htmlFor="f-webexcl" className="font-bold text-eu-ink text-[length:var(--fs-14)]">Εξαίρεση Web για είδη που υπάρχουν ήδη</label>

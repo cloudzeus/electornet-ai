@@ -112,7 +112,7 @@ export function suggestColumn(header: string, samples: string[]): ColumnSuggesti
 const exclusive = (t: Target): string | null => {
   if (t.kind === "field") return `field:${t.key}`;
   if (t.kind === "spec") return `spec:${t.label}`;
-  if (t.kind === "brand" || t.kind === "category" || t.kind === "cost" || t.kind === "rrp") return t.kind;
+  if (t.kind === "brand" || t.kind === "category" || t.kind === "cost" || t.kind === "rrp" || t.kind === "webPrice" || t.kind === "initialPrice") return t.kind;
   return null; // ignore, media
 };
 

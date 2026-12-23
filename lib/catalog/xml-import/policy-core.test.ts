@@ -102,3 +102,26 @@ test("Περιγραφή για Web / Κείμενο διαθεσιμότητα�
   // ομάδα κλειστή → δεν γράφεται τίποτα (δεν πέφτουν σιωπηλά έξω ως άγνωστα πεδία)
   assert.equal(splitByPolicy(f, {}, { ...DEFAULT_POLICY, content: "off" }).blank, null);
 });
+
+test("Επέκταση εγγύησης: ναι/όχι στην ομάδα των περιγραφών (όχι άγνωστο πεδίο)", () => {
+  const f = { extWarranty: "Ναι" };
+  assert.deepEqual(splitByPolicy(f, {}, DEFAULT_POLICY).blank, { fields: f, specs: {} });
+  assert.deepEqual(splitByPolicy(f, {}, { ...DEFAULT_POLICY, content: "overwrite" }).over, { fields: f, specs: {} });
+  assert.equal(splitByPolicy(f, {}, { ...DEFAULT_POLICY, content: "off" }).blank, null);
+});
+
+test("policyPrice: στήλη «Τιμή web» = τελική τιμή του αρχείου, χωρίς κανόνα και χωρίς πλαφόν", () => {
+  const base = { mode: "cost" as const, rule: { percent: 30, rounding: "none" as const }, label: "κανόνας", vat: 24, vatIncluded: false };
+  // η τιμή μπαίνει αυτούσια· η λιανική του προμηθευτή ΔΕΝ την κόβει
+  const p = policyPrice({ ...base, cost: "100", rrp: "150", webPrice: "189,90" }).price;
+  assert.equal(p?.price, 189.9);
+  assert.equal(p?.capped, false);
+  assert.equal(p?.cost, 100);
+  assert.equal(p?.margin, Math.round((189.9 / 1.24 - 100) * 100) / 100);
+  // χωρίς στήλη τιμής web ισχύει ο κανόνας (δεν άλλαξε η παλιά συμπεριφορά)
+  assert.equal(policyPrice({ ...base, cost: "100", rrp: "150" }).price?.price, 150);
+  // κείμενο που δεν είναι ποσό: προειδοποίηση, καμία τιμή
+  assert.match(policyPrice({ ...base, cost: "100", rrp: null, webPrice: "κατόπιν" }).warning ?? "", /δεν είναι ποσό/);
+  // κόστος με ΦΠΑ: το περιθώριο μετρά με το καθαρό κόστος
+  assert.equal(policyPrice({ ...base, vatIncluded: true, cost: "124", rrp: null, webPrice: "200" }).price?.cost, 100);
+});
