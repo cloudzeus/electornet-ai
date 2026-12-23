@@ -185,7 +185,9 @@ const RULES: { target: Target; w?: string[]; s?: string[] }[] = [
   // ΜΕΤΑ τις τιμές: «Unit price» / «Τιμή μονάδος» είναι κόστος, όχι μονάδα μέτρησης
   { target: { kind: "unit" }, w: ["uom", "μοναδα"], s: ["μοναδα μετρησης", "μον μετρησης", "unit of measure"] },
   { target: { kind: "field", key: "guaranteeMonths" }, w: ["warranty", "guarantee"], s: ["εγγυηση"] },
+  { target: { kind: "field", key: "availText" }, s: ["κειμενο διαθεσιμοτητας", "availability text"] }, // ΠΡΙΝ τη «διαθεσιμότητα»: είναι το κείμενο του site, όχι κατάσταση αποθέματος
   { target: { kind: "availability" }, w: ["availability", "stockstatus"], s: ["διαθεσιμοτητα", "stock status", "κατασταση αποθεματος"] },
+  { target: { kind: "field", key: "webName" }, s: ["περιγραφη για web", "webname", "web name", "τιτλος eshop", "τιτλος e-shop"] }, // ΠΡΙΝ από όνομα/περιγραφή: «Περιγραφή για Web» είναι ο τίτλος του site
   { target: { kind: "field", key: "shortDesc" }, s: ["συντομη περιγραφη", "short description"] },
   { target: { kind: "field", key: "name" }, w: ["name", "title"], s: ["περιγραφη ειδους", "ονομα", "τιτλος", "ονομασια", "product description"] },
   { target: { kind: "field", key: "descText" }, w: ["description"], s: ["περιγραφη"] },

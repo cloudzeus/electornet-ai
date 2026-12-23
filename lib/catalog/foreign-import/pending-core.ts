@@ -114,6 +114,17 @@ export function webNameOf(name: string, max = 64, ids?: { brand?: string | null;
   return (at > max / 2 ? cut.slice(0, at) : s.slice(0, max)).trim();
 }
 
+/**
+ * Τα πεδία μιας γραμμής με «Περιγραφή για Web» (WEBNAME) συμπληρωμένη: δική της στήλη αν υπάρχει, αλλιώς το «Όνομα».
+ * Το SoftOne κρατά το όνομα (NAME) ως ταυτότητα στο ERP και την «Περιγραφή για Web» ως τίτλο του site — το αρχείο του
+ * προμηθευτή δίνει μία στήλη, που πρέπει να φτάσει και στα δύο (ticket 23/12/2026).
+ */
+export function withWebName(fields: PendingFields, brand: string | null): PendingFields {
+  const src = (fields.webName ?? fields.name ?? "").trim();
+  if (!src) return fields;
+  return { ...fields, webName: webNameOf(src, 64, { brand, model: fields.factoryCode ?? fields.code }) };
+}
+
 /** Σύντομη περιγραφή όταν η πηγή δεν δίνει (π.χ. Keyvoto): η πρώτη πρόταση της αναλυτικής, χωρίς HTML, έως 300 χαρακτήρες. */
 export function leadSentence(text: string | null | undefined): string {
   const s = (text ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim();

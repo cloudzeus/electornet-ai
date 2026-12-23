@@ -90,3 +90,15 @@ test("έξυπνη λειτουργία: περιγραφή μόνο όταν γ
   assert.deepEqual(r.over, { fields: { mtrl: "5", shortDesc: long }, specs: {} });
   assert.deepEqual(r.blank, { fields: { mtrl: "5", weightKg: "3" }, specs: { Χρώμα: "Μαύρο" } });
 });
+
+test("Περιγραφή για Web / Κείμενο διαθεσιμότητας: πεδία «Site Info» στην ομάδα των περιγραφών", () => {
+  const f = { mtrl: "5", webName: "Τίτλος site", availText: "Σε 3-5 ημέρες" };
+  // προεπιλογή: μόνο όπου είναι κενά
+  assert.deepEqual(splitByPolicy(f, {}, DEFAULT_POLICY).blank, { fields: f, specs: {} });
+  assert.equal(splitByPolicy(f, {}, DEFAULT_POLICY).over, null);
+  // «Αντικατάσταση»: ο τίτλος του site αλλάζει (σε αντίθεση με το όνομα του ERP)
+  const over = splitByPolicy(f, {}, { ...DEFAULT_POLICY, content: "overwrite" }).over;
+  assert.deepEqual(over, { fields: f, specs: {} });
+  // ομάδα κλειστή → δεν γράφεται τίποτα (δεν πέφτουν σιωπηλά έξω ως άγνωστα πεδία)
+  assert.equal(splitByPolicy(f, {}, { ...DEFAULT_POLICY, content: "off" }).blank, null);
+});

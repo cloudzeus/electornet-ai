@@ -122,7 +122,7 @@ async function cascadeCategories(rows: ForeignRow[], brandName: (id: string) => 
 
 const SHEET = "Εισαγωγή";
 const keyOf = (rowNo: number) => `${SHEET}#${rowNo}`;
-const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: "Βάρος συσκευασίας (μικτό, kg)" } as Record<FieldKey, string>;
+const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: "Βάρος συσκευασίας (μικτό, kg)", webName: "Περιγραφή για Web", availText: "Κείμενο διαθεσιμότητας" } as Record<FieldKey, string>;
 export const WEB_EXCLUDED_NOTE = "Έχει «Εξαίρεση Web» στο SoftOne: δεν ανεβαίνει στο site, γι' αυτό μένει εκτός εισαγωγής εκτός αν το διαλέξεις.";
 const NUMERIC: FieldKey[] = ["guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
 const ROUNDING = new Set<Rounding>(["none", "int", "90", "99"]);

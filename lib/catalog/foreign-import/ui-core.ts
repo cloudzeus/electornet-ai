@@ -98,7 +98,7 @@ export function valuesAfter(col: ColValues | undefined, headerRow: number): stri
 
 // ---------- Στόχοι ----------
 
-export const FIELD_KEYS: FieldKey[] = ["mtrl", "code", "name", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
+export const FIELD_KEYS: FieldKey[] = ["mtrl", "code", "name", "webName", "availText", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
 
 /** Τιμή <option> για έναν στόχο: "field:name", "spec", "media:image", "brand", … */
 export function encodeTarget(t: Target): string {

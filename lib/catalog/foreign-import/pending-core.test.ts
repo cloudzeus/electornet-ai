@@ -168,3 +168,15 @@ test("ξανά εισαγωγή είδους που είναι ήδη στα «�
   assert.deepEqual(pendingErp(m.fields), { supplier: 5 });
   assert.equal(mergePendingSite(cur, {}).added, 0);
 });
+
+test("withWebName: το «Όνομα» γεμίζει και την «Περιγραφή για Web», η δική της στήλη υπερισχύει", async () => {
+  const { withWebName } = await import("./pending-core");
+  // μία στήλη «Όνομα» → φτάνει και στα δύο πεδία
+  assert.deepEqual(withWebName({ name: "Inventor CLP-TT88S Πλυντήριο Πιάτων", code: "123" }, "Inventor"), { name: "Inventor CLP-TT88S Πλυντήριο Πιάτων", code: "123", webName: "Inventor CLP-TT88S Πλυντήριο Πιάτων" });
+  // δική της στήλη: μένει όπως είναι (μόνο κόψιμο στους 64)
+  assert.equal(withWebName({ name: "Όνομα ERP", webName: "Τίτλος του site" }, null).webName, "Τίτλος του site");
+  const long = withWebName({ name: "ΗΛ. ΘΕΡΜ. 120lt ΜΟΝΟΥ ΣΥΛΛΕΚΤΗ ΔΙΠΛΗΣ ΕΝΕΡΓΕΙΑΣ ΚΕΡΑΜΟΣΚΕΠΗΣ OPTIMA MAX GLASS BCK 12/2.1", factoryCode: "BCK 12/2.1" }, "GAUZER").webName!;
+  assert.ok(long.length <= 64 && long.startsWith("GAUZER BCK 12/2.1"), long);
+  // χωρίς όνομα δεν επινοείται τίποτα
+  assert.deepEqual(withWebName({ code: "123" }, "GAUZER"), { code: "123" });
+});

@@ -12,7 +12,7 @@ import { getTable } from "@/lib/softone/lookups";
 import { applyMedia } from "@/lib/catalog/supplier-media";
 import { matchProductEprel } from "@/lib/catalog/eprel-match";
 import { FIELDS, plain, itemValues, loadGroups, composeMemo, memoIsHtml, type FieldKey, type ParsedFile, type ParsedRow } from "@/lib/catalog/supplier-sheet";
-import { webNameOf, leadSentence, newItemActivation, activateFailNote } from "@/lib/catalog/foreign-import/pending-core";
+import { webNameOf, withWebName, leadSentence, newItemActivation, activateFailNote } from "@/lib/catalog/foreign-import/pending-core";
 import { draftShortDesc } from "@/lib/catalog/marketing-copy";
 import { blankOnly, newSpecs, fillBlankMemo, sameEan, buildMatchIndex, resolveMatches, type ForeignRow } from "@/lib/catalog/foreign-import/core";
 import { tryLock, unlock, type LockMap, BATCH_CREATE_DEADLINE_MS, BATCH_DEADLINE_MESSAGE } from "@/lib/softone/item-create-core";
@@ -64,7 +64,7 @@ export interface ImportOptions {
   run?: RunRef;
 }
 export type ExtraItem = NonNullable<ReturnType<typeof mapItem>>;
-type Item = Pick<S1Item, "mtrl" | "code" | "name" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg" | "grossWeightKg">;
+type Item = Pick<S1Item, "mtrl" | "code" | "name" | "webName" | "availText" | "barcode" | "factoryCode" | "missing" | "specGroupS1Id" | "webCat1" | "webCat2" | "shortDesc" | "longDesc" | "guaranteeMonths" | "widthCm" | "heightCm" | "lengthCm" | "weightKg" | "grossWeightKg">;
 /** `source`: από πού ήρθε η τιμή όταν δεν είναι από το αρχείο («από Icecat» / «από EPREL») */
 export interface Change { label: string; from: string; to: string; source?: Source }
 export interface PlanRow {
@@ -84,9 +84,9 @@ export interface PlanRow {
 export interface Plan { brand: { id: string; name: string; s1Id: string | null } | null; kind: "existing" | "new" | "media" | null; rows: PlanRow[]; warnings: string[]; counts: Record<PlanRow["action"], number> }
 
 // το μικτό βάρος δεν έχει στήλη στο template προμηθευτή (FIELDS)· έρχεται μόνο από τον οδηγό εισαγωγής
-const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: ITEM_FIELDS.grossWeightKg.label } as Record<FieldKey, string>;
-const KIND = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.kind])), grossWeightKg: "num" } as Record<FieldKey, "text" | "int" | "num">;
-const EDITABLE: FieldKey[] = ["name", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
+const LABEL = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.header])), grossWeightKg: ITEM_FIELDS.grossWeightKg.label, webName: ITEM_FIELDS.webName.label, availText: ITEM_FIELDS.availText.label } as Record<FieldKey, string>;
+const KIND = { ...Object.fromEntries(FIELDS.map((f) => [f.key, f.kind])), grossWeightKg: "num", webName: "text", availText: "text" } as Record<FieldKey, "text" | "int" | "num">;
+const EDITABLE: FieldKey[] = ["name", "webName", "availText", "barcode", "factoryCode", "shortDesc", "descText", "guaranteeMonths", "widthCm", "heightCm", "lengthCm", "weightKg", "grossWeightKg"];
 const toNum = (s: string) => { const n = Number(s.replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
 const normField = (k: FieldKey, s: string | undefined | null) => {
   const v = (s ?? "").replace(/\r\n?/g, "\n").trim();
@@ -107,7 +107,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
   if (!brand) warnings.push("Δεν ξέρουμε σε ποια μάρκα ανήκει το αρχείο — διάλεξε μάρκα.");
   const lostOf = file.rows.map((r) => lostEanWarning(r.fields.barcode));
   // EAN που χάλασε από το Excel: μένει μόνο η προειδοποίηση — δεν γίνεται κλειδί αντιστοίχισης ούτε γράφεται
-  const prows = file.rows.map((r) => ({ ...r, fields: withoutLostEan(r.fields) }));
+  const prows = file.rows.map((r) => ({ ...r, fields: withWebName(withoutLostEan(r.fields), brand?.name ?? null) }));
   const groups = await loadGroups([...new Set(prows.map((r) => r.groupS1Id))]);
   const t = (x?: string) => (x ?? "").trim();
   const kindOf = (r: ParsedRow): RowKind => file.meta?.kind === "new" ? "new" : file.meta?.kind === "existing" ? "existing" : r.fields.mtrl ? "existing" : "new";
@@ -294,6 +294,7 @@ async function decide(file: ParsedFile, opts: ImportOptions, want?: Set<string>)
         }
         if (gaps.webGroup) r.warnings = r.warnings.filter((w) => !w.startsWith("Το είδος είναι σε άλλη κατηγορία"));
         if (r.webGroup) { delete gaps.webGroup; delete gaps.webCat1; delete gaps.webCat2; } // τα βάζει ήδη το «Web κατηγορία» του σχεδίου
+        if (r.fieldTo.webName) delete gaps.webName; // το αρχείο δίνει ήδη «Περιγραφή για Web» — μία γραμμή στην προεπισκόπηση
         r.gaps = gaps;
         for (const [k, c] of Object.entries(gaps) as [ItemField, { to: unknown }][]) r.changes.push({ label: ITEM_FIELDS[k].label, from: "—", to: k === "webGroup" ? g.name : short(String(c.to)) });
         let fills: EshopFill[] = [];
@@ -345,7 +346,7 @@ export const toPreview = (plan: Plan, toSoftone: boolean): PreviewRow[] => plan.
 
 export interface ApplyResult { key: string; ok: boolean; message: string; /** δεν εκτελέστηκε: άλλαξε από την προεπισκόπηση */ stale?: boolean; mtrl?: number; /** το είδος υπήρχε ήδη πριν τη δημιουργία (δεν το φτιάξαμε εμείς) */ existing?: boolean; /** η δημιουργία δεν επιχειρήθηκε (κλείδωμα, όριο χρόνου, επανάληψη): τίποτα δεν γράφτηκε, ξαναδοκιμάζεται */ notAttempted?: boolean; productId?: string; warnings?: string[] }
 
-const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg", grossWeightKg: "grossWeightKg" };
+const FIELD_TO_ITEM: Partial<Record<FieldKey, ItemField>> = { name: "name", webName: "webName", availText: "availText", barcode: "barcode", factoryCode: "factoryCode", shortDesc: "shortDesc", guaranteeMonths: "guaranteeMonths", widthCm: "widthCm", heightCm: "heightCm", lengthCm: "lengthCm", weightKg: "weightKg", grossWeightKg: "grossWeightKg" };
 const DIM_KEYS = ["weightKg", "lengthCm", "widthCm", "heightCm"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -512,11 +513,14 @@ async function updateEshopOnly(r: Decided) {
   const skipped: string[] = [];
   const data: Record<string, unknown> = {};
   if (r.fieldTo.name) data.title = plain(r.fieldTo.name).includes(plain(p.brand.name)) ? r.fieldTo.name : `${p.brand.name} ${r.fieldTo.name}`;
+  // ο τίτλος του site είναι η «Περιγραφή για Web» (όπως στην projectItem): όταν το αρχείο τη δίνει, υπερισχύει του ονόματος
+  if (r.fieldTo.webName) data.title = r.fieldTo.webName;
   if (r.fieldTo.barcode) data.ean = r.fieldTo.barcode;
   if (r.fieldTo.shortDesc) data.summary = r.fieldTo.shortDesc;
   if (r.memo != null) data.description = parseDescription(r.memo).text || null;
   if (r.fieldTo.factoryCode) skipped.push("κωδικός κατασκευαστή");
   if (r.fieldTo.guaranteeMonths) skipped.push("εγγύηση");
+  if (r.fieldTo.availText) skipped.push("κείμενο διαθεσιμότητας");
   if (r.fieldTo.weightKg) skipped.push("βάρος");
   await db.$transaction(async (tx) => {
     if (Object.keys(data).length) await tx.product.update({ where: { id: p.id }, data });
@@ -548,7 +552,7 @@ async function createInSoftone(r: Decided, brand: { id: string; s1Id: string | n
   if (r.memo) fields.longDesc = r.memo;
   for (const [k, v] of Object.entries(stdFollowCcc({}, {}, fields))) fields[k as ItemField] = v!.to;
   // Πεδία που η πηγή δεν δίνει αλλά το ERP τα θέλει σε κάθε είδος web: «Περιγραφή για Web» και σύντομη περιγραφή
-  if (typeof fields.name === "string") fields.webName = webNameOf(fields.name, 64, { brand: (await db.brand.findUnique({ where: { id: brand.id }, select: { name: true } }))?.name, model: r.code });
+  if (!fields.webName && typeof fields.name === "string") fields.webName = webNameOf(fields.name, 64, { brand: (await db.brand.findUnique({ where: { id: brand.id }, select: { name: true } }))?.name, model: r.code });
   if (!fields.shortDesc && r.fieldTo.descText) { const short = (await draftShortDesc(String(fields.name ?? ""), r.fieldTo.descText)) ?? leadSentence(r.fieldTo.descText); if (short) fields.shortDesc = short; }
   const own = r.raw.refs ?? {};
   const sibKey = `${g.s1Id}:${manufacturer || ""}`;
