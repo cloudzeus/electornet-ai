@@ -104,7 +104,8 @@ export function pendingMedia(v: PendingItem["media"]): { image: string[]; banner
 export function webNameOf(name: string, max = 64, ids?: { brand?: string | null; model?: string | null }): string {
   let s = name.replace(/\s+/g, " ").trim();
   if (s.length <= max) return s;
-  const lead = [ids?.brand, ids?.model].map((x) => x?.trim()).filter((x): x is string => !!x);
+  // μπροστά μπαίνουν μάρκα και μοντέλο· ένα «μοντέλο» πάνω από 14 χαρακτήρες είναι κωδικός προμηθευτή (π.χ. 9491G-2CLCA111-6) και τρώει τον τίτλο
+  const lead = [ids?.brand, ids?.model].map((x) => x?.trim()).filter((x): x is string => !!x && x.length <= 14);
   if (lead.length) {
     const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const rest = lead.reduce((t, x) => t.replace(new RegExp(`(^|\\s)${esc(x)}(?=\\s|$)`, "i"), " "), s).replace(/\s+/g, " ").trim();

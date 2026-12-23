@@ -97,6 +97,9 @@ test("webNameOf: έως 64 χαρακτήρες, κόψιμο σε ολόκλη�
   const led = webNameOf("ΗΛ. ΘΕΡΜ. 120lt ΜΟΝΟΥ ΣΥΛΛΕΚΤΗ ΔΙΠΛΗΣ ΕΝΕΡΓΕΙΑΣ ΚΕΡΑΜΟΣΚΕΠΗΣ OPTIMA MAX GLASS BCK 12/2.1 GAUZER", 64, { brand: "GAUZER", model: "BCK 12/2.1" });
   assert.ok(led.length <= 64 && led.startsWith("GAUZER BCK 12/2.1 ΗΛ. ΘΕΡΜ. 120lt") && !led.slice(6).includes("GAUZER"), led);
   assert.equal(webNameOf("Inventor CLP-TT88S Πλυντήριο Πιάτων", 64, { brand: "Inventor", model: "CLP-TT88S" }), "Inventor CLP-TT88S Πλυντήριο Πιάτων");
+  // κωδικός προμηθευτή για «μοντέλο» (πάνω από 14 χαρακτήρες): δεν μπαίνει μπροστά, ο τίτλος μένει τίτλος
+  const pn = webNameOf("TCL NXTPAPER HERA 14 14.3\" WIFI 8GB/256GB GRAY (FLIP CASE + T-PEN)", 64, { brand: "TCL", model: "9491G-2CLCA111-6" });
+  assert.ok(pn.length <= 64 && pn.startsWith("TCL NXTPAPER HERA 14") && !pn.includes("9491G"), pn);
   assert.equal(leadSentence("Ο&nbsp;νέος&nbsp;ψυγειοκαταψύκτης <b>No frost</b> της Inventor. Δεύτερη πρόταση."), "Ο νέος ψυγειοκαταψύκτης No frost της Inventor.");
   assert.equal(leadSentence(""), "");
 });
