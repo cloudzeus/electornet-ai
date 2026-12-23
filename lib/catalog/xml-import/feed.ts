@@ -5,8 +5,10 @@ import { MAX_FEED_BYTES } from "@/lib/catalog/xml-import/download";
 import { feedBytes, setSnapshotProducts } from "@/lib/catalog/xml-import/snapshot";
 import { clampMinFetch } from "@/lib/catalog/xml-import/cache-core";
 import { UserError, configToSaved, configForHeaders, type MappingConfig, type SavedConfig, type Target } from "@/lib/catalog/foreign-import/core";
-import { parseFeed, CATEGORY_PAIR } from "@/lib/catalog/xml-import/parse-core";
-import { feedFormat } from "@/lib/catalog/xml-import/source-core";
+import { parseFeed, CATEGORY_PAIR, type ParsedFeed } from "@/lib/catalog/xml-import/parse-core";
+import { sheetsToFeed } from "@/lib/catalog/xml-import/parse-table";
+import { deliveryInfo, feedFormat } from "@/lib/catalog/xml-import/source-core";
+import { readWorkbook } from "@/lib/catalog/foreign-import/read";
 import { applyTransform, type Transform, type PriceMode } from "@/lib/catalog/xml-import/transform-core";
 import { diffItems, type Diff } from "@/lib/catalog/xml-import/diff-core";
 import { statusFor } from "@/lib/catalog/xml-import/skip-core";
@@ -70,11 +72,23 @@ export type FeedSource = (url: string) => Promise<Buffer>;
 /** Η προεπιλεγμένη πηγή: ό,τι έχουμε αποθηκευμένο, αλλιώς λήψη. */
 export const storedOrDownload: FeedSource = async (url) => (await feedBytes(url, { intent: "reuse" })).bytes;
 
+/**
+ * **Τα bytes μιας πηγής → ο εικονικός πίνακας.** XML και Keyvoto τα διαβάζει ο `parseFeed`· μια παράδοση αρχείου
+ * (xlsx/csv) ο ίδιος αναγνώστης φύλλων με το Κέντρο εισαγωγής. Από εδώ και κάτω η μηχανή του feed δεν ξέρει, και δεν
+ * χρειάζεται να ξέρει, από πού ήρθαν τα προϊόντα.
+ */
+export async function parseSource(bytes: Buffer, url: string): Promise<ParsedFeed> {
+  const d = deliveryInfo(url);
+  if (!d) return parseFeed(bytes);
+  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  return sheetsToFeed((await readWorkbook(buf, d.fileName)).sheets);
+}
+
 /** Βήμα ②: τι περιέχει το feed, χωρίς να αποθηκευτεί τίποτα. */
 export async function inspectFeed(url: string, source: FeedSource = storedOrDownload): Promise<Inspection> {
   const bytes = await source(url);
-  const parsed = parseFeed(bytes);
-  if (!parsed.counts.products) throw new UserError("Το feed κατέβηκε αλλά δεν βρέθηκε κανένα προϊόν μέσα του.");
+  const parsed = await parseSource(bytes, url);
+  if (!parsed.counts.products) throw new UserError(deliveryInfo(url) ? "Το αρχείο ανέβηκε αλλά δεν βρέθηκε κανένα προϊόν μέσα του." : "Το feed κατέβηκε αλλά δεν βρέθηκε κανένα προϊόν μέσα του.");
   const sample: Record<string, string> = {};
   parsed.headers.forEach((h, i) => { const v = parsed.matrix[1]?.[i]; if (v) sample[h] = v; });
   return { counts: parsed.counts, headers: parsed.headers, sample, bytes: bytes.length };
@@ -216,8 +230,8 @@ export async function runFeed(feedId: string, source: FeedSource = storedOrDownl
   const feed = await loadFeed(feedId);
   if (!feed.active) throw new UserError("Το feed αυτού του προμηθευτή είναι ανενεργό. Ενεργοποίησέ το από το πρώτο βήμα για να τρέξει.");
   if (!isMapped(feed.cfg)) throw new UserError("Το feed έχει μόνο διεύθυνση — πέρασε πρώτα την αντιστοίχιση («Ρύθμισε την αντιστοίχιση»).");
-  const parsed = parseFeed(await source(feed.url));
-  if (!parsed.counts.products) throw new UserError("Το feed δεν έχει προϊόντα.");
+  const parsed = await parseSource(await source(feed.url), feed.url);
+  if (!parsed.counts.products) throw new UserError(deliveryInfo(feed.url) ? "Το αρχείο δεν έχει προϊόντα." : "Το feed δεν έχει προϊόντα.");
   await setSnapshotProducts(feed.url, parsed.counts.products);
   const { headers, matrix } = parsed;
   const r = roles(feed.cfg, headers);
