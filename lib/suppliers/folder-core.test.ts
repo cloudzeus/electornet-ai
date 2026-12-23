@@ -1,0 +1,73 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { countReady, mergeDelivery, needCols, noteSources, rowState, sourceFor, topMissing, valueOf, type FolderRow, type NeedCols } from "./folder-core";
+
+const HEADERS = ["Κωδικός", "Όνομα", "Τιμή web", "Κατηγορία", "Χρώμα", "Φωτογραφία"];
+const COLUMNS = { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "name" }, 2: { kind: "webPrice" }, 3: { kind: "category" }, 4: { kind: "spec", label: "Χρώμα" }, 5: { kind: "media", type: "image" } } as const;
+const cols: NeedCols = needCols(COLUMNS as never, HEADERS);
+const row = (x: Partial<FolderRow>): FolderRow => ({ payload: {}, images: [], ...x });
+
+test("needCols: κάθε ανάγκη παίρνει τις στήλες της, με εφεδρεία στην έτοιμη κατηγορία", () => {
+  assert.deepEqual(cols, { category: ["Κατηγορία"], price: ["Τιμή web"], specs: ["Χρώμα"] });
+  // χωρίς στήλη κατηγορίας μετρά η έτοιμη «Κατηγορία (πλήρης)» του XML, όπως και στο roles() του feed
+  assert.deepEqual(needCols({ 0: { kind: "cost" } }, ["Κόστος", "Κατηγορία (πλήρης)"]), { category: ["Κατηγορία (πλήρης)"], price: ["Κόστος"], specs: [] });
+  // κόστος, λιανική, τιμή web και αρχική τιμή είναι όλες «τιμή»
+  assert.deepEqual(needCols({ 0: { kind: "cost" }, 1: { kind: "rrp" }, 2: { kind: "initialPrice" } }, ["α", "β", "γ"]).price, ["α", "β", "γ"]);
+});
+
+test("rowState: λείπει ό,τι δεν έφερε ούτε το αρχείο ούτε ο κατάλογος", () => {
+  assert.deepEqual(rowState(row({}), cols).missing, ["category", "price", "specs", "photos"]);
+  const full = row({ payload: { "Τιμή web": "299", Κατηγορία: "Ψυγεία", Χρώμα: "Λευκό" }, images: ["https://a/1.jpg"] });
+  assert.deepEqual(rowState(full, cols), { ready: true, sent: false, missing: [] });
+  // υπάρχον είδος: ό,τι έχει ήδη ο κατάλογος δεν λείπει — μόνο η νέα τιμή αρκεί
+  const onlyPrice = row({ payload: { "Τιμή web": "299" }, has: { category: true, specs: true, photos: true } });
+  assert.deepEqual(rowState(onlyPrice, cols), { ready: true, sent: false, missing: [] });
+  // κενό κελί δεν είναι τιμή, και η διόρθωση του χρήστη μετρά σαν τιμή
+  assert.deepEqual(rowState(row({ payload: { ...full.payload!, "Τιμή web": "  " }, images: ["x"] }), cols).missing, ["price"]);
+  assert.deepEqual(rowState(row({ payload: { "Τιμή web": " " }, edits: { "Τιμή web": "199" }, has: { category: true, specs: true, photos: true } }), cols).missing, []);
+  assert.equal(valueOf(row({ payload: { "Τιμή web": "299" }, edits: { "Τιμή web": "199" } }), "Τιμή web"), "199");
+});
+
+test("rowState: στάλθηκε, μπλοκαρισμένο και στην ουρά δεν είναι «έτοιμο»", () => {
+  const full = { payload: { "Τιμή web": "299", Κατηγορία: "Ψυγεία", Χρώμα: "Λευκό" }, images: ["x"] };
+  assert.deepEqual(rowState(row({ ...full, appliedAt: new Date("2026-12-23") }), cols), { ready: false, sent: true, missing: [] });
+  assert.deepEqual(rowState(row({ ...full, status: "done" }), cols), { ready: false, sent: true, missing: [] });
+  // …εκτός αν η νέα παράδοση άλλαξε κάτι: τότε ξαναμπαίνει στα έτοιμα
+  assert.deepEqual(rowState(row({ ...full, appliedAt: new Date("2026-12-20"), pendingApply: true }), cols), { ready: true, sent: true, missing: [] });
+  for (const status of ["queued", "importing", "error", "skipped"]) assert.equal(rowState(row({ ...full, status }), cols).ready, false, status);
+  assert.equal(rowState(row({ ...full, problem: "Διπλό SKU" }), cols).ready, false);
+  // «review» και «waiting» περιμένουν τον χειριστή, άρα μετρούν
+  assert.equal(rowState(row({ ...full, status: "review" }), cols).ready, true);
+  assert.equal(rowState(row({ ...full, status: "waiting" }), cols).ready, true);
+});
+
+test("countReady + topMissing: το κουμπί μετρά, και όταν δείχνει 0 λέει τι λείπει από τα περισσότερα", () => {
+  const ok = row({ payload: { "Τιμή web": "1", Κατηγορία: "κ", Χρώμα: "λ" }, images: ["x"] });
+  const noPhoto = row({ payload: { "Τιμή web": "1", Κατηγορία: "κ", Χρώμα: "λ" } });
+  const noPrice = row({ payload: { Κατηγορία: "κ", Χρώμα: "λ" }, images: ["x"] });
+  assert.equal(countReady([ok, ok, noPhoto, noPrice], cols), 2);
+  assert.deepEqual(topMissing([noPhoto, noPhoto, noPrice], cols), { need: "photos", items: 2 });
+  // έτοιμες γραμμές και γραμμές που δεν περιμένουν τον χειριστή δεν μπαίνουν στη μέτρηση
+  assert.equal(topMissing([ok, ok], cols), null);
+  assert.equal(topMissing([{ ...noPhoto, status: "done" }], cols), null);
+});
+
+test("mergeDelivery: η νεότερη παράδοση νικά, ό,τι δεν φέρνει μένει", () => {
+  const first = { Όνομα: "Ψυγείο", "Τιμή web": "299", Χρώμα: "Λευκό" };
+  const prices = { "Τιμή web": "279" };
+  assert.deepEqual(mergeDelivery(first, prices), { Όνομα: "Ψυγείο", "Τιμή web": "279", Χρώμα: "Λευκό" });
+  // το payload δεν κρατά κενά, άρα στήλη που ήρθε κενή δεν σβήνει την παλιά τιμή
+  assert.deepEqual(mergeDelivery(first, { Κατηγορία: "Ψυγεία" }), { ...first, Κατηγορία: "Ψυγεία" });
+});
+
+test("sourceFor: κάθε τιμή λέει από ποιο αρχείο ήρθε και πότε", () => {
+  let from = noteSources(null, ["Όνομα", "Τιμή web"], "TCL-nea.xlsx", "2026-12-20T10:00:00.000Z");
+  from = noteSources(from, ["Τιμή web"], "TCL-timokatalogos.xlsx", "2026-12-23T09:00:00.000Z");
+  assert.deepEqual(from["Όνομα"], { file: "TCL-nea.xlsx", at: "2026-12-20T10:00:00.000Z" });
+  const r = row({ payload: { Όνομα: "TV", "Τιμή web": "279" } });
+  assert.deepEqual(sourceFor(r, cols.price, from), { file: "TCL-timokatalogos.xlsx", at: "2026-12-23T09:00:00.000Z" });
+  // δική του τιμή ο χρήστης → καμία πηγή αρχείου
+  assert.equal(sourceFor({ ...r, edits: { "Τιμή web": "259" } }, cols.price, from), null);
+  // στήλη χωρίς τιμή δεν έχει πηγή
+  assert.equal(sourceFor(row({}), cols.price, from), null);
+});

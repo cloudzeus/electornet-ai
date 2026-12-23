@@ -9,6 +9,7 @@ import { parseFeed, CATEGORY_PAIR, type ParsedFeed } from "@/lib/catalog/xml-imp
 import { sheetsToFeed } from "@/lib/catalog/xml-import/parse-table";
 import { deliveryInfo, feedFormat, isDelivery } from "@/lib/catalog/xml-import/source-core";
 import { resolveKey, rowKeyOf, type KeyCols, type RowKey } from "@/lib/catalog/xml-import/keys-core";
+import { mergeDelivery } from "@/lib/suppliers/folder-core";
 import { eanVariants } from "@/lib/data-import/values";
 import { readWorkbook } from "@/lib/catalog/foreign-import/read";
 import { applyTransform, type Transform, type PriceMode } from "@/lib/catalog/xml-import/transform-core";
@@ -308,8 +309,12 @@ export async function runFeed(feedId: string, source: FeedSource = storedOrDownl
     const skus = [...new Set(incoming.map((x) => x.sku.trim()).filter(Boolean))];
     for (let i = 0; i < skus.length; i += 5000) for (const x of await db.s1Item.findMany({ where: { code: { in: skus.slice(i, i + 5000) }, missing: false, webExcluded: true }, select: { code: true } })) webExcluded.add(x.code.trim());
   }
-  const rows = diffItems(incoming.map(({ sku, payload, pos }) => ({ sku, payload, pos })), existing.map((e) => ({ sku: e.sku, payload: (e.payload ?? {}) as Record<string, string> })));
   const bySku = new Map(existing.map((e) => [e.sku, e]));
+  // Παράδοση αρχείου: κάθε αρχείο φέρνει ΜΕΡΟΣ των στηλών (σήμερα τιμές, αύριο φωτογραφίες). Ό,τι δεν φέρνει μένει από
+  // την προηγούμενη παράδοση — αλλιώς το δεύτερο αρχείο θα έσβηνε ό,τι έφερε το πρώτο. Τα XML/PIM feeds φέρνουν ολόκληρο
+  // τον κατάλογο σε κάθε τρέξιμο, οπότε εκεί η παράλειψη μιας στήλης ΠΡΕΠΕΙ να σβήνει.
+  if (isDelivery(feed.url)) for (const it of incoming) { const was = bySku.get(it.sku); if (was) it.payload = mergeDelivery((was.payload ?? {}) as Record<string, string>, it.payload); }
+  const rows = diffItems(incoming.map(({ sku, payload, pos }) => ({ sku, payload, pos })), existing.map((e) => ({ sku: e.sku, payload: (e.payload ?? {}) as Record<string, string> })));
   const incBySku = new Map<string, (typeof incoming)[number]>();
   incoming.forEach((it, n) => { const k = it.sku.trim() || `#${n + 1}`; if (!incBySku.has(k)) incBySku.set(k, it); });
 
