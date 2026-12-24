@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment, useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Check, FileSpreadsheet, Loader2, Send, Sparkles, Upload } from "lucide-react";
-import { folderAgain, mapCategoriesAction, mapCategoryAction, suggestCatsAction, saveManyAction, saveRowAction, sendReadyAction, uploadDelivery } from "@/app/admin/(shell)/promithies/promitheutes/[id]/actions";
+import { AlertTriangle, Check, Download, FileSpreadsheet, Loader2, Send, Sparkles, Upload } from "lucide-react";
+import { folderAgain, mapCategoriesAction, pullFeedsAction, mapCategoryAction, suggestCatsAction, saveManyAction, saveRowAction, sendReadyAction, uploadDelivery } from "@/app/admin/(shell)/promithies/promitheutes/[id]/actions";
 import { focusRing } from "@/components/synergaton/ui";
 import { NEED_LABEL, PILE, type Need, type Pile } from "@/lib/suppliers/folder-core";
 import type { FolderData, FolderRowDTO, Mark, StuckCat } from "@/lib/suppliers/folder";
@@ -52,6 +52,7 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
   // Η οθόνη ανοίγει στον μεγαλύτερο σωρό που ζητά κάτι — εκεί είναι η δουλειά.
   const order = useMemo(() => (Object.entries(d.counts.piles) as [Pile, number][]).filter(([, n]) => n > 0).sort((a, b) => (a[0] === "ready" ? -1 : b[0] === "ready" ? 1 : b[1] - a[1])), [d.counts.piles]);
   const [view, setView] = useState<Pile | "all" | "cats">(order.find(([k]) => k !== "ready" && k !== "busy")?.[0] ?? "all");
+  const links = useMemo(() => d.feeds.filter((f) => f.format !== "file"), [d.feeds]);
   const stuck = d.cats.reduce((n, c) => n + c.items, 0);
   const [picks, setPicks] = useState<Record<string, string>>({});
   // Πολλοί προμηθευτές γράφουν ήδη τις δικές μας διαδρομές («Σερβίρισμα > Ποτήρια»): αυτές ταιριάζουν χωρίς ερώτηση.
@@ -107,7 +108,7 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
               <span className={`${num} ${hint}`}>{el(x.at)}{x.products ? ` · ${x.products} προϊόντα` : ""}{x.brought.length ? ` · ${x.brought.join(", ")}` : ""}{x.current ? " · τρέχον" : ""}</span>
             </li>
           ))}
-          {d.feeds.filter((f) => f.format !== "file").map((f) => (
+          {links.map((f) => (
             <li key={f.id} className="grid gap-0.5 border-b border-eu-line-3 px-3 py-2">
               <span className="font-medium text-eu-ink-2 text-[length:var(--fs-11)]">{f.label}</span>
               <span className={`${num} ${hint}`}>{f.lastRunAt ? `τελευταίο διάβασμα ${el(f.lastRunAt)}` : "δεν έχει τρέξει ακόμη"}</span>
@@ -115,7 +116,13 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
           ))}
         </ul>
         {canWrite && (
-          <div className="p-3">
+          <div className="grid gap-2 p-3">
+            {links.length > 0 && (
+              <button type="button" data-help="folder.pull" className={ghost} disabled={busy} onClick={() => run(async () => {
+                const r = await pullFeedsAction(d.supplier.id);
+                return "error" in r ? r : { text: r.lines.join(" · ") };
+              })}>{busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}Τράβα τα νέα από {links.length === 1 ? links[0].label : "τις συνδέσεις"}</button>
+            )}
             <input ref={file} type="file" accept=".xlsx,.xls,.csv,.txt" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
             <button type="button" className={`${ghost} w-full`} disabled={busy} onClick={() => file.current?.click()}>
               {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Upload className="size-3.5" aria-hidden />}Ανέβασε το επόμενο αρχείο

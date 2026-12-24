@@ -346,6 +346,10 @@ export function XmlImportWizard({ suppliers, brands, categories, units, marks, w
     </div>
   );
 
+  // Χωρίς αναζήτηση, η λίστα έδειχνε εκατοντάδες προμηθευτές χωρίς σύνδεση: δείχνουμε μόνο όσους έχουν ήδη μία.
+  const shownSuppliers = q.trim() ? list : list.filter((s) => s.feed);
+  const hiddenSuppliers = list.length - shownSuppliers.length;
+
   return (
     <div className="grid gap-4 min-w-0">
       <nav data-help="xml.steps" aria-label="Βήματα" className="grid gap-1.5 min-w-0">
@@ -405,7 +409,7 @@ export function XmlImportWizard({ suppliers, brands, categories, units, marks, w
 
           {!list.length ? <p className="m-0 text-eu-ink-3 text-[length:var(--fs-14)]">Κανένας προμηθευτής δεν ταιριάζει. Αν λείπει, πάτα «Ανανέωση από το SoftOne».</p> : (
             <ul className="m-0 p-0 list-none grid gap-2 min-w-0">
-              {list.map((s) => {
+              {shownSuppliers.map((s) => {
                 const on = picked?.id === s.id;
                 return (
                   <li key={s.id} className={`grid gap-2 rounded-xl border-2 p-2.5 min-w-0 ${on ? "border-eu-navy bg-eu-chip/30" : "border-eu-line"}`}>
@@ -490,6 +494,11 @@ export function XmlImportWizard({ suppliers, brands, categories, units, marks, w
                   </li>
                 );
               })}
+              {hiddenSuppliers > 0 && (
+                <li className="m-0 px-1 py-1 text-eu-muted text-[length:var(--fs-13)]">
+                  {shownSuppliers.length ? "Και " : ""}{hiddenSuppliers.toLocaleString("el-GR")} ακόμη προμηθευτές χωρίς {kv ? "πηγή" : "feed"} δεν φαίνονται εδώ. Γράψε όνομα, κωδικό ή ΑΦΜ πιο πάνω για να βρεις αυτόν που θες και να του δώσεις {kv ? "εκδότη" : "διεύθυνση"}.
+                </li>
+              )}
             </ul>
           )}
         </section>

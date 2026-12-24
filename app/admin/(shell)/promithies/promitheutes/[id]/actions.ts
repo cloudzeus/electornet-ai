@@ -6,6 +6,7 @@ import { addDelivery, type DeliveryResult } from "@/lib/catalog/xml-import/deliv
 import { audit } from "@/lib/rbac/audit";
 import { requirePermission } from "@/lib/rbac/guard";
 import { loadFolder, sendReady, type FolderData } from "@/lib/suppliers/folder";
+import { recheckFeeds } from "@/lib/suppliers/recheck";
 import { saveItem } from "@/app/admin/(shell)/catalog/templates/xml/actions";
 import { db } from "@/lib/db";
 import { groupedCategories, suggestProductCategories } from "@/lib/catalog/category-ai";
@@ -53,6 +54,22 @@ export async function sendReadyAction(supplierId: string): Promise<{ queued: num
     await audit(user.id, "suppliers.folder.send", "Supplier", supplierId, null, r);
     fresh(supplierId);
     return r;
+  });
+}
+
+/**
+ * **Το ίδιο κουμπί για τις συνδέσεις.** Το ανεβασμένο αρχείο έρχεται με το χέρι· το XML και το PIM με λήψη. Για να μη
+ * χρειάζεται άλλη οθόνη, ο φάκελος τραβά εδώ ό,τι νέο έχουν — με το όριο λήψεων του προμηθευτή και την αποθηκευμένη
+ * αντιστοίχιση, όπως και το «Έλεγξε ξανά». Καμία εγγραφή σε προϊόν ή στο SoftOne: μόνο η λίστα του φακέλου γεμίζει.
+ */
+export async function pullFeedsAction(supplierId: string): Promise<{ lines: string[] } | Fail> {
+  const user = await requirePermission("catalog.products.write");
+  return guard("pull", async () => {
+    const lines = await recheckFeeds(supplierId);
+    if (!lines.length) throw new UserError("Αυτός ο προμηθευτής δεν έχει ενεργή σύνδεση — μόνο αρχεία.");
+    await audit(user.id, "suppliers.folder.pull", "Supplier", supplierId, null, { lines });
+    fresh(supplierId);
+    return { lines };
   });
 }
 
