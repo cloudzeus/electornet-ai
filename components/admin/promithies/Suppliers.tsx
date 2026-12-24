@@ -205,7 +205,7 @@ function Detail({ row, canWrite, canImport, dueDay, nonce }: { row: OverviewRow;
       {tab === "items" && <div data-help="suppliers.tab-items"><SupplierProducts data={items} canImport={canImport} /></div>}
       {tab === "files" && (
         <div data-help="suppliers.tab-files" className="grid gap-2">
-          {row.files.length > 0 ? <Files files={row.files} canImport={canImport} /> : <p className={`m-0 ${tiny}`}>Δεν έχουμε αρχείο του στο Κέντρο εισαγωγής.</p>}
+          {row.files.length > 0 ? <Files files={row.files} canImport={canImport} requestId={row.requestId} /> : <p className={`m-0 ${tiny}`}>Δεν έχουμε αρχείο του στο Κέντρο εισαγωγής.</p>}
           <div className="flex flex-wrap items-center gap-2">
             {canImport && <Link href="/admin/catalog/templates/import" className={`${pill} min-h-7`}>Ανέβασε αρχείο στο Κέντρο εισαγωγής</Link>}
             {row.requestId && <Link href={`/admin/promithies/${row.requestId}`} className={`${pill} min-h-7 border-eu-line text-eu-ink-2`}>Αρχείο που μας έστειλε → στο αίτημά του</Link>}
@@ -270,7 +270,7 @@ function SourceEye({ feedId, via, name }: { feedId: string; via: Via; name: stri
  * Τα αρχεία του Κέντρου εισαγωγής: ποιο, πότε και από ποιον, σε ποιο από τα έξι βήματα έμεινε και τι το προχωρά.
  * `link`: οι προμηθευτές προς επιλογή· όταν δίνονται, κάθε γραμμή έχει ενέργειες για να δεθεί το αρχείο με έναν.
  */
-function Files({ files, canImport, link }: { files: FileRow[]; canImport: boolean; link?: PickOne[] }) {
+function Files({ files, canImport, link, requestId }: { files: FileRow[]; canImport: boolean; link?: PickOne[]; requestId?: string | null }) {
   // το παράθυρο ανοίγει με το όνομα του αρχείου: μετά από «αγνόησε» η λίστα ξαναφορτώνει και το ίδιο αρχείο μένει ανοιχτό
   const router = useRouter();
   const [sel, setSel] = useState<{ name: string; view: FileView } | null>(null), file = sel && files.find((f) => f.name === sel.name);
@@ -313,7 +313,7 @@ function Files({ files, canImport, link }: { files: FileRow[]; canImport: boolea
       </div>
     )}
     {msg && <p role="status" className={`m-0 font-semibold text-[length:var(--fs-11)] ${msg.ok ? "text-eu-ink" : "text-[#b3261e]"}`}>{msg.text}</p>}
-    {sel && file && <FileDialog key={file.name} file={file} view={sel.view} canImport={canImport} onView={(view) => setSel({ name: file.name, view })} onClose={() => setSel(null)} />}
+    {sel && file && <FileDialog key={file.name} file={file} view={sel.view} canImport={canImport} requestId={requestId} onView={(view) => setSel({ name: file.name, view })} onClose={() => setSel(null)} />}
     </div>
   );
 }

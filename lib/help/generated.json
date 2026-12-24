@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-24T07:15:51.075Z",
+ "generatedAt": "2026-12-24T07:24:58.778Z",
  "routes": [
   {
    "route": "/admin",
@@ -3604,6 +3604,11 @@
    ],
    "changes": [
     {
+     "hash": "b21c2e2a",
+     "date": "2026-12-24T09:16:13+02:00",
+     "text": "Ο σπασμένος σύνδεσμος φωτογραφίας μετράει κι αυτός ως κενό"
+    },
+    {
      "hash": "966c7dc8",
      "date": "2026-12-24T09:10:33+02:00",
      "text": "Το κελί με τις φωτογραφίες διαβάζεται, και κάθε στήλη λέει τι είναι για εμάς"
@@ -3647,14 +3652,9 @@
      "hash": "35f8ed9c",
      "date": "2026-12-23T20:58:38+02:00",
      "text": "Εισαγωγή: ένα κουμπί «Στείλε τα έτοιμα» για όλον τον φάκελο"
-    },
-    {
-     "hash": "39366fbc",
-     "date": "2026-12-23T20:46:39+02:00",
-     "text": "Εισαγωγή: τι λείπει από κάθε γραμμή του φακέλου"
     }
    ],
-   "updatedAt": "2026-12-24T09:10:33+02:00",
+   "updatedAt": "2026-12-24T09:16:13+02:00",
    "shots": {}
   },
   {
@@ -3866,6 +3866,7 @@
     "suppliers.file.stops",
     "suppliers.source",
     "suppliers.file.gaps",
+    "suppliers.file.gaps-excel",
     "suppliers.file.raw",
     "suppliers.file.product",
     "suppliers.refresh",
@@ -3881,6 +3882,11 @@
     "suppliers.recheck"
    ],
    "changes": [
+    {
+     "hash": "b21c2e2a",
+     "date": "2026-12-24T09:16:13+02:00",
+     "text": "Ο σπασμένος σύνδεσμος φωτογραφίας μετράει κι αυτός ως κενό"
+    },
     {
      "hash": "966c7dc8",
      "date": "2026-12-24T09:10:33+02:00",
@@ -3925,14 +3931,9 @@
      "hash": "412140a5",
      "date": "2026-12-19T17:58:38+02:00",
      "text": "Αρχεία χωρίς προμηθευτή: τα δένεις εσύ, ψάχνοντας τον προμηθευτή σε παράθυρο"
-    },
-    {
-     "hash": "62229313",
-     "date": "2026-12-19T17:33:20+02:00",
-     "text": "Εισαγωγή: λύση επί τόπου, φωτογραφίες από σελίδα προϊόντος, δέντρο κατηγοριών"
     }
    ],
-   "updatedAt": "2026-12-24T09:10:33+02:00",
+   "updatedAt": "2026-12-24T09:16:13+02:00",
    "shots": {}
   },
   {
@@ -6421,6 +6422,15 @@
  ],
  "recent": [
   {
+   "hash": "b21c2e2a",
+   "date": "2026-12-24T09:16:13+02:00",
+   "text": "Ο σπασμένος σύνδεσμος φωτογραφίας μετράει κι αυτός ως κενό",
+   "routes": [
+    "/admin",
+    "/admin/promithies"
+   ]
+  },
+  {
    "hash": "966c7dc8",
    "date": "2026-12-24T09:10:33+02:00",
    "text": "Το κελί με τις φωτογραφίες διαβάζεται, και κάθε στήλη λέει τι είναι για εμάς",
@@ -6706,25 +6716,6 @@
     "/admin",
     "/admin/promithies",
     "/admin/promithies/promitheutes"
-   ]
-  },
-  {
-   "hash": "62229313",
-   "date": "2026-12-19T17:33:20+02:00",
-   "text": "Εισαγωγή: λύση επί τόπου, φωτογραφίες από σελίδα προϊόντος, δέντρο κατηγοριών",
-   "routes": [
-    "/admin",
-    "/admin/ar",
-    "/admin/catalog",
-    "/admin/catalog/[id]",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/import",
-    "/admin/eprel",
-    "/admin/promithies",
-    "/admin/promithies/[id]",
-    "/admin/promithies/odigos",
-    "/admin/settings",
-    "/admin/settings/[section]"
    ]
   }
  ],
@@ -8743,6 +8734,9 @@
    "components/admin/promithies/FileDialog.tsx"
   ],
   "suppliers.file.gaps": [
+   "components/admin/promithies/FileDialog.tsx"
+  ],
+  "suppliers.file.gaps-excel": [
    "components/admin/promithies/FileDialog.tsx"
   ],
   "suppliers.file.raw": [

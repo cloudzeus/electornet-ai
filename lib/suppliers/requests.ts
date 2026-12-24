@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/rbac/audit";
 import { OPEN, CAN_UPLOAD, dayOf, fixText, KINDS, needsFor, nextNumber, recipientsFor, reminderDue, type Need, type NeedKind, type ReminderState } from "./core";
 import { supplierExcel } from "./excel";
+import type { MailAttachment } from "@/lib/email/send";
 import { supplierGaps } from "./gaps";
 import { mailMode, sendSupplierMail } from "./mail";
 import { linkToken } from "./token";
@@ -131,7 +132,7 @@ export async function remind(id: string, opts: { text?: string; auto?: number },
 }
 
 /** Μήνυμα στη συνομιλία, ή «ζήτα διόρθωση» όταν δίνεται νέα προθεσμία: η σειρά ξαναπερνά στον προμηθευτή. */
-export async function writeToSupplier(id: string, text: string, fixDueDay: string | null, actor: Actor): Promise<Result> {
+export async function writeToSupplier(id: string, text: string, fixDueDay: string | null, actor: Actor, file?: MailAttachment | null): Promise<Result> {
   const body = text.trim().slice(0, 4000);
   if (!body) return fail("Γράψε το μήνυμα.");
   if (fixDueDay && !goodDay(fixDueDay)) return fail("Η νέα προθεσμία πρέπει να είναι από αύριο και μετά.");
@@ -144,7 +145,7 @@ export async function writeToSupplier(id: string, text: string, fixDueDay: strin
   }
   await db.supplierMessage.create({ data: { requestId: id, fromSupplier: false, authorName: actor.name, text: body, createdAt: now } });
   if (fixDueDay) await audit(actor.id, "suppliers.fix", ENTITY, id, undefined, { by: actor.name, due: fixDueDay });
-  const out = await toContacts(r, (c, url) => sendSupplierMail(c.email, "supplier-message", { supplier: r.supplier.name, contact: c.name, number: r.number, text: body, sender: actor.name, url, fix: fixDueDay ? { due: longDay(dueDate(fixDueDay)) } : null }, id));
+  const out = await toContacts(r, (c, url) => sendSupplierMail(c.email, "supplier-message", { supplier: r.supplier.name, contact: c.name, number: r.number, text: body, sender: actor.name, url, fix: fixDueDay ? { due: longDay(dueDate(fixDueDay)) } : null }, id, file ? [file] : undefined));
   // το μήνυμα υπάρχει ήδη στη σελίδα του προμηθευτή — λέμε μόνο ότι δεν ειδοποιήθηκε
   return out.ok ? out : { ok: true, warning: `Το μήνυμα γράφτηκε, αλλά δεν έφυγε email: ${out.error}` };
 }

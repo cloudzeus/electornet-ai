@@ -19,8 +19,9 @@ import { replanJob } from "@/app/admin/(shell)/catalog/templates/import/actions"
 import { XML_JOB_PREFIX } from "@/lib/catalog/import-hub/history-core";
 import { ignoreCols, ignoreRows, loadFileDetail, restoreRows, type FileRef } from "@/lib/suppliers/file-detail";
 import { loadFileRaw, type RawResult } from "@/lib/suppliers/raw";
+import { gapsExcel } from "@/lib/suppliers/gaps-excel";
 import { checkLinks } from "@/lib/suppliers/links";
-import type { LinkCheck } from "@/lib/suppliers/links-core";
+import type { LinkBad, LinkCheck } from "@/lib/suppliers/links-core";
 import { LINKS_SAMPLE } from "@/lib/suppliers/raw-core";
 import { supplierItems } from "@/lib/suppliers/items";
 import { likeThis } from "@/lib/suppliers/like";
@@ -192,9 +193,9 @@ export async function fileDetail(ref: FileRef): Promise<FileDetail> {
 /** Η προεπισκόπηση της πηγής: το αρχείο ή το feed όπως μας ήρθε, χωρίς τίποτα δικό μας πάνω του. Μόνο ανάγνωση. */
 export async function fileRaw(ref: FileRef & { feedId?: string | null }): Promise<RawResult> {
   await requirePermission("suppliers.read");
-  const feedId = typeof ref?.feedId === "string" && ID.test(ref.feedId) ? ref.feedId : null;
-  return loadFileRaw({ ...fileRef(ref), feedId });
+  return loadFileRaw({ ...fileRef(ref), feedId: feedOf(ref) });
 }
+const feedOf = (ref: { feedId?: string | null }) => (typeof ref?.feedId === "string" && ID.test(ref.feedId) ? ref.feedId : null);
 
 /**
  * Δοκιμή των φωτογραφιών που δίνει ο προμηθευτής: ανοίγουν ή δείχνουν σε διεύθυνση που έχει πεθάνει; Μόνο το δείγμα
@@ -203,6 +204,26 @@ export async function fileRaw(ref: FileRef & { feedId?: string | null }): Promis
 export async function fileLinks(urls: string[]): Promise<LinkCheck> {
   await requirePermission("suppliers.read");
   return checkLinks((Array.isArray(urls) ? urls : []).filter((u) => typeof u === "string").slice(0, LINKS_SAMPLE));
+}
+
+/** Το φύλλο των εκκρεμοτήτων για κατέβασμα: base64, γιατί τα server actions δεν γυρίζουν αρχείο. */
+export async function gapsFile(ref: FileRef & { feedId?: string | null }, bad: LinkBad[] = []): Promise<{ b64: string; name: string; rows: number; fields: number } | { note: string }> {
+  await requirePermission("suppliers.read");
+  const r = await gapsExcel({ ...fileRef(ref), feedId: feedOf(ref) }, bad.slice(0, LINKS_SAMPLE));
+  return "note" in r ? r : { b64: Buffer.from(r.bytes).toString("base64"), name: r.name, rows: r.rows, fields: r.fields };
+}
+
+/**
+ * Το ίδιο φύλλο, συνημμένο στο μήνυμα του αιτήματος: ο προμηθευτής το γεμίζει και μας το ξαναστέλνει. Φεύγει από το
+ * ίδιο σημείο με κάθε άλλο email προμηθευτή, άρα σέβεται τον διακόπτη αποστολής — κλειστός σημαίνει email δοκιμών.
+ */
+export async function gapsSend(requestId: string, ref: FileRef & { feedId?: string | null }, text: string, bad: LinkBad[] = []): Promise<Result> {
+  await requirePermission("suppliers.write");
+  const body = String(text ?? "").trim();
+  if (!body) return { ok: false, error: "Γράψε τι ζητάς, πριν φύγει." };
+  const r = await gapsExcel({ ...fileRef(ref), feedId: feedOf(ref) }, bad.slice(0, LINKS_SAMPLE));
+  if ("note" in r) return { ok: false, error: r.note };
+  return run(requestId, (a) => writeToSupplier(requestId, body, null, a, { filename: r.name, content: r.bytes, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
 }
 
 /**

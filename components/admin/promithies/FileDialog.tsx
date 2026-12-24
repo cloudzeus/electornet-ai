@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, Clock, Copy, Eye, FileSpreadsheet, History, ImageOff, Loader2, RotateCcw, Rows3, Table2, Wand2, type LucideIcon } from "lucide-react";
-import { fileDetail, fileIgnore, fileLinks, fileRaw, fileRestore } from "@/app/admin/(shell)/promithies/actions";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, Clock, Copy, Download, Eye, FileSpreadsheet, History, ImageOff, Loader2, Mail, RotateCcw, Rows3, Table2, Wand2, type LucideIcon } from "lucide-react";
+import { fileDetail, fileIgnore, fileLinks, fileRaw, fileRestore, gapsFile, gapsSend } from "@/app/admin/(shell)/promithies/actions";
 import { btn, fmtEur, focusRing, Meter } from "@/components/synergaton/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { FileDetail, Need, Prod, Stop } from "@/lib/suppliers/file-detail-core";
@@ -29,7 +29,7 @@ const num = (n: number) => n.toLocaleString("el-GR");
 const pre = (x: FileDetail) => new Set(x.stops.filter((s) => s.ignore && s.pre).map((s) => s.id));
 const DOT: Record<Kind, [LucideIcon, string]> = { done: [CircleCheck, "text-eu-green"], now: [Clock, "text-[#4f6696]"], stuck: [CircleAlert, "text-[#b3261e]"], todo: [Circle, "text-eu-muted"] };
 
-export function FileDialog({ file, view, canImport, feedId, onView, onClose }: { file: FileRow; view: FileView; canImport: boolean; feedId?: string | null; onView: (v: FileView) => void; onClose: () => void }) {
+export function FileDialog({ file, view, canImport, feedId, requestId, onView, onClose }: { file: FileRow; view: FileView; canImport: boolean; feedId?: string | null; requestId?: string | null; onView: (v: FileView) => void; onClose: () => void }) {
   const router = useRouter();
   const [d, setD] = useState<FileDetail | null>(null), [err, setErr] = useState(""), [done, setDone] = useState(""), [pick, setPick] = useState<Set<string>>(new Set()), [busy, start] = useTransition();
   const take = (x: FileDetail) => { setD(x); setPick(pre(x)); };
@@ -111,7 +111,7 @@ export function FileDialog({ file, view, canImport, feedId, onView, onClose }: {
               ) : <Past list={d.history} />}
             </div>
           )}
-          {view === "raw" && (raw ? ("view" in raw ? <Raw v={raw.view} fileName={file.name} /> : <p className={`m-0 py-10 text-center ${tiny}`}>{raw.note}</p>)
+          {view === "raw" && (raw ? ("view" in raw ? <Raw v={raw.view} fileName={file.name} ask={{ ...file.ref, feedId: feedId ?? null, requestId: requestId ?? null }} /> : <p className={`m-0 py-10 text-center ${tiny}`}>{raw.note}</p>)
             : <p role="status" className={`m-0 flex items-center justify-center gap-2 py-10 ${tiny}`}><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Διαβάζω την πηγή…</p>)}
           {d && view === "product" && <Product prods={d.prods} mode={d.mode} total={d.total} />}
           {err && <p role="alert" className="m-0 mt-2 font-semibold text-[#b3261e] text-[length:var(--fs-11)]">{err}</p>}
@@ -219,7 +219,10 @@ export function SourcePreview({ feedId, title, sub, onClose }: { feedId: string;
  * **Τι λείπει, και τι του γράφω.** Ο χειριστής βλέπει κενά κελιά αλλά δεν ξέρει αν είναι δύο ή δύο χιλιάδες, ούτε πώς
  * να το πει. Εδώ μετρημένα σε όλη την πηγή, και από κάτω έτοιμο το μήνυμα: η μισή δουλειά του αιτήματος γίνεται εδώ.
  */
-function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
+/** ό,τι χρειάζεται το φύλλο και το email: ποιο αρχείο, και σε ποιο αίτημα θα μπει το μήνυμα */
+type Ask = { name: string; jobId: string | null; draftId: string | null; feedId: string | null; requestId: string | null };
+
+function Gaps({ v, fileName, ask }: { v: RawView; fileName: string; ask?: Ask }) {
   const [said, setSaid] = useState(false), [show, setShow] = useState(false);
   const [links, setLinks] = useState<LinkCheck | null>(null), [busy, setBusy] = useState(false);
   const line = links && linksLine(links);
@@ -241,6 +244,7 @@ function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
         <button type="button" onClick={() => setShow((x) => !x)} className={`${tiny} font-semibold text-eu-blue underline-offset-2 hover:underline ${focusRing}`}>{show ? "Κρύψ' το" : "Δες τι λέει"}</button>
         {v.photos.length > 0 && !links && <button type="button" disabled={busy} onClick={() => { setBusy(true); void fileLinks(v.photos).then(setLinks).finally(() => setBusy(false)); }} className={`${tiny} font-semibold text-eu-blue underline-offset-2 hover:underline disabled:opacity-60 ${focusRing}`}>{busy ? "Δοκιμάζω τις φωτογραφίες…" : `Δοκίμασε αν ανοίγουν οι φωτογραφίες (${num(v.photos.length)})`}</button>}
       </div>
+      {ask && <Send ask={ask} text={text} bad={links?.bad ?? []} />}
       {links && <p className={`m-0 ${links.bad.length ? "font-semibold text-eu-ink" : ""} text-[length:var(--fs-11)]`}>{links.bad.length
         ? <>Από {num(links.tried)} φωτογραφίες που δοκιμάσαμε, <b className="tabular-nums">{num(links.bad.length)}</b> δεν ανοίγουν — το κελί είναι γεμάτο, η διεύθυνση νεκρή: {links.bad.slice(0, 3).map((b) => `${b.url.split("/").pop()} (${b.why})`).join(", ")}{links.bad.length > 3 ? " …" : ""}. Μπήκε και στο μήνυμα.</>
         : <>Δοκιμάσαμε {num(links.tried)} φωτογραφίες και ανοίγουν όλες.</>}</p>}
@@ -251,10 +255,53 @@ function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
 }
 
 /**
+ * **Το φύλλο των εκκρεμοτήτων.** Το μήνυμα λέει τι λείπει· το Excel το δείχνει ανά προϊόν και γεμίζει με το χέρι του
+ * προμηθευτή. Η αποστολή περνά από το αίτημά του, ώστε να μείνει στη συνομιλία και να σέβεται τον διακόπτη αποστολής.
+ */
+function Send({ ask, text, bad }: { ask: Ask; text: string; bad: LinkCheck["bad"] }) {
+  const [busy, setBusy] = useState<"" | "file" | "mail">(""), [sure, setSure] = useState(false), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const ref = { name: ask.name, jobId: ask.jobId, draftId: ask.draftId, feedId: ask.feedId };
+  const grab = async () => {
+    setBusy("file"); setMsg(null);
+    try {
+      const r = await gapsFile(ref, bad);
+      if ("note" in r) { setMsg({ ok: false, text: r.note }); return; }
+      const a = document.createElement("a");
+      a.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${r.b64}`;
+      a.download = r.name; a.click();
+      setMsg({ ok: true, text: `${num(r.rows)} προϊόντα, ${num(r.fields)} στήλες να γεμίσει.` });
+    } catch { setMsg({ ok: false, text: "Το φύλλο δεν φτιάχτηκε. Δοκίμασε ξανά." }); } finally { setBusy(""); }
+  };
+  const send = async () => {
+    setBusy("mail"); setSure(false); setMsg(null);
+    try {
+      const r = await gapsSend(ask.requestId!, ref, text, bad);
+      setMsg(r.ok ? { ok: true, text: r.warning ?? "Έφυγε, με το Excel συνημμένο. Το μήνυμα μπήκε και στη συνομιλία του αιτήματος." } : { ok: false, text: r.error });
+    } catch { setMsg({ ok: false, text: "Το email δεν έφυγε. Δοκίμασε ξανά." }); } finally { setBusy(""); }
+  };
+  return (
+    <div data-help="suppliers.file.gaps-excel" className="grid gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={!!busy} onClick={() => void grab()} className={line}>{busy === "file" ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Download className="size-3.5" aria-hidden />}Excel με τα προϊόντα που λείπουν</button>
+        {ask.requestId && !sure && <button type="button" disabled={!!busy} onClick={() => setSure(true)} className={line}>{busy === "mail" ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Mail className="size-3.5" aria-hidden />}Στείλ' το στον προμηθευτή</button>}
+      </div>
+      {sure && (
+        <p className="m-0 flex flex-wrap items-center gap-2 rounded-lg border border-[#e4c98a] bg-white px-2 py-1.5 text-eu-ink text-[length:var(--fs-11)]">
+          <span className="min-w-0 flex-1">Φεύγει email στις επαφές του προμηθευτή, με το μήνυμα από πάνω και το Excel συνημμένο. Μπαίνει και στη συνομιλία του αιτήματος.</span>
+          <button type="button" autoFocus onClick={() => void send()} className={solid}>Στείλ' το</button>
+          <button type="button" onClick={() => setSure(false)} className={line}>Άκυρο</button>
+        </p>
+      )}
+      {msg && <p role="status" className={`m-0 font-semibold text-[length:var(--fs-11)] ${msg.ok ? "text-eu-ink" : "text-[#b3261e]"}`}>{msg.text}</p>}
+    </div>
+  );
+}
+
+/**
  * **Η πηγή όπως μας ήρθε.** Δύο τρόποι για το ίδιο πράγμα: πίνακας σαν το Excel του προμηθευτή, ή ένα προϊόν τη φορά
  * όταν οι στήλες είναι δεκάδες — στο XML ένας πίνακας 60 στηλών δεν διαβάζεται από κανέναν.
  */
-function Raw({ v, fileName }: { v: RawView; fileName: string }) {
+function Raw({ v, fileName, ask }: { v: RawView; fileName: string; ask?: Ask }) {
   const [one, setOne] = useState(v.wide), [at, setAt] = useState(0);
   const i = Math.min(at, Math.max(0, v.rows.length - 1)), row = v.rows[i] ?? [];
   // ο πίνακας κόβεται στο πλάτος της οθόνης· το «ένα-ένα» τα δείχνει όλα, γιατί ο χώρος του είναι κάθετος
@@ -272,7 +319,7 @@ function Raw({ v, fileName }: { v: RawView; fileName: string }) {
         </div>
       </div>
       <p className={`m-0 ${tiny}`}>{v.note}</p>
-      {v.gaps.length > 0 && <Gaps v={v} fileName={fileName} />}
+      {v.gaps.length > 0 && <Gaps v={v} fileName={fileName} ask={ask} />}
       {v.rows.length === 0 ? <p className={`m-0 py-8 text-center ${tiny}`}>Η πηγή έχει επικεφαλίδες αλλά καμία γραμμή προϊόντος.</p> : one ? (
         <div className="grid gap-1.5">
           <div className="flex items-center gap-2">
