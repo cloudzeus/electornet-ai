@@ -21,7 +21,7 @@ export interface RawCol {
   empty: number;
 }
 /** Ένα πεδίο που λείπει, όπως θα το πεις στον προμηθευτή. */
-export interface RawGap { head: string; empty: number; of: number; all: boolean }
+export interface RawGap { head: string; empty: number; of: number; all: boolean; /** από τα βασικά που χρειάζεται κάθε προϊόν */ must: boolean }
 export interface RawView {
   via: RawVia;
   /** Α, Β, Γ… για φύλλα· το όνομα της ετικέτας για XML και Keyvoto */
@@ -34,8 +34,10 @@ export interface RawView {
   /** ξεκίνα με «ένα-ένα» αντί για πίνακα */
   wide: boolean;
   note: string;
-  /** πεδία που λείπουν, τα πιο άδεια πρώτα — η βάση για το τι θα ζητηθεί από τον προμηθευτή */
+  /** πεδία που λείπουν ΚΑΙ μας χρειάζονται, τα βασικά πρώτα — η βάση για το τι θα ζητηθεί από τον προμηθευτή */
   gaps: RawGap[];
+  /** άδεια πεδία που δεν ζητάμε, γιατί δεν τα χρησιμοποιούμε πουθενά */
+  skipped: number;
   /** πόσα πεδία έχει η πηγή συνολικά */
   fields: number;
 }
@@ -64,24 +66,54 @@ export const noteFor = (via: RawVia) => NOTE[via];
  */
 const ENT: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", "#8217": "’", "#8211": "–", "#8230": "…" };
 const unent = (s: string) => s.replace(/&(#?\w+);/g, (m, k: string) => ENT[k.toLowerCase()] ?? ENT[k] ?? m);
+/**
+ * **Τι έχει νόημα να ζητηθεί.** Ένα αρχείο προμηθευτή κουβαλά δεκάδες στήλες εργοστασίου («IEC 61591 p=0»,
+ * «Capac_IEC_inten») που δεν μπαίνουν πουθενά στο site μας. Αν τις ζητήσουμε επειδή είναι κενές, ο προμηθευτής
+ * διαβάζει έναν κατάλογο ακαταλαβίστικων και δεν στέλνει τίποτα. Ζητάμε μόνο τα βασικά κάθε προϊόντος και όσα
+ * ταιριάζουν με χαρακτηριστικά που όντως χρησιμοποιούμε· τα υπόλοιπα μετριούνται και σιωπούν.
+ */
+const MUST: { label: string; re: RegExp }[] = [
+  { label: "κωδικός", re: /^(code|sku|κωδικ|part\s*no|item\s*code|αρ\.?\s*είδους)/i },
+  { label: "κωδικός κατασκευαστή", re: /^(mpn|model|μοντέλο|manufacturer\s*code|κωδικός\s*κατασκευ)/i },
+  { label: "barcode", re: /^(ean|gtin|barcode|γραμμωτ)/i },
+  { label: "όνομα", re: /^(name|title|όνομα|τίτλος|περιγραφή\s*είδους)/i },
+  { label: "μάρκα", re: /^(brand|μάρκα|κατασκευαστ|manufacturer)/i },
+  { label: "κατηγορία", re: /^(categor|κατηγορ|ομάδα|group)/i },
+  { label: "τιμή", re: /^(price|τιμή|λιανικ|retail|rrp|κόστος|wholesale|χονδρικ)/i },
+  { label: "φωτογραφία", re: /^(image|photo|picture|gallery|φωτογραφ|εικόν)/i },
+  { label: "περιγραφή", re: /^(desc|summary|περιγραφ|κείμενο)/i },
+  { label: "διαστάσεις", re: /^(width|height|length|depth|πλάτος|ύψος|μήκος|βάθος|διαστάσ|dimension)/i },
+  { label: "βάρος", re: /^(weight|βάρος|μικτό|καθαρό\s*βάρος)/i },
+  { label: "ενεργειακή κλάση", re: /^(energy|ενεργειακ|eprel)/i },
+  { label: "εγγύηση", re: /^(warrant|εγγύηση)/i },
+];
+const mustOf = (head: string) => MUST.some((m) => m.re.test(head.trim()));
+/** Ίδια σύγκριση ετικετών με την εισαγωγή: τόνοι, κεφαλαία και διπλά κενά δεν χωρίζουν το «Χρώμα» από το «ΧΡΩΜΑ ». */
+const key = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ").replace(/\s+/g, " ").trim();
+
 const clip = (v: unknown) => { const s = unent(String(v ?? "")).replace(/\s+/g, " ").trim(); return s.length > CELL ? `${s.slice(0, CELL)}…` : s; };
 
 /**
  * `body`: οι γραμμές χωρίς την επικεφαλίδα. `heads` όπως τις διάβασε ο αναγνώστης — κενή επικεφαλίδα κρατά τη θέση της,
  * γιατί μια άδεια στήλη στη μέση είναι κι αυτή πληροφορία για τον χειριστή.
  */
-export function rawView(via: RawVia, heads: string[], body: string[][], total: number, note?: string): RawView {
+/** `ours`: τα χαρακτηριστικά που χρησιμοποιούμε πραγματικά, σε μορφή labelKey. Άδειο σύνολο: μόνο τα βασικά μετρούν. */
+export function rawView(via: RawVia, heads: string[], body: string[][], total: number, note?: string, ours: ReadonlySet<string> = new Set()): RawView {
   const keep = heads.slice(0, RAW_FIELDS);
   const name = (h: string, i: number) => clip(h) || `Στήλη ${i + 1}`;
   // Τα κενά μετριούνται σε ΟΛΕΣ τις γραμμές της πηγής, όχι στις έξι που δείχνουμε: αλλιώς ένα «λείπει από 3 προϊόντα»
   // και ένα «λείπει από 2.900» φαίνονται ίδια, και ο προμηθευτής ακούει λάθος πράγμα.
   const of = body.length;
   const empties = heads.map((_, i) => body.reduce((n, r) => n + (String(r[i] ?? "").trim() ? 0 : 1), 0));
-  const gaps = heads
-    .map((h, i) => ({ head: name(h, i), empty: empties[i], of, all: of > 0 && empties[i] === of }))
-    .filter((g) => g.empty > 0)
-    .sort((a, b) => b.empty - a.empty)
-    .slice(0, GAPS_MAX);
+  const wanted = heads
+    .map((h, i) => { const head = name(h, i); return { head, empty: empties[i], of, all: of > 0 && empties[i] === of, must: mustOf(head), ours: ours.has(key(head)) }; })
+    .filter((g) => g.empty > 0 && (g.must || g.ours));
+  // τα βασικά πρώτα, και μέσα σε κάθε ομάδα τα πιο άδεια: αυτά αλλάζουν πραγματικά το προϊόν στο site
+  const gaps: RawGap[] = wanted
+    .sort((a, b) => Number(b.must) - Number(a.must) || b.empty - a.empty)
+    .slice(0, GAPS_MAX)
+    .map(({ head, empty, of: n, all, must }) => ({ head, empty, of: n, all, must }));
+  const skipped = heads.filter((h, i) => empties[i] > 0).length - wanted.length;
   return {
     via,
     cols: keep.map((h, i) => ({ ref: via === "xlsx" || via === "csv" ? colRef(i) : "", head: name(h, i), empty: empties[i] })),
@@ -91,6 +123,7 @@ export function rawView(via: RawVia, heads: string[], body: string[][], total: n
     wide: heads.length > WIDE,
     note: note ?? NOTE[via],
     gaps,
+    skipped,
     fields: heads.length,
   };
 }

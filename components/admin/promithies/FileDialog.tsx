@@ -225,11 +225,11 @@ function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
   const all = v.gaps.filter((g) => g.all).length;
   return (
     <section data-help="suppliers.file.gaps" className="grid gap-1.5 rounded-lg border border-[#e4c98a] bg-[#fdf9ef] p-2.5">
-      <p className="m-0 flex items-start gap-1.5 font-semibold text-eu-ink text-[length:var(--fs-12)]"><CircleAlert className="mt-0.5 size-3.5 shrink-0 text-[#c9861a]" aria-hidden />Τι λείπει από αυτή την πηγή{all > 0 ? ` · ${num(all)} ${all === 1 ? "πεδίο ήρθε κενό παντού" : "πεδία ήρθαν κενά παντού"}` : ""}</p>
+      <p className="m-0 flex items-start gap-1.5 font-semibold text-eu-ink text-[length:var(--fs-12)]"><CircleAlert className="mt-0.5 size-3.5 shrink-0 text-[#c9861a]" aria-hidden />Τι λείπει και μας χρειάζεται{all > 0 ? ` · ${num(all)} ${all === 1 ? "πεδίο ήρθε κενό παντού" : "πεδία ήρθαν κενά παντού"}` : ""}</p>
       <ul className="m-0 grid list-none gap-0.5 p-0">
         {v.gaps.map((g) => (
           <li key={g.head} className="m-0 text-eu-ink text-[length:var(--fs-11)]">
-            <b className="font-semibold">«{g.head}»</b>{g.all ? <> — κενό σε <b className="tabular-nums">όλα</b> τα {num(g.of)} προϊόντα</> : <> — λείπει από <b className="tabular-nums">{num(g.empty)}</b> από τα {num(g.of)}</>}
+            <b className="font-semibold">«{g.head}»</b>{g.must && <span className="ml-1 rounded-full bg-[#f3e4c2] px-1.5 py-px font-bold text-[#8a5a0f] text-[length:var(--fs-9)]">βασικό</span>}{g.all ? <> — κενό σε <b className="tabular-nums">όλα</b> τα {num(g.of)} προϊόντα</> : <> — λείπει από <b className="tabular-nums">{num(g.empty)}</b> από τα {num(g.of)}</>}
           </li>
         ))}
       </ul>
@@ -237,6 +237,7 @@ function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
         <button type="button" onClick={() => void copy()} className={solid}>{said ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}{said ? "Αντιγράφηκε" : "Αντίγραψε το μήνυμα για τον προμηθευτή"}</button>
         <button type="button" onClick={() => setShow((x) => !x)} className={`${tiny} font-semibold text-eu-blue underline-offset-2 hover:underline ${focusRing}`}>{show ? "Κρύψ' το" : "Δες τι λέει"}</button>
       </div>
+      {v.skipped > 0 && <p className={`m-0 ${tiny}`}>Άλλα {num(v.skipped)} πεδία του αρχείου ήρθαν κενά, αλλά δεν τα ζητάμε: δεν αντιστοιχούν σε κανένα χαρακτηριστικό που χρησιμοποιούμε.</p>}
       {show && <pre className="m-0 whitespace-pre-wrap rounded-lg border border-eu-line bg-white p-2 font-sans text-eu-ink text-[length:var(--fs-11)] leading-snug">{text}</pre>}
     </section>
   );

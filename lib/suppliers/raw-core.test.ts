@@ -37,17 +37,24 @@ test("τα σύμβολα του φυλλομετρητή γίνονται κα�
 
 test("τα κενά μετριούνται σε όλη την πηγή, όχι στις γραμμές που δείχνουμε", () => {
   const body = Array.from({ length: 100 }, (_, r) => ["κωδ" + r, r < 3 ? "Όνομα" : "", "", "49,90"]);
-  const v = rawView("csv", ["Code", "Name", "Power", "Price"], body, 100);
-  assert.deepEqual(v.gaps.map((g) => [g.head, g.empty, g.all]), [["Power", 100, true], ["Name", 97, false]]);
+  const v = rawView("csv", ["Code", "Name", "Ισχύς", "Price"], body, 100, undefined, new Set(["ισχυσ"]));
+  assert.deepEqual(v.gaps.map((g) => [g.head, g.empty, g.all]), [["Name", 97, false], ["Ισχύς", 100, true]], "τα βασικά πρώτα, μετά τα δικά μας χαρακτηριστικά");
   assert.equal(v.cols[3].empty, 0, "η τιμή δεν λείπει από κανένα");
   assert.equal(v.fields, 4);
 });
 
+test("δεν ζητάμε πεδία που δεν χρησιμοποιούμε πουθενά", () => {
+  const body = Array.from({ length: 270 }, () => ["110.0324", "HOOD VEIL", "", "", ""]);
+  const v = rawView("csv", ["Code", "Name", "IEC 61591 p=0", "Capac_IEC_inten", "Χρώμα"], body, 270, undefined, new Set(["χρωμα"]));
+  assert.deepEqual(v.gaps.map((g) => g.head), ["Χρώμα"], "μόνο το δικό μας χαρακτηριστικό");
+  assert.equal(v.skipped, 2, "τα δύο εργοστασιακά μετρήθηκαν και σιώπησαν");
+});
+
 test("το μήνυμα προς τον προμηθευτή λέει τι λείπει, με τα δικά του ονόματα", () => {
   const body = Array.from({ length: 270 }, () => ["110.0324", "HOOD VEIL", ""]);
-  const t = askText("Faber Greece Products.csv", rawView("csv", ["Code", "Name", "Noiselevel min"], body, 270));
+  const t = askText("Faber Greece Products.csv", rawView("csv", ["Code", "Name", "Τιμή"], body, 270));
   assert.ok(t.includes("«Faber Greece Products.csv»"), "αναγνωρίζει το αρχείο του");
-  assert.ok(t.includes("«Noiselevel min»: ήρθε κενό σε όλα τα προϊόντα (270)."));
+  assert.ok(t.includes("«Τιμή»: ήρθε κενό σε όλα τα προϊόντα (270)."));
   assert.ok(!t.includes("«Code»"), "ό,τι ήρθε σωστά δεν μπαίνει στο μήνυμα");
   assert.ok(!/φταί|λάθος σας/i.test(t), "χωρίς κατηγορίες");
 });

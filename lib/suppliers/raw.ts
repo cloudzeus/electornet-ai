@@ -14,6 +14,16 @@ export type RawRef = { name: string; jobId: string | null; draftId: string | nul
 export type RawResult = { view: RawView } | { note: string };
 
 const num = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
+
+/**
+ * Τα χαρακτηριστικά που χρησιμοποιούμε πραγματικά στον κατάλογο, για να ζητηθούν από τον προμηθευτή μόνο όσα κενά του
+ * έχουν νόημα για εμάς. Όριο 5 προϊόντα: μια ετικέτα που υπάρχει σε ένα μόνο είδος είναι τυπογραφικό, όχι πρότυπο.
+ */
+const SPEC_MIN = 5;
+async function ourSpecKeys(): Promise<Set<string>> {
+  const rows = await db.$queryRaw<{ k: string }[]>`SELECT lower("key") AS k FROM "Spec" GROUP BY lower("key") HAVING count(DISTINCT "productId") >= ${SPEC_MIN}`;
+  return new Set(rows.map((r) => r.k.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ς/g, "σ").replace(/\s+/g, " ").trim()));
+}
 const extVia = (name: string): RawVia => (/\.csv$/i.test(name) ? "csv" : "xlsx");
 
 export async function loadFileRaw(ref: RawRef): Promise<RawResult> {
@@ -25,7 +35,7 @@ export async function loadFileRaw(ref: RawRef): Promise<RawResult> {
     const p = await parseSource(bytes, f.url).catch(() => null);
     if (!p) return { note: "Η πηγή κατέβηκε, αλλά δεν διαβάζεται σαν λίστα προϊόντων." };
     const via: RawVia = f.format === "keyvoto" ? "pim" : f.format === "xml" ? "xml" : extVia(ref.name);
-    return { view: rawView(via, p.headers, p.matrix.slice(1), p.counts.products) };
+    return { view: rawView(via, p.headers, p.matrix.slice(1), p.counts.products, undefined, await ourSpecKeys()) };
   }
 
   if (ref.draftId) {
@@ -39,7 +49,7 @@ export async function loadFileRaw(ref: RawRef): Promise<RawResult> {
         const via = extVia(d.fileName);
         const more = sheets.length > 1 ? ` Το αρχείο έχει ${sheets.length} φύλλα· βλέπεις το «${sh.name}», αυτό που διαλέχτηκε στον οδηγό.` : "";
         const where = hr > 0 ? ` Οι επικεφαλίδες του είναι στη γραμμή ${hr + 1}: ό,τι είναι από πάνω τους δεν διαβάζεται.` : "";
-        return { view: rawView(via, heads, sh.matrix.slice(hr + 1), Math.max(0, sh.matrix.length - hr - 1), noteFor(via) + where + more) };
+        return { view: rawView(via, heads, sh.matrix.slice(hr + 1), Math.max(0, sh.matrix.length - hr - 1), noteFor(via) + where + more, await ourSpecKeys()) };
       } catch {
         return { note: "Το αρχείο δεν ανοίγει από εδώ. Άνοιξέ το στο Κέντρο εισαγωγής." };
       }
@@ -52,7 +62,7 @@ export async function loadFileRaw(ref: RawRef): Promise<RawResult> {
     if (job?.fileName === ref.name && Array.isArray(st.foreign) && st.foreign.length) {
       const head = [...new Set(st.foreign.slice(0, RAW_ROWS).flatMap((r) => Object.keys(r.fields ?? {})))];
       const body = st.foreign.slice(0, RAW_ROWS).map((r) => head.map((k) => String(r.fields?.[k] ?? "")));
-      return { view: rawView(extVia(job.fileName), head, body, st.foreign.length, "Το πρωτότυπο αρχείο δεν φυλάσσεται μετά την εισαγωγή. Αυτά είναι όσα διαβάστηκαν από αυτό, με τα δικά μας ονόματα πεδίων.") };
+      return { view: rawView(extVia(job.fileName), head, body, st.foreign.length, "Το πρωτότυπο αρχείο δεν φυλάσσεται μετά την εισαγωγή. Αυτά είναι όσα διαβάστηκαν από αυτό, με τα δικά μας ονόματα πεδίων.", await ourSpecKeys()) };
     }
   }
   return { note: "Για αυτό το αρχείο δεν κρατήσαμε αντίγραφο, οπότε δεν γίνεται προεπισκόπηση. Ανέβασέ το ξανά στο Κέντρο εισαγωγής για να το δεις." };
