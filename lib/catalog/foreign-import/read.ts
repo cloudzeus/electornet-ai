@@ -2,13 +2,20 @@ import "server-only";
 import ExcelJS from "exceljs";
 import iconv from "iconv-lite";
 import { db } from "@/lib/db";
-import { cellText } from "@/lib/catalog/supplier-sheet";
+import { cellText, RESERVED } from "@/lib/catalog/supplier-sheet";
 import { zipFits } from "@/lib/catalog/foreign-import/zip-size";
 import { foldVertical, type VerticalFold } from "@/lib/data-import/vertical";
 import { blockLayout, BLOCK_SHEET, type BlockSummary } from "@/lib/data-import/block-layout";
 import { configToSaved, headerSignature, parseCsv, numCell, UserError, type MappingConfig, type SavedConfig, type SavedPrice } from "@/lib/catalog/foreign-import/core";
 
 export { UserError };
+
+/**
+ * **Τα φύλλα όπως τα μετρά ο οδηγός.** Στα δικά μας template τα «Οδηγίες», «_lists» και «_meta» δεν εμφανίζονται ποτέ
+ * προς επιλογή, άρα το αποθηκευμένο `sheetIdx` μετρά χωρίς αυτά. Όποιος ξαναδιαβάζει ένα πρόχειρο περνά από εδώ,
+ * αλλιώς δείχνει το φύλλο βοηθητικών λιστών αντί για τα προϊόντα.
+ */
+export const dataSheets = <T extends { name: string }>(sheets: T[]): T[] => { const x = sheets.filter((s) => !RESERVED.has(s.name)); return x.length ? x : sheets; };
 
 /**
  * Ανάγνωση ξένου αρχείου (xlsx / csv) σε πίνακα κειμένων και αποθηκευμένες αντιστοιχίσεις στηλών ανά υπογραφή επικεφαλίδων.

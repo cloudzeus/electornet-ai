@@ -1,0 +1,59 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { dataSheets, readWorkbook } from "@/lib/catalog/foreign-import/read";
+import { parseSource } from "@/lib/catalog/xml-import/feed";
+import { feedBytes } from "@/lib/catalog/xml-import/snapshot";
+import { noteFor, rawView, RAW_ROWS, type RawVia, type RawView } from "./raw-core";
+
+/**
+ * **Η προεπισκόπηση της πηγής: δείξε μου τι μας ήρθε.** Τέσσερις πηγές, ένα παράθυρο — το Excel και το CSV από τα
+ * αποθηκευμένα bytes του προχείρου, το XML και το Keyvoto από το τελευταίο αντίγραφο του feed, και μια παλιά εισαγωγή
+ * από τις γραμμές που κράτησε. Μόνο ανάγνωση: δεν κατεβάζει τίποτα καινούργιο αν υπάρχει αντίγραφο.
+ */
+export type RawRef = { name: string; jobId: string | null; draftId: string | null; feedId?: string | null };
+export type RawResult = { view: RawView } | { note: string };
+
+const num = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
+const extVia = (name: string): RawVia => (/\.csv$/i.test(name) ? "csv" : "xlsx");
+
+export async function loadFileRaw(ref: RawRef): Promise<RawResult> {
+  if (ref.feedId) {
+    const f = await db.supplierFeed.findUnique({ where: { id: ref.feedId }, select: { url: true, format: true } });
+    if (!f) return { note: "Η πηγή δεν υπάρχει πια." };
+    const bytes = await feedBytes(f.url, { intent: "reuse" }).then((r) => r.bytes).catch(() => null);
+    if (!bytes) return { note: f.format === "keyvoto" ? "Το Keyvoto δεν απάντησε τώρα και δεν έχουμε αποθηκευμένο αντίγραφο. Δοκίμασε ξανά σε λίγο." : "Δεν έχουμε αντίγραφο της πηγής και η διεύθυνσή της δεν απάντησε τώρα." };
+    const p = await parseSource(bytes, f.url).catch(() => null);
+    if (!p) return { note: "Η πηγή κατέβηκε, αλλά δεν διαβάζεται σαν λίστα προϊόντων." };
+    const via: RawVia = f.format === "keyvoto" ? "pim" : f.format === "xml" ? "xml" : extVia(ref.name);
+    return { view: rawView(via, p.headers, p.matrix.slice(1), p.counts.products) };
+  }
+
+  if (ref.draftId) {
+    const d = await db.importDraft.findUnique({ where: { id: ref.draftId }, select: { fileName: true, fileData: true, state: true } });
+    if (d && d.fileName === ref.name) {
+      try {
+        const sheets = dataSheets((await readWorkbook(new Uint8Array(d.fileData).buffer as ArrayBuffer, d.fileName)).sheets);
+        const s = (d.state ?? {}) as Record<string, unknown>, sh = sheets[num(s.sheetIdx)] ?? sheets[0];
+        if (!sh) return { note: "Το αρχείο δεν έχει φύλλο με δεδομένα." };
+        const hr = num(s.headerRow), heads = (sh.matrix[hr] ?? []).map(String);
+        const via = extVia(d.fileName);
+        const more = sheets.length > 1 ? ` Το αρχείο έχει ${sheets.length} φύλλα· βλέπεις το «${sh.name}», αυτό που διαλέχτηκε στον οδηγό.` : "";
+        const where = hr > 0 ? ` Οι επικεφαλίδες του είναι στη γραμμή ${hr + 1}: ό,τι είναι από πάνω τους δεν διαβάζεται.` : "";
+        return { view: rawView(via, heads, sh.matrix.slice(hr + 1), Math.max(0, sh.matrix.length - hr - 1), noteFor(via) + where + more) };
+      } catch {
+        return { note: "Το αρχείο δεν ανοίγει από εδώ. Άνοιξέ το στο Κέντρο εισαγωγής." };
+      }
+    }
+  }
+
+  if (ref.jobId) {
+    const job = await db.importJob.findUnique({ where: { id: ref.jobId }, select: { fileName: true, rows: true } });
+    const st = (job?.rows ?? {}) as { foreign?: { fields?: Record<string, unknown> }[] };
+    if (job?.fileName === ref.name && Array.isArray(st.foreign) && st.foreign.length) {
+      const head = [...new Set(st.foreign.slice(0, RAW_ROWS).flatMap((r) => Object.keys(r.fields ?? {})))];
+      const body = st.foreign.slice(0, RAW_ROWS).map((r) => head.map((k) => String(r.fields?.[k] ?? "")));
+      return { view: rawView(extVia(job.fileName), head, body, st.foreign.length, "Το πρωτότυπο αρχείο δεν φυλάσσεται μετά την εισαγωγή. Αυτά είναι όσα διαβάστηκαν από αυτό, με τα δικά μας ονόματα πεδίων.") };
+    }
+  }
+  return { note: "Για αυτό το αρχείο δεν κρατήσαμε αντίγραφο, οπότε δεν γίνεται προεπισκόπηση. Ανέβασέ το ξανά στο Κέντρο εισαγωγής για να το δεις." };
+}

@@ -18,6 +18,7 @@ import { recheckFeeds, recheckFiles, recheckPhotos } from "@/lib/suppliers/reche
 import { replanJob } from "@/app/admin/(shell)/catalog/templates/import/actions";
 import { XML_JOB_PREFIX } from "@/lib/catalog/import-hub/history-core";
 import { ignoreCols, ignoreRows, loadFileDetail, restoreRows, type FileRef } from "@/lib/suppliers/file-detail";
+import { loadFileRaw, type RawResult } from "@/lib/suppliers/raw";
 import { supplierItems } from "@/lib/suppliers/items";
 import { likeThis } from "@/lib/suppliers/like";
 import { draftCopyAction, enrichNowAction, photoCandidatesAction } from "@/app/admin/(shell)/catalog/enrich-actions";
@@ -183,6 +184,13 @@ const ints = (x: unknown) => (Array.isArray(x) ? x.map(Number).filter((i) => Num
 export async function fileDetail(ref: FileRef): Promise<FileDetail> {
   await requirePermission("suppliers.read");
   return loadFileDetail(fileRef(ref));
+}
+
+/** Η προεπισκόπηση της πηγής: το αρχείο ή το feed όπως μας ήρθε, χωρίς τίποτα δικό μας πάνω του. Μόνο ανάγνωση. */
+export async function fileRaw(ref: FileRef & { feedId?: string | null }): Promise<RawResult> {
+  await requirePermission("suppliers.read");
+  const feedId = typeof ref?.feedId === "string" && ID.test(ref.feedId) ? ref.feedId : null;
+  return loadFileRaw({ ...fileRef(ref), feedId });
 }
 
 /**

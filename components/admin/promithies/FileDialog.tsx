@@ -2,20 +2,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, Clock, Eye, History, ImageOff, Loader2, RotateCcw, Wand2, type LucideIcon } from "lucide-react";
-import { fileDetail, fileIgnore, fileRestore } from "@/app/admin/(shell)/promithies/actions";
+import { ArrowRight, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, Clock, Eye, FileSpreadsheet, History, ImageOff, Loader2, RotateCcw, Rows3, Table2, Wand2, type LucideIcon } from "lucide-react";
+import { fileDetail, fileIgnore, fileRaw, fileRestore } from "@/app/admin/(shell)/promithies/actions";
 import { btn, fmtEur, focusRing, Meter } from "@/components/synergaton/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { FileDetail, Need, Prod, Stop } from "@/lib/suppliers/file-detail-core";
 import type { FileRow } from "@/lib/suppliers/overview";
 import type { Kind } from "@/lib/suppliers/overview-core";
+import type { RawResult } from "@/lib/suppliers/raw";
+import { RAW_COLS, type RawView } from "@/lib/suppliers/raw-core";
 import { VIA } from "./ui";
 
 /**
  * Το παράθυρο ενός αρχείου εισαγωγής: τι δίνει για κάθε είδος, τι το σταματά και τι προτείνουμε να αγνοηθεί, το ιστορικό
  * των προσπαθειών, και ένα προϊόν όπως βγαίνει από τις γραμμές του. Η αγνόηση δεν εκτελεί τίποτα: αλλάζει μόνο την προσπάθεια.
  */
-export type FileView = "history" | "product";
+export type FileView = "history" | "product" | "raw";
 const tiny = "text-eu-ink-3 text-[length:var(--fs-10)]";
 const label = "m-0 font-bold text-eu-ink-3 text-[length:var(--fs-10)]";
 const small = `inline-flex min-h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 font-semibold text-[length:var(--fs-11)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`;
@@ -26,11 +28,19 @@ const num = (n: number) => n.toLocaleString("el-GR");
 const pre = (x: FileDetail) => new Set(x.stops.filter((s) => s.ignore && s.pre).map((s) => s.id));
 const DOT: Record<Kind, [LucideIcon, string]> = { done: [CircleCheck, "text-eu-green"], now: [Clock, "text-[#4f6696]"], stuck: [CircleAlert, "text-[#b3261e]"], todo: [Circle, "text-eu-muted"] };
 
-export function FileDialog({ file, view, canImport, onView, onClose }: { file: FileRow; view: FileView; canImport: boolean; onView: (v: FileView) => void; onClose: () => void }) {
+export function FileDialog({ file, view, canImport, feedId, onView, onClose }: { file: FileRow; view: FileView; canImport: boolean; feedId?: string | null; onView: (v: FileView) => void; onClose: () => void }) {
   const router = useRouter();
   const [d, setD] = useState<FileDetail | null>(null), [err, setErr] = useState(""), [done, setDone] = useState(""), [pick, setPick] = useState<Set<string>>(new Set()), [busy, start] = useTransition();
   const take = (x: FileDetail) => { setD(x); setPick(pre(x)); };
   const { name, jobId, draftId } = file.ref;
+  // Η πηγή διαβάζεται μόνο αν τη ζητήσει ο χειριστής: ένα XML feed μπορεί να είναι δεκάδες MB.
+  const [raw, setRaw] = useState<RawResult | null>(null);
+  useEffect(() => {
+    if (view !== "raw" || raw) return;
+    let on = true;
+    fileRaw({ name, jobId, draftId, feedId }).then((r) => on && setRaw(r)).catch(() => on && setRaw({ note: "Η πηγή δεν διαβάστηκε. Κλείσε και δοκίμασε ξανά." }));
+    return () => { on = false; };
+  }, [view, raw, name, jobId, draftId, feedId]);
   useEffect(() => {
     let on = true;
     fileDetail({ name, jobId, draftId }).then((x) => { if (on) { setD(x); setPick(pre(x)); } }).catch(() => { if (on) setErr("Το αρχείο δεν φορτώθηκε. Κλείσε και δοκίμασε ξανά."); });
@@ -56,7 +66,7 @@ export function FileDialog({ file, view, canImport, onView, onClose }: { file: F
             <DialogDescription className={`m-0 truncate ${tiny}`}>{file.meta}</DialogDescription>
           </div>
           <div role="group" aria-label="Τι βλέπεις" className="flex shrink-0 rounded-full bg-eu-surface p-0.5">
-            {([["history", "Ιστορικό και λύσεις", History], ["product", "Προϊόν από το αρχείο", Eye]] as const).map(([k, text, Icon]) => (
+            {([["history", "Ιστορικό και λύσεις", History], ["raw", "Όπως μας ήρθε", FileSpreadsheet], ["product", "Προϊόν από το αρχείο", Eye]] as const).map(([k, text, Icon]) => (
               <button key={k} type="button" aria-pressed={view === k} onClick={() => onView(k)} className={`${small} min-h-6 px-2.5 ${view === k ? "bg-white text-eu-ink shadow-sm" : "text-eu-ink-3 hover:text-eu-ink"}`}><Icon className="size-3.5" aria-hidden />{text}</button>
             ))}
           </div>
@@ -100,12 +110,14 @@ export function FileDialog({ file, view, canImport, onView, onClose }: { file: F
               ) : <Past list={d.history} />}
             </div>
           )}
+          {view === "raw" && (raw ? ("view" in raw ? <Raw v={raw.view} /> : <p className={`m-0 py-10 text-center ${tiny}`}>{raw.note}</p>)
+            : <p role="status" className={`m-0 flex items-center justify-center gap-2 py-10 ${tiny}`}><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Διαβάζω την πηγή…</p>)}
           {d && view === "product" && <Product prods={d.prods} mode={d.mode} total={d.total} />}
           {err && <p role="alert" className="m-0 mt-2 font-semibold text-[#b3261e] text-[length:var(--fs-11)]">{err}</p>}
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-eu-line bg-eu-surface px-3 py-1.5">
-          <button type="button" onClick={() => onView(view === "history" ? "product" : "history")} className={line}>{view === "history" ? <><Eye className="size-3.5" aria-hidden />Δες ένα προϊόν από το αρχείο</> : <><History className="size-3.5" aria-hidden />Πίσω στο ιστορικό</>}</button>
+          <button type="button" onClick={() => onView(view === "history" ? "raw" : view === "raw" ? "product" : "history")} className={line}>{view === "history" ? <><FileSpreadsheet className="size-3.5" aria-hidden />Δες το αρχείο όπως μας ήρθε</> : view === "raw" ? <><Eye className="size-3.5" aria-hidden />Δες ένα προϊόν από το αρχείο</> : <><History className="size-3.5" aria-hidden />Πίσω στο ιστορικό</>}</button>
           {canImport && file.act.href && <Link href={file.act.href} className={`${btn("primary", "sm")} min-h-8 text-[length:var(--fs-12)]`}>{file.act.label}<ArrowRight className="size-3.5" aria-hidden /></Link>}
         </div>
       </DialogContent>
@@ -170,6 +182,99 @@ function Pic({ src, alt }: { src: string; alt: string }) {
   if (bad) return <span className={`grid justify-items-center gap-1 text-center ${tiny}`}><ImageOff className="size-6" aria-hidden />Δεν ανοίγει</span>;
   // eslint-disable-next-line @next/next/no-img-element -- διεύθυνση του προμηθευτή, όχι από τις επιτρεπτές του next/image
   return <img src={src} alt={alt} referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => setBad(true)} className="max-h-full max-w-full object-contain" />;
+}
+
+/**
+ * **Η πηγή ενός προμηθευτή που στέλνει μόνος του** (XML ή Keyvoto): δεν υπάρχει αρχείο με ιστορικό, μόνο το ίδιο το
+ * περιεχόμενο. Ίδια εικόνα με το παράθυρο του αρχείου, χωρίς τις καρτέλες που δεν έχουν νόημα εδώ.
+ */
+export function SourcePreview({ feedId, title, sub, onClose }: { feedId: string; title: string; sub: string; onClose: () => void }) {
+  const [raw, setRaw] = useState<RawResult | null>(null);
+  useEffect(() => {
+    let on = true;
+    fileRaw({ name: title, jobId: null, draftId: null, feedId }).then((r) => on && setRaw(r)).catch(() => on && setRaw({ note: "Η πηγή δεν διαβάστηκε. Κλείσε και δοκίμασε ξανά." }));
+    return () => { on = false; };
+  }, [feedId, title]);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent showCloseButton={false} data-help="suppliers.source" className="eu-admin flex max-h-[92dvh] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-white p-0 text-eu-ink sm:max-w-[58rem]">
+        <div className="flex shrink-0 items-center gap-3 border-b border-eu-line px-3 py-1.5">
+          <div className="grid min-w-0 flex-1">
+            <DialogTitle className="m-0 truncate font-semibold text-eu-ink text-[length:var(--fs-13)]">{title}</DialogTitle>
+            <DialogDescription className={`m-0 truncate ${tiny}`}>{sub}</DialogDescription>
+          </div>
+          <DialogClose className={line}>Κλείσιμο</DialogClose>
+        </div>
+        <div className="min-h-0 overflow-y-auto px-3 py-2 [scrollbar-gutter:stable] [scrollbar-width:thin]">
+          {raw ? ("view" in raw ? <Raw v={raw.view} /> : <p className={`m-0 py-10 text-center ${tiny}`}>{raw.note}</p>)
+            : <p role="status" className={`m-0 flex items-center justify-center gap-2 py-10 ${tiny}`}><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Διαβάζω την πηγή…</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * **Η πηγή όπως μας ήρθε.** Δύο τρόποι για το ίδιο πράγμα: πίνακας σαν το Excel του προμηθευτή, ή ένα προϊόν τη φορά
+ * όταν οι στήλες είναι δεκάδες — στο XML ένας πίνακας 60 στηλών δεν διαβάζεται από κανέναν.
+ */
+function Raw({ v }: { v: RawView }) {
+  const [one, setOne] = useState(v.wide), [at, setAt] = useState(0);
+  const i = Math.min(at, Math.max(0, v.rows.length - 1)), row = v.rows[i] ?? [];
+  // ο πίνακας κόβεται στο πλάτος της οθόνης· το «ένα-ένα» τα δείχνει όλα, γιατί ο χώρος του είναι κάθετος
+  const tcols = v.cols.slice(0, RAW_COLS), hidden = one ? v.moreCols : v.moreCols + v.cols.length - tcols.length;
+  const nav = `grid size-6 place-items-center rounded-full border border-eu-line bg-white text-eu-ink hover:bg-eu-surface disabled:opacity-40 ${focusRing}`;
+  const filled = row.filter(Boolean).length;
+  return (
+    <div data-help="suppliers.file.raw" className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="m-0 text-eu-ink text-[length:var(--fs-11)]"><b className="font-semibold tabular-nums">{num(v.total)}</b> {v.total === 1 ? "προϊόν" : "προϊόντα"} · δείχνω {v.rows.length === 1 ? "το πρώτο" : `τα πρώτα ${num(v.rows.length)}`}{hidden > 0 ? ` · ${num((one ? v.cols.length : tcols.length))} από ${num(v.cols.length + v.moreCols)} στήλες` : ` · ${num(v.cols.length)} ${v.cols.length === 1 ? "στήλη" : "στήλες"}`}</p>
+        <div role="group" aria-label="Πώς το βλέπεις" className="ml-auto flex rounded-full bg-eu-surface p-0.5">
+          {([[false, "Πίνακας", Table2], [true, "Ένα-ένα", Rows3]] as const).map(([k, text, Icon]) => (
+            <button key={text} type="button" aria-pressed={one === k} onClick={() => setOne(k)} className={`${small} min-h-6 px-2.5 ${one === k ? "bg-white text-eu-ink shadow-sm" : "text-eu-ink-3 hover:text-eu-ink"}`}><Icon className="size-3.5" aria-hidden />{text}</button>
+          ))}
+        </div>
+      </div>
+      <p className={`m-0 ${tiny}`}>{v.note}</p>
+      {v.rows.length === 0 ? <p className={`m-0 py-8 text-center ${tiny}`}>Η πηγή έχει επικεφαλίδες αλλά καμία γραμμή προϊόντος.</p> : one ? (
+        <div className="grid gap-1.5">
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Προηγούμενο" disabled={v.rows.length < 2} onClick={() => setAt((x) => (x - 1 + v.rows.length) % v.rows.length)} className={nav}><ChevronLeft className="size-4" aria-hidden /></button>
+            <span className="tabular-nums text-eu-ink text-[length:var(--fs-11)]">Προϊόν {num(i + 1)} από {num(v.rows.length)} · {num(filled)} {filled === 1 ? "πεδίο συμπληρωμένο" : "πεδία συμπληρωμένα"}</span>
+            <button type="button" aria-label="Επόμενο" disabled={v.rows.length < 2} onClick={() => setAt((x) => (x + 1) % v.rows.length)} className={nav}><ChevronRight className="size-4" aria-hidden /></button>
+          </div>
+          <dl className="m-0 grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)] overflow-hidden rounded-lg border border-eu-line text-[length:var(--fs-11)]">
+            {v.cols.map((c, k) => (
+              <div key={k} className="col-span-2 grid grid-cols-subgrid border-t border-eu-line first:border-t-0">
+                <dt className="bg-eu-surface px-2 py-0.5 text-eu-ink-3">{c.ref ? <span className="mr-1 font-bold tabular-nums text-eu-muted">{c.ref}</span> : null}{c.head}</dt>
+                <dd className={`m-0 px-2 py-0.5 [overflow-wrap:anywhere] ${row[k] ? "text-eu-ink" : "text-eu-muted"}`}>{row[k] || "— κενό"}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-eu-line">
+          <table className="w-full border-collapse text-left text-[length:var(--fs-10)]">
+            <thead>
+              <tr className="bg-eu-surface">
+                <th scope="col" className="w-8 border-b border-eu-line px-1.5 py-1 text-center font-bold text-eu-muted">#</th>
+                {tcols.map((c, k) => <th key={k} scope="col" className="border-b border-l border-eu-line px-1.5 py-1 align-bottom font-semibold text-eu-ink"><span className="grid">{c.ref && <span className="font-bold tabular-nums text-eu-muted">{c.ref}</span>}<span className="line-clamp-2 leading-tight">{c.head}</span></span></th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {v.rows.map((r, k) => (
+                <tr key={k} className="even:bg-eu-surface/60">
+                  <td className="border-b border-eu-line px-1.5 py-1 text-center tabular-nums text-eu-muted">{k + 1}</td>
+                  {tcols.map((_, c) => <td key={c} className={`max-w-[14rem] truncate border-b border-l border-eu-line px-1.5 py-1 ${r[c] ? "text-eu-ink" : "text-eu-muted"}`} title={r[c] || undefined}>{r[c] || "—"}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {hidden > 0 && <p className={`m-0 ${tiny}`}>Δεν δείχνω {num(hidden)} ακόμη {hidden === 1 ? "στήλη" : "στήλες"}{one ? "" : " — στο «Ένα-ένα» τις βλέπεις σχεδόν όλες"}. Όλες μαζί φαίνονται στην αντιστοίχιση στηλών του οδηγού.</p>}
+    </div>
+  );
 }
 
 /** Το προϊόν όπως βγαίνει από μια γραμμή του αρχείου: ό,τι θα δει ο πελάτης, και τι λείπει ακόμη. */

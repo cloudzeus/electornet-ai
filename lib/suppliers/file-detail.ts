@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { toRows, type ForeignRow, type MappingConfig } from "@/lib/catalog/foreign-import/core";
 import { SECTION_TITLE, type ForeignPlanRow } from "@/lib/catalog/foreign-import/plan-core";
-import { readWorkbook } from "@/lib/catalog/foreign-import/read";
+import { dataSheets, readWorkbook } from "@/lib/catalog/foreign-import/read";
 import { decodeTarget, parseConfig } from "@/lib/catalog/foreign-import/ui-core";
 import { staffNames } from "@/lib/catalog/import-hub/drafts";
 import { autoOf, draftStops, needsOf, prodOf, stopsOf, type FileDetail, type Past } from "./file-detail-core";
@@ -71,7 +71,7 @@ export async function loadFileDetail(ref: FileRef): Promise<FileDetail> {
     if (d && d.fileName === ref.name) {
       const past = await history(ref, undefined), s = (d.state ?? {}) as Record<string, unknown>;
       try {
-        const { sheets } = await readWorkbook(new Uint8Array(d.fileData).buffer as ArrayBuffer, d.fileName);
+        const sheets = dataSheets((await readWorkbook(new Uint8Array(d.fileData).buffer as ArrayBuffer, d.fileName)).sheets);
         const sh = sheets[num(s.sheetIdx)] ?? sheets[0], hr = num(s.headerRow), head = (i: number) => String(sh?.matrix[hr]?.[i] ?? "").trim() || `Στήλη ${i + 1}`;
         const rows = sh ? toRows(sh.matrix, hr, configOf(s)) : [], name = await names(rows.slice(0, SHOW));
         return { mode: "draft", ...needsOf(rows), stops: draftStops(s, head), auto: [], ignored: null, ready: null, history: past, prods: rows.slice(0, SHOW).map((r) => prodOf(r, undefined, name)), open: true };

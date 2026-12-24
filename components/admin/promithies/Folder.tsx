@@ -216,7 +216,14 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
             </table>
           </div>
         ) : (
-          <p className="m-0 px-3 py-6 text-center text-eu-ink-3 text-[length:var(--fs-12)]">{d.counts.open ? "Αυτός ο σωρός άδειασε — διάλεξε άλλον από πάνω." : d.counts.sent ? "Όλα όσα μας έστειλε έχουν σταλεί. Ρίξε το επόμενο αρχείο αριστερά." : "Ο φάκελος είναι άδειος — ρίξε το πρώτο αρχείο αριστερά."}</p>
+          /* Αρχείο ανεβασμένο χωρίς αντιστοίχιση στηλών δεν δίνει γραμμές: χωρίς αυτό, ο φάκελος έλεγε «άδειος» ενώ το αρχείο ήταν αριστερά. */
+          d.counts.open || d.counts.sent || !d.deliveries.length
+            ? <p className="m-0 px-3 py-6 text-center text-eu-ink-3 text-[length:var(--fs-12)]">{d.counts.open ? "Αυτός ο σωρός άδειασε — διάλεξε άλλον από πάνω." : d.counts.sent ? "Όλα όσα μας έστειλε έχουν σταλεί. Ρίξε το επόμενο αρχείο αριστερά." : "Ο φάκελος είναι άδειος — ρίξε το πρώτο αρχείο αριστερά."}</p>
+            : <div className="grid justify-items-center gap-2 px-3 py-6 text-center">
+                <p className="m-0 text-eu-ink text-[length:var(--fs-12)]">Το αρχείο «{d.deliveries[0].fileName}» ανέβηκε, αλλά δεν έχουμε πει ακόμη τι είναι η κάθε στήλη του.</p>
+                <p className="m-0 text-eu-ink-3 text-[length:var(--fs-11)]">Γίνεται μία φορά για κάθε προμηθευτή. Μόλις γίνει, τα προϊόντα του εμφανίζονται εδώ και τα επόμενα αρχεία του περνούν χωρίς ερώτηση.</p>
+                <a href="/admin/catalog/templates/xml" className={`rounded-lg border border-eu-line bg-white px-2 py-1 font-semibold text-eu-navy text-[length:var(--fs-11)] ${focusRing}`}>Πες τι είναι οι στήλες του →</a>
+              </div>
         )}
         {d.rows.length < d.counts.open && <p className="m-0 border-t border-eu-line-2 px-3 py-2 text-eu-ink-3 text-[length:var(--fs-11)]">Η λίστα δείχνει τα πρώτα {d.rows.length} από {d.counts.open.toLocaleString("el-GR")} — πρώτα όσα σε περιμένουν. Τα υπόλοιπα φεύγουν με το κουμπί, δεν χρειάζεται να τα δεις ένα-ένα.</p>}
       </section>

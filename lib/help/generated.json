@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-24T06:00:24.936Z",
+ "generatedAt": "2026-12-24T06:29:12.796Z",
  "routes": [
   {
    "route": "/admin",
@@ -1725,6 +1725,11 @@
    ],
    "changes": [
     {
+     "hash": "8b7f96d7",
+     "date": "2026-12-24T08:02:04+02:00",
+     "text": "Το αρχείο μπαίνει στον φάκελο του προμηθευτή, αντί να γίνεται τρίτη δουλειά"
+    },
+    {
      "hash": "099fb86e",
      "date": "2026-12-23T17:29:51+02:00",
      "text": "Εισαγωγή: επέκταση εγγύησης και οι δύο τιμές web από στήλη"
@@ -1768,14 +1773,9 @@
      "hash": "1cd477a7",
      "date": "2026-12-03T09:13:25+02:00",
      "text": "Επαναφορά παραγωγής στην έκδοση 80eec789 (πριν το Κέντρο εισαγωγής): ο server κόλλησε μετά το deploy"
-    },
-    {
-     "hash": "9a534b02",
-     "date": "2026-12-03T08:31:58+02:00",
-     "text": "Κέντρο εισαγωγής: το XML του scheduler χωρίς τα βαριά βήματα της οθόνης, όρια σώματος σε inspect/spec-ai, seen στην αντικατάσταση φωτογραφιών"
     }
    ],
-   "updatedAt": "2026-12-23T17:29:51+02:00",
+   "updatedAt": "2026-12-24T08:02:04+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates.kentro-d.jpg",
     "mobile": "/api/help-shot/catalog.templates.kentro-m.jpg"
@@ -3884,6 +3884,8 @@
     "suppliers.file",
     "suppliers.file.needs",
     "suppliers.file.stops",
+    "suppliers.source",
+    "suppliers.file.raw",
     "suppliers.file.product",
     "suppliers.refresh",
     "suppliers.summary",
@@ -6438,6 +6440,12 @@
  ],
  "recent": [
   {
+   "hash": "8b7f96d7",
+   "date": "2026-12-24T08:02:04+02:00",
+   "text": "Το αρχείο μπαίνει στον φάκελο του προμηθευτή, αντί να γίνεται τρίτη δουλειά",
+   "routes": []
+  },
+  {
    "hash": "ffc7a5e1",
    "date": "2026-12-24T07:10:11+02:00",
    "text": "Τα δύο κουτιά του οδηγού λένε ποια στήλη φταίει και τι να κάνεις",
@@ -6748,19 +6756,6 @@
    "hash": "865be953",
    "date": "2026-12-17T05:05:23+02:00",
    "text": "Προμηθευτές: «Νέα προϊόντα» στην πρόσκληση και πιο φιλική σελίδα εισόδου",
-   "routes": [
-    "/admin",
-    "/admin/catalog",
-    "/admin/catalog/templates",
-    "/admin/catalog/templates/xml",
-    "/admin/promithies",
-    "/admin/promithies/[id]"
-   ]
-  },
-  {
-   "hash": "27492ee5",
-   "date": "2026-12-16T20:48:58+02:00",
-   "text": "Διαχείριση Προμηθειών: φάκελοι φωτογραφιών, XML και απλός οδηγός",
    "routes": [
     "/admin",
     "/admin/catalog",
@@ -8780,6 +8775,12 @@
    "components/admin/promithies/FileDialog.tsx"
   ],
   "suppliers.file.stops": [
+   "components/admin/promithies/FileDialog.tsx"
+  ],
+  "suppliers.source": [
+   "components/admin/promithies/FileDialog.tsx"
+  ],
+  "suppliers.file.raw": [
    "components/admin/promithies/FileDialog.tsx"
   ],
   "suppliers.file.product": [

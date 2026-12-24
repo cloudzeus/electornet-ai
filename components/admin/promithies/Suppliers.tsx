@@ -11,7 +11,7 @@ import type { ItemLine } from "@/lib/suppliers/core";
 import type { FileRow, OverviewRow } from "@/lib/suppliers/overview";
 import type { Kind, Stage } from "@/lib/suppliers/overview-core";
 import { Contacts } from "./Contacts";
-import { FileDialog, type FileView } from "./FileDialog";
+import { FileDialog, SourcePreview, type FileView } from "./FileDialog";
 import { AskPreview } from "./AskPreview";
 import { LinkSupplier, type PickOne } from "./LinkSupplier";
 import { SupplierProducts } from "./SupplierProducts";
@@ -245,12 +245,24 @@ function Detail({ row, canWrite, canImport, dueDay, nonce }: { row: OverviewRow;
         </div>
         <div className="grid gap-2.5">
           <div data-help="suppliers.contacts"><p className={label}>Επαφές{row.phone ? ` · ${row.phone}` : ""}</p><Contacts supplierId={row.id} contacts={row.contacts} canWrite={canWrite} /></div>
-          <div><p className={label}>Πώς μας στέλνει</p><p className="m-0 text-eu-ink text-[length:var(--fs-11)]">{row.link}</p></div>
+          <div><p className={label}>Πώς μας στέλνει</p><p className="m-0 text-eu-ink text-[length:var(--fs-11)]">{row.link}</p>{row.feedId && <SourceEye feedId={row.feedId} via={row.via} name={row.name} />}</div>
           <div><p className={label}>Ιστορικό</p><p className="m-0 text-eu-ink text-[length:var(--fs-11)]">{row.requestId ? <Link href={`/admin/promithies/${row.requestId}`} className={`font-semibold text-eu-blue underline underline-offset-2 ${focusRing}`}>{row.history}</Link> : row.history}</p></div>
         </div>
       </div>
       </div>
     </div>
+  );
+}
+
+/** «Δες τι μας στέλνει»: η ίδια η πηγή ενός προμηθευτή που στέλνει μόνος του, χωρίς να χρειαστεί να ανοίξει ο οδηγός. */
+function SourceEye({ feedId, via, name }: { feedId: string; via: Via; name: string }) {
+  const [open, setOpen] = useState(false);
+  const what = via === "pim" ? "Keyvoto PIM" : "XML feed";
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={`mt-1 inline-flex items-center gap-1 font-semibold text-eu-blue text-[length:var(--fs-11)] underline-offset-2 hover:underline ${focusRing}`}><Eye className="size-3.5" aria-hidden />Δες τι μας στέλνει</button>
+      {open && <SourcePreview feedId={feedId} title={`${what} · ${name}`} sub="Η πηγή όπως τη διαβάζουμε, χωρίς τίποτα δικό μας πάνω της" onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -284,7 +296,7 @@ function Files({ files, canImport, link }: { files: FileRow[]; canImport: boolea
           <span className={`flex min-w-0 items-center gap-1.5 text-[length:var(--fs-11)] ${k.ink}`}><Icon className="size-3.5 shrink-0" aria-hidden /><span className="line-clamp-2 leading-tight text-eu-ink">{f.text}</span></span>
           {/* σταθερές στήλες: το μάτι, το «Ιστορικό» και το «Συνέχισε» πέφτουν το ένα κάτω από το άλλο σε όλες τις γραμμές */}
           <span className={`grid items-center justify-end gap-1.5 ${link ? "grid-cols-[1.5rem_auto_4.75rem_auto]" : "grid-cols-[1.5rem_auto_4.75rem]"}`}>
-            {f.ref.jobId || f.ref.draftId ? <button type="button" title="Δες ένα προϊόν όπως βγαίνει από το αρχείο" aria-label={`Δες ένα προϊόν από το ${f.name}`} onClick={() => setSel({ name: f.name, view: "product" })} className={icon}><Eye className="size-3.5" aria-hidden /></button> : <span />}
+            {f.ref.jobId || f.ref.draftId ? <button type="button" title="Δες το αρχείο όπως μας ήρθε, και ένα προϊόν όπως βγαίνει από αυτό" aria-label={`Δες το αρχείο ${f.name}`} onClick={() => setSel({ name: f.name, view: "raw" })} className={icon}><Eye className="size-3.5" aria-hidden /></button> : <span />}
             <button type="button" onClick={() => setSel({ name: f.name, view: "history" })} className={`${pill} min-h-6 gap-1 border-eu-line px-2 text-eu-ink-2 text-[length:var(--fs-10)]`}><History className="size-3" aria-hidden />Ιστορικό</button>
             {/* ό,τι τελείωσε δεν έχει επόμενο βήμα εδώ: το Κέντρο εισαγωγής ανοίγει από το παράθυρο */}
             {canImport && f.act.href?.includes("/templates/import") ? <Link href={f.act.href} className={`${pill} min-h-6 px-2.5 text-[length:var(--fs-10)]`}>{f.act.label}</Link> : <span />}

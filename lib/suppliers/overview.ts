@@ -100,6 +100,7 @@ export async function loadOverview(prices: boolean) {
     const flows = counts ? feedFlow(counts, name) : null;
     return {
       id: s.id, name: s.name, brands: s.gaps?.brands ?? [], via: s.via, phone: s.phone, contacts: s.contacts, ...verdict,
+      /** για την προεπισκόπηση «δες τι μας στέλνει»: XML ή Keyvoto */ feedId: feed?.id ?? null,
       under: [lacks.length ? `Ελλείψεις: ${lacks.join(" · ")}` : "", counts ? `Στο ${name}: ${num(counts.total)} είδη` : "", sent.length ? `Αρχεία εισαγωγής: ${num(sent.length)}` : ""].filter(Boolean).join(" · "),
       gap: s.gaps ? s.gaps.any : null, total: s.gaps?.products ?? 0, probs, problems: probs.reduce((a, p) => a + p.n, 0),
       // χωρίς σύνδεση και χωρίς ανοιχτό αίτημα, η εισαγωγή του είναι το αρχείο που ανέβασε κάποιος δικός μας
