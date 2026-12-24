@@ -1,4 +1,5 @@
 import "server-only";
+import { shouldRecheck } from "@/lib/catalog/xml-import/check-core";
 import { normPolicy } from "@/lib/catalog/xml-import/policy-core";
 import { db } from "@/lib/db";
 import { MAX_FEED_BYTES } from "@/lib/catalog/xml-import/download";
@@ -278,6 +279,25 @@ export interface RunResult {
  * Κατέβασμα → ανάγνωση → μετατροπές → diff → αποθήκευση. Καμία επαφή με SoftOne και κανένα κατέβασμα φωτογραφίας:
  * αυτά γίνονται στην ουρά εισαγωγής, αφού ο χρήστης ελέγξει τη λίστα.
  */
+/**
+ * **Κάθε τρέξιμο αφήνει πίσω του αδιάβαστες γραμμές.** Οι καινούργιες δεν έχουν έλεγχο και οι αλλαγμένες έχουν
+ * παλιό, οπότε μένουν έξω από κάθε εφαρμογή χωρίς να το λέει κανείς (στον ESTIA: έλεγχος 10/11, τρέξιμο 19/12,
+ * 472 γραμμές στον αέρα). Εδώ ο έλεγχος ξαναμπαίνει σε λειτουργία και ο scheduler («xml-feeds») τον συνεχίζει σε
+ * κομμάτια. Το `checkAt` ΔΕΝ αλλάζει: έτσι ρωτιούνται μόνο οι αδιάβαστες, όχι όλο το feed ξανά.
+ *
+ * Προϋπόθεση ο χρήστης να έχει τρέξει έλεγχο έστω μία φορά — η πολιτική ενημέρωσης και ο τρόπος τιμής είναι δικές
+ * του αποφάσεις και δεν τις παίρνουμε εμείς.
+ */
+async function recheckAfterRun(feedId: string, rows: number): Promise<void> {
+  if (!rows) return;
+  const f = await db.supplierFeed.findUnique({ where: { id: feedId }, select: { checkAt: true, checkStatus: true, updatePolicy: true } });
+  if (!f || !shouldRecheck({ rows, checkAt: f.checkAt, checkStatus: f.checkStatus, hasPolicy: !!f.updatePolicy })) return;
+  await db.supplierFeed.update({
+    where: { id: feedId },
+    data: { checkStatus: "running", checkMessage: `Ο έλεγχος ξεκίνησε μόνος του για ${rows.toLocaleString("el-GR")} ${rows === 1 ? "γραμμή που ήρθε ή άλλαξε" : "γραμμές που ήρθαν ή άλλαξαν"} σε αυτό το τρέξιμο.` },
+  });
+}
+
 export async function runFeed(feedId: string, source: FeedSource = storedOrDownload): Promise<RunResult> {
   const feed = await loadFeed(feedId);
   if (!feed.active) throw new UserError("Το feed αυτού του προμηθευτή είναι ανενεργό. Ενεργοποίησέ το από το πρώτο βήμα για να τρέξει.");
@@ -371,9 +391,11 @@ export async function runFeed(feedId: string, source: FeedSource = storedOrDownl
   for (let i = 0; i < toSkip.length; i += CHUNK) await db.supplierFeedItem.updateMany({ where: { id: { in: toSkip.slice(i, i + CHUNK) } }, data: { status: "skipped" } });
   for (let i = 0; i < toReview.length; i += CHUNK) await db.supplierFeedItem.updateMany({ where: { id: { in: toReview.slice(i, i + CHUNK) } }, data: { status: "review" } });
   // άλλαξε το payload → εκκρεμεί εφαρμογή (το «Εφαρμογή αλλαγών» / η αυτόματη ενημέρωση το περνούν σε SoftOne και eshop)
-  for (const c of changed) await db.supplierFeedItem.update({ where: { id: c.id }, data: { payload: c.payload, diff: "changed", problem: c.problem, status: c.status, pendingApply: true } });
+  // `checkedAt: null` γιατί άλλαξε το payload: ο προηγούμενος έλεγχος αφορούσε άλλα στοιχεία και δεν ισχύει πια.
+  for (const c of changed) await db.supplierFeedItem.update({ where: { id: c.id }, data: { payload: c.payload, diff: "changed", problem: c.problem, status: c.status, pendingApply: true, checkedAt: null } });
 
   await db.supplierFeed.update({ where: { id: feedId }, data: { lastRunAt: new Date(), lastCount: incoming.length } });
+  await recheckAfterRun(feedId, fresh.length + changed.length);
   return { total: rows.length, counts, problems, conflicts, skipped, webExcluded: webExcluded.size ? rows.filter((r) => r.diff !== "gone" && webExcluded.has(r.sku.trim())).length : 0 };
 }
 

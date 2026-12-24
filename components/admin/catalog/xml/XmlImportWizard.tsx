@@ -210,7 +210,7 @@ export function XmlImportWizard({ suppliers, brands, categories, units, marks, w
     if (!r) return;
     const s = await run("rerun", () => feedState(feedId));
     if (!s) return;
-    setNote(`${sourceNote(r.source)} ${r.counts.new} νέα, ${r.counts.changed} άλλαξαν, ${r.counts.same} ίδια, ${r.counts.gone} χάθηκαν${r.problems ? ` · ${r.problems} με πρόβλημα` : ""}${r.skipped ? ` · ${r.skipped} παραλείπονται` : ""}${r.conflicts ? ` · ${r.conflicts} συγκρούσεις με διορθώσεις σου` : ""}.`);
+    setNote(`${sourceNote(r.source)} ${r.counts.new} νέα, ${r.counts.changed} άλλαξαν, ${r.counts.same} ίδια, ${r.counts.gone} χάθηκαν${r.problems ? ` · ${r.problems} με πρόβλημα` : ""}${r.skipped ? ` · ${r.skipped} παραλείπονται` : ""}${r.conflicts ? ` · ${r.conflicts} συγκρούσεις με διορθώσεις σου` : ""}.${r.counts.new + r.counts.changed ? " Ο έλεγχος με SoftOne ξεκίνησε μόνος του για αυτές τις γραμμές και συνεχίζει στο παρασκήνιο." : ""}`);
     setFeed(s); setStep("list");
   };
 
