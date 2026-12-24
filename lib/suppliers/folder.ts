@@ -5,7 +5,7 @@ import { configForHeaders, UserError } from "@/lib/catalog/foreign-import/core";
 import { cfgOf, headerFor, isMapped } from "@/lib/catalog/xml-import/feed";
 import { deliveryInfo, feedSourceLabel, type FeedFormat } from "@/lib/catalog/xml-import/source-core";
 import { enqueue } from "@/lib/catalog/xml-import/queue";
-import { countReady, missingTally, NEED_LABEL, needCols, pickSend, rowState, sourceFor, topOf, valueOf, type FolderLine, type Need, type NeedCols } from "./folder-core";
+import { countReady, missingTally, pileOf, type Pile, NEED_LABEL, needCols, pickSend, rowState, sourceFor, topOf, valueOf, type FolderLine, type Need, type NeedCols } from "./folder-core";
 
 /**
  * **Ο φάκελος του προμηθευτή: τα δεδομένα.** Ένας προμηθευτής μπορεί να έχει ταυτόχρονα αρχεία, XML και PIM — ο φάκελος
@@ -134,6 +134,8 @@ async function openLines(feeds: FolderFeed[]): Promise<FolderLine[]> {
 }
 
 export interface FolderCounts {
+  /** πόσα προϊόντα σε κάθε σωρό — τα νούμερα των κουμπιών */
+  piles: Record<Pile, number>;
   /** γραμμές που περιμένουν τον χειριστή */
   open: number;
   /** το νούμερο του κουμπιού «Στείλε τα έτοιμα (N)» */
@@ -157,10 +159,13 @@ export async function folderCounts(supplierId: string): Promise<FolderCounts> {
   // Κάθε πηγή έχει δικές της στήλες, άρα μετριέται με τον δικό της χάρτη· τα αθροίσματα ενώνονται στο τέλος.
   const mine = (f: FolderFeed) => lines.filter((l) => l.feedId === f.id);
   const ready = feeds.reduce((n, f) => n + countReady(mine(f), f.cols), 0);
+  const piles = { ready: 0, category: 0, price: 0, new: 0, problem: 0, busy: 0 } as Record<Pile, number>;
+  for (const f of feeds) for (const l of mine(f)) piles[pileOf(rowState(l, f.cols))]++;
   const tally = new Map<Need, number>();
   if (!ready) for (const f of feeds) for (const [need, n] of missingTally(mine(f), f.cols)) tally.set(need, (tally.get(need) ?? 0) + n);
   const top = topOf(tally);
   return {
+    piles,
     open: lines.length,
     ready,
     sent,
@@ -218,6 +223,8 @@ export interface FolderRowDTO {
   softone: Mark;
   state: { label: string; tone: "good" | "bad" | "warn" | "mute" };
   missing: Need[];
+  /** σε ποιον σωρό ανήκει — ένας και μόνο ένας */
+  pile: Pile;
   /** "problem" = ο έλεγχος SoftOne δεν το περνά· "new" = νέο είδος που περιμένει έγκριση. */
   s1: "problem" | "new" | null;
   /** τι ακριβώς είπε ο έλεγχος, με τα λόγια του */
@@ -361,6 +368,7 @@ function dto(l: FolderLine, f: FolderFeed, sources: Record<string, { file: strin
       : st.sent ? { label: `Αλλαγή από ${sent}`, tone: "good" as const }
       : { label: "Έτοιμο για αποστολή", tone: "good" as const },
     missing: st.missing,
+    pile: pileOf(st),
     s1: st.s1 ?? null,
     why: st.s1 === "problem" ? l.s1Problem ?? null : null,
     ready: st.ready,

@@ -116,6 +116,28 @@ export function rowState(row: FolderRow, cols: NeedCols): RowState {
   return { ready: !busy && !blocked && !s1 && (!sent || !!row.pendingApply), sent, missing, s1 };
 }
 
+/**
+ * **Ο σωρός κάθε γραμμής.** Κάθε προϊόν ανήκει σε έναν και μόνο σωρό, και κάθε σωρός έχει μία κίνηση. Έτσι ο
+ * χειριστής βλέπει «τρία πράγματα να κάνω», όχι 2.900 γραμμές με φίλτρα.
+ */
+export type Pile = "ready" | "category" | "price" | "new" | "problem" | "busy";
+export const PILE: Record<Pile, { title: string; what: string }> = {
+  ready: { title: "Έτοιμα για αποστολή", what: "Δεν περιμένουν τίποτα — φεύγουν με ένα κουμπί." },
+  category: { title: "Χωρίς δική μας κατηγορία", what: "Η κατηγορία του προμηθευτή δεν δείχνει σε δική μας· χωρίς αυτήν δεν μπαίνουν στο site." },
+  price: { title: "Χωρίς τιμή", what: "Ούτε το αρχείο ούτε ο κατάλογος δίνει τιμή." },
+  new: { title: "Νέα είδη — θέλουν έγκριση", what: "Δεν υπάρχουν στο SoftOne· εγκρίνονται στην οθόνη των νέων ειδών." },
+  problem: { title: "Κολλάνε στον έλεγχο SoftOne", what: "Ο έλεγχος βρήκε κάτι άλλο· η γραμμή λέει τι." },
+  busy: { title: "Στην ουρά ή ήδη σταλμένα", what: "Δεν ζητούν τίποτα αυτή τη στιγμή." },
+};
+export function pileOf(st: RowState): Pile {
+  if (st.ready) return "ready";
+  if (st.missing.includes("category")) return "category";
+  if (st.missing.includes("price")) return "price";
+  if (st.s1 === "new") return "new";
+  if (st.s1 === "problem") return "problem";
+  return "busy";
+}
+
 /** Το πλήθος του «Στείλε τα έτοιμα (N)». */
 export const countReady = (rows: FolderRow[], cols: NeedCols): number =>
   rows.reduce((n, r) => n + (rowState(r, cols).ready ? 1 : 0), 0);

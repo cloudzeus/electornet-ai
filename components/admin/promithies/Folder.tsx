@@ -4,7 +4,7 @@ import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import { AlertTriangle, Check, FileSpreadsheet, Loader2, Send, Sparkles, Upload } from "lucide-react";
 import { folderAgain, mapCategoriesAction, mapCategoryAction, suggestCatsAction, saveManyAction, saveRowAction, sendReadyAction, uploadDelivery } from "@/app/admin/(shell)/promithies/promitheutes/[id]/actions";
 import { focusRing } from "@/components/synergaton/ui";
-import { NEED_LABEL, type Need } from "@/lib/suppliers/folder-core";
+import { NEED_LABEL, PILE, type Need, type Pile } from "@/lib/suppliers/folder-core";
 import type { FolderData, FolderRowDTO, Mark, StuckCat } from "@/lib/suppliers/folder";
 
 /**
@@ -49,9 +49,9 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
   const row = d.rows.find((r) => r.id === pick) ?? null;
   const feed = d.feeds.find((f) => f.id === row?.feedId) ?? null;
   const todo = useMemo(() => d.rows.filter((r) => !r.ready), [d.rows]);
-  const waiting = Math.max(0, d.counts.open - d.counts.ready);
-  // Με άδεια λίστα αναμονής δεν έχει νόημα να ανοίγει σε κενή οθόνη.
-  const [view, setView] = useState<"wait" | "ready" | "all" | "cats">(d.counts.open > d.counts.ready ? "wait" : "all");
+  // Η οθόνη ανοίγει στον μεγαλύτερο σωρό που ζητά κάτι — εκεί είναι η δουλειά.
+  const order = useMemo(() => (Object.entries(d.counts.piles) as [Pile, number][]).filter(([, n]) => n > 0).sort((a, b) => (a[0] === "ready" ? -1 : b[0] === "ready" ? 1 : b[1] - a[1])), [d.counts.piles]);
+  const [view, setView] = useState<Pile | "all" | "cats">(order.find(([k]) => k !== "ready" && k !== "busy")?.[0] ?? "all");
   const stuck = d.cats.reduce((n, c) => n + c.items, 0);
   const [picks, setPicks] = useState<Record<string, string>>({});
   // Πολλοί προμηθευτές γράφουν ήδη τις δικές μας διαδρομές («Σερβίρισμα > Ποτήρια»): αυτές ταιριάζουν χωρίς ερώτηση.
@@ -59,7 +59,7 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
     const byPath = new Map(d.catOptions.map((o) => [norm(o.path), o.id]));
     return d.cats.flatMap((c) => { const id = byPath.get(norm(c.value)); return id ? [{ feedId: c.feedId, value: c.value, categoryId: id, items: c.items }] : []; });
   }, [d.cats, d.catOptions]);
-  const shown = view === "all" ? d.rows : view === "ready" ? d.rows.filter((r) => r.ready) : view === "cats" ? [] : todo;
+  const shown = view === "all" ? d.rows : view === "cats" ? [] : d.rows.filter((r) => r.pile === view);
 
   const reload = async () => { const r = await folderAgain(d.supplier.id); if (!("error" in r)) setD(r); };
   const run = (what: () => Promise<{ error: string } | { text: string; keep?: boolean }>) => start(async () => {
@@ -85,6 +85,15 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
     if ("error" in r) return r;
     return { text: `Μπήκαν στην ουρά ${r.queued} προϊόντα.${r.notChosen ? ` ${r.notChosen} νέα είδη περιμένουν έγκριση στα «Νέα είδη» και δεν μπήκαν.` : ""} Τα υπόλοιπα σε περιμένουν εδώ.` };
   });
+
+  const small = `${ghost} min-h-7 shrink-0`;
+  // Η μία κίνηση κάθε σωρού. Όσοι δεν έχουν κουμπί (τιμή, ουρά) δουλεύονται γραμμή-γραμμή στη δεξιά στήλη.
+  const act: Partial<Record<Pile, React.ReactNode>> = {
+    ready: <button type="button" data-help="folder.send" className={`${primary} shrink-0`} disabled={busy} onClick={send}>{busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Send className="size-3.5" aria-hidden />}Στείλ&apos; τα τώρα</button>,
+    category: d.cats.length > 0 ? <button type="button" data-help="folder.cats" className={small} onClick={() => setView(view === "cats" ? "category" : "cats")}>{view === "cats" ? "Πίσω στη λίστα" : `Αντιστοίχισε ${d.cats.length} κατηγορίες`}</button> : undefined,
+    new: <a href="/admin/catalog/templates/xml" className={small}>Άνοιξε τα νέα είδη</a>,
+    problem: <a href="/admin/catalog/templates/xml" className={small}>Δες τον έλεγχο</a>,
+  };
 
   return (
     <div className="grid min-w-0 gap-3 xl:grid-cols-[15rem_minmax(0,1fr)_20rem]">
@@ -118,29 +127,30 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
 
       {/* ---------- μέση: τα προϊόντα ---------- */}
       <section className={panel} data-help="folder.list">
-        <div className="grid gap-2 border-b border-eu-line-2 px-3 py-2" data-help="folder.send">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="m-0 max-w-[70ch] text-eu-ink-2 text-[length:var(--fs-12)]">
-              {d.counts.ready > 0
-                ? <><b className={num}>{d.counts.ready.toLocaleString("el-GR")} προϊόντα</b> δεν περιμένουν τίποτα — στείλ&apos; τα τώρα.{waiting ? ` Τα άλλα ${waiting.toLocaleString("el-GR")} θέλουν κάτι από σένα.` : ""}</>
-                : d.counts.open === 0 ? "Ο φάκελος είναι καθαρός — τίποτα δεν περιμένει." : d.counts.top ? d.counts.top.text : "Τίποτα δεν είναι έτοιμο για αποστολή."}
-            </p>
-            {canWrite && d.counts.ready > 0 && <button type="button" className={primary} disabled={busy} onClick={send}>{busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Send className="size-3.5" aria-hidden />}Στείλε τα έτοιμα ({d.counts.ready.toLocaleString("el-GR")})</button>}
-          </div>
-          {d.cats.length > 0 && (
-            <div data-help="folder.cats" className="grid gap-1 rounded-lg border border-[#e6c47a] bg-[#fdf3e1] px-2 py-1.5">
-              <p className="m-0 text-[#6b4a0f] text-[length:var(--fs-11)]">
-                <b className={num}>{stuck.toLocaleString("el-GR")} προϊόντα</b> δεν έχουν δική μας κατηγορία: {d.cats.length === 1 ? "μία κατηγορία του προμηθευτή" : `${d.cats.length} κατηγορίες του προμηθευτή`} δεν δείχνουν πουθενά. Χωρίς κατηγορία δεν μπαίνουν στο site — πες το μία φορά ανά κατηγορία και φεύγουν όλα μαζί.
-              </p>
-              <button type="button" onClick={() => setView(view === "cats" ? "wait" : "cats")} className={`justify-self-start rounded-lg border border-[#c9a44c] bg-white px-2 py-0.5 font-semibold text-[#6b4a0f] text-[length:var(--fs-11)] ${focusRing}`}>{view === "cats" ? "Πίσω στη λίστα" : `Δες τις ${d.cats.length} και αντιστοίχισέ τες`}</button>
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-1">
-            {([["wait", `Με περιμένουν (${waiting.toLocaleString("el-GR")})`], ["ready", `Έτοιμα (${d.counts.ready.toLocaleString("el-GR")})`], ["all", "Όλα"]] as const).map(([k, t]) => (
-              <button key={k} type="button" onClick={() => setView(k)} className={`rounded-full px-2 py-0.5 text-[length:var(--fs-11)] ${focusRing} ${view === k ? "bg-eu-navy text-white" : "border border-eu-line bg-white text-eu-ink-2 hover:bg-eu-surface"}`}>{t}</button>
-            ))}
-            <span className={`ml-auto ${num} ${hint}`}>{d.counts.sent.toLocaleString("el-GR")} στάλθηκαν{d.counts.problems ? ` · ${d.counts.problems} με πρόβλημα` : ""}</span>
-          </div>
+        <div className="grid gap-2 border-b border-eu-line-2 px-3 py-2" data-help="folder.piles">
+          <p className="m-0 max-w-[70ch] text-eu-ink-2 text-[length:var(--fs-12)]">
+            {d.counts.open === 0 ? "Ο φάκελος είναι καθαρός — τίποτα δεν περιμένει." : <>Τα <b className={num}>{d.counts.open.toLocaleString("el-GR")}</b> προϊόντα του φακέλου χωρίζονται σε {order.length === 1 ? "έναν σωρό" : `${order.length} σωρούς`}. Κάθε σωρός θέλει μία κίνηση.</>}
+          </p>
+          <ul className="m-0 grid list-none gap-1 p-0">
+            {order.map(([k, n]) => {
+              const on = view === k;
+              return (
+                <li key={k}>
+                  <div className={`flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1.5 ${on ? "border-eu-navy bg-eu-chip" : "border-eu-line bg-white"}`}>
+                    <button type="button" onClick={() => setView(on ? "all" : k)} className={`flex min-w-0 flex-1 items-baseline gap-2 text-left ${focusRing}`} aria-pressed={on}>
+                      <b className={`${num} text-eu-ink text-[length:var(--fs-14)]`}>{n.toLocaleString("el-GR")}</b>
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-eu-ink-2 text-[length:var(--fs-12)] leading-tight">{PILE[k].title}</span>
+                        <span className="block text-eu-muted text-[length:var(--fs-10)]">{PILE[k].what}</span>
+                      </span>
+                    </button>
+                    {canWrite && act[k]}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className={`m-0 ${num} ${hint}`}>{d.counts.sent.toLocaleString("el-GR")} στάλθηκαν ως τώρα{d.counts.problems ? ` · ${d.counts.problems} με πρόβλημα αρχείου` : ""}</p>
         </div>
         {msg && <p className={`m-0 flex items-start gap-1.5 border-b border-eu-line-3 px-3 py-2 text-[length:var(--fs-11)] ${msg.tone === "bad" ? "text-[#b3261e]" : "text-eu-green"}`}>{msg.tone === "bad" ? <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> : <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />}{msg.text}</p>}
         {view === "cats" ? (
@@ -199,7 +209,7 @@ export function Folder({ data, canWrite }: { data: FolderData; canWrite: boolean
             </table>
           </div>
         ) : (
-          <p className="m-0 px-3 py-6 text-center text-eu-ink-3 text-[length:var(--fs-12)]">{view === "wait" && d.counts.ready ? "Τίποτα δεν σε περιμένει — όλα είναι έτοιμα για αποστολή." : view === "ready" ? "Κανένα έτοιμο ακόμη σε αυτή τη λίστα." : d.counts.sent ? "Όλα όσα μας έστειλε έχουν σταλεί. Ρίξε το επόμενο αρχείο αριστερά." : "Ο φάκελος είναι άδειος — ρίξε το πρώτο αρχείο αριστερά."}</p>
+          <p className="m-0 px-3 py-6 text-center text-eu-ink-3 text-[length:var(--fs-12)]">{d.counts.open ? "Αυτός ο σωρός άδειασε — διάλεξε άλλον από πάνω." : d.counts.sent ? "Όλα όσα μας έστειλε έχουν σταλεί. Ρίξε το επόμενο αρχείο αριστερά." : "Ο φάκελος είναι άδειος — ρίξε το πρώτο αρχείο αριστερά."}</p>
         )}
         {d.rows.length < d.counts.open && <p className="m-0 border-t border-eu-line-2 px-3 py-2 text-eu-ink-3 text-[length:var(--fs-11)]">Η λίστα δείχνει τα πρώτα {d.rows.length} από {d.counts.open.toLocaleString("el-GR")} — πρώτα όσα σε περιμένουν. Τα υπόλοιπα φεύγουν με το κουμπί, δεν χρειάζεται να τα δεις ένα-ένα.</p>}
       </section>

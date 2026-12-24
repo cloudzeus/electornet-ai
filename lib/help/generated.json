@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-23T20:01:26.591Z",
+ "generatedAt": "2026-12-24T04:33:03.373Z",
  "routes": [
   {
    "route": "/admin",
@@ -3637,6 +3637,11 @@
    ],
    "changes": [
     {
+     "hash": "11b73109",
+     "date": "2026-12-23T22:01:26+02:00",
+     "text": "Φάκελος: η οθόνη λέει γιατί κολλάει και πού πατάς για να ξεκολλήσει"
+    },
+    {
      "hash": "b8da684f",
      "date": "2026-12-23T21:49:13+02:00",
      "text": "Φάκελος προμηθευτή: μία οθόνη, ένα κουμπί που λέει αλήθεια"
@@ -3680,14 +3685,9 @@
      "hash": "3e07a5dd",
      "date": "2026-12-21T08:40:54+02:00",
      "text": "Αίτημα προμηθευτή: βλέπεις πρώτα τι θα φύγει, σε παράθυρο"
-    },
-    {
-     "hash": "f05f99ab",
-     "date": "2026-12-19T18:37:36+02:00",
-     "text": "Αρχεία χωρίς προμηθευτή: στις ίδιες «Ενέργειες…» και η διαγραφή του αρχείου"
     }
    ],
-   "updatedAt": "2026-12-23T21:49:13+02:00",
+   "updatedAt": "2026-12-23T22:01:26+02:00",
    "shots": {}
   },
   {
@@ -3975,13 +3975,19 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [
-    "folder.deliveries",
-    "folder.list",
     "folder.send",
     "folder.cats",
+    "folder.deliveries",
+    "folder.list",
+    "folder.piles",
     "folder.fix"
    ],
    "changes": [
+    {
+     "hash": "11b73109",
+     "date": "2026-12-23T22:01:26+02:00",
+     "text": "Φάκελος: η οθόνη λέει γιατί κολλάει και πού πατάς για να ξεκολλήσει"
+    },
     {
      "hash": "b8da684f",
      "date": "2026-12-23T21:49:13+02:00",
@@ -4023,7 +4029,7 @@
      "text": "Keyvoto PIM: ο ίδιος οδηγός αντιστοίχισης με τα XML feeds"
     }
    ],
-   "updatedAt": "2026-12-23T21:49:13+02:00",
+   "updatedAt": "2026-12-23T22:01:26+02:00",
    "shots": {}
   },
   {
@@ -6451,6 +6457,17 @@
  ],
  "recent": [
   {
+   "hash": "11b73109",
+   "date": "2026-12-23T22:01:26+02:00",
+   "text": "Φάκελος: η οθόνη λέει γιατί κολλάει και πού πατάς για να ξεκολλήσει",
+   "routes": [
+    "/admin",
+    "/admin/promithies",
+    "/admin/promithies/promitheutes",
+    "/admin/promithies/promitheutes/[id]"
+   ]
+  },
+  {
    "hash": "b8da684f",
    "date": "2026-12-23T21:49:13+02:00",
    "text": "Φάκελος προμηθευτή: μία οθόνη, ένα κουμπί που λέει αλήθεια",
@@ -6776,12 +6793,6 @@
     "/admin",
     "/admin/cms/slides"
    ]
-  },
-  {
-   "hash": "16b0d5e9",
-   "date": "2026-12-15T13:51:32+02:00",
-   "text": "PDF καταλόγου: από 39 MB σε 2,3 MB",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -8792,16 +8803,19 @@
   "suppliers.fix-specs": [
    "components/admin/promithies/FixSteps.tsx"
   ],
+  "folder.send": [
+   "components/admin/promithies/Folder.tsx"
+  ],
+  "folder.cats": [
+   "components/admin/promithies/Folder.tsx"
+  ],
   "folder.deliveries": [
    "components/admin/promithies/Folder.tsx"
   ],
   "folder.list": [
    "components/admin/promithies/Folder.tsx"
   ],
-  "folder.send": [
-   "components/admin/promithies/Folder.tsx"
-  ],
-  "folder.cats": [
+  "folder.piles": [
    "components/admin/promithies/Folder.tsx"
   ],
   "folder.fix": [
