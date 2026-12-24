@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-24T04:52:00.056Z",
+ "generatedAt": "2026-12-24T04:59:05.892Z",
  "routes": [
   {
    "route": "/admin",
@@ -1451,6 +1451,11 @@
    ],
    "changes": [
     {
+     "hash": "6c45c2d9",
+     "date": "2026-12-24T06:52:19+02:00",
+     "text": "Templates & excel: τρία κανάλια με ζωντανά νούμερα αντί για έξι ισότιμες κάρτες"
+    },
+    {
      "hash": "099fb86e",
      "date": "2026-12-23T17:29:51+02:00",
      "text": "Εισαγωγή: επέκταση εγγύησης και οι δύο τιμές web από στήλη"
@@ -1494,14 +1499,9 @@
      "hash": "168315b9",
      "date": "2026-12-03T03:39:52+02:00",
      "text": "Templates & excel → «Εισαγωγή»: αρχείο προμηθευτή (Excel/CSV) ή λίστα κωδικών δεν βγάζει πια σφάλμα"
-    },
-    {
-     "hash": "01d34e4d",
-     "date": "2026-12-02T19:43:50+02:00",
-     "text": "Κέντρο εισαγωγής, βήμα «Στήλες»: διορθώσεις ελέγχου (μονάδα ρητά, Διαστάσεις στο κελί, χαρακτηριστικά ως στόχοι, μνήμη μόνο με επιβεβαίωση)"
     }
    ],
-   "updatedAt": "2026-12-23T17:29:51+02:00",
+   "updatedAt": "2026-12-24T06:52:19+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates-d.jpg",
     "mobile": "/api/help-shot/catalog.templates-m.jpg"
@@ -1967,6 +1967,7 @@
     "xml.list.pick",
     "xml.list.progress",
     "xml.list.rows",
+    "xml.state",
     "xml.steps",
     "xml.supplier",
     "xml.supplier.feed",
@@ -6464,6 +6465,16 @@
  ],
  "recent": [
   {
+   "hash": "6c45c2d9",
+   "date": "2026-12-24T06:52:19+02:00",
+   "text": "Templates & excel: τρία κανάλια με ζωντανά νούμερα αντί για έξι ισότιμες κάρτες",
+   "routes": [
+    "/admin",
+    "/admin/catalog",
+    "/admin/catalog/templates"
+   ]
+  },
+  {
    "hash": "0b8ac519",
    "date": "2026-12-24T06:40:55+02:00",
    "text": "Οι συνδέσεις στον ίδιο φάκελο: «Τράβα τα νέα», και η λίστα XML δείχνει μόνο όσους έχουν",
@@ -6795,12 +6806,6 @@
    "hash": "f6d81bb6",
    "date": "2026-12-16T10:34:29+02:00",
    "text": "Ερμής: κάθε προϊόν λέει «για ποιον είναι», με τα λόγια του πελάτη",
-   "routes": []
-  },
-  {
-   "hash": "40d383b1",
-   "date": "2026-12-16T06:33:52+02:00",
-   "text": "Ερμής: στο ευρετήριο μπαίνουν τα σετ, η αναζήτηση μόνο στα πωλήσιμα",
    "routes": []
   }
  ],
@@ -8271,6 +8276,9 @@
   ],
   "xml.list.rows": [
    "components/admin/catalog/xml/ReviewList.tsx"
+  ],
+  "xml.state": [
+   "components/admin/catalog/xml/XmlImportWizard.tsx"
   ],
   "xml.steps": [
    "components/admin/catalog/xml/XmlImportWizard.tsx"

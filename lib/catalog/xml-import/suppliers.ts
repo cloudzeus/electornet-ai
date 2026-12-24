@@ -51,7 +51,7 @@ export interface SupplierListItem {
   code: string;
   name: string;
   afm: string | null;
-  feed: { id: string; url: string; lastRunAt: Date | null; lastCount: number | null; active: boolean; mapped: boolean; schedule: unknown; minFetchMin: number; lastAutoAt: Date | null } | null;
+  feed: { id: string; url: string; lastRunAt: Date | null; lastCount: number | null; active: boolean; mapped: boolean; schedule: unknown; minFetchMin: number; lastAutoAt: Date | null; checkAt: Date | null } | null;
 }
 
 /**
@@ -64,7 +64,7 @@ export async function listSuppliers(q = "", format: FeedFormat = "xml"): Promise
     select: {
       id: true, s1Trdr: true, code: true, name: true, afm: true,
       // μόνο το feed ΑΥΤΗΣ της πηγής: ο προμηθευτής μπορεί να έχει και XML και Keyvoto
-      feeds: { where: { format }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, url: true, lastRunAt: true, lastCount: true, active: true, config: true, schedule: true, minFetchMin: true, lastAutoAt: true } },
+      feeds: { where: { format }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, url: true, lastRunAt: true, lastCount: true, active: true, config: true, schedule: true, minFetchMin: true, lastAutoAt: true, checkAt: true } },
     },
   });
   return all
@@ -73,7 +73,7 @@ export async function listSuppliers(q = "", format: FeedFormat = "xml"): Promise
       const f = feeds[0];
       // «mapped» = έχει περάσει η αντιστοίχιση· feed που σώθηκε από το βήμα ① έχει μόνο διεύθυνση.
       const mapped = !!f && ((f.config as { headers?: string[] } | null)?.headers ?? []).length > 0;
-      return { ...s, feed: f ? { id: f.id, url: f.url, lastRunAt: f.lastRunAt, lastCount: f.lastCount, active: f.active, mapped, schedule: f.schedule, minFetchMin: f.minFetchMin, lastAutoAt: f.lastAutoAt } : null };
+      return { ...s, feed: f ? { id: f.id, url: f.url, lastRunAt: f.lastRunAt, lastCount: f.lastCount, active: f.active, mapped, schedule: f.schedule, minFetchMin: f.minFetchMin, lastAutoAt: f.lastAutoAt, checkAt: f.checkAt } : null };
     });
 }
 
@@ -89,6 +89,20 @@ export async function supplierCards(q = "", limit = 60, format: FeedFormat = "xm
     : [];
   const byFeed = new Map(counts.map((c) => [c.feedId, c._count._all]));
   const pend = new Map(await Promise.all(feedIds.map(async (id) => [id, await countPendingApply(id)] as const)));
+  // Πού βρίσκονται οι γραμμές κάθε feed: μία ομαδοποίηση για όλα, ώστε η κάρτα να δείχνει τι περιμένει ποιον.
+  const byStatus = feedIds.length
+    ? await db.supplierFeedItem.groupBy({ by: ["feedId", "s1Status", "status"], where: { feedId: { in: feedIds } }, _count: { _all: true } })
+    : [];
+  const tallyOf = (id: string, checkAt: Date | null) => {
+    const mine = byStatus.filter((g) => g.feedId === id), n = (f: (g: (typeof byStatus)[number]) => boolean) => mine.filter(f).reduce((a, g) => a + g._count._all, 0);
+    return {
+      problem: n((g) => g.status !== "skipped" && g.s1Status === "problem"),
+      fresh: n((g) => g.status !== "skipped" && g.s1Status === "new"),
+      // «αδιάβαστο» = δεν πέρασε από τον τελευταίο έλεγχο· χωρίς έλεγχο καθόλου, όλες οι μη παραλειπόμενες είναι αδιάβαστες
+      unchecked: checkAt ? n((g) => g.status !== "skipped" && !g.s1Status) : n((g) => g.status !== "skipped"),
+      skipped: n((g) => g.status === "skipped"),
+    };
+  };
   const now = new Date();
   return list
     .map((s) => ({
@@ -101,6 +115,7 @@ export async function supplierCards(q = "", limit = 60, format: FeedFormat = "xm
             schedule, minFetchMin: s.feed.minFetchMin, lastAutoAt: s.feed.lastAutoAt?.toISOString() ?? null,
             nextAt: s.feed.active && s.feed.mapped ? feedNext(schedule, s.feed.lastAutoAt, now)?.toISOString() ?? null : null,
             pending: pend.get(s.feed.id) ?? 0,
+            tally: tallyOf(s.feed.id, s.feed.checkAt ?? null),
           };
         })()
         : null,

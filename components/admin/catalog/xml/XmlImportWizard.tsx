@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Database, FileCode2, Link2, List, Loader2, Play, Power, RefreshCw, Rewind, Save, Search, Settings2, Sparkles, Truck } from "lucide-react";
 import type { PickOpt } from "@/components/admin/catalog/OptionPicker";
@@ -62,6 +63,50 @@ const date = (s: string | null) => (s ? new Date(s).toLocaleString("el-GR", { da
  * Ένας προμηθευτής που έχει ήδη τρέξει **δεν περνά από την αντιστοίχιση**: είναι αποθηκευμένη, άρα το «Νέο τρέξιμο»
  * πηδά στη λίστα χωρίς καμία κλήση AI.
  */
+/**
+ * **Πού βρίσκονται τα προϊόντα του feed, και τι περιμένει ποιον.** Η κάρτα έλεγε μόνο «3.173 προϊόντα στη λίστα» και
+ * «Εφαρμογή αλλαγών (89)»: τα υπόλοιπα 3.084 κάθονταν χωρίς κανείς να μάθει γιατί. Εδώ φαίνονται όλα τα σύνολα και,
+ * από κάτω, η επόμενη κίνηση με τα λόγια της — πρώτα ο έλεγχος, μετά οι κατηγορίες, μετά τα νέα είδη.
+ */
+function FeedState({ feed, supplierId, onCheck, onList, disabled }: { feed: NonNullable<SupplierCard["feed"]>; supplierId: string; onCheck: () => void; onList: () => void; disabled: boolean }) {
+  const t = feed.tally, n = (x: number) => x.toLocaleString("el-GR");
+  const parts = [
+    feed.pending ? { k: "ready", text: `${n(feed.pending)} έτοιμα για εφαρμογή` } : null,
+    t.problem ? { k: "problem", text: `${n(t.problem)} χωρίς web κατηγορία στο SoftOne` } : null,
+    t.fresh ? { k: "fresh", text: `${n(t.fresh)} νέα είδη για έγκριση` } : null,
+    t.unchecked ? { k: "unchecked", text: `${n(t.unchecked)} δεν έχουν ελεγχθεί` } : null,
+    t.skipped ? { k: "skipped", text: `${n(t.skipped)} παραλείπονται` } : null,
+  ].filter((x): x is { k: string; text: string } => !!x);
+  if (!parts.length) return null;
+  const next = t.unchecked
+    ? { text: `Ήρθαν ${n(t.unchecked)} γραμμές που δεν πέρασαν ποτέ από τον έλεγχο — μέχρι να τρέξει, δεν ξέρουμε αν υπάρχουν στο SoftOne ούτε τι θα αλλάξουν.`, label: "Τρέξε τον έλεγχο με SoftOne", go: onCheck }
+    : t.problem
+      ? { text: `${n(t.problem)} είδη κολλάνε στο ίδιο: η κατηγορία του προμηθευτή δεν δείχνει σε δική μας, οπότε δεν μπαίνουν στο site.`, label: "Άνοιξε τον φάκελο του προμηθευτή", go: null }
+      : feed.pending
+        ? { text: `${n(feed.pending)} υπάρχοντα είδη περιμένουν να πάρουν τα στοιχεία του feed.`, label: "Άνοιξε τη λίστα", go: onList }
+        : t.fresh
+          ? { text: `${n(t.fresh)} είδη δεν υπάρχουν στο SoftOne και περιμένουν έγκριση.`, label: "Άνοιξε τη λίστα", go: onList }
+          : null;
+  return (
+    <div data-help="xml.state" className="grid gap-2 rounded-xl border border-eu-line bg-eu-surface/60 p-3 min-w-0">
+      <span className="font-bold text-eu-ink text-[length:var(--fs-14)]">Πού βρίσκονται τα προϊόντα του</span>
+      <ul className="m-0 flex flex-wrap gap-1.5 p-0 list-none">
+        {parts.map((p) => (
+          <li key={p.k} className={`rounded-full px-2 py-0.5 text-[length:var(--fs-12)] tabular-nums ${p.k === "ready" ? "bg-eu-chip text-eu-navy font-bold" : p.k === "skipped" ? "bg-white text-eu-muted border border-eu-line" : "bg-eu-yellow/30 text-eu-ink"}`}>{p.text}</li>
+        ))}
+      </ul>
+      {next && (
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <p className="m-0 min-w-0 flex-[1_1_18rem] text-eu-ink-3 text-[length:var(--fs-13)]">{next.text}</p>
+          {next.go
+            ? <button type="button" className={secondary} disabled={disabled} onClick={next.go}>{next.label} <ArrowRight className="size-4" aria-hidden /></button>
+            : <Link href={`/admin/promithies/promitheutes/${supplierId}`} className={secondary}>{next.label} <ArrowRight className="size-4" aria-hidden /></Link>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function XmlImportWizard({ suppliers, brands, categories, units, marks, writeOn, canErp, source = "xml", settings, start }: {
   /** από δοκιμή προμηθευτή: ο προμηθευτής διαλεγμένος και η διεύθυνση γραμμένη, χωρίς τίποτα αποθηκευμένο ακόμη */
   start?: { supplierId: string; url: string };
@@ -458,6 +503,7 @@ export function XmlImportWizard({ suppliers, brands, categories, units, marks, w
                           </label>
                         )}
 
+                        {s.feed?.mapped && <FeedState feed={s.feed} supplierId={s.id} onCheck={() => toRemap(s.feed!.id)} onList={() => openList(s.feed!.id)} disabled={working} />}
                         {s.feed?.mapped && <FeedSchedulePanel key={`${s.feed.id}-${JSON.stringify(s.feed.schedule)}`} feed={s.feed} disabled={working} onChanged={(n) => { setNote(n); void refresh(s.id); }} />}
                         {s.feed?.mapped && <AvailMapPanel feedId={s.feed.id} disabled={working} onSaved={setNote} />}
 

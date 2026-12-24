@@ -37,6 +37,11 @@ export interface SupplierCard {
     schedule: FeedSchedule; minFetchMin: number; lastAutoAt: string | null; nextAt: string | null;
     /** υπάρχοντα είδη με αλλαγές που δεν έχουν περάσει σε SoftOne / eshop */
     pending: number;
+    /**
+     * **Πού βρίσκονται οι γραμμές της λίστας**, ώστε η κάρτα να λέει τι περιμένει ποιον. Χωρίς αυτό ο χειριστής
+     * έβλεπε «3.173 προϊόντα» και «Εφαρμογή αλλαγών (89)» και δεν μάθαινε ποτέ ότι τα υπόλοιπα κάθονται.
+     */
+    tally: { problem: number; fresh: number; unchecked: number; skipped: number };
   } | null;
 }
 
