@@ -4,16 +4,17 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, EyeOff, Loader2, PenLine, Plus } from "lucide-react";
 import { ImportWizard } from "@/components/data-import/ImportWizard";
 import { FileDrop } from "@/components/data-import/FileDrop";
-import { DetectedFileCard } from "@/components/data-import/DetectedFileCard";
 import { IntentPicker, type IntentOption } from "@/components/data-import/IntentPicker";
 import { EnrichSources } from "@/components/data-import/EnrichSources";
 import { BTN } from "@/components/data-import/tokens";
 import { Button } from "@/components/ui/button";
 import { suggestIntent, type FileKind } from "@/lib/data-import/detect";
-import { detectedCard, hubTarget, HUB_MAX_MB, type HubIntent } from "@/lib/catalog/import-hub/hub-core";
+import { detectedCard, hubTarget, HUB_MAX_MB, RULE, type HubIntent } from "@/lib/catalog/import-hub/hub-core";
 import { handOff } from "@/lib/catalog/import-hub/hub-file";
+import { FilePanel } from "@/components/admin/catalog/import-hub/FilePanel";
+import type { WhoDTO } from "@/lib/catalog/import-hub/who";
 
-type Inspected = { file: File; kind: FileKind; savedMapping: { id: string; name: string } | null };
+type Inspected = { file: File; kind: FileKind; savedMapping: { id: string; name: string } | null; who: WhoDTO | null };
 
 /** Τα βήματα όπως θα τα δει ο χρήστης μέχρι το τέλος, ανάλογα με το αρχείο και τον σκοπό (τα επόμενα είναι στον οδηγό που ακολουθεί). */
 const stepsOf = (k: FileKind | null, intent: HubIntent): string[] =>
@@ -48,7 +49,7 @@ export function ImportHub() {
       const r = await fetch("/api/admin/catalog/import-hub/inspect", { method: "POST", body });
       const j = await r.json().catch(() => ({ error: "Η ανάγνωση του αρχείου απέτυχε." }));
       if (!r.ok) throw new Error(j.error ?? "Η ανάγνωση του αρχείου απέτυχε.");
-      setGot({ file, kind: j.kind, savedMapping: j.savedMapping ?? null });
+      setGot({ file, kind: j.kind, savedMapping: j.savedMapping ?? null, who: j.who ?? null });
       setIntent(suggestIntent(j.kind));
     } catch (e) { setErr((e as Error).message || "Η σύνδεση διακόπηκε — ξαναδοκίμασε."); } finally { setBusy(null); }
   };
@@ -64,14 +65,14 @@ export function ImportHub() {
   const card = got ? detectedCard(got.kind, got.savedMapping) : null;
   const isTemplate = kind === "template";
   const options: IntentOption<HubIntent>[] = [
-    { value: "upsert", icon: <Plus />, title: "Νέα και συμπλήρωση", text: isTemplate ? "Δημιουργεί στο SoftOne και στο eshop όσα δεν υπάρχουν. Στα υπάρχοντα γράφει ό,τι άλλαξες στο αρχείο." : "Δημιουργεί στο SoftOne και στο eshop όσα δεν υπάρχουν πουθενά. Στα υπάρχοντα συμπληρώνει μόνο τα κενά." },
-    { value: "fill", icon: <PenLine />, title: "Μόνο συμπλήρωση υπαρχόντων", text: "Δεν δημιουργεί κανένα είδος. Συμπληρώνει όσα υπάρχουν ήδη στο SoftOne, μαζί με όσα λείπουν για να φανούν στο eshop· τα υπόλοιπα μένουν εκτός, ως «δεν υπάρχει»." },
+    { value: "upsert", icon: <Plus />, title: "Νέα και συμπλήρωση", text: RULE },
+    { value: "fill", icon: <PenLine />, title: "Μόνο συμπλήρωση", text: "Δεν δημιουργεί κανένα προϊόν. Συμπληρώνει μόνο τα άδεια πεδία σε όσα υπάρχουν ήδη στο SoftOne. Όσα δεν υπάρχουν μένουν εκτός." },
     { value: "deactivate", icon: <EyeOff />, title: "Απενεργοποίηση", text: "Βγάζει από το eshop τα είδη του αρχείου. Δεν διαγράφει τίποτα· πρώτα βλέπεις ποιο είναι κάθε είδος και διαλέγεις αν φεύγει μόνο από το eshop ή και από το SoftOne.",
       ...(kind && kind !== "keys" ? { warn: "Συνήθως γίνεται με λίστα κωδικών, όχι με τιμοκατάλογο" } : {}) },
   ];
   const why = kind === "keys"
     ? "Προτείνω «Απενεργοποίηση», γιατί το αρχείο έχει μόνο κωδικούς, χωρίς περιγραφή ή τιμή."
-    : "Προτείνω «Νέα και συμπλήρωση»: όσα δεν βρεθούν στο SoftOne δημιουργούνται και τα υπάρχοντα συμπληρώνονται. Τι ακριβώς θα γίνει σε κάθε γραμμή το βλέπεις στην προεπισκόπηση, πριν γραφτεί οτιδήποτε.";
+    : "Προτείνω «Νέα και συμπλήρωση». Τι ακριβώς θα γίνει σε κάθε γραμμή το βλέπεις στην προεπισκόπηση, πριν γραφτεί οτιδήποτε.";
   const nextLabel = intent === "deactivate" ? "Συνέχεια: τι βρήκα" : isTemplate ? "Συνέχεια: έλεγχος αρχείου" : "Συνέχεια: στήλες";
 
   return (
@@ -82,11 +83,11 @@ export function ImportHub() {
       {step === 0 ? (
         <>
           <div data-help="hub.upload"><FileDrop onFile={inspect} maxMb={HUB_MAX_MB} busy={busy === "inspect"} fileName={got?.file.name} error={err} /></div>
+          {/* Τι είναι, ποιος το στέλνει, τι θα γίνει — μαζί: ένα αρχείο ανά προμηθευτή, όχι τρίτη δουλειά για τα ίδια προϊόντα. */}
           {got && card && (
-            <div data-help="hub.detected" className="max-w-[40rem]">
-              <DetectedFileCard kind={got.kind.kind} title={card.title} meta={card.meta} memory={card.memory} checks={card.checks} next={card.next}
-                onContinue={() => (media ? go() : setStep(1))} onReject={() => { setGot(null); setErr(null); }} rejectLabel="Δεν είναι αυτό: άλλο αρχείο" />
-            </div>
+            <FilePanel file={got.file} title={card.title} meta={card.meta} memory={card.memory} checks={card.checks} next={card.next} who={got.who}
+              continueLabel={media ? "Συνέχεια: έλεγχος αρχείου" : "Συνέχεια"}
+              onContinue={() => (media ? go() : setStep(1))} onReject={() => { setGot(null); setErr(null); }} />
           )}
         </>
       ) : (

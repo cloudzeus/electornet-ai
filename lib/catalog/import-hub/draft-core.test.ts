@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draftProgress, parseDraftBody, resumeStep, recToArr, recToSet, toSet, ago, latestAppliedAfter } from "./draft-core";
+import { byFile, draftProgress, parseDraftBody, resumeStep, recToArr, recToSet, toSet, ago, latestAppliedAfter } from "./draft-core";
 
 test("resumeStep: 4–5 ανοίγουν στο 3 (θέλουν νέα προεπισκόπηση)", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 0, 9].map(resumeStep), [1, 2, 3, 3, 3, 1, 3]);
@@ -48,4 +48,18 @@ test("latestAppliedAfter: μόνο ίδιο αρχείο και εκτέλεση
   assert.equal(latestAppliedAfter(d, jobs), "2026-12-07T13:00:00.000Z");
   assert.equal(latestAppliedAfter({ ...d, fileName: "c.xlsx" }, jobs), null);
   assert.equal(latestAppliedAfter(d, []), null);
+});
+
+test("byFile: το ίδιο όνομα αρχείου γίνεται μία γραμμή με εκδόσεις, νεότερη μπροστά", () => {
+  const d = (id: string, fileName: string, updatedAt: string) => ({ id, fileName, step: 1, progress: null, createdAt: updatedAt, updatedAt, createdBy: null, updatedBy: null, appliedAt: null });
+  const g = byFile([
+    d("a", "TCL-nea-v4.xlsx", "2026-12-23T10:57:18Z"),
+    d("b", "TCL smartphones Μόνο τιμές.xlsx", "2026-12-23T14:08:28Z"),
+    d("c", "TCL-nea-v4.xlsx", "2026-12-23T11:00:22Z"),
+  ]);
+  assert.equal(g.length, 2, "δύο δουλειές, όχι τρεις γραμμές");
+  const tcl = g.find((x) => x.head.fileName === "TCL-nea-v4.xlsx")!;
+  assert.equal(tcl.head.id, "c", "μπροστά η νεότερη");
+  assert.deepEqual(tcl.older.map((o) => o.id), ["a"]);
+  assert.deepEqual(g.find((x) => x.head.id === "b")!.older, []);
 });

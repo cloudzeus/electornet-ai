@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FileSpreadsheet, Loader2, Trash2 } from "lucide-react";
-import { ago, resumeStep, DRAFT_TTL_DAYS, type DraftListItem } from "@/lib/catalog/import-hub/draft-core";
+import { ago, byFile, resumeStep, DRAFT_TTL_DAYS, type DraftListItem } from "@/lib/catalog/import-hub/draft-core";
 
 const STEP = ["", "Αρχείο", "Στήλες", "Τιμή & κατηγορία"];
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-full px-4 min-h-11 md:min-h-9 font-bold text-[length:var(--fs-14)] transition-colors disabled:opacity-50";
@@ -17,12 +17,16 @@ export function DraftList({ drafts, now }: { drafts: DraftListItem[]; /** ώρα
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   if (!drafts.length) return null;
-  const remove = async (d: DraftListItem) => {
-    if (!confirm(`Να σβηστεί η δουλειά για «${d.fileName}»; Οι επιλογές της χάνονται (η αποθηκευμένη αντιστοίχιση στηλών μένει).`)) return;
+  // Σβήνει όλη την ομάδα: οι παλιότερες εκδόσεις του ίδιου αρχείου δεν έχουν νόημα χωρίς τη νεότερη.
+  const remove = async (d: DraftListItem, older: DraftListItem[]) => {
+    const n = older.length + 1;
+    if (!confirm(n > 1
+      ? `Να σβηστεί η δουλειά για «${d.fileName}» και οι ${older.length} παλιότερες εκδόσεις της; Οι επιλογές τους χάνονται (η αποθηκευμένη αντιστοίχιση στηλών μένει).`
+      : `Να σβηστεί η δουλειά για «${d.fileName}»; Οι επιλογές της χάνονται (η αποθηκευμένη αντιστοίχιση στηλών μένει).`)) return;
     setBusy(d.id); setErr(null);
-    const r = await fetch(`/api/admin/catalog/import-drafts/${d.id}`, { method: "DELETE" }).catch(() => null);
+    const rs = await Promise.all([d, ...older].map((x) => fetch(`/api/admin/catalog/import-drafts/${x.id}`, { method: "DELETE" }).catch(() => null)));
     setBusy(null);
-    if (!r?.ok) { setErr("Η διαγραφή απέτυχε — δοκίμασε ξανά."); return; }
+    if (rs.some((r) => !r?.ok)) { setErr("Η διαγραφή απέτυχε — δοκίμασε ξανά."); return; }
     router.refresh();
   };
   return (
@@ -33,7 +37,7 @@ export function DraftList({ drafts, now }: { drafts: DraftListItem[]; /** ώρα
       </div>
       {err && <p role="alert" className="m-0 text-eu-red text-[length:var(--fs-13)] font-bold">{err}</p>}
       <ul className="m-0 p-0 list-none grid">
-        {drafts.map((d) => {
+        {byFile(drafts).map(({ head: d, older }) => {
           const p = d.progress, st = resumeStep(d.step), open = p ? Math.max(0, p.paths - p.decided - p.excluded) : 0;
           const pct = (n: number) => (p && p.paths ? `${(n / p.paths) * 100}%` : "0%");
           return (
@@ -46,8 +50,9 @@ export function DraftList({ drafts, now }: { drafts: DraftListItem[]; /** ώρα
                 <p className="m-0 flex flex-wrap gap-1.5 text-eu-ink text-[length:var(--fs-13)]">
                   <span className="inline-flex items-center rounded-full bg-eu-navy text-white px-2.5 py-0.5 font-bold">{st} · {STEP[st]}</span>
                   {d.appliedAt && <span className="inline-flex items-center rounded-full bg-eu-green/15 text-eu-green px-2.5 py-0.5 font-bold">Εκτελέστηκε ήδη · {ago(d.appliedAt, t)}</span>}
+                  {older.length > 0 && <span className="inline-flex items-center rounded-full bg-eu-surface-3 text-eu-ink-2 px-2.5 py-0.5 font-bold">{older.length + 1} εκδόσεις · κρατάμε τη νεότερη</span>}
                 </p>
-                <p className="m-0 mt-1 text-eu-ink-3 text-[length:var(--fs-13)]">{d.appliedAt ? "Εισαγωγή για το ίδιο αρχείο πέρασε στη «Δημιουργία» — αν τελείωσες, πάτα «Διαγραφή». " : ""}Τελευταία αλλαγή {ago(d.updatedAt, t)}{d.updatedBy ? ` · ${d.updatedBy}` : ""}</p>
+                <p className="m-0 mt-1 text-eu-ink-3 text-[length:var(--fs-13)]">{d.appliedAt ? "Εισαγωγή για το ίδιο αρχείο πέρασε στη «Δημιουργία» — αν τελείωσες, πάτα «Διαγραφή». " : ""}{older.length > 0 ? `Το ίδιο αρχείο ανέβηκε ${older.length + 1} φορές (τελευταία ${ago(d.updatedAt, t)}) — η «Συνέχεια» ανοίγει τη νεότερη, η «Διαγραφή» σβήνει όλες. ` : ""}Τελευταία αλλαγή {ago(d.updatedAt, t)}{d.updatedBy ? ` · ${d.updatedBy}` : ""}</p>
               </div>
               <div className="min-w-0">
                 {p && p.paths ? <>
@@ -58,7 +63,7 @@ export function DraftList({ drafts, now }: { drafts: DraftListItem[]; /** ώρα
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href={`/admin/catalog/templates/import?draft=${d.id}`} className={`${btn} bg-eu-navy text-white hover:bg-eu-blue`}>Συνέχεια <ArrowRight className="size-4" aria-hidden /></Link>
-                <button type="button" disabled={busy === d.id} onClick={() => void remove(d)} aria-label={`Διαγραφή της δουλειάς για ${d.fileName}`} className={`${btn} border-2 border-eu-line text-eu-ink-2 hover:border-eu-red hover:text-eu-red`}>
+                <button type="button" disabled={busy === d.id} onClick={() => void remove(d, older)} aria-label={`Διαγραφή της δουλειάς για ${d.fileName}`} className={`${btn} border-2 border-eu-line text-eu-ink-2 hover:border-eu-red hover:text-eu-red`}>
                   {busy === d.id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Trash2 className="size-4" aria-hidden />} Διαγραφή
                 </button>
               </div>

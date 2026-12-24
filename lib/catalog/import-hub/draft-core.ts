@@ -29,6 +29,20 @@ export type DraftListItem = {
   appliedAt: string | null;
 };
 
+/**
+ * **Ίδιο όνομα αρχείου = μία δουλειά, με εκδόσεις.** Ο χειριστής διορθώνει το αρχείο και το ξανανεβάζει (δύο
+ * «TCL-nea-…v4-barcodes.xlsx» με δύο λεπτά διαφορά): σήμερα γίνονται δύο πανομοιότυπες γραμμές και διαλέγει στην τύχη.
+ * Μπροστά μπαίνει η νεότερη· οι προηγούμενες μένουν από κάτω της και σβήνονται μαζί.
+ */
+export function byFile(drafts: DraftListItem[]): { head: DraftListItem; older: DraftListItem[] }[] {
+  const by = new Map<string, DraftListItem[]>();
+  for (const d of drafts) by.set(d.fileName, [...(by.get(d.fileName) ?? []), d]);
+  return [...by.values()].map((g) => {
+    const [head, ...older] = [...g].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return { head, older };
+  });
+}
+
 /** Η πιο πρόσφατη εκτέλεση (ImportJob «applied», ίδιο όνομα αρχείου) μετά την έναρξη της δουλειάς, αλλιώς null. */
 export function latestAppliedAfter(draft: { fileName: string; createdAt: Date }, jobs: { fileName: string; createdAt: Date }[]): string | null {
   const ts = jobs.filter((j) => j.fileName === draft.fileName && j.createdAt > draft.createdAt).map((j) => j.createdAt.getTime());
