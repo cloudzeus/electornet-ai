@@ -64,3 +64,7 @@ public/uploads/
 # παραδοτέα προς τον πελάτη: μένουν τοπικά (scripts/… τα ξαναφτιάχνουν)
 /docs/politiki-metaforikon.html
 /docs/politiki-metaforikon-euronics.pdf
+
+# δημόσιο repo: πρόχειρα mockups και αναφορές μένουν τοπικά
+docs/mockups/
+reports/
