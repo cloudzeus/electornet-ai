@@ -14,7 +14,14 @@ export const RAW_FIELDS = 60;
 export const WIDE = 8;
 const CELL = 140;
 
-export interface RawCol { ref: string; head: string }
+export interface RawCol {
+  ref: string;
+  head: string;
+  /** σε πόσα από όλα τα προϊόντα της πηγής αυτό το πεδίο ήρθε άδειο */
+  empty: number;
+}
+/** Ένα πεδίο που λείπει, όπως θα το πεις στον προμηθευτή. */
+export interface RawGap { head: string; empty: number; of: number; all: boolean }
 export interface RawView {
   via: RawVia;
   /** Α, Β, Γ… για φύλλα· το όνομα της ετικέτας για XML και Keyvoto */
@@ -27,7 +34,14 @@ export interface RawView {
   /** ξεκίνα με «ένα-ένα» αντί για πίνακα */
   wide: boolean;
   note: string;
+  /** πεδία που λείπουν, τα πιο άδεια πρώτα — η βάση για το τι θα ζητηθεί από τον προμηθευτή */
+  gaps: RawGap[];
+  /** πόσα πεδία έχει η πηγή συνολικά */
+  fields: number;
 }
+
+/** πόσα κενά πεδία αναφέρονται· παραπάνω δεν διαβάζονται και δεν ζητιούνται σε ένα email */
+export const GAPS_MAX = 8;
 
 /** Η στήλη όπως τη λέει το Excel: A, B, … Z, AA. Ο χειριστής βλέπει το ίδιο γράμμα στο δικό του αρχείο. */
 export function colRef(i: number): string {
@@ -58,13 +72,49 @@ const clip = (v: unknown) => { const s = unent(String(v ?? "")).replace(/\s+/g, 
  */
 export function rawView(via: RawVia, heads: string[], body: string[][], total: number, note?: string): RawView {
   const keep = heads.slice(0, RAW_FIELDS);
+  const name = (h: string, i: number) => clip(h) || `Στήλη ${i + 1}`;
+  // Τα κενά μετριούνται σε ΟΛΕΣ τις γραμμές της πηγής, όχι στις έξι που δείχνουμε: αλλιώς ένα «λείπει από 3 προϊόντα»
+  // και ένα «λείπει από 2.900» φαίνονται ίδια, και ο προμηθευτής ακούει λάθος πράγμα.
+  const of = body.length;
+  const empties = heads.map((_, i) => body.reduce((n, r) => n + (String(r[i] ?? "").trim() ? 0 : 1), 0));
+  const gaps = heads
+    .map((h, i) => ({ head: name(h, i), empty: empties[i], of, all: of > 0 && empties[i] === of }))
+    .filter((g) => g.empty > 0)
+    .sort((a, b) => b.empty - a.empty)
+    .slice(0, GAPS_MAX);
   return {
     via,
-    cols: keep.map((h, i) => ({ ref: via === "xlsx" || via === "csv" ? colRef(i) : "", head: clip(h) || `Στήλη ${i + 1}` })),
+    cols: keep.map((h, i) => ({ ref: via === "xlsx" || via === "csv" ? colRef(i) : "", head: name(h, i), empty: empties[i] })),
     rows: body.slice(0, RAW_ROWS).map((r) => keep.map((_, i) => clip(r[i]))),
     total,
     moreCols: Math.max(0, heads.length - keep.length),
     wide: heads.length > WIDE,
     note: note ?? NOTE[via],
+    gaps,
+    fields: heads.length,
   };
+}
+
+/**
+ * **Το μήνυμα προς τον προμηθευτή.** Ο χειριστής δεν ξέρει να γράψει «η στήλη Noiselevel min είναι κενή σε 270 από 270
+ * προϊόντα» — και δεν πρέπει να χρειάζεται. Το κείμενο βγαίνει έτοιμο, με τα δικά του ονόματα στηλών, ώστε να
+ * αναγνωρίσει το αρχείο του, και χωρίς κατηγορίες: λέει τι λείπει, όχι ποιος φταίει.
+ */
+export function askText(fileName: string, v: RawView): string {
+  const n = (x: number) => x.toLocaleString("el-GR");
+  const what = v.via === "xml" ? "στο XML που μας στέλνετε" : v.via === "pim" ? "στα στοιχεία που μας δίνετε από το Keyvoto" : `στο αρχείο «${fileName}» που μας στείλατε`;
+  const lines = v.gaps.map((g) => (g.all
+    ? `· «${g.head}»: ήρθε κενό σε όλα τα προϊόντα (${n(g.of)}).`
+    : `· «${g.head}»: λείπει από ${n(g.empty)} από τα ${n(g.of)} προϊόντα.`));
+  return [
+    `Καλημέρα σας,`,
+    ``,
+    `${what.charAt(0).toUpperCase()}${what.slice(1)} βρήκαμε ${n(v.total)} ${v.total === 1 ? "προϊόν" : "προϊόντα"}, αλλά κάποια στοιχεία λείπουν:`,
+    ``,
+    ...lines,
+    ``,
+    `Χωρίς αυτά τα στοιχεία τα προϊόντα δεν μπορούν να παρουσιαστούν σωστά στο eshop μας. Μπορείτε να τα συμπληρώσετε και να μας στείλετε ξανά το αρχείο;`,
+    ``,
+    `Ευχαριστούμε.`,
+  ].join("\n");
 }

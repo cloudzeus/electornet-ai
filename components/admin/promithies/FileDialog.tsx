@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, Clock, Eye, FileSpreadsheet, History, ImageOff, Loader2, RotateCcw, Rows3, Table2, Wand2, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, Clock, Copy, Eye, FileSpreadsheet, History, ImageOff, Loader2, RotateCcw, Rows3, Table2, Wand2, type LucideIcon } from "lucide-react";
 import { fileDetail, fileIgnore, fileRaw, fileRestore } from "@/app/admin/(shell)/promithies/actions";
 import { btn, fmtEur, focusRing, Meter } from "@/components/synergaton/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -10,7 +10,7 @@ import type { FileDetail, Need, Prod, Stop } from "@/lib/suppliers/file-detail-c
 import type { FileRow } from "@/lib/suppliers/overview";
 import type { Kind } from "@/lib/suppliers/overview-core";
 import type { RawResult } from "@/lib/suppliers/raw";
-import { RAW_COLS, type RawView } from "@/lib/suppliers/raw-core";
+import { askText, RAW_COLS, type RawView } from "@/lib/suppliers/raw-core";
 import { VIA } from "./ui";
 
 /**
@@ -110,7 +110,7 @@ export function FileDialog({ file, view, canImport, feedId, onView, onClose }: {
               ) : <Past list={d.history} />}
             </div>
           )}
-          {view === "raw" && (raw ? ("view" in raw ? <Raw v={raw.view} /> : <p className={`m-0 py-10 text-center ${tiny}`}>{raw.note}</p>)
+          {view === "raw" && (raw ? ("view" in raw ? <Raw v={raw.view} fileName={file.name} /> : <p className={`m-0 py-10 text-center ${tiny}`}>{raw.note}</p>)
             : <p role="status" className={`m-0 flex items-center justify-center gap-2 py-10 ${tiny}`}><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Διαβάζω την πηγή…</p>)}
           {d && view === "product" && <Product prods={d.prods} mode={d.mode} total={d.total} />}
           {err && <p role="alert" className="m-0 mt-2 font-semibold text-[#b3261e] text-[length:var(--fs-11)]">{err}</p>}
@@ -206,7 +206,7 @@ export function SourcePreview({ feedId, title, sub, onClose }: { feedId: string;
           <DialogClose className={line}>Κλείσιμο</DialogClose>
         </div>
         <div className="min-h-0 overflow-y-auto px-3 py-2 [scrollbar-gutter:stable] [scrollbar-width:thin]">
-          {raw ? ("view" in raw ? <Raw v={raw.view} /> : <p className={`m-0 py-10 text-center ${tiny}`}>{raw.note}</p>)
+          {raw ? ("view" in raw ? <Raw v={raw.view} fileName={title} /> : <p className={`m-0 py-10 text-center ${tiny}`}>{raw.note}</p>)
             : <p role="status" className={`m-0 flex items-center justify-center gap-2 py-10 ${tiny}`}><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Διαβάζω την πηγή…</p>}
         </div>
       </DialogContent>
@@ -215,10 +215,38 @@ export function SourcePreview({ feedId, title, sub, onClose }: { feedId: string;
 }
 
 /**
+ * **Τι λείπει, και τι του γράφω.** Ο χειριστής βλέπει κενά κελιά αλλά δεν ξέρει αν είναι δύο ή δύο χιλιάδες, ούτε πώς
+ * να το πει. Εδώ μετρημένα σε όλη την πηγή, και από κάτω έτοιμο το μήνυμα: η μισή δουλειά του αιτήματος γίνεται εδώ.
+ */
+function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
+  const [said, setSaid] = useState(false), [show, setShow] = useState(false);
+  const text = askText(fileName, v);
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setSaid(true); setTimeout(() => setSaid(false), 2500); } catch { setShow(true); } };
+  const all = v.gaps.filter((g) => g.all).length;
+  return (
+    <section data-help="suppliers.file.gaps" className="grid gap-1.5 rounded-lg border border-[#e4c98a] bg-[#fdf9ef] p-2.5">
+      <p className="m-0 flex items-start gap-1.5 font-semibold text-eu-ink text-[length:var(--fs-12)]"><CircleAlert className="mt-0.5 size-3.5 shrink-0 text-[#c9861a]" aria-hidden />Τι λείπει από αυτή την πηγή{all > 0 ? ` · ${num(all)} ${all === 1 ? "πεδίο ήρθε κενό παντού" : "πεδία ήρθαν κενά παντού"}` : ""}</p>
+      <ul className="m-0 grid list-none gap-0.5 p-0">
+        {v.gaps.map((g) => (
+          <li key={g.head} className="m-0 text-eu-ink text-[length:var(--fs-11)]">
+            <b className="font-semibold">«{g.head}»</b>{g.all ? <> — κενό σε <b className="tabular-nums">όλα</b> τα {num(g.of)} προϊόντα</> : <> — λείπει από <b className="tabular-nums">{num(g.empty)}</b> από τα {num(g.of)}</>}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => void copy()} className={solid}>{said ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}{said ? "Αντιγράφηκε" : "Αντίγραψε το μήνυμα για τον προμηθευτή"}</button>
+        <button type="button" onClick={() => setShow((x) => !x)} className={`${tiny} font-semibold text-eu-blue underline-offset-2 hover:underline ${focusRing}`}>{show ? "Κρύψ' το" : "Δες τι λέει"}</button>
+      </div>
+      {show && <pre className="m-0 whitespace-pre-wrap rounded-lg border border-eu-line bg-white p-2 font-sans text-eu-ink text-[length:var(--fs-11)] leading-snug">{text}</pre>}
+    </section>
+  );
+}
+
+/**
  * **Η πηγή όπως μας ήρθε.** Δύο τρόποι για το ίδιο πράγμα: πίνακας σαν το Excel του προμηθευτή, ή ένα προϊόν τη φορά
  * όταν οι στήλες είναι δεκάδες — στο XML ένας πίνακας 60 στηλών δεν διαβάζεται από κανέναν.
  */
-function Raw({ v }: { v: RawView }) {
+function Raw({ v, fileName }: { v: RawView; fileName: string }) {
   const [one, setOne] = useState(v.wide), [at, setAt] = useState(0);
   const i = Math.min(at, Math.max(0, v.rows.length - 1)), row = v.rows[i] ?? [];
   // ο πίνακας κόβεται στο πλάτος της οθόνης· το «ένα-ένα» τα δείχνει όλα, γιατί ο χώρος του είναι κάθετος
@@ -236,6 +264,7 @@ function Raw({ v }: { v: RawView }) {
         </div>
       </div>
       <p className={`m-0 ${tiny}`}>{v.note}</p>
+      {v.gaps.length > 0 && <Gaps v={v} fileName={fileName} />}
       {v.rows.length === 0 ? <p className={`m-0 py-8 text-center ${tiny}`}>Η πηγή έχει επικεφαλίδες αλλά καμία γραμμή προϊόντος.</p> : one ? (
         <div className="grid gap-1.5">
           <div className="flex items-center gap-2">
@@ -247,7 +276,7 @@ function Raw({ v }: { v: RawView }) {
             {v.cols.map((c, k) => (
               <div key={k} className="col-span-2 grid grid-cols-subgrid border-t border-eu-line first:border-t-0">
                 <dt className="bg-eu-surface px-2 py-0.5 text-eu-ink-3">{c.ref ? <span className="mr-1 font-bold tabular-nums text-eu-muted">{c.ref}</span> : null}{c.head}</dt>
-                <dd className={`m-0 px-2 py-0.5 [overflow-wrap:anywhere] ${row[k] ? "text-eu-ink" : "text-eu-muted"}`}>{row[k] || "— κενό"}</dd>
+                <dd className={`m-0 px-2 py-0.5 [overflow-wrap:anywhere] ${row[k] ? "text-eu-ink" : "text-eu-muted"}`}>{row[k] || (c.empty === v.total && v.total > 0 ? "— κενό σε όλα τα προϊόντα" : "— κενό")}</dd>
               </div>
             ))}
           </dl>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { colRef, rawView, RAW_COLS, RAW_FIELDS, RAW_ROWS } from "./raw-core";
+import { askText, colRef, rawView, RAW_COLS, RAW_FIELDS, RAW_ROWS } from "./raw-core";
 
 test("η στήλη παίρνει το γράμμα που βλέπει ο χειριστής στο Excel", () => {
   assert.equal(colRef(0), "A");
@@ -33,4 +33,21 @@ test("κενή επικεφαλίδα κρατά τη θέση της και τ�
 test("τα σύμβολα του φυλλομετρητή γίνονται κανονικό κείμενο", () => {
   const v = rawView("pim", ["Description"], [["Ο&nbsp;σύγχρονος&nbsp;καταψύκτης&nbsp;Total&nbsp;No&nbsp;Frost &amp; Inverter"]], 1);
   assert.equal(v.rows[0][0], "Ο σύγχρονος καταψύκτης Total No Frost & Inverter");
+});
+
+test("τα κενά μετριούνται σε όλη την πηγή, όχι στις γραμμές που δείχνουμε", () => {
+  const body = Array.from({ length: 100 }, (_, r) => ["κωδ" + r, r < 3 ? "Όνομα" : "", "", "49,90"]);
+  const v = rawView("csv", ["Code", "Name", "Power", "Price"], body, 100);
+  assert.deepEqual(v.gaps.map((g) => [g.head, g.empty, g.all]), [["Power", 100, true], ["Name", 97, false]]);
+  assert.equal(v.cols[3].empty, 0, "η τιμή δεν λείπει από κανένα");
+  assert.equal(v.fields, 4);
+});
+
+test("το μήνυμα προς τον προμηθευτή λέει τι λείπει, με τα δικά του ονόματα", () => {
+  const body = Array.from({ length: 270 }, () => ["110.0324", "HOOD VEIL", ""]);
+  const t = askText("Faber Greece Products.csv", rawView("csv", ["Code", "Name", "Noiselevel min"], body, 270));
+  assert.ok(t.includes("«Faber Greece Products.csv»"), "αναγνωρίζει το αρχείο του");
+  assert.ok(t.includes("«Noiselevel min»: ήρθε κενό σε όλα τα προϊόντα (270)."));
+  assert.ok(!t.includes("«Code»"), "ό,τι ήρθε σωστά δεν μπαίνει στο μήνυμα");
+  assert.ok(!/φταί|λάθος σας/i.test(t), "χωρίς κατηγορίες");
 });
