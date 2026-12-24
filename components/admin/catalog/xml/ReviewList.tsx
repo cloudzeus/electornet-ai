@@ -10,6 +10,7 @@ import type { Settings } from "@/lib/cms/settings";
 import type { Diff } from "@/lib/catalog/xml-import/diff-core";
 import { categoryFixAiAction, categoryFixInfoAction, drainBatch, fixCategoryAction, includeWebExcluded, items as loadItems, queueItems, queueProgress, retryErrors, rerun, saveItem } from "@/app/admin/(shell)/catalog/templates/xml/actions";
 import { ProductModal } from "./ProductModal";
+import { BulkCategories } from "./BulkCategories";
 import { OptionPicker } from "@/components/admin/catalog/OptionPicker";
 import { NO_WEB_CATEGORY } from "@/lib/catalog/foreign-import/plan-core";
 
@@ -50,13 +51,14 @@ type FixInfo = { value: string; same: number; suggested: string | null; options:
  * Οι ενέργειες μιας γραμμής με σφάλμα: τι κάνει ο χρήστης ΤΩΡΑ, χωρίς να γυρίσει στα βήματα. Σφάλμα κατηγορίας →
  * «Διάλεξε κατηγορία» (με πρόταση από το όνομα, ή από το AI αν το ζητήσει)· κάθε σφάλμα → «Δοκίμασε ξανά» και «Άνοιξε».
  */
-function RowFix({ feedId, it, disabled, onRetry, onOpen, onFixed }: { feedId: string; it: ItemDTO; disabled: boolean; onRetry: () => void; onOpen: () => void; onFixed: (queued: number) => void }) {
+function RowFix({ feedId, it, disabled, canRetry, onRetry, onOpen, onFixed }: { feedId: string; it: ItemDTO; disabled: boolean; /** γραμμή που απέτυχε στην εισαγωγή· όσες βγήκαν από την ουρά δεν ξαναδοκιμάζονται μόνες τους */ canRetry: boolean; onRetry: () => void; onOpen: () => void; onFixed: (queued: number) => void }) {
   const [info, setInfo] = useState<FixInfo | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [from, setFrom] = useState<"name" | "ai" | null>(null);
   const [wait, setWait] = useState<"info" | "ai" | "save" | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const isCat = !!it.error?.includes(NO_WEB_CATEGORY);
+  // και τα δύο: γραμμή που απέτυχε (`error`) και γραμμή που βγήκε από την ουρά πριν δοκιμάσει (`problem`)
+  const isCat = !!(it.error ?? it.problem)?.includes(NO_WEB_CATEGORY);
   const run = async <T,>(what: "info" | "ai" | "save", fn: () => Promise<T | { error: string }>): Promise<T | null> => {
     setWait(what); setErr(null);
     const r = await fn().catch(() => ({ error: "Η σύνδεση διακόπηκε — ξαναδοκίμασε." }));
@@ -72,7 +74,7 @@ function RowFix({ feedId, it, disabled, onRetry, onOpen, onFixed }: { feedId: st
     <div data-help="xml.list.fix" className="mt-1.5 grid gap-1.5 min-w-0">
       <div className="flex flex-wrap gap-1.5">
         {isCat && !info && <button type="button" className={`${small} bg-eu-navy text-white hover:bg-eu-blue`} disabled={off} onClick={open}>{wait === "info" ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Tags className="size-3.5" aria-hidden />} Διάλεξε κατηγορία</button>}
-        <button type="button" className={`${small} border-2 border-eu-navy text-eu-navy hover:bg-eu-chip`} disabled={off} onClick={onRetry}><RotateCcw className="size-3.5" aria-hidden /> Δοκίμασε ξανά</button>
+        {canRetry && <button type="button" className={`${small} border-2 border-eu-navy text-eu-navy hover:bg-eu-chip`} disabled={off} onClick={onRetry}><RotateCcw className="size-3.5" aria-hidden /> Δοκίμασε ξανά</button>}
         <button type="button" className={`${small} text-eu-ink-2 hover:bg-eu-surface`} disabled={off} onClick={onOpen}><Pencil className="size-3.5" aria-hidden /> Άνοιξε</button>
       </div>
       {info && (
@@ -150,6 +152,7 @@ export function ReviewList({ state, writeOn, canErp, onRemap, onPublish, onChang
   const [acting, setActing] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [bulkCats, setBulkCats] = useState(false);
   const [at, setAt] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [toSoftone, setToSoftone] = useState(state.toSoftone);
@@ -263,12 +266,15 @@ export function ReviewList({ state, writeOn, canErp, onRemap, onPublish, onChang
   /** Ενέργειες γραμμής με σφάλμα: ξανά μόνο αυτή, ή — μετά από αλλαγή κατηγορίας — όσες ξεκόλλησαν. */
   const retryOne = async (sku: string) => { const r = await act(() => queueItems(state.feedId, {}, [], toSoftone, [sku])); if (r?.queued) await runQueue(); };
   const fixed = (queued: number) => { setNote(`Η κατηγορία άλλαξε · ${queued} ${queued === 1 ? "προϊόν ξαναμπήκε" : "προϊόντα ξαναμπήκαν"} στην ουρά.`); void runQueue(); };
-  const fixOf = (it: ItemDTO, i: number) => it.status === "error" && it.error
-    ? <RowFix feedId={state.feedId} it={it} disabled={busy || running || !state.active} onRetry={() => void retryOne(it.sku)} onOpen={() => setAt(i)} onFixed={fixed} />
+  // Γραμμή που απέτυχε, ΚΑΙ γραμμή που βγήκε από την ουρά επειδή το είδος δεν έχει web κατηγορία: και οι δύο διορθώνονται εδώ.
+  const fixOf = (it: ItemDTO, i: number) => (it.status === "error" && it.error) || it.problem?.includes(NO_WEB_CATEGORY)
+    ? <RowFix feedId={state.feedId} it={it} disabled={busy || running || !state.active} canRetry={it.status === "error"} onRetry={() => void retryOne(it.sku)} onOpen={() => setAt(i)} onFixed={fixed} />
     : null;
 
   const rows = data.rows;
   const open = at != null ? rows[at] : null;
+  /** Υπάρχει εδώ γραμμή μπλοκαρισμένη για κατηγορία; Μόνο τότε έχει νόημα η μαζική αντιστοίχιση. */
+  const catStuckHere = rows.some((r) => (r.error ?? r.problem)?.includes(NO_WEB_CATEGORY));
 
   return (
     <div className="grid gap-3 min-w-0">
@@ -401,6 +407,11 @@ export function ReviewList({ state, writeOn, canErp, onRemap, onPublish, onChang
             {running ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Play className="size-4" aria-hidden />} Εισαγωγή {willImport.toLocaleString("el-GR")}
           </button>
           {running && <button type="button" className={secondary} onClick={() => { stop.current = true; }}>Σταμάτα μετά την παρτίδα</button>}
+          {catStuckHere && !running && !bulkCats && (
+            <button type="button" className={secondary} disabled={busy} onClick={() => setBulkCats(true)}>
+              <Tags className="size-4" aria-hidden /> Αντιστοίχισε όλες τις κατηγορίες
+            </button>
+          )}
           {(counts.status.error ?? 0) > 0 && !running && (
             <button type="button" className={secondary} disabled={busy} onClick={() => act(() => retryErrors(state.feedId), (r) => { setNote(`${r.queued} γραμμές ξαναμπήκαν στην ουρά.`); void runQueue(); })}>
               <RotateCcw className="size-4" aria-hidden /> Δοκίμασε ξανά τα {counts.status.error} σφάλματα
@@ -408,6 +419,19 @@ export function ReviewList({ state, writeOn, canErp, onRemap, onPublish, onChang
           )}
         </div>
       </div>
+
+      {bulkCats && (
+        <BulkCategories
+          feedId={state.feedId}
+          onClose={() => setBulkCats(false)}
+          onDone={(r) => {
+            setBulkCats(false);
+            setNote(`${r.values} ${r.values === 1 ? "κατηγορία αντιστοιχίστηκε" : "κατηγορίες αντιστοιχίστηκαν"} · ${r.queued} ${r.queued === 1 ? "προϊόν ξαναμπήκε" : "προϊόντα ξαναμπήκαν"} στην ουρά.`);
+            void load(page);
+            void runQueue();
+          }}
+        />
+      )}
 
       {/* πρόοδος — διαβάζεται από τη βάση, επιβιώνει κλείσιμο καρτέλας */}
       {prog && (prog.queued > 0 || prog.done > 0 || prog.errors > 0) && (

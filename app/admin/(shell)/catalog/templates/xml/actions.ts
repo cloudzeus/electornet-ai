@@ -21,7 +21,7 @@ import { dropDraft, getDraft, putDraft } from "@/lib/catalog/xml-import/draft";
 import { mergeBrandMap, splitBrandMap } from "@/lib/catalog/xml-import/skip-core";
 import { publishList, publishProducts, type PublishFilter } from "@/lib/catalog/xml-import/publish";
 import { drain, enqueue, enqueuePending, progress, recoverStale, type Selection } from "@/lib/catalog/xml-import/queue";
-import { categoryFixAi, categoryFixInfo, fixCategory } from "@/lib/catalog/xml-import/fix";
+import { categoryFixAi, categoryFixInfo, categoryGroups, categoryGroupsAi, fixCategories, fixCategory } from "@/lib/catalog/xml-import/fix";
 import { normSchedule, type FeedSchedule } from "@/lib/catalog/xml-import/schedule-core";
 import { availValues, saveAvailMap, type AvailValue } from "@/lib/catalog/xml-import/avail-map";
 import { itemWriteEnabled } from "@/lib/softone/item-write";
@@ -533,6 +533,32 @@ export async function fixCategoryAction(feedId: string, value: string, categoryI
   return guard("fix-category", async () => {
     const r = await fixCategory(String(feedId), String(value), String(categoryId));
     await audit(user.id, "catalog.xml-import.fix-category", "SupplierFeed", String(feedId), null, { value: String(value).slice(0, 200), categoryId: String(categoryId), ...r });
+    return ok(r);
+  });
+}
+
+/** Όλες οι κατηγορίες του προμηθευτή που μπλοκάρουν, με τα τεκμήρια τους (μνήμη, ίδιο όνομα, χαρακτηριστικά, RAG). Μόνο ανάγνωση. */
+export async function categoryGroupsAction(feedId: string): Promise<Awaited<ReturnType<typeof categoryGroups>> | Fail> {
+  await requirePermission("catalog.products.write");
+  return guard("cat-groups", async () => ok(await categoryGroups(String(feedId))));
+}
+
+/** «Πρότεινε με AI για όλες»: μία ερώτηση ανά κατηγορία προμηθευτή. Δεν αλλάζει τίποτα — ο χρήστης εγκρίνει. */
+export async function categoryGroupsAiAction(feedId: string, decided: Record<string, string | null>): Promise<Awaited<ReturnType<typeof categoryGroupsAi>> | Fail> {
+  const user = await requirePermission("catalog.products.write");
+  return guard("cat-groups-ai", async () => {
+    const r = await categoryGroupsAi(String(feedId), decided && typeof decided === "object" ? decided : {});
+    await audit(user.id, "catalog.xml-import.category-ai-all", "SupplierFeed", String(feedId), null, { asked: r.asked, left: r.left });
+    return ok(r);
+  });
+}
+
+/** Μαζική εφαρμογή των επιλογών: σώζονται στον χάρτη του feed και τα μπλοκαρισμένα είδη ξαναμπαίνουν στην ουρά. */
+export async function fixCategoriesAction(feedId: string, picks: Record<string, string>): Promise<Awaited<ReturnType<typeof fixCategories>> | Fail> {
+  const user = await requirePermission("catalog.products.write");
+  return guard("fix-categories", async () => {
+    const r = await fixCategories(String(feedId), picks && typeof picks === "object" ? picks : {});
+    await audit(user.id, "catalog.xml-import.fix-categories", "SupplierFeed", String(feedId), null, { values: r.values, queued: r.queued, dropped: r.dropped.length });
     return ok(r);
   });
 }
