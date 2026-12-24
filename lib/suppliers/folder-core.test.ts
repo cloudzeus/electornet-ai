@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countReady, pileOf, pickSend, mergeDelivery, needCols, noteSources, rowState, sourceFor, topMissing, valueOf, type FolderRow, type NeedCols } from "./folder-core";
+import { countReady, pileOf, pickSend, mergeDelivery, needCols, noteSources, rowState, sourceFor, topMissing, valueOf, type FolderRow, type FolderLine, type NeedCols } from "./folder-core";
 
 const HEADERS = ["Κωδικός", "Όνομα", "Τιμή web", "Κατηγορία", "Χρώμα", "Φωτογραφία"];
 const COLUMNS = { 0: { kind: "field", key: "code" }, 1: { kind: "field", key: "name" }, 2: { kind: "webPrice" }, 3: { kind: "category" }, 4: { kind: "spec", label: "Χρώμα" }, 5: { kind: "media", type: "image" } } as const;
@@ -112,8 +112,8 @@ test("pickSend: φεύγουν μόνο τα έτοιμα, ομαδοποιημ�
 });
 
 test("κάθε γραμμή ανήκει σε έναν και μόνο σωρό", () => {
-  const cols: NeedCols = { price: ["Τιμή"], category: ["Κατηγορία"], specs: [], photos: [] };
-  const line = (p: Record<string, unknown>, extra: Partial<FolderLine> = {}): FolderLine => ({ id: "x", sku: "1", payload: p, edits: null, status: "review", ...extra });
+  const cols: NeedCols = { price: ["Τιμή"], category: ["Κατηγορία"], specs: [] };
+  const line = (p: Record<string, string>, extra: Partial<FolderLine> = {}): FolderLine => ({ id: "x", feedId: "f1", sku: "1", payload: p, edits: null, status: "review", ...extra });
   const pile = (l: FolderLine) => pileOf(rowState(l, cols));
   assert.equal(pile(line({ "Τιμή": "10", "Κατηγορία": "Α" }, { catMapped: true })), "ready");
   assert.equal(pile(line({ "Τιμή": "10", "Κατηγορία": "Α" }, { catMapped: false })), "category");
