@@ -155,7 +155,8 @@ export function useMapping(suggestion: SuggestDTO, brands: PickOpt[], draft?: Ma
 
   const blockers: { step: MapStep; text: string }[] = [
     noSku ? { step: "cols" as MapStep, text: "Καμία στήλη δεν είναι το SKU — χωρίς αυτό τα προϊόντα δεν έχουν κλειδί." } : null,
-    dupNow.length ? { step: "cols" as MapStep, text: `Δύο ή περισσότερες στήλες δείχνουν στον ίδιο στόχο (${dupNow.map((d) => d.label).join(", ")}) — η μία θα έγραφε πάνω στην άλλη.` } : null,
+    // Χωρίς τα ονόματα των στηλών ο χειριστής δεν ξέρει ΠΟΙΑ να πειράξει: ένα φράγμα ανά στόχο, με τις στήλες του.
+    ...dupNow.map((d) => ({ step: "cols" as MapStep, text: `Οι στήλες ${d.headers.map((h) => `«${h}»`).join(" και ")} δείχνουν και οι δύο στο «${d.label}» — μόνο μία μπορεί, αλλιώς η μία γράφει πάνω στην άλλη. Κράτα αυτή που έχει πράγματι αυτή την τιμή και βάλε ${d.headers.length > 2 ? "τις άλλες" : "την άλλη"} «Αγνόηση».` })),
     specNoLabel.length ? { step: "specs" as MapStep, text: `${specNoLabel.length} ${specNoLabel.length === 1 ? "χαρακτηριστικό" : "χαρακτηριστικά"} χωρίς ονομασία.` } : null,
     sets.brand.tooMany ? { step: "brands" as MapStep, text: `Η στήλη μάρκας «${sets.brand.header}» έχει πάνω από ${MAX_VALUES} διαφορετικές τιμές — δεν είναι μάρκα. Βάλ' την «Αγνόηση» ή «Χαρακτηριστικό».` } : null,
     brandsNow.gaps.length ? { step: "brands" as MapStep, text: `${brandsNow.gaps.length} ${brandsNow.gaps.length === 1 ? "μάρκα συμμετέχει" : "μάρκες συμμετέχουν"} χωρίς δική μας μάρκα (${brandsNow.gaps.slice(0, 3).join(", ")}${brandsNow.gaps.length > 3 ? "…" : ""}) — διάλεξε δική μας μάρκα ή ${brandsNow.gaps.length === 1 ? "βγάλ' την" : "βγάλ' τες"} από τη συμμετοχή.` } : null,
@@ -329,7 +330,7 @@ export function ValueRows({ kind, m, options, label, empty, busy }: { kind: Valu
 export function Notices({ list }: { list: string[] }) {
   if (!list.length) return null;
   return (
-    <div className="grid gap-1 rounded-xl border-2 border-eu-yellow/60 bg-eu-yellow/10 p-3 min-w-0">
+    <div data-help="xml.warnings" className="grid gap-1 rounded-xl border-2 border-eu-yellow/60 bg-eu-yellow/10 p-3 min-w-0">
       <p className="m-0 font-bold text-eu-ink text-[length:var(--fs-14)]">Καλό είναι να ξέρεις:</p>
       <ul className="m-0 pl-5 grid gap-0.5 text-eu-ink text-[length:var(--fs-13)]">{list.map((b) => <li key={b}>{b}</li>)}</ul>
     </div>
@@ -339,7 +340,7 @@ export function Notices({ list }: { list: string[] }) {
 export function Blockers({ list }: { list: string[] }) {
   if (!list.length) return null;
   return (
-    <div role="alert" className="grid gap-1 rounded-xl border-2 border-eu-red/40 bg-eu-red/5 p-3 min-w-0">
+    <div role="alert" data-help="xml.warnings" className="grid gap-1 rounded-xl border-2 border-eu-red/40 bg-eu-red/5 p-3 min-w-0">
       <p className="m-0 font-bold text-eu-ink text-[length:var(--fs-14)]">Πριν προχωρήσεις:</p>
       <ul className="m-0 pl-5 grid gap-0.5 text-eu-ink text-[length:var(--fs-13)]">{list.map((b) => <li key={b}>{b}</li>)}</ul>
     </div>

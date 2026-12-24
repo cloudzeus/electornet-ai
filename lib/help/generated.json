@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-24T05:02:56.834Z",
+ "generatedAt": "2026-12-24T05:10:11.816Z",
  "routes": [
   {
    "route": "/admin",
@@ -1938,6 +1938,7 @@
     "xml.check.rows",
     "xml.supplier.schedule",
     "xml.supplier.apply",
+    "xml.warnings",
     "xml.map.cols",
     "xml.map.duplicates",
     "xml.map.brands",
@@ -1979,6 +1980,11 @@
     "xml.map.draft"
    ],
    "changes": [
+    {
+     "hash": "6b97870a",
+     "date": "2026-12-24T07:03:15+02:00",
+     "text": "Μετά από κάθε τρέξιμο, ο έλεγχος με SoftOne ξεκινά μόνος του"
+    },
     {
      "hash": "761ca09c",
      "date": "2026-12-24T06:59:24+02:00",
@@ -2023,14 +2029,9 @@
      "hash": "3e192a8b",
      "date": "2026-12-18T22:44:50+02:00",
      "text": "Προμηθευτές: μία λίστα για όλους, με προβλήματα ανά προμηθευτή και «Έλεγξε ξανά»"
-    },
-    {
-     "hash": "865be953",
-     "date": "2026-12-17T05:05:23+02:00",
-     "text": "Προμηθευτές: «Νέα προϊόντα» στην πρόσκληση και πιο φιλική σελίδα εισόδου"
     }
    ],
-   "updatedAt": "2026-12-24T06:59:24+02:00",
+   "updatedAt": "2026-12-24T07:03:15+02:00",
    "shots": {
     "desktop": "/api/help-shot/catalog.templates.xml-d.jpg",
     "mobile": "/api/help-shot/catalog.templates.xml-m.jpg"
@@ -3987,6 +3988,11 @@
    ],
    "changes": [
     {
+     "hash": "6b97870a",
+     "date": "2026-12-24T07:03:15+02:00",
+     "text": "Μετά από κάθε τρέξιμο, ο έλεγχος με SoftOne ξεκινά μόνος του"
+    },
+    {
      "hash": "0b8ac519",
      "date": "2026-12-24T06:40:55+02:00",
      "text": "Οι συνδέσεις στον ίδιο φάκελο: «Τράβα τα νέα», και η λίστα XML δείχνει μόνο όσους έχουν"
@@ -4030,14 +4036,9 @@
      "hash": "3e192a8b",
      "date": "2026-12-18T22:44:50+02:00",
      "text": "Προμηθευτές: μία λίστα για όλους, με προβλήματα ανά προμηθευτή και «Έλεγξε ξανά»"
-    },
-    {
-     "hash": "fe876ee6",
-     "date": "2026-11-10T13:43:45+02:00",
-     "text": "Εισαγωγή προϊόντων: ο οδηγός του Excel ολοκληρώνει τη ροή, το Keyvoto γίνεται κατανοητό, και οι εισαγωγές γίνονται «έξυπνες»"
     }
    ],
-   "updatedAt": "2026-12-24T06:40:55+02:00",
+   "updatedAt": "2026-12-24T07:03:15+02:00",
    "shots": {}
   },
   {
@@ -6465,6 +6466,12 @@
  ],
  "recent": [
   {
+   "hash": "6b97870a",
+   "date": "2026-12-24T07:03:15+02:00",
+   "text": "Μετά από κάθε τρέξιμο, ο έλεγχος με SoftOne ξεκινά μόνος του",
+   "routes": []
+  },
+  {
    "hash": "761ca09c",
    "date": "2026-12-24T06:59:24+02:00",
    "text": "XML: η κάρτα λέει πού βρίσκονται τα προϊόντα και ποια είναι η επόμενη κίνηση",
@@ -6793,19 +6800,6 @@
     "/admin",
     "/admin/promithies",
     "/admin/promithies/[id]"
-   ]
-  },
-  {
-   "hash": "90b9b067",
-   "date": "2026-12-16T16:39:51+02:00",
-   "text": "Διαχείριση Προμηθειών: αιτήματα αρχείων, υπενθυμίσεις και πύλη προμηθευτών",
-   "routes": [
-    "/admin",
-    "/admin/promithies",
-    "/admin/promithies/[id]",
-    "/admin/promithies/neo",
-    "/admin/promithies/odigos",
-    "/admin/promithies/promitheutes"
    ]
   }
  ],
@@ -8189,6 +8183,9 @@
   ],
   "xml.supplier.apply": [
    "components/admin/catalog/xml/FeedSchedule.tsx"
+  ],
+  "xml.warnings": [
+   "components/admin/catalog/xml/MappingSteps.tsx"
   ],
   "xml.map.cols": [
    "components/admin/catalog/xml/MappingSteps.tsx"
