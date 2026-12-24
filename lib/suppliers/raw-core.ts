@@ -44,7 +44,13 @@ const NOTE: Record<RawVia, string> = {
 };
 /** Τι βλέπει ο χειριστής, σε μία πρόταση — ο server το συμπληρώνει με ό,τι αφορά το συγκεκριμένο αρχείο. */
 export const noteFor = (via: RawVia) => NOTE[via];
-const clip = (v: unknown) => { const s = String(v ?? "").replace(/\s+/g, " ").trim(); return s.length > CELL ? `${s.slice(0, CELL)}…` : s; };
+/**
+ * Οι πηγές γράφουν τα κείμενά τους για φυλλομετρητή: `&nbsp;` και `&amp;` είναι συνηθισμένα στο Keyvoto και στο XML.
+ * Άλυτα, μια περιγραφή διαβάζεται σαν χαλασμένη ενώ δεν είναι. Λύνονται μόνο για τα μάτια — η εισαγωγή έχει τα δικά της.
+ */
+const ENT: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", "#8217": "’", "#8211": "–", "#8230": "…" };
+const unent = (s: string) => s.replace(/&(#?\w+);/g, (m, k: string) => ENT[k.toLowerCase()] ?? ENT[k] ?? m);
+const clip = (v: unknown) => { const s = unent(String(v ?? "")).replace(/\s+/g, " ").trim(); return s.length > CELL ? `${s.slice(0, CELL)}…` : s; };
 
 /**
  * `body`: οι γραμμές χωρίς την επικεφαλίδα. `heads` όπως τις διάβασε ο αναγνώστης — κενή επικεφαλίδα κρατά τη θέση της,

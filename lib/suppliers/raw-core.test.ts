@@ -29,3 +29,8 @@ test("κενή επικεφαλίδα κρατά τη θέση της και τ�
   assert.equal(v.cols[0].ref, "", "στο XML δεν υπάρχουν γράμματα στηλών");
   assert.ok(!v.wide, "3 στήλες: ο πίνακας διαβάζεται");
 });
+
+test("τα σύμβολα του φυλλομετρητή γίνονται κανονικό κείμενο", () => {
+  const v = rawView("pim", ["Description"], [["Ο&nbsp;σύγχρονος&nbsp;καταψύκτης&nbsp;Total&nbsp;No&nbsp;Frost &amp; Inverter"]], 1);
+  assert.equal(v.rows[0][0], "Ο σύγχρονος καταψύκτης Total No Frost & Inverter");
+});
