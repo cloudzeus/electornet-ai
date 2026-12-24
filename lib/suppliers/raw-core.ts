@@ -21,7 +21,7 @@ export interface RawCol {
   empty: number;
 }
 /** Ένα πεδίο που λείπει, όπως θα το πεις στον προμηθευτή. */
-export interface RawGap { head: string; empty: number; of: number; all: boolean; /** από τα βασικά που χρειάζεται κάθε προϊόν */ must: boolean }
+export interface RawGap { head: string; empty: number; of: number; all: boolean; /** από τα βασικά που χρειάζεται κάθε προϊόν */ must: boolean; /** τι είναι με τα δικά μας λόγια, π.χ. «Gallery URL» → φωτογραφία */ role: string | null }
 export interface RawView {
   via: RawVia;
   /** Α, Β, Γ… για φύλλα· το όνομα της ετικέτας για XML και Keyvoto */
@@ -87,11 +87,19 @@ const MUST: { label: string; re: RegExp }[] = [
   { label: "ενεργειακή κλάση", re: /^(energy|ενεργειακ|eprel)/i },
   { label: "εγγύηση", re: /^(warrant|εγγύηση)/i },
 ];
-const mustOf = (head: string) => MUST.some((m) => m.re.test(head.trim()));
+/** Τι είναι αυτή η στήλη για εμάς. Ο προμηθευτής τη λέει «Gallery URL»· εμείς ζητάμε φωτογραφίες, και έτσι πρέπει να το διαβάσει. */
+const roleOf = (head: string) => MUST.find((m) => m.re.test(head.trim()))?.label ?? null;
 /** Ίδια σύγκριση ετικετών με την εισαγωγή: τόνοι, κεφαλαία και διπλά κενά δεν χωρίζουν το «Χρώμα» από το «ΧΡΩΜΑ ». */
+/** Πολλές διευθύνσεις σε ένα κελί (τυπικό στις φωτογραφίες): μία ανά γραμμή, αλλιώς κόβονται στη μέση και μοιάζουν χαλασμένες. */
+const URLS = /^\s*https?:\/\/\S+([,;\s]+https?:\/\/\S+)+\s*$/i;
+const LINKS_MAX = 6;
 const key = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ς/g, "σ").replace(/\s+/g, " ").trim();
 
-const clip = (v: unknown) => { const s = unent(String(v ?? "")).replace(/\s+/g, " ").trim(); return s.length > CELL ? `${s.slice(0, CELL)}…` : s; };
+const clip = (v: unknown) => {
+  const s = unent(String(v ?? "")).replace(/\s+/g, " ").trim();
+  if (URLS.test(s)) { const u = s.split(/[,;\s]+/).filter(Boolean); return u.slice(0, LINKS_MAX).join("\n") + (u.length > LINKS_MAX ? `\n…και ${u.length - LINKS_MAX} ακόμη` : ""); }
+  return s.length > CELL ? `${s.slice(0, CELL)}…` : s;
+};
 
 /**
  * `body`: οι γραμμές χωρίς την επικεφαλίδα. `heads` όπως τις διάβασε ο αναγνώστης — κενή επικεφαλίδα κρατά τη θέση της,
@@ -106,13 +114,13 @@ export function rawView(via: RawVia, heads: string[], body: string[][], total: n
   const of = body.length;
   const empties = heads.map((_, i) => body.reduce((n, r) => n + (String(r[i] ?? "").trim() ? 0 : 1), 0));
   const wanted = heads
-    .map((h, i) => { const head = name(h, i); return { head, empty: empties[i], of, all: of > 0 && empties[i] === of, must: mustOf(head), ours: ours.has(key(head)) }; })
+    .map((h, i) => { const head = name(h, i), role = roleOf(head); return { head, empty: empties[i], of, all: of > 0 && empties[i] === of, must: !!role, role, ours: ours.has(key(head)) }; })
     .filter((g) => g.empty > 0 && (g.must || g.ours));
   // τα βασικά πρώτα, και μέσα σε κάθε ομάδα τα πιο άδεια: αυτά αλλάζουν πραγματικά το προϊόν στο site
   const gaps: RawGap[] = wanted
     .sort((a, b) => Number(b.must) - Number(a.must) || b.empty - a.empty)
     .slice(0, GAPS_MAX)
-    .map(({ head, empty, of: n, all, must }) => ({ head, empty, of: n, all, must }));
+    .map(({ head, empty, of: n, all, must, role }) => ({ head, empty, of: n, all, must, role }));
   const skipped = heads.filter((h, i) => empties[i] > 0).length - wanted.length;
   return {
     via,
@@ -136,9 +144,9 @@ export function rawView(via: RawVia, heads: string[], body: string[][], total: n
 export function askText(fileName: string, v: RawView): string {
   const n = (x: number) => x.toLocaleString("el-GR");
   const what = v.via === "xml" ? "στο XML που μας στέλνετε" : v.via === "pim" ? "στα στοιχεία που μας δίνετε από το Keyvoto" : `στο αρχείο «${fileName}» που μας στείλατε`;
-  const lines = v.gaps.map((g) => (g.all
-    ? `· «${g.head}»: ήρθε κενό σε όλα τα προϊόντα (${n(g.of)}).`
-    : `· «${g.head}»: λείπει από ${n(g.empty)} από τα ${n(g.of)} προϊόντα.`));
+  // Το όνομα της στήλης είναι το δικό του, για να την αναγνωρίσει· σε παρένθεση τι είναι για εμάς, για να ξέρει τι να βάλει μέσα.
+  const lines = v.gaps.map((g) => { const what = `«${g.head}»${g.role && key(g.head) !== key(g.role) ? ` (${g.role})` : ""}`;
+    return g.all ? `· ${what}: ήρθε κενό σε όλα τα προϊόντα (${n(g.of)}).` : `· ${what}: λείπει από ${n(g.empty)} από τα ${n(g.of)} προϊόντα.`; });
   return [
     `Καλημέρα σας,`,
     ``,

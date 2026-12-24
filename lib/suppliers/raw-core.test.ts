@@ -47,6 +47,7 @@ test("δεν ζητάμε πεδία που δεν χρησιμοποιούμε 
   const body = Array.from({ length: 270 }, () => ["110.0324", "HOOD VEIL", "", "", ""]);
   const v = rawView("csv", ["Code", "Name", "IEC 61591 p=0", "Capac_IEC_inten", "Χρώμα"], body, 270, undefined, new Set(["χρωμα"]));
   assert.deepEqual(v.gaps.map((g) => g.head), ["Χρώμα"], "μόνο το δικό μας χαρακτηριστικό");
+  assert.equal(v.gaps[0].role, null, "δικό μας χαρακτηριστικό: δεν έχει ρόλο βασικού");
   assert.equal(v.skipped, 2, "τα δύο εργοστασιακά μετρήθηκαν και σιώπησαν");
 });
 
@@ -54,7 +55,22 @@ test("το μήνυμα προς τον προμηθευτή λέει τι λε�
   const body = Array.from({ length: 270 }, () => ["110.0324", "HOOD VEIL", ""]);
   const t = askText("Faber Greece Products.csv", rawView("csv", ["Code", "Name", "Τιμή"], body, 270));
   assert.ok(t.includes("«Faber Greece Products.csv»"), "αναγνωρίζει το αρχείο του");
-  assert.ok(t.includes("«Τιμή»: ήρθε κενό σε όλα τα προϊόντα (270)."));
+  assert.ok(t.includes("«Τιμή»: ήρθε κενό σε όλα τα προϊόντα (270)."), "ίδιο όνομα, χωρίς περιττή παρένθεση");
   assert.ok(!t.includes("«Code»"), "ό,τι ήρθε σωστά δεν μπαίνει στο μήνυμα");
   assert.ok(!/φταί|λάθος σας/i.test(t), "χωρίς κατηγορίες");
+});
+
+test("το όνομα της στήλης του μένει, και δίπλα τι είναι για εμάς", () => {
+  const body = Array.from({ length: 270 }, (_, i) => ["110.0324", i < 262 ? "https://x/1.jpg" : ""]);
+  const v = rawView("csv", ["Code", "Gallery URL"], body, 270);
+  assert.equal(v.gaps[0].role, "φωτογραφία");
+  assert.ok(askText("Faber.csv", v).includes("«Gallery URL» (φωτογραφία): λείπει από 8 από τα 270 προϊόντα."));
+});
+
+test("πολλές διευθύνσεις σε ένα κελί δεν κόβονται στη μέση", () => {
+  const two = "https://a.example/ALL/1000-1x1/PP001_110.0324.954.jpg, https://a.example/ALL/TE/PNG/TE001_110.0324.952.png";
+  const v = rawView("csv", ["Gallery URL"], [[two]], 1);
+  assert.deepEqual(v.rows[0][0].split("\n"), ["https://a.example/ALL/1000-1x1/PP001_110.0324.954.jpg", "https://a.example/ALL/TE/PNG/TE001_110.0324.952.png"]);
+  const many = rawView("csv", ["x"], [[Array.from({ length: 9 }, (_, i) => `https://a.example/${i}.jpg`).join(", ")]], 1);
+  assert.ok(many.rows[0][0].endsWith("…και 3 ακόμη"));
 });

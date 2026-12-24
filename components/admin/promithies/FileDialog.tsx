@@ -229,7 +229,7 @@ function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
       <ul className="m-0 grid list-none gap-0.5 p-0">
         {v.gaps.map((g) => (
           <li key={g.head} className="m-0 text-eu-ink text-[length:var(--fs-11)]">
-            <b className="font-semibold">«{g.head}»</b>{g.must && <span className="ml-1 rounded-full bg-[#f3e4c2] px-1.5 py-px font-bold text-[#8a5a0f] text-[length:var(--fs-9)]">βασικό</span>}{g.all ? <> — κενό σε <b className="tabular-nums">όλα</b> τα {num(g.of)} προϊόντα</> : <> — λείπει από <b className="tabular-nums">{num(g.empty)}</b> από τα {num(g.of)}</>}
+            <b className="font-semibold">«{g.head}»</b>{g.role && <span className="ml-1 rounded-full bg-[#f3e4c2] px-1.5 py-px font-bold text-[#8a5a0f] text-[length:var(--fs-9)]">{g.role}</span>}{g.all ? <> — κενό σε <b className="tabular-nums">όλα</b> τα {num(g.of)} προϊόντα</> : <> — λείπει από <b className="tabular-nums">{num(g.empty)}</b> από τα {num(g.of)}</>}
           </li>
         ))}
       </ul>
@@ -277,7 +277,7 @@ function Raw({ v, fileName }: { v: RawView; fileName: string }) {
             {v.cols.map((c, k) => (
               <div key={k} className="col-span-2 grid grid-cols-subgrid border-t border-eu-line first:border-t-0">
                 <dt className="bg-eu-surface px-2 py-0.5 text-eu-ink-3">{c.ref ? <span className="mr-1 font-bold tabular-nums text-eu-muted">{c.ref}</span> : null}{c.head}</dt>
-                <dd className={`m-0 px-2 py-0.5 [overflow-wrap:anywhere] ${row[k] ? "text-eu-ink" : "text-eu-muted"}`}>{row[k] || (c.empty === v.total && v.total > 0 ? "— κενό σε όλα τα προϊόντα" : "— κενό")}</dd>
+                <dd className={`m-0 whitespace-pre-line px-2 py-0.5 [overflow-wrap:anywhere] ${row[k] ? "text-eu-ink" : "text-eu-muted"}`}>{row[k] || (c.empty === v.total && v.total > 0 ? "— κενό σε όλα τα προϊόντα" : "— κενό")}</dd>
               </div>
             ))}
           </dl>
