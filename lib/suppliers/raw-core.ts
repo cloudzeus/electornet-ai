@@ -38,12 +38,16 @@ export interface RawView {
   gaps: RawGap[];
   /** άδεια πεδία που δεν ζητάμε, γιατί δεν τα χρησιμοποιούμε πουθενά */
   skipped: number;
+  /** δείγμα διευθύνσεων φωτογραφιών, για να δοκιμαστεί αν ανοίγουν */
+  photos: string[];
   /** πόσα πεδία έχει η πηγή συνολικά */
   fields: number;
 }
 
 /** πόσα κενά πεδία αναφέρονται· παραπάνω δεν διαβάζονται και δεν ζητιούνται σε ένα email */
 export const GAPS_MAX = 8;
+/** Πόσες φωτογραφίες δοκιμάζουμε. Δείγμα, όχι όλες: 270 προϊόντα × 4 φωτογραφίες είναι χίλιες κλήσεις για το ίδιο συμπέρασμα. */
+export const LINKS_SAMPLE = 20;
 
 /** Η στήλη όπως τη λέει το Excel: A, B, … Z, AA. Ο χειριστής βλέπει το ίδιο γράμμα στο δικό του αρχείο. */
 export function colRef(i: number): string {
@@ -105,6 +109,20 @@ const clip = (v: unknown) => {
  * `body`: οι γραμμές χωρίς την επικεφαλίδα. `heads` όπως τις διάβασε ο αναγνώστης — κενή επικεφαλίδα κρατά τη θέση της,
  * γιατί μια άδεια στήλη στη μέση είναι κι αυτή πληροφορία για τον χειριστή.
  */
+/**
+ * **Ποιες φωτογραφίες θα δοκιμάσουμε.** Μία διεύθυνση ανά προϊόν, απλωμένες σε όλο το αρχείο και όχι οι πρώτες στη
+ * σειρά: οι πρώτες γραμμές ενός καταλόγου είναι συνήθως οι πιο φροντισμένες, και θα έδειχναν τα πάντα εντάξει.
+ */
+function photoSample(heads: string[], body: string[][]): string[] {
+  const cols = heads.map((h, i) => (roleOf(h) === "φωτογραφία" ? i : -1)).filter((i) => i >= 0);
+  if (!cols.length) return [];
+  const all: string[] = [];
+  for (const r of body) for (const i of cols) { const u = String(r[i] ?? "").split(/[,;\s]+/).find((x) => /^https?:\/\//i.test(x)); if (u) { all.push(u); break; } }
+  if (all.length <= LINKS_SAMPLE) return all;
+  const step = all.length / LINKS_SAMPLE;
+  return Array.from({ length: LINKS_SAMPLE }, (_, k) => all[Math.floor(k * step)]);
+}
+
 /** `ours`: τα χαρακτηριστικά που χρησιμοποιούμε πραγματικά, σε μορφή labelKey. Άδειο σύνολο: μόνο τα βασικά μετρούν. */
 export function rawView(via: RawVia, heads: string[], body: string[][], total: number, note?: string, ours: ReadonlySet<string> = new Set()): RawView {
   const keep = heads.slice(0, RAW_FIELDS);
@@ -122,6 +140,7 @@ export function rawView(via: RawVia, heads: string[], body: string[][], total: n
     .slice(0, GAPS_MAX)
     .map(({ head, empty, of: n, all, must, role }) => ({ head, empty, of: n, all, must, role }));
   const skipped = heads.filter((h, i) => empties[i] > 0).length - wanted.length;
+  const photos = photoSample(heads.map((h, i) => name(h, i)), body);
   return {
     via,
     cols: keep.map((h, i) => ({ ref: via === "xlsx" || via === "csv" ? colRef(i) : "", head: name(h, i), empty: empties[i] })),
@@ -132,6 +151,7 @@ export function rawView(via: RawVia, heads: string[], body: string[][], total: n
     note: note ?? NOTE[via],
     gaps,
     skipped,
+    photos,
     fields: heads.length,
   };
 }
@@ -141,16 +161,16 @@ export function rawView(via: RawVia, heads: string[], body: string[][], total: n
  * προϊόντα» — και δεν πρέπει να χρειάζεται. Το κείμενο βγαίνει έτοιμο, με τα δικά του ονόματα στηλών, ώστε να
  * αναγνωρίσει το αρχείο του, και χωρίς κατηγορίες: λέει τι λείπει, όχι ποιος φταίει.
  */
-export function askText(fileName: string, v: RawView): string {
+export function askText(fileName: string, v: RawView, extra: string[] = []): string {
   const n = (x: number) => x.toLocaleString("el-GR");
   const what = v.via === "xml" ? "στο XML που μας στέλνετε" : v.via === "pim" ? "στα στοιχεία που μας δίνετε από το Keyvoto" : `στο αρχείο «${fileName}» που μας στείλατε`;
   // Το όνομα της στήλης είναι το δικό του, για να την αναγνωρίσει· σε παρένθεση τι είναι για εμάς, για να ξέρει τι να βάλει μέσα.
-  const lines = v.gaps.map((g) => { const what = `«${g.head}»${g.role && key(g.head) !== key(g.role) ? ` (${g.role})` : ""}`;
-    return g.all ? `· ${what}: ήρθε κενό σε όλα τα προϊόντα (${n(g.of)}).` : `· ${what}: λείπει από ${n(g.empty)} από τα ${n(g.of)} προϊόντα.`; });
+  const lines = [...extra, ...v.gaps.map((g) => { const what = `«${g.head}»${g.role && key(g.head) !== key(g.role) ? ` (${g.role})` : ""}`;
+    return g.all ? `· ${what}: ήρθε κενό σε όλα τα προϊόντα (${n(g.of)}).` : `· ${what}: λείπει από ${n(g.empty)} από τα ${n(g.of)} προϊόντα.`; })];
   return [
     `Καλημέρα σας,`,
     ``,
-    `${what.charAt(0).toUpperCase()}${what.slice(1)} βρήκαμε ${n(v.total)} ${v.total === 1 ? "προϊόν" : "προϊόντα"}, αλλά κάποια στοιχεία λείπουν:`,
+    `${what.charAt(0).toUpperCase()}${what.slice(1)} βρήκαμε ${n(v.total)} ${v.total === 1 ? "προϊόν" : "προϊόντα"}, ${v.gaps.length ? "αλλά κάποια στοιχεία λείπουν:" : "αλλά υπάρχει ένα πρόβλημα:"}`,
     ``,
     ...lines,
     ``,

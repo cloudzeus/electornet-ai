@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleCheck, Clock, Copy, Eye, FileSpreadsheet, History, ImageOff, Loader2, RotateCcw, Rows3, Table2, Wand2, type LucideIcon } from "lucide-react";
-import { fileDetail, fileIgnore, fileRaw, fileRestore } from "@/app/admin/(shell)/promithies/actions";
+import { fileDetail, fileIgnore, fileLinks, fileRaw, fileRestore } from "@/app/admin/(shell)/promithies/actions";
 import { btn, fmtEur, focusRing, Meter } from "@/components/synergaton/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { FileDetail, Need, Prod, Stop } from "@/lib/suppliers/file-detail-core";
@@ -11,6 +11,7 @@ import type { FileRow } from "@/lib/suppliers/overview";
 import type { Kind } from "@/lib/suppliers/overview-core";
 import type { RawResult } from "@/lib/suppliers/raw";
 import { askText, RAW_COLS, type RawView } from "@/lib/suppliers/raw-core";
+import { linksLine, type LinkCheck } from "@/lib/suppliers/links-core";
 import { VIA } from "./ui";
 
 /**
@@ -220,7 +221,9 @@ export function SourcePreview({ feedId, title, sub, onClose }: { feedId: string;
  */
 function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
   const [said, setSaid] = useState(false), [show, setShow] = useState(false);
-  const text = askText(fileName, v);
+  const [links, setLinks] = useState<LinkCheck | null>(null), [busy, setBusy] = useState(false);
+  const line = links && linksLine(links);
+  const text = askText(fileName, v, line ? [line] : []);
   const copy = async () => { try { await navigator.clipboard.writeText(text); setSaid(true); setTimeout(() => setSaid(false), 2500); } catch { setShow(true); } };
   const all = v.gaps.filter((g) => g.all).length;
   return (
@@ -236,7 +239,11 @@ function Gaps({ v, fileName }: { v: RawView; fileName: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void copy()} className={solid}>{said ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}{said ? "Αντιγράφηκε" : "Αντίγραψε το μήνυμα για τον προμηθευτή"}</button>
         <button type="button" onClick={() => setShow((x) => !x)} className={`${tiny} font-semibold text-eu-blue underline-offset-2 hover:underline ${focusRing}`}>{show ? "Κρύψ' το" : "Δες τι λέει"}</button>
+        {v.photos.length > 0 && !links && <button type="button" disabled={busy} onClick={() => { setBusy(true); void fileLinks(v.photos).then(setLinks).finally(() => setBusy(false)); }} className={`${tiny} font-semibold text-eu-blue underline-offset-2 hover:underline disabled:opacity-60 ${focusRing}`}>{busy ? "Δοκιμάζω τις φωτογραφίες…" : `Δοκίμασε αν ανοίγουν οι φωτογραφίες (${num(v.photos.length)})`}</button>}
       </div>
+      {links && <p className={`m-0 ${links.bad.length ? "font-semibold text-eu-ink" : ""} text-[length:var(--fs-11)]`}>{links.bad.length
+        ? <>Από {num(links.tried)} φωτογραφίες που δοκιμάσαμε, <b className="tabular-nums">{num(links.bad.length)}</b> δεν ανοίγουν — το κελί είναι γεμάτο, η διεύθυνση νεκρή: {links.bad.slice(0, 3).map((b) => `${b.url.split("/").pop()} (${b.why})`).join(", ")}{links.bad.length > 3 ? " …" : ""}. Μπήκε και στο μήνυμα.</>
+        : <>Δοκιμάσαμε {num(links.tried)} φωτογραφίες και ανοίγουν όλες.</>}</p>}
       {v.skipped > 0 && <p className={`m-0 ${tiny}`}>Άλλα {num(v.skipped)} πεδία του αρχείου ήρθαν κενά, αλλά δεν τα ζητάμε: δεν αντιστοιχούν σε κανένα χαρακτηριστικό που χρησιμοποιούμε.</p>}
       {show && <pre className="m-0 whitespace-pre-wrap rounded-lg border border-eu-line bg-white p-2 font-sans text-eu-ink text-[length:var(--fs-11)] leading-snug">{text}</pre>}
     </section>

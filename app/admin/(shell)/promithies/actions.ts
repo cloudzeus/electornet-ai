@@ -19,6 +19,9 @@ import { replanJob } from "@/app/admin/(shell)/catalog/templates/import/actions"
 import { XML_JOB_PREFIX } from "@/lib/catalog/import-hub/history-core";
 import { ignoreCols, ignoreRows, loadFileDetail, restoreRows, type FileRef } from "@/lib/suppliers/file-detail";
 import { loadFileRaw, type RawResult } from "@/lib/suppliers/raw";
+import { checkLinks } from "@/lib/suppliers/links";
+import type { LinkCheck } from "@/lib/suppliers/links-core";
+import { LINKS_SAMPLE } from "@/lib/suppliers/raw-core";
 import { supplierItems } from "@/lib/suppliers/items";
 import { likeThis } from "@/lib/suppliers/like";
 import { draftCopyAction, enrichNowAction, photoCandidatesAction } from "@/app/admin/(shell)/catalog/enrich-actions";
@@ -191,6 +194,15 @@ export async function fileRaw(ref: FileRef & { feedId?: string | null }): Promis
   await requirePermission("suppliers.read");
   const feedId = typeof ref?.feedId === "string" && ID.test(ref.feedId) ? ref.feedId : null;
   return loadFileRaw({ ...fileRef(ref), feedId });
+}
+
+/**
+ * Δοκιμή των φωτογραφιών που δίνει ο προμηθευτής: ανοίγουν ή δείχνουν σε διεύθυνση που έχει πεθάνει; Μόνο το δείγμα
+ * που έβγαλε η προεπισκόπηση, μόνο δημόσιες διευθύνσεις, και χωρίς να κατεβαίνει η εικόνα.
+ */
+export async function fileLinks(urls: string[]): Promise<LinkCheck> {
+  await requirePermission("suppliers.read");
+  return checkLinks((Array.isArray(urls) ? urls : []).filter((u) => typeof u === "string").slice(0, LINKS_SAMPLE));
 }
 
 /**
