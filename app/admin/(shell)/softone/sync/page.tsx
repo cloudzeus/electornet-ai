@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { LOOKUPS, lookupStats } from "@/lib/softone/lookups";
 import { StatTile } from "@/components/admin/charts/Charts";
 import { SyncButton, ClearRunsButtons } from "../SyncButtons";
-import { jobStatus, schedulerEnabled } from "@/lib/scheduler";
+import { brakeState, jobStatus, schedulerEnabled } from "@/lib/scheduler";
 import { describe as describeSchedule } from "@/lib/scheduler/due";
 import { ScheduledJobs } from "./ScheduledJobs";
 
@@ -25,6 +25,7 @@ export default async function SyncHistoryPage() {
   const rows = stats.reduce((a, s) => a + s.total, 0);
   const failing = stats.filter((s) => s.last && !s.last.ok);
   const auto = schedulerEnabled();
+  const brake = brakeState();
   return (
     <div className="grid gap-5 min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -46,6 +47,11 @@ export default async function SyncHistoryPage() {
           <h3 className="m-0 font-heading font-bold text-eu-ink text-[length:var(--fs-18)]">Αυτόματες εργασίες</h3>
           <p className="m-0 mt-1 text-eu-ink-3 text-[length:var(--fs-14)] max-w-[80ch]">Ο server διαβάζει μόνος του τον κατάλογο από το SoftOne και ενημερώνει το κατάστημα (μαζί με την «Εξαίρεση Web»). Κάθε εκτέλεση γράφει εδώ τι ολοκληρώθηκε ή γιατί απέτυχε.{!auto && " Σε αυτό το περιβάλλον ο scheduler είναι κλειστός· το «Τρέξε τώρα» δουλεύει κανονικά."}</p>
         </div>
+        <p data-help="sync.memory" className={`m-0 rounded-xl px-3 py-2 text-[length:var(--fs-14)] ${brake.braking ? "bg-eu-amber/15 text-eu-ink" : "bg-eu-chip text-eu-ink-3"}`}>
+          <strong className="font-bold">Μνήμη server: {brake.rssMb}MB</strong>
+          {brake.softMb ? ` από ${brake.softMb}MB (όριο για τις βαριές εργασίες).` : " — δεν έχει οριστεί όριο για τις βαριές εργασίες (HEALTH_MEM_SOFT_MB)."}
+          {brake.reason ? ` ${brake.reason}` : " Οι βαριές εργασίες (κατάλογος SoftOne, XML προμηθευτών, αντίγραφο ασφαλείας, Ερμής) τρέχουν μία τη φορά, ώστε να μη ρίχνουν το κατάστημα."}
+        </p>
         {jobs ? <ScheduledJobs active={auto} jobs={jobs.map((j) => ({ key: j.key, label: j.label, when: describeSchedule(j.schedule), enabled: j.enabled, running: j.running, lastOk: j.lastOk, lastAt: j.lastEndAt ? fmt(j.lastEndAt) : null, lastMessage: j.lastMessage, next: fmt(j.next), runs: j.runs, fails: j.fails }))} />
           : <p role="alert" className="m-0 rounded-xl bg-eu-red/10 px-3 py-2 text-[length:var(--fs-14)] text-eu-ink">Ο πίνακας των αυτόματων εργασιών δεν υπάρχει ακόμη στη βάση. Χρειάζεται να εφαρμοστεί το prisma/sql/2026-10-30-scheduler-categories-xml.sql.</p>}
       </section>

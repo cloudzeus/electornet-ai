@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { isStuck, nextRun, pickDue } from "./due";
+import { isStuck, memoryBrakeOn, nextRun, pickDue, type Brake } from "./due";
 import { JOBS, jobByKey, type JobDef } from "./jobs";
 
 /**
@@ -29,6 +29,30 @@ const inFlight = new Map<string, { at: number; flagged: boolean }>();
 /** Για την καταγραφή υγείας (lib/health.ts): ποιες εργασίες τρέχουν τώρα και από πότε. */
 export const runningJobs = () => [...inFlight].map(([key, v]) => ({ key, at: v.at }));
 
+/**
+ * Το μαλακό όριο μνήμης για τις βαριές εργασίες, σε MB. `HEALTH_MEM_SOFT_MB` ή, αν λείπει, 70% του σκληρού ορίου
+ * (`HEALTH_MEM_LIMIT_MB`, το σημείο όπου η διεργασία κλείνει μόνη της — βλ. lib/health.ts). Χωρίς κανένα από τα δύο
+ * το φρένο μνήμης είναι κλειστό και ισχύει μόνο το «μία βαριά εργασία τη φορά».
+ */
+export function softMemoryLimitMb(): number {
+  const soft = Number(process.env.HEALTH_MEM_SOFT_MB) || 0;
+  if (soft > 0) return soft;
+  const hard = Number(process.env.HEALTH_MEM_LIMIT_MB) || 0;
+  return hard > 0 ? Math.round(hard * 0.7) : 0;
+}
+
+/** Η μνήμη της διεργασίας τώρα, για το φρένο και για τη σελίδα συγχρονισμών. */
+export const brakeNow = (): Brake => ({ rssMb: Math.round(process.memoryUsage().rss / 1048576), softMb: softMemoryLimitMb() });
+
+/** Για τη σελίδα συγχρονισμών: φρενάρουν αυτή τη στιγμή οι βαριές εργασίες, και γιατί. */
+export function brakeState() {
+  const b = brakeNow();
+  const heavy = JOBS.filter((j) => j.heavy && inFlight.has(j.key)).map((j) => j.key);
+  const onMemory = memoryBrakeOn(b);
+  return { ...b, heavyRunning: heavy, braking: onMemory || heavy.length > 0, reason: onMemory ? `Η μνήμη του server είναι στα ${b.rssMb}MB (όριο ${b.softMb}MB) — οι βαριές εργασίες περιμένουν.` : heavy.length ? "Τρέχει ήδη μια βαριά εργασία — η επόμενη περιμένει τη σειρά της." : null };
+}
+
+let braked = false;
 let ticking = false;
 export async function tick(now = new Date()) {
   if (ticking) return;
@@ -36,8 +60,14 @@ export async function tick(now = new Date()) {
   try {
     await flagStuck(now);
     const rows = await db.scheduledJob.findMany({ where: { key: { in: JOBS.map((j) => j.key) } } });
+    const brake = brakeNow();
+    // μία γραμμή όταν αρχίζει και όταν σταματά το φρένο μνήμης — όχι κάθε λεπτό
+    if (memoryBrakeOn(brake) !== braked) {
+      braked = !braked;
+      console.log(braked ? `[scheduler] ΦΡΕΝΟ: rss ${brake.rssMb}MB ≥ ${brake.softMb}MB — οι βαριές εργασίες περιμένουν` : `[scheduler] φρένο off: rss ${brake.rssMb}MB`);
+    }
     // χωρίς await: κάθε εργασία τρέχει μόνη της και το επόμενο tick δεν την περιμένει
-    for (const job of pickDue(JOBS, new Map(rows.map((r) => [r.key, r])), new Map([...inFlight].map(([k, v]) => [k, v.at])), now)) void runJob(job, "cron").catch((e) => console.error(`[scheduler] ${job.key}:`, e));
+    for (const job of pickDue(JOBS, new Map(rows.map((r) => [r.key, r])), new Map([...inFlight].map(([k, v]) => [k, v.at])), now, 3, brake)) void runJob(job, "cron").catch((e) => console.error(`[scheduler] ${job.key}:`, e));
   } catch (e) {
     console.error("[scheduler] tick:", e);
   } finally {

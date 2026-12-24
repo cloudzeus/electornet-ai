@@ -33,20 +33,34 @@ export function isDue(s: Schedule, last: Date | null, now: Date): boolean {
 /** Εκτέλεση που ξεπέρασε το `maxMin` της θεωρείται κολλημένη: δεν πιάνει θέση και δεν κρατά την ομάδα της. */
 export const isStuck = (startedAt: number, maxMin: number, now: Date) => now.getTime() - startedAt > maxMin * 60000;
 
+/** Το φρένο των βαριών εργασιών: πόση μνήμη έχει η διεργασία τώρα και πάνω από πόση δεν ξεκινά άλλη βαριά. */
+export interface Brake { rssMb: number; softMb: number }
+
+/** Πάνω από το μαλακό όριο καμία βαριά εργασία δεν ξεκινά. `softMb` 0 = φρένο μνήμης κλειστό. */
+export const memoryBrakeOn = (b?: Brake) => !!b && b.softMb > 0 && b.rssMb >= b.softMb;
+
 /**
  * Ποιες εργασίες ξεκινούν τώρα. Τρέχουν παράλληλα (έως `maxParallel`), ώστε μια αργή ή κολλημένη να μη σταματά τις υπόλοιπες —
  * πριν έτρεχαν η μία μετά την άλλη και μία κολλημένη πάγωνε τιμές, απόθεμα και υπενθυμίσεις για ώρες.
  * Δεν ξεκινά: ό,τι τρέχει ακόμη σε αυτή τη διεργασία (και κολλημένο: όχι δεύτερο αντίγραφο), ό,τι είναι σε παύση,
  * ό,τι δεν είναι η ώρα του, και δεύτερη εργασία ομάδας που ήδη τρέχει. `running`: κλειδί → πότε ξεκίνησε (ms).
+ *
+ * **Φρένο (24/12/2026):** μία `heavy` εργασία τη φορά, και καμία `heavy` όσο η μνήμη είναι πάνω από το μαλακό όριο.
+ * Εκείνη τη μέρα έτρεξαν μαζί `xml-feeds` και `softone-catalog-delta`, η μνήμη έφτασε 1.682MB και το κατάστημα έπαψε
+ * να απαντά για ~8′. Οι ελαφριές εργασίες (παραγγελίες, υπενθυμίσεις, τιμές) δεν φρενάρουν ποτέ.
  */
-export function pickDue<J extends { key: string; group: string; maxMin: number; schedule: Schedule }>(jobs: J[], rows: Map<string, { enabled: boolean; lastStartAt: Date | null }>, running: Map<string, number>, now: Date, maxParallel = 3): J[] {
+export function pickDue<J extends { key: string; group: string; maxMin: number; schedule: Schedule; heavy?: boolean }>(jobs: J[], rows: Map<string, { enabled: boolean; lastStartAt: Date | null }>, running: Map<string, number>, now: Date, maxParallel = 3, brake?: Brake): J[] {
   const active = jobs.filter((j) => running.has(j.key) && !isStuck(running.get(j.key)!, j.maxMin, now));
   const groups = new Set(active.map((j) => j.group));
   const picked: J[] = [];
+  // κολλημένη βαριά δεν κρατά το φρένο: είναι ήδη εκτός (δεν βρίσκεται στο `active`)
+  let heavyBusy = active.some((j) => j.heavy) || memoryBrakeOn(brake);
   for (const job of jobs) {
     if (active.length + picked.length >= maxParallel) break;
     const row = rows.get(job.key);
     if (running.has(job.key) || (row && !row.enabled) || groups.has(job.group) || !isDue(job.schedule, row?.lastStartAt ?? null, now)) continue;
+    if (job.heavy && heavyBusy) continue;
+    if (job.heavy) heavyBusy = true;
     groups.add(job.group);
     picked.push(job);
   }

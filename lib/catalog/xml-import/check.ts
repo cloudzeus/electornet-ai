@@ -36,13 +36,14 @@ async function checkChunk(feedId: string): Promise<boolean> {
   const feed = await loadFeed(feedId);
   const { checkAt } = await db.supplierFeed.findUniqueOrThrow({ where: { id: feedId }, select: { checkAt: true } });
   const pendingWhere = { feedId, status: { not: "skipped" }, OR: [{ checkedAt: null }, { checkedAt: { lt: checkAt ?? new Date() } }] };
-  const batch = await db.supplierFeedItem.findMany({ where: pendingWhere, orderBy: { sku: "asc" }, take: CHUNK, select: { id: true, sku: true, payload: true, edits: true, problem: true } });
+  const batch = await db.supplierFeedItem.findMany({ where: pendingWhere, orderBy: { sku: "asc" }, take: CHUNK, select: { id: true, sku: true, payload: true, edits: true, problem: true, s1Status: true } });
   if (!batch.length) return true;
   const now = new Date();
-  // Γραμμές με πρόβλημα του feed (χωρίς SKU, διπλό SKU) δεν χρειάζονται τη μηχανή
-  const bad = batch.filter((b) => b.problem);
+  // Γραμμές με πρόβλημα του feed (χωρίς SKU, διπλό SKU) δεν χρειάζονται τη μηχανή. Το `problem` που έγραψε ο ίδιος ο
+  // έλεγχος (s1Status «problem») ΔΕΝ μετράει εδώ: αλλιώς, μόλις διορθωνόταν η αιτία, η γραμμή δεν θα ξαναελεγχόταν ποτέ.
+  const bad = batch.filter((b) => b.problem && b.s1Status !== "problem");
   if (bad.length) await db.$transaction(bad.map((b) => db.supplierFeedItem.update({ where: { id: b.id }, data: { s1Status: "problem", s1Check: { problem: b.problem, changes: [], warnings: [] } as object, checkedAt: now } })));
-  const good = batch.filter((b) => !b.problem);
+  const good = batch.filter((b) => !(b.problem && b.s1Status !== "problem"));
   if (good.length) {
     const headers = feed.cfg.headers ?? [];
     const matrix: string[][] = [headers];
@@ -59,10 +60,12 @@ async function checkChunk(feedId: string): Promise<boolean> {
       const it = rowOf.get(r.rowNo);
       if (!it) continue;
       const data: CheckData = { title: r.title, code: r.code, mtrl: r.mtrl, matchedBy: r.matchedBy, fileName: r.fileName, changes: [...r.changes, ...(r.shop ?? [])].slice(0, 40), price: r.price, warnings: r.warnings.slice(0, 8), problem: r.problem };
-      ops.push(db.supplierFeedItem.update({ where: { id: it.id }, data: { s1Status: r.status, s1Check: JSON.parse(JSON.stringify(data)), checkedAt: now } }));
+      // Το `problem` είναι ο διακόπτης που κρατά τη γραμμή εκτός ουράς (queue.ts): όσα θα αποτύγχαναν έτσι κι αλλιώς
+      // (π.χ. είδος χωρίς web κατηγορία στο SoftOne) δεν πιάνουν θέση στην παρτίδα. Καθαρίζει μόλις λυθεί η αιτία.
+      ops.push(db.supplierFeedItem.update({ where: { id: it.id }, data: { s1Status: r.status, s1Check: JSON.parse(JSON.stringify(data)), checkedAt: now, problem: r.problem ?? null } }));
     }
     // γραμμή που η μηχανή δεν επέστρεψε (δεν θα έπρεπε): σημαδεύεται, για να μη μείνει για πάντα «σε αναμονή»
-    for (const [rowNo, it] of rowOf) if (!rows.some((r) => r.rowNo === rowNo)) ops.push(db.supplierFeedItem.update({ where: { id: it.id }, data: { s1Status: "problem", s1Check: { problem: "Η γραμμή δεν ελέγχθηκε.", changes: [], warnings: [] }, checkedAt: now } }));
+    for (const [rowNo, it] of rowOf) if (!rows.some((r) => r.rowNo === rowNo)) ops.push(db.supplierFeedItem.update({ where: { id: it.id }, data: { s1Status: "problem", s1Check: { problem: "Η γραμμή δεν ελέγχθηκε.", changes: [], warnings: [] }, checkedAt: now, problem: "Η γραμμή δεν ελέγχθηκε." } }));
     await db.$transaction(ops);
   }
   return (await db.supplierFeedItem.count({ where: pendingWhere })) === 0;

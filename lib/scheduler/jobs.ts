@@ -10,6 +10,11 @@ export interface JobDef {
   group: string;
   /** Μέγιστη διάρκεια — μετά το lock θεωρείται εγκαταλειμμένο (π.χ. ο server έπεσε στη μέση) */
   maxMin: number;
+  /**
+   * «Βαριά»: διαβάζει ή γράφει μαζικά (SoftOne, εικόνες, AI) και ανεβάζει τη μνήμη. Δύο βαριές δεν τρέχουν ποτέ μαζί,
+   * και καμία δεν ξεκινά όταν η μνήμη είναι πάνω από το μαλακό όριο (`HEALTH_MEM_SOFT_MB`) — βλ. `due.ts`.
+   */
+  heavy?: boolean;
   /** `trigger` = «manual» από «Τρέξε τώρα»· οι περισσότερες εργασίες το αγνοούν */
   run: (trigger: "cron" | "manual") => Promise<JobResult>;
 }
@@ -17,14 +22,14 @@ export interface JobDef {
 /** Οι αυτόματες εργασίες. Νέα εργασία = μία γραμμή εδώ· ο scheduler και η σελίδα συγχρονισμών τη βλέπουν μόνες τους. */
 export const JOBS: JobDef[] = [
   {
-    key: "db-backup", label: "Αντίγραφο ασφαλείας βάσης → Bunny Storage (κρυπτογραφημένο)", schedule: { dailyAt: [2, 30] }, group: "backup", maxMin: 10,
+    key: "db-backup", label: "Αντίγραφο ασφαλείας βάσης → Bunny Storage (κρυπτογραφημένο)", schedule: { dailyAt: [2, 30] }, group: "backup", maxMin: 10, heavy: true,
     run: async () => {
       const r = await (await import("@/lib/backup/run")).runBackup("cron");
       return { ok: r.ok, message: r.ok ? `${((r.bytes ?? 0) / 1024).toFixed(0)} KB${r.encrypted ? " · AES-256" : " · ΧΩΡΙΣ κρυπτογράφηση"} σε ${(r.ms / 1000).toFixed(0)}″${r.pruned ? ` · ${r.pruned} παλιά διαγράφηκαν` : ""}` : r.error ?? "Απέτυχε" };
     },
   },
   {
-    key: "softone-catalog-delta", label: "Κατάλογος SoftOne → κατάστημα (αλλαγές)", schedule: { everyMin: 30 }, group: "softone-catalog", maxMin: 20,
+    key: "softone-catalog-delta", label: "Κατάλογος SoftOne → κατάστημα (αλλαγές)", schedule: { everyMin: 30 }, group: "softone-catalog", maxMin: 20, heavy: true,
     run: async () => (await import("@/lib/softone/catalog-job")).runCatalogJob("delta", "cron"),
   },
   {
@@ -36,11 +41,11 @@ export const JOBS: JobDef[] = [
     run: async () => (await import("@/lib/catalog/dims-missing")).runDimsJob(),
   },
   {
-    key: "softone-catalog-full", label: "Κατάλογος SoftOne → κατάστημα (πλήρης, εντοπίζει όσα αφαιρέθηκαν)", schedule: { dailyAt: [3, 30] }, group: "softone-catalog", maxMin: 40,
+    key: "softone-catalog-full", label: "Κατάλογος SoftOne → κατάστημα (πλήρης, εντοπίζει όσα αφαιρέθηκαν)", schedule: { dailyAt: [3, 30] }, group: "softone-catalog", maxMin: 40, heavy: true,
     run: async () => (await import("@/lib/softone/catalog-job")).runCatalogJob("full", "cron"),
   },
   {
-    key: "softone-lookups", label: "Πίνακες αναφοράς SoftOne (ΦΠΑ, μονάδες, μάρκες…)", schedule: { dailyAt: [3, 0] }, group: "softone-lookups", maxMin: 20,
+    key: "softone-lookups", label: "Πίνακες αναφοράς SoftOne (ΦΠΑ, μονάδες, μάρκες…)", schedule: { dailyAt: [3, 0] }, group: "softone-lookups", maxMin: 20, heavy: true,
     run: async () => {
       const r = await (await import("@/lib/softone/lookups")).syncAllLookups("cron");
       const bad = r.filter((x) => !x.ok);
@@ -80,7 +85,7 @@ export const JOBS: JobDef[] = [
     run: async () => (await import("@/lib/catalog/category-ops")).runPendingOps(),
   },
   {
-    key: "xml-feeds", label: "XML προμηθευτές: αυτόματη ενημέρωση, έλεγχος με SoftOne και εισαγωγή", schedule: { everyMin: 1 }, group: "xml-feeds", maxMin: 6,
+    key: "xml-feeds", label: "XML προμηθευτές: αυτόματη ενημέρωση, έλεγχος με SoftOne και εισαγωγή", schedule: { everyMin: 1 }, group: "xml-feeds", maxMin: 6, heavy: true,
     run: async () => {
       const [{ runChecks }, { drainAll }, { runAutoFeeds }] = await Promise.all([import("@/lib/catalog/xml-import/check"), import("@/lib/catalog/xml-import/queue"), import("@/lib/catalog/xml-import/auto")]);
       // αυτόματη ενημέρωση με το πρόγραμμα κάθε feed: λήψη → έλεγχος → (στο επόμενο πέρασμα) εφαρμογή στα υπάρχοντα
@@ -94,7 +99,7 @@ export const JOBS: JobDef[] = [
   },
   {
     // shortcut: έως 40 κατηγορίες ανά βράδυ (κόστος Claude)· οι υπόλοιπες την επόμενη μέρα
-    key: "advisor-guides", label: "Ερμής: εκπαίδευση σε νέες κατηγορίες και σε όσες άλλαξαν τα χαρακτηριστικά τους (οδηγοί αγοράς, διευκρινιστικές ερωτήσεις και μνήμη ειδικού για τα χαρακτηριστικά, με Claude)", schedule: { dailyAt: [4, 30] }, group: "advisor", maxMin: 30,
+    key: "advisor-guides", label: "Ερμής: εκπαίδευση σε νέες κατηγορίες και σε όσες άλλαξαν τα χαρακτηριστικά τους (οδηγοί αγοράς, διευκρινιστικές ερωτήσεις και μνήμη ειδικού για τα χαρακτηριστικά, με Claude)", schedule: { dailyAt: [4, 30] }, group: "advisor", maxMin: 30, heavy: true,
     run: async () => {
       const r = await (await import("@/lib/advisor/guides-build")).buildGuides({ limit: 40 });
       // μετά τους οδηγούς: οι διευκρινιστικές ερωτήσεις τους χρησιμοποιούν
@@ -106,7 +111,7 @@ export const JOBS: JobDef[] = [
     },
   },
   {
-    key: "competitor-kotsovolos", label: "Τιμές Κωτσόβολου (σύγκριση)", schedule: { dailyAt: [1, 0] }, group: "competitors", maxMin: 320,
+    key: "competitor-kotsovolos", label: "Τιμές Κωτσόβολου (σύγκριση)", schedule: { dailyAt: [1, 0] }, group: "competitors", maxMin: 320, heavy: true,
     run: async (trigger) => (await import("@/lib/competitors/run")).runCompetitorJob(trigger),
   },
   {

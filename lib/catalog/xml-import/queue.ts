@@ -94,6 +94,23 @@ export async function enqueuePending(feedId: string): Promise<number> {
   return r.count;
 }
 
+/**
+ * Όσα θα αποτύγχαναν έτσι κι αλλιώς βγαίνουν από την ουρά (24/12/2026): ο «Έλεγχος με SoftOne» τα βρήκε προβληματικά
+ * (π.χ. είδος χωρίς web κατηγορία στο SoftOne), άρα κάθε προσπάθεια θα κατέληγε στο ίδιο σφάλμα — και στο μεταξύ θα
+ * έπιαναν θέση στην παρτίδα για ώρες. Ο λόγος γράφεται στο `problem`, οπότε φαίνονται στο φίλτρο «Προβλήματα» και δεν
+ * ξαναμπαίνουν στην ουρά (`enqueue`). Μόλις διορθωθεί η αιτία, ένας νέος έλεγχος καθαρίζει το `problem` και ξαναμπαίνουν.
+ */
+export async function dropDoomed(): Promise<number> {
+  return db.$executeRaw`
+    UPDATE "SupplierFeedItem"
+       SET problem = coalesce(nullif("s1Check"->>'problem', ''), 'Ο έλεγχος με το SoftOne βρήκε πρόβλημα.'),
+           status = 'review',
+           error = NULL
+     WHERE "s1Status" = 'problem'
+       AND problem IS NULL
+       AND status IN ('queued', 'error')`;
+}
+
 /** Γραμμή που έμεινε σε «importing» (deploy ή πτώση στη μέση της παρτίδας) γυρνά στην ουρά — η εισαγωγή είναι ασφαλής σε επανάληψη. */
 export async function recoverStale(feedId?: string, olderMin = 10): Promise<number> {
   const r = await db.supplierFeedItem.updateMany({ where: { ...(feedId ? { feedId } : {}), status: "importing", updatedAt: { lt: new Date(Date.now() - olderMin * 60_000) } }, data: { status: "queued" } });
@@ -106,8 +123,9 @@ export async function recoverStale(feedId?: string, olderMin = 10): Promise<numb
  */
 export async function drainAll(budgetMs = 150_000): Promise<{ ok: boolean; message: string; idle?: boolean }> {
   const revived = await recoverStale();
+  const doomed = await dropDoomed();
   const feeds = await db.supplierFeedItem.groupBy({ by: ["feedId"], where: { status: "queued" }, _count: { _all: true } });
-  if (!feeds.length) return { ok: true, message: "Καμία εισαγωγή σε αναμονή.", idle: !revived };
+  if (!feeds.length) return { ok: true, message: doomed ? `${doomed.toLocaleString("el-GR")} προϊόντα με πρόβλημα βγήκαν από την ουρά.` : "Καμία εισαγωγή σε αναμονή.", idle: !revived && !doomed };
   const t0 = Date.now(), out: string[] = [];
   let ok = true;
   for (const f of feeds) {
@@ -129,8 +147,9 @@ export async function drainAll(budgetMs = 150_000): Promise<{ ok: boolean; messa
       const msg = `Η εισαγωγή ολοκληρώθηκε${errors ? ` με ${errors.toLocaleString("el-GR")} σφάλματα (δες «Σφάλματα» στη λίστα)` : " χωρίς σφάλματα"}${pending ? ` · ${pending.toLocaleString("el-GR")} νέα είδη περιμένουν έγκριση στα «Νέα είδη»` : ""}.`;
       await db.supplierFeed.update({ where: { id: f.feedId }, data: { importMessage: msg } });
       out.push(msg);
-    } else out.push(`${processed.toLocaleString("el-GR")} προϊόντα έγιναν, ${left.toLocaleString("el-GR")} απομένουν — συνεχίζει.`);
-    if (errors) ok = false;
+    } else out.push(`${processed.toLocaleString("el-GR")} προϊόντα έγιναν, ${left.toLocaleString("el-GR")} απομένουν${errors ? `, ${errors.toLocaleString("el-GR")} με σφάλμα` : ""} — συνεχίζει.`);
+    // Γραμμή με πρόβλημα στα δεδομένα ΔΕΝ είναι αποτυχία της εργασίας: με χιλιάδες προβληματικά είδη η εργασία θα ήταν
+    // κόκκινη για ώρες και θα έκρυβε τις αληθινές αποτυχίες (24/12/2026). Κόκκινο μόνο όταν έσκασε η ίδια η εισαγωγή.
   }
   return { ok, message: out.join(" · ") };
 }

@@ -72,3 +72,33 @@ test("παράθυρο 09–17 ανά 2 ώρες: 09, 11, 13, 15, 17 ώρα Αθ
   assert.equal(nextRun(s, t("2026-11-27T15:00:30Z"), t("2026-11-27T16:00:00Z")).toISOString(), "2026-11-28T07:00:00.000Z"); // αύριο 09:00
   assert.equal(nextRun(s, t("2026-11-27T07:00:30Z"), t("2026-11-27T08:00:00Z")).toISOString(), "2026-11-27T09:00:00.000Z"); // 11:00
 });
+
+// ---------- φρένο: μία βαριά εργασία τη φορά, και παύση όταν η μνήμη ανεβαίνει (24/12/2026) ----------
+const H = [
+  { key: "xml", group: "xml", maxMin: 6, schedule: { everyMin: 1 } as Schedule, heavy: true },
+  { key: "catalog", group: "softone", maxMin: 20, schedule: { everyMin: 10 } as Schedule, heavy: true },
+  { key: "unpaid", group: "unpaid", maxMin: 5, schedule: { everyMin: 5 } as Schedule },
+  { key: "cart", group: "cart", maxMin: 10, schedule: { everyMin: 15 } as Schedule },
+];
+const hkeys = (running: Map<string, number>, brake?: { rssMb: number; softMb: number }) =>
+  pickDue(H, new Map(), running, NOW, 3, brake).map((j) => j.key);
+
+test("φρένο: δύο βαριές εργασίες δεν ξεκινούν στο ίδιο πέρασμα", () => {
+  // 24/12/2026: xml-feeds + softone-catalog-delta μαζί → rss 1.682MB και το site έπαψε να απαντά
+  assert.deepEqual(hkeys(new Map()), ["xml", "unpaid", "cart"]);
+});
+
+test("φρένο: όσο τρέχει βαριά εργασία, δεύτερη περιμένει — οι ελαφριές όχι", () => {
+  assert.deepEqual(hkeys(new Map([["xml", ago(2)]])), ["unpaid", "cart"]);
+});
+
+test("φρένο: κολλημένη βαριά δεν κρατά το φρένο κλειστό για πάντα", () => {
+  assert.deepEqual(hkeys(new Map([["xml", ago(60)]])), ["catalog", "unpaid", "cart"]);
+});
+
+test("φρένο μνήμης: πάνω από το μαλακό όριο καμία βαριά, οι ελαφριές συνεχίζουν", () => {
+  assert.deepEqual(hkeys(new Map(), { rssMb: 1300, softMb: 1200 }), ["unpaid", "cart"]);
+  assert.deepEqual(hkeys(new Map(), { rssMb: 900, softMb: 1200 }), ["xml", "unpaid", "cart"]);
+  // χωρίς όριο (0) το φρένο μνήμης είναι κλειστό
+  assert.deepEqual(hkeys(new Map(), { rssMb: 5000, softMb: 0 }), ["xml", "unpaid", "cart"]);
+});
