@@ -16,8 +16,11 @@ export interface BannerProps { image: string; alt?: string; href?: string }
 export interface TermsProps { title?: string }
 export interface FaqProps { title?: string; items: { q: string; a: string }[] }
 
-/** Κάθε block έχει και «Εμφάνιση» (φόντο, χρώματα κειμένων, περιθώρια ανά συσκευή) — ίδια πεδία με τις υπόλοιπες ζώνες (lib/cms/look.ts). */
-export type Block = { look?: Look } & (
+/**
+ * Κάθε block έχει και «Εμφάνιση» (φόντο, χρώματα κειμένων, περιθώρια ανά συσκευή) — ίδια πεδία με τις υπόλοιπες ζώνες
+ * (lib/cms/look.ts) — και διακόπτη `hidden`: μένει στη σελίδα με τα κείμενά του, αλλά δεν βγαίνει στο site.
+ */
+export type Block = { look?: Look; hidden?: boolean } & (
   | { id: string; type: "hero"; props: HeroProps }
   | { id: string; type: "countdown"; props: CountdownProps }
   | { id: string; type: "products"; props: ProductsProps }

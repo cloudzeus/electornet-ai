@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ArrowUp, ArrowDown, Trash2, Plus, ExternalLink, ChevronLeft } from "lucide-react";
+import { ArrowUp, ArrowDown, Trash2, Plus, ExternalLink, ChevronLeft, Eye, EyeOff } from "lucide-react";
 import { BLOCKS, newBlockId, type Block, type BlockType } from "@/lib/promo/landing-blocks";
 import { ImageUrlField } from "./ImageUrlField";
 import { LookPanel } from "@/components/admin/cms/LookPanel";
@@ -78,9 +78,17 @@ export function LandingEditor({ initial, promos, categories }: { initial: Landin
 
       <ol className="m-0 p-0 list-none grid gap-3">
         {d.blocks.map((b, i) => (
-          <li key={b.id} className="rounded-2xl bg-white border border-eu-line p-4 grid gap-3">
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-eu-navy text-[length:var(--fs-15)] flex-1">{i + 1}. {BLOCKS.find((x) => x.type === b.type)?.label}</span>
+          <li key={b.id} className={`rounded-2xl p-4 grid gap-3 border ${b.hidden ? "bg-eu-surface border-dashed border-eu-ink-3/40" : "bg-white border-eu-line"}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-extrabold text-eu-navy text-[length:var(--fs-15)] flex-1 inline-flex flex-wrap items-center gap-2">
+                {i + 1}. {BLOCKS.find((x) => x.type === b.type)?.label}
+                {b.hidden && <span className="inline-flex items-center gap-1 rounded-full bg-eu-ink-3/15 text-eu-ink-2 px-2.5 py-1 font-bold text-[length:var(--fs-13)]"><EyeOff className="size-3.5" aria-hidden /> Δεν φαίνεται στη σελίδα</span>}
+              </span>
+              {/* Απόκρυψη αντί για διαγραφή: το block μένει με τα κείμενά του και επιστρέφει με ένα πάτημα. */}
+              <button type="button" data-help="landing.visible" onClick={() => setD((x) => ({ ...x, blocks: x.blocks.map((y, j) => (j === i ? { ...y, hidden: !y.hidden } : y)) }))}
+                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 min-h-11 font-bold text-[length:var(--fs-14)] ${b.hidden ? "border-eu-navy text-eu-navy hover:bg-eu-chip" : "border-eu-line text-eu-ink-2 hover:border-eu-navy hover:text-eu-navy"}`}>
+                {b.hidden ? <><Eye className="size-4" aria-hidden /> Εμφάνιση</> : <><EyeOff className="size-4" aria-hidden /> Απόκρυψη</>}
+              </button>
               <button type="button" aria-label="Πάνω" disabled={i === 0} onClick={() => move(i, -1)} className="size-11 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30"><ArrowUp className="size-4" aria-hidden /></button>
               <button type="button" aria-label="Κάτω" disabled={i === d.blocks.length - 1} onClick={() => move(i, 1)} className="size-11 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30"><ArrowDown className="size-4" aria-hidden /></button>
               <button type="button" aria-label="Αφαίρεση block" onClick={() => setD((x) => ({ ...x, blocks: x.blocks.filter((_, j) => j !== i) }))} className="size-11 grid place-items-center rounded-full hover:bg-eu-red/10 text-eu-red"><Trash2 className="size-4" aria-hidden /></button>

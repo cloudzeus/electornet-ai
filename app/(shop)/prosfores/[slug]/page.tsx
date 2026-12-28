@@ -39,7 +39,9 @@ const TONE = { navy: "bg-eu-navy text-white", yellow: "bg-eu-yellow text-eu-navy
 export default async function LandingPage(props: Props) {
   const { data, preview } = await load(props);
   if (!data) notFound();
-  const { page, blocks, promo, ended, endsAt } = data;
+  const { page, promo, ended, endsAt } = data;
+  // Όσα blocks ο διαχειριστής έχει κρύψει (π.χ. το hero banner) μένουν αποθηκευμένα, αλλά δεν βγαίνουν στο site.
+  const blocks = data.blocks.filter((b) => !b.hidden);
   // Τα προϊόντα της σελίδας διαβάζονται μία φορά: τα δείχνει το block «Προϊόντα» και από αυτά στήνεται η βιτρίνα του hero (τα 3 με τη μεγαλύτερη έκπτωση).
   const pBlock = blocks.find((b): b is Extract<Block, { type: "products" }> => b.type === "products");
   const products = pBlock ? await blockProducts(pBlock.props, promo?.id ?? null) : [];
@@ -59,6 +61,8 @@ export default async function LandingPage(props: Props) {
           <p className="m-0 rounded-2xl bg-eu-surface p-5 text-eu-ink-2 text-[length:var(--fs-16)]"><strong>Η προσφορά έληξε.</strong>{discounted ? <> Δες τις <Link href="/prosfores" className="font-bold text-eu-blue hover:underline">τρέχουσες προσφορές</Link>.</> : null}</p>
         </div>
       )}
+      {/* χωρίς hero η σελίδα θα έμενε χωρίς h1 — ο τίτλος της μένει για Google και αναγνώστες οθόνης */}
+      {!blocks.some((b) => b.type === "hero") && <h1 className="sr-only">{page.title}</h1>}
       <div className="grid gap-10 pb-14">{rendered}</div>
     </div>
   );
