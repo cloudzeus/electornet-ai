@@ -28,7 +28,7 @@ export const BLOCK_LABEL: Record<BrandBlock["type"], string> = {
   announcement: "Ανακοίνωση",
   usp: "Πλεονεκτήματα",
   banner: "Banner",
-  "products-auto": "Προϊόντα (αυτόματα)",
+  "products-auto": "Προϊόντα (αυτόματα ή δικά σου)",
   categories: "Κατηγορίες",
   faq: "Συχνές ερωτήσεις",
   text: "Κείμενο",
@@ -146,7 +146,8 @@ export function checkBlocks(blocks: BrandBlock[], now = new Date()): { errors: I
         if (!b.title && !b.body) W(w, "Banner χωρίς τίτλο ή κείμενο — βεβαιώσου ότι η εικόνα λέει από μόνη της το μήνυμα.", a);
         break;
       case "products-auto":
-        if (!(b.limit >= 2 && b.limit <= 12)) E(w, "Πλήθος προϊόντων από 2 έως 12.", a);
+        if (b.source === "manual") { if (!b.productIds?.length) E(w, "Διάλεξε τουλάχιστον ένα προϊόν ή γύρνα σε αυτόματη επιλογή.", a); }
+        else if (!(b.limit >= 2 && b.limit <= 12)) E(w, "Πλήθος προϊόντων από 2 έως 12.", a);
         if (b.cta && (!b.cta.label.trim() || !okHref(b.cta.href))) E(w, "Το κουμπί θέλει κείμενο και σύνδεσμο.", a);
         break;
       case "categories":

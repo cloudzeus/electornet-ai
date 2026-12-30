@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { TopLayer } from "./TopLayer";
-import { ArrowDown, ArrowUp, Check, ChevronRight, ClipboardList, FolderTree, Loader2, Package, Plus, Search, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, ClipboardList, FolderTree, GripVertical, Loader2, Package, Plus, Search, TriangleAlert, X } from "lucide-react";
 import { brandCategoriesAction, brandProductsAction, productsByCodesAction, type PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 
 type Cat = { id: string; name: string; parentId: string | null; count: number };
@@ -160,7 +160,9 @@ export function ProductPickerDialog({ brandId, brandName, selected, single = fal
 /** Τα επιλεγμένα προϊόντα με τη σειρά που θα εμφανιστούν: μετακίνηση, αφαίρεση, προσθήκη. */
 export function ProductList({ label, help, ids, info, onChange, brandId, brandName, single = false, max, onInfo }: { label: string; help?: string; ids: string[]; info: Record<string, PickProduct>; onChange: (ids: string[]) => void; brandId: string | null; brandName: string; single?: boolean; max?: number; onInfo: (p: PickProduct[]) => void }) {
   const [open, setOpen] = useState(false);
+  const [drag, setDrag] = useState<number | null>(null);
   const move = (i: number, d: number) => { const x = [...ids]; [x[i], x[i + d]] = [x[i + d], x[i]]; onChange(x); };
+  const sortable = !single && ids.length > 1;
   return (
     <div className="grid gap-2 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,16 +171,20 @@ export function ProductList({ label, help, ids, info, onChange, brandId, brandNa
       </div>
       {help && <span className="text-eu-muted text-[length:var(--fs-13)] leading-snug -mt-1">{help}</span>}
       {ids.length > 0 ? (
-        <ol className="m-0 p-0 list-none grid gap-1.5">
+        <ol className="m-0 p-0 list-none grid gap-1.5" onDragOver={(e) => { if (drag != null) e.preventDefault(); }}>
           {ids.map((id, i) => {
             const p = info[id];
             return (
-              <li key={id} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 min-w-0 ${p ? "border-eu-line bg-white" : "border-eu-red bg-eu-red/5"}`}>
+              <li key={id} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 min-w-0 ${p ? "border-eu-line bg-white" : "border-eu-red bg-eu-red/5"} ${drag === i ? "opacity-40" : ""}`}
+                onDragOver={(e) => { if (drag != null) e.preventDefault(); }}
+                onDrop={(e) => { e.preventDefault(); if (drag != null && drag !== i) { const l = [...ids]; const [x] = l.splice(drag, 1); l.splice(i, 0, x); onChange(l); } setDrag(null); }}>
+                {/* σύρσιμο για το ποντίκι· τα βέλη δεξιά μένουν για το πληκτρολόγιο */}
+                {sortable && <span draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag(i); }} onDragEnd={() => setDrag(null)} aria-hidden title="Σύρε για αλλαγή σειράς" className="shrink-0 grid place-items-center w-5 self-stretch cursor-grab text-eu-muted"><GripVertical className="size-4" /></span>}
                 {!single && <span className="shrink-0 w-5 text-center font-bold text-eu-muted text-[length:var(--fs-13)]">{i + 1}</span>}
                 {/* eslint-disable-next-line @next/next/no-img-element -- μικρογραφία */}
                 <span className="size-11 shrink-0 rounded-lg bg-white border border-eu-line overflow-hidden grid place-items-center">{p?.image ? <img src={p.image} alt="" className="max-w-full max-h-full object-contain" /> : p ? <Package className="size-4 text-eu-muted" aria-hidden /> : <TriangleAlert className="size-4 text-eu-red" aria-hidden />}</span>
-                <span className="grid min-w-0 flex-1"><span className={`text-[length:var(--fs-14)] font-semibold leading-snug line-clamp-2 ${p ? "text-eu-ink" : "text-eu-red"}`}>{p?.title ?? "Δεν βρέθηκε — ανενεργό ή διαγραμμένο"}</span><span className="text-eu-muted text-[length:var(--fs-13)] truncate">{p ? `${p.sku}${p.price != null ? ` · ${eur(p.price)}` : ""}` : id}</span></span>
-                {!single && ids.length > 1 && (
+                <span className="grid min-w-0 flex-1"><span className={`text-[length:var(--fs-14)] font-semibold leading-snug line-clamp-2 ${p ? "text-eu-ink" : "text-eu-red"}`}>{p?.title ?? "Δεν βρέθηκε — ανενεργό ή διαγραμμένο"}</span><span className="text-eu-muted text-[length:var(--fs-13)] truncate">{p ? `${p.sku}${p.price != null ? ` · ${eur(p.price)}` : ""}` : id}{p?.inStock != null && <span className={`font-semibold ${p.inStock ? "text-eu-green" : "text-eu-amber"}`}> · {p.inStock ? "● Άμεσα διαθέσιμο" : "○ Όχι άμεσα διαθέσιμο"}</span>}</span></span>
+                {sortable && (
                   <span className="shrink-0 flex">
                     <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Πιο πάνω" className="size-10 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30"><ArrowUp className="size-4" aria-hidden /></button>
                     <button type="button" disabled={i === ids.length - 1} onClick={() => move(i, 1)} aria-label="Πιο κάτω" className="size-10 grid place-items-center rounded-full hover:bg-eu-surface disabled:opacity-30"><ArrowDown className="size-4" aria-hidden /></button>

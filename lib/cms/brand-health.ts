@@ -20,7 +20,7 @@ export async function brandHealth(s: BrandStore): Promise<HomeHealth> {
     switch (b.type) {
       case "new-arrivals": case "offers": if (!has(b.productIds)) empty[k] = "Κανένα από τα προϊόντα του δεν είναι ενεργό — διάλεξε άλλα."; break;
       case "series": if (!b.items.some((it) => has(it.productIds))) empty[k] = "Καμία σειρά δεν έχει ενεργά προϊόντα."; break;
-      case "products-auto": if (!d.auto[b.id]?.length) empty[k] = "Ο κατάλογος δεν δίνει προϊόντα με αυτά τα κριτήρια τώρα (π.χ. καμία προσφορά της μάρκας)."; break;
+      case "products-auto": if (b.source === "manual") { if (!has(b.productIds)) empty[k] = "Κανένα από τα προϊόντα που διάλεξες δεν είναι ενεργό — διάλεξε άλλα."; } else if (!d.auto[b.id]?.length) empty[k] = "Ο κατάλογος δεν δίνει προϊόντα με αυτά τα κριτήρια τώρα (π.χ. καμία προσφορά της μάρκας)."; break;
       case "categories": if (!d.tiles[b.id]?.length) empty[k] = "Δεν βρέθηκαν κατηγορίες με προϊόντα της μάρκας."; break;
       case "promo-products": case "countdown": if (!(b.type === "promo-products" && b.content) && !d.promo[b.id]?.productIds.length) empty[k] = b.promotionId ? "Η προσφορά έληξε ή δεν έχει προϊόντα." : "Δεν έχει επιλεγεί προσφορά."; break;
       case "promo-landing": if (!d.landing[b.id]) empty[k] = b.landingId ? "Η σελίδα προσφοράς δεν είναι πια ενεργή." : "Δεν έχει επιλεγεί σελίδα προσφοράς."; break;

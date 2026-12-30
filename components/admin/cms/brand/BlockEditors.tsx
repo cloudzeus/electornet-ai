@@ -4,7 +4,7 @@ import { BANNER_TEMPLATES } from "@/lib/promo/banner-design";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Camera, ChevronDown, Cpu, Eye, Leaf, Pencil, Plus, Shield, Sparkles, Wifi, X, Zap } from "lucide-react";
 import type { BrandBlock, Cta } from "@/lib/cms/brand-store";
-import { blockOptionsAction, promoProductsAction, type BlockOptions, type PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
+import { autoPickAction, blockOptionsAction, promoProductsAction, type BlockOptions, type PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
 import { AUTO_SOURCES, BLOCK_GROUPS, BLOCK_INFO, newBlock } from "@/lib/cms/blocks-catalog";
 import { BLOG_ALL, HOME_CATS } from "@/lib/blog/model";
 export { BLOCK_GROUPS, BLOCK_INFO, newBlock };
@@ -262,10 +262,23 @@ function TypeFields({ b, set, ctx }: { b: BrandBlock; set: (b: BrandBlock) => vo
       return (
         <div className="grid gap-4">
           {head}
-          <Choice label="Ποια προϊόντα" value={x.source} onChange={(v) => set({ ...x, source: v })} options={AUTO_SOURCES} />
-          {!ctx.brandId && <BrandChoice value={x.brand} onChange={(v) => set({ ...x, brand: v, categoryId: undefined, categoryName: undefined })} />}
-          <CategoryPicker key={x.brand?.slug ?? "*"} single brandId={ctx.brandId ?? (x.brand ? optBrandId(x.brand.slug) : null)} label="Από κατηγορία" help="Περιόρισε σε μία κατηγορία (π.χ. μόνο Τηλεοράσεις)." value={x.categoryId ? [{ id: x.categoryId, name: x.categoryName ?? "" }] : []} onChange={(v) => set({ ...x, categoryId: v[0]?.id, categoryName: v[0]?.name })} />
-          <Choice label="Πόσα" value={String(x.limit) as "4" | "8" | "12"} onChange={(v) => set({ ...x, limit: Number(v) })} options={[{ value: "4", label: "4 (μία σειρά)" }, { value: "8", label: "8 (δύο σειρές)" }, { value: "12", label: "12 (τρεις σειρές)" }]} help="Σε κινητό εμφανίζονται το ένα κάτω από το άλλο." />
+          <Choice label="Ποια προϊόντα" value={x.source} options={AUTO_SOURCES} onChange={(v) => {
+            set({ ...x, source: v });
+            // πρώτη φορά σε «Διαλέγω εγώ»: η λίστα ξεκινά με όσα έδειχνε η αυτόματη επιλογή
+            // shortcut: γράφει πάνω από ό,τι αλλάξει στη ζώνη όσο φορτώνει (κλάσματα δευτερολέπτου)· αν ενοχλήσει, να γίνει ενημέρωση μόνο των productIds
+            if (v === "manual" && x.source !== "manual" && !x.productIds?.length) void autoPickAction({ brandId: ctx.brandId, brandSlug: x.brand?.slug, source: x.source, limit: x.limit, categoryId: x.categoryId }).then((ps) => { if (ps.length) { ctx.onInfo(ps); set({ ...x, source: "manual", productIds: ps.map((p) => p.id) }); } }).catch(() => null);
+          }} />
+          {x.source === "manual" ? (
+            <div data-help="home.products-pick" className="grid gap-2 min-w-0">
+              {products("Τα προϊόντα που διάλεξες", x.productIds ?? [], (ids) => set({ ...x, productIds: ids }), "Φαίνονται με τη σειρά της λίστας, έως 12. Σε κινητό φαίνονται τα 4 πρώτα.", 12)}
+            </div>
+          ) : (
+            <>
+            {!ctx.brandId && <BrandChoice value={x.brand} onChange={(v) => set({ ...x, brand: v, categoryId: undefined, categoryName: undefined })} />}
+            <CategoryPicker key={x.brand?.slug ?? "*"} single brandId={ctx.brandId ?? (x.brand ? optBrandId(x.brand.slug) : null)} label="Από κατηγορία" help="Περιόρισε σε μία κατηγορία (π.χ. μόνο Τηλεοράσεις)." value={x.categoryId ? [{ id: x.categoryId, name: x.categoryName ?? "" }] : []} onChange={(v) => set({ ...x, categoryId: v[0]?.id, categoryName: v[0]?.name })} />
+            <Choice label="Πόσα" value={String(x.limit) as "4" | "8" | "12"} onChange={(v) => set({ ...x, limit: Number(v) })} options={[{ value: "4", label: "4 (μία σειρά)" }, { value: "8", label: "8 (δύο σειρές)" }, { value: "12", label: "12 (τρεις σειρές)" }]} help="Σε κινητό εμφανίζονται το ένα κάτω από το άλλο." />
+            </>
+          )}
           <CtaFields label="Σύνδεσμος «Δες όλα»" value={x.cta} onChange={(v) => set({ ...x, cta: v })} />
         </div>
       );

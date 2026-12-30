@@ -36,7 +36,7 @@ export default async function BrandStoreEditPage({ params }: { params: Promise<{
     getPlans(brandTarget(slug)).catch(() => ({ scenarios: [], review: null })),
   ]);
   const scheduled = plans.scenarios.filter((x) => x.status === "scheduled" && x.publishAt).map((x) => ({ name: x.name, publishAt: x.publishAt! })).sort((a, b) => Date.parse(a.publishAt) - Date.parse(b.publishAt));
-  const info = Object.fromEntries(list.map((p) => [p.id, { id: p.id, title: `${p.brand} ${p.title}`, sku: p.sku ?? "", price: p.price ?? null, image: p.image ?? null }]));
+  const info = Object.fromEntries(list.map((p) => [p.id, { id: p.id, title: `${p.brand} ${p.title}`, sku: p.sku ?? "", price: p.price ?? null, image: p.image ?? null, inStock: p.availability.kind === "in-stock" }]));
   return (
     <BrandStoreEditor
       initial={doc.draft}

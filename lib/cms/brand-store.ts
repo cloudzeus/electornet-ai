@@ -46,6 +46,8 @@ export const DEVICES: { key: Device; label: string; help: string }[] = [
 export type TechIcon = "cpu" | "eye" | "zap" | "wifi" | "shield" | "sparkles" | "leaf" | "camera";
 export type Cta = { label: string; href: string };
 export type AutoSource = "newest" | "offers" | "top" | "value" | "in-stock";
+/** «manual» = τα προϊόντα και τη σειρά τους τα ορίζει ο διαχειριστής (productIds)· τα υπόλοιπα τα βγάζει ο κατάλογος. */
+export type ProductSource = AutoSource | "manual";
 
 /** Τα πεδία εμφάνισης (φόντο, χρώματα κειμένων, αποστάσεις, περιθώρια) είναι κοινά με τις υπόλοιπες ζώνες — βλ. look.ts. */
 interface BlockBase extends Look {
@@ -80,7 +82,7 @@ export type BrandBlock =
       /** σύνδεσμος όλης της εικόνας */ href?: string;
       /** μέγεθος τίτλου και πού μπαίνουν τα κείμενα: πάνω στην εικόνα, πάνω από αυτήν ή κάτω της */ headSize?: "s" | "m" | "l"; textPlace?: "over" | "above" | "below";
       /** σε όλο το πλάτος της οθόνης, χωρίς στρογγυλές γωνίες */ bleed?: boolean })
-  | (BlockBase & { type: "products-auto"; source: AutoSource; categoryId?: string; categoryName?: string; limit: number; cta?: Cta; brand?: { slug: string; name: string } })
+  | (BlockBase & { type: "products-auto"; source: ProductSource; productIds?: string[]; categoryId?: string; categoryName?: string; limit: number; cta?: Cta; brand?: { slug: string; name: string } })
   | (BlockBase & { type: "categories"; mode: "auto" | "manual"; items?: { id: string; name: string; image?: string }[]; limit?: number; brand?: { slug: string; name: string } })
   | (BlockBase & { type: "faq"; items: { q: string; a: string }[] })
   | (BlockBase & { type: "text"; body: string; align?: "left" | "center" })

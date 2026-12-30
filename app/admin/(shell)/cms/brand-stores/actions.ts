@@ -11,6 +11,8 @@ import { checkStore, type Issue } from "@/lib/cms/brand-store-check";
 import { getStoreDoc, publishDraft, revertDraft, saveDraft, unpublish } from "@/lib/cms/brand-stores";
 import { paletteFromAccent, scrapeBrandStyle, type StyleSuggestion } from "@/lib/cms/brand-style";
 import { getProductsByIds } from "@/lib/data/repo";
+import { IN_STOCK_MIN } from "@/lib/catalog/availability-core";
+import { autoProductIds } from "@/lib/cms/brand-auto";
 import { brandHealth } from "@/lib/cms/brand-health";
 import type { HomeHealth } from "@/lib/cms/home-health";
 import { updatePlans } from "@/lib/cms/doc-plans";
@@ -25,7 +27,10 @@ async function requireCms() {
   return user;
 }
 
-export type PickProduct = { id: string; title: string; sku: string; price: number | null; image: string | null };
+/** inStock = «άμεσα διαθέσιμο» όπως το βλέπει ο πελάτης· λείπει όπου δεν το ξέρουμε. */
+export type PickProduct = { id: string; title: string; sku: string; price: number | null; image: string | null; inStock?: boolean };
+/** ίδιος κανόνας με το φίλτρο «Άμεσα διαθέσιμα» του καταστήματος (IN_STOCK_WHERE) */
+const rowInStock = (r: { availState: string | null; stock: number }) => (r.availState ? r.availState === "in-stock" || r.availState === "low" : r.stock >= IN_STOCK_MIN);
 
 /** Οι κατηγορίες που έχουν προϊόντα της μάρκας (με πλήθος, και των υποκατηγοριών): drill-down κατηγορία → υποκατηγορία. */
 async function brandTree(brandId: string | null) {
@@ -58,9 +63,9 @@ export async function brandProductsAction(input: { brandId: string | null; categ
   const where = { ...(input.brandId ? { brandId: input.brandId } : {}), active: true, ...(catIds ? { categoryId: { in: catIds } } : {}), ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" as const } }, { sku: { contains: q, mode: "insensitive" as const } }] } : {}) };
   const [total, rows] = await Promise.all([
     db.product.count({ where }),
-    db.product.findMany({ where, orderBy: [{ price: { sort: "desc", nulls: "last" } }], take: 200, select: { id: true, title: true, sku: true, price: true, media: { where: { hidden: false, kind: "image" }, orderBy: { sortNo: "asc" }, take: 1, select: { url: true, thumbUrl: true } } } }),
+    db.product.findMany({ where, orderBy: [{ price: { sort: "desc", nulls: "last" } }], take: 200, select: { id: true, title: true, sku: true, price: true, stock: true, availState: true, media: { where: { hidden: false, kind: "image" }, orderBy: { sortNo: "asc" }, take: 1, select: { url: true, thumbUrl: true } } } }),
   ]);
-  return { total, items: rows.map((r) => ({ id: r.id, title: r.title, sku: r.sku, price: r.price ?? null, image: r.media[0]?.thumbUrl ?? r.media[0]?.url ?? null })) };
+  return { total, items: rows.map((r) => ({ id: r.id, title: r.title, sku: r.sku, price: r.price ?? null, image: r.media[0]?.thumbUrl ?? r.media[0]?.url ?? null, inStock: rowInStock(r) })) };
 }
 
 /**
@@ -73,7 +78,7 @@ export async function productsByCodesAction(input: { codes: string[]; brandId?: 
   if (!codes.length) return { items: [], missing: [] };
   const rows = await db.product.findMany({
     where: { active: true, ...(input.brandId ? { brandId: input.brandId } : {}), OR: [{ sku: { in: codes, mode: "insensitive" } }, { erpCode: { in: codes } }, { ean: { in: codes } }] },
-    select: { id: true, title: true, sku: true, erpCode: true, ean: true, price: true, media: { where: { hidden: false, kind: "image" }, orderBy: { sortNo: "asc" }, take: 1, select: { url: true, thumbUrl: true } } },
+    select: { id: true, title: true, sku: true, erpCode: true, ean: true, price: true, stock: true, availState: true, media: { where: { hidden: false, kind: "image" }, orderBy: { sortNo: "asc" }, take: 1, select: { url: true, thumbUrl: true } } },
   });
   const items: PickProduct[] = [], missing: string[] = [], seen = new Set<string>();
   for (const c of codes) {
@@ -81,7 +86,7 @@ export async function productsByCodesAction(input: { codes: string[]; brandId?: 
     if (!r) { missing.push(c); continue; }
     if (seen.has(r.id)) continue;
     seen.add(r.id);
-    items.push({ id: r.id, title: r.title, sku: r.sku, price: r.price ?? null, image: r.media[0]?.thumbUrl ?? r.media[0]?.url ?? null });
+    items.push({ id: r.id, title: r.title, sku: r.sku, price: r.price ?? null, image: r.media[0]?.thumbUrl ?? r.media[0]?.url ?? null, inStock: rowInStock(r) });
   }
   return { items, missing };
 }
@@ -126,7 +131,18 @@ export async function promoProductsAction(promotionId: string): Promise<PickProd
 export async function productsInfoAction(ids: string[]): Promise<PickProduct[]> {
   await requireCms();
   const list = await getProductsByIds([...new Set(ids)].slice(0, 300));
-  return list.map((p) => ({ id: p.id, title: `${p.brand} ${p.title}`, sku: p.sku ?? "", price: p.price ?? null, image: p.image ?? null }));
+  return list.map((p) => ({ id: p.id, title: `${p.brand} ${p.title}`, sku: p.sku ?? "", price: p.price ?? null, image: p.image ?? null, inStock: p.availability.kind === "in-stock" }));
+}
+
+const AUTO = ["newest", "offers", "top", "value", "in-stock"] as const;
+/** Όσα δείχνει τώρα η αυτόματη επιλογή μιας ζώνης «Προϊόντα», με τη σειρά της — αρχική λίστα για το «Διαλέγω εγώ». */
+export async function autoPickAction(input: { brandId: string | null; brandSlug?: string | null; source: string; limit: number; categoryId?: string }): Promise<PickProduct[]> {
+  await requireCms();
+  const source = AUTO.find((s) => s === input.source) ?? "newest";
+  const slug = input.brandId ? (await db.brand.findUnique({ where: { id: input.brandId }, select: { slug: true } }))?.slug ?? null : input.brandSlug ?? null;
+  const ids = await autoProductIds(slug, source, Number(input.limit) || 8, input.categoryId || undefined).catch(() => [] as string[]);
+  const by = new Map((await productsInfoAction(ids)).map((p) => [p.id, p]));
+  return ids.flatMap((id) => by.get(id) ?? []);
 }
 
 export async function saveDraftAction(slug: string, store: BrandStore): Promise<{ ok: boolean; at?: string; message?: string }> {

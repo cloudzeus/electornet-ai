@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-28T12:40:10.412Z",
+ "generatedAt": "2026-12-30T11:49:09.203Z",
  "routes": [
   {
    "route": "/admin",
@@ -4808,6 +4808,11 @@
    ],
    "changes": [
     {
+     "hash": "79d72720",
+     "date": "2026-12-28T14:38:30+02:00",
+     "text": "Σελίδες προσφορών: απόκρυψη block (π.χ. του hero banner) χωρίς διαγραφή"
+    },
+    {
      "hash": "95131965",
      "date": "2026-12-21T14:56:42+02:00",
      "text": "Σελίδα προσφοράς: μπαίνουν όλα τα προϊόντα, χωρίς όριο"
@@ -4843,7 +4848,7 @@
      "text": "Ζώνες: μία φόρμα (banner προσφοράς / εικόνα / μόνο κείμενα), λίστα προϊόντων ανά ζώνη, banner στη λωρίδα με παράθυρο"
     }
    ],
-   "updatedAt": "2026-12-21T14:56:42+02:00",
+   "updatedAt": "2026-12-28T14:38:30+02:00",
    "shots": {
     "desktop": "/api/help-shot/prosfores.selides-d.jpg",
     "mobile": "/api/help-shot/prosfores.selides-m.jpg"
@@ -6421,6 +6426,12 @@
  ],
  "recent": [
   {
+   "hash": "79d72720",
+   "date": "2026-12-28T14:38:30+02:00",
+   "text": "Σελίδες προσφορών: απόκρυψη block (π.χ. του hero banner) χωρίς διαγραφή",
+   "routes": []
+  },
+  {
    "hash": "631fb87f",
    "date": "2026-12-24T16:36:45+02:00",
    "text": "Μαζική αντιστοίχιση κατηγοριών feed: μία απόφαση ανά κατηγορία, με χαρακτηριστικά και AI",
@@ -6710,16 +6721,6 @@
    "routes": [
     "/admin",
     "/admin/promithies"
-   ]
-  },
-  {
-   "hash": "3e07a5dd",
-   "date": "2026-12-21T08:40:54+02:00",
-   "text": "Αίτημα προμηθευτή: βλέπεις πρώτα τι θα φύγει, σε παράθυρο",
-   "routes": [
-    "/admin",
-    "/admin/promithies",
-    "/admin/promithies/promitheutes"
    ]
   }
  ],
@@ -8399,6 +8400,9 @@
   ],
   "zones.preview": [
    "components/admin/cms/ZonePageEditor.tsx"
+  ],
+  "home.products-pick": [
+   "components/admin/cms/brand/BlockEditors.tsx"
   ],
   "home.ad-studio": [
    "components/admin/cms/brand/BlockEditors.tsx"

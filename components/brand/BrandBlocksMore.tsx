@@ -94,7 +94,7 @@ export function Banner({ b }: { b: B<"banner"> }) {
   );
 }
 
-/** Προϊόντα που ενημερώνονται μόνα τους (νεότερα, σε προσφορά, κορυφαία, οικονομικά, διαθέσιμα). */
+/** Προϊόντα που ενημερώνονται μόνα τους (νεότερα, σε προσφορά, κορυφαία, οικονομικά, διαθέσιμα) ή όσα διάλεξε ο διαχειριστής, με τη σειρά του. */
 export function ProductsAuto({ b, products }: { b: B<"products-auto">; products: Product[] }) {
   if (!products.length) return null;
   return (

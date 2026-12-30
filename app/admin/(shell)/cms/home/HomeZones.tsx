@@ -34,6 +34,6 @@ export async function HomeZones({ focus }: { focus?: string }) {
   const dealIds = doc.draft.sections.flatMap((s) => (s.id === "deals" && Array.isArray(s.props?.productIds) ? (s.props!.productIds as string[]) : []));
   const ids = [...new Set([...dealIds, ...doc.draft.blocks.flatMap((b) => ("productIds" in b && Array.isArray(b.productIds) ? b.productIds : b.type === "series" ? b.items.flatMap((i) => i.productIds) : []))])];
   const list = ids.length ? await getProductsByIds(ids) : [];
-  const info = Object.fromEntries(list.map((p) => [p.id, { id: p.id, title: `${p.brand} ${p.title}`, sku: p.sku ?? "", price: p.price ?? null, image: p.image ?? null }]));
+  const info = Object.fromEntries(list.map((p) => [p.id, { id: p.id, title: `${p.brand} ${p.title}`, sku: p.sku ?? "", price: p.price ?? null, image: p.image ?? null, inStock: p.availability.kind === "in-stock" }]));
   return <HomeEditor focus={focus} me={user.id} health={health} plans={{ review: plans.review, scheduled }} lists={lists} services={services} live={live} categories={categories} initial={doc.draft} published={doc.published} savedAt={doc.updatedAt?.toISOString() ?? null} info={info} canWrite={can(user.permissions, "cms.zones.write")} canPublish={can(user.permissions, "cms.zones.publish")} />;
 }
