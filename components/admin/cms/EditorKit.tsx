@@ -218,7 +218,7 @@ const nonceOf = (d: Document) => d.querySelector<HTMLElement>("script[nonce], st
  * Το πρόχειρο σε iframe (ίδιο origin): κυλά και τονίζει το επιλεγμένο στοιχείο· κλικ μέσα στην προεπισκόπηση επιλέγει
  * το στοιχείο αντί να ανοίγει συνδέσμους. Ανανεώνεται μετά από κάθε αποθήκευση.
  */
-export function LivePreview({ src, attr = "data-home-item", v, device, setDevice, saving, focus, notice, onPick, peek = null, fill = false, actions, emptyNote }: { src: string; attr?: string; v: number; device: LookDevice; setDevice: (d: LookDevice) => void; saving: boolean; focus: string | null; notice: string | null; /** τι γράφει όταν το επιλεγμένο δεν βγάζει τίποτα στη σελίδα, αντί για το notice */ emptyNote?: string; /** γεμίζει το ύψος του γονέα (παράθυρο προεπισκόπησης) αντί για το ύψος της οθόνης */ fill?: boolean; /** κουμπιά στο τέλος της γραμμής εργαλείων (π.χ. κλείσιμο) */ actions?: ReactNode; onPick: (key: string, text: string | null) => void; /** προσωρινός κίτρινος τονισμός (hover στη λίστα) */ peek?: string | null }) {
+export function LivePreview({ src, attr = "data-home-item", v, device, setDevice, saving, focus, notice, onPick, peek = null, fill = false, actions, emptyNote, canvas }: { /** καμβάς σχεδίασης: λεπτός τονισμός χωρίς σκίαση, δικό του CSS, και το έγγραφο του iframe σε κάθε φόρτωση (σύρσιμο, γράψιμο επί τόπου) */ canvas?: { css: string; hint: string; onDoc: (d: Document) => void }; src: string; attr?: string; v: number; device: LookDevice; setDevice: (d: LookDevice) => void; saving: boolean; focus: string | null; notice: string | null; /** τι γράφει όταν το επιλεγμένο δεν βγάζει τίποτα στη σελίδα, αντί για το notice */ emptyNote?: string; /** γεμίζει το ύψος του γονέα (παράθυρο προεπισκόπησης) αντί για το ύψος της οθόνης */ fill?: boolean; /** κουμπιά στο τέλος της γραμμής εργαλείων (π.χ. κλείσιμο) */ actions?: ReactNode; onPick: (key: string, text: string | null) => void; /** προσωρινός κίτρινος τονισμός (hover στη λίστα) */ peek?: string | null }) {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   // Η προεπισκόπηση δεν «χορεύει» όσο δουλεύεις μια ζώνη: θυμόμαστε πού ήταν η κύλισή της και ποια ζώνη ήταν επιλεγμένη.
@@ -231,7 +231,8 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
   const [loadedV, setLoadedV] = useState<number | null>(null);
   const [missing, setMissing] = useState(false);
   const pick = useRef(onPick);
-  useEffect(() => { pick.current = onPick; }, [onPick]);
+  const canvasRef = useRef(canvas);
+  useEffect(() => { pick.current = onPick; canvasRef.current = canvas; }, [onPick, canvas]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -242,6 +243,7 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
   // τονισμός + κύλιση στο επιλεγμένο
   // μόνο όταν η ΤΡΕΧΟΥΣΑ προεπισκόπηση (έκδοση v) έχει φορτώσει: αλλιώς το στυλ μπαίνει πριν το hydration της σελίδας
   const ready = loadedV === v;
+  const thin = !!canvas;
   useEffect(() => {
     const d = frame.current?.contentDocument;
     if (!d || !ready) return;
@@ -254,13 +256,20 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
     if (!focus || !el || gone) return;
     // ίδιο εφέ με το «δείξε μου»: κίτρινο πλαίσιο ΚΑΙ σβήσιμο της υπόλοιπης σελίδας. Σκέτο περίγραμμα χανόταν —
     // το navy πάνω στα μπλε εικαστικά, και το κίτρινο μέσα στα κίτρινα φωτάκια, με την προεπισκόπηση σμικρυμένη στο ~70 %.
+    if (thin) { // καμβάς σχεδίασης: μόνο πλαίσιο, χωρίς σκίαση· κύλιση μόνο αν το επιλεγμένο είναι εκτός οθόνης (π.χ. μόλις προστέθηκε)
+      el.style.outline = "3px solid #1d428a"; el.style.outlineOffset = "-3px";
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 40 || r.top > (d.defaultView?.innerHeight ?? 0) - 40) scrollIn(el, true);
+      lastFocus.current = focus;
+      return;
+    }
     el.style.outline = "8px solid #f5b400"; el.style.outlineOffset = "-8px";
     el.style.boxShadow = "0 0 0 9999px rgba(11,31,77,.22)"; el.style.zIndex = "1";
     const w = d.defaultView;
     if (lastFocus.current === focus && w) w.scrollTo({ top: keptY.current, behavior: "auto" }); // ίδια ζώνη μετά από αλλαγή: μένει εκεί που ήταν
     else scrollIn(el, false); // νέα επιλογή: κύλιση στη ζώνη
     lastFocus.current = focus;
-  }, [focus, loaded, attr, ready]);
+  }, [focus, loaded, attr, ready, thin]);
   // «δείξε μου»: κίτρινος τονισμός με σκίαση γύρω (κανόνας CSS, όχι inline στυλ) και κύλιση εκεί
   useEffect(() => {
     const d = frame.current?.contentDocument;
@@ -278,10 +287,10 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
     if (d) {
       const st = d.createElement("style");
       st.nonce = nonceOf(d);
-      st.textContent = `[${attr}]{cursor:pointer}[${attr}]:hover{box-shadow:inset 0 0 0 3px rgba(29,66,138,.45)}`;
+      st.textContent = canvas?.css ?? `[${attr}]{cursor:pointer}[${attr}]:hover{box-shadow:inset 0 0 0 3px rgba(29,66,138,.45)}`;
       d.head.appendChild(st);
       // ίδια ζώνη, νέα φόρτωση: πίσω στο ίδιο σημείο αμέσως μόλις φορτώσει, πριν προλάβει να φανεί η κορυφή της σελίδας
-      if (lastFocus.current) d.defaultView?.scrollTo({ top: keptY.current, behavior: "auto" });
+      if (lastFocus.current || canvasRef.current) d.defaultView?.scrollTo({ top: keptY.current, behavior: "auto" });
       d.defaultView?.addEventListener("scroll", () => { keptY.current = d.defaultView?.scrollY ?? 0; }, { passive: true });
       d.addEventListener("click", (e) => {
         const t = (e.target as HTMLElement).closest(`[${attr}]`);
@@ -290,6 +299,7 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
         const txt = (e.target as HTMLElement).closest("h1,h2,h3,h4,p,a,button,li,span,strong,b,em")?.textContent?.trim() ?? null;
         if (t) pick.current(t.getAttribute(attr)!, txt && txt.length < 300 ? txt : null);
       }, true);
+      canvasRef.current?.onDoc(d);
     }
     setLoaded((n) => n + 1); setLoadedV(v);
   };
@@ -314,7 +324,7 @@ export function LivePreview({ src, attr = "data-home-item", v, device, setDevice
   return (
     <div className={fill ? "h-full min-w-0 flex flex-col gap-2" : "grid gap-2 min-w-0"}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-auto font-bold text-eu-ink-2 text-[length:var(--fs-14)] inline-flex items-center gap-2">Προεπισκόπηση{saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}<span className="font-normal text-eu-muted">· πάτα ένα κείμενο για να το αλλάξεις</span></span>
+        <span className="mr-auto font-bold text-eu-ink-2 text-[length:var(--fs-14)] inline-flex items-center gap-2">Προεπισκόπηση{saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}<span className="font-normal text-eu-muted">· {canvas?.hint ?? "πάτα ένα κείμενο για να το αλλάξεις"}</span></span>
         <div className="flex gap-1 rounded-full bg-white border border-eu-line p-1" role="radiogroup" aria-label="Συσκευή προεπισκόπησης">
           {(["desktop", "tablet", "mobile"] as const).map((d) => <button key={d} type="button" role="radio" aria-checked={device === d} onClick={() => setDevice(d)} className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-10 font-bold text-[length:var(--fs-13)] ${device === d ? "bg-eu-navy text-white" : "text-eu-ink-2"}`}>{d === "desktop" ? <Monitor className="size-4" aria-hidden /> : d === "tablet" ? <Tablet className="size-4" aria-hidden /> : <Smartphone className="size-4" aria-hidden />}<span className={d === device ? "" : "max-[420px]:sr-only"}>{d === "desktop" ? "Υπολογιστής" : d === "tablet" ? "Tablet" : "Κινητό"}</span></button>)}
         </div>

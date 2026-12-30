@@ -3,7 +3,7 @@ import { swr } from "@/lib/cache/swr";
 import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import type { BrandStore } from "./brand-store";
+import { withRegions, type BrandStore } from "./brand-store";
 
 /**
  * Brand stores στη βάση: CmsDocument (collection «brand.stores», key = slug μάρκας).
@@ -14,7 +14,8 @@ import type { BrandStore } from "./brand-store";
 export const COLLECTION = "brand.stores";
 const LOCALE = "el";
 const where = (slug: string) => ({ collection_key_locale: { collection: COLLECTION, key: slug, locale: LOCALE } });
-const asStore = (j: Prisma.JsonValue | null | undefined) => (j && typeof j === "object" && !Array.isArray(j) ? (j as unknown as BrandStore) : null);
+// κάθε ανάγνωση δίνει τη σελίδα με περιοχές (και όσες φτιάχτηκαν πριν από αυτές, με το ίδιο περιεχόμενο)
+const asStore = (j: Prisma.JsonValue | null | undefined) => (j && typeof j === "object" && !Array.isArray(j) ? withRegions(j as unknown as BrandStore) : null);
 
 /** Η δημοσιευμένη σελίδα μιας μάρκας (βιτρίνα). */
 export const getPublishedStore = cache(async (slug: string): Promise<BrandStore | null> => {

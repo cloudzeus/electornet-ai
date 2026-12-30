@@ -1,4 +1,5 @@
 import type { Look } from "./look";
+import { cleanRegions, fitBlocks, type Region } from "./custom-pages-core";
 /**
  * @dynamic Brand Store — a manufacturer's own page inside the shop, fully
  * described by data so the CMS can create/edit one without code.
@@ -138,6 +139,8 @@ export interface BrandStore {
     video?: string;
   };
   blocks: BrandBlock[];
+  /** Οι ΠΕΡΙΟΧΕΣ της σελίδας από πάνω προς τα κάτω (με στήλες), μαζί τα σταθερά κομμάτια της (BRAND_FIXED). Παλιές σελίδες δεν το έχουν: βλ. withRegions. */
+  regions?: Region[];
   /** SEO */
   seo: { title: string; description: string };
 }
@@ -156,6 +159,22 @@ export function validateBrandStore(s: BrandStore): string[] {
     if ("productIds" in b && !Array.isArray(b.productIds)) errs.push(`blocks[${i}]: productIds must be an array`);
   });
   return errs;
+}
+
+/** Σταθερά κομμάτια της σελίδας μάρκας μέσα στις περιοχές της: μετακινούνται, δεν σβήνονται. */
+export const BRAND_FIXED = { hero: "Hero", catalog: "Όλα τα προϊόντα της μάρκας" };
+const LEGACY: Record<string, string> = { top: "Πάνω από το hero", main: "Κύρια ροή", bottom: "Πριν τον κατάλογο" };
+const fixedRegion = (k: keyof typeof BRAND_FIXED): Region => ({ id: k, name: BRAND_FIXED[k], layout: "1", fixed: k });
+/**
+ * Η σελίδα με ΠΕΡΙΟΧΕΣ. Σελίδα φτιαγμένη πριν από τις περιοχές (τρεις ζώνες top/main/bottom γύρω από το hero) διαβάζεται ως
+ * περιοχές με την ίδια σειρά και το ίδιο περιεχόμενο· στη βάση δεν αλλάζει τίποτα μέχρι την επόμενη αποθήκευσή της.
+ */
+export function withRegions(s: BrandStore): BrandStore {
+  const blocks = Array.isArray(s.blocks) ? s.blocks : [];
+  if (Array.isArray(s.regions) && s.regions.length) { const regions = cleanRegions(s.regions, BRAND_FIXED); return { ...s, regions, blocks: fitBlocks(regions, blocks) }; }
+  const z = (b: BrandBlock) => (b.zone && b.zone in LEGACY ? b.zone : "main");
+  const free = (k: string): Region[] => (k === "main" || blocks.some((b) => z(b) === k) ? [{ id: k, name: LEGACY[k], layout: "1" }] : []);
+  return { ...s, regions: [...free("top"), fixedRegion("hero"), ...free("main"), ...free("bottom"), fixedRegion("catalog")], blocks: blocks.map((b) => ({ ...b, zone: `${z(b)}-0` })) };
 }
 
 export function blockActive(b: BrandBlock, now = new Date()): boolean {

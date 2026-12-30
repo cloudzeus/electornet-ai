@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
-import { Fragment } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BookOpen, Calculator, Download, Leaf } from "lucide-react";
 import { Breadcrumbs } from "@/components/site/Breadcrumbs";
 import { ProductCard } from "@/components/commerce/ProductCard";
-import { PageZone, ZonesPreviewBar } from "@/components/site/PageZone";
+import { ZonesPreviewBar } from "@/components/site/PageZone";
+import { RegionsView } from "@/components/site/RegionsView";
+import { auth } from "@/lib/auth";
+import { can } from "@/lib/rbac/permissions";
+import { blockActive } from "@/lib/cms/brand-store";
+import { resolveBlocks } from "@/lib/cms/blocks-render";
+import { EURONICS_THEME } from "@/lib/cms/info-pages";
 import { WellnessNav } from "@/components/wellness/WellnessNav";
 import { wellnessLanding, type WlContentCard } from "@/lib/wellness/data";
 import { getPublishedWellness } from "@/lib/wellness/store";
@@ -51,11 +57,20 @@ function ContentCard({ c, feat = false }: { c: WlContentCard; feat?: boolean }) 
   );
 }
 
-export default async function WellnessPage({ searchParams }: { searchParams: Promise<{ preview?: string }> }) {
-  const preview = (await searchParams).preview === "1";
-  const data = await wellnessLanding();
+/**
+ * Η σελίδα είναι περιοχές από πάνω προς τα κάτω (RegionsView, όπως κάθε άλλη σελίδα): τα σταθερά κομμάτια της (hero, θεματικές,
+ * βιτρίνα, υπολογιστές) και ό,τι περιοχές με components πρόσθεσε ο διαχειριστής ανάμεσά τους. ?preview=1 = το ΠΡΟΧΕΙΡΟ και
+ * &design=1 = ο καμβάς του editor — και τα δύο μόνο για προσωπικό με δικαίωμα.
+ */
+export default async function WellnessPage({ searchParams }: { searchParams: Promise<{ preview?: string; design?: string }> }) {
+  const sp = await searchParams;
+  const user = sp.preview === "1" ? (await auth())?.user : null;
+  const preview = !!user && can(user.permissions, "cms.pages.write");
+  const data = await wellnessLanding(preview);
   if (!data) notFound();
   const { doc, products, cards, magazine } = data;
+  const active = doc.blocks.filter((b) => blockActive(b));
+  const d = await resolveBlocks(active);
   // βιτρίνα: η πρώτη κάρτα περιεχομένου μεγάλη, οι υπόλοιπες ανάμεσα στα προϊόντα (ανά 2)
   const [feat, ...restCards] = cards;
   const mixed: { key: string; node: React.ReactNode }[] = [];
@@ -67,8 +82,8 @@ export default async function WellnessPage({ searchParams }: { searchParams: Pro
   restCards.forEach((c) => { if (!mixed.some((m) => m.key === c.slug)) mixed.push({ key: c.slug, node: <ContentCard c={c} /> }); });
 
 
-  // Οι ενότητες που αναδιατάσσονται από τη διαχείριση (doc.sections)· hero πρώτο, σημείωση απορρήτου τελευταία.
-  const sections: Record<WlSection, React.ReactNode> = {
+  // Τα σταθερά κομμάτια της σελίδας· τη θέση τους την ορίζουν οι περιοχές (doc.regions). Η σημείωση απορρήτου πάντα τελευταία.
+  const sections: Record<WlSection, ReactNode> = {
     themes: doc.themes.length > 0 && (
       <section className="grid gap-3">
         <h2 className="m-0 font-heading font-bold text-[var(--wl-ink)] text-[length:var(--fs-24)]">Τέσσερις δρόμοι για να ξεκινήσεις</h2>
@@ -133,41 +148,35 @@ export default async function WellnessPage({ searchParams }: { searchParams: Pro
     ),
   };
 
+  const hero = (
+    <section className="relative overflow-hidden rounded-3xl bg-[var(--wl-deep)] min-h-[22rem] grid items-center">
+      {/* eslint-disable-next-line @next/next/no-img-element -- εικόνα hero από τη διαχείριση */}
+      <img src={doc.hero.image} alt="" className="absolute inset-0 size-full object-cover" />
+      <span className="absolute inset-0 wl-hero-overlay" aria-hidden />
+      <div className="relative grid gap-4 p-6 @3xl:p-12 max-w-xl">
+        <span className="inline-flex items-center gap-2 font-bold text-[#8fd4c8] text-[length:var(--fs-13)]"><Leaf className="size-4" aria-hidden /> Euronics Wellness</span>
+        <h1 className="m-0 font-heading font-bold text-white leading-[1.1] tracking-tight text-[length:var(--fs-48)]">{doc.hero.title}</h1>
+        <p className="m-0 text-white/85 text-[length:var(--fs-16)] leading-relaxed">{doc.hero.sub}</p>
+        <div className="flex flex-wrap gap-2.5 mt-1">
+          <Link href="/wellness/ypologistes" className="inline-flex items-center gap-2 rounded-full bg-white text-[var(--wl-deep)] px-5 min-h-12 font-extrabold text-[length:var(--fs-15)] hover:bg-[var(--wl-soft)]"><Calculator className="size-4" aria-hidden /> Υπολόγισε τον δείκτη σου</Link>
+          <Link href="#vitrina" className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 text-white px-5 min-h-12 font-bold text-[length:var(--fs-15)] hover:border-white">Δες τα προϊόντα</Link>
+        </div>
+      </div>
+    </section>
+  );
+  // κάθε σταθερό κομμάτι στο πλάτος της σελίδας· οι δικές σου περιοχές φέρνουν το δικό τους (όπως σε κάθε άλλη σελίδα)
+  const wide = (n: ReactNode) => n && <div className="eu-canvas eu-gutter">{n}</div>;
+
   return (
     <div className="eu-container eu-wellness bg-[var(--wl-bg)]">
       <ZonesPreviewBar preview={preview} />
       <Breadcrumbs items={[{ label: "Wellness" }]} />
-      <div className="eu-canvas eu-gutter grid gap-4 pb-10">
-        <WellnessNav />
-
-        {/* Hero */}
-        <section className="relative overflow-hidden rounded-3xl bg-[var(--wl-deep)] min-h-[22rem] grid items-center">
-          {/* eslint-disable-next-line @next/next/no-img-element -- εικόνα hero από τη διαχείριση */}
-          <img src={doc.hero.image} alt="" className="absolute inset-0 size-full object-cover" />
-          <span className="absolute inset-0 wl-hero-overlay" aria-hidden />
-          <div className="relative grid gap-4 p-6 @3xl:p-12 max-w-xl">
-            <span className="inline-flex items-center gap-2 font-bold text-[#8fd4c8] text-[length:var(--fs-13)]"><Leaf className="size-4" aria-hidden /> Euronics Wellness</span>
-            <h1 className="m-0 font-heading font-bold text-white leading-[1.1] tracking-tight text-[length:var(--fs-48)]">{doc.hero.title}</h1>
-            <p className="m-0 text-white/85 text-[length:var(--fs-16)] leading-relaxed">{doc.hero.sub}</p>
-            <div className="flex flex-wrap gap-2.5 mt-1">
-              <Link href="/wellness/ypologistes" className="inline-flex items-center gap-2 rounded-full bg-white text-[var(--wl-deep)] px-5 min-h-12 font-extrabold text-[length:var(--fs-15)] hover:bg-[var(--wl-soft)]"><Calculator className="size-4" aria-hidden /> Υπολόγισε τον δείκτη σου</Link>
-              <Link href="#vitrina" className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 text-white px-5 min-h-12 font-bold text-[length:var(--fs-15)] hover:border-white">Δες τα προϊόντα</Link>
-            </div>
-          </div>
-        </section>
-
-        <PageZone page="wellness" zone="top" preview={preview} />
-
-        {doc.sections.map((s) => (
-          <Fragment key={s}>
-            {sections[s]}
-            {/* Η ζώνη «Μετά τη βιτρίνα» ακολουθεί τη βιτρίνα όπου κι αν μετακινηθεί */}
-            {s === "showcase" && <PageZone page="wellness" zone="after" preview={preview} />}
-          </Fragment>
-        ))}
-
-        <PageZone page="wellness" zone="bottom" preview={preview} />
-
+      <div className="eu-canvas eu-gutter pb-4"><WellnessNav /></div>
+      <div className="grid gap-4">
+        <RegionsView regions={doc.regions} blocks={active} d={d} design={preview && sp.design === "1"} theme={EURONICS_THEME} brandName="Euronics"
+          fixed={{ hero: wide(hero), themes: wide(sections.themes), showcase: wide(sections.showcase), calc: wide(sections.calc) }} />
+      </div>
+      <div className="eu-canvas eu-gutter pt-4 pb-10">
         <p className="m-0 text-[var(--wl-mut)] text-[length:var(--fs-13)]">Οι υπολογιστές και το My Wellness δουλεύουν χωρίς εγγραφή — οι μετρήσεις σου μένουν μόνο στη συσκευή σου και δεν αποθηκεύονται στη Euronics.</p>
       </div>
     </div>

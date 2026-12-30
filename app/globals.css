@@ -95,6 +95,7 @@
   --fs-38: clamp(1.8438rem, 1.6359rem + 0.9239vw, 2.375rem);
   --fs-42: clamp(2.0625rem, 1.8424rem + 0.9783vw, 2.625rem);
   --fs-44: clamp(2.1563rem, 1.9239rem + 1.0326vw, 2.75rem);
+  --fs-48: clamp(2.34rem, 2.0817rem + 1.1478vw, 3rem);
   --fs-50: clamp(2.4375rem, 2.1685rem + 1.1957vw, 3.125rem);
   --fs-58: clamp(2.8125rem, 2.4946rem + 1.413vw, 3.625rem);
   --fs-66: clamp(3.2188rem, 2.8641rem + 1.5761vw, 4.125rem);
@@ -991,7 +992,10 @@ html:has(> body[style*="overflow: hidden"]) [data-advisor-orb] { opacity: 0; poi
    δικό τους περιθώριο σελίδας και έχουν μικρότερη κάθετη απόσταση. Οι container queries τα στοιβάζουν μόνα τους. */
 .eu-zone-tight .eu-gutter { padding-inline: 0; }
 .eu-zone-tight [data-brand-mode] { background: transparent; }
-.eu-zone-tight [data-brand-mode] > * { padding-block: 0.75rem; }
+/* κάθε component μιας σελίδας του διαχειριστή είναι τυλιγμένο σε [data-blk]: ο αέρας μπαίνει στο ίδιο το component, όχι στο περιτύλιγμα */
+.eu-zone-tight [data-brand-mode] > :not([data-blk]), .eu-zone-tight [data-blk] > *, .eu-zone-snug [data-blk] > * { padding-block: 0.75rem; }
+/* περιοχή με δικό της φόντο: τα components δεν το σκεπάζουν με το λευκό τους */
+.eu-region-bg [data-brand-mode] { background: transparent; }
 
 /* next/image: ό,τι έβαζε ως style attribute (το Content-Security-Policy δεν επιτρέπει inline styles) — εδώ ως CSS.
    fill = γεμίζει τον γονέα (που έχει position relative/absolute)· το alt δεν φαίνεται όσο φορτώνει. */

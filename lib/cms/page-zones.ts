@@ -9,7 +9,7 @@ import type { BrandBlock } from "./brand-store";
  * `data` = πρόχειρο, `published` = ό,τι βλέπει ο πελάτης. Σχήμα: { blocks: BrandBlock[] } (κάθε block έχει zone).
  */
 export const ZONES_COLLECTION = "page.zones";
-const where = (key: string) => ({ collection_key_locale: { collection: ZONES_COLLECTION, key, locale: "el" } });
+const where = (key: string, collection = ZONES_COLLECTION) => ({ collection_key_locale: { collection, key, locale: "el" } });
 type Doc = { blocks: BrandBlock[] };
 const asDoc = (j: Prisma.JsonValue | null | undefined): Doc | null => (j && typeof j === "object" && !Array.isArray(j) && Array.isArray((j as { blocks?: unknown }).blocks) ? (j as unknown as Doc) : null);
 
@@ -33,14 +33,15 @@ export async function saveZonesDraft(key: string, blocks: BrandBlock[], by: stri
   return db.cmsDocument.upsert({ where: where(key), update: { data, updatedBy: by, version: { increment: 1 } }, create: { collection: ZONES_COLLECTION, key, locale: "el", data, updatedBy: by } });
 }
 
-export async function publishZones(key: string, by: string) {
-  const d = await db.cmsDocument.findUnique({ where: where(key) });
+/** collection: και για τις σελίδες του διαχειριστή (custom-pages.ts) — η δημοσίευση αντιγράφει το πρόχειρο όπως είναι. */
+export async function publishZones(key: string, by: string, collection = ZONES_COLLECTION) {
+  const d = await db.cmsDocument.findUnique({ where: where(key, collection) });
   if (!d) throw new Error("Δεν υπάρχει πρόχειρο.");
-  return db.cmsDocument.update({ where: where(key), data: { published: d.data as Prisma.InputJsonValue, publishedAt: new Date(), updatedBy: by } });
+  return db.cmsDocument.update({ where: where(key, collection), data: { published: d.data as Prisma.InputJsonValue, publishedAt: new Date(), updatedBy: by } });
 }
 
-export async function revertZones(key: string, by: string) {
-  const d = await db.cmsDocument.findUnique({ where: where(key) });
+export async function revertZones(key: string, by: string, collection = ZONES_COLLECTION) {
+  const d = await db.cmsDocument.findUnique({ where: where(key, collection) });
   if (!d?.published) throw new Error("Δεν υπάρχει δημοσιευμένη έκδοση.");
-  return db.cmsDocument.update({ where: where(key), data: { data: d.published as Prisma.InputJsonValue, updatedBy: by, version: { increment: 1 } } });
+  return db.cmsDocument.update({ where: where(key, collection), data: { data: d.published as Prisma.InputJsonValue, updatedBy: by, version: { increment: 1 } } });
 }

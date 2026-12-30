@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { publishedPageList } from "@/lib/cms/custom-pages";
 import { db } from "@/lib/db";
 import { SITE } from "@/lib/seo/product";
 import { LISTED } from "@/lib/data/db-catalog";
@@ -29,6 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [stores, services] = await Promise.all([getStores().catch(() => []), getServicesFull().catch(() => [])]);
   const offers = await hasActiveOffers().catch(() => true);
   const blog = await sitemapEntries().catch(() => ({ posts: [], cats: [], authors: [] }));
+  const pages = await publishedPageList().catch(() => []);
   return [
     // η άδεια σελίδα προσφορών μένει εκτός (είναι και noindex)
     ...STATIC.filter((p) => offers || p !== "/prosfores").map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.5 })),
@@ -39,6 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...blog.posts.map((x) => ({ url: `${SITE}/blog/${x.slug}`, lastModified: x.updatedAt, changeFrequency: "monthly" as const, priority: 0.6 })),
     ...blog.cats.map((x) => ({ url: `${SITE}/blog/k/${x.slug}`, changeFrequency: "weekly" as const, priority: 0.5 })),
     ...blog.authors.map((x) => ({ url: `${SITE}/blog/syggrafeas/${x.slug}`, changeFrequency: "monthly" as const, priority: 0.3 })),
+    ...pages.map((p) => ({ url: `${SITE}/${p.slug}`, lastModified: p.publishedAt ?? undefined, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...landings.map((l) => ({ url: `${SITE}/prosfores/${l.slug}`, lastModified: l.updatedAt, changeFrequency: "daily" as const, priority: 0.8 })),
     ...products.map((p) => ({ url: `${SITE}/proion/${p.slug}`, lastModified: p.updatedAt, changeFrequency: "daily" as const, priority: 0.7 })),
   ];

@@ -4,7 +4,7 @@ import { getProductsByIds } from "@/lib/data/repo";
 import type { Product } from "@/lib/data/types";
 import { categoryPosts, postsBySlugs, type BlogCard } from "@/lib/blog/store";
 import { getPublishedIssues } from "@/lib/katalogos/store";
-import { getPublishedWellness } from "./store";
+import { getPublishedWellness, getWellnessDraft } from "./store";
 import type { WellnessDoc } from "./model";
 
 /** Κάρτα περιεχομένου της βιτρίνας: άρθρο Blog + chips των προϊόντων που αναφέρει. */
@@ -62,8 +62,9 @@ export type WellnessLanding = {
   magazine: { key: string; title: string; cover: string | null; description: string | null; pdf: string | null } | null;
 };
 
-export async function wellnessLanding(): Promise<WellnessLanding | null> {
-  const doc = await getPublishedWellness();
+/** `draft`: το ΠΡΟΧΕΙΡΟ αντί για το δημοσιευμένο — ο έλεγχος ότι το ζητά προσωπικό με δικαίωμα γίνεται στη σελίδα. */
+export async function wellnessLanding(draft = false): Promise<WellnessLanding | null> {
+  const doc = draft ? await getWellnessDraft() : await getPublishedWellness();
   if (!doc) return null;
   const [products, cards, issues] = await Promise.all([
     getProductsByIds(doc.showcaseIds),

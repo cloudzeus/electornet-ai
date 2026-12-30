@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-30T11:49:09.203Z",
+ "generatedAt": "2026-12-30T13:38:56.183Z",
  "routes": [
   {
    "route": "/admin",
@@ -2101,6 +2101,11 @@
    "helpKeys": [],
    "changes": [
     {
+     "hash": "75a92ba3",
+     "date": "2026-12-30T13:53:41+02:00",
+     "text": "Ζώνη «Προϊόντα»: «Διαλέγω εγώ»"
+    },
+    {
      "hash": "fc0bff8d",
      "date": "2026-12-08T06:37:23+02:00",
      "text": "Hero slides: προσθήκη από αριστερά, σύρσιμο παντού, προϊόν από λίστα προσφοράς με μάρκα/όνομα/τιμή, «Άλλαξε προϊόν»"
@@ -2136,7 +2141,7 @@
      "text": "Ζώνες: προσφορά σε τρία βήματα, banner-εικόνα ανά συσκευή, σταθερή προεπισκόπηση"
     }
    ],
-   "updatedAt": "2026-12-08T06:37:23+02:00",
+   "updatedAt": "2026-12-30T13:53:41+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.brand-stores-d.jpg",
     "mobile": "/api/help-shot/cms.brand-stores-m.jpg"
@@ -2152,13 +2157,15 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [
+    "editor.page",
     "editor.undo",
     "editor.more",
     "editor.publish",
-    "editor.inspector",
-    "editor.map",
-    "editor.add",
-    "editor.preview",
+    "pages.palette",
+    "zones.blocks",
+    "zones.settings",
+    "pages.fixed",
+    "zones.preview",
     "look.panel",
     "look.devices",
     "look.bg",
@@ -2168,6 +2175,11 @@
     "look.copy"
    ],
    "changes": [
+    {
+     "hash": "75a92ba3",
+     "date": "2026-12-30T13:53:41+02:00",
+     "text": "Ζώνη «Προϊόντα»: «Διαλέγω εγώ»"
+    },
     {
      "hash": "a49630d3",
      "date": "2026-12-09T08:06:06+02:00",
@@ -2214,7 +2226,7 @@
      "text": "Ζώνες: προσφορά σε τρία βήματα, banner-εικόνα ανά συσκευή, σταθερή προεπισκόπηση"
     }
    ],
-   "updatedAt": "2026-12-09T08:06:06+02:00",
+   "updatedAt": "2026-12-30T13:53:41+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.brand-stores.slug-d.jpg",
     "mobile": "/api/help-shot/cms.brand-stores.slug-m.jpg"
@@ -2236,15 +2248,20 @@
     "editor.undo",
     "editor.more",
     "editor.publish",
-    "editor.inspector",
-    "editor.map",
-    "editor.add",
-    "editor.preview",
     "home.campaigns",
     "home.alt-ai",
-    "editor.canvas"
+    "editor.preview",
+    "editor.map",
+    "editor.add",
+    "editor.canvas",
+    "editor.inspector"
    ],
    "changes": [
+    {
+     "hash": "75a92ba3",
+     "date": "2026-12-30T13:53:41+02:00",
+     "text": "Ζώνη «Προϊόντα»: «Διαλέγω εγώ»"
+    },
     {
      "hash": "a49630d3",
      "date": "2026-12-09T08:06:06+02:00",
@@ -2289,14 +2306,9 @@
      "hash": "770e9bfe",
      "date": "2026-11-26T10:20:24+02:00",
      "text": "Αρχική: η διαφημιστική λωρίδα παίρνει τον πίνακα «Εμφάνιση» (φόντο, χρώματα τίτλων, περιθώρια, κενά μέσα στη ζώνη)"
-    },
-    {
-     "hash": "2d76597c",
-     "date": "2026-11-24T20:02:02+02:00",
-     "text": "Ζώνες: κοινός πίνακας «Εμφάνιση» με τρεις προβολές (υπολογιστής, tablet, κινητό)"
     }
    ],
-   "updatedAt": "2026-12-09T08:06:06+02:00",
+   "updatedAt": "2026-12-30T13:53:41+02:00",
    "shots": {}
   },
   {
@@ -2366,13 +2378,13 @@
     "editor.undo",
     "editor.more",
     "editor.publish",
-    "editor.inspector",
-    "editor.map",
-    "editor.add",
-    "editor.preview",
     "home.alt-ai",
     "home-facts",
+    "editor.preview",
+    "editor.map",
+    "editor.add",
     "editor.canvas",
+    "editor.inspector",
     "look.panel",
     "look.devices",
     "look.bg",
@@ -2382,6 +2394,11 @@
     "look.copy"
    ],
    "changes": [
+    {
+     "hash": "75a92ba3",
+     "date": "2026-12-30T13:53:41+02:00",
+     "text": "Ζώνη «Προϊόντα»: «Διαλέγω εγώ»"
+    },
     {
      "hash": "a49630d3",
      "date": "2026-12-09T08:06:06+02:00",
@@ -2426,14 +2443,9 @@
      "hash": "e927d423",
      "date": "2026-12-02T08:25:01+02:00",
      "text": "Περιεχόμενο: «Καμπάνιες κατασκευαστών» στο μενού"
-    },
-    {
-     "hash": "29fc28a8",
-     "date": "2026-11-30T12:18:50+02:00",
-     "text": "Hero slides: ελεύθερος καμβάς με κείμενο/κουμπί/βίντεο/προϊόν/sticker, θέση ανά συσκευή, χρώμα απόχρωσης"
     }
    ],
-   "updatedAt": "2026-12-09T08:06:06+02:00",
+   "updatedAt": "2026-12-30T13:53:41+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.home-d.jpg",
     "mobile": "/api/help-shot/cms.home-m.jpg"
@@ -2443,15 +2455,18 @@
    "route": "/admin/cms/pages",
    "slug": "cms.pages",
    "file": "app/admin/(shell)/cms/pages/page.tsx",
-   "title": "Ζώνες σελίδων",
-   "doc": "Οι πληροφοριακές σελίδες με ζώνες (ui-ux-pro-max: πυκνός πίνακας αντί για κάρτες): κατάσταση, components ανά ζώνη (μόνο όσα έχουν περιεχόμενο τονίζονται), τελευταία αλλαγή / δημοσίευση και άνοιγμα του editor.",
+   "title": "Σελίδες",
+   "doc": "«Σελίδες»: κάθε σελίδα του site που αλλάζει ο διαχειριστής, σε μία λίστα — αρχική, αυτόνομες (δικές του), σελίδες προσφορών, σελίδες μαρκών και οι πληροφοριακές με ζώνες. Κάθε γραμμή ανοίγει στον δικό της editor. Εδώ φτιάχνεται και η νέα αυτόνομη σελίδα. Μόνο αναγνώσεις· ένα είδος που αποτύχει να διαβαστεί δεν ρίχνει τη λίστα.",
    "perm": "cms.pages.write",
    "nav": {
     "group": "Καμπάνιες & banners",
-    "label": "Ζώνες σελίδων"
+    "label": "Σελίδες"
    },
    "dynamic": false,
    "helpKeys": [
+    "pages.tiles",
+    "pages.filters",
+    "pages.new",
     "zones.list"
    ],
    "changes": [
@@ -2487,12 +2502,17 @@
    "nav": null,
    "dynamic": true,
    "helpKeys": [
-    "zones.blocks",
-    "zones.settings",
-    "zones.publish",
-    "zones.preview"
+    "pages.regions",
+    "pages.region",
+    "pages.settings",
+    "zones.publish"
    ],
    "changes": [
+    {
+     "hash": "75a92ba3",
+     "date": "2026-12-30T13:53:41+02:00",
+     "text": "Ζώνη «Προϊόντα»: «Διαλέγω εγώ»"
+    },
     {
      "hash": "a49630d3",
      "date": "2026-12-09T08:06:06+02:00",
@@ -2534,7 +2554,7 @@
      "text": "Ζώνες σελίδων (ui-ux-pro-max + unslop): ο editor γίνεται χάρτης της σελίδας"
     }
    ],
-   "updatedAt": "2026-12-09T08:06:06+02:00",
+   "updatedAt": "2026-12-30T13:53:41+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.pages.key-d.jpg",
     "mobile": "/api/help-shot/cms.pages.key-m.jpg"
@@ -6361,14 +6381,19 @@
    },
    "dynamic": false,
    "helpKeys": [
-    "katastasi",
-    "diataxi",
+    "pages.palette",
+    "zones.blocks",
+    "zones.settings",
+    "pages.fixed",
+    "zones.preview",
     "hero",
-    "seo",
     "thematikes",
     "vitrina",
     "ypologistes",
-    "periodiko"
+    "periodiko",
+    "orati",
+    "seo",
+    "katastasi"
    ],
    "changes": [
     {
@@ -6425,6 +6450,19 @@
   }
  ],
  "recent": [
+  {
+   "hash": "75a92ba3",
+   "date": "2026-12-30T13:53:41+02:00",
+   "text": "Ζώνη «Προϊόντα»: «Διαλέγω εγώ»",
+   "routes": [
+    "/admin",
+    "/admin/cms/brand-stores",
+    "/admin/cms/brand-stores/[slug]",
+    "/admin/cms/home",
+    "/admin/cms/pages",
+    "/admin/cms/pages/[key]"
+   ]
+  },
   {
    "hash": "79d72720",
    "date": "2026-12-28T14:38:30+02:00",
@@ -6713,15 +6751,6 @@
    "date": "2026-12-21T09:16:23+02:00",
    "text": "Πύλη προμηθευτών: μικρότερα γράμματα, περισσότερα δεδομένα στην οθόνη",
    "routes": []
-  },
-  {
-   "hash": "daba6738",
-   "date": "2026-12-21T09:07:57+02:00",
-   "text": "Προμηθευτής: βλέπει τα προϊόντα του ένα-ένα, με τις ελλείψεις μαζεμένες",
-   "routes": [
-    "/admin",
-    "/admin/promithies"
-   ]
   }
  ],
  "helpKeys": {
@@ -7004,9 +7033,6 @@
   ],
   "templates.foreign": [
    "app/admin/(shell)/catalog/templates/page.tsx"
-  ],
-  "zones.list": [
-   "app/admin/(shell)/cms/pages/page.tsx"
   ],
   "slides.product-campaign": [
    "app/admin/(shell)/cms/slides/HeroSlidesEditor.tsx"
@@ -8234,6 +8260,9 @@
   "xml.map.draft": [
    "components/admin/catalog/xml/XmlImportWizard.tsx"
   ],
+  "editor.page": [
+   "components/admin/cms/BrandStoreEditor.tsx"
+  ],
   "editor.undo": [
    "components/admin/cms/BrandStoreEditor.tsx",
    "components/admin/cms/HomeEditor.tsx"
@@ -8243,22 +8272,6 @@
    "components/admin/cms/HomeEditor.tsx"
   ],
   "editor.publish": [
-   "components/admin/cms/BrandStoreEditor.tsx",
-   "components/admin/cms/HomeEditor.tsx"
-  ],
-  "editor.inspector": [
-   "components/admin/cms/BrandStoreEditor.tsx",
-   "components/admin/cms/HomeEditor.tsx"
-  ],
-  "editor.map": [
-   "components/admin/cms/BrandStoreEditor.tsx",
-   "components/admin/cms/HomeEditor.tsx"
-  ],
-  "editor.add": [
-   "components/admin/cms/BrandStoreEditor.tsx",
-   "components/admin/cms/HomeEditor.tsx"
-  ],
-  "editor.preview": [
    "components/admin/cms/BrandStoreEditor.tsx",
    "components/admin/cms/HomeEditor.tsx"
   ],
@@ -8286,6 +8299,21 @@
   ],
   "cutout.one": [
    "components/admin/cms/CutoutList.tsx"
+  ],
+  "pages.palette": [
+   "components/admin/cms/Designer.tsx"
+  ],
+  "zones.blocks": [
+   "components/admin/cms/Designer.tsx"
+  ],
+  "zones.settings": [
+   "components/admin/cms/Designer.tsx"
+  ],
+  "pages.fixed": [
+   "components/admin/cms/Designer.tsx"
+  ],
+  "zones.preview": [
+   "components/admin/cms/Designer.tsx"
   ],
   "home-facts": [
    "components/admin/cms/FactsField.tsx"
@@ -8353,7 +8381,19 @@
   "slides.canvas-bg": [
    "components/admin/cms/HeroCanvasEditor.tsx"
   ],
+  "editor.preview": [
+   "components/admin/cms/HomeEditor.tsx"
+  ],
+  "editor.map": [
+   "components/admin/cms/HomeEditor.tsx"
+  ],
+  "editor.add": [
+   "components/admin/cms/HomeEditor.tsx"
+  ],
   "editor.canvas": [
+   "components/admin/cms/HomeEditor.tsx"
+  ],
+  "editor.inspector": [
    "components/admin/cms/HomeEditor.tsx"
   ],
   "home.deals-cutout": [
@@ -8383,22 +8423,34 @@
   "look.copy": [
    "components/admin/cms/LookPanel.tsx"
   ],
+  "pages.tiles": [
+   "components/admin/cms/PagesList.tsx"
+  ],
+  "pages.filters": [
+   "components/admin/cms/PagesList.tsx"
+  ],
+  "pages.new": [
+   "components/admin/cms/PagesList.tsx"
+  ],
+  "zones.list": [
+   "components/admin/cms/PagesList.tsx"
+  ],
   "home.deals-cutout-dialog": [
    "components/admin/cms/ProductCutout.tsx"
+  ],
+  "pages.regions": [
+   "components/admin/cms/RegionMap.tsx"
+  ],
+  "pages.region": [
+   "components/admin/cms/RegionMap.tsx"
+  ],
+  "pages.settings": [
+   "components/admin/cms/RegionMap.tsx"
   ],
   "home.strip-banner": [
    "components/admin/cms/StripBanner.tsx"
   ],
-  "zones.blocks": [
-   "components/admin/cms/ZonePageEditor.tsx"
-  ],
-  "zones.settings": [
-   "components/admin/cms/ZonePageEditor.tsx"
-  ],
   "zones.publish": [
-   "components/admin/cms/ZonePageEditor.tsx"
-  ],
-  "zones.preview": [
    "components/admin/cms/ZonePageEditor.tsx"
   ],
   "home.products-pick": [
@@ -9537,16 +9589,7 @@
   "sticker.upload": [
    "components/admin/stickers/StickerPicker.tsx"
   ],
-  "katastasi": [
-   "components/admin/wellness/WellnessEditor.tsx"
-  ],
-  "diataxi": [
-   "components/admin/wellness/WellnessEditor.tsx"
-  ],
   "hero": [
-   "components/admin/wellness/WellnessEditor.tsx"
-  ],
-  "seo": [
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "thematikes": [
@@ -9559,6 +9602,15 @@
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "periodiko": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "orati": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "seo": [
+   "components/admin/wellness/WellnessEditor.tsx"
+  ],
+  "katastasi": [
    "components/admin/wellness/WellnessEditor.tsx"
   ],
   "hub.category-tree": [

@@ -11,13 +11,15 @@ export const stable = (v: unknown): string => (Array.isArray(v) ? `[${v.map(stab
 
 /** Τι άλλαξε σε ένα στοιχείο, σε απλές λέξεις. */
 export function whatChanged(a: Body, b: Body): string[] {
-  const ignore = new Set(["id", "zone", "type", "enabled", "schedule", "audience", "hideOn"]);
+  const ignore = new Set(["id", "zone", "type", "enabled", "schedule", "audience", "hideOn", "col", "layout"]);
   const diff = (keys: string[]) => keys.some((k) => stable(a[k]) !== stable(b[k]));
   const out: string[] = [];
   if (diff(["enabled"])) out.push(a.enabled === false ? "κρύφτηκε" : "εμφανίστηκε");
   if (diff(["schedule"])) out.push("ημερομηνίες");
   if (diff(["audience"])) out.push("κοινό");
   if (diff(["hideOn"])) out.push("συσκευές");
+  if (diff(["col"])) out.push("στήλη");
+  if (diff(["layout"])) out.push("στήλες");
   const rest = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !ignore.has(k));
   if (diff(rest)) out.push("περιεχόμενο");
   return out.length ? out : ["περιεχόμενο"];

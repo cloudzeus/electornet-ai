@@ -97,7 +97,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { href: "/admin/prosfores/theseis", label: "Banners", icon: Megaphone, perm: "catalog.promos.write" },
       { href: "/admin/stickers", label: "Stickers", icon: Sticker, perm: "catalog.promos.write" },
       { href: "/admin/cms/home", label: "Ζώνες αρχικής", icon: LayoutTemplate, perm: "cms.zones.read" },
-      { href: "/admin/cms/pages", label: "Ζώνες σελίδων", icon: LayoutTemplate, perm: "cms.pages.write" },
+      { href: "/admin/cms/pages", label: "Σελίδες", icon: LayoutTemplate, perm: "cms.pages.write" },
       { href: "/admin/cms/slides", label: "Hero slides", icon: LayoutTemplate, perm: "cms.slides.write" },
       { href: "/admin/cms/campaigns", label: "Καμπάνιες κατασκευαστών", icon: Megaphone, perm: "cms.zones.read" },
     ],

@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { getProductsByIds } from "@/lib/data/repo";
+import { checkBlocks } from "@/lib/cms/brand-store-check";
 import { normalizeWellness, type WellnessDoc } from "@/lib/wellness/model";
 import { COLLECTION, getWellnessDoc, publishWellness, saveWellnessDraft, unpublishWellness } from "@/lib/wellness/store";
 import type { PickProduct } from "@/app/admin/(shell)/cms/brand-stores/actions";
@@ -29,6 +30,9 @@ export async function publishWellnessAction(raw: unknown): Promise<{ ok: boolean
   if (!can(user.permissions, PUBLISH)) redirect(`/admin/forbidden?need=${PUBLISH}`);
   const doc = normalizeWellness(raw);
   await saveWellnessDraft(doc, user.id);
+  // ίδιος έλεγχος με κάθε άλλη σελίδα: component με λάθος (π.χ. βίντεο χωρίς αρχείο) δεν βγαίνει στον κόσμο
+  const { errors } = checkBlocks(doc.blocks);
+  if (errors.length) return { ok: false, message: `Διόρθωσε πρώτα: ${errors.slice(0, 3).map((e) => `${e.where}: ${e.msg}`).join(" · ")}` };
   const before = (await getWellnessDoc()).published;
   await publishWellness(user.id);
   await audit(user.id, "cms.wellness.publish", "CmsDocument", TARGET, before, doc);

@@ -13,12 +13,14 @@ export const dynamic = "force-dynamic";
 
 export default async function WellnessAdminPage() {
   const user = await requirePermission("cms.pages.write");
-  const { draft, published, publishedAt } = await getWellnessDoc();
+  const { draft, published, updatedAt } = await getWellnessDoc();
   const doc = draft ?? DEFAULT_WELLNESS;
   const [issues, blogCats, products] = await Promise.all([
     listIssueDocs(),
     getCategories(),
-    getProductsByIds([...new Set([...doc.showcaseIds, ...doc.calc.recos.bmi, ...doc.calc.recos.tdee, ...doc.calc.recos.whtr])]),
+    // και όσα προϊόντα έχουν διαλεχτεί στα components των περιοχών, για να φαίνονται με όνομα και εικόνα στις λίστες του editor
+    getProductsByIds([...new Set([...doc.showcaseIds, ...doc.calc.recos.bmi, ...doc.calc.recos.tdee, ...doc.calc.recos.whtr,
+      ...doc.blocks.flatMap((b) => ("productIds" in b && Array.isArray(b.productIds) ? b.productIds : b.type === "series" ? b.items.flatMap((i) => i.productIds) : []))])]),
   ]);
   const info: Record<string, PickProduct> = Object.fromEntries(products.map((p) => [p.id, { id: p.id, title: p.title, sku: p.sku, price: p.noPrice ? null : p.price, image: p.image }]));
   const visCats = blogCats.filter((c) => c.visible);
@@ -38,11 +40,12 @@ export default async function WellnessAdminPage() {
   return (
     <WellnessEditor
       initial={doc}
+      published={published}
+      savedAt={updatedAt?.toISOString() ?? null}
       info={info}
       issues={issues.flatMap((i) => (i.draft ? [{ key: i.key, title: i.draft.title, live: !!i.published }] : []))}
       blogCats={visCats.map((c, i) => ({ slug: c.slug, name: c.name, count: artLists[i].posts.length }))}
       arts={arts}
-      status={{ published: !!published, publishedAt: publishedAt?.toISOString() ?? null, changed: !!published && JSON.stringify(published) !== JSON.stringify(doc) }}
       canPublish={can(user.permissions, "cms.publish")}
     />
   );

@@ -3,7 +3,9 @@ import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { swr } from "@/lib/cache/swr";
-import { normalizeWellness, type WellnessDoc } from "./model";
+import type { BrandBlock } from "@/lib/cms/brand-store";
+import { getPublishedZones, getZonesDoc } from "@/lib/cms/page-zones";
+import { DEFAULT_WELLNESS, normalizeWellness, type WellnessDoc } from "./model";
 
 /**
  * Ρυθμίσεις της ενότητας Wellness: ΕΝΑ CmsDocument (collection «wellness.config», key «wellness»).
@@ -13,11 +15,18 @@ import { normalizeWellness, type WellnessDoc } from "./model";
 export const COLLECTION = "wellness.config";
 const KEY = "wellness";
 const WHERE = { collection_key_locale: { collection: COLLECTION, key: KEY, locale: "el" } };
-const asDoc = (j: Prisma.JsonValue | null | undefined): WellnessDoc | null => (j && typeof j === "object" && !Array.isArray(j) ? normalizeWellness(j) : null);
+const obj = (j: Prisma.JsonValue | null | undefined): j is Prisma.JsonObject => !!j && typeof j === "object" && !Array.isArray(j);
+/**
+ * Έγγραφο πριν από τις περιοχές: τα banners του έμεναν χωριστά, στις «Ζώνες σελίδων» (κλειδί «wellness»). Διαβάζονται μαζί
+ * (`zones`) και γίνονται περιοχές· μόλις το έγγραφο αποθηκευτεί με περιοχές, εκείνες οι ζώνες δεν μετράνε πια.
+ */
+const asDoc = async (j: Prisma.JsonValue | null | undefined, zones: () => Promise<BrandBlock[]>): Promise<WellnessDoc | null> =>
+  obj(j) ? normalizeWellness(j, Array.isArray(j.regions) ? [] : await zones().catch(() => [])) : null;
+const PAGE = "wellness";
 
 const published = swr(async (): Promise<WellnessDoc | null> => {
   const d = await db.cmsDocument.findUnique({ where: WHERE, select: { published: true } }).catch(() => null);
-  return asDoc(d?.published);
+  return asDoc(d?.published, () => getPublishedZones(PAGE));
 }, 30_000, { maxStaleMs: 60_000 });
 
 /** Η δημοσιευμένη έκδοση (null αν η ενότητα δεν έχει δημοσιευτεί ή είναι κρυφή). */
@@ -29,7 +38,14 @@ export const getPublishedWellness = cache(async () => {
 export async function getWellnessDoc() {
   const d = await db.cmsDocument.findUnique({ where: WHERE });
   if (!d) return { draft: null, published: null, updatedAt: null, publishedAt: null };
-  return { draft: asDoc(d.data), published: asDoc(d.published), updatedAt: d.updatedAt, publishedAt: d.publishedAt };
+  const [draft, pub] = await Promise.all([asDoc(d.data, async () => (await getZonesDoc(PAGE))?.draft ?? []), asDoc(d.published, () => getPublishedZones(PAGE))]);
+  return { draft, published: pub, updatedAt: d.updatedAt, publishedAt: d.publishedAt };
+}
+
+/** Ό,τι δουλεύει τώρα ο διαχειριστής (για τον καμβά του editor): το πρόχειρο· αν δεν υπάρχει ακόμη, το δημοσιευμένο ή το αρχικό. */
+export async function getWellnessDraft(): Promise<WellnessDoc> {
+  const d = await getWellnessDoc();
+  return d.draft ?? d.published ?? DEFAULT_WELLNESS;
 }
 
 export async function saveWellnessDraft(doc: WellnessDoc, by: string) {

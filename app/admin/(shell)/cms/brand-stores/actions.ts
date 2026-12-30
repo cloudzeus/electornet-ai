@@ -6,7 +6,7 @@ import { requirePermission, requireStaff } from "@/lib/rbac/guard";
 import { can } from "@/lib/rbac/permissions";
 import { audit } from "@/lib/rbac/audit";
 import { db } from "@/lib/db";
-import type { BrandStore, BrandTheme } from "@/lib/cms/brand-store";
+import { withRegions, type BrandStore, type BrandTheme } from "@/lib/cms/brand-store";
 import { checkStore, type Issue } from "@/lib/cms/brand-store-check";
 import { getStoreDoc, publishDraft, revertDraft, saveDraft, unpublish } from "@/lib/cms/brand-stores";
 import { paletteFromAccent, scrapeBrandStyle, type StyleSuggestion } from "@/lib/cms/brand-style";
@@ -148,7 +148,7 @@ export async function autoPickAction(input: { brandId: string | null; brandSlug?
 export async function saveDraftAction(slug: string, store: BrandStore): Promise<{ ok: boolean; at?: string; message?: string }> {
   const user = await requirePermission(PERM);
   if (store.slug !== slug || !Array.isArray(store.blocks)) return { ok: false, message: "Μη έγκυρα δεδομένα σελίδας." };
-  const r = await saveDraft(slug, store, user.id);
+  const r = await saveDraft(slug, withRegions(store), user.id);
   return { ok: true, at: r.updatedAt.toISOString() };
 }
 
