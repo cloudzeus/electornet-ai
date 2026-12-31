@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-30T13:38:56.183Z",
+ "generatedAt": "2026-12-30T20:22:07.618Z",
  "routes": [
   {
    "route": "/admin",
@@ -2101,6 +2101,11 @@
    "helpKeys": [],
    "changes": [
     {
+     "hash": "d1ed4e04",
+     "date": "2026-12-30T16:36:12+02:00",
+     "text": "Ένας editor για κάθε σελίδα: δικές σου σελίδες, μάρκες και Wellness σε περιοχές"
+    },
+    {
      "hash": "75a92ba3",
      "date": "2026-12-30T13:53:41+02:00",
      "text": "Ζώνη «Προϊόντα»: «Διαλέγω εγώ»"
@@ -2141,7 +2146,7 @@
      "text": "Ζώνες: προσφορά σε τρία βήματα, banner-εικόνα ανά συσκευή, σταθερή προεπισκόπηση"
     }
    ],
-   "updatedAt": "2026-12-30T13:53:41+02:00",
+   "updatedAt": "2026-12-30T16:36:12+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.brand-stores-d.jpg",
     "mobile": "/api/help-shot/cms.brand-stores-m.jpg"
@@ -2175,6 +2180,11 @@
     "look.copy"
    ],
    "changes": [
+    {
+     "hash": "d1ed4e04",
+     "date": "2026-12-30T16:36:12+02:00",
+     "text": "Ένας editor για κάθε σελίδα: δικές σου σελίδες, μάρκες και Wellness σε περιοχές"
+    },
     {
      "hash": "75a92ba3",
      "date": "2026-12-30T13:53:41+02:00",
@@ -2219,14 +2229,9 @@
      "hash": "39e2740f",
      "date": "2026-11-18T15:07:41+02:00",
      "text": "Ζώνες: μία φόρμα (banner προσφοράς / εικόνα / μόνο κείμενα), λίστα προϊόντων ανά ζώνη, banner στη λωρίδα με παράθυρο"
-    },
-    {
-     "hash": "95678c5d",
-     "date": "2026-11-18T14:08:22+02:00",
-     "text": "Ζώνες: προσφορά σε τρία βήματα, banner-εικόνα ανά συσκευή, σταθερή προεπισκόπηση"
     }
    ],
-   "updatedAt": "2026-12-30T13:53:41+02:00",
+   "updatedAt": "2026-12-30T16:36:12+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.brand-stores.slug-d.jpg",
     "mobile": "/api/help-shot/cms.brand-stores.slug-m.jpg"
@@ -2395,6 +2400,11 @@
    ],
    "changes": [
     {
+     "hash": "d1ed4e04",
+     "date": "2026-12-30T16:36:12+02:00",
+     "text": "Ένας editor για κάθε σελίδα: δικές σου σελίδες, μάρκες και Wellness σε περιοχές"
+    },
+    {
      "hash": "75a92ba3",
      "date": "2026-12-30T13:53:41+02:00",
      "text": "Ζώνη «Προϊόντα»: «Διαλέγω εγώ»"
@@ -2438,18 +2448,117 @@
      "hash": "3ce00f70",
      "date": "2026-12-04T13:00:15+02:00",
      "text": "Καμπάνιες: οθόνη κατάστασης με hero, κυλιόμενη λωρίδα και γρήγορη επεξεργασία banners μέσα στο παράθυρο ζώνης"
-    },
-    {
-     "hash": "e927d423",
-     "date": "2026-12-02T08:25:01+02:00",
-     "text": "Περιεχόμενο: «Καμπάνιες κατασκευαστών» στο μενού"
     }
    ],
-   "updatedAt": "2026-12-30T13:53:41+02:00",
+   "updatedAt": "2026-12-30T16:36:12+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.home-d.jpg",
     "mobile": "/api/help-shot/cms.home-m.jpg"
    }
+  },
+  {
+   "route": "/admin/cms/imerologio",
+   "slug": "cms.imerologio",
+   "file": "app/admin/(shell)/cms/imerologio/page.tsx",
+   "title": "Ημερολόγιο",
+   "doc": "«Ημερολόγιο»: ό,τι έχει ημερομηνία στο κατάστημα (προσφορές, σελίδες προσφορών, banners, newsletter, άρθρα, εκδόσεις σελίδων) σε δύο όψεις πάνω στα ίδια δεδομένα — χρονογραμμή και μήνας.",
+   "perm": "*",
+   "nav": {
+    "group": "Καμπάνιες & banners",
+    "label": "Ημερολόγιο"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "schedule.tiles",
+    "schedule.tools",
+    "schedule.gantt",
+    "schedule.legend",
+    "schedule.month",
+    "schedule.next",
+    "schedule.views",
+    "schedule.facts",
+    "schedule.dates",
+    "schedule.checks",
+    "schedule.detail"
+   ],
+   "changes": [],
+   "updatedAt": null,
+   "shots": {}
+  },
+  {
+   "route": "/admin/cms/menou",
+   "slug": "cms.menou",
+   "file": "app/admin/(shell)/cms/menou/page.tsx",
+   "title": "Μενού",
+   "doc": "Τα μενού του καταστήματος: μπάρα κατηγοριών, σύνδεσμοι δεξιά, υποσέλιδο. Πρόχειρο με αυτόματη αποθήκευση, το κατάστημα αλλάζει μόνο με «Δημοσίευση».",
+   "perm": "cms.pages.write",
+   "nav": {
+    "group": "Καμπάνιες & banners",
+    "label": "Μενού"
+   },
+   "dynamic": false,
+   "helpKeys": [
+    "menus.publish",
+    "menus.list",
+    "menus.preview",
+    "menus.rows",
+    "menus.row",
+    "menus.settings"
+   ],
+   "changes": [
+    {
+     "hash": "980d1db0",
+     "date": "2026-12-11T11:50:02+02:00",
+     "text": "Προσφορές: μία πόρτα στο μενού, και η τιμή δεν κόβεται πια"
+    },
+    {
+     "hash": "6dd792e8",
+     "date": "2026-12-07T06:52:55+02:00",
+     "text": "Hero: προεπιλεγμένη ζώνη με άρθρο του blog, κρυφές προσφορές χωρίς προσφορές"
+    },
+    {
+     "hash": "42767a5b",
+     "date": "2026-12-05T11:09:46+02:00",
+     "text": "Blog: κατηγορίες, συγγραφείς, άρθρα με δύο πρότυπα και ζώνες"
+    },
+    {
+     "hash": "b446f6af",
+     "date": "2026-12-02T05:17:58+02:00",
+     "text": "Ερμής: σελίδα δοκιμών στη διαχείριση, διακόπτης «χωρίς φωνή»"
+    },
+    {
+     "hash": "d2c940e8",
+     "date": "2026-11-23T17:51:57+02:00",
+     "text": "Δόσεις: μόνο άτοκες με κάρτα, ο πελάτης διαλέγει πόσες στο ταμείο"
+    },
+    {
+     "hash": "4758a9f2",
+     "date": "2026-11-23T12:22:09+02:00",
+     "text": "GDPR: διαχείριση συναινέσεων, cookies στο μητρώο, «Ρυθμίσεις cookies» στο υποσέλιδο"
+    },
+    {
+     "hash": "2513e56f",
+     "date": "2026-11-21T17:09:01+02:00",
+     "text": "Επικοινωνία & footer: το Google Maps δείχνει τη σωστή διεύθυνση της εταιρείας"
+    },
+    {
+     "hash": "e2bdcc24",
+     "date": "2026-11-18T16:13:48+02:00",
+     "text": "Μενού κατηγοριών: ξαναμετρά όταν τα στοιχεία πάρουν το πλάτος τους, δεν ξεχειλίζει πια"
+    },
+    {
+     "hash": "45725f33",
+     "date": "2026-11-13T19:59:04+02:00",
+     "text": "Πριν τη μετάπτωση: sitemap.xml (κατηγορίες, μάρκες, προσφορές, προϊόντα) με δήλωση στο robots.txt"
+    },
+    {
+     "hash": "1bd6f643",
+     "date": "2026-11-13T19:56:29+02:00",
+     "text": "Καμπάνιες: «έναρξη αγορών»"
+    }
+   ],
+   "updatedAt": "2026-12-11T11:50:02+02:00",
+   "shots": {}
   },
   {
    "route": "/admin/cms/pages",
@@ -2471,6 +2580,11 @@
    ],
    "changes": [
     {
+     "hash": "d1ed4e04",
+     "date": "2026-12-30T16:36:12+02:00",
+     "text": "Ένας editor για κάθε σελίδα: δικές σου σελίδες, μάρκες και Wellness σε περιοχές"
+    },
+    {
      "hash": "e0acb592",
      "date": "2026-12-06T07:40:57+02:00",
      "text": "Wellness & Blog: σειρά ενοτήτων με drag & drop, ζώνες banners, επιμελημένα άρθρα"
@@ -2486,7 +2600,7 @@
      "text": "Ζώνες σελίδων (ui-ux-pro-max + unslop): ο editor γίνεται χάρτης της σελίδας"
     }
    ],
-   "updatedAt": "2026-12-06T07:40:57+02:00",
+   "updatedAt": "2026-12-30T16:36:12+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.pages-d.jpg",
     "mobile": "/api/help-shot/cms.pages-m.jpg"
@@ -2508,6 +2622,11 @@
     "zones.publish"
    ],
    "changes": [
+    {
+     "hash": "d1ed4e04",
+     "date": "2026-12-30T16:36:12+02:00",
+     "text": "Ένας editor για κάθε σελίδα: δικές σου σελίδες, μάρκες και Wellness σε περιοχές"
+    },
     {
      "hash": "75a92ba3",
      "date": "2026-12-30T13:53:41+02:00",
@@ -2554,7 +2673,7 @@
      "text": "Ζώνες σελίδων (ui-ux-pro-max + unslop): ο editor γίνεται χάρτης της σελίδας"
     }
    ],
-   "updatedAt": "2026-12-30T13:53:41+02:00",
+   "updatedAt": "2026-12-30T16:36:12+02:00",
    "shots": {
     "desktop": "/api/help-shot/cms.pages.key-d.jpg",
     "mobile": "/api/help-shot/cms.pages.key-m.jpg"
@@ -6397,6 +6516,11 @@
    ],
    "changes": [
     {
+     "hash": "d1ed4e04",
+     "date": "2026-12-30T16:36:12+02:00",
+     "text": "Ένας editor για κάθε σελίδα: δικές σου σελίδες, μάρκες και Wellness σε περιοχές"
+    },
+    {
      "hash": "3bc64879",
      "date": "2026-12-06T08:20:32+02:00",
      "text": "Wellness: τίτλος & περιγραφή για τη Google από τη διαχείριση"
@@ -6422,7 +6546,7 @@
      "text": "Euronics Wellness: δημόσια ενότητα /wellness, My Wellness στον λογαριασμό και διαχείριση"
     }
    ],
-   "updatedAt": "2026-12-06T08:20:32+02:00",
+   "updatedAt": "2026-12-30T16:36:12+02:00",
    "shots": {
     "desktop": "/api/help-shot/wellness-d.jpg",
     "mobile": "/api/help-shot/wellness-m.jpg"
@@ -6450,6 +6574,18 @@
   }
  ],
  "recent": [
+  {
+   "hash": "d1ed4e04",
+   "date": "2026-12-30T16:36:12+02:00",
+   "text": "Ένας editor για κάθε σελίδα: δικές σου σελίδες, μάρκες και Wellness σε περιοχές",
+   "routes": [
+    "/admin",
+    "/admin/cms/brand-stores",
+    "/admin/cms/pages",
+    "/admin/cms/pages/[key]",
+    "/admin/wellness"
+   ]
+  },
   {
    "hash": "75a92ba3",
    "date": "2026-12-30T13:53:41+02:00",
@@ -6745,12 +6881,6 @@
     "/admin/promithies",
     "/admin/promithies/[id]"
    ]
-  },
-  {
-   "hash": "e02658c7",
-   "date": "2026-12-21T09:16:23+02:00",
-   "text": "Πύλη προμηθευτών: μικρότερα γράμματα, περισσότερα δεδομένα στην οθόνη",
-   "routes": []
   }
  ],
  "helpKeys": {
@@ -8275,6 +8405,39 @@
    "components/admin/cms/BrandStoreEditor.tsx",
    "components/admin/cms/HomeEditor.tsx"
   ],
+  "schedule.tiles": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.tools": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.gantt": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.legend": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.month": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.next": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.views": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.facts": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.dates": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.checks": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
+  "schedule.detail": [
+   "components/admin/cms/CalendarView.tsx"
+  ],
   "home.campaigns": [
    "components/admin/cms/CampaignsField.tsx"
   ],
@@ -8422,6 +8585,24 @@
   ],
   "look.copy": [
    "components/admin/cms/LookPanel.tsx"
+  ],
+  "menus.publish": [
+   "components/admin/cms/MenuEditor.tsx"
+  ],
+  "menus.list": [
+   "components/admin/cms/MenuEditor.tsx"
+  ],
+  "menus.preview": [
+   "components/admin/cms/MenuEditor.tsx"
+  ],
+  "menus.rows": [
+   "components/admin/cms/MenuEditor.tsx"
+  ],
+  "menus.row": [
+   "components/admin/cms/MenuEditor.tsx"
+  ],
+  "menus.settings": [
+   "components/admin/cms/MenuEditor.tsx"
   ],
   "pages.tiles": [
    "components/admin/cms/PagesList.tsx"
